@@ -73,11 +73,14 @@ async function desktop(){
 }
 computer.onclose=()=>room?.resume()
 let previousMusic=0,previousFx=0,wasPlaying=false
+function restoreMix(){
+ controls.music=previousMusic;controls.fx=previousFx;update()
+ void play('home',wasPlaying)
+}
 function quit(){
  if(!game.open)return
  const dispose=cleanup;cleanup=undefined;dispose?.();game.replaceChildren();game.close()
- controls.music=previousMusic;controls.fx=previousFx;update()
- void play('home',wasPlaying)
+ restoreMix()
  room?.resume()
 }
 type Visit={chapter:number;data?:unknown}
@@ -92,7 +95,7 @@ async function cross(music:boolean,visitData?:Visit){
  function setVolume(v:number){volume=v;controls.music=v;controls.fx=v*.72;update()}
  setVolume(volume);fx(78,-.2,1.4);void play('mirror',!visitData&&music)
  card.close()
- if(visit.open&&!still&&room){await room.cross();if(!visit.open){isLoading=false;void play('home',wasPlaying);return}}
+ if(visit.open&&!still&&room){await room.cross();if(!visit.open){isLoading=false;restoreMix();return}}
  game.showModal();game.textContent=t.load
  if(visit.open&&!still){game.classList.add('passing');await new Promise(r=>setTimeout(r,640));game.classList.remove('passing')}
  if(!game.open){isLoading=false;return}

@@ -1,3 +1,5 @@
+import {lantern} from './lantern'
+import {hull} from './hull'
 import {ferryman} from './ferryman'
 import {ferry} from './ferry'
 import * as T from 'three'
@@ -27,46 +29,13 @@ export const create:Factory=w=>{
  s.add(skybox)
  const v=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
  const boat=new T.Group();s.add(boat)
- const tex=new T.TextureLoader().load(base+'materials/oak-albedo.webp');tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
- const wood=new T.MeshStandardMaterial({map:tex,color:0x744332,roughness:.4})
- const tar=new T.MeshStandardMaterial({color:0x241d19,roughness:.45})
- const bronze=new T.MeshStandardMaterial({color:0xa96a38,metalness:.3,roughness:.41})
- const glow=new T.MeshBasicMaterial({color:0xffbc62})
+ const {wood,tar,bronze}=hull(boat,base,w.high)
  function mesh(p:T.Object3D,g:T.BufferGeometry,m:T.Material,x=0,y=0,z=0){
   const a=new T.Mesh(g,m);a.position.set(x,y,z);p.add(a);return a
  }
- const plank=(x:number,y:number,z:number,a:number,b:number,d:number,m:T.Material)=>mesh(boat,new T.BoxGeometry(a,b,d),m,x,y,z)
- function cable(p:T.Group,points:T.Vector3[],r:number,m:T.Material){
-  return mesh(p,new T.TubeGeometry(new T.CatmullRomCurve3(points),44,r,8),m)
- }
- const breadth=(z:number)=>.96*(1-.89*(z/2.63)**2)
- for(let i=-5;i<=5;i++)plank(i*.13,.066,0,.127,.07,4.58-.075*i*i,wood)
- for(const dir of [-1,1]){
-  // Horizontal strakes follow the changing beam. Fine black caulking between them.
-  for(let i=0;i<=6;i++){
-   const geo=new T.PlaneGeometry(1,1,44,1),p=geo.attributes.position
-   for(let j=0;j<p.count;j++){
-    const z=p.getX(j)*5.35,k=i+p.getY(j)+.5
-    p.setXYZ(j,dir*breadth(z)*(.67+.056*k),k*.113-.092+.022*z*z,z)
-   }
-   geo.computeVertexNormals();wood.side=tar.side=T.DoubleSide
-   mesh(boat,geo,i===6?tar:wood)
-  }
-  for(const z of [-2.4,-1.84,-1.2,-.55,.1,.84,1.5,2.12]){
-   const x=breadth(z)*dir
-   cable(boat,[v(x*.56,.07,z),v(x*.83,.39,z),v(x*1.03,.695+z*z*.022,z)],.039,tar)
-   mesh(boat,new T.SphereGeometry(.017,8,6),bronze,x*.98,.645+z*z*.022,z)
-  }
-  cable(boat,Array.from({length:18},(_,i)=>{const z=(i/17-.5)*5.3;return v(breadth(z)*dir*1.06,.711+.022*z*z,z)}),.04,wood)
- }
- for(const z of [-1.52,-.72,1.09,2.12])plank(0,.462,z,breadth(z)*1.845,.087,.33,wood)
- for(let i=0;i<11;i++)mesh(boat,new T.TorusGeometry(.23-i*.012,.008,7,48),bronze,.031,.13+i*.004,.02).rotation.x=1.57
- const light=new T.PointLight(0xff9a4f,1.5,3.3),blue=new T.PointLight(0x66e9e9,1.9,4.1)
- light.position.set(-.56,.76,.14);blue.position.set(0,1.32,-1.04);boat.add(light,blue)
- const lamp=new T.Group();lamp.position.copy(light.position);boat.add(lamp)
- for(let j of [-.14,.14])mesh(lamp,new T.CylinderGeometry(.094,.12,.064,16),tar,0,j,0)
- mesh(lamp,new T.CylinderGeometry(.069,.09,.22,20),glow)
- for(let i=0;i<6;i++)mesh(lamp,new T.CylinderGeometry(.007,.007,.255,6),bronze,Math.sin(i*1.047)*.091,0,Math.cos(i*1.047)*.091)
+ const {body:lamp,light,tick:swing}=lantern(boat,w.high)
+ const blue=new T.PointLight(0x66e9e9,1.9,4.1)
+ blue.position.set(0,1.32,-1.04);boat.add(blue)
  const moon=new T.DirectionalLight(0xffd0a6,2.7);moon.position.set(-5,2,-5)
  s.add(new T.HemisphereLight(0xacd4ec,0x44636f,1.26),moon)
  // A weathered brass ferry automaton. In place of a face, an impossible orrery.
@@ -131,14 +100,15 @@ export const create:Factory=w=>{
  const bmap=new T.CanvasTexture(bitmap)
  const flareSprite=new T.Sprite(new T.SpriteMaterial({map:bmap,opacity:.91,blending:T.AdditiveBlending,depthWrite:false,transparent:true}))
  bulb.add(flareSprite);flareSprite.scale.set(2.83,2.83,1)
- const lampGlow=flareSprite.clone();lampGlow.scale.set(.84,.84,1);lamp.add(lampGlow)
+ const lampGlow=flareSprite.clone();lampGlow.material=flareSprite.material.clone()
+ lampGlow.material.opacity=.6;lampGlow.position.z=.087;lamp.add(lampGlow)
  let answer=-1,heard=-1,received=0,lastResponse=-5
- function signals(t:number,press:boolean){
+ function signals(t:number,dt:number,press:boolean){
   const window=[10,20,30,40,50,59].findIndex(x=>t>=x&&t<x+4.4)
   const ready=window>=0&&answer!==window&&received<3
   const returning=received===3?T.MathUtils.smoothstep(t,lastResponse,lastResponse+10):0
   skiff.position.set(6.7+returning*16,0,-18-returning*23)
-  if(c.aspect<.81)skiff.position.x*=.57
+  skiff.position.x*=1-.43*portrait
   const {x,z}=skiff.position,port=height(x-1.24,z,t),starboard=height(x+1.24,z,t)
   skiff.position.y=.17+(port+starboard+2*height(x,z,t))*.25
   skiff.rotation.z=Math.atan2(starboard-port,2.48)
@@ -148,9 +118,9 @@ export const create:Factory=w=>{
   flareSprite.material.opacity=ready?.79+.17*Math.sin(5.6*t):.45
   if(ready&&heard!==window){w.sound('pulse',.66);heard=window}
   if(ready&&press){answer=window;received++;lastResponse=t;w.sound('chime',-.54)}
-  light.intensity=1.41+.082*Math.sin(t*23)+Math.exp(-Math.max(t-lastResponse,0)*2.7)*6
-  lampGlow.scale.setScalar(.29+light.intensity*.098)
-  glow.color.setHex(received===3?0xabffef:0xffcb70)
+  swing(t,dt,lastResponse,received===3,w.reduced)
+  lampGlow.scale.setScalar(.32+light.intensity*.078)
+  lampGlow.material.color.copy(light.color)
   if(received===3)flare.color.setHex(0x84f0e2)
   if(ready&&answer!==window)w.hud('',copy.signals[0]+'   ·   '+received+'/3',copy.signals[1])
   else if(t-lastResponse<3)w.hud('',received===3?copy.signals[2]:'✓   '+received+'/3')
@@ -158,15 +128,24 @@ export const create:Factory=w=>{
  }
  let line=-1,storm=false,hit=false
  const destination=v(0,0,0)
- c.fov=c.aspect<1?79:55;c.updateProjectionMatrix()
+ // Frame both signalling boats even in a portrait viewport or after rotation.
+ let lastAspect=0,portrait=0
+ function frameSea(){
+  if(lastAspect===c.aspect)return
+  lastAspect=c.aspect
+  portrait=1-T.MathUtils.smoothstep(c.aspect,.54,1.05)
+  c.fov=T.MathUtils.lerp(55,83,portrait)
+  c.updateProjectionMatrix()
+ }
  return {tick(f){
   if(f.skip){w.done();return}
+  frameSea()
   const t=tm.value=f.time,impact=77.6,sw=w.reduced?.14:1
   const idx=dialogue.findIndex(([a,b])=>t>=+a&&t<+b)
   if(idx>=0&&idx!==line){line=idx;const [,end,who,words]=dialogue[idx];w.say((who==='guide'?'CODEX  /  ':'')+(copy.speech?.[idx]??words),+end-t)}
-  signals(t,f.pressed)
   if(t>67&&!storm){storm=true;w.music('wave');w.sound('rush',-.6)}
   waves(t,f.dt,sw)
+  signals(t,f.dt,f.pressed)
   moon.intensity=2.7-2.27*T.MathUtils.smoothstep(t,65,73)
   g.position.y=1.46+Math.sin(t*1.23)*.045
   pose(t,idx>=0&&dialogue[idx][2]==='guide',sw)
@@ -176,7 +155,9 @@ export const create:Factory=w=>{
   const rise=T.MathUtils.smoothstep(t,70.5,76.8)
   const crash=T.MathUtils.smoothstep(t,impact-.69,impact+.63)
   if(t>impact-1.6&&!hit){hit=true;w.sound('rush',.21);w.sound('impact')}
-  c.position.set(.16-.39*push*sw,1.24+.16*push*sw,1.51-.74*push*sw)
+  const travel=push*sw
+  c.position.set(.16-.39*travel+portrait*(-.39+.32*travel),
+    1.24+.16*travel,1.51-.74*travel+portrait*(.37+.39*travel))
   boat.localToWorld(c.position);c.position.y-=crash*4
   destination.set(0,1.12+.25*push*sw+rise*2.54,-1.15);boat.localToWorld(destination)
   c.lookAt(destination);c.rotateZ(sw*(.39*boat.rotation.z+crash*1.35))

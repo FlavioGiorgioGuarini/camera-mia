@@ -1,3 +1,4 @@
+import {shore} from './shore'
 import {liquidView} from './liquid-view'
 import {cluster} from './instrument'
 import {parasite} from './wound'
@@ -149,7 +150,7 @@ export function run(host:HTMLElement,o:Options){
   if(w){w.camera.aspect=innerWidth/innerHeight;w.camera.updateProjectionMatrix()}
  }
  window.addEventListener('resize',resize,{signal})
- canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();menu('lost')},{signal})
+ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();++serial;menu('lost')},{signal})
  canvas.addEventListener('webglcontextrestored',()=>{if(state==='lost')void start(save)},{signal})
  function hud(a:string,b='',c=''){
   if(objective.textContent!==a)objective.textContent=a
@@ -238,7 +239,8 @@ export function run(host:HTMLElement,o:Options){
   if(chapter===0)sound.speak(elapsed)
   frame=requestAnimationFrame(draw)
  }
- async function start(visit:Visit){
+ let land:ReturnType<typeof shore>|undefined
+ async function start(visit:Visit,washedAshore=false){
   const token=++serial
   chapter=visit.chapter;finished=false;save=visit;attribution.hidden=![2,7,8].includes(chapter)
   dial();menu('loading');sound.clear()
@@ -247,6 +249,7 @@ export function run(host:HTMLElement,o:Options){
   r.renderLists.dispose();speech=elapsed=injury=step=fatal=0;ambush=-18;text.textContent='';lantern=true
   mark.textContent='DOMAIN   /   0'+chapter;hud('');cover.style.opacity='0'
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(innerWidth<660?79:68,innerWidth/innerHeight,.04,350)
+  land=washedAshore&&!o.reduced?shore(camera):undefined
   injuryView=chapter?parasite(camera):undefined
   scene.add(camera);scene.background=new T.Color(0x040608)
   torch=new T.SpotLight(0xffefd7,115,35,.44,.68,1.62);torch.position.set(.13,-.1,-.06);torch.target.position.set(.02,-.1,-7)
@@ -292,11 +295,12 @@ export function run(host:HTMLElement,o:Options){
    }
    injuryView?.render(dt,w.mild,w.reduced)
    choices();dial(chapter===6&&w.driving&&w.hp>0?w.mach:undefined,chapter===2&&w.hp>0?w.kph:undefined)
-   if(finished){if(chapter===chapters.length-1){try{localStorage.removeItem(slot)}catch{}menu('end')}else void start({chapter:chapter+1});return}
+   if(finished){if(chapter===chapters.length-1){try{localStorage.removeItem(slot)}catch{}menu('end')}else void start({chapter:chapter+1},chapter===0&&elapsed>=78&&!f.skip);return}
    if(!w.cinematic){
     w.camera.position.copy(w.pos);w.camera.position.y+=w.eye
     w.camera.rotation.set(w.pitch,w.yaw,0,'YXZ')
    }
+   if(land&&!land(elapsed,w.reduced))land=undefined
    torch.visible=lantern&&!w.cinematic&&chapter!==6
    root.classList.toggle('cr-film',w.cinematic)
    root.classList.toggle('cr-driving',!!w.driving);jump.hidden=!w.cinematic||!!w.driving;tip.hidden=touch||elapsed>7||w.cinematic
