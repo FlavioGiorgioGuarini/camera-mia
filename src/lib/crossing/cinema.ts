@@ -1,7 +1,10 @@
+import {foley} from './cinema-foley'
+import {foyer} from './cinema-foyer'
+import {usher} from './cinema-usher'
 import * as T from 'three'
 import type {Factory,Frame} from './api'
 import {festival,filmLength,number} from './cinema-films'
-import {club,doorZ,lobby,side,theatre,usher} from './cinema-sets'
+import {club,doorZ,lobby,side,theatre} from './cinema-sets'
 import {cinemaText,dialogue} from './cinema-i18n'
 
 type Phase='threshold'|'rave'|'stare'|'gate'|'through'|'lobby'|'film'|'leave'|'recovered'|'end'
@@ -23,10 +26,12 @@ export const create:Factory=(w,resume)=>{
   let gesture=0
   const roomName=(i:number)=>copy.films[i][0]
   let phase:Phase='threshold',since=0,room=0,elapsed=0,watched=0,stamp=0,warning=false
-  let attack=0,alarm=0,blow=0,cooldown=0,closing=0
+  let flight=0,attack=0,alarm=0,blow=0,cooldown=0,closing=0
   let targetYaw=0,targetPitch=0,stalker=false
   const next=(p:Phase)=>{phase=p;since=0}
   const night=club(scene,w.high,w),hall=lobby(scene,copy),roomSet=theatre(scene,w.high,it,w,copy)
+  foyer(hall.p,w.high)
+  const theatreSound=foley(w.audio)
   const hunter=usher(hall.p,w.high,w)
   const wolf=hunter.body,eye=hunter.eye
   const ballistic=new T.Vector3(),victim=new T.Vector3()
@@ -38,6 +43,8 @@ export const create:Factory=(w,resume)=>{
   const lightbox=new T.Mesh(new T.PlaneGeometry(3.21,3.8),new T.MeshBasicMaterial({color:0x9bfff4,fog:false}))
   lightbox.position.set(0,1.84,-91.58);hall.p.add(lightbox)
   function local(which:'club'|'lobby'|'film'){
+    theatreSound?.silence()
+    w.beam=which==='lobby'?40:undefined
     night.p.visible=which==='club';hall.p.visible=which==='lobby';roomSet.p.visible=which==='film'
     fog.density=which==='club'?.031:which==='lobby'?.047:.018
   }
@@ -54,8 +61,8 @@ export const create:Factory=(w,resume)=>{
   function arrive(z:number,first=false){
     local('lobby');next('lobby');place(z)
     hall.update(seen);hall.lamp.position.z=z
+    w.music('cinema')
     if(first){
-      w.music('cinema')
       wolf.position.set(-.82,0,Math.max(-89,z-13))
       if(abs(z-wolf.position.z)<7)wolf.position.z=z+9
       w.say(safe>0?story.shield:copy.noTicket,3)
@@ -65,7 +72,7 @@ export const create:Factory=(w,resume)=>{
       wolf.position.z=z< -8?z+6:z-6
     }
     wolf.visible=safe<=0;eye.visible=false;attack=0;alarm=0;blow=w.mild?.95:.53;cooldown=w.mild?3.5:Math.max(.05,1.1-.1*seen.size)
-    hunter.animate(0,false,0)
+    flight=0;hunter.animate(0,0,0,13,0,1.6)
     save(z)
   }
   function seatDistance(){
@@ -75,6 +82,7 @@ export const create:Factory=(w,resume)=>{
     gesture=0
     room=i;watched=0;elapsed=0;stamp=seen.has(i)?1:0;warning=false;stalker=false
     local('film');next('film');roomSet.enter(i)
+    w.music('reel-'+number(i))
     // Keep the entire 2:1 image visible in portrait as well as landscape.
     const distance=seatDistance()
     place(distance-5.11,0,atan2(3.19-w.eye,distance))
@@ -83,52 +91,61 @@ export const create:Factory=(w,resume)=>{
   }
   function fight(f:Frame){
     const dx=pos.x-wolf.position.x,dz=pos.z-wolf.position.z
-    const d=Math.max(.001,hypot(dx,dz)),running=d<10
+    const d=Math.max(.001,hypot(dx,dz))
     const exposed=f.light||f.run&&(!!f.right||!!f.forward)
     const pace=(w.mild?1.81:2.73)+seen.size*.052
-    const dt=f.dt
+    const dt=f.dt,bearing=-Math.sin(wolf.rotation.y-w.yaw)
+    const sound=(event:'gulp'|'rattle'|'snap'|'step')=>theatreSound?.sound(event,d,bearing,w.mild)
     const v=pace*dt*(exposed?1.19:.76)*(blow>0?.11:attack>0?.24:1)
-    if(d>1.3){
-      wolf.position.x+=dx*v/d;wolf.position.z+=dz*v/d
-    }
+    const travel=Math.min(v,Math.max(0,d-1.64))
+    wolf.position.x+=dx*travel/d;wolf.position.z+=dz*travel/d
     wolf.rotation.y=atan2(dx,dz)
     blow=Math.max(0,blow-dt)
     alarm-=dt;cooldown-=dt
     if(d<6.2&&alarm<=0){
-      w.sound('growl',-Math.sin(wolf.rotation.y-w.yaw))
+      sound('gulp')
       alarm=3.1
     }
     if(d<1.83&&blow<=0){
-      w.hurt(w.mild?91:204);w.sound('impact');blow=1.6
+      w.hurt(w.mild?91:204);sound('snap');w.sound('impact');blow=1.6
     }
-    if(!eye.visible&&attack<=0&&d>3&&d<14&&cooldown<=0){
+    if(flight<=0&&attack<=0&&d>3&&d<14&&cooldown<=0){
       attack=1.15;victim.copy(pos);victim.y=w.eye
-      w.sound('pulse',dx/d)
+      w.sound('pulse',bearing);sound('rattle')
     }
-    if(attack>0){
-      attack-=dt
-      if(attack<=0){
-        const angle=wolf.rotation.y
-        eye.position.set(wolf.position.x+.8*cos(angle),2.34,wolf.position.z-.8*sin(angle))
-        ballistic.copy(victim).sub(eye.position).normalize()
-        eye.visible=true;eye.rotation.y=atan2(ballistic.x,ballistic.z)
-        w.sound('rush');cooldown=w.mild?5:3.3
-      }
+    const winding=attack>0
+    attack=Math.max(0,attack-dt)
+    const foot=hunter.animate(f.time,dt,travel,d,winding?1-attack/1.15:0,1.6-blow,flight>0)
+    if(foot&&d<10)sound('step')
+    if(winding&&attack===0){
+      // The centre of the leading eye is already in hall coordinates at the lip.
+      // Freeze the aim on the warning, allowing a lateral dodge on either side.
+      ballistic.copy(victim).sub(eye.position)
+      const seconds=Math.max(.32,ballistic.length()/(w.mild?4.7:7.8))
+      ballistic.divideScalar(seconds);ballistic.y+=1.46*seconds
+      flight=seconds+.44
+      w.sound('rush');cooldown=w.mild?5:3.3
     }
-    if(eye.visible){
-      eye.position.addScaledVector(ballistic,(w.mild?4.7:7.8)*dt);eye.rotation.z+=dt*(w.reduced?.8:4.2)
+    if(flight>0){
       const ep=eye.position
+      eye.rotation.y=atan2(ballistic.x,ballistic.z)
+      eye.rotation.z+=dt*(w.reduced?.8:4.2)
+      ep.addScaledVector(ballistic,dt);ep.y-=1.46*dt*dt
+      ballistic.y-=2.92*dt;flight=Math.max(0,flight-dt)
       if(hypot(pos.x-ep.x,w.eye-ep.y,pos.z-ep.z)<.67){
-        eye.visible=false;w.hurt(w.mild?49:113);w.sound('impact')
+        flight=0;w.hurt(w.mild?49:113);w.sound('impact')
       }
-      if(abs(ep.x)>2.94||ep.z< -91||ep.z>2.9||ep.y<.34||cooldown<1.3)eye.visible=false
+      if(abs(ep.x)>2.94||ep.z< -91||ep.z>2.9||ep.y<.34)flight=0
     }
-    hunter.animate(f.time,running,attack>0?1-attack/1.15:0)
     return d
+  }
+  function smoothBeam(d:number){
+    return T.MathUtils.smoothstep(d,1.787,7.77)
   }
   function corridor(f:Frame){
     w.move(f,(x,z)=>abs(x)<2.36&&z> -90.79&&z<2.8)
     hall.lamp.position.z=pos.z
+    // Keep detail as the visitor's light comes into contact with the face.
     const all=seen.size===festival.length
     if(safe>0){
       safe=Math.max(0,safe-f.dt)
@@ -139,6 +156,8 @@ export const create:Factory=(w,resume)=>{
       }
     }
     const dist=safe>0?Infinity:fight(f)
+    const edge=smoothBeam(dist)
+    w.beam=1.1+edge*42
     if(w.hp<=0)return
     const nearby=festival.findIndex((_,i)=>abs(doorZ(i)-pos.z)<2.06&&pos.x*side(i)>-1.6)
     let goal=-1
@@ -164,7 +183,9 @@ export const create:Factory=(w,resume)=>{
     w.move(f,(x,z)=>abs(x)<5.86&&z> -2.96&&z<10.98&&(abs(x)<.66||z<-.91||z>9.14||abs(x)>5.39),2.24,4.2)
     const ax=-pos.x,az=5.11+pos.z
     const facing=(cos(w.yaw)*az-sin(w.yaw)*ax)/hypot(ax,az)>.89&&abs(w.pitch-atan2(3.19-w.eye,hypot(ax,az)))<.49
-    if(facing||stamp)elapsed+=f.dt
+    const filmDt=f.mediaDt??f.dt
+    if(facing||stamp)elapsed+=filmDt
+    w.project?.(elapsed,facing||!!stamp)
     if(!facing&&!stamp&&f.pressed){w.yaw=atan2(-ax,az);w.pitch=atan2(3.19-w.eye,hypot(ax,az))}
     const clue=!!stamp&&missing.includes(room)&&!found.has(room)
     // Answer the call only when the visitor is deliberately facing the performer.
@@ -179,7 +200,7 @@ export const create:Factory=(w,resume)=>{
       stalker=true;w.sound('growl',side(room)*.8)
     }
     if(!stamp){
-      if(facing)watched+=f.dt
+      if(facing)watched+=filmDt
       const secs=Math.max(0,Math.ceil(filmLength-watched))
       w.hud(number(room)+'   '+roomName(room),facing?copy.watch+'   ·   '+secs+' '+copy.second:copy.face,facing?'':copy.center)
       if(watched>=filmLength){
@@ -214,7 +235,7 @@ export const create:Factory=(w,resume)=>{
     local('club');w.music('rave');place(5.2);w.cinematic=true
     night.animate(0,0,0,0)
   }
-  return {tick(f:Frame){
+  return {dispose:()=>theatreSound?.silence(),tick(f:Frame){
     since+=f.dt
     const skip=f.skip||w.reduced
     switch(phase){

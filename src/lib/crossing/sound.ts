@@ -14,6 +14,8 @@ export function orchestra(lang:string){
  const abort=new AbortController(),active=new Set<AudioBufferSourceNode>()
  let last='',id=0,stopped=true,silent=false,enabled=true,offset=0,start=0,vol=0
  let dialogue:AudioBuffer|undefined,voice:AudioBufferSourceNode|undefined,cue:AudioBuffer|undefined
+ let corridor:AudioBuffer|undefined
+ let projection=false,holding=false,head=0
  let track:{node:AudioBufferSourceNode,channel:GainNode}|undefined
  const ramp=(param:AudioParam,target:number,s=.045)=>param.setTargetAtTime(target,ctx.currentTime,s)
  function levels(v:number,on:boolean,mute=false){
@@ -32,23 +34,46 @@ export function orchestra(lang:string){
   n.start(0,at%buffer.duration);active.add(n);n.onended=()=>{n.disconnect();active.delete(n)}
   return n
  }
- function fade(){
+ function fade(duration=.2){
   if(!track)return
-  const {channel,node}=track;ramp(channel.gain,0,.2);node.stop(ctx.currentTime+1.1);track=undefined
+  const {channel,node}=track;ramp(channel.gain,0,duration);node.stop(ctx.currentTime+duration*5.5);track=undefined
  }
  function begin(){
-  if(stopped||!cue)return
-  fade()
+  if(stopped||holding||!cue)return
+  fade(projection?.035:.2)
   const channel=ctx.createGain();channel.gain.value=0;channel.connect(amb)
+  if(projection){offset=head;start=ctx.currentTime}
   track={node:source(cue,channel,true,offset),channel}
-  ramp(channel.gain,1,.28)
+  ramp(channel.gain,1,projection?.038:.28)
  }
  function music(name:string){
   if(last===name)return
+  const film=name.startsWith('reel-')
+  // Do not let the previous score leak into a slow-loading projection.
+  if(projection||film)fade(.035)
+  projection=film;holding=false;head=0
   last=name;cue=undefined;offset=0;start=ctx.currentTime
   const key=++id
   levels(vol,enabled,silent)
-  void load(name).then(b=>{if(key===id){cue=b;begin()}}).catch(()=>{if(key===id)fade()})
+  if(name==='cinema'&&corridor){cue=corridor;begin();return}
+  void load(name).then(b=>{
+   if(key!==id)return
+   if(name==='cinema')corridor=b
+   cue=b;begin()
+  }).catch(()=>{if(key===id)fade()})
+ }
+ // The projector stops while the viewer is turned away. Seek on a late
+ // decode, after a pause or after a long frame on a slower phone.
+ function project(position:number,playing:boolean){
+  if(!projection)return
+  head=position
+  if(!playing){
+   if(!holding)fade(.035)
+   holding=true
+   return
+  }
+  const drift=Math.abs(ctx.currentTime-start+offset-position)
+  if(holding||cue&&drift>.145){holding=false;begin()}
  }
  const dubbed=Object.hasOwn(takes,lang)
  let current:string='',token=0,local:SpeechSynthesisVoice|undefined
@@ -133,7 +158,7 @@ export function orchestra(lang:string){
   if(!stopped)return
   stopped=false;start=ctx.currentTime;levels(vol,enabled,silent);begin();perform()
  }
- function clear(){pause();endUtterance();current='';token++;id++;last='';dialogue=duet=cue=undefined;offset=0}
+ function clear(){pause();endUtterance();current='';token++;id++;last='';dialogue=duet=cue=corridor=undefined;offset=head=0;projection=holding=false}
  const sound:World['sound']=(kind,pan=0)=>{
   if(stopped||vol<=0)return
   const [hz,length,amp,cut]={
@@ -151,5 +176,5 @@ export function orchestra(lang:string){
   o.start();o.stop(now+length)
  }
  function dispose(){clear();abort.abort();active.forEach(n=>n.stop());limiter.disconnect();bus.disconnect()}
- return {audio:{ctx,fx,noise},music,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
+ return {audio:{ctx,fx,noise},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
 }

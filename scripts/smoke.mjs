@@ -118,3 +118,13 @@ for(const lite of [true,false]){
  assert(control.resize(3840,2160,3)**2*3840*2160<=(lite?1500001:3500001))
 }
 console.log('PASS · 14 encounter scripts, 5 duet files and adaptive resolution')
+
+const cinemaScores=new Set()
+for(let n=1;n<=17;n++){
+ const track=fs.readFileSync(dist+'crossing/reel-'+String(n).padStart(2,'0')+'.mp3')
+ assert.ok(track.length>100000&&track.length<151000)
+ assert.ok(track[0]===255&&(track[1]&224)===224)
+ cinemaScores.add(createHash('sha256').update(track).digest('hex'))
+}
+assert.equal(cinemaScores.size,17)
+console.log('PASS · 17 unique short-film scores')

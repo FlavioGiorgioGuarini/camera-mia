@@ -1,3 +1,4 @@
+import {portrait} from './cinema-portrait'
 import type {CinemaText,Echoes} from './cinema-i18n'
 // Seventeen independent eight-second vector shorts for the nocturnal festival.
 // Every shape is drawn locally. The figures represent fictional institutions.
@@ -25,7 +26,9 @@ export const number=(i:number)=>String(i+1).padStart(2,'0')
 const ink='#160f20', paper='#f9ebce', blue='#5f6680', white='#fff8e4'
 export function paint(ctx:CanvasRenderingContext2D,id:number,seconds:number,it:boolean,reduced:boolean,copy?:CinemaText,recovered?:Echoes){
   const film=festival[id], red='#'+film[4].toString(16).padStart(6,'0')
-  const t=Math.floor(seconds*(reduced?6:12))/(reduced?6:12)
+  const frameTime=Math.floor(seconds*(reduced?6:12))/(reduced?6:12)
+  // Keep the entire middle reel, compressing its own clock between the two cuts.
+  const t=recovered?frameTime:Math.max(0,Math.min(8,(frameTime-1.31)*8/5.15))
   const {sin,cos,PI}=Math, two=PI*2
   const cut=(at:number,d:number)=>{const a=Math.max(0,Math.min(1,(t-at)/d));return a*a*(3-2*a)}
   const a=cut(.3,2),b=cut(2.4,2.1),c=cut(4.7,1.9)
@@ -455,6 +458,11 @@ export function paint(ctx:CanvasRenderingContext2D,id:number,seconds:number,it:b
     closeup(x,246,reduced?1.13:size,right)
     ctx.restore()
   }
+  if(frameTime<1.6||frameTime>=6.2){
+    const opacity=frameTime<1.6?(1.6-frameTime)/.28:(frameTime-6.2)/.25
+    ctx.globalAlpha=reduced?1:Math.min(1,opacity)
+    portrait(ctx,id,frameTime,reduced,red)
+  }
   ctx.restore()
   rect(0,0,1000,56);rect(0,448,1000,52)
   rect(0,0,94,56,red)
@@ -463,6 +471,6 @@ export function paint(ctx:CanvasRenderingContext2D,id:number,seconds:number,it:b
   ctx.direction=copy?.rtl?'rtl':'ltr'
   caption((translated?.[0]??film[it?0:1]).toLocaleUpperCase(copy?.locale),533,29,25,white)
   caption(t>4?(translated?.[1]??film[it?2:3]):'•   •   •',500,475,25,white)
-  rect(0,496,1000*Math.min(1,t/filmLength),4,red)
+  rect(0,496,1000*Math.min(1,frameTime/filmLength),4,red)
   ctx.restore()
 }

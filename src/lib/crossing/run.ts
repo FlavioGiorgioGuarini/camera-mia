@@ -274,7 +274,7 @@ export function run(host:HTMLElement,o:Options){
   }
   camera.add(torch,torch.target)
   w={scene,camera,touch,lang:o.lang,high:!o.lite,reduced:o.reduced,mild:o.low,it,pos:new T.Vector3(),yaw:0,pitch:0,eye:1.64,cinematic:false,speed:1,hp:1200,
-    move,hurt,hud,say,line,audio:sound.audio,sound:sound.sound,music:sound.music,checkpoint,done:()=>{finished=true}}
+    move,hurt,hud,say,line,audio:sound.audio,sound:sound.sound,music:sound.music,project:sound.project,checkpoint,done:()=>{finished=true}}
   resize();levels()
   try{
    const code=chapters[chapter]().catch(error=>{
@@ -324,7 +324,7 @@ export function run(host:HTMLElement,o:Options){
   const next=resolution.sample(delta)
   if(next!==ratio){ratio=next;r.setPixelRatio(next)}
   if(!w.cinematic)steer((lookX+code('ArrowRight')-code('ArrowLeft'))*dt*610,lookY*dt*500)
-  const f={dt,time:elapsed,forward:code('KeyW')-code('KeyS')+code('ArrowUp')-code('ArrowDown')+walkZ,right:code('KeyD')-code('KeyA')+walkX+(w.driving?code('ArrowRight')-code('ArrowLeft'):0),run:runFast||keys.has('ShiftLeft')||keys.has('ShiftRight'),use:tap||held||keys.has('KeyE'),pressed:tap,light:lantern,skip}
+  const f={dt,mediaDt:clamp(delta*.001,0,.25),time:elapsed,forward:code('KeyW')-code('KeyS')+code('ArrowUp')-code('ArrowDown')+walkZ,right:code('KeyD')-code('KeyA')+walkX+(w.driving?code('ArrowRight')-code('ArrowLeft'):0),run:runFast||keys.has('ShiftLeft')||keys.has('ShiftRight'),use:tap||held||keys.has('KeyE'),pressed:tap,light:lantern,skip}
   tap=skip=false
   if(elapsed>speech)text.textContent=''
   try{
@@ -345,7 +345,7 @@ export function run(host:HTMLElement,o:Options){
    // every time the torch is lowered to read a sheet or enter the car.
    const lit=lantern&&!w.cinematic&&chapter!==6
    torch.visible=chapter===1||lit
-   torch.intensity=lit?115:0
+   torch.intensity=lit?(w.beam??115):0
    if(chapter===1){torch.shadow.autoUpdate=lit;torch.shadow.needsUpdate=lit}
    root.classList.toggle('cr-film',w.cinematic)
    root.classList.toggle('cr-driving',!!w.driving);jump.hidden=!w.cinematic||!!w.driving;tip.hidden=touch||elapsed>7||w.cinematic

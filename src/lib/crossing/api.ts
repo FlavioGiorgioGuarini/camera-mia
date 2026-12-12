@@ -2,11 +2,13 @@ import type { Scene, PerspectiveCamera, Vector3, Texture } from 'three'
 export interface Frame {
   /** seconds clamped to 0.05, elapsed seconds in chapter */
   dt:number; time:number
+  /** Foreground delta for media playback, independent of the physics step. */
+  mediaDt?:number
   /** camera forward / right, normalized components -1..1. positive yaw looks left (-Z default) */
   forward:number; right:number; run:boolean; use:boolean; pressed:boolean; light:boolean; skip:boolean
 }
 export interface World {
-  mach?:number; kph?:number; trip?:number; focus?:number; actions?:{label:string;run:()=>void}[]
+  mach?:number; kph?:number; trip?:number; focus?:number; beam?:number; actions?:{label:string;run:()=>void}[]
   audio?:{ctx:AudioContext;fx:GainNode;noise:AudioBuffer}
   scene:Scene; lang?:string; touch:boolean; camera:PerspectiveCamera; high:boolean; reduced:boolean; mild:boolean; it:boolean
   /** navigation state in meters. Engine sets camera using pos + eye at end unless cinematic=true */
@@ -19,6 +21,7 @@ export interface World {
   say:(line:string,seconds?:number)=>void
   sound:(kind:'chime'|'impact'|'growl'|'step'|'click'|'rush'|'pulse',pan?:number)=>void
   music:(name:string)=>void
+  project?:(position:number,playing:boolean)=>void
   /** Save a JSON-serializable resumable chapter state. Sparse checkpoints only. */
   checkpoint:(data:unknown)=>void
   done:()=>void
