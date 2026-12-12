@@ -1,4 +1,4 @@
-import type { Scene, PerspectiveCamera, Vector3 } from 'three'
+import type { Scene, PerspectiveCamera, Vector3, Texture } from 'three'
 export interface Frame {
   /** seconds clamped to 0.05, elapsed seconds in chapter */
   dt:number; time:number
@@ -23,5 +23,5 @@ export interface World {
   checkpoint:(data:unknown)=>void
   done:()=>void
 }
-export type Level={tick:(f:Frame)=>void; dispose?:()=>void}
+export type Level={ready?:Promise<Texture[]>; tick:(f:Frame)=>void; dispose?:()=>void}
 export type Factory=(w:World,resume?:any)=>Level

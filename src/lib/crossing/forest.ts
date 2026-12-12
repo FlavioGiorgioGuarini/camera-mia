@@ -3,8 +3,12 @@ import {forestSound} from './forest-sound'
 import * as T from 'three'
 import type {World,Frame,Factory} from './api'
 import {glowMap,vec,seed,places,car,woodland,group,mesh,halo,ceramic,TAU} from './forest-land'
-import type {Terrain} from './forest-land'
-import {paper,fibre,stalker,coupe,receiver} from './forest-entities'
+import {base as siteBase} from '../catalog'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {surfaces} from './forest-surfaces'
+import {coupe} from './forest-car'
+import {Terrain} from './forest-land'
+import {paper,fibre,stalker,receiver} from './forest-entities'
 import {localize} from './forest-text'
 import {collapse} from './forest-fall'
 
@@ -22,12 +26,25 @@ function haze(w:World,root:T.Group,map:T.Texture){
     vertexShader:`varying vec3 dir;
       void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec3 dir;
+    float hash(vec2 p){
+      vec3 r=fract(p.xyx*vec3(.1031,.1030,.0973));
+      r+=dot(r,r.yzx+33.33);
+      return fract((r.x+r.y)*r.z);
+    }
+    float cloud(vec2 p){
+      vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
+      return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);
+    }
     void main(){
       vec3 d=normalize(dir),l=normalize(vec3(-.26,.39,-1.));
       float dist=length(d-l);
       vec3 color=mix(vec3(.036,.073,.085),vec3(.002,.006,.02),smoothstep(.0,.63,d.y));
       color+=vec3(.47,.59,.56)*exp(-9.*dist)+vec3(.8)*(1.-smoothstep(.038,.041,dist));
-      color+=vec3(.006,.009,.011)*sin(d.x*14.+sin(d.y*33.))*sin(d.y*56.+cos(d.z*14.));
+      vec2 p=d.xz*vec2(3.2,6.6)/max(.15,d.y+.13);
+      float vapour=cloud(p)*.5+cloud(p*2.7)*.29+cloud(p*6.9)*.14+cloud(p*15.3)*.07;
+      float cover=smoothstep(.35,.8,vapour);
+      color*=1.-cover*.82;
+      color+=cover*vec3(.036,.054,.062)*(.31+exp(-2.2*dist));
       gl_FragColor=vec4(color,1.);
       #include <colorspace_fragment>
     }`
@@ -117,17 +134,20 @@ export const create:Factory=(w,resume)=>{
   const it=w.it,text=localize(w.lang,it)
   const root=group(w.scene),woods=group(root),road=group(root),atmosphere=group(root)
   const map=glowMap(),weather=haze(w,atmosphere,map)
-  const field=woodland(woods,w.high,map)
-  const relays=[
+  let mask=Number(resume?.mask)&127
+  const roadStart=mask===127&&['drive','chase','verge'].includes(resume?.stage)
+  const maps=surfaces(w.high,siteBase)
+  const field=roadStart?new Terrain():woodland(woods,w.high,map,maps)
+  const relays=(roadStart?[]:[
     {x:4.25,z:39.66,angle:-1.08,site:0},
     {x:33.7,z:25.7,angle:-.98,site:2}
-  ].map(station=>{
+  ]).map(station=>{
     const {x,z,angle}=station
     field.rect(x,z,.58,.58)
     return {...station,animate:receiver(woods,map,x,z,angle)}
   })
-  const path=navigator(field)
-  const vehicle=coupe(root,map),chassis=vehicle.body
+  const path=roadStart?((_x:number,_z:number,x:number,z:number)=>[x,z]):navigator(field)
+  const vehicle=coupe(root,map,w.high),chassis=vehicle.body,beam=vehicle.beam.intensity
   const monster=fibre(root,map,w.high,w.mild)
   const jaw=monster.body
   const stranger=stalker(road,map,w.mild)
@@ -135,17 +155,17 @@ export const create:Factory=(w,resume)=>{
   const red=new T.PointLight(0xe54427,2,7)
   const ember=new T.PointLight(0xff9b54,3.8,5)
   root.add(red,ember)
-  let mask=Number(resume?.mask)&127
   let signal=Number(resume?.signal)&3,charge=0,tuning=-1,prompted=0
   const save=(data:Record<string,unknown>)=>w.checkpoint(signal?{...data,signal,mask}:{...data,mask})
   let stage:Stage='woods',elapsed=0,reading=-1,bookTime=0
-  let roadReady=false,transitioned=false,count=0
+  let transitioned=false,count=0
   const brain=hunter(),overtake=roadChase(),layers=forestSound(w.audio)
   let rest=0,pulse=0,pursuit=false,warn=0
   let steer=0,brake=0,lastBarrier=-1,pathAt=-1,routeAt=-1,routeId=-1
   let waypoint=[0,0],guide=[0,0],initial=vec(),orbital=false,scored=false
   const written=new T.MeshBasicMaterial({color:0xff9d49})
   const letters=places.map(([x,z],i)=>{
+    if(i<7&&(mask&(1<<i))){count++;return null}
     const base=group(i===7?road:woods,x,0,z)
     const sheet=paper(i,it)
     sheet.position.set(0,1.34,.04)
@@ -156,36 +176,50 @@ export const create:Factory=(w,resume)=>{
     const flame=halo(base,map,0xff963a,0,1.91,.083,3,.84)
     const veil=halo(base,map,0xffcf78,0,2.4,.05,1,.41)
     veil.scale.set(.55,4,1)
-    if(i<7&&(mask&(1<<i))){base.visible=false;count++}
     return {base,sheet,flame}
   })
   const barriers:T.Group[]=[]
   function prepareRoad(){
-    if(roadReady)return
-    woodland(road,w.high,map,true)
-    roadReady=true
+    woodland(road,w.high,map,maps,true)
+    function join(parts:T.BufferGeometry[]){
+      const geo=mergeGeometries(parts)
+      parts.forEach(p=>p.dispose())
+      return geo
+    }
+    const legs=join([-1,1].map(s=>new T.BoxGeometry(.25,1.3,.28).translate(s*1.97,.65,0)))
+    const board=new T.BoxGeometry(4.74,.81,.19)
+    const bands=[-1,1].map(side=>join(Array.from({length:9},(_,k)=>
+      new T.BoxGeometry(.23,.9,.03).rotateZ(-.42*side).translate(.5*(k-4),.81,.119))))
     const worn=ceramic(0xbb8357),stripe=new T.MeshBasicMaterial({color:0xe7763f}),grey=ceramic(0x545353)
     detour.forEach((z,i)=>{
       const sign=group(road,-2*lanes[i],.09,z)
       barriers.push(sign)
+      mesh(sign,legs,grey)
       for(const s of [-1,1]){
-        mesh(sign,new T.BoxGeometry(.25,1.3,.28),grey,s*1.97,.65)
         halo(sign,map,0xf76228,s*1.97,1.31,0,1.34,.82)
       }
-      mesh(sign,new T.BoxGeometry(4.74,.81,.19),worn,0,.81)
-      for(let k=-4;k<=4;k++)mesh(sign,new T.BoxGeometry(.23,.9,.03),stripe,.5*k,.81,.119).rotation.z=-.42*lanes[i]
+      mesh(sign,board,worn,0,.81)
+      mesh(sign,bands[lanes[i]>0?1:0],stripe)
     })
+  }
+  prepareRoad()
+  function followCar(close:number){
+    const c=w.camera,b=chassis.position
+    const narrow=1-ease(c.aspect,.5,1.22)
+    const offset=w.reduced?-2.4:-5.2+.67*close
+    c.position.set(b.x+offset*(1-.56*narrow),w.reduced?3:2.1+3.1*close,b.z+7.61+1.6*narrow)
+    c.lookAt(b.x,1,b.z-5.3)
   }
   function stageTo(s:Stage){
     if(s!=='woods'&&s!=='verge')layers?.silence()
     stage=s;elapsed=0;w.driving=s==='chase'
     road.visible=s!=='woods'
     woods.visible=s==='woods'
-    if(road.visible)prepareRoad()
     stranger.body.visible=s==='turn'||s==='chase'
     jaw.visible=s==='woods'||s==='verge'||s==='rupture'
     w.cinematic=!['woods','verge'].includes(s)
-    vehicle.beam.visible=s!=='woods'
+    vehicle.beam.intensity=s==='woods'?0:beam
+    vehicle.update(s==='verge'?185-roadEnd:s==='chase'||s==='turn'?91:0,0,s==='turn'||s==='verge')
     if(s==='woods'){
       w.music('forest')
       chassis.position.set(car[0],.035,car[1])
@@ -207,6 +241,7 @@ export const create:Factory=(w,resume)=>{
       w.music('drive')
       save({stage:'drive'})
       chassis.position.set(0,.05,185)
+      followCar(0)
       w.say(text.nav,5)
     }
     if(s==='turn'){
@@ -237,11 +272,11 @@ export const create:Factory=(w,resume)=>{
       w.sound('impact');w.say(text.split,3)
       initial=w.pos.clone()
       initial.y+=w.eye
-      letters[7].base.visible=false
+      letters[7]!.base.visible=false
     }
   }
   w.yaw=0;w.pitch=-.022;w.eye=1.64
-  stageTo(count===7&&['drive','chase','verge'].includes(resume?.stage)?resume.stage:'woods')
+  stageTo(roadStart?resume.stage:'woods')
   const aim=vec()
   function facing(x:number,z:number){
     const a=Math.atan2(w.pos.x-x,w.pos.z-z)-w.yaw
@@ -252,7 +287,7 @@ export const create:Factory=(w,resume)=>{
     return ['↑','↖','←','↙','↓','↘','→','↗'][((Math.round(a*8/TAU)%8)+8)%8]
   }
   function collect(i:number){
-    const entry=letters[i]
+    const entry=letters[i]!
     layers?.silence()
     reading=i;bookTime=0
     w.cinematic=true
@@ -273,7 +308,7 @@ export const create:Factory=(w,resume)=>{
     w.sound('chime')
   }
   function showPaper(f:Frame){
-    const item=letters[reading].sheet
+    const item=letters[reading]!.sheet
     bookTime+=f.dt
     const c=w.camera
     c.position.copy(w.pos);c.position.y+=w.eye
@@ -413,7 +448,7 @@ export const create:Factory=(w,resume)=>{
     }
     const clue=can?target:arrow(guide[0],guide[1])+'  '+target+' · '+Math.ceil(d)+' '+text.metre
     if(i>=0){
-      const o=letters[i]
+      const o=letters[i]!
       o.base.rotation.y=Math.atan2(p.x-x,p.z-z)
       o.flame.material.opacity=.74+.08*Math.sin(f.time*3)
     }
@@ -435,16 +470,15 @@ export const create:Factory=(w,resume)=>{
   }
   function drive(f:Frame){
     const c=w.camera,b=chassis.position,stalker=stranger.body
-    const skip=text.skip
     red.intensity=0;ember.intensity=0
     if(stage==='drive'){
       const u=ease(elapsed,0,9.5)
       b.z=185-u*91
+      const t=Math.min(1,elapsed/9.5)
+      vehicle.update(185-b.z,6*91/9.5*t*(1-t),elapsed>6.8)
       b.x=.53*Math.sin(Math.PI*u*2)
-      const close=ease(elapsed,.5,5.7)
-      c.position.set(b.x+(w.reduced?-2.4:-5.2+.67*close),w.reduced?3:2.1+3.1*close,b.z+7.61)
-      c.lookAt(aim.set(b.x,1,b.z-5.3))
-      w.hud(text.salt,'07 / 08',skip)
+      followCar(ease(elapsed,.5,5.7))
+      w.hud(text.salt,'07 / 08')
       if(elapsed>=9.5||f.skip||f.pressed)stageTo('turn')
     }else if(stage==='turn'){
       const p=ease(elapsed,.57,2.4)
@@ -463,7 +497,7 @@ export const create:Factory=(w,resume)=>{
       }
       red.position.set(-1.51,3.8,stalker.position.z-1.6);red.intensity=w.mild?4:11
       if(elapsed>=2.62&&!warn){warn=1;w.sound('growl',.2)}
-      w.hud(text.shadow,'',skip)
+      w.hud(text.shadow)
       if(elapsed>=4.77||f.skip||f.pressed)stageTo('chase')
     }else if(stage==='chase'){
       const input=clamp(f.right,-1,1)
@@ -471,7 +505,9 @@ export const create:Factory=(w,resume)=>{
       b.x=clamp(b.x+steer*f.dt*6.66,-3.39,3.39)
       brake=Math.max(0,brake-f.dt)
       const speed=(w.mild?10.7:14.1)+(f.forward>.4?1.64:0)
-      b.z-=f.dt*speed*(brake>0?.59:1)
+      const rolling=speed*(brake>0?.59:1)
+      b.z-=f.dt*rolling
+      vehicle.update(185-b.z,rolling,brake>0)
       w.pos.copy(b)
       chassis.rotation.y=-steer*.083
       vehicle.wheel.rotation.z=-steer*.71
@@ -525,7 +561,9 @@ export const create:Factory=(w,resume)=>{
     }else{
       if(!orbital){
         road.visible=chassis.visible=jaw.visible=atmosphere.visible=false
-        red.intensity=0;w.scene.fog=null;w.scene.background=new T.Color(0x02030a)
+        red.intensity=0
+        if(w.scene.fog instanceof T.FogExp2)w.scene.fog.density=0
+        w.scene.background=new T.Color(0x02030a)
         orbital=true
         w.sound('rush')
       }
@@ -542,6 +580,7 @@ export const create:Factory=(w,resume)=>{
   }
   let lastMild:boolean|undefined
   return {
+    ready:maps.ready,
     dispose:()=>layers?.dispose(),
     tick(f){
       if(lastMild!==w.mild){

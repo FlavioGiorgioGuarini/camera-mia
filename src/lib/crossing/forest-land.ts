@@ -1,4 +1,5 @@
-// The drowned grove. Distances in metres, Y up. Everything here is generated locally.
+// The drowned grove. Distances in metres, Y up. Geometry is generated locally. See public/licenses.txt for surface maps.
+import type {Surfaces} from './forest-surfaces'
 import * as T from 'three'
 
 export const vec=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
@@ -72,6 +73,19 @@ class Batch {
     this.transforms.push(new T.Matrix4().compose(a.clone().lerp(b,.5),q,vec(r,len,r)))
     this.colors.push(new T.Color(tint))
   }
+  // The headlight shadow and camera should each only draw the stands in view.
+  cells(p:T.Object3D,road:boolean){
+    const tiles=new Map<number,Batch>()
+    this.transforms.forEach((v,i)=>{
+      const x=v.elements[12],z=v.elements[14]
+      const key=road?Math.floor(z/45):Math.floor((x+22)/44)*32+Math.floor((z+22)/44)
+      let cell=tiles.get(key)
+      if(!cell){cell=new Batch(this.geometry,this.material);tiles.set(key,cell)}
+      cell.transforms.push(v);cell.colors.push(this.colors[i])
+    })
+    this.transforms.length=this.colors.length=0
+    return Array.from(tiles.values(),b=>b.add(p))
+  }
   add(p:T.Object3D){
     const inst=new T.InstancedMesh(this.geometry,this.material,this.transforms.length)
     this.transforms.forEach((v,i)=>{inst.setMatrixAt(i,v);inst.setColorAt(i,this.colors[i])})
@@ -142,69 +156,20 @@ export class Terrain {
   floor=terrain
 }
 
-function grain(bark=false){
-  const rand=seed(bark?791:200)
-  const map=paint(512,p=>{
-    p.fillStyle='#b8b8b8'
-    p.fillRect(0,0,512,512)
-    for(let i=0;i<38000;i++){
-      const c=rand()>.51?'#ffffff':'#1c1c1c'
-      p.fillStyle=c
-      p.globalAlpha=.03+rand()*.45
-      const x=rand()*512,y=rand()*512
-      const a=.5+rand()*(bark?4:8),b=.7+rand()*(bark?45:5)
-      for(const u of [0,-512])for(const v of [0,-512])p.fillRect(x+u,y+v,a,b)
-    }
-  })
+// A small neutral tile for unpainted masonry, metal and branch tips.
+function grain(){
+  const rand=seed(200),raw=new Uint8Array(128*128*4)
+  for(let i=0;i<raw.length;i+=4){
+    raw[i]=raw[i+1]=raw[i+2]=Math.round(133+rand()*99)
+    raw[i+3]=255
+  }
+  const map=new T.DataTexture(raw,128,128)
   map.wrapS=map.wrapT=T.RepeatWrapping
+  map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter
+  map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true
   return map
 }
 
-// Litter and wet needles, tileable at 3.8 m. The darker hollows are also the smoother parts.
-function litter(high:boolean){
-  const n=high?1024:512,rand=seed(885934)
-  const map=paint(n,p=>{
-    p.fillStyle='#b6ae9c'
-    p.fillRect(0,0,n,n)
-    for(let i=0;i<5800;i++){
-      const x=rand()*n,y=rand()*n,r=n*(.006+rand()**3*.049)
-      const g=p.createRadialGradient(x,y,0,x,y,r)
-      g.addColorStop(0,rand()<.54?'#39363391':'#dfdcc48a')
-      g.addColorStop(1,'#968c6c00')
-      p.fillStyle=g;p.fillRect(x-r,y-r,r*2,r*2)
-    }
-    for(let i=0;i<35000;i++){
-      const x=rand()*n,y=rand()*n,q=rand()*TAU
-      const a=rand()**3*n*.031+1
-      p.lineWidth=rand()*1.8+.6
-      p.strokeStyle=['#34291c97','#493c2b64','#f7e5b7a3','#99835b6b'][i%4]
-      p.beginPath()
-      p.moveTo(x,y)
-      p.lineTo(x+a*Math.cos(q),y+a*Math.sin(q))
-      p.stroke()
-    }
-    for(let i=0;i<420;i++){
-      const x=rand()*n,y=rand()*n
-      p.save();p.translate(x,y);p.rotate(rand()*TAU)
-      p.globalAlpha=.76
-      const l=n*(.006+rand()*.019),b=l*.26
-      for(const shade of [true,false]){
-        p.fillStyle=shade?'#1f1d17':i%3===0?'#ac8960':'#e0c895'
-        p.beginPath()
-        p.moveTo(0,-l)
-        p.lineTo(-b,-l*.28)
-        p.lineTo(-b*.74,l*.41)
-        p.lineTo(0,l*.72)
-        p.lineTo(b,l*.35)
-        p.lineTo(b*.74,-l*.31)
-        p.closePath();p.fill();p.translate(-.9,-1.7)
-      }
-      p.restore()
-    }
-  })
-  map.wrapS=map.wrapT=T.RepeatWrapping
-  return map
-}
 function tuft(high:boolean){
   // Root-darkened bent reeds, each a tapered strip. No billboard rotation in the foreground.
   const rand=seed(4392)
@@ -249,12 +214,21 @@ function frond(){
   })
 }
 
-export function woodland(root:T.Group,high:boolean,glow:T.Texture,road=false){
+export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,road=false){
   const field=new Terrain(),rand=seed(road?421:9351)
   const ash=new T.MeshStandardMaterial({color:0xffffff,map:grain(),roughness:.8})
-  const bark=grain(true)
-  bark.repeat.set(1,5)
-  const trees=new Batch(new T.CylinderGeometry(.17,1,1,high?9:6,3),new T.MeshStandardMaterial({map:bark,bumpMap:bark,bumpScale:.21}))
+  // Flared roots, tapered trunk and fine irregularities in each ring.
+  const trunk=new T.CylinderGeometry(.13,1,1,high?13:8,high?10:5, true)
+  const cross=trunk.attributes.position
+  for(let i=0;i<cross.count;i++){
+    const x=cross.getX(i),z=cross.getZ(i),h=cross.getY(i)+.5
+    const a=Math.atan2(x,z)
+    const r=1+(.078*Math.sin(5*a+2.6*h)+.036*Math.cos(8*a-h*2.))*(1.14-h)
+      +Math.exp(-h*23)*(.23+.19*Math.sin(5*a))
+    cross.setXYZ(i,x*r+.085*Math.sin(h*6.28),h-.5,z*r+.07*Math.sin(h*10.4))
+  }
+  trunk.computeVertexNormals()
+  const trees=new Batch(trunk,maps.pine)
   const wood=new Batch(new T.CylinderGeometry(.46,1,1,5),ash)
   const stones=new Batch(new T.DodecahedronGeometry(1,0),ash)
   const boxes=new Batch(new T.BoxGeometry(),ash)
@@ -263,8 +237,8 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,road=false){
   const leaves=new Batch(new T.PlaneGeometry(),new T.MeshLambertMaterial({side:T.DoubleSide,map:frond(),alphaTest:.31}))
   const grasses=new Batch(tuft(high),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
   const width=road?70:156,depth=road?400:156
-  const side=road?80:150
-  const ground=new T.PlaneGeometry(width,depth,side,road?360:150).rotateX(-Math.PI/2)
+  const side=road?48:150
+  const ground=new T.PlaneGeometry(width,depth,side,road?168:150).rotateX(-Math.PI/2)
   const pt=ground.getAttribute('position'),colors=new Float32Array(pt.count*3)
   for(let i=0;i<pt.count;i++){
     const x=pt.getX(i),z=pt.getZ(i),d=road?Math.abs(x)-4:distanceToTrail(x,z)
@@ -272,18 +246,14 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,road=false){
     pt.setY(i,a-.02)
     const c=new T.Color(0x7d6859).lerp(new T.Color(0x3e4840),T.MathUtils.smoothstep(d,.45,2))
     c.multiplyScalar(.62+rand()*.54+Math.sin(x*.31)*Math.sin(z*.5)*.23)
-    c.toArray(colors,3*i)
+    c.multiplyScalar(1.38);c.toArray(colors,3*i)
+    ground.attributes.uv.setXY(i,x/2.63,-z/2.63)
   }
   ground.computeVertexNormals()
   ground.setAttribute('color',new T.BufferAttribute(colors,3))
-  const grit=road?grain():litter(high)
-  grit.repeat.set(width/3.8,depth/3.8)
-  // The litter atlas is dark albedo. Reading it as linear roughness gave the
-  // forest floor a near-mirror BRDF and clipped the moonlight to white.
-  const earth=new T.MeshStandardMaterial({vertexColors:true,map:grit,bumpMap:grit,bumpScale:.082,roughness:road?.62:.87})
-  mesh(root,ground,earth).receiveShadow=true
+  mesh(root,ground,maps.earth).receiveShadow=true
   const shade=new Batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:glow,transparent:true,depthWrite:false,opacity:.98}))
-  const pineColors=[0x697b67,0x776b5d,0x615e51,0x747167]
+  const pineColors=[0xb1bbaa,0xc0ad9d,0x99978c,0xb6b8b2]
   for(let i=0;i<(road?(high?840:470):(high?1280:680));i++){
     const x=width*(rand()-.5),z=depth*(rand()-.5)
     const d=road?Math.abs(x)-4:distanceToTrail(x,z)
@@ -368,7 +338,10 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,road=false){
     halo(root,glow,c,x,y,z,2.4,.62)
   }
   if(road){
-    boxes.put(0,0,0,9,.09,392,0x4c4a4b)
+    const pavement=new T.PlaneGeometry(9,392).rotateX(-Math.PI/2)
+    const uv=pavement.attributes.uv
+    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*3,uv.getY(i)*130)
+    mesh(root,pavement,maps.road,0,.045,0).receiveShadow=true
     for(let j=-38;j<=38;j++){
       const z=5*j
       boxes.put(0,.05,z,.11,.015,2.2,0xdfd1ac)
@@ -465,9 +438,11 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,road=false){
     field.rect(car[0],car[1],1.9,4.16)
   }
   for(const b of [boxes,markers,wood,pipes,stones,leaves,grasses,trees]){
-    const batch=b.add(root)
-    batch.receiveShadow=b!==markers&&b!==leaves
-    batch.castShadow=b===trees||b===boxes||b===wood||b===pipes||high&&b===stones
+    const groups=b===trees||b===wood||b===grasses?b.cells(root,road):[b.add(root)]
+    for(const batch of groups){
+      batch.receiveShadow=b!==markers&&b!==leaves
+      batch.castShadow=b===trees||b===boxes||b===wood||b===pipes||high&&b===stones
+    }
   }
   if(shade.transforms.length)shade.add(root)
   else {shade.geometry.dispose();shade.material.dispose()}

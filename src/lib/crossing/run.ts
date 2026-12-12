@@ -273,6 +273,33 @@ export function run(host:HTMLElement,o:Options){
    const level:Level=await module.create(w,visit.data)
    if(token!==serial||signal.aborted){level.dispose?.();release(scene);return}
    l=level
+   if(level.ready){
+    // Prepare the road as well as the woods during the texture fetch.
+    // Leave the gameplay clock stopped until the first GPU upload.
+    r.compile(scene,camera)
+    const textures=await level.ready
+    if(token!==serial||signal.aborted)return
+    // Include the road materials. Their first use is several minutes into
+    // a normal walk. Don't block the first steering input with an upload.
+    const gl=r.getContext(),ext=gl.getExtension('KHR_parallel_shader_compile')
+    const valid=()=>token===serial&&!signal.aborted&&!gl.isContextLost()
+    const breathe=()=>new Promise<void>(ok=>setTimeout(ok,8))
+    const deadline=performance.now()+2400
+    while(valid()&&ext&&performance.now()<deadline&&r.info.programs?.some(p=>
+     p.program&&!gl.getProgramParameter(p.program as WebGLProgram,ext.COMPLETION_STATUS_KHR)
+    ))await breathe()
+    if(!valid())return
+    for(const tex of textures)r.initTexture(tex)
+    if(!w.cinematic){
+     camera.position.copy(w.pos);camera.position.y+=w.eye
+     camera.rotation.set(w.pitch,w.yaw,0,'YXZ')
+    }
+    if(!document.hidden){
+     glass.render(scene,camera,0,0,w.reduced)
+     await breathe()
+     if(!valid())return
+    }
+   }
    if(!visit.data&&chapter>0&&save===visit)checkpoint(undefined)
    if(document.hidden)menu('pause');else resume()
   }catch(e){if(token===serial&&!signal.aborted){console.error(e);menu('fail')}}
@@ -301,7 +328,12 @@ export function run(host:HTMLElement,o:Options){
     w.camera.rotation.set(w.pitch,w.yaw,0,'YXZ')
    }
    if(land&&!land(elapsed,w.reduced))land=undefined
-   torch.visible=lantern&&!w.cinematic&&chapter!==6
+   // Keeping the two spots attached avoids recompiling all lit materials
+   // every time the torch is lowered to read a sheet or enter the car.
+   const lit=lantern&&!w.cinematic&&chapter!==6
+   torch.visible=chapter===1||lit
+   torch.intensity=lit?115:0
+   if(chapter===1){torch.shadow.autoUpdate=lit;torch.shadow.needsUpdate=lit}
    root.classList.toggle('cr-film',w.cinematic)
    root.classList.toggle('cr-driving',!!w.driving);jump.hidden=!w.cinematic||!!w.driving;tip.hidden=touch||elapsed>7||w.cinematic
    light.setAttribute('aria-pressed',String(lantern));sprint.setAttribute('aria-pressed',String(f.run))

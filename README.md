@@ -59,3 +59,9 @@ Sul computer simulato sposta una finestra sull’altro display con **⇄**, apri
 Il test `node scripts/studio.mjs` controlla su entrambe le qualità la geometria dei tasti, la loro raggiungibilità con un raggio e l’ingombro del mouse sotto la scrivania. Per verificare anche la resa in movimento apri il vassoio e solleva il mouse. Alla chiusura del ripiano il mouse deve prima tornare in appoggio.
 
 Il prologo calcola il moto dello scafo a partire dalle stesse onde disegnate dal materiale del mare. Esegui `node scripts/sea.mjs` per confrontare 75 secondi di simulazione a 30, 60 e 120 Hz e verificare la modalità con movimento ridotto. Il confronto misura il comportamento numerico della barca. Il tempo dei fotogrammi si misura separatamente sul dispositivo.
+
+## Domain · Selva
+
+Il capitolo I usa le superfici elencate nei [crediti](public/licenses.txt). All’ingresso nel bosco prepara nove mappe WebP della qualità selezionata e le condivide con la strada. Durante la lettura di un foglio e il passaggio in auto, le luci restano nella scena con intensità regolata. La camera, le ruote, il volante, le lancette e i fanali reagiscono alla fase dell’inseguimento. Il test `node scripts/grove.mjs`, da avviare dopo la build, verifica entrambi i gruppi di mappe in `dist/grove`.
+
+Per provare il capitolo, segui le luci e le distanze fino al settimo foglio, raggiungi la coupé e usa **A** e **D** o lo stick sinistro per passare dalla parte libera delle barriere. Al termine dell’inseguimento, prosegui a piedi verso la frana.

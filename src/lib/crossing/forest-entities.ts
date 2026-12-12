@@ -542,51 +542,6 @@ export function stalker(scene:T.Group,glow:T.Texture,mild:boolean){
   }}
 }
 
-export function coupe(scene:T.Group,glow:T.Texture){
-  const b=group(scene),blue=ceramic(0x2d545b,.57,.27),dark=ceramic(0x171b1c,.29,.49),chrome=ceramic(0xa6a8a0,.67,.29)
-  const red=new T.MeshBasicMaterial({color:0xe5472c}),lamp=new T.MeshBasicMaterial({color:0xffe6bc})
-  const cube=new T.BoxGeometry()
-  const box=(x:number,y:number,z:number,w:number,h:number,d:number,m:T.Material=blue)=>{
-    const part=mesh(b,cube,m,x,y,z)
-    part.scale.set(w,h,d)
-    return part
-  }
-  box(0,.52,0,1.92,.56,4.2)
-  box(0,.87,-1.59,1.85,.19,1.07).rotation.x=.082
-  box(0,.87,1.68,1.85,.16,.74)
-  box(0,1.56,.19,1.69,.097,1.96)
-  box(0,.93,-.7,1.81,.33,.41,dark)
-  for(const s of [-1,1]){
-    box(.894*s,1.19,-.9,.084,.94,.13).rotation.x=.69
-    box(.887*s,1.18,1.32,.094,.92,.19).rotation.x=-.64
-    box(.89*s,1.19,.41,.091,.76,.14)
-    box(.905*s,.84,.13,.115,.22,2.38)
-    box(.936*s,.77,.1,.056,.042,3.8,chrome)
-    box(.951*s,.676,.22,.07,.07,.27,chrome)
-    box(.42*s,.77,.38,.59,.78,.26,dark)
-    box(.42*s,1.24,.38,.43,.28,.18,dark)
-    box(.615*s,.61,-2.14,.42,.18,.085,lamp)
-    box(.671*s,.61,2.121,.42,.18,.075,red)
-    halo(b,glow,0xff4331,.68*s,.61,2.159,.73,.68)
-    halo(b,glow,0xffe8c1,.62*s,.61,-2.19,1.5,.57)
-    for(const z of [-1.34,1.34]){
-      mesh(b,new T.CylinderGeometry(.351,.351,.212,20),dark,s*.904,.36,z).rotation.z=Math.PI/2
-      mesh(b,new T.CylinderGeometry(.218,.218,.221,12),chrome,s*.91,.36,z).rotation.z=Math.PI/2
-    }
-    box(0,.294,2.105*s,1.92,.166,.11,chrome)
-  }
-  const wheel=group(b,-.381,1.04,-.42)
-  mesh(wheel,new T.TorusGeometry(.205,.021,7,30),dark)
-  mesh(wheel,cube,chrome).scale.set(.39,.042,.032)
-  wheel.rotation.x=-.52
-  for(let i=0;i<15;i++)box(-.575+.036*i,1.037,-.491,.016,.034,.031,i<11?lamp:red)
-  const beam=new T.SpotLight(0xffebc3,96,39,.63,.66,1.21)
-  beam.position.set(0,.62,-2.23)
-  beam.target=group(b,0,-.58,-24)
-  b.add(beam)
-  return {body:b,wheel,beam}
-}
-
 // A pair of abandoned shortwave receivers. The needle tracks the actual hold time.
 export function receiver(scene:T.Group,glow:T.Texture,x:number,z:number,angle:number){
   const rig=group(scene,x,0,z)

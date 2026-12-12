@@ -421,3 +421,10 @@ Gray Alien Creature · Mint · CC0 1.0
 https://mint.gg/free-3d-models/gray-alien-creature
 Rocky Terrain 02 · Poly Haven · CC0 1.0
 https://polyhaven.com/a/rocky_terrain_02
+Chapter I · Poly Haven · CC0 1.0 · https://polyhaven.com/license
+Bark Brown 02 and Forest Ground 03 · Rob Tuytel
+https://polyhaven.com/a/bark_brown_02
+https://polyhaven.com/a/forrest_ground_03
+Worn Asphalt · Amal Kumar
+https://polyhaven.com/a/worn_asphalt
+Derived WebP maps in grove/ · albedo, OpenGL normals and roughness, two resolutions.

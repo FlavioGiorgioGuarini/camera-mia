@@ -224,9 +224,32 @@ export function collapse(outer:T.Group,road:T.Group,glow:T.Texture){
     vertexShader:`varying vec2 coord;void main(){coord=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`
   })
   const edge=new T.IcosahedronGeometry(1,0)
-  const lava=new T.MeshStandardMaterial({color:0x43250f,emissive:0x351302,roughness:.72})
-  const rimLight=new T.PointLight(0xff5d1b,0,50,1.8)
-  space.add(rimLight)
+  // The fragments are lit from the exposed core. Keeping this local to
+  // the debris avoids a second light rig when the forest leaves the frame.
+  const lava=new T.ShaderMaterial({
+    uniforms,
+    vertexShader:`
+      varying vec3 face,world;
+      void main(){
+        mat4 pose=modelMatrix*instanceMatrix;
+        mat3 basis=mat3(pose);
+        vec3 squared=vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
+        face=normalize(basis*(normal/max(squared,vec3(.000001))));
+        world=(pose*vec4(position,1.)).xyz;
+        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+      }`,
+    fragmentShader:`
+      varying vec3 face,world;
+      uniform float fissure;
+      void main(){
+        float core=max(0.,dot(normalize(face),-normalize(world)));
+        float light=sin(world.z*5.+world.y*7.)*.14+.83;
+        vec3 basalt=vec3(.029,.021,.022)*(.6+.4*face.y);
+        vec3 glowing=vec3(1.,.162,.026)*light*fissure*(.012+core*core*160./max(18.,dot(world,world)));
+        gl_FragColor=vec4(basalt+glowing,1.);
+        #include <colorspace_fragment>
+      }`
+  })
   const rubble:T.InstancedMesh[]=[]
   const halves=[-1,1].map(s=>{
     const a=group(globe)
@@ -261,7 +284,7 @@ export function collapse(outer:T.Group,road:T.Group,glow:T.Texture){
       }`
   }))
   const flare=halo(space,glow,0xff763e,0,0,0,33,.98)
-  const pieces=new T.InstancedMesh(new T.IcosahedronGeometry(1),grey,380)
+  const pieces=new T.InstancedMesh(new T.IcosahedronGeometry(1),lava,380)
   pieces.frustumCulled=false
   space.add(pieces)
   const cloud=Array.from({length:pieces.count},()=>[rand()*TAU,rand()*TAU,.04+rand()**3*.69,10+rand()*19])
@@ -296,7 +319,6 @@ export function collapse(outer:T.Group,road:T.Group,glow:T.Texture){
       g.rotation.y=s*breakage*.57
       g.rotation.z=s*e*.41
     })
-    rimLight.intensity=breakage*480
     for(const obj of rubble)obj.visible=breakage>.18
     halo1.material.opacity=.61*(1-e)
     flare.material.opacity=.93*breakage

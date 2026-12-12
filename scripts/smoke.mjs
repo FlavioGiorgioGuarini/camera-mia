@@ -1,3 +1,4 @@
+import './grove.mjs'
 import fs from 'node:fs'
 import {strict as assert} from 'node:assert'
 const json=name=>JSON.parse(fs.readFileSync('src/'+name+'.json'))
