@@ -27,7 +27,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  lightRoom()
  r.shadowMap.enabled=!lite;r.shadowMap.type=T.PCFShadowMap
- const {targets,act,tick,revealTray}=await makeStudio(s,lite,reduced)
+ const {targets,act,tick,revealTray,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced)
  host.append(el);s.background=new T.Color(0x282534)
  const status=document.createElement('span');status.id='tip';status.role='status';dialog.append(status)
  let timer=0
@@ -36,27 +36,43 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  let crossing=false,free=false,mode='home',yaw=0,pitch=0,selected='',speed=1
  const keys=new Set<string>(),ray=new T.Raycaster()
  function where(id:string){return targets[id].getWorldPosition(new T.Vector3())}
- const dist:Record<string,number>={ring:.085,tape:.26,volt:.58,push:.65,phone:.33,mac:.65,monitor:.89,mic:.87,buds:.28,mouse:.29,ath:.4,aiaiai:.4,key:.64,adam:.67,logo:.57}
+ const dist:Record<string,number>={ring:.085,tape:.26,volt:.58,push:.65,phone:.33,mac:.65,monitor:.89,mouse:.29,key:.64,adam:.67,logo:.57}
  const clearance=v(.58,.68,0)
  let detour=false
+ function cans(id:string){
+  const p=where(id),left=id==='aiaiai',u=targets[id].userData.progress||0
+  const raised=T.MathUtils.smoothstep(u,.13,.95)
+  // Follow from above the laptop and pull back as the earcups leave the shelf.
+  look.set(p.x-.327*raised,p.y+.229*raised,p.z+(left?.03:.016)*raised)
+  goal.copy(look).add(v(-(c.aspect<1?.328:.273),.151-.118*raised,(left?.113:.067)-.206*raised))
+ }
  function focus(id:string){
   detour=!reduced&&free&&c.position.z>.4&&['ring','mouse','tape'].includes(id)
   selected=id;free=false;mode=id;resetSensors()
-  const p=where(id);if(id==='mic')p.add(v(0,.52,-.194))
+  const p=where(id);if(id==='mic')p.add(v(-.067,.515,-.247))
   if(id==='mouse'||id==='key'){revealTray();p.x=id==='mouse'?1.085:1.10}
   if(id==='desk'||id==='lamp'){home();if(id==='desk')look.y=0;return}
   if(id==='mirror')goal.set(-1.03,.22,c.aspect<1?-.53:-.33)
+  else if(id==='mic')goal.set(c.aspect<1?.49:.856,.794,-.129)
+  else if(id==='buds'){
+   p.y+=.012
+   goal.copy(p).add(v(c.aspect<1?-.118:-.085,.057,-.018))
+  }
+  else if(id==='ath'||id==='aiaiai')cans(id)
   else if(id==='bag')goal.set(-.29,.19,-.99)
   else if(id==='bed')goal.set(.37,.71,.31)
   else if(id==='sponsor'||id==='rack')goal.set(.73,.56,1.23)
   else {let d=(dist[id]||.6)*(c.aspect<1?1.18:1)
    goal.copy(p).add(v(-d*.84,d*(['push','volt','key','mouse','phone'].includes(id)?.96:.38),-.13*d))
   }
-  look.copy(p);syncControls()
+  if(id!=='ath'&&id!=='aiaiai')look.copy(p)
+  syncControls()
  }
  function home(){
   detour=false
-  free=false;selected='';mode='home';resetSensors();goal.set(c.aspect<1?-.59:.058,.445,-.022);look.set(1.6,c.aspect<1?.16:.249,0);syncControls()
+  free=false;selected='';mode='home';resetSensors();const width=c.aspect*Math.tan(c.fov*Math.PI/360)
+  const back=T.MathUtils.clamp(1.21-.841/width,-1.31,.058)
+  goal.set(back,.445,-.022);look.set(1.6,c.aspect<1?.16:.249,0);syncControls()
  }
  function setFree(){
   detour=false
@@ -182,6 +198,8 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    }
    look.copy(goal).add(v(Math.cos(yaw)*Math.cos(pitch),Math.sin(pitch),Math.sin(yaw)*Math.cos(pitch)))
   }
+  putDown(selected)
+  if(selected==='ath'||selected==='aiaiai')cans(selected)
   if(detour&&c.position.distanceToSquared(clearance)<.0025)detour=false
   const alpha=reduced?1:1-Math.exp(-dt*(free?24:crossing?8:detour?11:6))
   c.position.lerp(detour?clearance:goal,alpha)
@@ -225,5 +243,5 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  el.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;clean(false);pause();note(t.lost)})
  el.addEventListener('webglcontextrestored',()=>{lightRoom();lost=false;status.textContent='';state()})
  window.addEventListener('resize',resize);resize();home();c.position.copy(goal);aim.copy(look)
- return {resume,pause,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
+ return {resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
 }

@@ -1,3 +1,4 @@
+import {movement} from './tactile'
 import {base} from './catalog'
 type Cue='home'|'mirror'|'threat'
 let ctx:AudioContext,main:GainNode,fxBus:GainNode,music:GainNode,filter:BiquadFilterNode,level:GainNode
@@ -28,6 +29,22 @@ export function fx(hz:number,pan=0,duration=.19){
  if(hz<110)osc.frequency.exponentialRampToValueAtTime(hz*.52,time+duration*.75)
  amp.gain.setValueAtTime(0,time);amp.gain.linearRampToValueAtTime(.21,time+.009);amp.gain.exponentialRampToValueAtTime(.0001,time+duration+.01)
  osc.connect(amp).connect(stereo).connect(fxBus);osc.start();osc.stop(time+duration+.05)
+}
+let mechanical:AudioBufferSourceNode|undefined
+export function touchSound(id:string,opening:boolean,hz:number){
+ if(id!=='mic'&&id!=='buds'&&id!=='ath'&&id!=='aiaiai'&&id!=='desk'){fx(hz);return}
+ if(!controls.fx||document.hidden)return
+ init()
+ const samples=movement(id,opening,ctx.sampleRate)
+ const sound=ctx.createBuffer(1,samples.length,ctx.sampleRate)
+ sound.copyToChannel(samples,0)
+ const source=ctx.createBufferSource(),stereo=ctx.createStereoPanner()
+ source.buffer=sound;stereo.pan.value=id==='mic'?.14:id==='ath'?-.16:id==='aiaiai'?-.28:0
+ source.connect(stereo).connect(fxBus)
+ if(mechanical)mechanical.stop()
+ mechanical=source
+ source.onended=()=>{source.disconnect();stereo.disconnect();if(mechanical===source)mechanical=undefined}
+ source.start()
 }
 const scale=[0,2,3,5,7,8,10,12]
 export function keyboardNote(index:number){

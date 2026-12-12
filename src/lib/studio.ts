@@ -1,3 +1,7 @@
+import {microphone} from './boom'
+import {charging} from './charging'
+import {headphones} from './earcups'
+import {flex} from './fittings'
 import {ergonomic} from './mouse'
 import {keycaps} from './keycaps'
 import {laminate} from './laminate'
@@ -94,7 +98,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean){
  add(monitor,bow(new T.BoxGeometry(.623,.008,.003,32,1,1)),0x18181b,0,-.174,.014)
  disc(monitor,green,.29,-.174,.041,.00085,.0015,true)
  box(monitor,black,0,-.185,-.028,.036,.195,.037)
- for(const dir of [-1,1])box(monitor,grey,.072*dir,-.281,-.017,.17,.008,.032).rotation.y=-.23*dir
+ for(const dir of [-1,1])box(monitor,grey,(dir<0?.045:.072)*dir,-.281,-.013,dir<0?.103:.17,.008,.029).rotation.y=-.23*dir
  const {left,right,update:updateLCD}=displays(lite,reduced)
  const builtIn=box(laptop,left,0,.107,.005,.311,.189,.002)
  const external=add(monitor,bow(new T.PlaneGeometry(.608,.336,48,1)),right,0,.002,.0139)
@@ -171,38 +175,8 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean){
   p.userData.pad=i+1;pads.push(p)
  }
  for(let i=0;i<8;i++)box(push,i%2?grey:blue,-.162,.028,.13-i*.035,.024,.003,.012)
- const mic=group('mic',desk,.338,.202,-.088)
- box(mic,black,0,-.021,-.054,.05,.016,.095,.005)
- box(mic,black,0,-.058,-.017,.044,.086,.013,.004)
- box(mic,grey,0,-.101,-.051,.045,.009,.08,.002)
- disc(mic,grey,0,-.087,-.065,.005,.081)
- disc(mic,black,0,-.061,-.065,.019,.005)
- disc(mic,silver,0,-.131,-.065,.007,.072).rotation.z=1.57
- const join=group('',mic,0,0,0)
- const arm=(p:T.Group,len:number,angle:number)=>{
-  p.rotation.z=angle;box(p,black,0,len*.5,0,.053,len,.041,.01)
-  wire(p,red,[[.031,0,.015],[.035,len*.47,.019],[.026,len,.017]],.0036)
-  for(const i of [.12,.76,.93])box(p,0x1e1e25,.004,len*i,.002,.07,.009,.051,.003)
-  wire(p,red,[[.026,len,.017],[.02,len+.025,.018],[-.008,len+.036,.018],[-.035,len+.012,.018]],.0036)
-  disc(p,grey,0,0,0,.038,.06,true);disc(p,silver,0,0,.03,.008,.008,true)
- }
- arm(join,.45,-.295);const hinge=group('',join,0,.45,0);arm(hinge,.402,1.48)
- const capsule=group('',hinge,0,.402,0)
- capsule.rotation.z=.19;capsule.rotation.x=.39
- disc(capsule,grey,0,.085,0,.036,.165);disc(capsule,black,0,.144,0,.038,.073)
- add(capsule,new T.TorusGeometry(.069,.003,8,30),black,0,.093,0).rotation.x=Math.PI/2
- for(let i of [-1,1])wire(capsule,black,[[.06*i,.09,0],[.043*i,.04,0],[.072*i,.025,0],[.052*i,.17,0],[.015*i,.205,0]],.003)
- // Fine woven screen with an opaque rim and a separate suspension ring.
- const cloth=new T.MeshStandardMaterial({color:0x101116,roughness:.99,opacity:.83,transparent:true,side:T.DoubleSide})
- disc(capsule,cloth,0,.211,.008,.081,.002)
- add(capsule,new T.TorusGeometry(.081,.003,8,56),black,0,.211,.008).rotation.x=1.57
- for(let j=0;j<20;j++){
-  const a=j*Math.PI/10
-  disc(capsule,black,Math.cos(a)*.038,.144,Math.sin(a)*.038,.00057,.071)
- }
- disc(capsule,grey,0,.182,0,.038,.002)
- wire(capsule,red,[[0,-.037,.018],[.002,.008,.022],[0,.029,.006],[0,.045,0]],.0036)
- disc(capsule,black,0,.006,0,.011,.037)
+ const mic=group('mic',desk,.338,.202,-.081)
+ const boom=microphone(mic,lite)
  // Each lead has two ends. Preserve the slack coiled on the floor, without letting
  // a long Catmull-Rom span dip through the floorboards or behind the plaster.
  const harness=(m:Mat,nodes:V[],radius=.0035)=>{
@@ -211,22 +185,30 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean){
   const knots=raw.getPoints(count).map(p=>{p.y=Math.max(p.y,-.744+radius);p.z=Math.max(p.z,-.37);return p})
   add(desk,new T.TubeGeometry(new T.CatmullRomCurve3(knots),count,radius,lite?5:8),m,0,0,0)
  }
- harness(red,[[.341,.212,-.069],[.315,.166,-.077],[.32,.08,-.28],[.28,.032,-.354],[.28,-.04,-.36],[.25,-.32,-.32],[.26,-.59,-.19],[.325,-.727,-.12],[.48,-.738,-.1],[.51,-.738,.08],[.439,-.738,.189],[.28,-.738,.12],[.39,-.737,-.1],[.52,-.72,-.16],[.441,-.735,-.285],[.242,-.738,-.306],[.118,-.72,-.19],[-.018,-.68,-.18],[-.064,-.38,-.333],[-.061,-.076,-.355],[-.071,.012,-.359],[-.079,.054,-.281],[-.106,.037,-.162],[-.122,.05,-.045]],.0042)
+ harness(red,[[.341,.212,-.062],[.315,.166,-.077],[.32,.08,-.28],[.28,.032,-.354],[.28,-.04,-.36],[.25,-.32,-.32],[.26,-.59,-.19],[.325,-.727,-.12],[.48,-.738,-.1],[.51,-.738,.08],[.439,-.738,.189],[.28,-.738,.12],[.39,-.737,-.1],[.52,-.72,-.16],[.441,-.735,-.285],[.242,-.738,-.306],[.118,-.72,-.19],[-.018,-.68,-.18],[-.064,-.38,-.333],[-.061,-.076,-.355],[-.071,.012,-.359],[-.079,.054,-.281],[-.106,.037,-.162],[-.122,.05,-.045]],.0042)
  harness(black,[[-.58,.29,-.315],[-.534,.18,-.34],[-.485,.073,-.357],[-.451,-.095,-.36],[-.427,-.448,-.287],[-.367,-.703,-.21],[-.251,-.736,-.18],[-.204,-.701,-.137],[-.093,-.584,-.179],[-.047,-.63,-.173],[-.047,-.656,-.165]],.004)
  harness(black,[[.588,.29,-.314],[.61,.12,-.362],[.55,.006,-.36],[.58,-.275,-.32],[.537,-.604,-.18],[.468,-.721,-.105],[.318,-.716,-.106],[.243,-.578,-.146],[.193,-.625,-.18],[.189,-.656,-.191]],.0041)
  harness(black,[[0,.384,-.25],[.03,.22,-.336],[-.009,.12,-.361],[.017,-.02,-.358],[.014,-.35,-.34],[-.03,-.713,-.284],[-.167,-.729,-.254],[-.246,-.729,-.192],[-.236,-.728,-.079],[-.19,-.724,-.17],[-.24,-.695,-.233],[-.25,-.635,-.216],[-.214,-.623,-.165],[-.159,-.656,-.165]])
  harness(0xd0cec5,[[-.515,.037,-.003],[-.656,.032,.016],[-.783,.025,.201],[-.796,-.032,.22],[-.808,-.665,.235],[-.724,-.73,.385],[-.439,-.727,.315],[-.413,-.715,.218],[-.254,-.729,.238],[-.177,-.736,.08],[-.066,-.667,.06],[.01,-.527,-.061],[.084,-.605,-.168],[.077,-.656,-.191]],.0033)
  harness(black,[[.105,-.72,-.191],[.295,-.739,-.215],[.322,-.715,-.335],[.481,-.727,-.356],[.705,-.735,-.315],[.897,-.738,-.268],[1.015,-.723,-.341],[1.03,-.53,-.393]],.005)
  harness(black,[[-.131,-.72,-.165],[-.26,-.739,-.161],[-.385,-.731,-.265],[-.621,-.736,-.333],[-.831,-.739,-.18],[-1.11,-.72,-.233],[-1.145,-.482,-.382]],.0045)
- for(const [id,x] of [['aiaiai',-.302],['ath',-.153]] as const){
-  const set=group(id,desk,x,.21,-.184);set.rotation.x=-.84
-  wire(set,black,[[-.052,.008,0],[-.055,.084,0],[0,.126,0],[.055,.084,0],[.052,.008,0]],.008)
-  for(let i of [-1,1]){disc(set,id==='ath'?grey:black,i*.047,0,0,.046,.032).rotation.z=1.57;disc(set,black,i*.031,0,0,.043,.018).rotation.z=1.57}
- }
- const buds=group('buds',desk,.019,.19,-.144);box(buds,0xf5f2eb,0,0,0,.062,.032,.039,.014)
- disc(buds,0x969586,0,.001,.02,.0009,.001,true)
- box(buds,black,0,-.009,.019,.009,.002,.001,.00055)
- const lid=box(buds,0xe9e9ee,0,.015,-.004,.062,.014,.036,.006)
+ const sets=(['ath','aiaiai'] as const).map((id,i)=>{
+  const x=i?-.302:-.153,set=group(id,desk,x,.21,-.184)
+  const pivot=group('',set,0,0,0)
+  pivot.name='headset'
+  headphones(pivot,id,lite)
+  return {id,pivot,x,progress:0}
+ })
+ const cups=sets[1].pivot
+ const earLead=flex(desk,mat(0x16161b),.00195,lite,[
+  [cups,-.046,-.009,.049],[cups,-.046,-.009,.061],[cups,-.034,-.012,.075],
+  [desk,-.25,.182,-.104],[desk,-.222,.153,-.049],[desk,-.183,.041,.018],
+  [desk,-.158,.026,.089],[desk,-.146,.025,.162],[desk,-.085,.025,.19],[desk,.014,.025,.192],
+  [desk,.089,.03,.203],[desk,.112,.045,.181]
+ ])
+ earLead.update()
+ const buds=group('buds',desk,.015,.1888,-.132)
+ const casework=charging(buds,lite)
  const phone=group('phone',desk,-.205,.031,.18);box(phone,grey,0,0,0,.078,.016,.158,.007)
  for(const k of [-.045,-.024])box(phone,black,-.04,.002,k,.003,.004,.014,.0013)
  box(phone,black,.04,.002,-.029,.003,.004,.021,.0013)
@@ -336,10 +318,9 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean){
   const x=.097+j*.025
   disc(volt,silver,x,-.007,.106,.007,.024,true)
   disc(volt,black,x,-.007,.122,.006,.016,true)
-  wire(desk,black,[[.015+x,.045,.182],[.115+x*.22,.027,.217+j*.018],[.236,.028,.235+j*.018],[.203,.025,-.05],[.181,.037,-.147],[.091,.066,-.125],[.098,.041,-.044]],.0033)
  }
+ wire(desk,black,[[.137,.045,.182],[.145,.027,.235],[.236,.028,.252],[.203,.025,-.05],[.181,.037,-.147],[.091,.066,-.125],[.098,.041,-.044]],.0033)
  harness(black,[[-.573,.044,.014],[-.691,.038,.071],[-.77,.028,.24],[-.815,-.07,.2],[-.8,-.664,.073],[-.645,-.718,.264],[-.514,-.724,.09],[-.48,-.737,-.012],[-.392,-.73,-.112],[-.25,-.725,-.165]],.0038)
- wire(desk,grey,[[-.179,.191,-.141],[-.191,.169,.025],[-.265,.042,.071],[-.136,.032,.144],[-.118,.032,.028]],.002)
  wire(desk,black,[[-.454,.032,.003],[-.291,.031,.065],[-.236,.043,-.043],[-.167,.05,.034],[-.128,.045,.042]],.003)
  for(const j of [-1,1]){
   const plug=group('',desk,j<0?-.131:.105,-.723,j<0?-.165:-.191)
@@ -436,23 +417,13 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean){
   for(const d of [-1,1])box(push,i%4===0?0xc5c7aa:grey,(i-3.5)*.032,.029,d<0?-.065:.148,.028,.004,.006,.001)
   for(let j=0;j<2;j++)box(push,grey,.147+j*.023,.029,.117-i*.025,.016,.004,.016,.004)
  }
- for(const id of ['ath','aiaiai'])for(const d of [-1,1]){
-  const p=targets[id]
-  const cushion=add(p,new T.TorusGeometry(.035,.011,10,36),0x212026,.014*d,0,0)
-  cushion.rotation.y=1.57;cushion.scale.y=1.08
-  wire(p,grey,[[.061*d,.018,-.024],[.072*d,.036,.0],[.056*d,.103,.015],[0,.144,.012]],.004)
- }
- for(let i=0;i<14;i++)add(capsule,new T.TorusGeometry(.038,.00075,4,36),grey,0,.114+i*.0048,0).rotation.x=1.57
- for(let j=0;j<6;j++){
-  const a=j*1.047,b=a+1.57
-  wire(capsule,grey,[[Math.cos(a)*.069,.093,Math.sin(a)*.069],[.05*Math.cos(b),.15,.05*Math.sin(b)],[.05*Math.cos(a),.045,.05*Math.sin(a)]],.0018)
- }
  const shadow=surface(128,128);let shade=shadow.ctx.createRadialGradient(64,64,1,64,64,64);shade.addColorStop(0,'#000e');shade.addColorStop(1,'#0000');shadow.ctx.fillStyle=shade;shadow.ctx.fillRect(0,0,128,128);shadow.material.transparent=true;shadow.material.depthWrite=false;shadow.material.userData.spill=true
  for(let [x,z,w,h] of [[-.43,.09,.55,.37],[.02,.063,.48,.29],[.43,.04,.6,.51],[-.09,.24,.21,.08]])add(desk,new T.PlaneGeometry(w,h),shadow.material,x,.021,z).rotation.x=-1.57
  for(const [x,z] of [[-.131,-.165],[.105,-.191]])add(desk,new T.PlaneGeometry(.505,.181),shadow.material,x,-.744,z).rotation.x=-Math.PI*.5
  const contact=add(desk,new T.PlaneGeometry(.048,.04),shadow.material,.225,.1728,-.157)
  contact.rotation.x=-Math.PI*.5
- const frozen=new Set<T.Object3D>([...Object.values(targets),join,hinge,capsule,laptop,lid,glass,...cones,...knobs,...meters,...pads,...playable,strip])
+ for(const [x,z,width,depth] of [[-.302,-.211,.192,.226],[-.153,-.211,.192,.226],[.015,-.132,.081,.047]])add(desk,new T.PlaneGeometry(width,depth),shadow.material,x,.17286,z).rotation.x=-Math.PI*.5
+ const frozen=new Set<T.Object3D>([...Object.values(targets),...boom.moving,...casework.moving,...sets.map(s=>s.pivot),earLead.wire,laptop,glass,...cones,...knobs,...meters,...pads,...playable,strip])
  // Merge rigid parts by material within each independent pivot.
  const batches=new Map<T.Object3D,Map<T.Material,T.Mesh[]>>()
  studio.updateMatrixWorld(true)
@@ -473,13 +444,13 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean){
   for(const o of meshes){o.removeFromParent();o.geometry.dispose()}geo.forEach(g=>g.dispose())
  }))
  studio.traverse(o=>{if(o instanceof T.Mesh&&!o.material.transparent){o.castShadow=true;o.receiveShadow=true}})
- let night=false,tray=false,lit=false,tilt=false,lift='',activePad=-1,padTime=0,opened=false,turned=0,spun=0,vol=.62
+ let night=false,tray=false,lit=false,tilt=0,arm=0,openAngle=0,lift='',activePad=-1,padTime=0,opened=false,turned=0,spun=0,vol=.62
  function act(id:string,value?:number){
   if(id==='note'&&value!==undefined){pressed=value;release=performance.now()+165}
   if(id==='desk'||id==='key'){tray=!tray;if(!tray&&lift==='mouse')lift=''}
   if(id==='mouse')tray=true
   if(id==='lamp'||id==='bed')night=!night
-  if(id==='mic')tilt=!tilt
+  if(id==='mic')tilt=value===undefined?(tilt>.5?0:1):T.MathUtils.clamp(value,0,1)
   if(id==='phone'){lit=!lit;glass.material=mat(lit?blue:black)}
   if(id==='buds')opened=!opened
   if(id==='tape')turned+=Math.PI
@@ -504,10 +475,26 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean){
   const raise=lift==='mouse'&&(reduced||keyTray.position.z>.433)
   mouse.position.y=ease(mouse.position.y,raise?.072:.01,dt)
   keyTray.position.z=ease(keyTray.position.z,tray||mouse.position.y>.016?.45:.16,dt)
-  join.rotation.z=ease(join.rotation.z,tilt?-.065:-.295,dt);hinge.rotation.z=ease(hinge.rotation.z,tilt?1.41:1.48,dt)
-  lid.rotation.x=ease(lid.rotation.x,opened?-1.27:0,dt);lid.position.y=opened?.031:.015
+  arm=ease(arm,tilt,dt);if(Math.abs(arm-tilt)<.0001)arm=tilt
+  boom.pose(arm)
+  openAngle=ease(openAngle,opened?1:0,dt)
+  casework.pose(openAngle)
   tape.rotation.y=ease(tape.rotation.y,turned,dt);ring.rotation.y=ease(ring.rotation.y,spun,dt)
-  for(let id of ['ath','aiaiai'])targets[id].position.y=ease(targets[id].position.y,id===lift?.31:.21,dt)
+  // The left pair first slides through the gap between the speaker and the
+  // screen. The other pair fits under the display and comes straight forward.
+  for(const set of sets){
+   const {id,pivot,progress}=set
+   const dest=lift===id?1:0
+   if(dest===progress)continue
+   const t=set.progress=reduced?dest:progress+Math.sign(dest-progress)*Math.min(Math.abs(dest-progress),dt*1.12)
+   targets[id].userData.progress=t
+   const phase=(a:number,b:number)=>T.MathUtils.smoothstep(t,a,b)
+   const left=id==='aiaiai',move=phase(left?.42:0,left?.92:.69)
+   const up=phase(left?.18:.44,left?.54:.89)
+   pivot.position.set(left?-.091*phase(0,.22)+.121*phase(.66,1):.016*phase(.69,1),.167*up,.327*move)
+   pivot.rotation.set(.98*phase(.68,1),-.74*phase(.72,1),-.12*phase(.74,1),'YXZ')
+   if(left)earLead.update()
+  }
   cones.forEach(cone=>cone.scale.z=music?1+Math.sin(now*.041)*.048:1)
   knobs.forEach(k=>k.rotation.y=vol*-4.7)
   meters.forEach((m,i)=>m.visible=i<vol*(music?7+Math.sin(now*.01):8))
@@ -516,5 +503,8 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean){
   if(lcdBounds.intersectsObject(builtIn)||lcdBounds.intersectsObject(external))updateLCD()
   ripple(dt,c);furnishings(dt,c,night)
  }
- return {targets,tick,act,revealTray:()=>{tray=true}}
+ return {targets,tick,act,armPosition:()=>tilt,
+  engaged:(id:string)=>id==='buds'?opened:id==='mic'?tilt>.5:id==='desk'?tray:lift===id,
+  putDown:(id:string)=>{if((lift==='aiaiai'||lift==='ath')&&lift!==id)lift=''},
+  revealTray:()=>{tray=true}}
 }

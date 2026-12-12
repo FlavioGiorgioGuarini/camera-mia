@@ -58,6 +58,10 @@ Sul computer simulato sposta una finestra sull’altro display con **⇄**, apri
 
 Il test `node scripts/studio.mjs` controlla su entrambe le qualità la geometria dei tasti, la loro raggiungibilità con un raggio e l’ingombro del mouse sotto la scrivania. Per verificare anche la resa in movimento apri il vassoio e solleva il mouse. Alla chiusura del ripiano il mouse deve prima tornare in appoggio.
 
+In **Oggetti** seleziona il microfono. Il cursore regola il braccio, anche con le frecce. Puoi ruotare l’anteprima trascinando o con il pulsante. Prova anche a sollevare le due cuffie e ad aprire la custodia degli auricolari. Riapri la stessa scheda per invertire il gesto.
+
+Il test dello studio verifica anche gli attacchi del cavo XLR lungo 41 pose, il movimento del coperchio, gli ingombri delle cuffie e dieci suoni sintetizzati a 44,1 e 48 kHz.
+
 Il prologo calcola il moto dello scafo a partire dalle stesse onde disegnate dal materiale del mare. Esegui `node scripts/sea.mjs` per confrontare 75 secondi di simulazione a 30, 60 e 120 Hz e verificare la modalità con movimento ridotto. Il confronto misura il comportamento numerico della barca. Il tempo dei fotogrammi si misura separatamente sul dispositivo.
 
 ## Domain · Selva
@@ -68,6 +72,6 @@ Per provare il capitolo, segui le luci e le distanze fino al settimo foglio, rag
 
 ## Partite già aperte
 
-I moduli in `public/_astro` conservano gli URL immutabili delle build 3.0–3.4. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
+I moduli in `public/_astro` conservano gli URL immutabili delle build 3.0–3.5. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
 
 Prima di sostituire una versione, confrontare i moduli JavaScript e i fogli di stile con la copia verificata di quella pubblicata. Conservare con il nome originale i file ancora necessari alle schede precedenti e registrarne lo SHA-256. Per provare l’aggiornamento lasciare aperto un capitolo, pubblicare, poi passare ai capitoli 06, 07 e 08 senza ricaricare. Se un import fallisce, il pulsante di ripresa richiede una pagina aggiornata e torna all’avviso del capitolo. Un salvataggio dello stesso capitolo viene offerto per primo. La ripresa richiede un gesto.

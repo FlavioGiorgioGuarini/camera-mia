@@ -18,7 +18,7 @@ function show(delta:number){slide=(slide+delta+2)%2;el('counter').textContent='0
 el('prev').onclick=()=>show(-1);el('next').onclick=()=>show(1)
 el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(email);el('copy').textContent=t.copied}catch{const range=document.createRange();range.selectNodeContents(document.querySelector('#contact h2')!);getSelection()?.removeAllRanges();getSelection()?.addRange(range)}}
 import {vision,band} from './lib/catalog'
-import {controls,fx,mix,pad,keyboardNote,playing,toggle,update,play} from './lib/audio'
+import {controls,fx,touchSound,mix,pad,keyboardNote,playing,toggle,update,play} from './lib/audio'
 const visit=el<HTMLDialogElement>('visit'),card=el<HTMLDialogElement>('card'),body=el('body'),computer=el<HTMLDialogElement>('computer'),game=el<HTMLDialogElement>('game')
 let room:Awaited<ReturnType<typeof import('./lib/room').createRoom>>|undefined
 let booted=false,low=matchMedia('(prefers-reduced-motion: reduce)').matches,still=matchMedia('(prefers-reduced-motion: reduce)').matches,volume=.4,cleanup:(()=>void)|undefined
@@ -165,13 +165,14 @@ function openObject(id:string){
  const move=(v?:number)=>room?.act(id,v)
  if(visit.open&&id!=='settings'){room?.focus(id);if(id==='mac'||id==='monitor')move()}
  const action=(l:string,hz=330)=>{
-  let state=false
   const b=add(l,()=>{
-   move();fx(hz);state=!state;b.setAttribute('aria-pressed',String(state));b.textContent=(state?'✓ ':'')+l
+   move()
+   const state=b.getAttribute('aria-pressed')!=='true'
+   touchSound(id,state,hz);b.setAttribute('aria-pressed',String(state));b.textContent=(state?'✓ ':'')+l
    if(visit.open)card.close()
    else {body.classList.toggle('alternate',state);if(id==='lamp'||id==='bed')document.body.classList.toggle('night',state)}
   })
-  b.setAttribute('aria-pressed','false');return b
+  b.setAttribute('aria-pressed',String(!!(visit.open&&room?.engaged(id))));return b
  }
  body.classList.remove('alternate')
  if(!visit.open&&['desk','mic','lamp','ath','aiaiai','buds','bed'].includes(id)){
@@ -187,9 +188,26 @@ function openObject(id:string){
   add(t.signal,()=>{fx(90+controls.cutoff*.012,0,.2+controls.gain);move(controls.gain)});listen();break
  }
  case 'adam':say('Filo di ritorno · 80 BPM · 00:48');audioControls();break
- case 'mic':say(t.chain);say('NT1 5th Generation · PSA1+ · XLR 6 m · '+t.pop);action(t.mic+' ↔',128);break
- case 'ath':case 'aiaiai':case 'buds':
-  say(t.listenMode);action(id==='buds'?t.caseOpen:t.zoom);listen();check('Mono',controls.mono,v=>{controls.mono=v;update()});break
+ case 'mic':{
+  const model=visit.open?room?.inspect(id,label+' · '+t.rotate):undefined
+  if(model){body.append(model.canvas);onPanelClose=model.close}
+  say(t.chain);say('NT1 5th Generation · PSA1+ · XLR 6 m · '+t.pop)
+  const arm=visit.open?room:undefined
+  if(arm)slider(t.mic+' · %',Math.round(arm.armPosition()*100),v=>{
+   move(v/100)
+   toggleArm.setAttribute('aria-pressed',String(arm.engaged('mic')))
+  },0,100,1)
+  const toggleArm=action(t.mic+' ↔',128)
+  if(model)add(t.rotate,()=>model.rotate(0))
+  break
+ }
+ case 'ath':case 'aiaiai':case 'buds':{
+  const model=visit.open?room?.inspect(id,label+' · '+t.rotate):undefined
+  if(model){body.append(model.canvas);onPanelClose=model.close}
+  say(t.listenMode);action(id==='buds'?t.caseOpen:t.zoom)
+  if(model)add(t.rotate,()=>model.rotate(0))
+  listen();check('Mono',controls.mono,v=>{controls.mono=v;update()});break
+ }
  case 'mouse':slider(t.mouse,speed,v=>{speed=v;room?.speed(v)},.2,2,.1);action(t.move);break
  case 'phone':{
   say(t.time);let clock=say('');const updateTime=()=>clock.textContent=new Date().toLocaleTimeString(lang,{timeZone:'Europe/Rome'})

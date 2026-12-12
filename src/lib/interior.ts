@@ -194,9 +194,16 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
    gs.forEach(g=>g.dispose())
   }
  }
+ let initial=true
  return (dt:number,c:T.Camera,dark:boolean)=>{
   const toward=(a:number,b:number)=>reduced?b:T.MathUtils.damp(a,b,4,dt)
   outside.intensity=toward(outside.intensity,dark?.25:3.88)
-  seat.rotation.y=toward(seat.rotation.y,c.position.x<-.33?-1.49:-1.94)
+  // Roll the chair clear of the line of sight from the foot of the bed.
+  // Settle before the first frame so it does not slide at the opening.
+  const back=1-T.MathUtils.smoothstep(c.position.x,-1.03,-.31)
+  const angle=-1.94+.45*back,rail=.79+.223*back
+  seat.rotation.y=initial?angle:toward(seat.rotation.y,angle)
+  seat.position.z=initial?rail:toward(seat.position.z,rail)
+  initial=false
  }
 }
