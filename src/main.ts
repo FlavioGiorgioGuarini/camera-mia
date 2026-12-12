@@ -201,7 +201,7 @@ function openObject(id:string){
    }
    const b=btn(name,play);b.setAttribute('aria-keyshortcuts',shortcuts[i])
    const label=document.createElement('kbd');label.textContent=shortcuts[i];b.append(label)
-   b.onpointerenter=e=>{if(e.buttons===1)play()};keys.append(b)
+   b.onpointerenter=e=>{if(e.pointerType==='mouse'&&e.buttons===1)play()};keys.append(b)
   })
   if(id==='key')action(t.tray,152);break
  }
