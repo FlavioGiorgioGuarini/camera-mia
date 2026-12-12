@@ -14,7 +14,10 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {SVGLoader} from 'three/addons/loaders/SVGLoader.js'
 import {base} from './catalog'
-import {playing} from './audio'
+import {readStereo} from './audio'
+import {kit,decay} from './performance'
+import {interface476} from './volt'
+import {controller} from './push'
 type V=[number,number,number]
 type Mat=T.Material|number
 export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Record<string,string>){
@@ -157,25 +160,9 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   add(a,new T.PlaneGeometry(.087,.011),vents.material,0,.054,.1045)
   disc(a,green,0,.145,.105,.0025,.005,true)
  }
- const volt=group('volt',desk,.015,.052,.054);box(volt,silver,0,0,0,.293,.059,.191,.006)
- box(volt,0x595557,0,.03,0,.276,.004,.17)
- const knobs:T.Group[]=[]
- for(let i=0;i<5;i++){
-  const x=i===4?.071:i*.04-.11,r=i===4?.028:.014
-  const k=group('',volt,x,.04,0);disc(k,grey,0,0,0,r,.024);box(k,0xe3e0d9,0,.0125,-r*.55,.0016,.001,.012);knobs.push(k)
-  disc(volt,black,x,-.002,.097,.012,.008,true)
- }
- const meters:T.Mesh[]=[]
- for(let i=0;i<8;i++)meters.push(box(volt,i<5?green:orange,.119,.034,.054-i*.014,.008,.002,.006))
+ const volt=group('volt',desk,.015,.052,.054),preamp=interface476(volt,lite)
  const push=group('push',desk,.435,.048,.045);push.rotation.y=-.08
- box(push,black,0,0,0,.385,.052,.326,.012);box(push,0x11151c,0,.027,-.094,.268,.002,.041)
- for(let i=0;i<9;i++)disc(push,grey,i*.034-.133,.037,-.14,.011,.024)
- const pads:T.Mesh[]=[],palette=[flat(0xd0d5f3),flat(0x52475a),flat(0xff865b),flat(0x638dff)]
- for(let i=0;i<64;i++){
-  const p=box(push,palette[i%7===0?2:i%3===0?3:0],(i%8-3.5)*.032,.029,Math.floor(i/8)*.026-.052,.029,.006,.023,.002)
-  p.userData.pad=i+1;pads.push(p)
- }
- for(let i=0;i<8;i++)box(push,i%2?grey:blue,-.162,.028,.13-i*.035,.024,.003,.012)
+ const deck=controller(push,lite)
  const mic=group('mic',desk,.338,.202,-.081)
  const boom=microphone(mic,lite)
  // Each lead has two ends. Preserve the slack coiled on the floor, without letting
@@ -186,7 +173,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   const knots=raw.getPoints(count).map(p=>{p.y=Math.max(p.y,-.744+radius);p.z=Math.max(p.z,-.37);return p})
   add(desk,new T.TubeGeometry(new T.CatmullRomCurve3(knots),count,radius,lite?5:8),m,0,0,0)
  }
- harness(red,[[.341,.212,-.062],[.315,.166,-.077],[.32,.08,-.28],[.28,.032,-.354],[.28,-.04,-.36],[.25,-.32,-.32],[.26,-.59,-.19],[.325,-.727,-.12],[.48,-.738,-.1],[.51,-.738,.08],[.439,-.738,.189],[.28,-.738,.12],[.39,-.737,-.1],[.52,-.72,-.16],[.441,-.735,-.285],[.242,-.738,-.306],[.118,-.72,-.19],[-.018,-.68,-.18],[-.064,-.38,-.333],[-.061,-.076,-.355],[-.071,.012,-.359],[-.079,.054,-.281],[-.106,.037,-.162],[-.122,.05,-.045]],.0042)
+ harness(red,[[.341,.212,-.062],[.315,.166,-.077],[.32,.08,-.28],[.28,.032,-.354],[.28,-.04,-.36],[.25,-.32,-.32],[.26,-.59,-.19],[.325,-.727,-.12],[.48,-.738,-.1],[.51,-.738,.08],[.439,-.738,.189],[.28,-.738,.12],[.39,-.737,-.1],[.52,-.72,-.16],[.441,-.735,-.285],[.242,-.738,-.306],[.118,-.72,-.19],[-.018,-.68,-.18],[-.064,-.38,-.333],[-.061,-.076,-.355],[-.071,.012,-.359],[-.079,.054,-.281],[-.106,.037,-.162],[-.118,.052,-.057],[-.118,.052,.025]],.0042)
  harness(black,[[-.58,.29,-.315],[-.534,.18,-.34],[-.485,.073,-.357],[-.451,-.095,-.36],[-.427,-.448,-.287],[-.367,-.703,-.21],[-.251,-.736,-.18],[-.204,-.701,-.137],[-.093,-.584,-.179],[-.047,-.63,-.173],[-.047,-.656,-.165]],.004)
  harness(black,[[.588,.29,-.314],[.61,.12,-.362],[.55,.006,-.36],[.58,-.275,-.32],[.537,-.604,-.18],[.468,-.721,-.105],[.318,-.716,-.106],[.243,-.578,-.146],[.193,-.625,-.18],[.189,-.656,-.191]],.0041)
  harness(black,[[0,.384,-.25],[.03,.22,-.336],[-.009,.12,-.361],[.017,-.02,-.358],[.014,-.35,-.34],[-.03,-.713,-.284],[-.167,-.729,-.254],[-.246,-.729,-.192],[-.236,-.728,-.079],[-.19,-.724,-.17],[-.24,-.695,-.233],[-.25,-.635,-.216],[-.214,-.623,-.165],[-.159,-.656,-.165]])
@@ -291,35 +278,12 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  fill.shadow.camera.updateProjectionMatrix();fill.shadow.bias=-.0002;fill.shadow.normalBias=.003
  scene.add(ambient,fill)
  // Separate connector barrels, strain reliefs, vents and front-panel markings.
- const dialText=surface(1200,620)
- const dc=dialText.ctx
- dc.fillStyle='#575658';dc.fillRect(0,0,1200,620)
- dc.font='600 17px sans-serif';dc.fillStyle='#f9edce';dc.textAlign='center'
- for(let i=0;i<5;i++){
-  const x=i===4?908:122+i*174
-  dc.fillText(i===4?'MONITOR':'INPUT   0'+(i+1),x,509)
-  for(let j=0;j<21;j++){
-   const yaw=(j/20-.5)*4.59
-   dc.beginPath();dc.arc(x+Math.sin(yaw)*(i===4?137:78),310-Math.cos(yaw)*(i===4?137:78),j%5===0?4:2,0,Math.PI*2);dc.fill()
-  }
- }
- dc.textAlign='left';dc.font='bold 30px sans-serif';dc.fillText('VOLT    /    476P',44,68)
- dc.font='16px sans-serif';dc.fillText('STEREO    •    MONITOR',809,67)
- box(volt,new T.MeshStandardMaterial({map:dialText.map,roughness:.48}),0,.0321,0,.276,.0005,.169)
- for(const x of [-.143,.143])box(volt,0x825944,x,0,0,.011,.061,.192,.003)
- for(let i=0;i<5;i++){
-  const x=i===4?.071:i*.04-.11
-  add(volt,new T.TorusGeometry(.012,.002,8,24),i===4?silver:grey,x,-.002,.102)
-  for(const a of [0,2.1,4.2])disc(volt,0xaaa183,x+Math.cos(a)*.005,-.002+Math.sin(a)*.005,.101,.0015,.002,true)
- }
- for(const x of [-.119,.12])for(const y of [-.019,.02])disc(volt,grey,x,y,.095,.002,.003,true)
- for(let j=0;j<2;j++){
-  const x=.097+j*.025
-  disc(volt,silver,x,-.007,.106,.007,.024,true)
-  disc(volt,black,x,-.007,.122,.006,.016,true)
- }
- wire(desk,black,[[.137,.045,.182],[.145,.027,.235],[.236,.028,.252],[.203,.025,-.05],[.181,.037,-.147],[.091,.066,-.125],[.098,.041,-.044]],.0033)
+ wire(desk,black,[[.137,.045,.182],[.145,.027,.235],[.236,.028,.252],[.203,.025,-.05],[.181,.037,-.147],[.091,.046,-.125],[.095,.043,-.021],[.095,.043,.024]],.0033)
  harness(black,[[-.573,.044,.014],[-.691,.038,.071],[-.77,.028,.24],[-.815,-.07,.2],[-.8,-.664,.073],[-.645,-.718,.264],[-.514,-.724,.09],[-.48,-.737,-.012],[-.392,-.73,-.112],[-.25,-.725,-.165]],.0038)
+ for(const x of [-.118,.095]){
+  disc(desk,grey,x,.048,-.001,x<0?.009:.007,.044,true)
+  disc(desk,silver,x,.048,.015,x<0?.0096:.0076,.012,true)
+ }
  wire(desk,black,[[-.454,.032,.003],[-.291,.031,.065],[-.236,.043,-.043],[-.167,.05,.034],[-.128,.045,.042]],.003)
  for(const j of [-1,1]){
   const plug=group('',desk,j<0?-.131:.105,-.723,j<0?-.165:-.191)
@@ -406,29 +370,19 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  }
  box(tape,black,0,0,-.011,.016,.009,.002,.001)
  for(let i=-2;i<=2;i++)box(tape,0xdbd6c6,i*.003,0,-.0121,.00038,.004,.0002)
- const controller=surface(1120,146),pc=controller.ctx
- pc.fillStyle='#10141c';pc.fillRect(0,0,1120,146)
- for(let i=0;i<8;i++){pc.fillStyle=['#b8e4d8','#a6c8fe','#e7986c'][i%3];pc.fillRect(11+136*i,12,124,10);pc.font='24px monospace';pc.fillText(['Kick','Bass','Tape','Air','Chord','LFO','Verb','Main'][i],18+136*i,56)
-  for(let j=0;j<36;j++)pc.fillRect(14+i*136+j*3,96,2,Math.sin(j*j*.34+i)*25)
- }
- box(push,controller.material,0,.029,-.094,.268,.002,.041)
- for(let i=0;i<8;i++){
-  for(const d of [-1,1])box(push,i%4===0?0xc5c7aa:grey,(i-3.5)*.032,.029,d<0?-.065:.148,.028,.004,.006,.001)
-  for(let j=0;j<2;j++)box(push,grey,.147+j*.023,.029,.117-i*.025,.016,.004,.016,.004)
- }
  const shadow=surface(128,128);let shade=shadow.ctx.createRadialGradient(64,64,1,64,64,64);shade.addColorStop(0,'#000e');shade.addColorStop(1,'#0000');shadow.ctx.fillStyle=shade;shadow.ctx.fillRect(0,0,128,128);shadow.material.transparent=true;shadow.material.depthWrite=false;shadow.material.userData.spill=true
  for(let [x,z,w,h] of [[-.43,.09,.55,.37],[.02,.063,.48,.29],[.43,.04,.6,.51],[-.09,.24,.21,.08]])add(desk,new T.PlaneGeometry(w,h),shadow.material,x,.021,z).rotation.x=-1.57
  for(const [x,z] of [[-.131,-.165],[.105,-.191]])add(desk,new T.PlaneGeometry(.505,.181),shadow.material,x,-.744,z).rotation.x=-Math.PI*.5
  const contact=add(desk,new T.PlaneGeometry(.048,.04),shadow.material,.225,.1728,-.157)
  contact.rotation.x=-Math.PI*.5
  for(const [x,z,width,depth] of [[-.302,-.211,.192,.226],[-.153,-.211,.192,.226],[.015,-.132,.081,.047]])add(desk,new T.PlaneGeometry(width,depth),shadow.material,x,.17286,z).rotation.x=-Math.PI*.5
- const frozen=new Set<T.Object3D>([...Object.values(targets),...boom.moving,...casework.moving,...sets.map(s=>s.pivot),earLead.wire,laptop,glass,...cones,...knobs,...meters,...pads,...playable,strip])
+ const frozen=new Set<T.Object3D>([...Object.values(targets),...boom.moving,...casework.moving,...sets.map(s=>s.pivot),earLead.wire,laptop,glass,...cones,...preamp.moving,...deck.moving,...playable,strip])
  // Merge rigid parts by material within each independent pivot.
  const batches=new Map<T.Object3D,Map<T.Material,T.Mesh[]>>()
  studio.updateMatrixWorld(true)
  studio.traverse(obj=>{
   if(obj instanceof T.Mesh&&obj.material.userData?.spill)obj.layers.set(1)
-  if(!(obj instanceof T.Mesh)||frozen.has(obj)||Array.isArray(obj.material)||obj.material.transparent)return
+  if(!(obj instanceof T.Mesh)||obj instanceof T.InstancedMesh||frozen.has(obj)||Array.isArray(obj.material)||obj.material.transparent)return
   let root=obj.parent!;while(root!==studio&&!frozen.has(root))root=root.parent!
   if(!batches.has(root))batches.set(root,new Map())
   const group=batches.get(root)!;if(!group.has(obj.material))group.set(obj.material,[])
@@ -443,7 +397,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   for(const o of meshes){o.removeFromParent();o.geometry.dispose()}geo.forEach(g=>g.dispose())
  }))
  studio.traverse(o=>{if(o instanceof T.Mesh&&!o.material.transparent){o.castShadow=true;o.receiveShadow=true}})
- let night=false,tray=false,lit=false,tilt=0,arm=0,openAngle=0,lift='',activePad=-1,padTime=0,opened=false,turned=0,spun=0,vol=.62
+ let night=false,tray=false,lit=false,tilt=0,arm=0,openAngle=0,lift='',opened=false,turned=0,spun=0
  function act(id:string,value?:number){
   if(id==='note'&&value!==undefined){pressed=value;release=performance.now()+165}
   if(id==='desk'||id==='key'){tray=!tray;if(!tray&&lift==='mouse')lift=''}
@@ -454,16 +408,14 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   if(id==='buds')opened=!opened
   if(id==='tape')turned+=Math.PI
   if(id==='ring')spun+=Math.PI/3
-  if(id==='volt'&&value!==undefined)vol=value
-  if(id==='push'&&value){activePad=value-1;padTime=performance.now()+240}
   if(['ath','aiaiai','mouse'].includes(id))lift=lift===id?'':id
   if(id==='mac'||id==='monitor'){left.emissiveIntensity=1.22;right.emissiveIntensity=1.22}
  }
  const lcdBounds=new T.Frustum(),viewProjection=new T.Matrix4()
  const ease=(a:number,b:number,dt:number)=>reduced?b:T.MathUtils.damp(a,b,9,dt)
  function tick(dt:number,c:T.Camera,visible:boolean){
-  const now=performance.now(),music=playing()&&!reduced
-  spin(dt,c)
+  const now=performance.now()
+  spin.animate(dt,c)
   if(!reduced&&visible)logo.rotation.y+=dt*.46
   strip.visible=!night;ambient.intensity=ease(ambient.intensity,night?.56:1.86,dt);fill.intensity=night?.28:1.27
   finish.light.value=ease(finish.light.value,night?.16:1,dt)
@@ -495,15 +447,16 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
    pivot.rotation.set(.98*phase(.68,1),-.74*phase(.72,1),-.12*phase(.74,1),'YXZ')
    if(left)earLead.update()
   }
-  cones.forEach(cone=>cone.scale.z=music?1+Math.sin(now*.041)*.048:1)
-  knobs.forEach(k=>k.rotation.y=vol*-4.7)
-  meters.forEach((m,i)=>m.visible=i<vol*(music?7+Math.sin(now*.01):8))
-  pads.forEach((p,i)=>{let hit=i===activePad&&now<padTime;p.position.y=hit?.026:.029;p.material=hit?green:palette[i%7===0?2:i%3===0?3:0]})
+  const stereo=readStereo()
+  cones.forEach((cone,i)=>cone.scale.z=reduced?1:1+stereo[i]*.095)
+  preamp.update(dt,kit.levels,stereo[0],stereo[1],reduced,stereo)
+  deck.update(dt,kit.rows,kit.steps,kit.column,kit.velocity,kit.tempo,reduced)
+  decay(dt)
   lcdBounds.setFromProjectionMatrix(viewProjection.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse))
   if(lcdBounds.intersectsObject(builtIn)||lcdBounds.intersectsObject(external))updateLCD()
   ripple(dt,c);furnishings(dt,c,night)
  }
- return {targets,tick,act,armPosition:()=>tilt,
+ return {printSign:spin.print,targets,tick,act,armPosition:()=>tilt,
   engaged:(id:string)=>id==='buds'?opened:id==='mic'?tilt>.5:id==='desk'?tray:lift===id,
   putDown:(id:string)=>{if((lift==='aiaiai'||lift==='ath')&&lift!==id)lift=''},
   revealTray:()=>{tray=true}}

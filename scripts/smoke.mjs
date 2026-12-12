@@ -1,3 +1,4 @@
+import './groove.mjs'
 import './grove.mjs'
 import './street.mjs'
 import fs from 'node:fs'

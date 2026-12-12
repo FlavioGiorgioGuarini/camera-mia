@@ -1,0 +1,137 @@
+import {gameContext,strike,controls} from './audio'
+
+// A local, disposable label. No form, persistent storage, remote fonts or URLs.
+export function pressing(host:HTMLElement,t:Record<string,string>,wall:(name:string)=>Promise<boolean>){
+ const copy=<K extends keyof HTMLElementTagNameMap>(tag:K,parent:HTMLElement,cls:string)=>{
+  const e=document.createElement(tag);e.className=cls;parent.append(e);return e
+ }
+ const shell=copy('details',host,'pressing')
+ const summary=copy('summary',shell,'')
+ summary.textContent=t.preview
+ const stage=copy('div',shell,'jacket')
+ const table=copy('div',stage,'plinth')
+ const disc=copy('button',table,'wax')
+ disc.type='button';disc.dir='ltr';disc.setAttribute('aria-label',t.turnDisc)
+ const label=copy('span',disc,'sticker')
+ const mark=copy('bdi',label,'imprint'),stamp=copy('span',label,'stamp')
+ stamp.textContent='CM  •  001    /    A'
+ const tools=copy('div',stage,'pressTools')
+ const caption=copy('label',tools,'')
+ caption.append(t.labelName)
+ const input=copy('input',caption,'')
+ input.type='text';input.dir='auto';input.autocomplete='off';input.spellcheck=false;input.maxLength=18;input.placeholder='Camera Mia'
+ const play=copy('button',tools,'audition')
+ play.type='button'
+ const view=copy('button',shell,'seeSign')
+ view.type='button';view.textContent=t.seeSign+'  ↗'
+ const status=copy('span',shell,'printStatus');status.role='status'
+ view.onclick=async()=>{
+  view.disabled=true;stop();status.textContent=t.load
+  const name=input.value.trim().replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,'').slice(0,18)
+  const shown=await wall(name)
+  status.textContent=shown?'':t.error;view.disabled=false
+  if(shown)shell.open=false
+ }
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ let angle=0,spin=0,frame=0,last=0,playing=false,origin=0,beat=-1,delay=0
+ let hand:{x:number,y:number,angle:number,drag:boolean}|undefined
+ let voices:NonNullable<ReturnType<typeof strike>>[]=[]
+ let audio:AudioContext|undefined
+ const setPlay=()=>{
+  play.textContent=playing?'Ⅱ  '+t.stop:'▶  '+t.listen+'  ·  0:08'
+  play.setAttribute('aria-pressed',String(playing))
+ }
+ setPlay()
+ function title(){
+  const name=Array.from(input.value.trim()).slice(0,18).join('')||'Camera Mia'
+  mark.textContent=name;mark.style.fontSize=Math.min(8.7,51/(Array.from(name).length*.74))+'cqi'
+ }
+ input.oninput=title;title()
+ function rotate(){
+  disc.style.setProperty('--tilt',String(spin*.42)+'deg')
+  label.style.transform='rotate('+angle+'deg)'
+ }
+ function stop(){
+  if(playing)angle=0
+  playing=false;spin=0;last=0;beat=-1
+  voices.forEach(v=>v.release());voices=[];clearTimeout(delay)
+  cancelAnimationFrame(frame);frame=0;rotate();setPlay()
+  table.style.removeProperty('--pulse')
+ }
+ const pattern=[[57,25,9],[51],[43,19],[38,54],[61,29],[6,54],[47,23],[16,56]]
+ function render(now:number){
+  frame=0
+  const dt=last?Math.min(.067,(now-last)/1000):0
+  last=now
+  if(!hand&&!reduced.matches){
+   angle+=dt*((playing?98:0)+360*spin)
+   spin*=Math.exp(-dt*3.6)
+  }else if(reduced.matches)spin=0
+  rotate()
+  if(playing&&audio&&!reduced.matches){
+   const b=Math.floor((audio.currentTime-origin)*4)
+   if(b!==beat){beat=b;table.style.setProperty('--pulse',String(b%4===0?.97:b%2===0?.64:.44))}
+  }
+  if(!reduced.matches&&(playing||Math.abs(spin)>.01))frame=requestAnimationFrame(render)
+  else last=0
+ }
+ const animate=()=>{rotate();if(!frame)frame=requestAnimationFrame(render)}
+ function listen(){
+  if(playing){stop();return}
+  if(!controls.fx||!controls.gain){status.textContent=(!controls.fx?t.effects:t.gain)+' · 0%';return}
+  status.textContent=''
+  const ctx=audio=gameContext()
+  playing=true;origin=ctx.currentTime+.06
+  for(let i=0;i<32;i++){
+   const notes=pattern[i%8]
+   for(const n of notes){
+    const source=strike(n===6&&i===29?8:n,.46,.74,origin+i*.25)
+    if(source)voices.push(source)
+   }
+  }
+  setPlay();animate();delay=window.setTimeout(stop,8750)
+ }
+ play.onclick=listen
+ const polar=(e:PointerEvent)=>{
+  const box=table.getBoundingClientRect()
+  return Math.atan2(e.clientY-box.top-box.height/2,e.clientX-box.left-box.width/2)
+ }
+ disc.onpointerdown=e=>{
+  disc.setPointerCapture(e.pointerId)
+  hand={x:e.clientX,y:e.clientY,angle:polar(e),drag:false}
+ }
+ disc.onpointermove=e=>{
+  if(!hand)return
+  const a=polar(e),d=a-hand.angle
+  if(Math.hypot(hand.x-e.clientX,hand.y-e.clientY)>5)hand.drag=true
+  if(hand.drag){angle+=Math.atan2(Math.sin(d),Math.cos(d))*180/Math.PI;rotate()}
+  hand.angle=a
+ }
+ function turn(dir:number){
+  if(reduced.matches){angle+=dir*30;rotate()}
+  else{spin=dir*2.7;animate()}
+ }
+ let moved=false
+ disc.onpointerup=()=>{moved=!!hand?.drag;hand=undefined}
+ disc.onpointercancel=disc.onlostpointercapture=()=>{hand=undefined}
+ disc.onclick=e=>{if(!moved||!e.detail)turn(1);moved=false}
+ disc.onkeydown=e=>{
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();turn(e.key==='ArrowRight'?1:-1)}
+ }
+ const hide=()=>{if(document.hidden)stop()}
+ const watch='IntersectionObserver' in window?new IntersectionObserver(entries=>{
+  if(!entries.at(-1)?.isIntersecting)stop()
+ }):undefined
+ shell.ontoggle=()=>{
+  if(shell.open){
+   watch?.observe(stage)
+   document.addEventListener('visibilitychange',hide)
+   if(shell.isConnected)requestAnimationFrame(()=>shell.scrollIntoView({block:'nearest',behavior:'instant'}))
+  }else close()
+ }
+ function close(){
+  stop();status.textContent='';watch?.disconnect();document.removeEventListener('visibilitychange',hide)
+  input.value='';angle=0;title();rotate()
+ }
+ return ()=>{shell.ontoggle=null;close();shell.remove()}
+}

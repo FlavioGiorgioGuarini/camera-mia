@@ -1,22 +1,59 @@
+import {pitches as scale,voice,panFor} from './groove'
 import {movement} from './tactile'
 import {base} from './catalog'
 type Cue='home'|'mirror'|'threat'
 let ctx:AudioContext,main:GainNode,fxBus:GainNode,music:GainNode,filter:BiquadFilterNode,level:GainNode
+const input:GainNode[]=[],meters:AnalyserNode[]=[]
+export const levels=[.74,.72,.68,.78,.62]
+const samples=new Float32Array(1024)
+export const peaks=[0,0,0,0,0,0]
+let instrument:GainNode,lastRead=0
+export function readStereo(){
+ const now=performance.now()
+ if(!ctx||now-lastRead<14)return peaks
+ const tail=Math.exp(-(now-lastRead)/125)
+ lastRead=now
+ for(let ch=0;ch<meters.length;ch++){
+  meters[ch].getFloatTimeDomainData(samples)
+  let v=peaks[ch]*tail
+  for(let i=0;i<samples.length;i++)v=Math.max(v,Math.abs(samples[i])*4)
+  peaks[ch]=Math.min(1,v)
+ }
+ return peaks
+}
 let cue:Cue='home',start=0,revision=0,active=false
 let source:AudioBufferSourceNode|undefined,gain:GainNode|undefined
 const buffers=new Map<Cue,Promise<AudioBuffer>>()
-export const controls={music:.48,fx:.32,gain:.62,cutoff:16500,mono:false}
+export const controls={music:.48,fx:.32,gain:levels[4],cutoff:16500,mono:false}
 function init(){
  if(!ctx){
  ctx=new AudioContext()
  main=ctx.createGain();main.gain.value=.82;main.connect(ctx.destination)
  fxBus=ctx.createGain();fxBus.connect(main);music=ctx.createGain();filter=ctx.createBiquadFilter()
- level=ctx.createGain();music.connect(filter).connect(level).connect(main);update()
+ level=ctx.createGain();music.connect(filter).connect(level).connect(main)
+ instrument=ctx.createGain();instrument.connect(filter)
+ for(let i=0;i<4;i++){const fader=ctx.createGain();fader.connect(instrument);input.push(fader)}
+ const pair=ctx.createChannelSplitter(2),stereo=ctx.createGain()
+ stereo.channelCount=2;stereo.channelCountMode='explicit'
+ level.connect(stereo).connect(pair)
+ for(let i=0;i<2;i++){
+  const meter=ctx.createAnalyser();meter.fftSize=samples.length
+  pair.connect(meter,i);meters.push(meter)
+ }
+ for(const channel of input){
+  const meter=ctx.createAnalyser();meter.fftSize=samples.length
+  channel.connect(meter);meters.push(meter)
+ }
+ update()
  }
  if(ctx.state==='suspended')void ctx.resume()
 }
-export function update(){if(!ctx)return
+export function update(){
+ levels[4]=controls.gain
+ if(!ctx)return
  const ramp=(p:AudioParam,v:number)=>p.setTargetAtTime(v,ctx.currentTime,.032)
+ input.forEach((g,i)=>ramp(g.gain,levels[i]))
+ ramp(instrument.gain,controls.fx*.72)
  ramp(music.gain,controls.music);ramp(fxBus.gain,controls.fx);ramp(level.gain,controls.gain*1.35);ramp(filter.frequency,controls.cutoff)
  level.channelCountMode='explicit';level.channelCount=controls.mono?1:2
 }
@@ -46,15 +83,10 @@ export function touchSound(id:string,opening:boolean,hz:number){
  source.onended=()=>{source.disconnect();stereo.disconnect();if(mechanical===source)mechanical=undefined}
  source.start()
 }
-const scale=[0,2,3,5,7,8,10,12]
 export function keyboardNote(index:number){
  if(!Number.isInteger(index)||index<0||index>=scale.length)return
  // The labelled notes form D natural minor, independently of the Push row transposition.
  fx(440*2**((50+scale[index]-69)/12),(index-3.5)/9,.88)
-}
-export function pad(n:number,tone=0){
- const pitch=146.83*2**((scale[(n-1)%8]+(7-Math.floor((n-1)/8))*3-10)/12)
- fx(pitch,((n-1)%8-3.5)/6,.55);if(tone>.1)fx(pitch*2,.23,.14+tone*.45)
 }
 function fade(seconds:number){
  if(!gain||!source)return
@@ -88,3 +120,27 @@ document.addEventListener('visibilitychange',()=>{if(ctx)void (document.hidden?c
 
 // Reuse the context unlocked by the visitor's gesture, also on iOS.
 export function gameContext(){init();return ctx}
+
+const kit=new Map<number,AudioBuffer>()
+let shade=-1
+export function strike(n:number,tone:number,gain:number,at?:number){
+ if(!controls.fx||document.hidden||!gain)return
+ init()
+ if(tone!==shade){kit.clear();shade=tone}
+ let clip=kit.get(n)
+ if(!clip){
+  const data=voice(n,tone,ctx.sampleRate)
+  clip=ctx.createBuffer(1,data.length,ctx.sampleRate);clip.copyToChannel(data,0);kit.set(n,clip)
+ }
+ const player=ctx.createBufferSource(),trim=ctx.createGain(),pan=ctx.createStereoPanner()
+ player.buffer=clip;trim.gain.value=gain;pan.pan.value=panFor(n)
+ player.connect(trim).connect(pan).connect(input[(n-1)>>4])
+ player.onended=()=>{player.disconnect();trim.disconnect();pan.disconnect()}
+ player.start(at??ctx.currentTime)
+ return Object.assign(player,{release(){
+  const time=ctx.currentTime
+  trim.gain.cancelScheduledValues(time)
+  trim.gain.setTargetAtTime(0,time,.003)
+  player.stop(time+.018)
+ }})
+}

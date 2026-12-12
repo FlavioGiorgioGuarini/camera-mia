@@ -73,3 +73,36 @@ html:has(#collab:target){scroll-behavior:auto}
  #body .inquiry a,#body .inquiry div{width:auto}
  #body .inquiry a{padding:9px 16px;font-size:15px}
 }
+/* A miniature pressing, available with or without WebGL. */
+.proposal .pressing,#body .proposal .pressing{border:0;border-top:1px solid #ffc69c3d;margin:12px 0 0;padding:0;width:100%;max-width:570px}
+.pressing summary{display:flex;align-items:center;gap:12px;padding:13px 0 0;list-style:none;min-height:44px;font:650 15px/1.35 'Manrope Variable',sans-serif;cursor:pointer;color:#ffe1c9}
+.pressing summary::-webkit-details-marker{display:none}
+.pressing summary:before{content:'';width:25px;height:25px;flex-shrink:0;border-radius:50%;background:radial-gradient(circle,#2e1828 7%,#ffb16b 8% 29%,transparent 30%),conic-gradient(#4b3245,#ffd8b1,#6c3540 39%,#ff9163 58%,#412434 83%,#4b3245);box-shadow:0 0 0 1px #ff956451}
+.pressing summary:after{content:'+';font:24px/1 var(--mono);margin-inline-start:auto;color:#ff8f5c}
+.pressing[open] summary:after{content:'−'}
+.jacket{display:grid;grid-template-columns:46% minmax(0,1fr);align-items:center;gap:5%;padding:20px 0 4px;isolation:isolate;direction:ltr}
+.plinth{position:relative;width:100%;aspect-ratio:1;perspective:540px;container-type:inline-size}
+.plinth:before{content:'';position:absolute;inset:-30%;border-radius:50%;background:radial-gradient(circle,#ffbc5f 10%,#ff6327 35%,#ce28334d 52%,transparent 70%);opacity:var(--pulse,.42);transition:opacity .18s;pointer-events:none}
+.plinth .wax,#body .plinth .wax{display:grid;place-items:center;position:absolute;inset:0;width:100%;height:100%;padding:0;cursor:grab;touch-action:none;border-radius:50%;border:1px solid #ffc7959c;transform:rotateX(15deg) rotateY(calc(-12deg + var(--tilt,0deg)));background:repeating-radial-gradient(circle,#08020940 0 1px,transparent 1.6px 2.4px),conic-gradient(from 6deg,#160e1a,#734440 7%,#fad3b5 9%,#743638 12%,#1d0f18 23%,#8d4a39 36%,#2a1921 41%,#110f17 49%,#985345 56%,#f58461 60%,#170e18 69%,#4c465e 84%,#160e1a 98%);box-shadow:0 3px #a3503b,0 6px #25111a,0 17px 19px #03010ab0,inset 0 0 0 3px #1e0a13}
+.plinth .wax:active{cursor:grabbing}
+.sticker{position:absolute;inset:23%;display:grid;place-items:center;background:linear-gradient(137deg,#ffd995,#ff7238 50%,#f4421c);color:#28151c;border-radius:50%;box-shadow:0 0 0 2cqi #180e16,0 0 0 2.55cqi #eb98625e;user-select:none;pointer-events:none}
+.sticker:before{content:'';width:4cqi;height:4cqi;margin:auto;background:#291221;box-shadow:0 1px 2px #ffc489;border-radius:50%}
+.imprint,.stamp{position:absolute;inset-inline:6%;text-align:center;overflow:hidden;white-space:nowrap;line-height:1.35}
+.imprint{bottom:59%;font-weight:850;letter-spacing:-.04em}
+.stamp{top:64%;font:600 3.45cqi/1.1 var(--mono)}
+.pressTools{position:relative}
+[dir=rtl] .pressTools{direction:rtl}
+.pressTools label,#body .pressTools label{display:block;color:#ffb288;font:500 13px/1.4 var(--mono)}
+.pressTools input,#body .pressTools input{width:100%;max-width:100%;background:#161018;border:1px solid #92716e;font:600 16px/1 'Manrope Variable',sans-serif;color:white;padding:8px 10px;min-height:44px;border-radius:10px;margin-top:6px}
+.pressTools input::placeholder{color:#f1d8cc}
+.pressTools .audition,#body .pressTools .audition{margin:10px 0 0;min-height:44px;background:#ffe4cc;border:0;color:#190f18;font:750 14px/1.3 'Manrope Variable',sans-serif;padding:9px 10px;width:100%;border-radius:12px;overflow-wrap:anywhere}
+@container(min-width:731px){.proposal .pressing{width:56%}}
+@media(prefers-reduced-motion:reduce){.plinth:before{transition:none}}
+
+#portfolio .pressing summary:is(:hover,:focus-visible),#portfolio .pressing .audition:is(:hover,:focus-visible){color:#fff3d4;background-color:#492636}
+#portfolio .proposal .inquiry a:is(:hover,:focus-visible){color:#151317}
+#portfolio .proposal .copyEmail:is(:hover,:focus-visible){color:white}
+@media(min-width:1050px){#card[data-item=push] #body .channels input[type=range]{height:80px}}
+.pressing .seeSign,#body .pressing .seeSign{width:100%;margin-top:13px;border:1px solid #e59170a6;min-height:44px;background:#ff794117;color:#ffc79f;font:650 15px/1.3 'Manrope Variable',sans-serif;padding:11px 15px;border-radius:12px}
+#portfolio .pressing .seeSign:is(:hover,:focus-visible),#body .pressing .seeSign:hover{background:#ff935a;color:#1c1219}
+.pressing .printStatus:not(:empty){display:block;font-size:14px;line-height:1.55;padding-block-start:12px}

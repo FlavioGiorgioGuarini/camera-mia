@@ -1,3 +1,4 @@
+import {pressing} from './lib/vinyl'
 import {consumeRetry,reopen} from './lib/crossing/recovery'
 import {labels} from './lib/crossing/messages'
 import gameText from './domain-text.json'
@@ -27,6 +28,13 @@ enableCopy(el('copy'),document.querySelector('#contact h2')!)
 function sponsorCard(proposal:HTMLElement){
  enableCopy(proposal.querySelector('.copyEmail')!,proposal.querySelector('.inquiry bdi')!)
  watch?.observe(proposal)
+ return pressing(proposal.querySelector('.pitch')!,t,async name=>{
+  if(isLoading)return false
+  if(!visit.open&&!await enterRoom())return false
+  if(card.open)card.close()
+  room!.printSign(name);room!.focus('sponsor')
+  return true
+ })
 }
 const watch='IntersectionObserver' in window?new IntersectionObserver(entries=>{
  for(const entry of entries)entry.target.classList.toggle('onstage',entry.isIntersecting)
@@ -51,11 +59,12 @@ if(location.hash==='#collab'){
  else window.addEventListener('load',settled,{once:true,signal:cancel.signal})
 }
 import {vision,band} from './lib/catalog'
-import {controls,fx,touchSound,mix,pad,keyboardNote,playing,toggle,update,play} from './lib/audio'
+import {kit,sequencerClock,playPad,adjust} from './lib/performance'
+import {controls,fx,touchSound,mix,gameContext,strike,readStereo,keyboardNote,playing,toggle,update,play} from './lib/audio'
 const visit=el<HTMLDialogElement>('visit'),card=el<HTMLDialogElement>('card'),body=el('body'),computer=el<HTMLDialogElement>('computer'),game=el<HTMLDialogElement>('game')
 let room:Awaited<ReturnType<typeof import('./lib/room').createRoom>>|undefined
 let booted=false,low=matchMedia('(prefers-reduced-motion: reduce)').matches,still=matchMedia('(prefers-reduced-motion: reduce)').matches,volume=.4,cleanup:(()=>void)|undefined
-let onPanelClose=()=>{},timer=0,isLoading=false,speed=1
+let onPanelClose=()=>{},isLoading=false,speed=1
 const toggler=()=>{toggle()}
 el('sound').onclick=el('play').onclick=toggler
 function syncMusic(){
@@ -159,38 +168,97 @@ async function cross(music:boolean,visitData?:Visit){
  finally{isLoading=false}
 }
 game.addEventListener('cancel',e=>{if(!cleanup){e.preventDefault();quit()}})
-const steps=new Set<number>();let tempo=96,tone=.3
+function channels(input:boolean){
+ const bank=document.createElement('div')
+ bank.className='channels';bank.dir='ltr';body.append(bank)
+ const vals=input?kit.levels:kit.rows
+ bank.style.gridTemplateColumns='repeat('+vals.length+',minmax(0,1fr))'
+ vals.forEach((v,i)=>{
+  const lab=document.createElement('label'),control=document.createElement('input'),readout=document.createElement('span')
+  control.type='range';control.min='0';control.max='100';control.value=String(Math.round(v*100))
+  const name=input?(i===4?'MON':'IN '+(i+1)):'0'+(i+1)
+  control.setAttribute('aria-label',(input?t.gain:t.volume)+' · '+name)
+  control.oninput=()=>{adjust(input,i,Number(control.value)*.01);show()}
+  function show(){
+   readout.textContent=control.value+'%'
+   control.setAttribute('aria-valuetext',readout.textContent)
+  }
+  show();lab.append(name,control,readout);bank.append(lab)
+ })
+}
 function sequencer(){
  say(t.pads)
  const grid=document.createElement('div');grid.id='pads';grid.dir='ltr';body.append(grid)
- let seq=false,index=0,started=false
- function hit(n:number){
-  const b=grid.children[n-1] as HTMLButtonElement
-  b.classList.add('hit');window.setTimeout(()=>b.classList.remove('hit'),170)
-  pad(n,tone);room?.act('push',n);window.dispatchEvent(new CustomEvent('cm:pad',{detail:n}))
+ const {steps}=kit
+ let seq=false,stop:(()=>void)|undefined
+ const buttons:HTMLButtonElement[]=[]
+ const highlights=new Map<number,number>()
+ function light(n:number){
+  const b=buttons[n-1]
+  b.classList.add('hit');clearTimeout(highlights.get(n))
+  highlights.set(n,window.setTimeout(()=>b.classList.remove('hit'),155))
+ }
+ function draw(){
+  buttons.forEach((b,i)=>{
+   const on=steps.has(i+1),lit=i%8===kit.column
+   b.setAttribute('aria-pressed',String(on))
+   b.classList.toggle('beat',lit)
+   if(lit&&on)light(i+1)
+  })
  }
  for(let i=1;i<=64;i++){
   const b=btn(String(i),()=>{
    if(seq){if(steps.has(i))steps.delete(i);else steps.add(i);b.setAttribute('aria-pressed',String(steps.has(i)))}
-   hit(i)
-  });b.dataset.pad=String(i);b.setAttribute('aria-pressed',String(steps.has(i)));grid.append(b)
+   playPad(i);light(i)
+  })
+  b.dataset.pad=String(i);grid.append(b);buttons.push(b)
  }
+ draw()
  const edit=add(t.seq,()=>{seq=!seq;edit.textContent=seq?t.freeplay:t.seq;edit.setAttribute('aria-pressed',String(seq))})
- function advance(){
-  if(!started||document.hidden)return
-  for(let i=0;i<8;i++){const n=8*i+index+1;if(steps.has(n)){pad(n,tone);room?.act('push',n)}
-   grid.children[n-1].classList.add('hit');const cell=grid.children[n-1];setTimeout(()=>cell.classList.remove('hit'),110)}
-  index=(index+1)%8;timer=window.setTimeout(advance,30000/tempo)
- }
+ edit.setAttribute('aria-pressed','false')
  const run=add('▷ '+t.listen,()=>{
-  clearTimeout(timer);started=!started;run.textContent=started?'Ⅱ '+t.stop:'▷ '+t.listen
-  if(started){if(!steps.size){[9,19,29,39].forEach(n=>{steps.add(n);grid.children[n-1].setAttribute('aria-pressed','true')})}advance()}
+  if(stop){stop();stop=undefined}
+  else {stop=sequencerClock(draw);draw()}
+  run.textContent=stop?'Ⅱ '+t.stop:'▷ '+t.listen
  })
- add(t.clear,()=>{steps.clear();Array.from(grid.children).forEach(b=>b.setAttribute('aria-pressed','false'))})
- slider(t.tempo+' · BPM',tempo,v=>tempo=v,55,180,1);slider(t.tone,tone,v=>tone=v)
- const visible=()=>{clearTimeout(timer);if(!document.hidden&&started)advance()}
- document.addEventListener('visibilitychange',visible)
- onPanelClose=()=>{started=false;clearTimeout(timer);document.removeEventListener('visibilitychange',visible)}
+ run.className='primary'
+ add(t.clear,()=>{steps.clear();draw()})
+ channels(false)
+ slider(t.tempo+' · BPM',kit.tempo,v=>kit.tempo=v,55,180,1)
+ slider('Swing · %',Math.round(kit.swing*100),v=>kit.swing=v*.01,0,38,1)
+ slider(t.tone,kit.tone,v=>kit.tone=v)
+ slider(t.effects,controls.fx,v=>{controls.fx=v;update()})
+ onPanelClose=()=>{stop?.();highlights.forEach(i=>clearTimeout(i))}
+}
+function voltPanel(){
+ say('Push 3   →   Volt 476P   →   A7V')
+ const display=document.createElement('div');display.className='stereo';display.dir='ltr'
+ const meters=['L','R'].map(name=>{
+  const label=document.createElement('div'),bar=document.createElement('meter')
+  bar.min=0;bar.max=1;bar.high=.8;bar.low=.58;bar.optimum=.35;bar.setAttribute('aria-label',name)
+  label.append(name,bar);display.append(label);return bar
+ })
+ body.append(display)
+ channels(true)
+ const sources:NonNullable<ReturnType<typeof strike>>[]=[]
+ const cancel=()=>{for(const sound of sources)sound.release();sources.length=0}
+ const demo=add(t.signal,()=>{
+  cancel()
+  const at=gameContext().currentTime+.035
+  for(const [i,n] of [1,21,38,57].entries()){
+   const source=strike(n,.46,.88,at+i*.335)
+   if(source)sources.push(source)
+  }
+ })
+ demo.className='primary';listen()
+ slider(t.cut+' · Hz',controls.cutoff,v=>{controls.cutoff=v;update()},180,18500,20)
+ slider(t.effects,controls.fx,v=>{controls.fx=v;update()})
+ const handle=setInterval(()=>{
+  if(document.hidden)return
+  const peaks=readStereo()
+  meters.forEach((bar,i)=>bar.value=peaks[i])
+ },still?200:40)
+ onPanelClose=()=>{clearInterval(handle);cancel()}
 }
 function openObject(id:string){
  const label=t[gear[id]]||gear[id]||t.settings
@@ -214,12 +282,7 @@ function openObject(id:string){
  switch(id){
  case 'mac':case 'monitor':add(t.browser,desktop).className='primary';break
  case 'push':sequencer();break
- case 'volt':{
-  say('NT1 → Volt 476P → A7V');const meter=document.createElement('meter');meter.max=1;meter.value=controls.gain;meter.setAttribute('aria-label',t.gain);body.append(meter)
-  slider(t.gain,controls.gain,v=>{meter.value=controls.gain=v;move(v);update()})
-  slider(t.cut+' · Hz',controls.cutoff,v=>{controls.cutoff=v;update()},180,18500,20)
-  add(t.signal,()=>{fx(90+controls.cutoff*.012,0,.2+controls.gain);move(controls.gain)});listen();break
- }
+ case 'volt':voltPanel();break
  case 'adam':say('Filo di ritorno · 80 BPM · 00:48');audioControls();break
  case 'mic':{
   const model=visit.open?room?.inspect(id,label+' · '+t.rotate):undefined
@@ -293,8 +356,9 @@ function openObject(id:string){
   const proposal=document.querySelector('#collab .proposal')!.cloneNode(true) as HTMLElement
   const copy=proposal.querySelector('.copyEmail')!
   copy.textContent=t.copy
-  body.append(proposal);sponsorCard(proposal)
-  onPanelClose=()=>watch?.unobserve(proposal)
+  proposal.querySelector('.pressing')?.remove()
+  body.append(proposal);const closeSample=sponsorCard(proposal)
+  onPanelClose=()=>{closeSample();watch?.unobserve(proposal)}
   break
  }
  case 'bag':say(t.bagInfo);add(t.ring,()=>openObject('ring'));break
@@ -339,14 +403,15 @@ function sharedEntrance(){
 window.addEventListener('hashchange',sharedEntrance)
 sharedEntrance()
 el('menu').onclick=()=>{panel(t.gear);for(const [id,k] of Object.entries(gear))add(t[k]||k,()=>openObject(id))}
-el('enter').onclick=async()=>{if(isLoading)return;isLoading=true;el('status').textContent=t.load;try{
+async function enterRoom(){if(isLoading)return false;isLoading=true;el('status').textContent=t.load;try{
  const {createRoom}=await import('./lib/room')
  room??=await createRoom(visit,t,openObject)
- visit.showModal();room.resume();el('status').textContent=''
-}catch(error){console.warn(error);el('status').textContent=t.error}
+ visit.showModal();room.resume();el('status').textContent='';return true
+}catch(error){console.warn(error);el('status').textContent=t.error;return false}
 finally{isLoading=false}}
+el('enter').onclick=()=>void enterRoom()
 el('leave').onclick=()=>visit.close()
-visit.onclose=()=>room?.pause()
+visit.onclose=()=>{room?.printSign('');room?.pause()}
 document.addEventListener('keydown',e=>{
  if(!e.key.startsWith('Arrow')||e.defaultPrevented||document.querySelector('dialog[open]')||document.activeElement?.matches('input,select,textarea'))return
  if(!matchMedia('(min-width:1500px)').matches&&!/TV/i.test(navigator.userAgent))return

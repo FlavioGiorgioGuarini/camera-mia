@@ -25,7 +25,18 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
   ctx.save();ctx.translate(rtl?80+max:80,y);ctx.scale(scale,Math.max(scale,.8))
   ctx.fillText(str,0,0);ctx.restore()
  }
- line(t.badge.toUpperCase(),220,179,'#fff6df',832)
+ function headline(name:string){
+  ctx.save()
+  ctx.beginPath();ctx.rect(48,4,914,270);ctx.clip()
+  ctx.fillStyle=wash;ctx.fillRect(0,0,1536,272)
+  ctx.direction=rtl?'rtl':'ltr';ctx.textAlign=rtl?'right':'left'
+  if(name){
+   line(t.badge.toUpperCase()+'   /   '+t.proof.toUpperCase(),78,47,'#ffa167',832)
+   line(name,224,132,'#fff6df',832)
+  }else line(t.badge.toUpperCase(),220,179,'#fff6df',832)
+  ctx.restore()
+ }
+ headline('')
  ctx.direction='ltr';ctx.textAlign='left'
  ctx.fillStyle='#ff8b57';ctx.font='800 216px "Manrope Variable", Arial, sans-serif'
  ctx.fillText('€50K+',70,467,822)
@@ -64,10 +75,16 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
   halo.material.opacity=.56+.065*Math.sin(clock*1.42)
  }
  pose()
- return (dt:number,c:T.Camera)=>{
+ function animate(dt:number,c:T.Camera){
   if(reduced)return
   root.getWorldPosition(p).project(c)
   if(p.z<0||p.z>1||Math.abs(p.x)>1.65||Math.abs(p.y)>1.45)return
   clock+=dt;pose()
  }
+ let current=''
+ function print(name:string){
+  if(name===current)return
+  current=name;headline(current);map.needsUpdate=true
+ }
+ return {animate,print}
 }

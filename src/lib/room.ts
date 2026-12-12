@@ -5,7 +5,9 @@ import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {gear,vision} from './catalog'
 import {makeStudio} from './studio'
-import {pad,keyboardNote} from './audio'
+import {keyboardNote} from './audio'
+import {nearestPad} from './push'
+import {adjust,kit,playPad} from './performance'
 export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string>,open:(id:string)=>void){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  let lite=innerWidth<800,pixel=1,busy=false,lost=false
@@ -27,7 +29,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  lightRoom()
  r.shadowMap.enabled=!lite;r.shadowMap.type=T.PCFShadowMap
- const {targets,act,tick,revealTray,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced,t)
+ const {printSign,targets,act,tick,revealTray,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced,t)
  host.append(el);s.background=new T.Color(0x282534)
  const status=document.createElement('span');status.id='tip';status.role='status';dialog.append(status)
  let timer=0
@@ -36,7 +38,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  let crossing=false,free=false,mode='home',yaw=0,pitch=0,selected='',speed=1
  const keys=new Set<string>(),ray=new T.Raycaster()
  function where(id:string){return targets[id].getWorldPosition(new T.Vector3())}
- const dist:Record<string,number>={ring:.085,tape:.26,volt:.58,push:.65,phone:.33,mac:.65,monitor:.89,mouse:.29,key:.64,adam:.67,logo:.57}
+ const dist:Record<string,number>={ring:.085,tape:.26,phone:.33,mac:.65,monitor:.89,mouse:.29,key:.64,adam:.67,logo:.57}
  const clearance=v(.58,.68,0)
  let detour=false
  function cans(id:string){
@@ -61,10 +63,16 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   else if(id==='ath'||id==='aiaiai')cans(id)
   else if(id==='bag')goal.set(-.29,.19,-.99)
   else if(id==='bed')goal.set(.37,.71,.31)
+  else if(id==='push'||id==='volt'){
+   const pad=id==='push',tan=Math.tan(c.fov*Math.PI/360)
+   const d=Math.max((pad?.234:.165)/tan,(pad?.245:.189)/(tan*c.aspect))
+   if(!pad)p.x-=.03
+   goal.copy(p).add(v(-d*.557,d*.83,pad?-.041:0))
+  }
   else if(id==='sponsor')goal.copy(p).add(v(-Math.max(.82,.49/(c.aspect*Math.tan(c.fov*Math.PI/360))),.025,0))
   else if(id==='rack')goal.set(.73,.56,1.23)
   else {let d=(dist[id]||.6)*(c.aspect<1?1.18:1)
-   goal.copy(p).add(v(-d*.84,d*(['push','volt','key','mouse','phone'].includes(id)?.96:.38),-.13*d))
+   goal.copy(p).add(v(-d*.84,d*(['key','mouse','phone'].includes(id)?.96:.38),-.13*d))
   }
   if(id!=='ath'&&id!=='aiaiai')look.copy(p)
   syncControls()
@@ -73,7 +81,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   detour=false
   free=false;selected='';mode='home';resetSensors();const width=c.aspect*Math.tan(c.fov*Math.PI/360)
   const back=T.MathUtils.clamp(1.21-.841/width,-1.31,.058)
-  goal.set(back,.445,-.022);look.set(1.6,c.aspect<1?.16:.249,0);syncControls()
+  goal.set(back,c.aspect<1?.646:.445,-.022);look.set(1.6,c.aspect<1?.232:.249,0);syncControls()
  }
  function setFree(){
   detour=false
@@ -139,22 +147,64 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   b.onclick=()=>choose(id);tags.append(b);return b
  })
  function choose(id:string){if(id==='logo')window.open(vision,'_blank','noopener,noreferrer');else open(id)}
- let touch:{x:number,y:number,px:number,py:number,drag:boolean}|undefined
- el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);touch={x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,drag:false}}
- el.onpointermove=e=>{if(!touch)return
+ function pick(e:PointerEvent){
+  const bounds=el.getBoundingClientRect()
+  ray.setFromCamera(new T.Vector2((e.clientX-bounds.left)/bounds.width*2-1,1-(e.clientY-bounds.top)/bounds.height*2),c)
+  return ray.intersectObjects(s.children,true)[0]
+ }
+ function padAt(hit:T.Intersection|undefined){
+  if(!hit)return 0
+  if(hit.object.userData.matrix&&hit.instanceId!==undefined)return hit.instanceId+1
+  if(hit.object.parent!==targets.push)return 0
+  const p=targets.push.worldToLocal(hit.point.clone())
+  return p.y>=-.001?nearestPad(p.x,p.z):0
+ }
+ let touch:{id:number,x:number,y:number,px:number,py:number,drag:boolean}|undefined
+ const hands=new Map<number,{n:number}|{input:boolean,index:number,x:number,y:number,v:number}>()
+ el.onpointerdown=e=>{
+  el.setPointerCapture(e.pointerId)
+  if(!dialog.classList.contains('clean')){
+   const hit=pick(e),n=padAt(hit)
+   if(n){
+    hands.set(e.pointerId,{n});playPad(n);return
+   }
+   for(let node:T.Object3D|null=hit?.object;node;node=node.parent){
+    const input=typeof node.userData.input==='number',index=input?node.userData.input:node.userData.encoder
+    if(typeof index!=='number')continue
+    hands.set(e.pointerId,{input,index,x:e.clientX,y:e.clientY,v:(input?kit.levels:kit.rows)[index]})
+    return
+   }
+  }
+  if(!touch)touch={id:e.pointerId,x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,drag:false}
+ }
+ el.onpointermove=e=>{
+  const hand=hands.get(e.pointerId)
+  if(hand){
+   if('n' in hand){
+    const n=padAt(pick(e))
+    if(n&&n!==hand.n)playPad(hand.n=n)
+   }else{
+    const {x,y,input,index}=hand
+    adjust(input,index,hand.v+(e.clientX-x+y-e.clientY)/155)
+    const v=(input?kit.levels:kit.rows)[index]
+    note((input&&index===4?'Monitor':(input?'IN ':'Push ')+(index+1))+' · '+Math.round(v*100)+'%')
+   }
+   return
+  }
+  if(!touch||touch.id!==e.pointerId)return
   if(Math.hypot(e.clientX-touch.x,e.clientY-touch.y)>5)touch.drag=true
   if(touch.drag){setFree();const d=follow(e.clientX-touch.px,e.clientY-touch.py,speed);yaw+=d.yaw;pitch=T.MathUtils.clamp(pitch+d.pitch,-1.19,1.19);touch.px=e.clientX;touch.py=e.clientY}
  }
- el.onpointercancel=el.onlostpointercapture=()=>touch=undefined
+ el.onpointercancel=el.onlostpointercapture=e=>{hands.delete(e.pointerId);if(touch?.id===e.pointerId)touch=undefined}
  el.onpointerup=e=>{
-  if(!touch||touch.drag){touch=undefined;return}touch=undefined
+  if(hands.delete(e.pointerId)||touch?.id!==e.pointerId)return
+  const {drag}=touch;touch=undefined
+  if(drag)return
   if(dialog.classList.contains('clean')){clean(false);return}
-  ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),c)
-  const hit=ray.intersectObjects(s.children,true)[0]
+  const hit=pick(e)
   if(!hit)return
   let node:T.Object3D|null=hit.object
   if(node.userData.note!==undefined){const i=node.userData.note;act('note',i);keyboardNote(i);return}
-  if(node.userData.pad){const n=node.userData.pad;act('push',n);pad(n);window.dispatchEvent(new CustomEvent('cm:pad',{detail:n}));return}
   while(node&&!node.userData.id)node=node.parent
   if(node)choose(node.userData.id)
  }
@@ -170,12 +220,13 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
  window.addEventListener('blur',()=>keys.clear())
- let running=false,frame=0,lastTime=0,slow=0
+ const panel=document.getElementById('card') as HTMLDialogElement
+ let paneOffset=0,zoom=1,running=false,frame=0,lastTime=0,slow=0
  function resize(){
   c.aspect=innerWidth/innerHeight;c.fov=c.aspect<1?74:55;c.updateProjectionMatrix();pixel=Math.min(lite?1:1.55,devicePixelRatio);r.setPixelRatio(pixel);r.setSize(innerWidth,innerHeight,false)
   if(!lite){post??=optics(r,s,c);post.resize(pixel)}
   if(mode==='home')home()
-  else if(mode==='sponsor')focus('sponsor')
+  else if(['sponsor','push','volt'].includes(mode))focus(mode)
  }
  const pos=v(0,0,0)
  function draw(now:number){
@@ -203,6 +254,16 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   putDown(selected)
   if(selected==='ath'||selected==='aiaiai')cans(selected)
   if(detour&&c.position.distanceToSquared(clearance)<.0025)detour=false
+  const side=(innerWidth>=1050&&panel.open&&['push','volt','sponsor'].includes(mode))
+  const offset=side?(panel.offsetWidth/2+innerWidth*.015)*(document.documentElement.dir==='rtl'?-1:1):0
+  const fit=side?Math.min(1,c.aspect*(mode==='sponsor'?.57:.53)):1
+  const nextZoom=T.MathUtils.damp(zoom,fit,13,dt)
+  if(offset!==paneOffset||fit!==zoom){
+   paneOffset=offset
+   zoom=c.zoom=reduced||Math.abs(nextZoom-fit)<.001?fit:nextZoom
+   if(offset)c.setViewOffset(innerWidth,innerHeight,offset,0,innerWidth,innerHeight)
+   else c.clearViewOffset()
+  }
   const alpha=reduced?1:1-Math.exp(-dt*(free?24:crossing?8:detour?11:6))
   c.position.lerp(detour?clearance:goal,alpha)
   aim.lerp(look,free?1:alpha);c.lookAt(aim);c.updateMatrixWorld()
@@ -216,7 +277,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   let used:number[][]=[]
   markers.forEach((b,i)=>{
    const id=spots[i],p=project(id),x=(p.x*.5+.5)*innerWidth,y=(.5-p.y*.5)*innerHeight
-   b.hidden=(mode==='guide')||p.z>1||p.z<0||x<26||x>innerWidth-26||y<85||y>innerHeight-106||used.some(([a,d])=>Math.hypot(x-a,y-d)<56)||(selected!==''&&selected!==id)
+   b.hidden=(id==='push'&&selected==='push')||(mode==='guide')||p.z>1||p.z<0||x<26||x>innerWidth-26||y<85||y>innerHeight-106||used.some(([a,d])=>Math.hypot(x-a,y-d)<56)||(selected!==''&&selected!==id)
    if(!b.hidden){used.push([x,y]);b.style.left=x+'px';b.style.top=(id==='logo'?y+34:y)+'px'}
   })
   closeup?.draw(dt,s.environment)
@@ -246,5 +307,5 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  el.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;clean(false);pause();note(t.lost)})
  el.addEventListener('webglcontextrestored',()=>{lightRoom();lost=false;status.textContent='';state()})
  window.addEventListener('resize',resize);resize();home();c.position.copy(goal);aim.copy(look)
- return {resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
+ return {printSign,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
 }

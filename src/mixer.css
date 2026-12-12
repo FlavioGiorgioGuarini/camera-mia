@@ -1,0 +1,30 @@
+#card:is([data-item=push],[data-item=volt]){padding:18px 22px 22px;background:linear-gradient(142deg,#252630,#121319 77%)}
+#card:is([data-item=push],[data-item=volt]) h2{margin-block:5px 13px;font:650 clamp(20px,3vw,28px)/1.16 'Manrope Variable',sans-serif}
+#card:is([data-item=push],[data-item=volt]) #body{gap:10px 6px}
+#card:is([data-item=push],[data-item=volt]) #body p{font-size:14px;line-height:1.47;color:#dfdde8;margin:0 0 4px}
+#card:is([data-item=push],[data-item=volt]) #body>button{padding:8px 11px;font-size:14px}
+#body .channels{display:grid;gap:2px;width:100%;margin-block:5px 0}
+#body .channels label{font:12px/1.3 var(--mono);color:var(--pad-ink,#ffad71);display:flex;flex-flow:column;justify-content:center;gap:3px;white-space:nowrap;min-width:0;background:#101117;border-radius:6px;padding:8px 0}
+#body .channels span{font-size:11px;color:#dedbe6}
+#body .channels input[type=range]{width:100%;min-width:30px;height:80px;flex:none;margin:0;writing-mode:vertical-lr;direction:rtl;accent-color:var(--pad-ink,#ffa56e);cursor:ns-resize}
+#body .stereo{width:100%;padding:12px 14px;background:#0a0a11;border-radius:10px}
+#body .stereo div{display:flex;align-items:center;font:13px var(--mono);gap:10px}
+#body .stereo meter{height:20px;flex:1}
+#body #pads{gap:3px}
+#body #pads button[data-pad]{height:clamp(32px,4.6dvh,52px);min-height:0;aspect-ratio:auto;font-weight:600;background:color-mix(in srgb,var(--pad-ink) 18%,#161821);border:1px solid color-mix(in srgb,var(--pad-ink) 35%,transparent);box-shadow:inset 0 -3px 1px #0003}
+#body #pads button[data-pad].beat{border-color:var(--pad-ink)}
+#body #pads button[data-pad][aria-pressed=true]{color:#15151b;background:var(--pad-ink)}
+#body #pads button[data-pad].hit{color:#121319;background:#fff2dc;box-shadow:inset 0 2px 4px #0003,0 0 16px var(--pad-ink)}
+#pads button:nth-child(-n+8),[data-item=push] .channels label:nth-child(1){--pad-ink:#ff8561}
+#pads button:nth-child(n+9):nth-child(-n+16),[data-item=push] .channels label:nth-child(2){--pad-ink:#ffbc59}
+#pads button:nth-child(n+17):nth-child(-n+24),[data-item=push] .channels label:nth-child(3){--pad-ink:#ffdf8a}
+#pads button:nth-child(n+25):nth-child(-n+32),[data-item=push] .channels label:nth-child(4){--pad-ink:#7aeacb}
+#pads button:nth-child(n+33):nth-child(-n+40),[data-item=push] .channels label:nth-child(5){--pad-ink:#56cff4}
+#pads button:nth-child(n+41):nth-child(-n+48),[data-item=push] .channels label:nth-child(6){--pad-ink:#8aacff}
+#pads button:nth-child(n+49):nth-child(-n+56),[data-item=push] .channels label:nth-child(7){--pad-ink:#b599ff}
+#pads button:nth-child(n+57),[data-item=push] .channels label:nth-child(8){--pad-ink:#fa86be}
+@media(max-width:440px){
+ #card:is([data-item=push],[data-item=volt]){padding-inline:11px}
+ #controls button{padding-inline:6px}
+ #body .channels label,#body .channels span{font-size:10px}
+}
