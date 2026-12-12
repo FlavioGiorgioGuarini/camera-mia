@@ -1,4 +1,4 @@
-import {follow} from './look'
+import {follow as pointerDelta} from './look'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import texts from '../domain-text.json'
@@ -422,7 +422,7 @@ export function startGame(host:HTMLElement,options:GameOptions):()=>void {
   view.onpointerdown=e=>{if(steps||mode!=='active')return;view.setPointerCapture(e.pointerId);mouse={id:e.pointerId,x:e.clientX,y:e.clientY}}
   view.onpointermove=e=>{
     if(mouse?.id!==e.pointerId)return
-    const d=follow(e.clientX-mouse.x,e.clientY-mouse.y,sensitivity);yaw+=d.yaw;pitch=clamp(pitch+d.pitch,-1,1)
+    const d=pointerDelta(e.clientX-mouse.x,e.clientY-mouse.y,sensitivity);yaw+=d.yaw;pitch=clamp(pitch+d.pitch,-1,1)
     mouse.x=e.clientX;mouse.y=e.clientY
   }
   view.onlostpointercapture=()=>{mouse=undefined}
