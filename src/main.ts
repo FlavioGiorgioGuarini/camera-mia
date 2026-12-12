@@ -16,7 +16,22 @@ time();setInterval(time,30000)
 let slide=el('counter').textContent==='02'?1:0
 function show(delta:number){slide=(slide+delta+2)%2;el('counter').textContent='0'+(slide+1);el('label').textContent=el<HTMLImageElement>('cover').alt=slide?t.ring:t.caption;el<HTMLImageElement>('cover').src=base+'art/'+(slide?'leon':'studio')+'.webp'}
 el('prev').onclick=()=>show(-1);el('next').onclick=()=>show(1)
-el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(email);el('copy').textContent=t.copied}catch{const range=document.createRange();range.selectNodeContents(document.querySelector('#contact h2')!);getSelection()?.removeAllRanges();getSelection()?.addRange(range)}}
+function enableCopy(button:HTMLElement,address:Element){
+ button.hidden=false
+ button.onclick=async()=>{
+  try{await navigator.clipboard.writeText(email);button.textContent=t.copied}
+  catch{const range=document.createRange();range.selectNodeContents(address);getSelection()?.removeAllRanges();getSelection()?.addRange(range)}
+ }
+}
+enableCopy(el('copy'),document.querySelector('#contact h2')!)
+function sponsorCard(proposal:HTMLElement){
+ enableCopy(proposal.querySelector('.copyEmail')!,proposal.querySelector('.inquiry bdi')!)
+ watch?.observe(proposal)
+}
+const watch='IntersectionObserver' in window?new IntersectionObserver(entries=>{
+ for(const entry of entries)entry.target.classList.toggle('onstage',entry.isIntersecting)
+}):undefined
+sponsorCard(document.querySelector('#collab .proposal')!)
 import {vision,band} from './lib/catalog'
 import {controls,fx,touchSound,mix,pad,keyboardNote,playing,toggle,update,play} from './lib/audio'
 const visit=el<HTMLDialogElement>('visit'),card=el<HTMLDialogElement>('card'),body=el('body'),computer=el<HTMLDialogElement>('computer'),game=el<HTMLDialogElement>('game')
@@ -256,7 +271,14 @@ function openObject(id:string){
   body.append(line);say(ring?t.trip:t.etna);if(!ring)link('Bandcamp',band);break
  }
  case 'logo':link('VISIONOIR',vision);break
- case 'sponsor':say(t.invite);link(email,'mailto:'+email);break
+ case 'sponsor':{
+  const proposal=document.querySelector('#collab .proposal')!.cloneNode(true) as HTMLElement
+  const copy=proposal.querySelector('.copyEmail')!
+  copy.textContent=t.copy
+  body.append(proposal);sponsorCard(proposal)
+  onPanelClose=()=>watch?.unobserve(proposal)
+  break
+ }
  case 'bag':say(t.bagInfo);add(t.ring,()=>openObject('ring'));break
  case 'mirror':{
   el('name').textContent='Domain';say(t.horror)
@@ -288,7 +310,7 @@ function openObject(id:string){
   audioControls();say(t.drag);add(room?.hasMotion()?t.stop:t.motion,async()=>{await room?.motion();card.close()})
   add(t.cal,()=>{room?.calibrate();card.close()});break
  }
- if(visit.open&&id!=='settings'&&!computer.open)add(t.focus,()=>card.close())
+ if(visit.open&&id!=='settings'&&id!=='sponsor'&&!computer.open)add(t.focus,()=>card.close())
 }
 document.querySelectorAll<HTMLButtonElement>('[data-object]').forEach(b=>b.onclick=()=>openObject(b.dataset.object!))
 el('toDomain').onclick=()=>openObject('mirror')

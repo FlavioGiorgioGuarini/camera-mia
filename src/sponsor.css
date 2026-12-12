@@ -1,0 +1,73 @@
+/* The button sits on the printed invitation. The remaining lightbox takes ray hits. */
+#tags button[data-id=sponsor]::before,#tags button[data-id=sponsor]::after{display:none}
+#tags button[data-id=sponsor]:is(:focus-visible,:hover){outline:2px solid #fff;outline-offset:1px}
+#collab{margin-block:2.4rem 0;scroll-margin:1rem}
+.proposal{container-type:inline-size;position:relative;isolation:isolate;width:100%;overflow:hidden;border-radius:22px;background:#161018;color:#fff4e3;text-align:start}
+.pitch{padding:clamp(22px,5cqi,64px);position:relative;overflow-wrap:anywhere}
+.edition,#card[data-item=sponsor] #name{color:#ff9367;font:500 clamp(12px,1.3cqi,16px)/1.4 var(--mono);letter-spacing:.09em;text-transform:uppercase}
+.edition::before,#card[data-item=sponsor] #name::before{content:'';display:inline-block;width:.65em;aspect-ratio:1;border-radius:50%;background:#ff7545;margin-inline-end:.8em;box-shadow:0 0 15px #ff5b2a}
+.pitch h4{font:650 clamp(30px,5.6cqi,84px)/1.06 'Manrope Variable',sans-serif;letter-spacing:-.06em;margin:.32em 0;text-wrap:balance;max-width:60%}
+.pitch p{font-size:clamp(15px,1.55cqi,19px);color:#e4d7d4;line-height:1.55;max-width:min(56%,48ch);margin:1em 0}
+.pitch .budget{font:13px/1.35 var(--mono);display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap}
+.budget bdi{font:720 clamp(23px,2.7cqi,40px)/1.24 'Manrope Variable',sans-serif;color:#ff986a;letter-spacing:-.04em}
+.inquiry,.inquiry div{display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px}
+.inquiry{margin-block-start:1.35rem}
+.inquiry div{gap:0 10px;font-size:15px;max-width:100%}
+.inquiry a,#body .inquiry a{display:inline-flex;align-items:center;justify-content:center;gap:1em;padding:12px 21px;border-radius:40px;background:#ff784b;color:#1b111b;font:800 16px/1.35 'Manrope Variable',sans-serif;text-decoration:none}
+.inquiry a:hover,.inquiry a:focus-visible{background:#ffaf7c}
+.inquiry a span{font-size:1.28em}
+.inquiry .copyEmail,#body .copyEmail{border:none;background:none;text-decoration:underline;text-underline-offset:.25em;padding:0 3px;color:#ffba94;min-height:44px;font-size:14px}
+.inquiry .copyEmail[hidden]{display:none}
+.orb{position:absolute;width:37%;aspect-ratio:1;inset-inline-end:2%;top:50%;transform:translateY(-50%);pointer-events:none}
+.orb:before{content:'';position:absolute;inset:-36%;background:radial-gradient(circle,#ffb665 1%,#f4350f 18%,#872036 33%,#50182d77 46%,transparent 66%)}
+.orb div{position:absolute;inset:0;transform:rotate(-18deg)}
+.orb i{position:absolute;inset:12% 21%;transform:translateX(calc(var(--step)*2.3%)) rotate(var(--angle)) scaleX(.68);border-radius:50%;border:clamp(2px,.39cqi,6px) solid #ff7b32;border-inline-start-color:#fff1b7;border-block-end-color:#fc4d0d;box-shadow:0 2px 6px #640d0570,inset 0 2px 5px #430c0544}
+.orb i:nth-child(5n){border-block-start-color:#ffe8bd}
+#card[data-item=sponsor]{background:#161018;padding:0;overflow:auto}
+#card[data-item=sponsor] #name{margin:0;padding:24px 23px 0;padding-inline-end:64px;font-size:13px}
+#card[data-item=sponsor] .dismiss{right:auto;inset-inline-end:10px;z-index:2}
+#card[data-item=sponsor] .edition{display:none}
+#card[data-item=sponsor] .pitch{padding-block-start:12px}
+#card[data-item=sponsor] .pitch h4{margin-top:0}
+[dir=rtl] .pitch h4,[dir=rtl] .edition,[dir=rtl] #card[data-item=sponsor] #name{letter-spacing:normal}
+@container(min-width:731px){
+ .pitch .budget,.pitch .inquiry{max-width:60%}
+}
+@container(max-width:730px){
+ .pitch p{max-width:none}
+ .pitch h4{max-width:65%;min-height:min(28cqi,145px);display:flex;align-items:center}
+ .orb{width:min(32%,158px);top:1.2rem;transform:none;inset-inline-end:2%}
+ #body .orb{top:.2rem}
+ .orb:before{inset:-16%}
+ .inquiry{gap:9px}
+}
+@container(max-width:500px){
+ .inquiry a,.inquiry div{width:100%;justify-content:center}
+ .inquiry div{font-size:14px;gap:0 5px}
+ .pitch .budget{gap:6px 12px}
+ .orb{top:1.65rem}
+ .pitch h4{font-size:clamp(24px,8cqi,36px);max-width:66%;min-height:32cqi}
+ .edition{max-width:63%}
+}
+@media(prefers-reduced-motion:no-preference){
+ .onstage .orb div{animation:rollPrint 12s ease-in-out infinite alternate}
+ .onstage .orb::before{animation:breathePrint 5s ease-in-out infinite alternate}
+ .inquiry a span{transition:transform .28s}
+ .inquiry a:hover span{transform:translate(2px,-2px)}
+}
+@keyframes rollPrint{to{transform:rotate(112deg) scale(.91)}}
+@keyframes breathePrint{to{opacity:.73;transform:scale(.92)}}
+/* Keep both contact options visible above the fold on a landscape phone. */
+@media(max-height:540px) and (min-width:560px){
+ body:has(#visit[open]):not(:has(#computer[open])) #card[data-item=sponsor]:not([data-item=""]),#card[data-item=sponsor]{width:min(600px,94%);margin:auto}
+ #card[data-item=sponsor] #name{padding-block-start:13px;font-size:12px}
+ #card[data-item=sponsor] .pitch{padding:0 22px 12px}
+ #body .orb{width:76px;top:-9px;inset-inline-end:11%}
+ #body .pitch h4{font-size:27px;min-height:65px;margin-bottom:0}
+ #body .pitch p{font-size:14px;line-height:1.42;margin:6px 0}
+ #body .pitch .budget bdi{font-size:22px}
+ #body .inquiry{margin-top:8px;gap:4px 17px}
+ #body .inquiry div{font-size:14px;gap:0 6px}
+ #body .inquiry a,#body .inquiry div{width:auto}
+ #body .inquiry a{padding:9px 16px;font-size:15px}
+}

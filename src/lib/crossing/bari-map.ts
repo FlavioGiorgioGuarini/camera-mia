@@ -12,6 +12,14 @@ const hue=(c:number)=>new T.Color(c)
 const vec=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 function random(seed:number){return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)}
 
+function barrel(high:boolean){
+  const curve=new T.Shape()
+  curve.moveTo(-.5,0);curve.lineTo(-.5,1);curve.lineTo(.5,1);curve.lineTo(.5,0)
+  curve.absellipse(0,0,.5,.775,0,pi,false,0)
+  curve.closePath()
+  return new T.ExtrudeGeometry(curve,{depth:1,bevelEnabled:false,curveSegments:high?32:16}).translate(0,0,-.5)
+}
+
 function relief(geo:'arch'|'halo'|'pediment',steps:number){
   const s=new T.Shape()
   if(geo==='pediment'){
@@ -71,7 +79,7 @@ const geometries=(high:boolean)=>({
   cone:new T.CylinderGeometry(.29,.50,1,high?14:9),
   leaf:new T.IcosahedronGeometry(.5,0),
   ring:new T.TorusGeometry(.45,.05,6,high?32:16),
-  arch:relief('arch',high?12:7),halo:relief('halo',high?12:7),ped:relief('pediment',1)
+  vault:barrel(high),arch:relief('arch',high?12:7),halo:relief('halo',high?12:7),ped:relief('pediment',1)
 })
 type Form=keyof ReturnType<typeof geometries>
 type Batch={geo:Form;finish:Finish;transforms:T.Matrix4[];colors:number[]}
@@ -575,6 +583,89 @@ function boulevard(a:Atelier,path:Waypoint[]){
   put('plane',0x1c1513,224.74,.031,739.92,12.41,61,1,'veil',0,-pi/2)
 }
 
+// A layer=1 outline describes the upper rooms, not the supports. Span the
+// walking line with a barrel vault. Keep the two abutments buried in the
+// neighbouring masonry even where the footprints stop short of one another.
+function coveredPassage(a:Atelier,path:Waypoint[],points:T.Vector2[],h:number,id:number){
+  const centre=new T.Vector2()
+  for(const p of points)centre.add(p)
+  centre.divideScalar(points.length)
+  const {dx,dz}=nearLine(path,centre.x,centre.y)
+  const x=centre.x+dx,z=centre.y+dz
+  const i=path.findIndex((p,j)=>j>0&&p.z>=z&&path[j-1].z<z&&Math.abs(p.x-x)<12)
+  const t=i>0?Math.atan2(path[i].x-path[i-1].x,path[i].z-path[i-1].z):0
+  const c=Math.cos(t),s=Math.sin(t)
+  const projection=points.map(p=>(p.x-x)*s+(p.y-z)*c)
+  const back=Math.min(...projection),front=Math.max(...projection),depth=front-back
+  const radius=3.15,spring=2.79,top=5.65,span=radius*2,mid=(front+back)/2
+  const put=a.add.bind(a),wall=a.wall.bind(a)
+  a.at('Corte · arco '+id,x,z,t)
+  // The barrel and spandrels are a solid, with no rectangular sheet across the opening.
+  put('vault',0xab9177,0,spring,mid,span,top-spring+.05,depth,'stone')
+  for(const side of [-1,1]){
+    wall(tuff,side*(radius+.72),top/2-.02,mid,1.44,top+.08,depth)
+    wall(0x9d8468,side*(radius+.53),.24,mid,1.23,.54,depth+.2)
+    wall(cream,side*(radius+.39),spring-.09,mid,1.1,.21,depth+.36)
+    wall(0x9e8367,side*(radius+.39),spring-.24,mid,1,.092,depth+.21)
+    for(const plane of [back,front]){
+      wall(0x947559,side*(radius+.24),1.53,plane,.54,2.4,.15)
+      for(let j=0;j<7;j++){
+        wall(j%3===0?cream:tuff,side*(radius+.24),.613+j*.308,plane,.515+(j%2)*.13,.291,.275)
+      }
+    }
+  }
+  for(const sign of [-1,1]){
+    const face=sign>0?front:back
+    const rise=(top-spring)*.787
+    // Each stone rests against its neighbours, with a deeper central keystone.
+    for(let j=0;j<19;j++){
+      const angle=(j+.5)*pi/19,cap=j===9
+      const u=Math.cos(angle),v=Math.sin(angle)
+      const width=2*Math.sin(pi/38)*Math.hypot((radius+.13)*v,(rise+.15)*u)
+      wall(cap?milk:j%3===0?0xc6aa8a:cream,(radius+.136)*u,spring+(rise+.148)*v,
+        face+sign*.061,width*.985,cap?.511:.343,cap?.439:.267,Math.atan2(-rise*u,radius*v))
+    }
+    wall(0x94775e,0,top-.119,face,8.48,.187,.246)
+    wall(cream,0,top+.027,face,8.61,.156,.422)
+  }
+  // Floor shade, two warm lamps and a carved key emphasise the depth at dusk.
+  put('plane',0x1b1512,0,.03,mid,10.5,depth+6.9,1,'veil',0,-pi/2)
+  put('plane',0x1b1416,0,.031,mid,9.1,depth+3.1,1,'veil',0,-pi/2)
+  for(const side of [-1,1]){
+    const u=side*2.82
+    put('box',iron,side*3,2.67,mid,.454,.058,.068)
+    put('col',iron,u,2.51,mid,.04,.32,.04)
+    put('cone',iron,u,2.39,mid,.321,.122,.321)
+    put('box',sun,u,2.245,mid,.154,.232,.154,'glow')
+    put('box',iron,u,2.113,mid,.19,.04,.19)
+    for(const k of [-1,1])put('box',iron,u+k*.076,2.244,mid,.023,.24,.191)
+    put('plane',0xffb467,u,2.25,mid-.1,1.56,1.08,1,'glint')
+    put('plane',0xffb467,u,.041,mid,4.85,4.55,1,'glint',0,-pi/2)
+  }
+  // Rectify the upper walls over the full spring line. Real heights are
+  // unknown in this extract. Select varied storey counts for the three spans.
+  const ceiling=h||[12.64,9.51,11.97][id]||12.64
+  wall(0xe4ccb0,0,(ceiling+top)/2,mid,8.14,ceiling-top,depth)
+  wall(tuff,0,ceiling-.09,mid,8.46,.22,depth+.32)
+  wall(milk,0,ceiling+.056,mid,8.61,.113,depth+.43)
+  const levels=ceiling-top>6?2:1
+  for(let level=0;level<levels;level++){
+    const y=top+(level+.49)*(ceiling-top)/levels
+    for(const dir of [-1,1])for(const side of [-1,1]){
+      const u=side*1.52,v=dir===1?front:back
+      const lamp=level===0&&side===1
+      wall(cream,u,y,v+dir*.035,1.39,2.21,.135)
+      put('box',glass,u,y,v+dir*.113,1.13,1.95,.072)
+      for(const k of [-1,1]){
+        for(const l of [-1,1])put('box',lamp?0xffbc66:0x27323a,u+k*.267,y+l*.459,v+dir*.154,.461,.836,.026,lamp?'glow':'paint')
+        put('box',0x23473e,u+k*.91,y,v+dir*.123,.48,2.04,.104)
+        for(let l=0;l<12;l++)put('box',0x36554a,u+k*.91,y-.874+.158*l,v+dir*.19,.401,.086,.038,'paint',0,.26)
+      }
+      wall(milk,u,y-1.071,v+dir*.143,1.58,.152,.39)
+    }
+  }
+}
+
 function towns(a:Atelier,data:Data,path:Waypoint[]){
   const features=random(291064),heights:number[]=[]
   const rng=random(665617),mat=masonry(),ground=new Masonry(),blocks=new Map<string,Masonry>()
@@ -587,13 +678,25 @@ function towns(a:Atelier,data:Data,path:Waypoint[]){
     if(!blocks.has(id))blocks.set(id,new Masonry())
     return blocks.get(id)!
   }
-  for(const row of data.roads){
+  for(const [id,row] of data.roads.entries()){
+    const cavour=id===107||id===97||id===387
     const path=unpack(row,1),c=hue(row[0]>=60?0x5d5a56:row[0]<27?0xa89885:0xa19685)
     for(let i=1;i<path.length;i++){
       const l=path[i-1],r=path[i],g=sector(l),h=-.013+.0001*row[0]
-      const axis=r.clone().sub(l).normalize(),off=new T.Vector2(axis.y,-axis.x).multiplyScalar(row[0]/20)
+      const axis=r.clone().sub(l).normalize(),off=new T.Vector2(axis.y,-axis.x).multiplyScalar(cavour?4.04:row[0]/20)
       const u=l.clone().add(off),v=l.clone().sub(off),q=r.clone().add(off),t=r.clone().sub(off)
       for(const pt of [u,v,q,v,t,q])g.vertex(pt,h,c)
+      if(!cavour||r.distanceTo(l)<10)continue
+      const len=r.distanceTo(l),paint=hue(0xd0c8b3)
+      function stripe(x:number,z:number,width:number,length:number){
+        for(const [a,b] of [[1,-1],[-1,-1],[1,1],[-1,-1],[-1,1],[1,1]]){
+          const pt=l.clone().addScaledVector(axis,z+b*length*.5).addScaledVector(off,(x+a*width*.5)/4.04)
+          g.vertex(pt,.001,paint)
+        }
+      }
+      for(const side of [-1,1])stripe(3.84*side,len/2,.095,len-.8)
+      for(let d=6;d<len-4;d+=8)stripe(0,d,.12,3)
+      if(i===1||id===387)for(let k=-4;k<=4;k++)stripe(k*.78,2,.4,3.2)
     }
   }
   const plaster=[0xe2c69a,0xd5a780,0xb6b0a1,0xf2e5ce,0xcbbb9f,0xe3c494,0xb78f70,0xb6715d,0xbc9a7f]
@@ -603,10 +706,7 @@ function towns(a:Atelier,data:Data,path:Waypoint[]){
     sector(pts[0]).block(pts,h,c)
     heights.push(h);frontage(a,path,pts,h,features)
   }
-  for(const row of data.bridge){
-    const pts=unpack(row,1)
-    sector(pts[0]).block(pts,row[0]||13.7,hue(cream),5.65)
-  }
+  data.bridge.forEach((row,id)=>coveredPassage(a,path,unpack(row,1),row[0],id))
   for(const [key,g] of blocks)g.end(a.root,mat,'Bari · '+key)
   ground.end(a.root,mat,'Bari · terra')
   coast(a,data,heights)
@@ -689,5 +789,5 @@ export async function bariMap(root:T.Group,high:boolean){
   const a=new Atelier(root,high)
   towns(a,data,route);boulevard(a,route);basilica(a,data);theatre(a,data);memorial(a,data)
   a.finish()
-  return {route,distance}
+  return {route,distance,roads:data.roads}
 }

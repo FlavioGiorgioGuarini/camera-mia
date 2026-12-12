@@ -1,0 +1,71 @@
+import type {World} from './api'
+
+// Dedicated effects bus. Gain follows the game's effects volume and pause ramp.
+export function vaultAudio(audio:World['audio']){
+ const sources=new Set<AudioScheduledSourceNode>()
+ function stop(node:AudioScheduledSourceNode,end?:number){
+  sources.add(node)
+  node.onended=()=>{sources.delete(node);node.disconnect()}
+  if(end!==undefined)node.stop(end)
+ }
+ function knock(hz:number,end:number,duration:number,level:number,pan:number,delay=0,noise=false){
+  if(!audio)return
+  const {ctx,fx}=audio,t=ctx.currentTime+delay
+  const g=ctx.createGain(),p=ctx.createStereoPanner()
+  p.pan.value=pan;g.connect(p).connect(fx)
+  g.gain.value=0;g.gain.linearRampToValueAtTime(level,t+.006)
+  g.gain.exponentialRampToValueAtTime(.00001,t+duration)
+  if(noise){
+   const b=ctx.createBiquadFilter(),n=ctx.createBufferSource()
+   n.buffer=audio.noise;b.type='bandpass';b.frequency.value=hz;b.Q.value=1.2
+   b.frequency.exponentialRampToValueAtTime(end,t+duration)
+   n.connect(b).connect(g);n.start(t,.19);stop(n,t+duration)
+  }else{
+   const o=ctx.createOscillator();o.frequency.value=hz;o.frequency.exponentialRampToValueAtTime(end,t+duration)
+   o.connect(g);o.start(t);stop(o,t+duration)
+  }
+ }
+ function latch(pan:number,low=false){
+  knock(1930,311,.18,.1,pan,0,true)
+  knock(low?193:342,111,.154,.086,pan,.009)
+  knock(919,762,.24,.032,pan,.024)
+  knock(3300,534,.22,.11,pan,.043,true)
+ }
+ function collect(index:number){
+  const hz=146.83*2**([0,7,10,3,7,12,10,17,15,7,12,19][index]/12),pan=index%2?-.5:.5
+  knock(680,131,.14,.12,pan,0,true)
+  knock(hz,hz*.995,1.42,.09,pan)
+  knock(hz*2.013,hz*2,1.21,.042,-pan*.5,.038)
+  knock(hz*1.49,hz*1.5,1.67,.028,-pan,.097)
+ }
+ // Friction from a looped noise source, plus the metal wheel and its bearing.
+ function travel(){
+  if(!audio)return
+  const {ctx,fx}=audio,output=ctx.createGain(),wind=ctx.createGain(),rim=ctx.createGain()
+  const b=ctx.createBiquadFilter(),n=ctx.createBufferSource(),motor=ctx.createOscillator()
+  const tooth=ctx.createOscillator(),mix=ctx.createGain()
+  output.gain.value=0;output.connect(fx);n.buffer=audio.noise;n.loop=true
+  b.type='lowpass';b.Q.value=1.6;n.connect(b).connect(wind).connect(output)
+  motor.type='triangle';motor.connect(rim).connect(output)
+  tooth.type='sine';tooth.connect(mix).connect(output)
+  const playing=[n,motor,tooth]
+  for(const src of playing){src.start();stop(src)}
+  let last=0
+  return {
+   roll(v:number,at:number){
+    const t=ctx.currentTime
+    output.gain.setTargetAtTime(v,t,.028)
+    wind.gain.value=.19;rim.gain.value=.043;mix.gain.value=.016
+    b.frequency.setTargetAtTime(190+1070*v,t,.036)
+    motor.frequency.setTargetAtTime(58+207*v,t,.019)
+    tooth.frequency.setTargetAtTime(352+642*v,t,.027)
+    if(Math.floor(at*10)>last){last=Math.floor(at*10);knock(780,172,.081,.036*v,0,0,true)}
+   },
+   finish(){
+    output.gain.setTargetAtTime(0,ctx.currentTime,.015)
+    for(const src of playing)src.stop(ctx.currentTime+.12)
+   }
+  }
+ }
+ return {latch,collect,travel,dispose(){for(const src of sources)src.stop();sources.clear()}}
+}

@@ -1,4 +1,5 @@
 import './grove.mjs'
+import './street.mjs'
 import fs from 'node:fs'
 import {strict as assert} from 'node:assert'
 const json=name=>JSON.parse(fs.readFileSync('src/'+name+'.json'))
@@ -15,6 +16,11 @@ for(const obj of [langs,json('desktop-text'),json('domain-text')]){
 for(const lang of ['',...Object.keys(langs)]){
  const html=fs.readFileSync(dist+(lang?lang+'/':'')+'index.html','utf8')
  assert(!/href="[^"]*_astro[^"]*\/(?:desktop|domain|run|forest|cinema|rome|sea|mars|flight|ether|return|bari)\./.test(html),'early game or desktop dependency')
+ const proposal=html.match(/<aside id="collab"[^>]*>(.*?)<\/aside>/s)?.[1]
+ const locale=langs[lang||'it']
+ assert(proposal?.includes(locale.sponsor)&&proposal.includes(locale.pitch)&&proposal.includes(locale.invite))
+ assert(proposal.includes('mailto:guariniflavio@gmail.com')&&proposal.includes('class="copyEmail"'))
+ assert(proposal.replace(/\D/g,'').includes('50000')&&!proposal.includes('<form'))
  assert(html.includes('lang="'+(lang||'it')+'"'))
  assert(html.includes('Content-Security-Policy')&&!html.includes('unsafe-eval'))
  assert(html.includes('https://visionoir-platform.github.io/')&&html.includes('mailto:guariniflavio@gmail.com'))

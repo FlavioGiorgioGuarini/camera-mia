@@ -1,3 +1,4 @@
+import {relics} from './rome-relics'
 import * as T from 'three'
 import data from './rome-osm.json'
 
@@ -1161,16 +1162,25 @@ export function amphitheatre(a:Art,g:T.Group,high:boolean){
     from.y+=3.27;to.y+=3.31
     a.rod(route,from,to,.114,0x512212,'iron')
   }
+  const sculpt=relics(high)
   const fragment=shards.map((d,i)=>{
     const p=passage.point(d),hd=passage.heading(d),b=along(p,hd,0,i%2===0?1.13:-1.13)
-    box(route,0x766154,b.x,b.y+.34,b.z,.84,.72,.84,hd,'wall')
-    const relic=group(route,b.x,b.y+1.29,b.z)
-    a.put(relic,'round',0xc5ac87,0,0,0,.18,.88,.18,0,'wall',0,.52)
-    for(const side of [-1,1]){
-      for(const end of [-1,1])a.put(relic,'ball',0xffcd86,side*.075-end*.183,end*.35,0,.235,.25,.23,0,'light')
+    for(const [y,h,r,c] of [[.055,.15,1.04,0x453533],[.19,.15,.887,0x877566],[.4,.4,.675,0x645249],
+        [.619,.056,.746,0x916748],[.675,.07,.87,0x39211b],[.74,.06,.923,0x715946]]){
+      a.put(route,'round',c,b.x,b.y+y,b.z,r,h,r,hd,'wall')
     }
-    halo(relic,0xffb05a,0,0,0,1.55,1.78)
-    sign(relic,String(i+1).padStart(2,'0'),0,.79,0,.41,.26,'#ffdead','#241512')
+    for(let n=0;n<12;n++){
+      const theta=n*tau/12
+      box(route,n===i?0xff9958:0xb49369,b.x+.318*Math.cos(theta),b.y+.418,b.z+.318*Math.sin(theta),.076,.36,.065,-theta,n===i?'light':'iron')
+    }
+    a.put(route,'pool',0x1e0f0b,b.x,b.y+.774,b.z,1.1,1,1.1,hd,'shade')
+    const relic=group(route,b.x,b.y+1.328,b.z)
+    sculpt(relic,i)
+    a.put(relic,'round',0xfd8f49,0,-.55,0,.68,.009,.68,0,'light')
+    a.put(relic,'round',0x462921,0,-.547,0,.646,.01,.646)
+    halo(relic,0xff8a35,0,-.464,0,1.29,.49,.5)
+    halo(relic,0xffa65e,0,.02,-.25,2.1,2.16,.22)
+    sign(relic,String(i+1).padStart(2,'0'),0,.703,0,.38,.215,'#ffdead','#241512')
     return relic
   })
   const exit=group(g,-147,15,0)
@@ -1194,16 +1204,6 @@ export function amphitheatre(a:Art,g:T.Group,high:boolean){
   box(exit,0x081419,-2.16,1.51,0,.28,3.02,2.56)
   box(exit,0x82ffdb,-1.99,3.12,0,.09,.13,2.65,0,'light')
   sign(exit,'USCITA   ↗',-1.97,3.63,0,2.09,.46,'#bbffe9','#072e2a',pi/2)
-  a.rod(g,vec(-93,28.52,0),vec(-141,17.41,0),.061,0x211a16)
-  // Suspend the landing eye above the player. Keep the centreline clear through dismount.
-  a.rod(g,vec(-141,17.48,-1.86),vec(-141,17.48,1.86),.128,0x3d3630)
-  for(const side of [-1,1]){
-    a.rod(g,vec(-141,14.95,side*1.78),vec(-141,17.54,side*1.78),.14,0x3d3630)
-    a.rod(g,vec(-141,16.75,side*1.78),vec(-141,17.46,side*1.09),.085,0x3d3630)
-    box(g,0xff9459,-140.915,17.3,side*1.78,.086,.125,.133,0,'light')
-  }
-  a.rod(g,vec(-92,28.52,-2),vec(-92,28.52,2),.12,0xddd2b0)
-  for(const s of [-1,1])a.rod(g,vec(-92,25,s*2),vec(-92,28.52,s*2),.17,0x644139)
   return {route,fragment,door}
 }
 

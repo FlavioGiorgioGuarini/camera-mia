@@ -1,3 +1,5 @@
+import {rigLine} from './rome-cable'
+import {vaultAudio} from './rome-foley'
 import * as T from 'three'
 import type {Factory,Frame} from './api'
 import labels from './rome-hud.json'
@@ -53,10 +55,8 @@ export const create:Factory=(w,raw)=>{
   const dash=group(main)
   for(const side of [-1,1])a.box(dash,0xffbd63,side*.276,0,0,.68,.056,.057,0,'light',0,side*.63)
   halo(dash,0xffad31,0,0,0,1.68,.74,.34)
-  const zip=group(main)
-  a.put(zip,'round',0xd1bb93,0,.21,0,.14,.12,.14,0,'iron',pi/2)
-  for(const side of [-1,1])a.rod(zip,vec(0,.15,0),vec(.42*side,-.17,0),.026,0x968573)
-  a.rod(zip,vec(-.45,-.17,0),vec(.45,-.17,0),.072,0x35211e)
+  const line=rigLine(w,route),sound=vaultAudio(w.audio)
+  let travel:ReturnType<typeof sound.travel>,caught=false,braked=false
   const random=prng(393),drops=new Float32Array((high?920:265)*6)
   for(let i=0;i<drops.length;i+=6){
     const x=(random()-.5)*38,y=random()*20,z=(random()-.5)*38
@@ -75,7 +75,7 @@ export const create:Factory=(w,raw)=>{
     shop.visible=area==='store';roads.visible=area==='street'
     ruins.visible=area==='roof'||area==='vault'||area==='street'&&street.size-s<290
     door.visible=area==='street';route.visible=area==='vault'||area==='roof'
-    boss.rig.visible=false;zip.visible=false
+    boss.rig.visible=false
     dash.visible=false
     if(area==='store'){
       pos.set(0,0,4.92);w.yaw=0
@@ -98,7 +98,7 @@ export const create:Factory=(w,raw)=>{
           w.say(text.stick,6.6)
         }
         updateCity(pos)
-      }else w.say(text.vaultIntro)
+      }else w.say(count===12?text.climb:count?text.flee:text.vaultIntro)
     }
     w.music(cue(s))
     if(fresh){save();w.sound('rush')}
@@ -143,6 +143,8 @@ export const create:Factory=(w,raw)=>{
   function face(h:ReturnType<typeof haunt>,track:Track,d:number,side:number,f:Frame){
     h.rig.position.copy(along(track.point(d),track.heading(d),0,side))
     h.rig.rotation.y=yaw(pos,h.rig.position)
+    // The crest clears the stone soffits. The full silhouette returns in open air.
+    h.rig.scale.setScalar(.743+.257*T.MathUtils.smoothstep(d,rung+10,rung+21))
     h.rig.visible=true;h.animate(f.time,w.mild?bite*.26:bite,w.mild,w.reduced)
     return h.rig.position.distanceTo(pos)
   }
@@ -184,7 +186,7 @@ export const create:Factory=(w,raw)=>{
     const proximity=dist<2.92
     const aim=way(passage,Math.min(s+8,next))
     fragment.forEach((relic,i)=>{
-      relic.visible=i>=count
+      relic.visible=i>=count&&shards[i]-s<45
       if(i===count){
         relic.rotation.y=yaw(pos,relic.position)
         relic.rotation.z=w.reduced?0:.067*Math.sin(f.time*2.47)
@@ -206,24 +208,26 @@ export const create:Factory=(w,raw)=>{
       proximity?(count===12?text.ride:text.pickup):'')
     if(proximity&&f.pressed){
       if(count<12){
-        count++;w.sound('chime');fragment[count-1].visible=false
+        sound.collect(count);count++;fragment[count-1].visible=false
         if(count===1){behind=s-13;w.sound(w.mild?'pulse':'growl',-.64);w.say(text.flee,2.6)}
         if(count===12)w.say(text.climb,3)
         if(count%3===0)save()
       }else{
-        w.cinematic=true;w.sound('rush');flight=.001;zip.visible=true;dash.visible=false
-        w.say(text.view,2)
+        line.ready();w.cinematic=true;flight=.001;dash.visible=false;boss.rig.visible=false
+        travel=sound.travel();w.hud(text.cable,'');w.say(text.view,1.75)
       }
     }
   }
   function fly(f:Frame){
-    flight+=f.dt/(w.reduced?1.12:4.96)
-    const u=f.skip?1:clamp(flight,0,1)
-    const t=u*u*(2-u),p=vec(-93-48*t,27.59-11*t-.793*Math.sin(pi*t),0)
-    w.camera.position.copy(p);w.camera.lookAt(exit.x,exit.y+1.43,0)
-    if(!w.reduced)w.camera.rotateZ(.047*Math.sin(t*tau))
-    zip.position.set(p.x,p.y+.83,p.z);zip.rotation.y=pi/2
-    if(u>=1){enter('roof');w.sound('impact')}
+    flight+=f.dt
+    const r=line.update(f.skip?Infinity:flight)
+    if(!f.skip&&!caught&&r.start>.74){caught=true;sound.latch(-.21)}
+    if(!f.skip&&!braked&&r.at>.975){braked=true;sound.latch(.31,true)}
+    travel?.roll(r.v,r.at)
+    if(r.done){
+      travel?.finish();travel=undefined
+      enter('roof');w.sound('impact')
+    }
   }
   function tick(f:Frame){
     footfall+=f.dt;damageTimer-=f.dt;bite=Math.max(0,bite-f.dt);breath-=f.dt
@@ -238,6 +242,7 @@ export const create:Factory=(w,raw)=>{
       if(d<2.66&&f.pressed){w.sound('click');w.done()}
     }
     const cave=area==='vault'&&pos.y< -.5
+    w.beam=area==='vault'?42:undefined
     sun.intensity=area==='store'||cave?0:1.28
     fill.intensity=area==='store'?1.41:cave?.46:1.13
     sky.setHex(cave?0x160f11:area==='store'?0x0e2224:0x263244)
@@ -255,6 +260,10 @@ export const create:Factory=(w,raw)=>{
       glow.color.setHex(0xff6318)
       glow.position.copy(area==='roof'?exit:lamp);glow.position.y+=cave?2.22:4.12
     }
+    if(flight){
+      glow.position.copy(w.camera.position);glow.position.y+=.36;glow.position.z+=.37
+      glow.color.setHex(0xffcc98);glow.intensity=2.2
+    }
     warning.visible=boss.rig.visible;warning.position.copy(boss.rig.position)
     warning.position.y+=2.23;warning.intensity=w.mild?3:9+13*bite
     rain.visible=!w.reduced&&!cave&&area!=='store'
@@ -267,5 +276,5 @@ export const create:Factory=(w,raw)=>{
       rainArray.needsUpdate=true
     }
   }
-  return {tick,dispose:()=>ride?.dismount()}
+  return {tick,dispose:()=>{sound.dispose();ride?.dismount()}}
 }

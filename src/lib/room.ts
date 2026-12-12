@@ -27,7 +27,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  lightRoom()
  r.shadowMap.enabled=!lite;r.shadowMap.type=T.PCFShadowMap
- const {targets,act,tick,revealTray,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced)
+ const {targets,act,tick,revealTray,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced,t)
  host.append(el);s.background=new T.Color(0x282534)
  const status=document.createElement('span');status.id='tip';status.role='status';dialog.append(status)
  let timer=0
@@ -61,7 +61,8 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   else if(id==='ath'||id==='aiaiai')cans(id)
   else if(id==='bag')goal.set(-.29,.19,-.99)
   else if(id==='bed')goal.set(.37,.71,.31)
-  else if(id==='sponsor'||id==='rack')goal.set(.73,.56,1.23)
+  else if(id==='sponsor')goal.copy(p).add(v(-Math.max(.82,.49/(c.aspect*Math.tan(c.fov*Math.PI/360))),.025,0))
+  else if(id==='rack')goal.set(.73,.56,1.23)
   else {let d=(dist[id]||.6)*(c.aspect<1?1.18:1)
    goal.copy(p).add(v(-d*.84,d*(['push','volt','key','mouse','phone'].includes(id)?.96:.38),-.13*d))
   }
@@ -134,7 +135,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const spots=['mac','push','monitor','mic','tape','logo','mirror','sponsor','bag','bed','adam','ring']
  const markers=spots.map(id=>{
   const b=document.createElement('button');b.type='button';b.dataset.id=id;b.title=t[gear[id]]||gear[id];b.setAttribute('aria-label',b.title)
-  b.textContent=id==='mirror'?'◈':id==='logo'?'↗':'+'
+  b.textContent=id==='sponsor'?'':id==='mirror'?'◈':id==='logo'?'↗':'+'
   b.onclick=()=>choose(id);tags.append(b);return b
  })
  function choose(id:string){if(id==='logo')window.open(vision,'_blank','noopener,noreferrer');else open(id)}
@@ -174,6 +175,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   c.aspect=innerWidth/innerHeight;c.fov=c.aspect<1?74:55;c.updateProjectionMatrix();pixel=Math.min(lite?1:1.55,devicePixelRatio);r.setPixelRatio(pixel);r.setSize(innerWidth,innerHeight,false)
   if(!lite){post??=optics(r,s,c);post.resize(pixel)}
   if(mode==='home')home()
+  else if(mode==='sponsor')focus('sponsor')
  }
  const pos=v(0,0,0)
  function draw(now:number){
@@ -206,6 +208,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   aim.lerp(look,free?1:alpha);c.lookAt(aim);c.updateMatrixWorld()
   const project=(id:string)=>{
    targets[id].getWorldPosition(pos)
+   if(id==='sponsor'){pos.x-=.056;pos.y-=.11;pos.z-=.137}
    if(id==='mic'){pos.y+=.46;pos.z+=.1}
    return pos.project(c)
   }

@@ -1,3 +1,4 @@
+import {traffic} from './bari-traffic'
 import * as T from 'three'
 import {group,mesh,pigment,neon,shape,sky,flare,line,ease,limit,V,random,tau,put} from './orbit'
 import type {World,Frame} from './api'
@@ -47,7 +48,8 @@ function courier(parent:T.Group,n:number){
 export async function create(w:World,raw?:{at?:number}){
  const c=w.camera,t=copy(w.lang),scene=w.scene,root=group(scene)
  scene.background=new T.Color(0xffddaa)
- const {route,distance}=await bariMap(root,w.high)
+ const {route,distance,roads}=await bariMap(root,w.high)
+ const cars=traffic(w,roads)
  const {sky:canopy}=sky(scene,root)
  c.far=2350;c.updateProjectionMatrix();w.cinematic=true
  const d=[0]
@@ -99,7 +101,7 @@ export async function create(w:World,raw?:{at?:number}){
  }
  w.music(state===2?'oldtown':'adriatic')
  w.driving=state===2
- return {tick(f:Frame){
+ return {dispose:cars.dispose,tick(f:Frame){
   const dt=f.dt
   age+=dt;cool=Math.max(0,cool-dt);attack=Math.max(0,attack-dt*2.7)
   const p=place(rig,dist,side)
@@ -137,7 +139,7 @@ export async function create(w:World,raw?:{at?:number}){
    const delta=marks[index]-dist
    place(goal,dist+Math.min(7,total-dist))
    beams.forEach((v,i)=>{v.visible=(i+Math.floor(f.time*4))%3!==0})
-   crystal.position.set(.166*Math.min(1,c.aspect),-.153-.01*Math.cos(dist*2),-.427-.11*attack)
+   crystal.position.set(.224*Math.min(1,c.aspect),-.206-.006*Math.cos(dist*2),-.453-.11*attack)
    if(!spawn&&delta<=1){
     spawn=true;fall=0;progress=0;hit=false;pass=false
     hand=index%3===0?-1:1;w.sound('growl',hand*.63)
@@ -193,10 +195,11 @@ export async function create(w:World,raw?:{at?:number}){
    c.lookAt(finish);w.hud(t[10],'Bari · Corso Cavour')
    if(age>6.1||f.skip)w.done()
   }
+  cars.tick(dt,dist)
   if(crystal.visible){
    const u=state===1?ease(age,.35,1.84):1
    const z=.037+.114*u+.077*attack
-   crystal.scale.setScalar(.54+.34*u);loop.rotation.set(f.time,2.2*f.time,0)
+   crystal.scale.setScalar(state===2?(c.aspect<1?.29:.46):.54+.34*u);loop.rotation.set(f.time,2.2*f.time,0)
    cast.material.opacity=.29+attack*.45;light.intensity=.39+attack*1.1
    shards.forEach((g,i)=>{
     const a=i/11*tau+f.time*(.4+attack)

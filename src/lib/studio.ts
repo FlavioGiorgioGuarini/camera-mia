@@ -1,3 +1,4 @@
+import {marquee} from './marquee'
 import {microphone} from './boom'
 import {charging} from './charging'
 import {headphones} from './earcups'
@@ -16,7 +17,7 @@ import {base} from './catalog'
 import {playing} from './audio'
 type V=[number,number,number]
 type Mat=T.Material|number
-export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean){
+export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Record<string,string>){
  const studio=new T.Group();studio.rotation.y=-Math.PI/2;studio.position.set(1.55,0,0);scene.add(studio)
  const targets:Record<string,T.Group>={},materials=new Map<number,T.Material>()
  function mat(color:Mat){
@@ -271,10 +272,8 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean){
   box(mir,silver,0,d*.559,.022,.619,.005,.005)
  }
  const ripple=pool(mir,lite,reduced)
- const sponsor=group('sponsor',scene,1.87,.52,1.344);sponsor.rotation.y=-Math.PI/2
- box(sponsor,0x08090c,0,0,0,.434,.272,.092,.012)
- const plaque=surface(512,144);plaque.ctx.fillStyle='#21232a';plaque.ctx.fillRect(0,0,512,144);plaque.ctx.font='38px monospace';plaque.ctx.fillStyle='#f7f0e5';plaque.ctx.fillText('CM   /   +',136,82)
- box(sponsor,plaque.material,0,.004,.049,.35,.095,.006)
+ const sponsor=group('sponsor',scene,1.87,.55,1.288);sponsor.rotation.y=-Math.PI/2
+ const spin=marquee(sponsor,t,lite,reduced)
  group('bed',scene,-1.17,.08,.05);group('rack',scene,1.79,.032,1.68)
  const furnishings=await interior(scene,targets,lite,reduced)
  const orangeLight=new T.PointLight(0xff4801,.22,1.15),under=new T.PointLight(0x092dff,1.26,1.6)
@@ -464,6 +463,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean){
  const ease=(a:number,b:number,dt:number)=>reduced?b:T.MathUtils.damp(a,b,9,dt)
  function tick(dt:number,c:T.Camera,visible:boolean){
   const now=performance.now(),music=playing()&&!reduced
+  spin(dt,c)
   if(!reduced&&visible)logo.rotation.y+=dt*.46
   strip.visible=!night;ambient.intensity=ease(ambient.intensity,night?.56:1.86,dt);fill.intensity=night?.28:1.27
   finish.light.value=ease(finish.light.value,night?.16:1,dt)

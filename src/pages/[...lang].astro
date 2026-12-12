@@ -4,9 +4,11 @@ import '@fontsource-variable/manrope'
 import '@fontsource/instrument-serif/latin-400-italic.css'
 import '@fontsource/ibm-plex-mono/latin-400.css'
 import '../style.css'
+import '../sponsor.css'
 export function getStaticPaths(){return [undefined,...Object.keys(langs)].map(lang=>({params:{lang}}))}
 const lang=Astro.params.lang||'it',t=texts(lang)
 import site from '../site.json'
+const budget=new Intl.NumberFormat(lang,{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(50000).replace(/[\u200e\u200f]/g,"")
 const links=Object.entries(site.links).filter(([,url])=>new URL(url).protocol==='https:')
 const cover=site.cover==='leon'?'leon':'studio'
 ---
@@ -47,7 +49,19 @@ const cover=site.cover==='leon'?'leon':'studio'
 <h3 id="objects">{t.gear}</h3>
 <div id="items">{Object.entries(gear).map(([k,v])=><button data-object={k}>{t[v]||v} ↗</button>)}</div>
 <details><summary>Data Sismic #01</summary><p>{t.etna}</p><a href={band} target="_blank" rel="noopener noreferrer">Bandcamp ↗</a></details>
-<details id="collab"><summary>{t.sponsor}</summary><p>{t.invite}</p><a href={'mailto:'+email}>{email}</a></details>
+<aside id="collab" aria-label={t.sponsor}>
+  <div class="proposal">
+    <div class="orb" aria-hidden="true"><div>{Array.from({length:21},(_,i)=><i style={'--angle:'+(i*6-60)+'deg;--step:'+(i-10)}></i>)}</div></div>
+    <div class="pitch">
+      <div class="edition">{t.sponsor}</div>
+      <h4>{t.brand3d}</h4>
+      <p>{t.invite}</p>
+      <div class="budget">{t.projectBudget} <bdi dir="ltr">{budget}+</bdi></div>
+      <div class="inquiry"><a href={'mailto:'+email}>{t.pitch} <span aria-hidden="true">↗</span></a>
+      <div><bdi dir="ltr">{email}</bdi><button type="button" class="copyEmail" aria-live="polite" hidden>{t.copy}</button></div></div>
+    </div>
+  </div>
+</aside>
 </section>
 <section id="contact"><div class="overline"><b></b>{t.contact}</div>
 <h2><a href={'mailto:'+email}>{email}</a></h2><button id="copy">{t.copy}</button>
