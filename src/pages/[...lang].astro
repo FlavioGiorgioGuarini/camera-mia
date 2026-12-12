@@ -1,0 +1,63 @@
+---
+import {base,langs,texts,vision,band,email,gear} from '../lib/catalog'
+import '@fontsource-variable/manrope'
+import '@fontsource/instrument-serif/latin-400-italic.css'
+import '@fontsource/ibm-plex-mono/latin-400.css'
+import '../style.css'
+export function getStaticPaths(){return [undefined,...Object.keys(langs)].map(lang=>({params:{lang}}))}
+const lang=Astro.params.lang||'it',t=texts(lang)
+import site from '../site.json'
+const links=Object.entries(site.links).filter(([,url])=>new URL(url).protocol==='https:')
+const cover=site.cover==='leon'?'leon':'studio'
+---
+<!doctype html>
+<html lang={lang} dir={['ar','he'].includes(lang)?'rtl':'ltr'}>
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' blob:; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"/>
+<meta name="referrer" content="no-referrer"/><meta name="description" content={t.intro}/><title>Camera mia — Flavio Giorgio Guarini · {t.field}</title>
+{Object.keys(langs).map(k=><link rel="alternate" hreflang={k} href={new URL(base+k+'/',Astro.site).href}/>)}<link rel="icon" href={base+'mark.svg'}/><link rel="canonical" href={Astro.url.href}/>
+</head>
+<body>
+<a class="skip" href="#portfolio">{t.skip}</a>
+<main>
+<section id="home">
+<div class="photo"><img id="cover" src={base+'art/'+cover+'.webp'} alt={cover==='leon'?t.ring:t.caption} fetchpriority="high"/></div>
+<header><a href="#home" class="brand"><img src={base+'mark.svg'} alt=""/>Flavio Giorgio Guarini</a>
+<nav><a href="#contact">{t.contact} ↗</a>
+<button id="sound" aria-pressed="false"><span class="bars"><i></i><i></i><i></i><i></i><i></i></span>{t.sound}</button>
+<label class="lang"><span>{lang.split("-")[0].toUpperCase()} ⌄</span><select id="lang" aria-label={t.lang}>{Object.entries(langs).map(([v,n])=><option value={v} selected={lang===v}>{n}</option>)}</select></label></nav></header>
+<div class="title"><div class="overline"><b></b>{t.field} &nbsp; / &nbsp; 2026</div>
+<h1 dir="ltr">Camera <em>mia</em></h1>
+<div class="actions"><button id="enter" class="primary">{t.enter}<span>↗</span></button><a href="#portfolio">{t.folio} <span>↓</span></a></div>
+<p role="status" id="status"></p></div>
+<footer class="frame"><div class="location"><span class="cross">✳</span> Bari, IT &nbsp; <time>—</time></div>
+<div class="slides"><button id="prev" aria-label={t.prev}>←</button><span id="counter">{cover==="leon"?"02":"01"}</span><span class="rule"></span><span id="label">{cover==="leon"?t.ring:t.caption}</span><button id="next" aria-label={t.next}>→</button></div></footer>
+</section>
+<section id="portfolio" tabindex="-1">
+<div class="foliohead"><div class="overline"><b></b>{t.bio} / Bari</div><a href="#home">Camera mia ↑</a></div>
+<h2>Flavio Giorgio <em>Guarini</em></h2>
+<div class="bio"><p>{t.intro}</p><div class="links">{['it','en'].map(l=><a href={base+'cv-'+l+'.pdf'}>CV {l.toUpperCase()} ↓</a>)}<a href="#contact">{t.contact} ↘</a></div></div>
+<h3>{t.works}</h3>
+{[['VISIONOIR',t.work1],['NOCTURNE',t.work2],['170 BPM',t.work3]].map(([name,body],i)=><article><small>0{i+1}</small><h4>{name}</h4><div>{body}<br/>{i===0&&<a href={vision} target="_blank" rel="noopener noreferrer">VISIONOIR ↗</a>}{i===2&&<button id="play">{t.listen} · Filo di ritorno ▷</button>}</div></article>)}
+<h3>{t.career} / {t.study}</h3>
+<article><small>05–11.26</small><h4>FitActive<br/>Bari</h4><div>{t.job}</div></article>
+<article><small>L8 / L20</small><h4>Universitas Mercatorum</h4><div>{t.degree}</div></article>
+<article><small>06–07.26</small><h4>León</h4><div>{t.trip}</div></article>
+<h3 id="objects">{t.gear}</h3>
+<div id="items">{Object.entries(gear).map(([k,v])=><button data-object={k}>{t[v]||v} ↗</button>)}</div>
+<details><summary>Data Sismic #01</summary><p>{t.etna}</p><a href={band} target="_blank" rel="noopener noreferrer">Bandcamp ↗</a></details>
+<details id="collab"><summary>{t.sponsor}</summary><p>{t.invite}</p><a href={'mailto:'+email}>{email}</a></details>
+</section>
+<section id="contact"><div class="overline"><b></b>{t.contact}</div>
+<h2><a href={'mailto:'+email}>{email}</a></h2><button id="copy">{t.copy}</button>
+<div class="links">{links.map(([name,url])=><a href={url} target="_blank" rel="noopener noreferrer">{name} ↗</a>)}</div>
+<details><summary>{t.credits}</summary><p>{t.credit}</p><a href={base+'licenses.txt'}>© 2026 Flavio Giorgio Guarini · {t.credits} ↗</a></details>
+<div class="foliohead"><span>{t.signature}</span><a href="#home">Camera mia ↑</a></div></section>
+</main>
+<dialog id="visit" aria-label={t.room}><div id="world"></div><div class="hud"><button id="leave">← {t.back}</button><button id="menu">{t.gear} ☰</button></div><div id="controls"></div><div id="tags"></div></dialog>
+<dialog id="card" aria-labelledby="name"><button class="dismiss" aria-label={t.close}>×</button><h2 id="name"></h2><div id="body"></div></dialog>
+<dialog id="computer" aria-label="CM OS"></dialog>
+<dialog id="game" aria-label="Domain"></dialog>
+<script src="../main.ts"></script>
+</body></html>

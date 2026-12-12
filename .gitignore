@@ -1,0 +1,11 @@
+node_modules/
+.astro/
+dist/
+.DS_Store
+*.local.*
+.env*
+*.zip
+*.obj
+*.mtl
+*.blend*
+*.wav
