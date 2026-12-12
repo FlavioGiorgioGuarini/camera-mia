@@ -17,7 +17,7 @@ function show(delta:number){slide=(slide+delta+2)%2;el('counter').textContent='0
 el('prev').onclick=()=>show(-1);el('next').onclick=()=>show(1)
 el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(email);el('copy').textContent=t.copied}catch{const range=document.createRange();range.selectNodeContents(document.querySelector('#contact h2')!);getSelection()?.removeAllRanges();getSelection()?.addRange(range)}}
 import {vision,band} from './lib/catalog'
-import {controls,fx,mix,pad,playing,toggle,update,play} from './lib/audio'
+import {controls,fx,mix,pad,keyboardNote,playing,toggle,update,play} from './lib/audio'
 const visit=el<HTMLDialogElement>('visit'),card=el<HTMLDialogElement>('card'),body=el('body'),computer=el<HTMLDialogElement>('computer'),game=el<HTMLDialogElement>('game')
 let room:Awaited<ReturnType<typeof import('./lib/room').createRoom>>|undefined
 let booted=false,low=matchMedia('(prefers-reduced-motion: reduce)').matches,still=matchMedia('(prefers-reduced-motion: reduce)').matches,volume=.4,cleanup:(()=>void)|undefined
@@ -66,7 +66,7 @@ async function desktop(){
   const {mount}=await import('./lib/desktop')
   card.close();room?.pause();computer.showModal()
   if(!booted){
-   mount(computer,{lang,exit:desktopExit,object:openObject,toggle:toggler,playing,fx,preview:(a,b)=>room?.preview(a,b)})
+   mount(computer,{lang,exit:desktopExit,object:openObject,toggle:toggler,playing,fx})
    booted=true
   }
  }catch(err){console.error(err);desktopExit();panel(t.error)}finally{isLoading=false}
@@ -184,7 +184,25 @@ function openObject(id:string){
  }
  case 'key':case 'rack':{
   say(t.board);let keys=document.createElement('div');keys.className='piano';body.append(keys)
-  ;['D','E','F','G','A','B♭','C','D'].forEach((name,i)=>{let b=btn(name,()=>pad(i+49));b.onpointerenter=e=>{if(e.buttons===1)pad(i+49)};keys.append(b)})
+  const shortcuts='ASDFGHJK'
+  const noteKey=(e:KeyboardEvent)=>{
+   if(e.altKey||e.ctrlKey||e.metaKey||e.repeat)return
+   const i=shortcuts.indexOf(e.key.toUpperCase())
+   if(i<0||e.key.length!==1)return
+   e.preventDefault();(keys.children[i] as HTMLButtonElement).click()
+  }
+  card.addEventListener('keydown',noteKey)
+  onPanelClose=()=>card.removeEventListener('keydown',noteKey)
+  ;['D','E','F','G','A','B♭','C','D'].forEach((name,i)=>{
+   let clear=0
+   const play=()=>{
+    keyboardNote(i);if(id==='key'&&visit.open)room?.act('note',i)
+    b.classList.add('sounding');clearTimeout(clear);clear=window.setTimeout(()=>b.classList.remove('sounding'),185)
+   }
+   const b=btn(name,play);b.setAttribute('aria-keyshortcuts',shortcuts[i])
+   const label=document.createElement('kbd');label.textContent=shortcuts[i];b.append(label)
+   b.onpointerenter=e=>{if(e.buttons===1)play()};keys.append(b)
+  })
   if(id==='key')action(t.tray,152);break
  }
  case 'desk':action(t.tray,140);break

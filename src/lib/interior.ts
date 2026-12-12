@@ -94,6 +94,7 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  // The free edges fall around a mattress, with wrinkles layered over the large folds.
  const bed=targets.bed;bed.position.set(-1.086,-.231,0);bed.userData.id='bed'
  box(bed,coal,-.015,-.298,0,1.935,.321,1.44,.05)
+ for(const x of [-.82,.82])for(const z of [-.59,.59])box(bed,coal,x,-.484,z,.088,.06,.088,.008)
  box(bed,sheets,0,-.124,0,1.957,.238,1.475,.093)
  const comforter=new T.PlaneGeometry(1.89,1.875,lite?74:184,lite?68:168).rotateX(-Math.PI/2)
  const p=comforter.attributes.position
@@ -157,7 +158,7 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
   pillow(shoes,x,y+.041,z,.053,.047,.117,.02,i>=12?0x2b2b3c:[ink,0x736558,0x4c5563][i%3])
  }
  box(shoes,0xd3cbc0,0,.565,0,.4,.139,.24,.016)
- const stand=targets.rack;stand.position.set(1.67,-.39,1.642)
+ const stand=targets.rack;stand.position.set(1.67,-.3879,1.642)
  for(const k of [-1,1]){box(stand,ink,0,k*.34,0,.091,.032,.485,.01);box(stand,ink,.022*k,0,0,.024,.72,.027).rotation.x=.17*k}
  cyl(house,0x827d7b,1.611,F+.136,.962,.109,.266,.085)
  cyl(house,0x252731,1.611,F+.271,.962,.098,.006)

@@ -29,8 +29,13 @@ export function fx(hz:number,pan=0,duration=.19){
  amp.gain.setValueAtTime(0,time);amp.gain.linearRampToValueAtTime(.21,time+.009);amp.gain.exponentialRampToValueAtTime(.0001,time+duration+.01)
  osc.connect(amp).connect(stereo).connect(fxBus);osc.start();osc.stop(time+duration+.05)
 }
+const scale=[0,2,3,5,7,8,10,12]
+export function keyboardNote(index:number){
+ if(!Number.isInteger(index)||index<0||index>=scale.length)return
+ // The labelled notes form D natural minor, independently of the Push row transposition.
+ fx(440*2**((50+scale[index]-69)/12),(index-3.5)/9,.88)
+}
 export function pad(n:number,tone=0){
- const scale=[0,2,3,5,7,8,10,12]
  const pitch=146.83*2**((scale[(n-1)%8]+(7-Math.floor((n-1)/8))*3-10)/12)
  fx(pitch,((n-1)%8-3.5)/6,.55);if(tone>.1)fx(pitch*2,.23,.14+tone*.45)
 }
@@ -40,6 +45,10 @@ function fade(seconds:number){
  gain.gain.cancelScheduledValues(now);gain.gain.setValueAtTime(gain.gain.value,now);gain.gain.linearRampToValueAtTime(0,now+seconds);source.stop(now+seconds+.01);source=undefined;gain=undefined
 }
 export function playing(){return active}
+export function transport(){
+ if(!active||!source?.buffer)return
+ return {time:(ctx.currentTime-start)%source.loopEnd,duration:source.loopEnd,buffer:source.buffer}
+}
 export async function play(next:Cue=cue,on=true){
  cue=next;active=on;const token=++revision
  document.dispatchEvent(new Event('cm:music'))

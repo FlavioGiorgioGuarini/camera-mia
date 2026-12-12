@@ -52,4 +52,10 @@ Il workflow Pages pubblica `dist` da `main` dopo la compilazione, i controlli Ty
 
 In stanza premi **H** oppure apri le impostazioni e nascondi i comandi per osservare la scena. Trascina per guardarti intorno. Un tocco, H o Esc ripristina i comandi. Dall’elenco degli oggetti, seleziona l’anello o la cassetta e trascina il modello nella scheda per ispezionarlo. Il pulsante di rotazione permette la stessa esplorazione a scatti. Nel portfolio HTML rimangono disponibili le informazioni e gli indizi testuali.
 
+Seleziona la tastiera o il mouse da **Oggetti** per estrarre il ripiano. Nella scheda puoi suonare da Re a Re con **A S D F G H J K**. Dopo aver chiuso la scheda della tastiera puoi anche toccare gli stessi otto tasti sul modello 3D. Regola il volume degli effetti nelle impostazioni. Il comando del ripiano permette di richiuderlo.
+
+Sul computer simulato sposta una finestra sull’altro display con **⇄**, apri il player o la galleria, poi torna nella stanza. Le anteprime mostrano l’applicazione sul relativo schermo, la disposizione approssimativa delle finestre e la traccia in riproduzione. Usano testi di interfaccia e contenuti già presenti nel sito. Le ricerche e le risposte digitate restano escluse dalle anteprime.
+
+Il test `node scripts/studio.mjs` controlla su entrambe le qualità la geometria dei tasti, la loro raggiungibilità con un raggio e l’ingombro del mouse sotto la scrivania. Per verificare anche la resa in movimento apri il vassoio e solleva il mouse. Alla chiusura del ripiano il mouse deve prima tornare in appoggio.
+
 Il prologo calcola il moto dello scafo a partire dalle stesse onde disegnate dal materiale del mare. Esegui `node scripts/sea.mjs` per confrontare 75 secondi di simulazione a 30, 60 e 120 Hz e verificare la modalità con movimento ridotto. Il confronto misura il comportamento numerico della barca. Il tempo dei fotogrammi si misura separatamente sul dispositivo.

@@ -5,7 +5,7 @@ import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {gear,vision} from './catalog'
 import {makeStudio} from './studio'
-import {pad} from './audio'
+import {pad,keyboardNote} from './audio'
 export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string>,open:(id:string)=>void){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  let lite=innerWidth<800,pixel=1,busy=false,lost=false
@@ -27,7 +27,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  lightRoom()
  r.shadowMap.enabled=!lite;r.shadowMap.type=T.PCFShadowMap
- const {targets,act,tick,preview}=await makeStudio(s,lite,reduced)
+ const {targets,act,tick,revealTray}=await makeStudio(s,lite,reduced)
  host.append(el);s.background=new T.Color(0x282534)
  const status=document.createElement('span');status.id='tip';status.role='status';dialog.append(status)
  let timer=0
@@ -37,23 +37,29 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const keys=new Set<string>(),ray=new T.Raycaster()
  function where(id:string){return targets[id].getWorldPosition(new T.Vector3())}
  const dist:Record<string,number>={ring:.085,tape:.26,volt:.58,push:.65,phone:.33,mac:.65,monitor:.89,mic:.87,buds:.28,mouse:.29,ath:.4,aiaiai:.4,key:.64,adam:.67,logo:.57}
+ const clearance=v(.58,.68,0)
+ let detour=false
  function focus(id:string){
+  detour=!reduced&&free&&c.position.z>.4&&['ring','mouse','tape'].includes(id)
   selected=id;free=false;mode=id;resetSensors()
   const p=where(id);if(id==='mic')p.add(v(0,.52,-.194))
+  if(id==='mouse'||id==='key'){revealTray();p.x=id==='mouse'?1.085:1.10}
   if(id==='desk'||id==='lamp'){home();if(id==='desk')look.y=0;return}
-  if(id==='mirror')goal.set(-1.03,.068,c.aspect<1?-.53:-.33)
+  if(id==='mirror')goal.set(-1.03,.22,c.aspect<1?-.53:-.33)
   else if(id==='bag')goal.set(-.29,.19,-.99)
   else if(id==='bed')goal.set(.37,.71,.31)
-  else if(id==='sponsor'||id==='rack')goal.set(.81,.21,1.12)
+  else if(id==='sponsor'||id==='rack')goal.set(.73,.56,1.23)
   else {let d=(dist[id]||.6)*(c.aspect<1?1.18:1)
    goal.copy(p).add(v(-d*.84,d*(['push','volt','key','mouse','phone'].includes(id)?.96:.38),-.13*d))
   }
   look.copy(p);syncControls()
  }
  function home(){
+  detour=false
   free=false;selected='';mode='home';resetSensors();goal.set(c.aspect<1?-.59:.058,.445,-.022);look.set(1.6,c.aspect<1?.16:.249,0);syncControls()
  }
  function setFree(){
+  detour=false
   if(!free){let dir=c.getWorldDirection(v(0,0,0));yaw=Math.atan2(dir.z,dir.x);pitch=Math.asin(dir.y);goal.copy(c.position);free=true;mode='free';selected='';syncControls()}
  }
  function button(title:string,fn:()=>void){let b=document.createElement('button');b.textContent=title;b.onclick=fn;buttons.append(b);return b}
@@ -130,12 +136,14 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   const hit=ray.intersectObjects(s.children,true)[0]
   if(!hit)return
   let node:T.Object3D|null=hit.object
+  if(node.userData.note!==undefined){const i=node.userData.note;act('note',i);keyboardNote(i);return}
   if(node.userData.pad){const n=node.userData.pad;act('push',n);pad(n);window.dispatchEvent(new CustomEvent('cm:pad',{detail:n}));return}
   while(node&&!node.userData.id)node=node.parent
   if(node)choose(node.userData.id)
  }
  const movingKeys=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e']
  dialog.onkeydown=e=>{
+  if(crossing)return
   const k=e.key.toLowerCase(),hidden=dialog.classList.contains('clean')
   if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.code==='KeyH'||(hidden&&(e.code==='Enter'||e.code==='Space')))){
    e.preventDefault();if(!e.repeat)clean(!hidden);return
@@ -162,17 +170,22 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    const forward=key('w','arrowup')-key('s','arrowdown'),side=key('d')-key('a')
    yaw+=dt*1.6*(key('arrowright')-key('arrowleft'))
    pitch=T.MathUtils.clamp(pitch+dt*(key('e')-key('q')),-1.19,1.19)
-   goal.x=T.MathUtils.clamp(goal.x+dt*(Math.cos(yaw)*forward-Math.sin(yaw)*side),-1.64,1.59)
-   goal.z=T.MathUtils.clamp(goal.z+dt*(Math.sin(yaw)*forward+Math.cos(yaw)*side),-1.58,1.5)
    if(forward||side){
-    // Stay in front of the speakers and display in free movement.
-    if(Math.abs(goal.z)<.83)goal.x=Math.min(goal.x,1.31)
+    const step=dt/Math.hypot(forward,side)
+    goal.z=T.MathUtils.clamp(goal.z+step*(Math.sin(yaw)*forward+Math.cos(yaw)*side),-1.58,1.5)
+    // A close-up can start beyond the walking bounds. Ease back out on the first steps.
+    const edge=Math.abs(goal.z)<.83?1.31:1.59
+    const limit=Math.max(edge,goal.x-2*dt)
+    goal.x=T.MathUtils.clamp(goal.x+step*(Math.cos(yaw)*forward-Math.sin(yaw)*side),-1.64,limit)
     const eye=goal.x<-.8&&Math.abs(goal.z)<.8?.64:.51
     goal.y=T.MathUtils.damp(goal.y,eye,10,dt)
    }
    look.copy(goal).add(v(Math.cos(yaw)*Math.cos(pitch),Math.sin(pitch),Math.sin(yaw)*Math.cos(pitch)))
   }
-  const alpha=reduced?1:1-Math.exp(-dt*(free?24:crossing?8:6));c.position.lerp(goal,alpha);aim.lerp(look,free?1:alpha);c.lookAt(aim);c.updateMatrixWorld()
+  if(detour&&c.position.distanceToSquared(clearance)<.0025)detour=false
+  const alpha=reduced?1:1-Math.exp(-dt*(free?24:crossing?8:detour?11:6))
+  c.position.lerp(detour?clearance:goal,alpha)
+  aim.lerp(look,free?1:alpha);c.lookAt(aim);c.updateMatrixWorld()
   const project=(id:string)=>{
    targets[id].getWorldPosition(pos)
    if(id==='mic'){pos.y+=.46;pos.z+=.1}
@@ -190,9 +203,9 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  async function cross(){
   if(!dialog.open||lost||reduced)return
-  crossing=true;resetSensors();free=false;keys.clear();dialog.classList.add('through')
+  detour=false;crossing=true;resetSensors();free=false;keys.clear();dialog.classList.add('through')
   const film=where('mirror')
-  const at=v(-1.03,-.12,-.64)
+  const at=v(-1.03,.17,-.94)
   look.copy(film);goal.copy(at)
   await new Promise(resolve=>setTimeout(resolve,480))
   goal.copy(film).add(v(0,.006,.052))
@@ -212,5 +225,5 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  el.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;clean(false);pause();note(t.lost)})
  el.addEventListener('webglcontextrestored',()=>{lightRoom();lost=false;status.textContent='';state()})
  window.addEventListener('resize',resize);resize();home();c.position.copy(goal);aim.copy(look)
- return {resume,pause,cross,clean,focus,inspect,act,preview,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
+ return {resume,pause,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
 }

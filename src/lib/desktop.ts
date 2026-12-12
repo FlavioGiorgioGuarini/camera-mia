@@ -1,3 +1,4 @@
+import {apps,publishLayout,type App} from './display-state'
 import sheetCSS from '../desktop.css?inline'
 const skin=document.createElement('style')
 skin.textContent=sheetCSS
@@ -7,11 +8,9 @@ import {base,vision,band,texts} from './catalog'
 
 type Hooks={
  lang:string,exit:()=>void,object:(id:string)=>void,toggle:()=>void,playing:()=>boolean,
- fx:(frequency:number)=>void,preview:(left:string,right:string)=>void
+ fx:(frequency:number)=>void
 }
-const apps=['files','gate','web','player','photos','set'] as const
 const icons=['▤','›_','◎','♫','▧','☼']
-type App=typeof apps[number]
 type Side=0|1
 type DeskWindow={id:App,side:Side,frame:HTMLElement,pane:HTMLElement,x:number,y:number,order:number}
 const other=(i:Side):Side=>i===0?1:0
@@ -85,11 +84,19 @@ export function mount(host:HTMLElement,opts:Hooks){
   sync()
  }
  function sync(){
-  const titles=sides.map((name,i)=>{
-   const w=[...open.values()].filter(w=>w.side===i&&!w.frame.hidden).sort((a,b)=>b.order-a.order)[0]
-   return name+' · '+(w?t[w.id]:'S / 27')+(w?.id==='gate'?'  '+Math.min(stage+1,4)+'/4':'')
+  const tab=tabs[active]
+  const windows=[...open.values()].filter(w=>!w.frame.hidden).sort((a,b)=>a.order-b.order)
+  publishLayout({
+   theme,stage,slide,file,contrast:root.classList.contains('dt-contrast'),
+   page:pages[tab.history[tab.index]].name,
+   windows:windows.map(w=>{
+    const a=screens[w.side]
+    // The alternate display has no client rect in the one-screen touch layout.
+    return {id:w.id,title:t[w.id],side:w.side,
+     x:a.clientWidth?Math.min(1,w.x/Math.max(1,a.clientWidth-w.frame.offsetWidth)):.17,
+     y:a.clientHeight?Math.min(1,w.y/Math.max(1,a.clientHeight-w.frame.offsetHeight)):.17}
+   })
   })
-  opts.preview(titles[0],titles[1])
   apps.forEach((id,i)=>{const w=open.get(id);launchers[i].dataset.state=w?w.frame.hidden?'min':'on':'off'})
  }
  function fit(w:DeskWindow){
@@ -120,7 +127,7 @@ export function mount(host:HTMLElement,opts:Hooks){
    const w:DeskWindow={id,frame,pane,side:where,x:mobile.matches?10:20+open.size*8,y:mobile.matches?18:25+open.size*4,order:0}
    const send=button('⇄',()=>transfer(w),t.shift);send.dataset.transfer=''
    const controls=node('div','dt-adjust');controls.hidden=true
-   const step=(x:number,y:number)=>{w.x+=x;w.y+=y;fit(w)}
+   const step=(x:number,y:number)=>{w.x+=x;w.y+=y;fit(w);sync()}
    for(const [glyph,dx,dy] of [['←',-28,0],['↑',0,-28],['↓',0,28],['→',28,0]] as const)controls.append(button(glyph,()=>step(dx,dy),t.move+' '+glyph))
    const toggle=button('✥',()=>{controls.hidden=!controls.hidden;toggle.setAttribute('aria-expanded',String(!controls.hidden))},t.move)
    handle.title=t.move;handle.setAttribute('aria-label',t.move+' · '+t[id])
@@ -132,7 +139,7 @@ export function mount(host:HTMLElement,opts:Hooks){
    handle.onpointerdown=e=>{
     const x=e.clientX-w.x,y=e.clientY-w.y;handle.setPointerCapture(e.pointerId)
     handle.onpointermove=m=>{w.x=m.clientX-x;w.y=m.clientY-y;fit(w)}
-    handle.onlostpointercapture=()=>{handle.onpointermove=null}
+    handle.onlostpointercapture=()=>{handle.onpointermove=null;sync()}
    }
    title.append(handle,toggle,send,button('−',()=>close(w,false),t.min),button('×',()=>close(w,true),t.close))
    frame.append(title,controls,pane);screens[where].append(frame);open.set(id,w);win=w
@@ -150,12 +157,13 @@ export function mount(host:HTMLElement,opts:Hooks){
    case 'player':player(w);break
    case 'gate':consoleView(w);break
    case 'set':{
-    const bg=button(t.theme+' 0'+(theme+1),()=>{theme=(theme+1)%3;root.dataset.theme=String(theme);bg.textContent=t.theme+' 0'+(theme+1)})
-    const contrast=button(t.contrast,()=>contrast.setAttribute('aria-pressed',String(root.classList.toggle('dt-contrast'))))
+    const bg=button(t.theme+' 0'+(theme+1),()=>{theme=(theme+1)%3;root.dataset.theme=String(theme);bg.textContent=t.theme+' 0'+(theme+1);sync()})
+    const contrast=button(t.contrast,()=>{contrast.setAttribute('aria-pressed',String(root.classList.toggle('dt-contrast')));sync()})
     contrast.setAttribute('aria-pressed',String(root.classList.contains('dt-contrast')))
     p.append(node('h3','',t.set),line(bg,contrast));break
    }
   }
+  sync()
  }
  function update(id:App){const w=open.get(id);if(w&&!w.frame.hidden)render(w)}
  const pages=[
