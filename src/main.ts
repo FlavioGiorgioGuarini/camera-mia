@@ -1,3 +1,5 @@
+import {labels} from './lib/crossing/messages'
+import gameText from './domain-text.json'
 import {base,langs,texts,gear,email} from './lib/catalog'
 const lang=document.documentElement.lang,t=texts(lang)
 const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
@@ -18,7 +20,7 @@ import {vision,band} from './lib/catalog'
 import {controls,fx,mix,pad,playing,toggle,update,play} from './lib/audio'
 const visit=el<HTMLDialogElement>('visit'),card=el<HTMLDialogElement>('card'),body=el('body'),computer=el<HTMLDialogElement>('computer'),game=el<HTMLDialogElement>('game')
 let room:Awaited<ReturnType<typeof import('./lib/room').createRoom>>|undefined
-let booted=false,low=true,still=matchMedia('(prefers-reduced-motion: reduce)').matches,volume=.4,cleanup:(()=>void)|undefined
+let booted=false,low=matchMedia('(prefers-reduced-motion: reduce)').matches,still=matchMedia('(prefers-reduced-motion: reduce)').matches,volume=.4,cleanup:(()=>void)|undefined
 let onPanelClose=()=>{},timer=0,isLoading=false,speed=1
 const toggler=()=>{toggle()}
 el('sound').onclick=el('play').onclick=toggler
@@ -75,10 +77,11 @@ function quit(){
  if(!game.open)return
  const dispose=cleanup;cleanup=undefined;dispose?.();game.replaceChildren();game.close()
  controls.music=previousMusic;controls.fx=previousFx;update()
- if(wasPlaying)mix('home');else void play('home',false)
+ void play('home',wasPlaying)
  room?.resume()
 }
-async function cross(music:boolean){
+type Visit={chapter:number;data?:unknown}
+async function cross(music:boolean,visitData?:Visit){
  if(isLoading)return
  if(!room){
   const probe=document.createElement('canvas').getContext('webgl2')
@@ -87,12 +90,21 @@ async function cross(music:boolean){
  }
  isLoading=true;wasPlaying=playing();previousMusic=controls.music;previousFx=controls.fx
  function setVolume(v:number){volume=v;controls.music=v;controls.fx=v*.72;update()}
- setVolume(volume);fx(78,-.2,1.4);void play('mirror',music)
- card.close();game.showModal();game.textContent=t.load
+ setVolume(volume);fx(78,-.2,1.4);void play('mirror',!visitData&&music)
+ card.close()
+ if(visit.open&&!still&&room){await room.cross();if(!visit.open){isLoading=false;void play('home',wasPlaying);return}}
+ game.showModal();game.textContent=t.load
  if(visit.open&&!still){game.classList.add('passing');await new Promise(r=>setTimeout(r,640));game.classList.remove('passing')}
  if(!game.open){isLoading=false;return}
  room?.pause()
  try{
+  if(visitData){
+   const {run}=await import('./lib/crossing/run')
+   if(!game.open)return
+   game.replaceChildren()
+   cleanup=run(game,{lang,lite:room?.light()??innerWidth<800,reduced:still,low,volume,setVolume,music,onExit:quit,visit:visitData})
+   return
+  }
   const {startGame}=await import('./lib/domain')
   if(!game.open)return
   game.replaceChildren()
@@ -195,8 +207,23 @@ function openObject(id:string){
  case 'bag':say(t.bagInfo);add(t.ring,()=>openObject('ring'));break
  case 'mirror':{
   el('name').textContent='Domain';say(t.horror)
-  let music=playing();check(t.low,low,v=>low=v);check(t.still,still,v=>still=v);check(t.music,music,v=>music=v)
-  slider(t.volume,volume,v=>volume=v);add(t.go,()=>cross(music)).className='primary';break
+  const labelsGame=labels(lang)
+  say(labelsGame.warning)
+  let music=true;check(t.low,low,v=>low=v);check(t.still,still,v=>still=v);check(t.music,music,v=>music=v)
+  slider(t.volume,volume,v=>volume=v)
+  let saved:Visit|undefined
+  try{const x=JSON.parse(localStorage.getItem('cm.crossing.1')||'null');if([1,2,3].includes(x?.chapter))saved=x}catch{}
+  const enter=(chapter:number)=>cross(music,{chapter})
+  if(saved)add(labelsGame.next+' · '+saved.chapter,()=>cross(music,saved)).className='primary'
+  add(t.go,()=>enter(0)).className=saved?'new-trip':'primary'
+  const select=document.createElement('details'),summary=document.createElement('summary')
+  summary.textContent=labelsGame.chapters
+  select.append(summary);body.append(select)
+  for(const [i,name] of labelsGame.names.slice(1).entries()){
+   select.append(btn('0'+(i+1)+'   /   '+name,()=>enter(i+1)))
+  }
+  select.append(btn(gameText[lang as keyof typeof gameText].title,()=>cross(music)))
+  break
  }
  case 'settings':
   audioControls();say(t.drag);add(room?.hasMotion()?t.stop:t.motion,async()=>{await room?.motion();card.close()})
@@ -205,6 +232,13 @@ function openObject(id:string){
  if(visit.open&&id!=='settings'&&!computer.open)add(t.focus,()=>card.close())
 }
 document.querySelectorAll<HTMLButtonElement>('[data-object]').forEach(b=>b.onclick=()=>openObject(b.dataset.object!))
+el('toDomain').onclick=()=>openObject('mirror')
+// A shared link opens only the warning. Loading the game always takes a gesture.
+function sharedEntrance(){
+ if(location.hash==='#domain'&&!document.querySelector('dialog[open]'))openObject('mirror')
+}
+window.addEventListener('hashchange',sharedEntrance)
+sharedEntrance()
 el('menu').onclick=()=>{panel(t.gear);for(const [id,k] of Object.entries(gear))add(t[k]||k,()=>openObject(id))}
 el('enter').onclick=async()=>{if(isLoading)return;isLoading=true;el('status').textContent=t.load;try{
  const {createRoom}=await import('./lib/room')

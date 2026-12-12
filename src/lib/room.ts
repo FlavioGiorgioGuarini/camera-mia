@@ -1,7 +1,8 @@
+import {optics} from './optics'
 import {follow} from './look'
 import * as T from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {base,gear,vision} from './catalog'
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
+import {gear,vision} from './catalog'
 import {makeStudio} from './studio'
 import {pad} from './audio'
 export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string>,open:(id:string)=>void){
@@ -11,21 +12,26 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const context=element.getContext('webgl2',{antialias:!lite,powerPreference:'high-performance'})
  if(!context)throw new Error(t.error)
  const r=new T.WebGLRenderer({canvas:element,context}),s=new T.Scene(),c=new T.PerspectiveCamera(56,1,.012,16)
+ r.toneMapping=T.AgXToneMapping;r.toneMappingExposure=.97
+ let post:ReturnType<typeof optics>|undefined
  const el=r.domElement,host=dialog.querySelector<HTMLElement>('#world')!,tags=dialog.querySelector<HTMLElement>('#tags')!,buttons=dialog.querySelector<HTMLElement>('#controls')!
- const loader=new GLTFLoader()
- async function model(low:boolean){
-  const scan=(await loader.loadAsync(base+'models/'+(low?'room':'fine')+'.glb')).scene
-  scan.traverse(o=>{if(o instanceof T.Mesh){o.material.side=T.DoubleSide;o.material.roughness=.92;o.material.metalness=0}})
-  return scan
+ let env:T.WebGLRenderTarget|undefined
+ function lightRoom(){
+ const factory=new T.PMREMGenerator(r),lighting=new RoomEnvironment()
+ env?.dispose()
+ env=factory.fromScene(lighting,.055)
+ s.environment=env.texture;s.environmentIntensity=.34
+ lighting.dispose();factory.dispose()
  }
- let scan=await model(lite);s.add(scan)
+ lightRoom()
+ r.shadowMap.enabled=!lite;r.shadowMap.type=T.PCFShadowMap
  const {targets,act,tick,preview}=await makeStudio(s,lite,reduced)
  host.append(el);s.background=new T.Color(0x282534)
  const status=document.createElement('span');status.id='tip';status.role='status';dialog.append(status)
  let timer=0
  function note(text:string){clearTimeout(timer);status.textContent=text;timer=window.setTimeout(()=>status.textContent='',4500)}
  const v=(x:number,y:number,z:number)=>new T.Vector3(x,y,z),goal=v(.2,.52,0),look=v(1.63,.24,0),aim=look.clone()
- let free=false,mode='home',yaw=0,pitch=0,selected='',speed=1
+ let crossing=false,free=false,mode='home',yaw=0,pitch=0,selected='',speed=1
  const keys=new Set<string>(),ray=new T.Raycaster()
  function where(id:string){return targets[id].getWorldPosition(new T.Vector3())}
  const dist:Record<string,number>={ring:.16,tape:.26,volt:.58,push:.65,phone:.33,mac:.65,monitor:.89,mic:.87,buds:.28,mouse:.29,ath:.4,aiaiai:.4,key:.64,adam:.67,logo:.57}
@@ -33,9 +39,9 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   selected=id;free=false;mode=id;resetSensors()
   const p=where(id);if(id==='mic')p.add(v(0,.52,-.194))
   if(id==='desk'||id==='lamp'){home();if(id==='desk')look.y=0;return}
-  if(id==='mirror')goal.set(-.84,.045,-.64)
+  if(id==='mirror')goal.set(-1.03,.068,c.aspect<1?-.53:-.33)
   else if(id==='bag')goal.set(-.29,.19,-.99)
-  else if(id==='bed')goal.set(.23,.71,.44)
+  else if(id==='bed')goal.set(.37,.71,.31)
   else if(id==='sponsor'||id==='rack')goal.set(.81,.21,1.12)
   else {let d=(dist[id]||.6)*(c.aspect<1?1.18:1)
    goal.copy(p).add(v(-d*.84,d*(['push','volt','key','mouse','phone'].includes(id)?.96:.38),-.13*d))
@@ -43,7 +49,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   look.copy(p);syncControls()
  }
  function home(){
-  free=false;selected='';mode='home';resetSensors();goal.set(c.aspect<1?-.012:.27,.53,-.093);look.set(1.6,.245,0);syncControls()
+  free=false;selected='';mode='home';resetSensors();goal.set(c.aspect<1?-.012:.19,.495,-.078);look.set(1.6,.32,0);syncControls()
  }
  function setFree(){
   if(!free){let dir=c.getWorldDirection(v(0,0,0));yaw=Math.atan2(dir.z,dir.x);pitch=Math.asin(dir.y);goal.copy(c.position);free=true;mode='free';selected='';syncControls()}
@@ -59,8 +65,9 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const tour=button(t.guide,()=>{if(mode==='guide')home();else{tourStep(0);scroll.scrollTop=0;scroll.focus();note(t.guideStart+' ↓')}})
  const level=button(lite?t.light:t.fine,async()=>{
   if(busy)return;busy=true;level.disabled=true
-  try{const next=await model(!lite);s.remove(scan);scan.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();o.material.map?.dispose();o.material.dispose()}});scan=next;s.add(scan)
-   lite=!lite;level.textContent=lite?t.light:t.fine;resize()
+  try{lite=!lite;r.shadowMap.enabled=!lite;r.shadowMap.needsUpdate=true
+   s.traverse(o=>{if(o instanceof T.Mesh)o.material.needsUpdate=true})
+   level.textContent=lite?t.light:t.fine;resize()
   }catch{note(t.error)}finally{busy=false;level.disabled=false}
  })
  const settings=button('⚙',()=>open('settings'));settings.setAttribute('aria-label',t.settings)
@@ -120,6 +127,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  let running=false,frame=0,lastTime=0,slow=0
  function resize(){
   c.aspect=innerWidth/innerHeight;c.fov=c.aspect<1?74:55;c.updateProjectionMatrix();pixel=Math.min(lite?1:1.55,devicePixelRatio);r.setPixelRatio(pixel);r.setSize(innerWidth,innerHeight,false)
+  if(!lite){post??=optics(r,s,c);post.resize(pixel)}
   if(mode==='home')home()
  }
  const pos=v(0,0,0)
@@ -127,7 +135,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(!running||document.hidden||lost)return
   const gap=now-lastTime,dt=Math.min(.06,gap*.001||.016);lastTime=now
   if(gap>39&&gap<300)slow++;else slow=Math.max(0,slow-1)
-  if(slow>16&&pixel>.69){pixel=Math.max(.65,pixel*.82);r.setPixelRatio(pixel);slow=0}
+  if(slow>16&&pixel>.69){pixel=Math.max(.65,pixel*.82);r.setPixelRatio(pixel);if(!lite)post?.resize(pixel);slow=0}
   if(free){
    const key=(a:string,b?:string)=>Number(keys.has(a)||!!b&&keys.has(b))
    const forward=key('w','arrowup')-key('s','arrowdown'),side=key('d')-key('a')
@@ -135,10 +143,15 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    pitch=T.MathUtils.clamp(pitch+dt*(key('e')-key('q')),-1.19,1.19)
    goal.x=T.MathUtils.clamp(goal.x+dt*(Math.cos(yaw)*forward-Math.sin(yaw)*side),-1.64,1.59)
    goal.z=T.MathUtils.clamp(goal.z+dt*(Math.sin(yaw)*forward+Math.cos(yaw)*side),-1.58,1.5)
-   if(forward||side)goal.y=T.MathUtils.damp(goal.y,.51,10,dt)
+   if(forward||side){
+    // Stay in front of the speakers and display in free movement.
+    if(Math.abs(goal.z)<.83)goal.x=Math.min(goal.x,1.31)
+    const eye=goal.x<-.8&&Math.abs(goal.z)<.8?.64:.51
+    goal.y=T.MathUtils.damp(goal.y,eye,10,dt)
+   }
    look.copy(goal).add(v(Math.cos(yaw)*Math.cos(pitch),Math.sin(pitch),Math.sin(yaw)*Math.cos(pitch)))
   }
-  const alpha=reduced?1:1-Math.exp(-dt*(free?16:6));c.position.lerp(goal,alpha);aim.lerp(look,alpha);c.lookAt(aim);c.updateMatrixWorld()
+  const alpha=reduced?1:1-Math.exp(-dt*(free?24:crossing?8:6));c.position.lerp(goal,alpha);aim.lerp(look,free?1:alpha);c.lookAt(aim);c.updateMatrixWorld()
   const project=(id:string)=>{
    targets[id].getWorldPosition(pos)
    if(id==='mic'){pos.y+=.46;pos.z+=.1}
@@ -151,14 +164,25 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    b.hidden=(mode==='guide')||p.z>1||p.z<0||x<26||x>innerWidth-26||y<85||y>innerHeight-106||used.some(([a,d])=>Math.hypot(x-a,y-d)<56)||(selected!==''&&selected!==id)
    if(!b.hidden){used.push([x,y]);b.style.left=x+'px';b.style.top=(id==='logo'?y+34:y)+'px'}
   })
-  r.render(s,c);frame=requestAnimationFrame(draw)
+  if(!lite&&post)post.render();else r.render(s,c);frame=requestAnimationFrame(draw)
+ }
+ async function cross(){
+  if(!dialog.open||lost||reduced)return
+  crossing=true;resetSensors();free=false;keys.clear();dialog.classList.add('through')
+  const film=where('mirror')
+  const at=v(-1.03,-.12,-.64)
+  look.copy(film);goal.copy(at)
+  await new Promise(resolve=>setTimeout(resolve,480))
+  goal.copy(film).add(v(0,.006,.052))
+  await new Promise(resolve=>setTimeout(resolve,720))
+  crossing=false;dialog.classList.remove('through');focus('mirror')
  }
  function pause(){running=false;cancelAnimationFrame(frame);keys.clear();resetSensors()}
  function resume(){if(running||lost||document.hidden||!dialog.open)return;running=true;resize();lastTime=performance.now();frame=requestAnimationFrame(draw)}
  const state=()=>{if(document.hidden||document.querySelector('#computer[open],#game[open]'))pause();else resume()}
  document.addEventListener('visibilitychange',state)
  el.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;pause();note(t.lost)})
- el.addEventListener('webglcontextrestored',()=>{lost=false;state()})
+ el.addEventListener('webglcontextrestored',()=>{lightRoom();lost=false;status.textContent='';state()})
  window.addEventListener('resize',resize);resize();home();c.position.copy(goal);aim.copy(look)
- return {resume,pause,focus,act,preview,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
+ return {resume,pause,cross,focus,act,preview,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
 }

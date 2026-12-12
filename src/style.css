@@ -52,3 +52,12 @@ body:has(#visit[open]):not(:has(#computer[open])) #card[data-item]:not([data-ite
 }
 #card .dismiss{min-width:44px}
 #tags button:hover:after,#tags button:focus-visible:after{content:attr(aria-label);position:absolute;top:115%;background:#101116ef;color:#fff;padding:6px 12px;border-radius:20px;font:13px 'Manrope Variable',Arial,sans-serif}
+#card[data-item=mirror] details{width:100%;margin:0;padding:4px 0;border:0}
+#card[data-item=mirror] summary{font:13px/1.5 var(--mono);cursor:pointer;padding:12px 0}
+#card[data-item=mirror] details button{width:100%;margin-bottom:5px}
+
+#toDomain{font:500 13px 'IBM Plex Mono',monospace;letter-spacing:.04em;border-color:#a1e2ee77;background:linear-gradient(112deg,#112328ed,#090e17ee);white-space:nowrap;box-shadow:inset 0 1px 5px #d1f6ff1a}
+#toDomain span{color:#bff8ff;text-shadow:0 0 10px #66f4ff}
+#toDomain:hover,#toDomain:focus-visible{background:#113442}
+@media(max-width:600px){.hud{gap:4px}.hud button,#toDomain{padding:7px 10px;font-size:12px;line-height:1.2;overflow-wrap:anywhere}}
+@media(max-width:365px){#toDomain span{display:none}.hud button,#toDomain{padding-inline:7px}}

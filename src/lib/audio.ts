@@ -59,3 +59,6 @@ export async function play(next:Cue=cue,on=true){
 export function mix(next:Cue){if(next!==cue){cue=next;if(active)void play(next)}}
 export function toggle(){void play(cue,!active)}
 document.addEventListener('visibilitychange',()=>{if(ctx)void (document.hidden?ctx.suspend():ctx.resume())})
+
+// Reuse the context unlocked by the visitor's gesture, also on iOS.
+export function gameContext(){init();return ctx}

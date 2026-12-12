@@ -52,10 +52,10 @@ const cover=site.cover==='leon'?'leon':'studio'
 <section id="contact"><div class="overline"><b></b>{t.contact}</div>
 <h2><a href={'mailto:'+email}>{email}</a></h2><button id="copy">{t.copy}</button>
 <div class="links">{links.map(([name,url])=><a href={url} target="_blank" rel="noopener noreferrer">{name} ↗</a>)}</div>
-<details><summary>{t.credits}</summary><p>{t.credit}</p><a href={base+'licenses.txt'}>© 2026 Flavio Giorgio Guarini · {t.credits} ↗</a></details>
+<details><summary>{t.credits}</summary><p>{t.credit}</p><a href={base+'licenses.txt'}>© 2026 Flavio Giorgio Guarini · {t.credits} ↗</a><p><a href={base+'rome/credits.txt'}>Roma · © OpenStreetMap contributors · ODbL 1.0 ↗</a> · <a href={base+'rome/roma.json'}>JSON</a></p></details>
 <div class="foliohead"><span>{t.signature}</span><a href="#home">Camera mia ↑</a></div></section>
 </main>
-<dialog id="visit" aria-label={t.room}><div id="world"></div><div class="hud"><button id="leave">← {t.back}</button><button id="menu">{t.gear} ☰</button></div><div id="controls"></div><div id="tags"></div></dialog>
+<dialog id="visit" aria-label={t.room}><div id="world"></div><div class="hud"><button id="leave">← {t.back}</button><button id="toDomain" aria-label={t.mirror+" · Domain"}><span aria-hidden="true">◈</span> Domain</button><button id="menu">{t.gear} ☰</button></div><div id="controls"></div><div id="tags"></div></dialog>
 <dialog id="card" aria-labelledby="name"><button class="dismiss" aria-label={t.close}>×</button><h2 id="name"></h2><div id="body"></div></dialog>
 <dialog id="computer" aria-label="CM OS"></dialog>
 <dialog id="game" aria-label="Domain"></dialog>

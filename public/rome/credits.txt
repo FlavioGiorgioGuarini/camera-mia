@@ -1,0 +1,16 @@
+Roma • Via Tuscolana — Piazza del Colosseo
+
+Geodata © OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+The extracted database rome-osm.json is made available under the Open Database License (ODbL) v1.0.
+https://opendatacommons.org/licenses/odbl/1-0/
+Local copy of this database in JSON format
+https://flaviogiorgioguarini.github.io/camera-mia/rome/roma.json
+Source and downloadable derivative database
+https://github.com/FlavioGiorgioGuarini/camera-mia/blob/main/src/lib/crossing/rome-osm.json
+
+Snapshot 2026-12-11T21:21:20Z via https://ovp.dresel.systems/api/interpreter
+Bounding box 41.8720,12.490,41.8922,12.5339. Selected roads, building ways and outer rings of building relations. Courtyard holes have been omitted.
+The route follows a weighted shortest path on roads favoring Via Tuscolana, Via Appia Nuova and San Giovanni. Polyline and footprint coordinates are decimetres in an approximate local projection, x east and z south. Origin and degree scale are in the database. Buildings include an initial height in metres, 0 if unknown. Roads include an estimated width in metres. The initial number in each street label is the distance from the start in metres. The extract is simplified, incomplete and unsuitable for navigation.
+Rendering and game geometry, inferred heights, doors, interiors, fiction and events are artistic interpretations. The amphitheatre is an original parametric model using approximate dimensions and arcade counts from Turismo Roma.
+https://turismoroma.it/it/node/1155

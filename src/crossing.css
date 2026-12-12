@@ -1,0 +1,60 @@
+.cr-shell{position:absolute;inset:0;isolation:isolate;overflow:hidden;color:#f8f2de;font:13px/1.45 var(--mono);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;--m:clamp(14px,3vw,45px);text-shadow:0 1px 5px #000;background:#071219}
+.cr-shell [hidden]{display:none!important}.cr-shell>canvas,.cr-shade,.cr-ui,.cr-shell:after{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:0}
+.cr-shell>canvas{cursor:crosshair}.cr-shell:after{content:'';pointer-events:none;background:radial-gradient(ellipse,#0000 40%,#0004 86%,#0009);z-index:1}
+.cr-shade{pointer-events:none;background:radial-gradient(ellipse,transparent 36%,#820b05d9);opacity:0}
+.cr-ui{z-index:2;pointer-events:none;padding:max(env(safe-area-inset-top),var(--m)) var(--m);background:linear-gradient(#05090c8c,transparent 26%,transparent 75%,#02040680)}
+.cr-shell button,.cr-pad,.cr-panel{pointer-events:auto;touch-action:none}
+.cr-nav{position:absolute;right:var(--m);top:max(env(safe-area-inset-top),var(--m));z-index:5;display:flex;gap:7px}
+.cr-nav button,.cr-actions button,.cr-panel button{border:1px solid #fff4;border-radius:4px;padding:8px 14px;min-width:44px;background:#070a0ce0;color:white;line-height:1.26}
+.cr-nav button{padding:0;font-size:19px;border-radius:50%}
+.cr-actions button[aria-pressed=true],.cr-shell button:hover,.cr-actions .cr-live{background:#e5dfc9;color:#111}
+.cr-header{width:min(310px,100% - 99px);display:grid;grid-template-columns:1fr auto;column-gap:13px;align-items:center}
+.cr-mark{grid-column:span 2;letter-spacing:.28em;color:#e5cf99;font-size:11px}
+.cr-life{background:#34161d;border:1px solid #e4d7b085;height:7px;padding:1px}
+.cr-bar{height:100%;background:linear-gradient(90deg,#86212b,#eb5143);transform-origin:left}
+.cr-hp{font-size:11px}
+.cr-objective,.cr-detail{max-width:min(550px,97%);overflow-wrap:anywhere;white-space:pre-line}
+.cr-objective{font:650 clamp(15px,1.5vw,25px)/1.3 'Manrope Variable',sans-serif;letter-spacing:-.03em;margin:16px 0 3px}
+.cr-detail{color:#fff7e2;font-size:clamp(12px,1vw,15px)}
+.cr-tip,.cr-caption,.cr-actions{position:absolute;left:50%;transform:translateX(-50%);text-align:center;bottom:max(26px,env(safe-area-inset-bottom))}
+.cr-actions{display:flex;gap:8px;align-items:flex-end;justify-content:center;max-width:90%;width:max-content}
+.cr-tip{bottom:86px;font-size:11px;white-space:pre-wrap}
+.cr-caption{bottom:21%;font:550 clamp(15px,1.4vw,25px)/1.46 'Manrope Variable',sans-serif;width:min(760px,88%);text-wrap:balance;color:white;text-shadow:0 1px 5px #000,0 0 18px #000;background:#0008;padding:.35em .72em;border-radius:3px}
+.cr-caption:empty{display:none}.cr-pad{display:none}
+.cr-panel{position:absolute;z-index:4;inset:0;background:#03090eee;display:flex;flex-direction:column;align-items:center;overflow:auto;touch-action:pan-y;padding:70px 20px;gap:12px;overscroll-behavior:contain}
+.cr-panel>*{flex-shrink:0;width:min(400px,100%)}
+.cr-id{margin-top:auto;color:#f0bb86;letter-spacing:.23em}
+.cr-title{font:normal clamp(37px,6vmin,76px)/1.06 'Instrument Serif',serif;letter-spacing:-.02em;overflow-wrap:anywhere;margin-bottom:8px}
+.cr-panel .cr-main{background:#f0e9ce;color:#101514}
+.cr-row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:38px}.cr-range{max-width:45%;accent-color:#e6bc8d}.cr-check{width:24px;height:24px;accent-color:#e6bc8d}
+.cr-attr{font-size:11px;text-decoration:underline;margin-bottom:auto}
+.cr-touch .cr-pad{position:absolute;bottom:max(env(safe-area-inset-bottom),18px);display:grid;place-items:center;aspect-ratio:1;width:clamp(77px,24vw,128px);background:#07080c61;border-radius:100%;border:1px solid #fff8}
+.cr-left{left:10px}.cr-right{right:10px}.cr-nub{width:32%;aspect-ratio:1;background:#e4d8c697;border-radius:100%;pointer-events:none}
+.cr-film :is(.cr-hp,.cr-life,.cr-light,.cr-run,.cr-pad,.cr-use){display:none}
+.cr-film .cr-caption{bottom:max(13%,85px)}.cr-film .cr-mark{margin-top:5px}
+@media(max-width:680px){
+.cr-shell{font-size:12px}.cr-actions{bottom:17px}.cr-touch:not(.cr-film) .cr-actions{display:grid;grid-template-columns:1fr 1fr;width:min(42vw,175px);gap:4px}
+.cr-actions button{padding:6px;min-height:44px;overflow-wrap:anywhere}.cr-use{grid-column:span 2;max-height:88px;overflow:auto}
+.cr-caption{bottom:25%}.cr-objective{margin-top:22px}.cr-detail{font-size:12px}.cr-tip{width:90%}
+}
+@media(max-height:520px){.cr-ui{padding-top:10px}.cr-objective{margin-top:7px;font-size:14px}.cr-detail,.cr-objective{max-width:78%}.cr-caption{bottom:28%;font-size:14px}.cr-actions{bottom:10px}.cr-touch .cr-pad{width:95px}.cr-tip{display:none}.cr-film .cr-caption{bottom:64px}.cr-nav{top:10px}}
+.cr-touch.cr-film.cr-driving .cr-left{display:grid}.cr-film.cr-driving :is(.cr-hp,.cr-life){display:block}
+.cr-objective,.cr-detail{background:linear-gradient(90deg,#02050ad9,#02050a81);width:fit-content;padding:3px 9px;border-radius:3px}
+.cr-objective:empty,.cr-detail:empty{display:none}
+.cr-ui .cr-actions{gap:6px}
+.cr-caption{max-height:35%;overflow:auto}
+.cr-ui .cr-header{gap:4px 10px}
+.cr-ui .cr-hp{font-variant-numeric:tabular-nums}
+.cr-shell:has(.cr-panel:not([hidden])) .cr-nav{position:absolute}
+.cr-shell:has(.cr-panel:not([hidden])) .cr-panel{background:radial-gradient(ellipse at 30% 20%,#112029df,#03080cf2)}
+.cr-mark{white-space:nowrap}
+#visit.through :is(#tags,#controls,.hud,#dpad,#scroll){display:none}
+#visit.through{pointer-events:none}
+#visit.through canvas{filter:contrast(1.09) brightness(1.1)}
+#tags button{width:44px;height:44px;min-width:44px;background:radial-gradient(circle,#111a 0 42%,#eee9 44% 46%,#171c201c 48% 65%,transparent 67%);border:0;font-size:17px;box-shadow:none;backdrop-filter:none;text-shadow:0 2px 6px #000}
+#tags button:is(:hover,:focus-visible){background-color:#0c1327b8}
+#tags button[data-id=mirror]{outline-offset:3px}
+#visit:has(#controls button[aria-pressed=true]) #tags{opacity:.74}
+.cr-film.cr-beacon .cr-use{display:inline-flex}
+.cr-film .cr-detail{margin-top:22px;max-width:min(390px,85vw);text-wrap:balance}
+@media(max-height:460px){.cr-film .cr-detail{max-width:68vw;margin-top:8px}.cr-film .cr-caption{bottom:59px;font-size:13px}}

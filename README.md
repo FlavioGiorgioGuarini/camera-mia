@@ -21,11 +21,19 @@ Aprire [l’anteprima](http://127.0.0.1:4377/camera-mia/). Per lavorare ai sorge
 - Il portfolio, i progetti, i CV e i contatti sono HTML statico. Le lingue hanno indirizzi separati. La versione cinese usa caratteri semplificati e quella araba usa arabo standard.
 - Nella stanza si può trascinare la visuale. In camera libera W e S avanzano e arretrano, A e D spostano di lato, le frecce ruotano o muovono, Q ed E inclinano lo sguardo. Il percorso guidato usa lo scorrimento nel pannello. Il menu Oggetti include i dettagli piccoli. Esc chiude le finestre.
 - Aprire uno schermo per entrare nel computer. La ricerca riguarda soltanto le pagine curate interne. Le due superfici condividono finestre e stato. Il gioco enigmistico non conferisce accesso a servizi.
-- Domain è un horror facoltativo. Dallo specchio si scelgono intensità, movimento e volume. In pausa si possono attivare i passi sulla griglia. Tenere premuto E o il controllo di interazione per i nodi. Il pulsante di uscita torna al contesto precedente.
+- Il pulsante **◈ Domain** porta al portale. Il [collegamento diretto](https://flaviogiorgioguarini.github.io/camera-mia/it/#domain) apre l’avviso anche senza caricare la stanza. Sangue, minacce ravvicinate e audio horror. Intensità, movimento e volume si scelgono prima di entrare e durante la pausa.
+
+## Domain · I–III
+
+Premere **Attraversa lo specchio** per il prologo oppure selezionare **Capitoli e archivio**. Sul computer il mouse orienta lo sguardo, anche trascinando. Il doppio clic blocca il puntatore. WASD muove, Shift fa correre, F accende la torcia, E interagisce, Spazio salta le sequenze disponibili. In auto usare A e D. P mette in pausa. Esc libera il puntatore o apre la pausa. Su touch usare gli stick, trascinare per guardarsi attorno e toccare i comandi sullo schermo. Per alcune interazioni bisogna mantenerli premuti. La croce in alto torna alla visita.
+
+Si va dal mare al bosco, poi a Roma e attraverso un club fino a diciassette sale cinematografiche. Quattro incontri facoltativi si possono ignorare. I checkpoint restano nel browser di questo dispositivo. Il menu conserva anche la prima esperienza nell’archivio di rete. I film di finzione usano simboli e personaggi inventati. Il percorso di Roma è una ricostruzione artistica e le mappe non sono adatte alla navigazione.
 
 ## Struttura e rilascio
 
-Astro genera il portfolio per ciascuna lingua. TypeScript gestisce le interazioni. Three.js carica solo il GLB richiesto. Le due geometrie statiche ripulite sono in `public/models`, le parti animate sono costruite in `src/lib/studio.ts`. Il computer e il gioco entrano tramite import dinamici. Le tre tracce stereo di 48 secondi usano un unico riferimento temporale a 80 BPM. Nella build entrano soltanto i derivati pubblicabili.
+Astro genera il portfolio per ciascuna lingua. TypeScript gestisce le interazioni. Three.js ricostruisce l’interno misurato e gli oggetti in `src/lib/interior.ts` e `src/lib/studio.ts`. I GLB ripuliti in `public/models` sono riferimenti della scansione precedente. La nuova visita non li scarica. Le mappe PBR in `public/materials` e il portale procedurale sono indipendenti dalle geometrie di gioco. Il profilo dettagliato aggiunge ombre e occlusione ambientale. Si può cambiare profilo nella stanza.
+
+Il computer, il motore di gioco e i capitoli entrano tramite import dinamici. Ogni capitolo in `src/lib/crossing` implementa il contratto di `api.ts`. La musica del portfolio comprende tre stati sincronizzati a 80 BPM. Nel gioco si aggiungono 13 tracce, gli effetti in Web Audio e il dialogo inglese con sottotitoli. Le sorgenti sonore di lavoro e la redazione restano private. Dati di Roma © OpenStreetMap contributors, ODbL 1.0, [crediti](public/rome/credits.txt) e [estratto](public/rome/roma.json).
 
 Il workflow Pages pubblica `dist` da `main` dopo la compilazione, i controlli TypeScript e i test statici. Un rilascio richiede anche il collaudo visivo, funzionale e di riservatezza. Per annullare una modifica successiva usare `git revert <commit>`, verificare localmente e inviare il commit a main. Per ripubblicare un rilascio precedente eseguire di nuovo il relativo workflow riuscito. Alla prima pubblicazione, in assenza di una versione precedente, usare **Settings → Pages → Unpublish site** se occorre ritirare il sito.
 

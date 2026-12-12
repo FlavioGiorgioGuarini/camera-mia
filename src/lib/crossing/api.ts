@@ -1,0 +1,24 @@
+import type { Scene, PerspectiveCamera, Vector3 } from 'three'
+export interface Frame {
+  /** seconds clamped to 0.05, elapsed seconds in chapter */
+  dt:number; time:number
+  /** camera forward / right, normalized components -1..1. positive yaw looks left (-Z default) */
+  forward:number; right:number; run:boolean; use:boolean; pressed:boolean; light:boolean; skip:boolean
+}
+export interface World {
+  scene:Scene; lang?:string; camera:PerspectiveCamera; high:boolean; reduced:boolean; mild:boolean; it:boolean
+  /** navigation state in meters. Engine sets camera using pos + eye at end unless cinematic=true */
+  pos:Vector3; driving?:boolean; yaw:number; pitch:number; eye:number; cinematic:boolean; speed:number; hp:number
+  /** use each frame if needed, returns whether move succeeded. Defaults to normal walk/sprint. x and z are proposed new center */
+  move:(f:Frame,canWalk:(x:number,z:number)=>boolean,walk?:number,sprint?:number)=>boolean
+  hurt:(amount:number)=>void
+  hud:(objective:string,detail?:string,action?:string)=>void
+  say:(line:string,seconds?:number)=>void
+  sound:(kind:'chime'|'impact'|'growl'|'step'|'click'|'rush'|'pulse',pan?:number)=>void
+  music:(name:string)=>void
+  /** Save a JSON-serializable resumable chapter state. Sparse checkpoints only. */
+  checkpoint:(data:unknown)=>void
+  done:()=>void
+}
+export type Level={tick:(f:Frame)=>void; dispose?:()=>void}
+export type Factory=(w:World,resume?:any)=>Level

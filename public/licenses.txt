@@ -388,3 +388,20 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+DOMAIN / I–III
+Original score, dialogue, fictional guide, creature designs, satirical
+projections and procedural environments created for this game.
+English synthetic voices created offline with Kokoro-82M (bm_george,
+af_heart). No model weights or engine are distributed.
+https://huggingface.co/hexgrad/Kokoro-82M
+https://github.com/thewh1teagle/kokoro-onnx
+Surface textures adapted from Poly Haven, CC0
+https://polyhaven.com/a/wooden_floor_01
+https://polyhaven.com/a/plastered_wall_02
+https://polyhaven.com/a/fabric_pattern_05
+https://polyhaven.com/license
+Roma map data © OpenStreetMap contributors, ODbL 1.0.
+https://www.openstreetmap.org/copyright
+The extracted database is available in rome/roma.json. For details,
+licensing and architectural references see rome/credits.txt.

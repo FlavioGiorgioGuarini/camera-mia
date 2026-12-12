@@ -13,7 +13,7 @@ for(const obj of [langs,json('desktop-text'),json('domain-text')]){
 }
 for(const lang of ['',...Object.keys(langs)]){
  const html=fs.readFileSync(dist+(lang?lang+'/':'')+'index.html','utf8')
- assert(!/href="[^"]*\/(?:desktop|domain)\./.test(html),'early game or desktop dependency')
+ assert(!/href="[^"]*\/(?:desktop|domain|run|forest|cinema|rome|sea)\./.test(html),'early game or desktop dependency')
  assert(html.includes('lang="'+(lang||'it')+'"'))
  assert(html.includes('Content-Security-Policy')&&!html.includes('unsafe-eval'))
  assert(html.includes('https://visionoir-platform.github.io/')&&html.includes('mailto:guariniflavio@gmail.com'))
@@ -40,3 +40,15 @@ for(const lod of ['room','fine']){
  console.log(lod,glb.length,'bytes',primitives.reduce((sum,p)=>sum+data.accessors[p.indices].count/3,0),'triangles')
 }
 console.log('PASS · asset paths, 13 locales, GLB structure, private path exclusions')
+
+assert(fs.readFileSync('src/lib/crossing/rome-osm.json').equals(fs.readFileSync(dist+'rome/roma.json')))
+for(const name of 'sea wave forest drive chase rupture store rome catacombs escape rave cinema credits guide'.split(' ')){
+ const f=dist+'crossing/'+name+'.mp3'
+ assert(fs.statSync(f).size>50000,f)
+}
+for (const name of ['oak','lime','weave'])for(const kind of ['normal','roughness','albedo']){
+ if(name==='weave'&&kind==='albedo')continue
+ const file=dist+'materials/'+name+'-'+kind+'.webp'
+ assert.equal(fs.readFileSync(file).toString('ascii',8,12),'WEBP',file)
+}
+console.log('PASS · 14 audio files, 8 material maps, ODbL database')
