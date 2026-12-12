@@ -32,6 +32,24 @@ const watch='IntersectionObserver' in window?new IntersectionObserver(entries=>{
  for(const entry of entries)entry.target.classList.toggle('onstage',entry.isIntersecting)
 }):undefined
 sponsorCard(document.querySelector('#collab .proposal')!)
+// A first visit can place the fragment before the web fonts have reflowed the
+// preceding project descriptions. Yield immediately if the visitor takes over.
+if(location.hash==='#collab'){
+ const cancel=new AbortController()
+ const stop=()=>cancel.abort()
+ for(const type of ['pointerdown','touchstart','wheel','keydown','hashchange','pagehide']){
+  window.addEventListener(type,stop,{signal:cancel.signal,passive:true})
+ }
+ const settled=()=>document.fonts.ready.then(()=>requestAnimationFrame(()=>{
+  if(!cancel.signal.aborted&&location.hash==='#collab'&&performance.getEntriesByType('navigation')
+    .every(entry=>(entry as PerformanceNavigationTiming).type!=='back_forward')){
+   el('collab').scrollIntoView({block:'start',behavior:'instant'})
+  }
+  stop()
+ }))
+ if(document.readyState==='complete')settled()
+ else window.addEventListener('load',settled,{once:true,signal:cancel.signal})
+}
 import {vision,band} from './lib/catalog'
 import {controls,fx,touchSound,mix,pad,keyboardNote,playing,toggle,update,play} from './lib/audio'
 const visit=el<HTMLDialogElement>('visit'),card=el<HTMLDialogElement>('card'),body=el('body'),computer=el<HTMLDialogElement>('computer'),game=el<HTMLDialogElement>('game')

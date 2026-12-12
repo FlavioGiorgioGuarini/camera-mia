@@ -1,6 +1,8 @@
 /* The button sits on the printed invitation. The remaining lightbox takes ray hits. */
 #tags button[data-id=sponsor]::before,#tags button[data-id=sponsor]::after{display:none}
 #tags button[data-id=sponsor]:is(:focus-visible,:hover){outline:2px solid #fff;outline-offset:1px}
+/* Avoid animating through the whole portfolio on a direct sponsor link. */
+html:has(#collab:target){scroll-behavior:auto}
 #collab{margin-block:2.4rem 0;scroll-margin:1rem}
 .proposal{container-type:inline-size;position:relative;isolation:isolate;width:100%;overflow:hidden;border-radius:22px;background:#161018;color:#fff4e3;text-align:start}
 .pitch{padding:clamp(22px,5cqi,64px);position:relative;overflow-wrap:anywhere}
