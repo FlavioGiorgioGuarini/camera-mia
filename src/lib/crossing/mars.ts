@@ -1,3 +1,5 @@
+import {meetings} from './mars-meeting'
+import {encounterText} from './mars-lines'
 import {surface} from './mars-surface'
 import {visitors} from './visitors'
 import * as T from 'three'
@@ -21,10 +23,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
  const [model,soil]=await Promise.all([visitors(),surface(w.high)])
  const updateHall=temple(court,w.high),dance=assembly(court,w.high,model)
  const visitor=model.actor(hall,0xb6beb5)
- const friend=model.actor(court,0xb5b39a,false,-.86);friend.g.position.set(-2.28,0,-6.8)
- const apparitionBody=model.actor(court,0x928ba5,true,1.15)
- const extra=apparitionBody.g
- extra.scale.set(.74,.725,.68)
+ const dialogues=encounterText(w.lang)
  const pulse=put(court,new T.PointLight(0x24e6e1,56,35),0,4,-6)
  const counter=put(court,new T.PointLight(0xe64924,70,37),6,9,2)
  const shield=mesh(court,new T.SphereGeometry(3.47,44,24),new T.MeshBasicMaterial({transparent:true,opacity:.18,color:0x65feeb,wireframe:true}),0,1,-9)
@@ -39,9 +38,23 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
  const fire=flare(voids,0xf55c33,0,0,-2.36,5)
  const haze=new T.FogExp2(0x9d665b,.00046)
  const a=V(),b=V(),up=V(0,1,0)
- let age=0,stage=-1,index=0,song=0,beatTime=0,effect=0,apparition=false,attack=0,lane=0,side=0
+ let age=0,stage=-1,index=0,song=0,beatTime=0,effect=0,strength=0,lane=0,side=0
  let charge=0,reported=0,called=-1,travel=0,round=0
  const seek=Object.hasOwn(raw??{},'stage')&&[1,2,4,5,6,7,8].includes(raw!.stage??-1)?raw!.stage!:0
+ const guests=meetings(court,w,model,left=>{
+  effect=left;strength=left===6?.52:.94
+  // Resume the floor without immediately switching to the raid during a conversation.
+  beatTime%=60/170
+  menu()
+ })
+ function menu(){
+  w.actions=[
+   {label:t[18],run:()=>cue((song+1)%12)},
+   {label:dialogues.prism,run:()=>guests.begin(false)},
+   {label:dialogues.smoke,run:()=>guests.begin(true)},
+   {label:t[19],run:()=>enter(5)}
+  ]
+ }
  function cue(i:number){
   song=i;beatTime=0
   w.music('acid'+String(song+1).padStart(2,'0'))
@@ -50,7 +63,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
   stage=n;age=0;index=0;called=-1
   w.cinematic=n!==2&&n!==4;w.driving=n===5||n===7
   w.trip=w.mach=undefined;w.actions=undefined
-  effect=0;apparition=false;extra.visible=false;shield.visible=ark.visible=beam.visible=target.visible=flash.visible=false
+  effect=0;guests.reset();shield.visible=ark.visible=beam.visible=target.visible=flash.visible=false
   voids.visible=n===0||n===8;globe.sphere.visible=n===0;fire.visible=n===0
   hall.visible=n===1;court.visible=n>=2&&n<=5;wastes.visible=n===6||n===7;limbo.visible=n===8
   s.fog=n===6||n===7?haze:n===1?new T.FogExp2(0xb26549,.045):null
@@ -68,13 +81,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
   if(n===4){
    w.pos.set(0,0,-3.9);w.yaw=0;w.pitch=0
    cue(limit(Number.isInteger(raw?.song)?raw!.song!:0,0,11))
-   const offer=(smoke:boolean)=>{
-    if(stage!==4)return
-    effect=smoke?11:8;apparition=smoke
-    if(smoke)w.line('mirror',3.5)
-    w.sound('rush',smoke?-.8:.8)
-   }
-   w.actions=[{label:t[18],run:()=>cue((song+1)%12)},{label:t[20],run:()=>offer(false)},{label:t[21],run:()=>offer(true)},{label:t[19],run:()=>enter(5)}]
+   menu()
   }
   if(n===5){cue(12);w.sound('growl');side=0;round=0;ark.visible=shield.visible=true}
   if(n===6){w.line('way',2.4);w.sound('growl');cue(15)}
@@ -122,10 +129,12 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
    const beatScale=w.mild?.08:.36
    updateHall(age,stage>=4?beat*beatScale:0)
    dance(f.time,stage===2?0:stage===3?ease(age,.62,4.13):1,beat*beatScale,w.reduced)
-   friend.animate(f.time,.19,false)
-   friend.g.rotation.y=Math.atan2(w.pos.x+2.28,w.pos.z+6.8)
    pulse.intensity=55+66*beat*beatScale;counter.intensity=55+42*beat*beatScale
    counter.position.x=5*Math.sin(.84*f.time)
+   if(stage!==5&&guests.tick(f)){
+    pulse.intensity=8;counter.intensity=6
+    return
+   }
    if(stage===2||stage===4){
     w.move(f,(x,z)=>Math.abs(x)<11.88&&z<18.6&&z> -8,4,7)
     if(stage===2){
@@ -138,15 +147,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
       cue(song+1)
      }
      effect=Math.max(0,effect-dt)
-     w.trip=ease(effect,0,1.4)*(w.mild?.14:.86)
-     extra.visible=apparition&&effect>0
-     if(extra.visible){
-      apparitionBody.animate(age,.31,effect>8,Math.sin(age*4.5)*.24)
-      apparitionBody.iris.scale.y=1
-      const range=1.61+.28*Math.sin(age*2.35)
-      extra.position.set(w.pos.x-range*Math.sin(w.yaw),.08+.056*Math.sin(age*3),w.pos.z-range*Math.cos(w.yaw))
-      extra.rotation.y=w.yaw
-     }
+     w.trip=ease(effect,0,1.4)*strength*(w.mild?.17:1)
      w.hud(t[17]+'   /   '+String(song+1).padStart(2,'0')+' · 12','170 BPM  ·  '+t[28],t[18])
     }
    }else if(stage===3){

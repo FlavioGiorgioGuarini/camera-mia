@@ -73,3 +73,22 @@
 .cr-choice{font:500 13px/1.26 var(--mono)}.cr-choose .cr-caption{bottom:38%}.cr-choose .cr-actions :is(.cr-light,.cr-run){display:none}
 @media(max-width:680px){.cr-choices{bottom:19%;display:grid;grid-template-columns:repeat(2,1fr)}.cr-choice{padding:6px!important}.cr-choose .cr-caption{bottom:42%}}
 @media(max-height:500px){.cr-choices{left:auto;top:56px;bottom:auto;right:9px;display:grid;grid-template-columns:1fr;width:135px}.cr-choice{font-size:11px;padding:4px!important}.cr-choose .cr-caption{bottom:60px}}
+.cr-meeting .cr-choices{inset:auto var(--m) max(24px,calc(18px + env(safe-area-inset-bottom)));display:flex;width:auto;gap:12px}
+.cr-meeting .cr-choice{min-height:44px;min-width:min(36vw,145px);max-width:45%;border:1px solid #fff7;border-radius:4px;background:#0a0c12e6;color:#fffbf0;font-size:14px;overflow-wrap:anywhere}
+.cr-meeting .cr-choice:first-child{background:#e5dfc9;color:#111}
+.cr-meeting .cr-choice:focus-visible,.cr-meeting .cr-choice:hover{outline:2px solid #98fdfd;outline-offset:3px}
+.cr-meeting .cr-caption{bottom:max(84px,calc(78px + env(safe-area-inset-bottom)));width:fit-content;max-width:90%;border-radius:4px}
+.cr-meeting .cr-actions{left:auto;right:max(12px,env(safe-area-inset-right));transform:none}
+.cr-choose:not(.cr-film) .cr-choice{padding:10px 12px;border:1px solid #fff5;border-radius:4px;background:#060a0fe6;color:#fffbf0;min-height:44px}
+.cr-choose:not(.cr-film) .cr-choice:is(:focus-visible,:hover){background:#ebe2cd;color:#171614}
+.cr-choose:not(.cr-film) .cr-tip{display:none}
+@media(max-width:680px){
+ .cr-meeting .cr-choices{bottom:max(82px,calc(74px + env(safe-area-inset-bottom)))}
+ .cr-meeting .cr-caption{bottom:max(147px,calc(139px + env(safe-area-inset-bottom)))}
+ .cr-meeting .cr-actions{right:auto;left:50%;transform:translateX(-50%)}
+}
+@media(max-height:520px){
+ .cr-meeting .cr-choices{inset:auto 0 max(12px,env(safe-area-inset-bottom));max-width:65%}
+ .cr-meeting .cr-actions{left:auto;right:max(12px,env(safe-area-inset-right));transform:none}
+ .cr-meeting .cr-caption{bottom:max(64px,calc(52px + env(safe-area-inset-bottom)))}
+}

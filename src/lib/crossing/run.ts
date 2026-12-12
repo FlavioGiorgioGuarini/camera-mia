@@ -1,3 +1,4 @@
+import {sampling} from './quality'
 import {reopen} from './recovery'
 import {shore} from './shore'
 import {liquidView} from './liquid-view'
@@ -47,7 +48,8 @@ export function run(host:HTMLElement,o:Options){
  let injuryView:ReturnType<typeof parasite>|undefined,fatal=0,ambush=-18
  let serial=0,save=o.visit,chapter=save.chapter,finished=false,sens=1,lantern=true,music=o.music,mute=false,volume=o.volume
  let held=false,tap=false,skip=false,runFast=false,walkX=0,walkZ=0,lookX=0,lookY=0
- let ratio=1,slow=0,step=0,clock=0
+ const resolution=sampling(o.lite)
+ let ratio=1,step=0,clock=0
  let finger:{id:number;x:number;y:number}|undefined
  const clamp=T.MathUtils.clamp
  const make=<K extends keyof HTMLElementTagNameMap>(tag:K,p:HTMLElement,cls:string,s='')=>{
@@ -74,6 +76,7 @@ export function run(host:HTMLElement,o:Options){
   if(w.actions===seenActions)return
   seenActions=w.actions;options.replaceChildren()
   root.classList.toggle('cr-choose',!!seenActions)
+  root.classList.toggle('cr-meeting',chapter===6&&w.cinematic&&!!seenActions)
   seenActions?.forEach(({label,run},index)=>btn(options,'choice',(touch?'':String(index+1)+' · ')+label,run))
  }
  const actions=make('div',ui,'actions')
@@ -148,7 +151,7 @@ export function run(host:HTMLElement,o:Options){
  const suspend=()=>{if(state==='play')menu('pause')}
  window.addEventListener('blur',suspend,{signal});document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()},{signal})
  function resize(){
-  ratio=Math.min(o.lite?1.12:1.75,devicePixelRatio);slow=0;r.setPixelRatio(ratio);r.setSize(innerWidth,innerHeight,false)
+  ratio=resolution.resize(innerWidth,innerHeight,devicePixelRatio);r.setPixelRatio(ratio);r.setSize(innerWidth,innerHeight,false)
   if(w){w.camera.aspect=innerWidth/innerHeight;w.camera.updateProjectionMatrix()}
  }
  window.addEventListener('resize',resize,{signal})
@@ -318,8 +321,8 @@ export function run(host:HTMLElement,o:Options){
   if(state!=='play'||!l)return
   const delta=now-last,dt=clamp(delta*.001,0,.05)
   last=now;elapsed=chapter===0?Math.max(elapsed+dt,sound.now()-clock):elapsed+dt
-  if(delta>32&&delta<250)slow++;else slow=Math.max(0,slow-1)
-  if(slow>18&&ratio>.72){ratio=Math.max(.7,ratio*.84);r.setPixelRatio(ratio);slow=0}
+  const next=resolution.sample(delta)
+  if(next!==ratio){ratio=next;r.setPixelRatio(next)}
   if(!w.cinematic)steer((lookX+code('ArrowRight')-code('ArrowLeft'))*dt*610,lookY*dt*500)
   const f={dt,time:elapsed,forward:code('KeyW')-code('KeyS')+code('ArrowUp')-code('ArrowDown')+walkZ,right:code('KeyD')-code('KeyA')+walkX+(w.driving?code('ArrowRight')-code('ArrowLeft'):0),run:runFast||keys.has('ShiftLeft')||keys.has('ShiftRight'),use:tap||held||keys.has('KeyE'),pressed:tap,light:lantern,skip}
   tap=skip=false
@@ -350,7 +353,7 @@ export function run(host:HTMLElement,o:Options){
    bar.style.transform='scaleX('+clamp(w.hp/1200,0,1)+')'
    count.textContent=Math.round(w.hp)+' HP'
    injury=Math.max(0,injury-dt*.72);cover.style.opacity=String(injury*(w.mild?.34:.88))
-   glass.render(w.scene,w.camera,w.trip??0,elapsed,w.reduced)
+   glass.render(w.scene,w.camera,w.trip??0,elapsed,w.reduced,w.focus)
   }catch(e){console.error(e);menu('fail');return}
   frame=requestAnimationFrame(draw)
  }

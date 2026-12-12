@@ -1,3 +1,4 @@
+import {encounterText} from './mars-lines'
 import {keys,speech} from './voices'
 import takes from './takes.json'
 import {gameContext} from '../audio'
@@ -52,7 +53,9 @@ export function orchestra(lang:string){
  const dubbed=Object.hasOwn(takes,lang)
  let current:string='',token=0,local:SpeechSynthesisVoice|undefined
  let offsetVoice=0,until=0,saidAt=0,utterance:SpeechSynthesisUtterance|undefined
- const dict=speech(lang)
+ const dict=speech(lang),encounter=encounterText(lang)
+ const phrases=['first','afterFirst','second','afterSecond'] as const
+ let duet:AudioBuffer|undefined
  const engine=typeof window!=='undefined'&&'speechSynthesis' in window?window.speechSynthesis:undefined
  function localVoice(){
   return engine?.getVoices().find(v=>v.localService&&v.lang.split('-')[0]===lang.split('-')[0])
@@ -66,6 +69,16 @@ export function orchestra(lang:string){
   local=dubbed?undefined:localVoice()
   const guide=chapter===0
   if(local&&!dubbed&&guide)return
+  if(chapter===6&&!local){
+   void load('duet-'+(dubbed?lang:'en')).then(buffer=>{
+    if(k!==token)return
+    duet=buffer
+    if(!stopped&&!voice&&phrases.some(p=>p===current)){
+     offsetVoice+=ctx.currentTime-saidAt
+     perform()
+    }
+   }).catch(()=>{})
+  }
   const name=guide?dubbed&&lang!=='en'?'guide-'+lang:'guide':'voice-'+(dubbed?lang:'en')
   try{const buffer=await load(name);if(k===token)dialogue=buffer}catch{if(k===token)dialogue=undefined}
  }
@@ -84,14 +97,24 @@ export function orchestra(lang:string){
  function perform(){
   if(!current||stopped)return
   saidAt=ctx.currentTime
+  if(until<=offsetVoice)return
   const idx=keys.indexOf(current)
+  const moment=phrases.find(key=>key===current)
+  if(local&&moment)return sayLocal(encounter[moment])
   if(local&&idx>=0&&current!=='tongue')return sayLocal(dict[idx])
-  if(!dialogue||until<=offsetVoice)return
-  voice=source(dialogue,narrator,false,offsetVoice);voice.stop(ctx.currentTime+until-offsetVoice)
+  const pool=moment?duet:dialogue
+  if(!pool)return
+  voice=source(pool,narrator,false,offsetVoice);voice.stop(ctx.currentTime+until-offsetVoice)
  }
  function line(key:string){
+  endUtterance();voice?.stop();voice=undefined;current=''
+  const idx=phrases.findIndex(k=>k===key)
+  if(idx>=0){
+   current=key;offsetVoice=4*idx;until=offsetVoice+3.75
+   perform()
+   return encounter[phrases[idx]]
+  }
   if(!keys.includes(key))return ''
-  endUtterance();voice?.stop();voice=undefined
   current=key
   const table=takes[dubbed?lang as keyof typeof takes:'en'] as Record<string,number[]>
   const [offset,length]=table[key]
@@ -110,7 +133,7 @@ export function orchestra(lang:string){
   if(!stopped)return
   stopped=false;start=ctx.currentTime;levels(vol,enabled,silent);begin();perform()
  }
- function clear(){pause();endUtterance();current='';token++;id++;last='';dialogue=cue=undefined;offset=0}
+ function clear(){pause();endUtterance();current='';token++;id++;last='';dialogue=duet=cue=undefined;offset=0}
  const sound:World['sound']=(kind,pan=0)=>{
   if(stopped||vol<=0)return
   const [hz,length,amp,cut]={

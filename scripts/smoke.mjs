@@ -94,3 +94,27 @@ for(const [file,expected] of Object.entries(supported)){
 }
 for(const file of fs.readdirSync('public/_astro'))assert.ok(supported[file],file)
 console.log('PASS ·',Object.keys(supported).length,'published module and stylesheet URLs still available')
+
+const {encounterText}=await import('../src/lib/crossing/mars-lines.ts')
+const {sampling}=await import('../src/lib/crossing/quality.ts')
+for(const lang in langs){
+ const lines=encounterText(lang)
+ assert.equal(Object.keys(lines).length,8,lang)
+ assert(Object.values(lines).every(s=>s.trim()))
+ if(lang!=='en')assert.notEqual(lines,encounterText('en'),lang)
+}
+for(const lang of ['en','es','fr','it','pt-BR']){
+ assert(fs.statSync(dist+'crossing/duet-'+lang+'.mp3').size>10000,lang)
+}
+for(const lite of [true,false]){
+ const control=sampling(lite)
+ const initial=control.resize(440,956,3)
+ assert.equal(control.sample(300),initial)
+ let last=initial
+ for(let i=0;i<38;i++)last=control.sample(42)
+ assert(last<initial)
+ for(let i=0;i<1800;i++)last=control.sample(16.7)
+ assert(last>initial&&last<=(lite?1.58:2))
+ assert(control.resize(3840,2160,3)**2*3840*2160<=(lite?1500001:3500001))
+}
+console.log('PASS · 14 encounter scripts, 5 duet files and adaptive resolution')
