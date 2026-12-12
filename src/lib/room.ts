@@ -1,3 +1,4 @@
+import {inspection} from './inspection'
 import {optics} from './optics'
 import {follow} from './look'
 import * as T from 'three'
@@ -12,6 +13,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const context=element.getContext('webgl2',{antialias:!lite,powerPreference:'high-performance'})
  if(!context)throw new Error(t.error)
  const r=new T.WebGLRenderer({canvas:element,context}),s=new T.Scene(),c=new T.PerspectiveCamera(56,1,.012,16)
+ c.layers.enable(1)
  r.toneMapping=T.AgXToneMapping;r.toneMappingExposure=.97
  let post:ReturnType<typeof optics>|undefined
  const el=r.domElement,host=dialog.querySelector<HTMLElement>('#world')!,tags=dialog.querySelector<HTMLElement>('#tags')!,buttons=dialog.querySelector<HTMLElement>('#controls')!
@@ -34,7 +36,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  let crossing=false,free=false,mode='home',yaw=0,pitch=0,selected='',speed=1
  const keys=new Set<string>(),ray=new T.Raycaster()
  function where(id:string){return targets[id].getWorldPosition(new T.Vector3())}
- const dist:Record<string,number>={ring:.16,tape:.26,volt:.58,push:.65,phone:.33,mac:.65,monitor:.89,mic:.87,buds:.28,mouse:.29,ath:.4,aiaiai:.4,key:.64,adam:.67,logo:.57}
+ const dist:Record<string,number>={ring:.085,tape:.26,volt:.58,push:.65,phone:.33,mac:.65,monitor:.89,mic:.87,buds:.28,mouse:.29,ath:.4,aiaiai:.4,key:.64,adam:.67,logo:.57}
  function focus(id:string){
   selected=id;free=false;mode=id;resetSensors()
   const p=where(id);if(id==='mic')p.add(v(0,.52,-.194))
@@ -49,7 +51,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   look.copy(p);syncControls()
  }
  function home(){
-  free=false;selected='';mode='home';resetSensors();goal.set(c.aspect<1?-.012:.19,.495,-.078);look.set(1.6,.32,0);syncControls()
+  free=false;selected='';mode='home';resetSensors();goal.set(c.aspect<1?-.59:.058,.445,-.022);look.set(1.6,c.aspect<1?.16:.249,0);syncControls()
  }
  function setFree(){
   if(!free){let dir=c.getWorldDirection(v(0,0,0));yaw=Math.atan2(dir.z,dir.x);pitch=Math.asin(dir.y);goal.copy(c.position);free=true;mode='free';selected='';syncControls()}
@@ -93,6 +95,20 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    setTimeout(()=>{if(!last&&sensor){resetSensors();note(t.motionFail)}},2300);return true
   }catch{note(t.motionFail);return false}
  }
+ function clean(enable:boolean){
+  dialog.classList.toggle('clean',enable)
+  if(enable){
+   status.textContent=''
+   el.tabIndex=0;el.setAttribute('aria-label',t.hideUi);el.focus({preventScroll:true})
+  }else{
+   el.removeAttribute('tabindex');el.removeAttribute('aria-label')
+   if(dialog.open)settings.focus({preventScroll:true})
+  }
+ }
+ dialog.addEventListener('cancel',e=>{
+  if(dialog.classList.contains('clean')){e.preventDefault();clean(false)}
+ })
+ dialog.addEventListener('close',()=>clean(false))
  const spots=['mac','push','monitor','mic','tape','logo','mirror','sponsor','bag','bed','adam','ring']
  const markers=spots.map(id=>{
   const b=document.createElement('button');b.type='button';b.dataset.id=id;b.title=t[gear[id]]||gear[id];b.setAttribute('aria-label',b.title)
@@ -109,6 +125,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  el.onpointercancel=el.onlostpointercapture=()=>touch=undefined
  el.onpointerup=e=>{
   if(!touch||touch.drag){touch=undefined;return}touch=undefined
+  if(dialog.classList.contains('clean')){clean(false);return}
   ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),c)
   const hit=ray.intersectObjects(s.children,true)[0]
   if(!hit)return
@@ -119,7 +136,11 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  const movingKeys=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e']
  dialog.onkeydown=e=>{
-  const k=e.key.toLowerCase();if(!movingKeys.includes(k)||mode==='guide')return
+  const k=e.key.toLowerCase(),hidden=dialog.classList.contains('clean')
+  if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.code==='KeyH'||(hidden&&(e.code==='Enter'||e.code==='Space')))){
+   e.preventDefault();if(!e.repeat)clean(!hidden);return
+  }
+  if(!movingKeys.includes(k)||mode==='guide')return
   e.preventDefault();setFree();keys.add(k)
  }
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
@@ -164,6 +185,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    b.hidden=(mode==='guide')||p.z>1||p.z<0||x<26||x>innerWidth-26||y<85||y>innerHeight-106||used.some(([a,d])=>Math.hypot(x-a,y-d)<56)||(selected!==''&&selected!==id)
    if(!b.hidden){used.push([x,y]);b.style.left=x+'px';b.style.top=(id==='logo'?y+34:y)+'px'}
   })
+  closeup?.draw(dt,s.environment)
   if(!lite&&post)post.render();else r.render(s,c);frame=requestAnimationFrame(draw)
  }
  async function cross(){
@@ -179,10 +201,16 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  function pause(){running=false;cancelAnimationFrame(frame);keys.clear();resetSensors()}
  function resume(){if(running||lost||document.hidden||!dialog.open)return;running=true;resize();lastTime=performance.now();frame=requestAnimationFrame(draw)}
+ let closeup:ReturnType<typeof inspection>|undefined
+ function inspect(id:string,label:string){
+  const view=inspection(r,targets[id],label,reduced)
+  closeup=view
+  return {...view,close:()=>{if(closeup===view)closeup=undefined}}
+ }
  const state=()=>{if(document.hidden||document.querySelector('#computer[open],#game[open]'))pause();else resume()}
  document.addEventListener('visibilitychange',state)
- el.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;pause();note(t.lost)})
+ el.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;clean(false);pause();note(t.lost)})
  el.addEventListener('webglcontextrestored',()=>{lightRoom();lost=false;status.textContent='';state()})
  window.addEventListener('resize',resize);resize();home();c.position.copy(goal);aim.copy(look)
- return {resume,pause,cross,focus,act,preview,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
+ return {resume,pause,cross,clean,focus,inspect,act,preview,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
 }

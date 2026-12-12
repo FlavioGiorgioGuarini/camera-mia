@@ -1,0 +1,184 @@
+import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+
+const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),pi=Math.PI
+const up=V(0,1,0)
+const tau=2*pi
+const group=(root:T.Object3D,x=0,y=0,z=0)=>{
+ const g=new T.Group();root.add(g);g.position.set(x,y,z);return g
+}
+function part(parent:T.Object3D,g:T.BufferGeometry,m:T.Material,x=0,y=0,z=0){
+ const a=new T.Mesh(g,m);a.position.set(x,y,z);parent.add(a);return a
+}
+function rod(parent:T.Object3D,a:T.Vector3,b:T.Vector3,r:number,m:T.Material,end=r){
+ const d=b.clone().sub(a)
+ const o=part(parent,new T.CylinderGeometry(end,r,d.length(),16),m)
+ o.position.copy(a).lerp(b,.5);o.quaternion.setFromUnitVectors(up,d.normalize())
+ return o
+}
+function loop(p:T.Group,m:T.Material,r:number,w:number,z:number){
+ return part(p,new T.TorusGeometry(r,w,7,48),m,0,0,z)
+}
+function tube(p:T.Group,m:T.Material,r:number,a:T.Vector3[]){
+ return part(p,new T.TubeGeometry(new T.CatmullRomCurve3(a),24,r,6,false),m)
+}
+// Batch rigid details under each joint. No hand, socket or gimbal is baked
+// into the next moving part.
+function combine(p:T.Group){
+ const buckets=new Map<T.Material,T.Mesh[]>()
+ for(const o of p.children)if(o instanceof T.Mesh&&!Array.isArray(o.material)){
+  if(!buckets.has(o.material))buckets.set(o.material,[])
+  buckets.get(o.material)!.push(o)
+ }
+ buckets.forEach((items,m)=>{
+  if(items.length<2)return
+  const parts=items.map(o=>{o.updateMatrix();return (o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).applyMatrix4(o.matrix)})
+  const merged=mergeGeometries(parts)
+  if(merged){part(p,merged,m);for(const child of items){p.remove(child);child.geometry.dispose()}}
+  parts.forEach(g=>g.dispose())
+ })
+}
+
+export function ferryman(boat:T.Group,body:T.Group,head:T.Group,wood:T.Material,brass:T.Material,steel:T.Material,high:boolean){
+ const graphite=new T.MeshStandardMaterial({color:0x10141b,metalness:.71,roughness:.36})
+ const brassDark=new T.MeshStandardMaterial({color:0x835b31,metalness:.67,roughness:.41})
+ const reflection=new T.MeshStandardMaterial({color:0x98a499,metalness:.83,roughness:.21})
+ const verdigris=new T.MeshStandardMaterial({color:0x214341,metalness:.56,roughness:.44})
+ const mint=new T.MeshBasicMaterial({color:0x81eddd})
+ const lights=new T.MeshBasicMaterial({color:0xffcd83})
+ const skull=group(head)
+ const lens=group(head,0,.026,.162)
+ const iris=group(lens,0,0,.023)
+ part(skull,new T.SphereGeometry(.171,40,28),steel).scale.set(.85,1.24,.93)
+ for(let i=0;i<6;i++)loop(lens,[graphite,brassDark,reflection,brass,graphite,mint][i],.091-i*.007,i===5?.0018:.006,.0042*i)
+ rod(lens,V(0,0,-.026),V(0,0,.019),.096,graphite,.057)
+ part(lens,new T.SphereGeometry(.044,24,16),graphite,0,0,.012).scale.z=.51
+ const blades=high?28:18
+ for(let i=0;i<blades;i++){
+  const a=tau*i/blades,k=V(.053*Math.cos(a),.053*Math.sin(a),0),q=V(.028*Math.cos(a+.48),.028*Math.sin(a+.48),.008)
+  rod(iris,k,q,.0027,i%4===0?mint:reflection,.0016)
+ }
+ const pupil=part(iris,new T.SphereGeometry(.023,24,12),mint,0,0,.014)
+ pupil.scale.z=.52
+ const aperture=part(iris,new T.CircleGeometry(.014,32),graphite,0,0,.027)
+ part(iris,new T.SphereGeometry(.0036,12,8),lights,-.012,.011,.029)
+ // Jaw grille and thin cheek inlays, with brass retaining clips.
+ const voice=group(head,0,-.101,.14)
+ const bars=Array.from({length:11},(_,i)=>{
+  const x=i-5
+  return part(voice,new T.BoxGeometry(.005,.021,.005),i%2?mint:lights,x*.011,-.003,-.00068*x*x)
+ })
+ for(const side of [-1,1]){
+  const ear=group(skull,.123*side,-.003,.009)
+  ear.rotation.y=side*pi/2
+  for(let i=0;i<4;i++)loop(ear,i%2?brass:graphite,.071-i*.014,.008,i*.006)
+  part(ear,new T.SphereGeometry(.024,20,16),verdigris,0,0,.02)
+  for(let i=0;i<4;i++){
+   const h=i*.007
+   tube(skull,i===2?reflection:brassDark,.0026,[V(side*(.024+h),.198,0),V(side*(.104+h),.118,.048),V(side*(.11+h*.53),.025,.103),V(side*(.081+h),-.084,.107),V(side*(.031+h),-.16,.084)])
+  }
+  for(let i=0;i<3;i++)tube(skull,i?brassDark:mint,.0028,[V(side*(.038+i*.011),.18,-.009),V(side*(.049+i*.011),.174,.076),V(side*(.05+i*.013),.116,.114)])
+  combine(ear)
+ }
+ combine(skull);combine(lens)
+ const truss=group(body)
+ for(const side of [-1,1]){
+  for(let i=0;i<9;i++){
+   const y=-.341-i*.05
+   tube(truss,i%4===1?brassDark:verdigris,.008,[V(0,y-.056,.13+i*.005),V(side*(.203-i*.011),y,.085),V(side*(.213-i*.011),y,-.05),V(0,y-.05,-.13)])
+  }
+ }
+ for(let i=0;i<6;i++)loop(truss,i%2?reflection:brass,.039+i*.008,.003,.218).position.y=-.51
+ part(truss,new T.SphereGeometry(.039,22,12),lights,0,-.51,.218)
+ combine(truss)
+ // An oar pivots inside a fixed bronze rowlock. The right hand is a child
+ // of the handle, and an analytic two-link chain solves its elbow each tick.
+ const pivot=group(boat,.925,.749,-.85),scull=group(pivot)
+ const clamp=group(pivot)
+ const eye=loop(clamp,brassDark,.072,.012,0);eye.rotation.y=pi/2
+ rod(clamp,V(0,-.19,0),V(0,-.065,0),.021,brass)
+ rod(scull,V(-.837,0,0),V(1.48,0,0),.023,wood,.032)
+ for(let i=0;i<12;i++){
+  const x=i<10?-.076+i*.014:i===10?-.819:1.26
+  rod(scull,V(x,0,0),V(x+.009,0,0),i===10?.036:.031,i<10?graphite:brass)
+ }
+ const paddle=new T.SphereGeometry(1,24,14)
+ const blade=part(scull,paddle,wood,1.6);blade.scale.set(.442,.028,.125)
+ rod(scull,V(1.2,0,0),V(1.91,0,0),.031,wood,.024)
+ const hand=group(scull,-.735,.033,0)
+ const left=group(boat)
+ function fingers(p:T.Group,grip:boolean){
+  const palm=part(p,new T.SphereGeometry(.062,18,14),steel)
+  palm.scale.set(1,.51,1.12)
+  for(let i=-2;i<3;i++){
+   const thumb=i===-2,reach=thumb?.056:.084-Math.abs(i-.3)*.008
+   const x=i*.021
+   const a=V(x,.002,thumb?-.012:.039),b=V(x*1.14,grip?-.021:.007,thumb?-.048:reach)
+   const tip=V(x*1.22,grip?-.074:.018,thumb?-.061:grip?.049:reach+.047)
+   rod(p,a,b,.012,brass,.009);rod(p,b,tip,.01,steel,.008)
+   part(p,new T.SphereGeometry(.012,10,8),graphite,...b.toArray())
+  }
+  combine(p)
+ }
+ fingers(hand,true);fingers(left,false)
+ const links=[-1,1].map(side=>{
+  const shoulder=group(body,side*.239,-.363,0)
+  part(shoulder,new T.SphereGeometry(.098,24,16),verdigris)
+  for(const z of [-.04,.04])loop(shoulder,brass,.092,.008,z)
+  for(let j=0;j<12;j++){
+   const a=j*pi/6
+   part(shoulder,new T.SphereGeometry(.009,8,7),j%3===0?mint:reflection,Math.cos(a)*.091,Math.sin(a)*.091,.049)
+  }
+  const elbow=group(boat)
+  part(elbow,new T.SphereGeometry(.053,16,12),graphite)
+  loop(elbow,brass,.044,.008,.036)
+  const members=[0,1].map(i=>{
+   const arm=group(boat)
+   rod(arm,V(0,0,0),V(0,.37,0),.027,graphite,.028)
+   for(let j=0;j<4;j++){
+    const a=pi*.5*j
+    const x=Math.cos(a)*.032,z=Math.sin(a)*.032
+    rod(arm,V(x,.034,z),V(x,.34,z),.012,j%2?brass:reflection,.007)
+   }
+   for(let j=0;j<5;j++)rod(arm,V(0,.06+.064*j,0),V(0,.08+.064*j,0),.045,j===3?brass:verdigris)
+   tube(arm,i?brassDark:graphite,.009,[V(0,0,.026),V(.018,.19,.071),V(0,.37,.025)])
+   combine(arm);return arm
+  })
+  combine(shoulder);combine(elbow)
+  const pole=V(),start=V(),end=V(),spine=V(),axis=V()
+  function setLink(a:T.Group,p:T.Vector3,q:T.Vector3){
+   axis.copy(q).sub(p)
+   a.position.copy(p);a.scale.y=axis.length()/.37;a.quaternion.setFromUnitVectors(up,axis.normalize())
+  }
+  return ()=>{
+   start.copy(shoulder.position).add(body.position)
+   if(side<0)end.copy(left.position)
+   else end.copy(hand.position).applyQuaternion(scull.quaternion).add(pivot.position)
+   spine.copy(end).sub(start)
+   const len=spine.length()
+   spine.normalize()
+   pole.set(side*.78,-1,-.38)
+   pole.addScaledVector(spine,-spine.dot(pole)).normalize()
+   elbow.position.copy(start).lerp(end,.5).addScaledVector(pole,Math.sqrt(Math.max(.001,.37*.37-len*len*.25)))
+   setLink(members[0],start,elbow.position);setLink(members[1],elbow.position,end)
+  }
+ })
+ combine(scull);combine(clamp)
+ const beat=T.MathUtils.smoothstep
+ return (t:number,speaking:boolean,motion:number)=>{
+  const hush=beat(t,65,68),sweep=t*1.16
+  const action=(1-hush)*(.46+.54*motion)
+  scull.rotation.set(.21*Math.cos(sweep)*action,.43*Math.sin(sweep)*action,-.42+.171*Math.cos(sweep)*action,'YZX')
+  const ask=(beat(t,31.9,33)-beat(t,35,36))+(beat(t,59,61)-beat(t,65,66.7))
+  left.position.set(-.295-.13*ask,.588+.49*ask+Math.sin(t*.57)*.032,-.732+.16*ask)
+  left.rotation.set(-.2-ask*.86,.31,pi*ask)
+  links.forEach(apply=>apply())
+  head.rotation.y=(.13*Math.sin(t*.58)+.28*(beat(t,9,10.5)-beat(t,12.7,14))-.35*(beat(t,46,48)-beat(t,51,53)))*motion
+  head.rotation.x=.021+motion*(.055*Math.cos(t*1.56)+hush*.19)
+  const blink=Math.exp(-Math.pow((t%5.34-1.11)/.081,2))
+  lens.scale.y=1-.67*blink
+  aperture.scale.setScalar(.81+.22*Math.sin(t*.9)+.23*hush)
+  iris.rotation.z=.51*Math.sin(t*.85)
+  bars.forEach((b,i)=>b.scale.y=(speaking?1.39+.74*Math.sin(16*t+i*.74):.49)*(1.1-.08*Math.abs(i-5)))
+ }
+}

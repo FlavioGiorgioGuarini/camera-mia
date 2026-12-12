@@ -1,5 +1,6 @@
 {
   "it": {
+    "hideUi": "Nascondi i comandi · Tocca o premi H per tornare",
     "enter": "Entra nella stanza",
     "folio": "Portfolio",
     "contact": "Contatti",
@@ -106,6 +107,7 @@
     "enabled": "Audio attivo"
   },
   "en": {
+    "hideUi": "Hide controls · Tap or press H to return",
     "enter": "Enter the room",
     "folio": "Portfolio",
     "contact": "Contact",

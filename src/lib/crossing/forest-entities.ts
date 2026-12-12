@@ -155,6 +155,33 @@ export function fibre(root:T.Group,glow:T.Texture,high:boolean,mild:boolean){
   const tips=new T.InstancedMesh(new T.BoxGeometry(.012,.012,.035),light,count)
   tips.frustumCulled=false
   body.add(tips)
+  // The cut fibre ends send a returning pulse along different cables in sequence.
+  // A forked ganglion hangs off one shoulder and opens when the bundle reaches.
+  const ganglion=group(body,-.066,.678,.004)
+  const glass=new T.MeshBasicMaterial({color:mild?0xa9d0ce:0xff784d})
+  const fibreTips=new T.InstancedMesh(new T.CylinderGeometry(.8,1,1.05,5),glass,count*2)
+  fibreTips.frustumCulled=false
+  body.add(fibreTips)
+  const feelers=new T.InstancedMesh(new T.ConeGeometry(.006,.078,5),black,13)
+  const capillaries=new T.InstancedMesh(new T.SphereGeometry(.0057,6,5),glass,13)
+  ganglion.add(feelers,capillaries)
+  const spindle=new T.Object3D()
+  for(let i=0;i<13;i++){
+    const u=i/12
+    spindle.position.set(-.067-.11*Math.sin(u*2.35),.059+.13*u,.094*Math.cos(u*2.61))
+    spindle.rotation.set(u-.5,-u,1.38-u*.97)
+    spindle.scale.set(1,1.08+.5*Math.sin(i),1)
+    spindle.updateMatrix()
+    feelers.setMatrixAt(i,spindle.matrix)
+    spindle.translateY(.034*spindle.scale.y)
+    spindle.updateMatrix()
+    capillaries.setMatrixAt(i,spindle.matrix)
+    const thread=new T.CatmullRomCurve3([
+      vec(0,-.045,.012),vec(-.073,-.018+.046*u,.051*Math.cos(u*3.4)),
+      vec(-.104,.092+.109*u,.046*Math.cos(u*2.8)),spindle.position.clone()
+    ])
+    mesh(ganglion,new T.TubeGeometry(thread,12,.0037,5),i%4?black:flesh)
+  }
   const prev=vec(),next=vec(),mid=vec(),dir=vec(),size=vec(),up=vec(0,1,0)
   const q=new T.Quaternion(),m=new T.Matrix4()
   for(let i=0;i<cables.count;i++)cables.setColorAt(i,new T.Color([0x151720,0x322c27,0x271815,0x101215,0x787263,0x181216][Math.floor(i/segments)%6]))
@@ -166,6 +193,8 @@ export function fibre(root:T.Group,glow:T.Texture,high:boolean,mild:boolean){
     head.rotation.set(.13*Math.sin(clock),.32*Math.sin(clock*.64),.33+.21*Math.sin(clock*.48))
     heart.scale.set(.085+.01*pulse,.12+.03*pulse,.074)
     slit.scale.x=.009+.022*pulse
+    ganglion.rotation.z=.27*pulse-.46*attack
+    ganglion.rotation.y=-.17*Math.sin(clock*.84)+.52*attack
     lamp.material.opacity=.52+.4*pulse
     for(let j=0;j<count;j++){
       const leg=j<8,phase=TAU*(j%8)/8+.01*j
@@ -174,24 +203,37 @@ export function fibre(root:T.Group,glow:T.Texture,high:boolean,mild:boolean){
       const x=Math.cos(bend)*reach,z=Math.sin(bend)*reach
       const y=leg?(moving?.068*Math.max(0,Math.sin(u)):0):.33+.23*Math.cos(.8*clock+j)
       const startY=leg?.51:.71+.039*Math.sin(j)
+      const ray=Math.floor((clock*(moving?1.12:.45)+j*.371)%1*segments)
+      const grip=leg?0:T.MathUtils.smoothstep(attack,.024*(j%6),.84+.025*(j%6))
       prev.set(x*.17,startY,z*.14)
       for(let i=1;i<=segments;i++){
         const s=i/segments,b=Math.sin(s*Math.PI),a=2*Math.PI*s+clock*.95+j
         next.set(x*s+.12*Math.cos(bend)*b+.025*Math.sin(a)*s,
           (1-s)*startY+y*s+b*(leg?.12:.17*Math.cos(j))+.028*Math.sin(a)*b,
-          z*s+.13*Math.sin(bend)*b+.03*Math.cos(a)*s+(leg&&moving?.072*Math.cos(u)*s:0)+(leg?0:attack*.87*s*s))
+          z*s+.13*Math.sin(bend)*b+.03*Math.cos(a)*s+(leg&&moving?.072*Math.cos(u)*s:0))
+        if(grip>0){
+          const catchAt=grip*s*s
+          next.x=T.MathUtils.lerp(next.x,x*.29,catchAt)
+          next.y=T.MathUtils.lerp(next.y,1.59/h+.047*Math.sin(phase),catchAt)
+          next.z=T.MathUtils.lerp(next.z,.12+1.02/h,catchAt)
+        }
         const len=dir.subVectors(next,prev).length(),r=(leg?.025:.014)*(1.14-s*.77)
         q.setFromUnitVectors(up,dir.normalize())
         mid.addVectors(next,prev).multiplyScalar(.5)
         cables.setMatrixAt(j*segments+i-1,m.compose(mid,q,size.set(r,len,r)))
+        if(i-1===ray||i-1===(ray+1)%segments){
+          const k=r*(i-1===ray?1.05:1.26)
+          fibreTips.setMatrixAt(j*2+Number(i-1===ray),m.compose(mid,q,size.set(k,len,k)))
+        }
         prev.copy(next)
       }
       tips.setMatrixAt(j,m.compose(prev,q,size.setScalar(1)))
     }
-    cables.instanceMatrix.needsUpdate=tips.instanceMatrix.needsUpdate=true
+    cables.instanceMatrix.needsUpdate=tips.instanceMatrix.needsUpdate=fibreTips.instanceMatrix.needsUpdate=true
   }
   return {body,pose,comfort:(low:boolean)=>{
     flesh.color.setHex(low?0x604836:0x69190f)
+    glass.color.setHex(low?0xa9d0ce:0xff784d)
     light.color.setHex(low?0xf8d277:0xff4a29)
     lamp.material.color.setHex(low?0xf4ba64:0xff452e)
   }}

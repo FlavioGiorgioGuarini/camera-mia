@@ -493,9 +493,14 @@ export const create:Factory=(w,resume)=>{
     w.hud(text.fault,'08 / 08',text.skip)
     if(t<4.2){
       quake.split(t)
-      const k=ease(t,0,4.1)
+      const phase=ease(t,0,4.1)
+      const k=w.reduced?phase:phase*(.14+.86*phase**2)
       const shake=w.reduced?0:(1-ease(t,1.35,2.7))*.066*Math.sin(39*t)
-      c.position.copy(initial).lerp(aim.set(2,88,-141),k)
+      c.position.copy(initial).lerp(aim.set(1.4,w.reduced?57:82,-139),k)
+      if(!w.reduced){
+        c.position.x+=Math.sin(Math.PI*phase)*3.1
+        c.position.z+=Math.sin(Math.PI*phase)*4.7
+      }
       c.position.y+=shake
       c.lookAt(aim.set(0,.1,-145))
       if(w.scene.fog instanceof T.FogExp2)w.scene.fog.density=.028*(1-.79*k)
@@ -510,7 +515,10 @@ export const create:Factory=(w,resume)=>{
       }
       const u=t-4.2
       const dist=quake.orbit(u)
-      c.position.set(0,0,Math.max(11.64,dist*(c.aspect<1?Math.min(1.95,1/c.aspect):1)))
+      const wide=Math.max(1,Math.min(2.5,1.08/c.aspect))
+      const pull=ease(u,0,2.1)*(1-ease(u,7.37,8.75))
+      const pan=w.reduced?0:Math.sin(Math.PI*pull)
+      c.position.set(.66*pan,.39*pan,dist*(1+(wide-1)*pull))
       c.lookAt(aim.set(0,0,0))
       if(!scored&&u>3.1){w.sound('impact');scored=true}
     }

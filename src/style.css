@@ -61,3 +61,7 @@ body:has(#visit[open]):not(:has(#computer[open])) #card[data-item]:not([data-ite
 #toDomain:hover,#toDomain:focus-visible{background:#113442}
 @media(max-width:600px){.hud{gap:4px}.hud button,#toDomain{padding:7px 10px;font-size:12px;line-height:1.2;overflow-wrap:anywhere}}
 @media(max-width:365px){#toDomain span{display:none}.hud button,#toDomain{padding-inline:7px}}
+#body .inspect3d{display:block;width:100%;aspect-ratio:1.58;max-height:43svh;object-fit:contain;background:#0d1017;border-radius:10px;touch-action:none;cursor:grab}
+#body .inspect3d:active{cursor:grabbing}
+#visit.clean>:not(#world){display:none!important}
+#visit.clean #world canvas{cursor:none;outline:none}

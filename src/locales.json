@@ -1,5 +1,6 @@
 {
   "es": {
+    "hideUi": "Ocultar controles · Toca o pulsa H para volver",
     "enter": "Entrar en la habitación",
     "folio": "Portfolio",
     "contact": "Contacto",
@@ -106,6 +107,7 @@
     "enabled": "Audio activado"
   },
   "ja": {
+    "hideUi": "操作を隠す · タップまたは H キーで戻る",
     "enter": "部屋に入る",
     "folio": "ポートフォリオ",
     "contact": "お問い合わせ",
@@ -212,6 +214,7 @@
     "enabled": "音声オン"
   },
   "uk": {
+    "hideUi": "Приховати керування · Торкніться або натисніть H для повернення",
     "enter": "Увійти до кімнати",
     "folio": "Портфоліо",
     "contact": "Контакти",
@@ -318,6 +321,7 @@
     "enabled": "Звук увімкнено"
   },
   "ru": {
+    "hideUi": "Скрыть управление · Коснитесь экрана или нажмите H для возврата",
     "enter": "Войти в комнату",
     "folio": "Портфолио",
     "contact": "Контакты",
@@ -424,6 +428,7 @@
     "enabled": "Звук включён"
   },
   "pl": {
+    "hideUi": "Ukryj sterowanie · Dotknij lub naciśnij H, aby wrócić",
     "enter": "Wejdź do pokoju",
     "folio": "Portfolio",
     "contact": "Kontakt",
@@ -530,6 +535,7 @@
     "enabled": "Dźwięk włączony"
   },
   "pt-BR": {
+    "hideUi": "Ocultar controles · Toque ou pressione H para voltar",
     "enter": "Entrar no quarto",
     "folio": "Portfólio",
     "contact": "Contato",
@@ -636,6 +642,7 @@
     "enabled": "Áudio ligado"
   },
   "ar": {
+    "hideUi": "إخفاء أدوات التحكم · المس الشاشة أو اضغط على H للعودة",
     "enter": "دخول الغرفة",
     "folio": "ملف الأعمال",
     "contact": "تواصل معي",
@@ -742,6 +749,7 @@
     "enabled": "الصوت مفعّل"
   },
   "he": {
+    "hideUi": "הסתרת הפקדים · כדי לחזור יש לגעת במסך או ללחוץ על H",
     "enter": "כניסה לחדר",
     "folio": "תיק עבודות",
     "contact": "יצירת קשר",
@@ -848,6 +856,7 @@
     "enabled": "השמע פועל"
   },
   "zh-Hans": {
+    "hideUi": "隐藏控件 · 点按或按 H 返回",
     "enter": "进入房间",
     "folio": "作品集",
     "contact": "联系方式",
@@ -954,6 +963,7 @@
     "enabled": "声音已开启"
   },
   "ko": {
+    "hideUi": "조작 버튼 숨기기 · 탭하거나 H 키를 눌러 돌아가기",
     "enter": "방에 들어가기",
     "folio": "포트폴리오",
     "contact": "연락처",
@@ -1060,6 +1070,7 @@
     "enabled": "오디오 켜짐"
   },
   "sw": {
+    "hideUi": "Ficha vidhibiti · Gusa au bonyeza H ili kurudi",
     "enter": "Ingia chumbani",
     "folio": "Kazi zangu",
     "contact": "Mawasiliano",

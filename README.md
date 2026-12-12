@@ -40,3 +40,9 @@ Il workflow Pages pubblica `dist` da `main` dopo la compilazione, i controlli Ty
 ## Diritti
 
 © 2026 Flavio Giorgio Guarini per i contributi originali tutelabili. La visibilità del repository non concede una licenza open source sui materiali originali. Dipendenze, marchi e contenuti di terzi mantengono le rispettive condizioni. Vedi [crediti e licenze](public/licenses.txt).
+
+## Dettagli della stanza
+
+In stanza premi **H** oppure apri le impostazioni e nascondi i comandi per osservare la scena. Trascina per guardarti intorno. Un tocco, H o Esc ripristina i comandi. Dall’elenco degli oggetti, seleziona l’anello o la cassetta e trascina il modello nella scheda per ispezionarlo. Il pulsante di rotazione permette la stessa esplorazione a scatti. Nel portfolio HTML rimangono disponibili le informazioni e gli indizi testuali.
+
+Il prologo calcola il moto dello scafo a partire dalle stesse onde disegnate dal materiale del mare. Esegui `node scripts/sea.mjs` per confrontare 75 secondi di simulazione a 30, 60 e 120 Hz e verificare la modalità con movimento ridotto. Il confronto misura il comportamento numerico della barca. Il tempo dei fotogrammi si misura separatamente sul dispositivo.

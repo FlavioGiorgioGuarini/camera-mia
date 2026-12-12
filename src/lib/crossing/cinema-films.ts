@@ -59,16 +59,150 @@ export function paint(ctx:CanvasRenderingContext2D,id:number,seconds:number,it:b
     oval(x+(focus+.1)*sz,y-.18*sz,sz*.08,sz*.08,white)
   }
   function walker(x:number,y:number,s:number,step:number,color=ink){
-    at(x,y,0,s,()=>{
-      const dx=16*sin(step)
+    // Keyed strides, heel roll and a delayed coat hem. Never move a planted foot.
+    const stride=sin(step),swing=cos(step)
+    const lean=sin(.7*t+x)*.036,coat=color===ink?blue:color
+    at(x,y,lean,s,()=>{
+      const walk=Math.abs(step)>.001
+      const lift=walk?-Math.abs(stride)*2:0
+      oval(1,1,24,2.1,blue)
       for(const sign of [-1,1]){
-        line(ink,12,0,-34,dx*sign,-22,dx*sign*1.6,0)
-        line(ink,9,0,-64,-dx*sign*1.5,-50,-dx*sign*2,-42)
+        const ankle=18*stride*sign,knee=ankle*.49+4
+        const rise=walk?Math.min(0,swing*sign)*8:0
+        line(ink,8,sign*4,-36+lift,knee+sign*3,-21+rise,ankle+sign*5,-3+rise,ankle+sign*5+5,0+rise)
+        line(blue,1.8,knee+sign*3,-19+rise,ankle+sign*5,-7+rise)
       }
-      poly(color,-12,-73,12,-73,24,-28,-22,-28)
-      oval(0,-89,22,22);oval(2,-87,17,17,paper)
-      poly(ink,-20,-84,-16,-110,7,-115,24,-102,11,-92,3,-97,0,-89,-8,-94)
-      rect(6,-89,4,8)
+      at(0,lift,.038*swing,1,()=>{
+        const flap=walk?5*sin(step-.6):2*sin(t+x)
+        poly(ink,-13,-73,11,-73,17,-52,21+flap,-28,-22+flap,-28)
+        poly(coat,-11,-70,5,-69,1,-49,15+flap,-32,-14+flap,-31)
+        poly(ink,-9,-61,-11,-36,-1,-50)
+        poly(paper,-5,-73,7,-73,5,-60)
+        line(ink,4,-12,-67,10,-53)
+        const wrist=11-17*stride
+        line(ink,8,-9,-66,-5-9*stride,-52,wrist,-44-7*stride**2)
+        line(coat,4,-9,-66,-5-9*stride,-52,wrist,-44-7*stride**2)
+        oval(wrist,-44-7*stride**2,4,4,paper)
+        at(0,-86,.092*cos(t*2+x)+.06*stride,1,()=>{
+          poly(ink,-17,-3,-14,-13,-4,-19,10,-16,16,-7,14,1,19,5,14,7,10,15,-9,10)
+          poly(paper,-13,0,-8,-10,9,-12,13,-4,12,2,16,5,12,6,9,13,-8,8)
+          poly(ink,-18,11,-15,-4,-23,-1,-13,-16,-15,-21,0,-18,6,-23,18,-11,11,-8,10,-3,5,-7,0,1,-2,-4,-7,8)
+          poly(blue,-15,-6,-6,-15,4,-15,-6,-11)
+          line(ink,2,6,-1,12,-2)
+          if(Math.abs(sin(x+t*1.41))>.1)oval(9,1,1.7,2.2)
+          line(ink,1,10,8,12,8)
+          if(id===1){rect(-17,-18,33,12);rect(-4,-7,23,3)}
+          if(id===15){poly(white,1,3,14,4,11,12,1,9);line(blue,1,0,5,-10,2)}
+        })
+      })
+    })
+  }
+  // Alternate angles on the witnesses, framed as inset cels rather than static portraits.
+  function closeup(x:number,y:number,scale:number,mirror:boolean){
+    const mask=id===12||id===15,synthetic=id===3||id===8,wind=(reduced?.16:1)*sin(2.4*t+id)
+    const surprise=cut(5.3,.52),breath=Math.sin(4*t+id)
+    const look=12*(cut(5.46,.26)-cut(6.78,.42))
+    const bob=reduced?0:3*breath
+    at(x,y+bob,(mirror?.032:-.04)+wind*.029,scale,()=>{
+      if(mirror)ctx.scale(-1,1)
+      // Back light, collar and hand-inked folds.
+      oval(-16,-32,151,154,ink)
+      oval(-13,-34,144,146,red)
+      range(14,i=>{
+        const angle=i*two/14
+        line(ink,2,139*cos(angle)-16,139*sin(angle)-32,169*cos(angle)-16,169*sin(angle)-32)
+      })
+      poly(ink,-186,221,-164,148,-83,111,58,98,148,138,178,227)
+      poly(blue,-159,207,-146,152,-93,131,-17,211)
+      poly(blue,69,123,128,141,100,163,90,189)
+      poly(red,-136,151,-86,117,-9,214,-84,175,-74,195)
+      poly(red,65,112,123,147,90,151,23,218)
+      poly(paper,-51,49,42,60,44,114,5,181,-45,122)
+      poly(blue,-46,61,40,59,37,110,8,146,-49,98)
+      for(const side of [-1,1]){
+        line(white,3,side*90,141,side*70,157,side*56,178)
+        line(ink,4,side*124,176,side*139,211)
+      }
+      at(0,0,(reduced?0:-.09+.13*surprise),1,()=>{
+        const s=id%3
+        poly(ink,-111,85,-124,126,-128,19,-137,-66,-84,-147,3,-155,91,-117,124,-65,112,79,79,116,76,53,-89,38)
+        poly(paper,-102,-54,-54,-116,69,-90,99,-39,78,50,24,97,5,102,-47,76,-90,43)
+        poly(blue,-100,-48,-48,-111,29,-85,-65,-41,-68,11,-34,73,-80,45)
+        poly(blue,16,-79,83,-48,53,-24,36,-35,7,-19,-7,-43,-29,-24,-48,-22,-48,-58)
+        line(ink,3,-91,42,-42,79,6,102,24,97,77,51)
+        poly(ink,-129,69,-139,-42,-93,-135,24,-163,88,-109,142,-60,99,-61,106,60,68,-65,49,-29,30,-75,22,-40,1,-61,-31,-14,-22,-65,-63,-9,-61,-46,-99,57,-95,-14)
+        poly(blue,-122,-47,-98,-97,-38,-131,28,-132,-16,-120,7,-113,-42,-114,-82,-91,-67,-96)
+        poly(red,-102,-86,-54,-124,-36,-125,-59,-115,-56,-108)
+        line(blue,4,42,-126,81,-96,99,-72)
+        line(blue,3,-42,-110,-72,-66,-66,-37)
+        for(const d of [-1,1]){
+          const X=d*45+5
+          at(X,0,d*.03,1,()=>{
+            const blink=Math.abs(t-6.37)<.081||Math.abs(t-7.62)<.092
+            const widen=blink?.04:.76+.22*surprise+.023*breath
+            at(0,1,.05,widen,()=>{
+              poly(white,-27,-4,-14,-13,18,-14,27,-4,12,12,-11,13,-22,7)
+              const px=look-4*d
+              oval(px,0,13,16);oval(px,0,10,14,red)
+              poly(ink,px-9,-12,px+9,-12,px+11,-6,px+2,1,px-7,-3)
+              oval(px,0,4,10);oval(px+5,-6,4,4,white);oval(px-4,9,2,2,white)
+              line(ink,2,-17,11,1,15,12,13)
+            })
+            const ly=blink?4:-12*widen
+            line(ink,5,-25,-2,-17,ly,10,ly-2,24,ly+4,30*1,ly-1)
+            line(ink,4,-22,-23-7*surprise,0,-29-2*surprise,22,-33+9*surprise)
+            if(synthetic){
+              line(red,3,7,18,14,33,14,47,5,53)
+              rect(11,28,8,7)
+            }else{
+              range(5,i=>line(blue,1.4,-12+i*6,22,-15+i*6,28))
+              if(d===-1&&[4,10,15].includes(id)){
+                const drop=cut(6.3,1.47)
+                line(white,4,0,16,0,17+41*drop)
+                oval(0,18+41*drop,3.8,5.4,white)
+              }
+            }
+          })
+        }
+        line(blue,2,7,18,4,29,11,32)
+        if(mask){
+          poly(ink,-69,21,0,28,75,25,66,54,24,91,9,95,-38,75)
+          poly(blue,-57,32,1,38,61,34,41,57,-3,72)
+          for(let k=0;k<4;k++)line(white,2,-29+k*14,40,-23+k*14,54)
+        }else{
+          const h=3+6*surprise+breath*1.72
+          poly(ink,-11,57,-4,53,21,54,26,57,9,56+h)
+          line(blue,2,3,70,12,70)
+        }
+        for(const d of [-1,1]){
+          const endX=d*(126+s*4)+13*wind
+          if(id%4!==1)poly(ink,d*93,-62,d*111,-14,endX,93,endX+8*wind,141,d*99,96,d*88,114)
+          line(blue,2,d*110,-29,endX-6*d,78)
+          oval(d*98,31,9,13)
+          oval(d*98,31,4,6,red)
+          if(s===2){line(ink,2,d*98,46,d*98+wind*4,68);oval(d*98+wind*4,71,6,8,red)}
+        }
+        if(id===1||id===9){poly(ink,-119,-93,-102,-145,83,-146,121,-87);rect(-119,-91,236,14,red);oval(0,-113,14,14,paper)}
+        if(id===6){
+          range(13,i=>{
+            const x=-130+i*19,y=-159+((i*37+t*178)%311)
+            line(white,2,x,y,x-5,y+18)
+          })
+        }
+        if(id===3){
+          range(8,i=>rect(71,-52+i*12,i%3?58:93,4,red))
+          rect(-90,24,46,5,red)
+        }
+      })
+      if(id===7||id===9||id===10){
+        const lift=cut(5.25,.84)
+        at(104,246-148*lift,-.21*lift,.82,()=>{
+          if(id===7){rect(-13,-6,22,121);oval(0,-41,52,54);caption('×',1,-41,61,paper)}
+          if(id===9)letter(0,-14,.18)
+          if(id===10){oval(0,-27,56,56,red);oval(0,-27,37,37,paper)}
+          for(let i=0;i<4;i++){line(ink,22,-29+i*2,32+i*13,14-i*2,32+i*13);line(paper,14,-28+i*2,32+i*13,10-i*2,32+i*13)}
+        })
+      }
     })
   }
   // The archivist returns in profile. The pupils track the action between held cels.
@@ -299,11 +433,27 @@ export function paint(ctx:CanvasRenderingContext2D,id:number,seconds:number,it:b
       eye(500,248,260*b,.1*cos(2*t))
       walker(500,380,c*1.75,0,red)
   }
-  if([0,5,8,11,14,16].includes(id)){
+  if([0,5,11,14].includes(id)){
     const mirror=id%2===0
     const entrance=cut(5.43,.88)
     const x=mirror?1230-entrance*382:-230+entrance*382
     witness(x,279,1.19,mirror)
+  }else if(t>4.33){
+    const right=[1,3,6,8,10,12,16].includes(id)
+    const slide=cut(4.33,.79),size=1.07+.15*cut(5.25,2.47)
+    const center=right?1208-390*slide:-208+390*slide
+    ctx.save()
+    if(reduced)ctx.globalAlpha=slide
+    const x=reduced?(right?818:182):center
+    at(x,250,0,1,()=>{
+      if(right)ctx.scale(-1,1)
+      poly(ink,-291,-204,222,-204,152,207,-291,207)
+      poly(red,-284,-204,211,-204,141,207,-284,207)
+      poly(blue,-271,-204,186,-204,118,207,-271,207)
+      range(23,i=>line(ink,2,-210+i*19,-214,-280+i*19,209))
+    })
+    closeup(x,246,reduced?1.13:size,right)
+    ctx.restore()
   }
   ctx.restore()
   rect(0,0,1000,56);rect(0,448,1000,52)

@@ -1,3 +1,4 @@
+import {ferryman} from './ferryman'
 import {ferry} from './ferry'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -5,20 +6,7 @@ import type {Factory} from './api'
 import dialogue from './dialogue.json'
 import {base} from '../catalog'
 
-const noise=`
-float hash(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
-float n(vec2 p){vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
- return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);}
-float fbm(vec2 p){float f=0.,a=.5;for(int i=0;i<5;i++){f+=a*n(p);p=mat2(1.71,1.18,-1.18,1.71)*p+.41;a*=.5;}return f;}
-`
-const sky=`
-vec3 sun=normalize(vec3(-.44,.093,-1.));
-vec3 sky(vec3 d){
- float y=clamp(d.y,0.,1.);float l=max(dot(d,sun),0.);
- vec3 h=mix(vec3(.48,.6,.61),vec3(.023,.055,.086),smoothstep(.0,.54,y));
- h+=vec3(.69,.31,.16)*pow(l,14.);
- return h;
-}`
+import {noise,sky,openWater,level as height} from './ocean'
 const skyFragment=noise+sky+`
 varying vec3 v;uniform float tm;
 void main(){
@@ -29,50 +17,14 @@ void main(){
  c=mix(c,mix(vec3(.018,.035,.057),vec3(.25,.36,.405),f)*(.23+.52*pow(l,4.)),smoothstep(.29,.69,f)*smoothstep(.00,.2,d.y)*1.3);
  c+=vec3(1.,.51,.24)*pow(l,430.)*(1.-smoothstep(.38,.56,f)*.89);
  c+=vec3(1.,.81,.51)*smoothstep(.99979,.99985,l)*(1.-smoothstep(.33,.51,f)*.95);
- c*=.93+.064*n(gl_FragCoord.xy);gl_FragColor=vec4(c,1.);
-}`
-// Four travelled components are also sampled by the boat's keel at the bow and stern.
-const waves=[[.58,.65,1.18,.19],[-.76,.94,1.61,.12],[.2,1.9,2.1,.063],[2.5,-1.1,2.6,.035]]
-const components=waves.map(([a,b,c,h])=>'h+='+h+'*sin('+a+'*p.x+'+b+'*p.y+'+c+'*tm);').join('\n')
-const oceanVertex=noise+`
-uniform float tm;uniform float wall;varying vec3 v;varying float foam;
-float ocean(vec2 p){float h=0.;${components}
- h+=.036*sin(p.y*4.2+p.x*2.2+tm*3.)+.017*sin(p.y*7.9-p.x*3.1+tm*4.);
- return h;}
-void main(){
- vec2 p=position.xz; p*=1.+pow(length(p)*.021,2.)*4.;
- float front=p.y+1.6*n(p*.26+tm*.24)+.005*p.x*p.x-wall;
- float surge=exp(-front*front*.031)*smoothstep(66.0,72.5,tm);
- float lip=15.*surge*(.94+.14*fbm(p*.85+vec2(0,tm)));
- v=vec3(p.x,ocean(p)+lip,p.y+surge*3.1);
- foam=smoothstep(.35,1.,surge);
- gl_Position=projectionMatrix*modelViewMatrix*vec4(v,1.);
-}`
-const oceanFragment=noise+sky+`
-varying vec3 v;varying float foam;uniform float tm;
-void main(){
- vec3 eye=normalize(cameraPosition-v);float dist=length(v-cameraPosition);
- vec3 N=normalize(cross(dFdx(v),dFdy(v)));if(N.y<0.)N=-N;
- vec2 p=v.xz*3.+vec2(0.,v.y*2.);
- vec2 q=vec2(fbm(p*vec2(.71,1.73)+tm*.84),fbm(p*vec2(1.2,3.8)-tm*.8));
- vec3 bump=vec3(q.x-.48,0.,q.y-.48)*.64;
- N=normalize(N+bump);vec3 R=reflect(-eye,N);
- float glint=max(dot(R,sun),0.);float F=.045+.94*pow(1.-clamp(dot(N,eye),0.,1.),4.);
- vec3 C=mix(vec3(.003,.043,.059),vec3(.057,.215,.23),smoothstep(-.25,.84,v.y)*.86);
- C=mix(C,sky(R)*.81,F);
- C+=vec3(1.,.64,.35)*(1.7*pow(glint,280.)+.29*pow(glint,38.));
- C=mix(C,vec3(.69,.87,.91),clamp(smoothstep(.33,.67,q.x)*foam+smoothstep(.67,.87,q.y)*.37,0.,1.));
- C=mix(C,sky(-eye),smoothstep(20.,115.,dist)*.81);
- gl_FragColor=vec4(C,1.);
+ c*=.93+.064*n(gl_FragCoord.xy);c*=1.-.69*smoothstep(65.,74.,tm);gl_FragColor=vec4(c,1.);
 }`
 export const create:Factory=w=>{
  const s=w.scene,c=w.camera,copy=ferry(w.lang??(w.it?"it":"en"))
  w.cinematic=true;w.music('sea')
- const tm={value:0},wall={value:-120},uniforms={tm,wall}
+ const tm={value:0},uniforms={tm}
  const skybox=new T.Mesh(new T.SphereGeometry(218,32,24),new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:skyFragment}))
- const res=w.high?488:238
- const sea=new T.Mesh(new T.PlaneGeometry(90,90,res,res).rotateX(-Math.PI/2),new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:oceanVertex,fragmentShader:oceanFragment}))
- sea.frustumCulled=false;s.add(skybox,sea)
+ s.add(skybox)
  const v=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
  const boat=new T.Group();s.add(boat)
  const tex=new T.TextureLoader().load(base+'materials/oak-albedo.webp');tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
@@ -120,18 +72,11 @@ export const create:Factory=w=>{
  // A weathered brass ferry automaton. In place of a face, an impossible orrery.
  const g=new T.Group();boat.add(g);g.position.set(.03,1.44,-1.22)
  const silver=new T.MeshStandardMaterial({color:0x476367,metalness:.6,roughness:.3,emissive:0x09292e})
- const ice=new T.MeshBasicMaterial({color:0xadffff}),halo=new T.MeshBasicMaterial({color:0x71edeb,transparent:true,opacity:.6,blending:T.AdditiveBlending,depthWrite:false})
+ const halo=new T.MeshBasicMaterial({color:0x71edeb,transparent:true,opacity:.6,blending:T.AdditiveBlending,depthWrite:false})
  const crown=new T.Group();g.add(crown)
- mesh(crown,new T.IcosahedronGeometry(.17,2),silver).scale.set(.82,1.28,.96)
- for(let i=-3;i<=3;i++)mesh(crown,new T.BoxGeometry(.012,.116-Math.abs(i)*.021,.013),ice,i*.029,.001,.169-.006*i*i)
+ const pose=ferryman(boat,g,crown,wood,bronze,silver,w.high)
  const orbits=Array.from({length:5},(_,i)=>mesh(crown,new T.TorusGeometry(.25+i*.041,i===4?.008:.003,8,96),i%2?bronze:halo))
  for(let i=0;i<9;i++)mesh(g,new T.TorusGeometry(.07+i*.016,.013,6,36),i%3?silver:halo,0,-.214-i*.035,0).rotation.x=1.57
- for(const d of [-1,1]){
-  mesh(g,new T.SphereGeometry(.109,24,16),silver,.23*d,-.37,0)
-  for(const j of [-1,1])cable(g,[v(.2*d,-.38,.05*j),v(.39*d,-.64,.08*j),v(.26*d,-.84,.33+.028*j)],.025,bronze)
-  mesh(g,new T.DodecahedronGeometry(.07),silver,.26*d,-.84,.33)
-  for(let j=0;j<5;j++)cable(g,[v(.26*d,-.84,.322+j*.013),v(.19*d,-.885,.42+j*.016),v(.214*d,-.91,.488+j*.016)],.009,silver)
- }
  const filaments:T.BufferGeometry[]=[]
  for(let i=0;i<84;i++){
   const a=i/84*2*Math.PI
@@ -140,17 +85,43 @@ export const create:Factory=w=>{
    return v(rad*Math.cos(a+.15*j),-.34-j*.133+Math.sin(a*7+j)*.024,rad*.66*Math.sin(a+.08*j))
   })),22,.004,4))
  }
- mesh(g,mergeGeometries(filaments),halo);filaments.forEach(x=>x.dispose())
- const spray=new T.BufferGeometry(),pts=new Float32Array((w.high?6300:2300)*3)
- let seed=68;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- for(let i=0;i<pts.length;i+=3){pts[i]=(rand()-.5)*36;pts[i+1]=rand()*19;pts[i+2]=rand()*8}
- spray.setAttribute('position',new T.BufferAttribute(pts,3))
- const drops=new T.Points(spray,new T.PointsMaterial({color:0xd9fcfd,size:.071,transparent:true,opacity:.53,depthWrite:false}));s.add(drops)
- const height=(x:number,z:number,time:number)=>waves.reduce((h,[a,b,c,d])=>h+Math.sin(x*a+z*b+time*c)*d,0)
+ const veil=halo.clone();veil.opacity=.089;veil.color.setHex(0x7bbec5)
+ mesh(g,mergeGeometries(filaments),veil);filaments.forEach(x=>x.dispose())
+ const waves=openWater(s,boat,w.high,tm)
+ const deep=new T.FogExp2(0x020d14,0)
+ const blackWater=new T.Color(0x020d14)
  // A second skiff signals across the swells. Answer the lantern before it fades.
  const skiff=new T.Group();s.add(skiff)
- const hull=mesh(skiff,new T.SphereGeometry(1,32,14),tar);hull.scale.set(1.63,.37,.45)
- mesh(skiff,new T.CylinderGeometry(.026,.036,2.4,8),wood,0,1.3,0)
+ // Tapered hull, stays, a reefed sail and an old cage lantern on the other boat.
+ const framing:T.BufferGeometry[]=[]
+ const stay=(p:T.Vector3[],r:number)=>framing.push(new T.TubeGeometry(new T.CatmullRomCurve3(p),20,r,5))
+ for(const side of [-1,1]){
+  const skin=new T.PlaneGeometry(1,1,24,4),p=skin.attributes.position
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i)*2,k=p.getY(i)+.5
+   p.setXYZ(i,1.71*x*(.84+.16*k),-.49+.71*k+.22*x*x,side*(.04+(.23+.35*k)*(1-x*x)))
+  }
+  skin.computeVertexNormals();framing.push(skin)
+  stay([v(-1.69,.448,.04*side),v(0,.224,.62*side),v(1.69,.448,.04*side)],.038)
+  stay([v(side*1.6,.416,0),v(side*.84,1.11,0),v(0,2.13,0)],.014)
+  stay([v(side*.138,2.21,0),v(side*.15,2.4,0),v(side*.137,2.53,0)],.014)
+ }
+ for(const y of [2.209,2.554])framing.push(new T.CylinderGeometry(.152,.163,.053,10).translate(0,y,0))
+ framing.push(new T.ConeGeometry(.186,.13,10).translate(0,2.635,0))
+ mesh(skiff,mergeGeometries(framing),tar);framing.forEach(g=>g.dispose())
+ mesh(skiff,new T.CylinderGeometry(.026,.05,2.4,8),wood,0,1.05,0)
+ const canvas=new T.PlaneGeometry(1,1,16,10),cloth=canvas.attributes.position
+ const sail=new T.MeshStandardMaterial({color:0x9e7756,roughness:.89,side:T.DoubleSide})
+ mesh(skiff,canvas,sail)
+ const billow=(t:number)=>{
+  for(let i=0;i<cloth.count;i++){
+   const a=i%17/16,b=Math.floor(i/17)/10,crease=Math.sin(a*18+t*1.6-b*4)
+   const edge=(.08+.063*Math.sin(71*a)+.14*(a>.75?1:0))*b**9
+   cloth.setXYZ(i,-.04-1.08*a*b,2.097-1.46*b+.22*a*b+edge,.042+.32*b*Math.sin(a*Math.PI)+.053*crease*a*b)
+  }
+  cloth.needsUpdate=true;canvas.computeVertexNormals()
+ }
+ billow(0)
  const flare=new T.MeshBasicMaterial({color:0xffe6a8})
  const bulb=mesh(skiff,new T.SphereGeometry(.14,16,8),flare,0,2.4,0)
  const bitmap=document.createElement('canvas');bitmap.width=bitmap.height=128
@@ -168,7 +139,11 @@ export const create:Factory=w=>{
   const returning=received===3?T.MathUtils.smoothstep(t,lastResponse,lastResponse+10):0
   skiff.position.set(6.7+returning*16,0,-18-returning*23)
   if(c.aspect<.81)skiff.position.x*=.57
-  skiff.position.y=.23+height(skiff.position.x,skiff.position.z,t);skiff.rotation.z=.074*Math.sin(t*2.7)+.043*Math.sin(t*4.31)
+  const {x,z}=skiff.position,port=height(x-1.24,z,t),starboard=height(x+1.24,z,t)
+  skiff.position.y=.17+(port+starboard+2*height(x,z,t))*.25
+  skiff.rotation.z=Math.atan2(starboard-port,2.48)
+  skiff.rotation.y=.27+.14*Math.sin(t*.41)
+  billow(t)
   bulb.visible=ready||received===3
   flareSprite.material.opacity=ready?.79+.17*Math.sin(5.6*t):.45
   if(ready&&heard!==window){w.sound('pulse',.66);heard=window}
@@ -191,24 +166,23 @@ export const create:Factory=w=>{
   if(idx>=0&&idx!==line){line=idx;const [,end,who,words]=dialogue[idx];w.say((who==='guide'?'CODEX  /  ':'')+(copy.speech?.[idx]??words),+end-t)}
   signals(t,f.pressed)
   if(t>67&&!storm){storm=true;w.music('wave');w.sound('rush',-.6)}
-  wall.value=Math.max(-120,-65+Math.max(0,t-67)*5.91)
-  drops.visible=t>70;drops.position.z=wall.value;drops.position.y=-1.85+Math.sin(t*5)*.51
-  const slope=Math.atan2(height(0,-1.7,t)-height(0,1.7,t),3.4)
-  boat.rotation.set(slope*.83*sw,Math.sin(t*.21)*.056,Math.atan2(height(.94,0,t)-height(-.94,0,t),1.88)*.74*sw)
-  boat.position.y=height(0,0,t)*.85*sw
+  waves(t,f.dt,sw)
+  moon.intensity=2.7-2.27*T.MathUtils.smoothstep(t,65,73)
   g.position.y=1.46+Math.sin(t*1.23)*.045
-  crown.rotation.y=Math.sin(t*.79)*.135
-  orbits.forEach((m,i)=>{m.rotation.x=Math.sin(t*.3+i*8)*.89;m.rotation.y=Math.cos(t*.5+i*2)*.75;m.rotation.z=t*.24})
-  blue.intensity=idx>=0&&dialogue[idx][2]==='guide'?2.15+Math.sin(21*t)*.55:1.04
-  const push=T.MathUtils.smoothstep(t,3,44)-T.MathUtils.smoothstep(t,63,73)
-  const rise=T.MathUtils.smoothstep(t,68,76)
+  pose(t,idx>=0&&dialogue[idx][2]==='guide',sw)
+  orbits.forEach((m,i)=>{m.rotation.x=Math.sin(t*.3+i*8)*.89;m.rotation.y=Math.cos(t*.5+i*2)*.75;m.rotation.z=t*.24*sw})
+  blue.intensity=idx>=0&&dialogue[idx][2]==='guide'?.29+Math.sin(16*t)*.056:.17
+  const push=T.MathUtils.smoothstep(t,3,44)-T.MathUtils.smoothstep(t,61,71)
+  const rise=T.MathUtils.smoothstep(t,70.5,76.8)
   const crash=T.MathUtils.smoothstep(t,impact-.69,impact+.63)
   if(t>impact-1.6&&!hit){hit=true;w.sound('rush',.21);w.sound('impact')}
-  c.position.set(.16-.39*push,1.24+.16*push,1.51-.82*push)
+  c.position.set(.16-.39*push*sw,1.24+.16*push*sw,1.51-.74*push*sw)
   boat.localToWorld(c.position);c.position.y-=crash*4
-  destination.set(0,1.12+.27*push+rise*3.65,-1.15);boat.localToWorld(destination)
-  c.lookAt(destination);c.rotateZ(sw*(.52*boat.rotation.z+crash*2))
-  if(crash>.61){s.fog=new T.FogExp2(0x03141a,crash*2.9);skybox.visible=false}
+  destination.set(0,1.12+.25*push*sw+rise*2.54,-1.15);boat.localToWorld(destination)
+  c.lookAt(destination);c.rotateZ(sw*(.39*boat.rotation.z+crash*1.35))
+  if(crash>.18){
+   s.fog=deep;deep.density=crash*2.9;skybox.visible=false;s.background=blackWater
+  }
   if(t>impact+1.05)w.done()
  }}
 }

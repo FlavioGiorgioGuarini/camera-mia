@@ -9,7 +9,10 @@ import {FXAAShader} from 'three/addons/shaders/FXAAShader.js'
 export function optics(r:T.WebGLRenderer,s:T.Scene,c:T.Camera){
  const composer=new EffectComposer(r)
  composer.addPass(new RenderPass(s,c))
- const ao=new GTAOPass(s,c,innerWidth,innerHeight)
+ // The light pools and contact decals have no depth. Keeping their quads out of
+ // the normal pass prevents rectangular occlusion shadows around each diode.
+ const geometryCamera=c.clone()
+ const ao=new GTAOPass(s,geometryCamera,innerWidth,innerHeight)
  ao.updateGtaoMaterial({radius:.23,thickness:.42,distanceExponent:1.75,scale:1.6,samples:14,screenSpaceRadius:false})
  ao.updatePdMaterial({radius:5,rings:2,samples:12})
  ao.blendIntensity=.96
@@ -34,5 +37,8 @@ export function optics(r:T.WebGLRenderer,s:T.Scene,c:T.Camera){
  return {resize:(ratio:number)=>{
   composer.setPixelRatio(ratio);composer.setSize(innerWidth,innerHeight)
   fxaa.uniforms.resolution.value.set(1/(innerWidth*ratio),1/(innerHeight*ratio))
- },render:()=>composer.render()}
+ },render:()=>{
+  geometryCamera.copy(c,false);geometryCamera.layers.set(0)
+  composer.render()
+ }}
 }

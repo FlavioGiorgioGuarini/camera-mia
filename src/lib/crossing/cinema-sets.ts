@@ -25,6 +25,7 @@ class Batch {
   private up=new T.Vector3(0,1,0)
   private axis=new T.Vector3()
   parent:T.Object3D
+  space?:T.Matrix4
   max:number
   constructor(parent:T.Object3D,max=460){
     this.parent=parent;this.max=max
@@ -37,6 +38,7 @@ class Batch {
         shape===4?new T.CylinderGeometry(1,1,1,10):
         shape===5?new T.ConeGeometry(1,1,9):
         shape===6?new T.TorusGeometry(1,.17,6,16,PI):
+        shape===8?new T.TorusGeometry(1,.021,5,32,PI):
         shape===7?new T.TorusGeometry(1,.12,7,24):new T.BoxGeometry()
       const mat=[0,2,4,5].includes(shape)?new T.MeshToonMaterial():new T.MeshBasicMaterial()
       m=this.arrays[shape]=new T.InstancedMesh(geo,mat,this.max)
@@ -48,6 +50,7 @@ class Batch {
     if(shape===4&&ry===Infinity)t.quaternion.setFromUnitVectors(this.up,this.axis)
     else t.rotation.set(rx,ry,rz,'YXZ')
     t.updateMatrix()
+    if(this.space)t.matrix.premultiply(this.space)
     m.setMatrixAt(i,t.matrix);m.setColorAt(i,this.color.setHex(col))
   }
   bar(col:number,r:number,x:number,y:number,z:number,X:number,Y:number,Z:number){
@@ -312,39 +315,252 @@ export function lobby(parent:T.Scene,copy:CinemaText){
   }}
 }
 export function theatre(parent:T.Scene,high:boolean,it:boolean,prefs:Preferences,copy:CinemaText){
-  // One auditorium shell reused for each door, with its own film, color and performer.
-  const p=group(parent),b=new Batch(p,1300)
-  b.put(0,black,0,-.12,2,14,.2,20)
-  b.put(0,black,0,7.53,2,14,.24,20)
-  for(const z of [-7.3,11.86])b.put(0,black,0,3.48,z,14,8,.35)
-  for(const s of [-1,1]){
-    b.put(0,0x410a22,s*6.79,3.5,2,.34,8,19.5)
-    for(let i=0;i<19;i++){
-      const z=-6.5+i
-      b.put(4,wine,s*6.44,3.5,z,.38,7.5,.53)
-      b.put(1,0xff8844,s*6.01,.094,z,.14,.08,.56)
-      if(i%3===0)b.put(1,0xed724a,s*6.022,4.12,z,.035,1.32,.08)
-      b.put(4,i%2?0x661532:0x9a1f33,s*(4.4+i*.13),3.48,-5.62+.2*sin(i),.171,7.23,.27)
-    }
-    for(let j=0;j<7;j++){
-      const z=-.2+j*1.41
-      for(let i=0;i<5;i++){
-        const x=s*(1.21+i*.81)
-        b.put(0,black,x,.23,z,.67,.5,.5)
-        b.put(0,0x8e183a,x,.52,z,.724,.168,.72)
-        b.put(0,wine,x,.79,z+.33,.72,.95,.18,0,.1)
-        b.put(0,0xac2741,x,.88,z+.197,.64,.65,.13,0,.1)
-        b.put(0,black,x+.37,.64,z,.095,.15,.68)
+  // The walkable footprint stays constant. Rebuild the physical set and auditorium
+  // on a door change, reusing the GPU buffers so only one set is resident.
+  const p=group(parent),b=new Batch(p,1250)
+  const palettes=[
+    [0x401623,0x752d2d,0xf5c679], // registry drawers
+    [0x222433,0x464859,0xff603a], // measuring rods
+    [0x33515e,0x654927,0xffca72], // gilded granary
+    [0x163758,0x117668,0x4deee1], // vocal synthesis laboratory
+    [0x123644,0x265d48,0xffcc75], // coastal homes
+    [0x0d2757,0x155382,0x81edfa], // harbor locks
+    [0x23507c,0x496a98,0xffc530], // official weather broadcast
+    [0x61214c,0x892b5a,0xffb8b2], // suspended clocks
+    [0x252044,0x46357e,0x9fe0ff], // observatory
+    [0x4f1434,0x235169,0xffdc91], // ballot boxes
+    [0x143540,0x31718d,0xff8557], // sorting line
+    [0x4b1f43,0x773370,0xffb1cf], // paper aviary
+    [0x15382d,0x3e5855,0xa2e691], // smokestacks
+    [0x142957,0x34579a,0x5adedc], // cooling reservoir
+    [0x342c28,0x6a3622,0xfab361], // cropped filmstrip
+    [0x2a3445,0x35485d,0xff5d6e], // cardiac ward
+    [0x2f1844,0x5c215d,0xd1a5ff], // empty balcony
+  ]
+  function build(id:number){
+    b.begin()
+    const [walls,fabric,trim]=palettes[id]
+    const gala=[0,2,7,9,11,16].includes(id),cold=[3,8,10,13,15].includes(id)
+    const box=(c:number,x:number,y:number,z:number,X:number,Y:number,Z:number,a=0)=>b.put(0,c,x,y,z,X,Y,Z,0,0,a)
+    const neon=(x:number,y:number,z:number,X:number,Y:number,Z:number,a=0)=>b.put(1,trim,x,y,z,X,Y,Z,0,0,a)
+    const round=(x:number,y:number,z:number,r:number,c=trim)=>b.put(7,c,x,y,z,r,r,.1)
+    box(black,0,-.12,2,14,.2,20)
+    box(walls,0,7.53,2,14,.24,20)
+    for(const z of [-7.3,11.86])box(black,0,3.48,z,14,8,.35)
+    // Reflected floor stripes, ribs and aisle markers.
+    for(let i=0;i<9;i++){
+      const z=-5.7+i*2.03
+      box(black,0,7.23,z,13,.4,.32)
+      if(gala)b.put(8,trim,0,4.14,z,6.35,3.16,1)
+      else{
+        const h=cold?6.95:6.68
+        neon(0,h,z,i%2?7.46:4.89,.054,.096)
+        for(const s of [-1,1])box(fabric,s*5.31,h-.11,z,2.77,.31,.37,s*.56)
       }
-      b.put(1,gold,s*.76,.024,z,.027,.023,1.19)
     }
+    for(const s of [-1,1]){
+      box(walls,s*6.79,3.5,2,.34,8,19.5)
+      for(let i=0;i<19;i++){
+        const z=-6.5+i
+        const niche=[1.59,5.02,8.45].some((center,i)=>(high||i===0)&&Math.abs(z-center)<1.64)
+        if(niche)box(black,s*6.59,3.5,z,.04,7.4,.99)
+        else if(gala)b.put(4,fabric,s*6.44,3.5,z,.38,7.5,.53)
+        else box(i%2?walls:fabric,s*6.51,3.5,z,.36,7.4,.93)
+        neon(s*6.01,.094,z,.14,.08,.56)
+        if(!niche&&i%3===0)neon(s*6.022,4.12,z,.035,1.32,.08)
+        if(gala)b.put(4,i%2?walls:fabric,s*(4.4+i*.13),3.48,-5.62+.2*sin(i),.171,7.23,.27)
+      }
+      for(let j=0;j<7;j++){
+        const z=-.2+j*1.41
+        for(let i=0;i<5;i++){
+          const x=s*(1.21+i*.81)
+          box(black,x,.23,z,.67,.5,.5)
+          box(fabric,x,.52,z,.724,.168,.72)
+          const h=gala?1.12:cold?.84:.99
+          b.put(0,walls,x,.79,z+.33,.72,h,.18,0,.1)
+          b.put(0,fabric,x,.88,z+.197,.64,.65,.13,0,.1)
+          if(gala)b.put(2,fabric,x,1.28,z+.29,.35,.17,.086)
+          if(cold)neon(x,1.1,z+.41,.29,.031,.047)
+          box(black,x+.37,.64,z,.095,.15,.68)
+        }
+        neon(s*.76,.024,z,.027,.023,1.19)
+      }
+      // Proscenium wings are outside the 8.42 m screen and behind the performer.
+      box(walls,s*5.55,3.42,-5.2,2.53,6.82,.48)
+      neon(s*4.32,3.23,-4.78,.033,4.48,.046)
+      for(let bay=0;bay<(high?4:2);bay++){
+        const x=bay?0:s*5.22,z=bay?0:-4.66
+        b.space=bay?new T.Matrix4().makeRotationY(-s*PI/2).scale(new T.Vector3(1.47,1,.52)).setPosition(s*6.59,0,-1.84+bay*3.43):undefined
+        box(black,x,3.46,z,1.55,5.75,.22)
+        box(walls,x,3.41,z+.14,1.43,5.57,.14)
+        const Z=z+.31
+        switch(id){
+          case 0:
+            for(let j=0;j<9;j++){
+              const y=1+j*.573
+              box(j%2?walls:fabric,x,y,Z,1.37,.515,.14)
+              box(black,x,y,Z+.08,.83,.249,.067)
+              neon(x,y+.051,Z+.122,.58,.047,.046)
+              b.bar(trim,.035,x-.245,y-.071,Z+.16,x+.245,y-.071,Z+.16)
+            }
+            break
+          case 1:
+            for(let i=0;i<25;i++){
+              const w=i%5?.28:.78
+              neon(x+s*(.64-w/2),1+i*.192,Z,w,.039,.1)
+            }
+            box(0xe63c31,x,3.62,Z+.13,1.61,.3,.2,-s*.34)
+            break
+          case 2:
+            b.put(4,cream,x,3.3,Z,.528,4.64,.53)
+            for(let j=0;j<6;j++)b.put(4,j%2?trim:fabric,x,j<3?1-.12*j:5.27+.12*(j-3),Z,.58+(j%3)*.06,.105,.63)
+            for(let i=-2;i<3;i++)b.put(4,0xb7a078,x+i*.18,3.16,Z+.49-Math.abs(i)*.068,.046,4.06,.041)
+            break
+          case 3:
+            for(let j=0;j<4;j++){
+              const y=1.38+j*1.27
+              box(black,x,y,Z,1.39,1.19,.25)
+              round(x,y,Z+.18,.466)
+              b.put(2,fabric,x,y,Z+.203,.373,.373,.141)
+              b.put(3,trim,x,y,Z+.33,.099,.099,.04)
+            }
+            break
+          case 4:
+            round(x,4.98,Z,.54)
+            neon(x,3.37,Z,.182,2.26,.16)
+            for(let j=0;j<3;j++)neon(x+.204*s,2.29+j*.266,Z,.5,.145,.16)
+            for(let j=0;j<8;j++)b.put(2,j%2?0x80b571:0x366341,x+.47*sin(j),1.27+j*.28,Z+.116,.103,.38,.158,0,0,1.12*cos(j))
+            break
+          case 5:
+            for(let j=0;j<5;j++)b.put(4,0x4e789f,x-.59+j*.3,3.49,Z,.082,5.96,.1)
+            for(let j=0;j<4;j++){
+              b.put(6,trim,x,1.75+j*.35,Z+.11,.63,.24,.15)
+              box(0x1d7a90,x,1.4+j*.35,Z+.06,1.29,.17,.13)
+            }
+            round(x,4.6,Z+.16,.48,0xf5774a)
+            break
+          case 6:
+            for(let i=0;i<12;i++){
+              const a=PI*i/6
+              neon(x+.621*sin(a),4.78+.621*cos(a),Z,.057,.29,.112,-a)
+            }
+            b.put(3,trim,x,4.78,Z,.37,.37,.23)
+            for(let j=0;j<9;j++)b.put(2,0x91adcf,x+.46*sin(j*6.97),3.6+.2*cos(j),Z,.365,.32,.231)
+            for(let j=0;j<5;j++)b.put(1,0x84e7ef,x-.42+.23*j,2.57-.14*(j%3),Z,.029,.71,.043,0,0,-.19)
+            break
+          case 7:
+            for(let j=0;j<3;j++){
+              const y=1.75+j*1.57
+              round(x,y,Z,.634)
+              const a=(j+s)*.87
+              neon(x+.21*sin(a),y+.21*cos(a),Z,.051,.435,.049,-a)
+              neon(x-.14,y+.12,Z,.049,.366,.049,.88)
+              for(let k=0;k<12;k++)neon(x+.47*sin(k*PI/6),y+.47*cos(k*PI/6),Z,.026,.076,.045,-k*PI/6)
+            }
+            break
+          case 8:
+            for(let j=0;j<3;j++){
+              const y=2+j*1.47
+              b.put(2,black,x,y,Z,.84,.83,.5)
+              b.put(3,cream,x,y,Z+.404,.64,.411,.264)
+              b.put(3,trim,x-s*.144,y-.101,Z+.604,.318,.316,.145)
+              b.put(3,black,x-s*.144,y-.101,Z+.745,.14,.22,.077)
+              b.put(3,cream,x-s*.224,y+.003,Z+.8,.036,.049,.025)
+            }
+            break
+          case 9:
+            for(let j=0;j<4;j++){
+              const y=1.48+j*1.18
+              box(fabric,x,y,Z,1.4,.92,.44)
+              neon(x,y+.22,Z+.24,1.09,.054,.046)
+              box(cream,x,y+.51,Z+.29,.48,.57,.034,-s*.23)
+              box(walls,x,y+.5,Z+.32,.37,.064,.029,-s*.23)
+            }
+            break
+          case 10:
+            for(let j=0;j<4;j++){
+              const y=1.1+j*1.366
+              if(j%2===0)round(x,y,Z,.54)
+              else{
+                for(const d of [-1,1]){
+                  neon(x+d*.47,y,Z,.085,1,.09)
+                  neon(x,y+d*.47,Z,1,.085,.09)
+                }
+              }
+              b.put(2,fabric,x,y,Z+.087,.292,.293,.276)
+            }
+            break
+          case 11:
+            for(let j=0;j<11;j++){
+              const y=1.19+j*.45,X=x+.414*sin(j)
+              for(const d of [-1,1])b.put(1,j%3?cream:trim,X+.16*d,y,Z,.398,.14,.118,0,0,d*.48)
+              b.put(5,gold,X,y-.12,Z,.069,.29,.12,0,0,PI)
+            }
+            break
+          case 12:
+            for(let j=-1;j<2;j++){
+              const h=3.14+j*.76,X=x+j*.49
+              b.put(4,0x68676e,X,h*.5+.52,Z,.211,h,.212)
+              for(let k=0;k<3;k++)b.put(4,trim,X,h+.49-k*.334,Z,.227,.162,.227)
+              for(let k=1;k<5;k++)b.put(2,0x415344,X+.068*sin(k),h+.46+k*.34,Z,.22+k*.046,.33,.291)
+            }
+            break
+          case 13:
+            for(let j=0;j<10;j++){
+              const y=1.29+j*.46
+              box(black,x,y,Z,1.534,.412,.311)
+              for(let k=0;k<8;k++)box(0x456677,x-.61+k*.174,y,Z+.16,.04,.274,.087)
+              b.put(3,j%3?trim:gold,x+.64,y,Z+.2,.047,.047,.047)
+            }
+            break
+          case 14:
+            for(let j=0;j<4;j++){
+              const y=1.4+j*1.177
+              box(fabric,x,y,Z,.966,1.05,.172)
+              b.put(3,trim,x,y,Z+.114,.221,.22,.037)
+              for(const d of [-1,1])for(let n=0;n<4;n++)neon(x+d*.65,y-.425+n*.266,Z,.16,.125,.095)
+            }
+            break
+          case 15:
+            for(let j=0;j<3;j++){
+              const y=1.86+j*1.73
+              neon(x,y,Z,.298,1.09,.123)
+              neon(x,y,Z,1.053,.302,.13)
+              round(x,y,Z,.711,0xb8cdda)
+            }
+            break
+          default:
+            for(let j=0;j<7;j++){
+              const y=1.18+j*.68
+              b.put(6,trim,x,y,Z,.67,.284,.143)
+              box(fabric,x,y-.09,Z,1.45,.16,.277)
+              for(const d of [-1,0,1])b.put(2,black,x+.36*d,y-.046,Z+.11,.158,.22,.131)
+            }
+        }
+        b.space=undefined
+      }
+    }
+    box(walls,0,.15,-4.88,12,.32,3.26)
+    neon(0,.3,-3.22,11,.016,.018)
+    box(black,0,4.5,-5.99,9.3,6,.9)
+    box(fabric,0,6.14,-5.41,12,1,.65)
+    neon(0,5.68,-5.064,11,.039,.037)
+    for(let k=-13;k<=13;k++){
+      const x=k*.33
+      if(gala){
+        b.put(2,fabric,x,6.36,-4.98,.342,.417+.26*cos(k*.73),.16)
+        b.put(3,trim,x,.505,-4.01,.051,.051,.04)
+      }else if(cold){
+        const h=Math.abs(.56*cos(k*1.7+id))+.11
+        neon(x,5.71+h*.5,-4.91,.083,h,.087)
+        neon(x,.58,-4.64,.23,.04,.17)
+      }else{
+        box(walls,x,6.23,-4.9,.252,.82,.133,k*.012)
+        neon(x,6.22,-4.82,.024,.72,.041,k*.012)
+      }
+    }
+    b.end()
   }
-  b.put(0,0x2a1325,0,.15,-4.88,12,.32,3.26)
-  b.put(1,0xe78359,0,.3,-3.22,11,.016,.018)
-  b.put(0,black,0,4.5,-5.99,9.3,6,.9)
-  b.put(0,0x771b2f,0,6.14,-5.41,12,1,.65)
-  b.put(1,gold,0,5.68,-5.064,11,.039,.037)
-  b.end()
   const {ctx,map}=canvas(high?1280:768,high?640:384)
   const sheet=new T.PlaneGeometry(8.42,4.21,48,1)
   const attr=sheet.attributes.position
@@ -369,6 +585,7 @@ export function theatre(parent:T.Scene,high:boolean,it:boolean,prefs:Preferences
   shade.end()
   let frame=-1
   function enter(id:number){
+    build(id)
     frame=-1
     const s=side(id),x=s*4.94,z=1.89
     booth.begin()
@@ -404,7 +621,9 @@ export function theatre(parent:T.Scene,high:boolean,it:boolean,prefs:Preferences
       }
     }
     lamp.end()
-    const col=festival[id][4],pulse=sin(t*3+id),k=cos(t*3+id)
+    const col=festival[id][4],dance=t*(2.45+.16*(id%7))+id
+    const pulse=sin(dance),k=cos(dance)
+    const blink=Math.abs(sin(seconds*1.25+id))<.075,trim=palettes[id][2]
     const h=1.51+(id%4)*.1,hip=.77+.11*pulse,dx=.17*k
     actor.rotation.y=.27*k+(s===1?-.61:.61)
     operator.begin()
@@ -427,14 +646,44 @@ export function theatre(parent:T.Scene,high:boolean,it:boolean,prefs:Preferences
     operator.put(0,col,0,(hip+h-.3)/2,0,.44,h-.3-hip,.28,0,0,.35*k)
     operator.put(0,cream,0,h-.51,.155,.052,.25,.03)
     operator.put(2,black,-dx,h,0,.326,.313,.262)
-    for(const d of [-1,1])operator.put(3,cream,-dx+.13*d,h,.232,.057,.091,.022)
-    operator.put(7,gold,-dx,h-.122,.252,.051,.056,.059)
-    if(id%3===0)operator.put(5,col,-dx,h+.46,0,.31,.52,.33)
-    if(id%3===1)operator.put(4,col,-dx,h+.31,0,.5,.083,.4)
-    if(id%3===2)for(const d of [-1,1])operator.put(5,col,-dx+.2*d,h+.42,0,.136,.47,.134,0,0,-d*.33)
+    for(const d of [-1,1]){
+      const x=-dx+.13*d
+      operator.put(3,cream,x,h,.232,.071,blink?.014:.092,.027)
+      if(!blink)operator.put(3,black,x+.021*sin(t),h+.011,.256,.024,.044,.011)
+      operator.put(1,trim,x,h+.126,.243,.124,.021,.013,0,0,d*.19*pulse)
+      operator.put(2,trim,-dx+d*.309,h-.014,0,.042,.092,.098)
+      operator.put(5,trim,-dx*.72+d*.083,h-.342,.166,.074,.148,.086,0,0,d*PI/2)
+      if(id%4===0)operator.put(7,gold,x,h,.262,.111,.111,.05)
+    }
+    operator.put(7,gold,-dx,h-.122,.252,.043,.051+.012*k,.061)
+    // Each performer borrows a silhouette from their stage.
+    const hat=(x:number,y:number,r:number,H:number,c:number=col)=>operator.put(4,c,x-dx,h+y,0,r,H,r)
+    const badge=(x:number,y:number,r:number,c=trim)=>operator.put(3,c,x-dx,h+y,.209,r,r,.041)
+    hat(0,.27,.325,.075,trim)
+    switch(id){
+      case 0:hat(0,.405,.261,.254);hat(0,.552,.285,.062,black);badge(0,.419,.056);break
+      case 1:for(let i=-2;i<=2;i++)operator.put(0,cream,i*.094-dx,h+.434,0,.067,.41-(i+2)*.049,.21);break
+      case 2:for(let i=-2;i<=2;i++)operator.put(2,cream,i*.099-dx,h+.38+.061*cos(i),0,.136,.146,.199);break
+      case 3:operator.put(0,col,-dx,h+.356,0,.518,.163,.43);for(let i=-2;i<=2;i++)badge(i*.08,.37,.025);break
+      case 4:operator.put(7,trim,-dx,h+.483,0,.161,.161,.057);badge(0,.32,.053);break
+      case 5:hat(0,.344,.324,.14,cream);hat(0,.41,.267,.04);badge(0,.32,.065);break
+      case 6:for(let j=0;j<9;j++)badge(.27*cos(j*PI/8),.29+.27*sin(j*PI/8),.046);break
+      case 7:operator.put(5,col,-dx,h+.46,0,.236,.52,.223);operator.put(5,trim,-dx,h+.649,0,.17,.247,.155,0,PI);break
+      case 8:badge(0,.4,.145,cream);operator.put(3,black,-dx+.04*k,h+.4,.253,.055,.085,.023);break
+      case 9:hat(0,.39,.244,.25,black);operator.put(0,cream,-dx,h+.535,0,.24,.15,.06,0,0,.17);break
+      case 10:operator.put(0,col,-dx,h+.385,0,.403,.25,.395);break
+      case 11:for(const d of [-1,1])operator.put(5,cream,-dx+d*.243,h+.407,0,.14,.53,.144,0,0,-d*.81);break
+      case 12:hat(0,.472,.188,.35);hat(0,.602,.207,.061,gold);break
+      case 13:hat(0,.38,.244,.202);for(let j=0;j<3;j++)hat(0,.35+j*.067,.248,.021,trim);break
+      case 14:for(const d of [-1,1])operator.put(7,trim,-dx+d*.132,h+.431,0,.121,.121,.052);break
+      case 15:hat(0,.36,.25,.211,cream);for(const d of [0,1])operator.put(1,pink,-dx,h+.36,.26,.04,.151,.02,0,0,d*PI/2);break
+      default:operator.put(5,col,-dx,h+.465,0,.3,.44,.28);badge(0,.662,.058)
+    }
     operator.end()
   }
   function restore(seconds:number,recovered:Echoes){
+    // A resumed final checkpoint can arrive here without a visit to a screening.
+    if(frame<0){enter(0);animate(0,0)}
     const tick=Math.floor(seconds*(prefs.reduced?1:12))
     if(actor.visible||tick!==frame){
       actor.visible=visitor.visible=false

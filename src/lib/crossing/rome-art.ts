@@ -66,9 +66,9 @@ function rock(){
   return m
 }
 // Tile in metres so that a six-metre arch and a narrow parapet share a masonry scale.
-function weathered(map:T.Texture,road=false){
+function weathered(map:T.Texture,road=false,ancient=false){
   const mat=new T.MeshStandardMaterial({roughness:road?.37:.89,map,metalness:road?.24:0})
-  mat.customProgramCacheKey=()=>road?'roma-asphalt':'roma-stone'
+  mat.customProgramCacheKey=()=>road?'roma-asphalt':ancient?'roma-travertine':'roma-stone'
   mat.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 romanPoint;\n'+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
       vec4 pp=vec4(transformed,1.);
@@ -97,12 +97,52 @@ function weathered(map:T.Texture,road=false){
         diffuseColor.rgb*=mix(.9,1.04-.33*grout-.19*block,contrast)*mineral*mix(.78,1.12,pits);
       `}
     `)
+    if(ancient)shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      // Eroded travertine, salt streaks, chips, and the archaeological floodlights.
+      float rainRun=texture2D(map,uvRoman*vec2(.553,.028)).r;
+      float age=texture2D(map,uvRoman*.156+rainRun*.055).r;
+      float ironStain=1.-smoothstep(.565,.865,age*.62+rainRun*.38);
+      float pores=1.-smoothstep(.697,.753,pits+mineral*.061);
+      float baseDirt=1.-smoothstep(.15,3.8,romanPoint.y-.67*age);
+      float arcadeY=mod(romanPoint.y+12.,12.);
+      float underLedge=smoothstep(9.12,11.42,arcadeY);
+      vec3 fadeStone=mix(vec3(1.,.945,.862),vec3(.409,.321,.287),ironStain);
+      diffuseColor.rgb*=fadeStone*(1.-.43*pores-.29*baseDirt-.19*underLedge);
+      vec2 ellipse=romanPoint.xz/vec2(94.,78.);
+      float radius=length(ellipse);
+      float phase=atan(ellipse.y,ellipse.x)*12.73239545;
+      float col=abs(fract(phase)-.5);
+      float ring=smoothstep(.916,.99,radius);
+      float upward=exp(-col*col*(21.-arcadeY*.89));
+      float wash=(.25+.75*upward)*exp(-.132*arcadeY);
+      float amber=(.51+.27*cos(phase*1.564)+.21*cos(phase*3.13));
+      totalEmissiveRadiance+=diffuseColor.rgb*vec3(3.43,1.45,.49)*wash*ring*(.781+amber*.81);
+      totalEmissiveRadiance+=vec3(.613,.21,.048)*(1.-smoothstep(.026,.144,col))*exp(-arcadeY*1.18)*ring;
+    `)
     if(road)shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
       roughnessFactor = .63 - pool*.426 + .053*(pits-.7);
     `)
   }
   return mat
 }
+function archivolt(){
+  // Fifteen separate voussoirs. The tapered reveal opens into the vault below.
+  const positions:number[]=[],uv:number[]=[],indices:number[]=[]
+  for(let i=0;i<15;i++){
+    const off=positions.length/3,reach=i===7?.64:.426+.047*Math.sin(4.56*i)
+    for(const z of [-reach,.11])for(const out of [0,1])for(const a of [pi*i/15+.006,pi*(i+1)/15-.006]){
+      positions.push((.347+.101*out)*Math.cos(a),(3.277+.652*out)*Math.sin(a),z)
+      uv.push(a/pi,out)
+    }
+    for(const face of [[0,2,3,1],[4,5,7,6],[1,3,7,5],[0,4,6,2],[0,1,5,4],[2,6,7,3]]){
+      const [a,b,c,d]=face.map(i=>off+i);indices.push(a,c,b,a,d,c)
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setIndex(indices);const solid=geo.toNonIndexed();solid.computeVertexNormals();geo.dispose();return solid
+}
+
 function arch(){
   const p=new T.Shape()
   p.moveTo(-.5,0);p.lineTo(-.5,1);p.lineTo(.5,1);p.lineTo(.5,0)
@@ -154,19 +194,19 @@ function contactMap(){
   const t=new T.DataTexture(buf,size,size);t.magFilter=T.LinearFilter;t.needsUpdate=true
   return t
 }
-type Shape='box'|'arch'|'round'|'ball'|'cone'|'canopy'|'mask'|'auto'|'glass'|'pool'
-type Finish='matte'|'light'|'stone'|'iron'|'wall'|'wet'|'shade'|'sheen'
+type Shape='voussoirs'|'box'|'arch'|'round'|'ball'|'cone'|'canopy'|'mask'|'auto'|'glass'|'pool'
+type Finish='matte'|'light'|'stone'|'iron'|'wall'|'aged'|'wet'|'shade'|'sheen'
 type Batch={geo:T.BufferGeometry;mat:T.Material;transforms:T.Matrix4[];colors:number[]}
 export class Art{
   batches=new Map<T.Object3D,Map<string,Batch>>()
-  shapes={box:new T.BoxGeometry(),round:new T.CylinderGeometry(.5,.5,1,14),ball:new T.SphereGeometry(.5,16,12),cone:new T.ConeGeometry(.5,1,9),arch:arch(),
+  shapes={voussoirs:archivolt(),box:new T.BoxGeometry(),round:new T.CylinderGeometry(.5,.5,1,14),ball:new T.SphereGeometry(.5,16,12),cone:new T.ConeGeometry(.5,1,9),arch:arch(),
     canopy:crowns(),pool:new T.PlaneGeometry().rotateX(-pi/2),
     auto:loft([[.191,.57,1.52,0],[.263,.77,1.859,.01],[.399,.851,1.964,0],[.611,.848,1.972,0],[.77,.835,1.91,.039],[.867,.781,1.776,.124],[.921,.758,1.423,.217],[.925,.003,.003,0]],.315),
     glass:loft([[.835,.773,1.43,.074],[1.028,.721,1.303,.18],[1.389,.633,.864,.254],[1.433,.61,.786,.276],[1.451,.021,.036,.33]],.421),
     mask:loft([[-.238,.01,.049,.186],[-.194,.164,.147,.206],[-.139,.221,.213,.169],[-.061,.267,.319,.07],[.011,.324,.351,.019],[.065,.366,.37,-.012],[.107,.354,.377,-.03],[.15,.343,.383,-.039],[.211,.368,.401,-.041],[.279,.394,.387,-.063],[.357,.389,.353,-.082],[.432,.35,.313,-.1],[.51,.263,.211,-.127],[.554,.162,.126,-.121],[.592,.012,.02,-.11]],.87,true)}
   stone=rock()
   contact=contactMap()
-  mats={shade:new T.MeshBasicMaterial({map:this.contact,transparent:true,opacity:.83,depthWrite:false}),sheen:new T.MeshBasicMaterial({map:this.contact,transparent:true,opacity:.28,depthWrite:false,blending:T.AdditiveBlending}),light:new T.MeshBasicMaterial(),matte:new T.MeshStandardMaterial({roughness:.72}),iron:new T.MeshStandardMaterial({metalness:.5,roughness:.24}),stone:new T.MeshStandardMaterial({roughness:.96,map:this.stone}),wall:weathered(this.stone),wet:weathered(this.stone,true)}
+  mats={shade:new T.MeshBasicMaterial({map:this.contact,transparent:true,opacity:.83,depthWrite:false}),sheen:new T.MeshBasicMaterial({map:this.contact,transparent:true,opacity:.28,depthWrite:false,blending:T.AdditiveBlending}),light:new T.MeshBasicMaterial(),matte:new T.MeshStandardMaterial({roughness:.72}),iron:new T.MeshStandardMaterial({metalness:.5,roughness:.24}),stone:new T.MeshStandardMaterial({roughness:.96,map:this.stone}),wall:weathered(this.stone),aged:weathered(this.stone,false,true),wet:weathered(this.stone,true)}
   dummy=new T.Object3D()
   put(g:T.Object3D,shape:Shape,c:number,x:number,y:number,z:number,width:number,height:number,depth:number,ry=0,finish:Finish='matte',rx=0,rz=0){
     const k=shape+finish
@@ -608,10 +648,194 @@ export function city(a:Art,g:T.Group,high:boolean){
   }
 }
 
+// Procedural storm canopy. It moves only with the view orientation, never with scene translation.
+function storm(g:T.Group,high:boolean){
+  if(typeof document==='undefined')return
+  const can=document.createElement('canvas'),n=can.width=high?1536:768,h=can.height=n/2
+  const c=can.getContext('2d')!,rng=prng(3142)
+  const dusk=c.createLinearGradient(0,.15*h,0,.53*h)
+  dusk.addColorStop(0,'#060d18');dusk.addColorStop(.59,'#121e30')
+  dusk.addColorStop(.87,'#364152');dusk.addColorStop(.97,'#795445');dusk.addColorStop(1,'#263244')
+  c.fillStyle=dusk;c.fillRect(0,0,n,h)
+  const x=.924*n,y=.409*h
+  for(const copy of [x,x-n]){
+    const moon=c.createRadialGradient(copy,y,1,copy,y,h*.27)
+    moon.addColorStop(0,'#ffe9c9');moon.addColorStop(.079,'#e1dbb8')
+    moon.addColorStop(.084,'#bcd5ef99');moon.addColorStop(.38,'#9cc8ff48');moon.addColorStop(1,'#577ab500')
+    c.fillStyle=moon;c.fillRect(0,0,n,h)
+  }
+  for(let i=0;i<38;i++){
+    const u=rng()*n,v=h*(.257+rng()*.233)
+    for(let j=0;j<68;j++){
+      const dx=u+(rng()-.5)*h*.52,dy=v+(rng()-.5)*h*.028,r=(.022+.077*rng())*h
+      const xx=(dx+n)%n
+      const cloud=c.createRadialGradient(0,0,.1,0,0,1)
+      cloud.addColorStop(0,j%8?'#07122130':'#97a5bc35');cloud.addColorStop(1,'#08101b00')
+      for(const px of [xx,xx>n/2?xx-n:xx+n]){
+        if(px< -r||px>n+r)continue
+        c.save();c.translate(px,dy);c.scale(r,r*.218);c.fillStyle=cloud;c.fillRect(-1,-1,2,2);c.restore()
+      }
+    }
+  }
+  const map=new T.CanvasTexture(can);map.colorSpace=T.SRGBColorSpace
+  const mat=new T.MeshBasicMaterial({map,fog:false,side:T.BackSide,depthWrite:false})
+  mat.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\ngl_Position = projectionMatrix * vec4(mat3(viewMatrix)*transformed,1.0);')
+  }
+  const dome=new T.Mesh(new T.SphereGeometry(299,64,32),mat);dome.frustumCulled=false;dome.renderOrder=-9999;g.add(dome)
+}
+
+// The western skyline is theatrical scenery outside the OSM road corridor.
+function vista(a:Art,g:T.Group,high:boolean){
+  const r=prng(404),box=a.box.bind(a)
+  const plaster=[0x805448,0x76504a,0x8c6955,0xa57455,0x4c4947,0x544235]
+  const row=(x:number,z:number,ang:number,w:number,h:number,depth:number,detail:boolean)=>{
+    const origin=vec(x,0,z),base=plaster[Math.floor(r()*plaster.length)]
+    const piece=(side:number,dy:number,d:number,width:number,height:number,thick:number,col:number,finish:Finish='matte')=>{
+      const b=along(origin,ang,depth/2+d,side)
+      box(g,col,b.x,dy,b.z,width,height,thick,ang,finish)
+    }
+    box(g,base,x,h/2-.16,z,w,h,depth,ang,'wall')
+    box(g,0x302b2f,x,h,z,w+.59,.33,depth+.57,ang)
+    box(g,0xa18b77,x,h+.19,z,w+.81,.1,depth+.76,ang)
+    box(g,0x614337,x+.7,h+1.24,z,3.8,2.4,4.7,ang,'wall')
+    box(g,0x2d2627,x+.7,h+2.52,z,4.1,.2,4.9,ang)
+    const offset=r()*w*.36
+    piece(offset,h+1,-2,.79,2,.75,0x715249,'wall')
+    piece(offset,h+2.13,-2,1.1,.22,1.1,0x3b342f)
+    if(r()>.46){
+      piece(-1,h+3,-2,.068,6,.067,0x252731)
+      for(let j=0;j<4;j++)piece(-1,h+5.9-j*.38,-2,1.4+j*.34,.068,.075,0x1e1f29)
+      if(r()>.46)piece(-1,h+6.03,-2,.15,.13,.15,0xc93215,'light')
+    }
+    const floors=Math.floor(h/3.3),bays=Math.floor(w/3.1)
+    for(let f=0;f<floors;f++){
+      const y=h-2.2-3.23*f
+      if(detail||f===0)piece(0,y-1.42,.09,w+.14,.164,.25,0x92725f,'stone')
+      for(let j=0;j<bays;j++){
+        const s=(j+.5)*w/bays-w/2
+        const lit=r(),light=lit>.851?(lit>.961?0x758890:lit>.918?0xcb8140:0x805039):0x11161e
+        piece(s,y,.021,1.29,1.91,.094,light,'light')
+        if(!detail)continue
+        piece(s,y+1.041,.097,1.62,.147,.31,0xac8467)
+        piece(s,y-.995,.165,1.51,.19,.39,0x91786a)
+        piece(s,y,.094,.084,1.94,.04,0x251d1b)
+        piece(s,y+.29,.095,1.29,.061,.041,0x241d19)
+        for(const sign of [-1,1])piece(s+sign*.865,y,.07,.39,1.838,.155,0x222d29)
+        if((j+f)%4===1){
+          piece(s,y-.914,.438,2.31,.14,.93,0x8e7565)
+          piece(s,y-.324,.85,2.29,.059,.067,0x232125)
+          for(let l=-3;l<=3;l++)piece(s+l*.353,y-.63,.84,.042,.59,.042,0x1d1b20)
+        }
+      }
+    }
+  }
+  for(let i=5;i<38;i++){
+    if(Math.abs(i-21)<4)continue
+    const t=tau*i/42,d=155+r()*24
+    row(Math.cos(t)*d,Math.sin(t)*d,pi/2-t,17+r()*6,13+r()*18,17,false)
+  }
+  for(const sign of [-1,1]){
+    for(let i=0;i<5;i++){
+      const x=-107-20*i,z=sign*(26+4*r())
+      row(x,z,sign>0?0:pi,18.3,18+r()*14,15,high&&i<4)
+    }
+    for(let i=0;i<4;i++)row(-183-r()*14,sign*(11+i*23),-pi/2,20,19+r()*16,15,high&&i<2)
+    for(let i=0;i<5;i++){
+      const x=-112-14*i,z=sign*14.37
+      const glare=0xff9951
+      a.rod(g,vec(x,0,z),vec(x,6.65,z),.148,0x241d1c)
+      a.put(g,'round',glare,x,6.68,z,.58,.41,.58,0,'light')
+      a.put(g,'pool',0xfe791c,x,.021,z,8,1,8,0,'sheen')
+      halo(g,glare,x,6.73,z,4.5,4.5,.57)
+    }
+  }
+  // Suspended wires between the two rows of façades.
+  for(let i=0;i<5;i++){
+    const x=-108-i*14
+    for(let l=0;l<12;l++){
+      const cable=(k:number)=>vec(x+Math.sin(k/12*pi),11+i%2*4-2.71*Math.sin(k*pi/12),-21+3.5*k)
+      a.rod(g,cable(l),cable(l+1),.036,0x16181d)
+    }
+  }
+  // Front of the landing building faces the last gallery of the Colosseum.
+  for(let f=0;f<4;f++){
+    const h=f*3.47+2.16
+    box(g,0xb5967c,-136.35,h-1.21,0,.39,.245,24,0,'stone')
+    for(let j=-3;j<=3;j++){
+      const z=3.1*j
+      box(g,0x443329,-136.42,h,z,.235,2.43,1.79)
+      box(g,r()>.79?0x996543:0x101b23,-136.26,h,z,.082,2.12,1.41,0,'light')
+      box(g,0x251d19,-136.2,h,z,.04,2.14,.093)
+      box(g,0x261f20,-136.19,h+.349,z,.05,.101,1.47)
+      box(g,0xb09070,-136.16,h+1.2,z,.49,.204,1.93,0,'stone')
+      if(j%2){
+        box(g,0x7d695b,-135.88,h-1.13,z,1.31,.18,2.24,0,'wall')
+        box(g,0x181818,-135.32,h-.29,z,.06,.076,2.32)
+        for(let l=-4;l<=4;l++)box(g,0x191817,-135.32,h-.71,z+l*.273,.047,.861,.048)
+      }
+    }
+  }
+}
+function piazza(a:Art,g:T.Group,high:boolean){
+  const r=prng(2010),box=a.box.bind(a)
+  // Ruined precinct walls rendered as uneven courses of individually fractured blocks.
+  const stone=[0x645346,0x806c57,0x563e31,0xb09272,0x5c4b38,0x836452]
+  for(const sign of [-1,1]){
+    for(let j=0;j<6;j++){
+      const origin=vec(105+9.2*j,0,sign*(13+r()*10)),angle=pi/2+sign*r()*.77
+      box(g,0x373a28,origin.x,.032,origin.z,7.621,.173,6.45,angle,'stone')
+      a.put(g,'pool',0x09090d,origin.x,.164,origin.z,12,1,7.1,angle,'shade')
+      for(let m=-4;m<=4;m++){
+        const count=Math.floor(2+4*r())
+        for(let l=0;l<count;l++){
+          const q=along(origin,angle,r()*.12,m*.805)
+          box(g,stone[Math.floor(r()*6)],q.x,.33+l*.433,q.z,.776+r()*.053,.419,.83,angle+r()*.08,'wall',r()*.034,r()*.043)
+        }
+      }
+      const shaft=along(origin,angle,1.51,1.37),height=(j%3===0?4.1:1)+r()*3.26
+      box(g,0x7d6858,shaft.x,.278,shaft.z,1.696,.539,1.69,angle,'wall')
+      const drum=Math.ceil(height/.76)
+      for(let i=0;i<drum;i++){
+        const d=1.16-.024*i
+        a.put(g,'round',i%2?0xa38564:0x9a8064,shaft.x+r()*.053,.876+.758*i,shaft.z,d,.749,d,angle,'wall',r()*.055)
+      }
+      if(high&&j%3===1){
+        const p=along(origin,angle,-2,2)
+        a.put(g,'round',0x75634e,p.x,.625,p.z,1.03,4.12,1.03,angle,'wall',pi*.493)
+      }
+      for(let i=0;i<(high?25:9);i++){
+        const q=along(origin,angle,(r()-.5)*5.87,(r()-.5)*7.391),w=.19+r()*.428
+        box(g,stone[Math.floor(r()*6)],q.x,.123,q.z,w,.12+r()*.403,w*.752,r()*pi,'stone',.31*r(),r()*.66)
+      }
+      if(high){
+        for(let i=0;i<33;i++){
+          const q=along(origin,angle,(r()-.5)*5.77,(r()-.5)*6.731)
+          a.put(g,'cone',i%2?0x393e24:0x495332,q.x,.273,q.z,.193,.2+.43*r(),.136,r()*pi,'matte',r()*.63)
+        }
+      }
+    }
+    // A row of period lamps and low stone steps leading toward the outer ring.
+    for(let i=0;i<7;i++){
+      const x=101+8.8*i,z=9.27*sign,h=4.78
+      a.put(g,'round',0x302a2a,x,.47,z,.453,.97,.453)
+      a.put(g,'round',0x241e1b,x,h/2,z,.138,h,.138)
+      for(const y of [.866,1.12,h-.18,h])a.put(g,'round',0x5e4934,x,y,z,.306,.093,.306)
+      box(g,0xffd798,x,h+.414,z,.475,.817,.475,0,'light')
+      for(const d of [-1,1])for(const e of [-1,1])box(g,0x201c1a,x+d*.241,h+.428,z+e*.241,.038,.862,.038)
+      a.put(g,'cone',0x231e21,x,h+1.09,z,.939,.491,.939)
+      halo(g,0xffac5d,x,h+.45,z,3.8,4.34,.66)
+      a.put(g,'pool',0xfe863a,x,.037,z,6.213,1,7.68,0,'sheen')
+    }
+    for(let i=0;i<4;i++)box(g,0x766856,98.77+i*.478,.713-i*.197,sign*19,.49,1.1,21,0,'wall')
+  }
+}
+
 export function amphitheatre(a:Art,g:T.Group,high:boolean){
   const box=a.box.bind(a),rnd=prng(38)
   const tint=[0xedceab,0xc3a483,0xd9b69b,0xe2c197,0xe3c8b3]
   const stone=()=>tint[Math.floor(rnd()*tint.length)]
+  storm(g,high);vista(a,g,high);piazza(a,g,high)
   const ramp=passage.pts.slice(115)
   const intersects=(q:T.Vector3,low:number,high:number,pad:number)=>ramp.some(r=>r.y+2.35>=low&&r.y-.1<=high&&Math.hypot(r.x-q.x,r.z-q.z)<pad)
   // Roman amphitheatre. 80 bays on each of three orders. Broken south facade.
@@ -622,25 +846,89 @@ export function amphitheatre(a:Art,g:T.Group,high:boolean){
     for(let k=0;k<3;k++){
       if(!standing&&k>0&&(k>1||i>12&&i<32))continue
       const y=k*12
-      a.put(g,'arch',stone(),p.x,y,p.z,w+.03,11.76,3.8,hd,'wall')
-      box(g,stone(),p.x,y+11.64,p.z,w+.37,.7,4.52,hd,'wall')
+      a.put(g,'arch',stone(),p.x,y,p.z,w+.03,11.76,3.8,hd,'aged')
+      box(g,stone(),p.x,y+11.64,p.z,w+.37,.7,4.52,hd,'aged')
       box(g,0x80624f,p.x,y+10.98,p.z,w+.21,.16,4.11,hd)
       const q=oval(t-pi/80,96,80)
-      a.put(g,'round',stone(),q.x,y+5.23,q.z,.94,9.82,.94,0,'wall')
-      for(const [dy,width] of [[.45,1.45],[9.95,1.25],[10.23,1.4]])box(g,stone(),q.x,y+dy,q.z,width,.43,width,hd,'wall')
+      a.put(g,'round',stone(),q.x,y+5.23,q.z,.94,9.82,.94,0,'aged')
+      for(const [dy,width] of [[.45,1.45],[9.95,1.25],[10.23,1.4]])box(g,stone(),q.x,y+dy,q.z,width,.43,width,hd,'aged')
+      const mouth=along(p,hd,1.88)
+      a.put(g,'voussoirs',stone(),mouth.x,y+6.68,mouth.z,w,1,1,hd,'aged')
+      const innerPier=along(p,hd,-4.58,w*.498)
+      if(!(k===0&&(i===0||i===79))&&!intersects(innerPier,y,y+11.64,6.1)){
+        box(g,0x76513b,innerPier.x,y+5.8,innerPier.z,w*.294,11.58,5.63,hd,'wall')
+        const ceiling=along(p,hd,-4.87)
+        if(!intersects(ceiling,y+9.7,y+11.67,7.2))
+          box(g,0x53372a,ceiling.x,y+10.71,ceiling.z,w+1,1.91,6.43,hd,'wall')
+        if(k>0&&!intersects(ceiling,y-.88,y+.05,7.2))
+          box(g,0x684d3c,ceiling.x,y-.501,ceiling.z,w+1,.92,6.43,hd,'wall')
+      }
+      for(const side of [-1,1]){
+        const spring=along(p,hd,1.916,.418*w*side)
+        box(g,stone(),spring.x,y+6.68,spring.z,w*.19,.277,.76,hd,'aged')
+        const rail=along(p,hd,1.673,.413*w*side)
+        box(g,0x665041,rail.x,y+3.173,rail.z,w*.108,6.27,.598,hd,'wall')
+      }
+      const cornice=along(p,hd,2.067)
+      box(g,0x39271f,cornice.x,y+10.614,cornice.z,w+.439,.129,.37,hd,'wall')
+      box(g,0xd1b490,cornice.x,y+10.744,cornice.z,w+.484,.142,.64,hd,'aged')
+      if(i!==0&&i!==40){
+        const aperture=along(p,hd,-.91)
+        if(k===0){
+          a.put(g,'pool',0x09090c,aperture.x,.005,aperture.z,7.78,1,12.41,hd,'shade')
+          // Fence off the dark chambers lining the accessible entrance.
+          for(let l=-4;l<=4;l++){
+            const t=along(aperture,hd,0,w*l*.073)
+            box(g,0x191510,t.x,1.181,t.z,.071,2.34,.067,hd,'iron')
+          }
+          for(const y of [.51,1.84])box(g,0x211c17,aperture.x,y,aperture.z,w*.689,.09,.08,hd)
+        }
+        const rear=along(p,hd,-6.84)
+        if(!intersects(rear,y,y+10.05,6.78)){
+          box(g,0x2a1812,rear.x,y+4.86,rear.z,w+.17,9.76,.31,hd,'wall')
+          const glow=along(p,hd,-5.072)
+          if((i+2*k)%3===1){
+            box(g,0xe27934,glow.x,y+2.86,glow.z,1.13,.089,1.06,hd,'light')
+            if(high&&(i<12||i>67))halo(g,0xfe7830,glow.x,y+2.89,glow.z,4.2,5.4,.51)
+          }
+        }
+      }
       if(high){
-        for(let l=0;l<=10;l++){
-          const angle=pi*l/10,point=along(p,hd,1.98,.383*w*Math.cos(angle))
-          box(g,stone(),point.x,y+6.65+3.45*Math.sin(angle),point.z,1.02,.58,.47,hd,'wall',0,angle-pi/2)
+        for(let l=0;l<6;l++){
+          const level=y+1.654+l*1.371
+          a.put(g,'round',0x6a5541,q.x,level,q.z,.969,.051,.969,0,'wall')
+        }
+        for(const [dy,width] of [[.84,1.126],[9.664,1.174],[10.49,1.58]]){
+          a.put(g,'round',stone(),q.x,y+dy,q.z,width,.161,width,0,'aged')
+        }
+        // Missing iron clamps leave uneven holes in the ancient stone.
+        for(let l=0;l<7;l++){
+          const q=along(p,hd,1.931,w*(.36+.102*rnd())*(l%2?1:-1))
+          box(g,0x1a1614,q.x,y+.96+5.21*rnd(),q.z,.073+.125*rnd(),.06+.11*rnd(),.091,hd)
         }
       }
     }
     if(standing){
-      box(g,stone(),p.x,41.6,p.z,w+.12,11.34,3.66,hd,'wall')
-      box(g,stone(),p.x,47.55,p.z,w+.33,1.1,4.54,hd,'wall')
+      box(g,stone(),p.x,41.6,p.z,w+.12,11.34,3.66,hd,'aged')
+      box(g,stone(),p.x,47.55,p.z,w+.33,1.1,4.54,hd,'aged')
       const q=along(p,hd,1.96,0)
-      if(i%2===0)box(g,0x281e19,q.x,41.39,q.z,2.4,3.8,.1,hd)
-      box(g,stone(),prev.x,41.5,prev.z,1.32,10.82,4.03,hd,'wall')
+      if(i%2===0){
+        box(g,0x140e0c,q.x,41.39,q.z,2.4,3.8,.1,hd)
+        box(g,0xc0a37c,q.x,39.46,q.z,2.81,.274,.51,hd,'aged')
+        box(g,0x937153,q.x,43.46,q.z,2.92,.293,.48,hd,'aged')
+      }
+      for(const side of [-1,1]){
+        const girt=along(q,hd,.094,w*.286*side)
+        box(g,stone(),girt.x,44.728,girt.z,.491,.727,.92,hd,'aged')
+        box(g,0x211b16,girt.x,44.422,girt.z,.32,.196,1.01,hd)
+      }
+      const crown=along(p,hd,2.04)
+      box(g,0xd2b99c,crown.x,46.707,crown.z,w+.23,.17,.642,hd,'aged')
+      if(high)for(let l=-3;l<=3;l++){
+        const tooth=along(crown,hd,.05,l*w*.128)
+        box(g,0xc8ae8a,tooth.x,46.37,tooth.z,.32,.47,.439,hd,'aged')
+      }
+      box(g,stone(),prev.x,41.5,prev.z,1.32,10.82,4.03,hd,'aged')
     }
     const inner=oval(t,69,54)
     if(i>2&&i<78&&!intersects(inner,0,20,7.9)){
@@ -665,8 +953,13 @@ export function amphitheatre(a:Art,g:T.Group,high:boolean){
   box(g,0x735844,-75,-.22,0,249,.4,7.2,0,'wall')
   box(g,0x6d6055,161,-.22,0,135,.4,7.22,0,'wall')
   const door=group(g)
+  for(const side of [-1,1]){
+    for(let i=0;i<6;i++)box(door,0x121314,92.01,2.67,side*(.139+i*.293),.258,5.15,.048,0,'iron')
+    for(let j=0;j<4;j++)box(door,0x342628,92.06,.35+1.39*j,side*.88,.09,.111,1.73,0,'iron')
+    box(door,0xaf794a,92.09,1.88,side*.244,.16,.68,.069,0,'iron')
+  }
   box(door,0x271612,91.75,2.65,0,.4,5.3,6.9)
-  sign(door,'XII   •   SUB ARENA',92,2.78,0,3.74,.56,'#ffb990','#2c0807',pi/2)
+  sign(door,'XII   •   SUB ARENA',92.18,2.78,0,3.74,.56,'#ffb990','#2c0807',pi/2)
   for(const side of [-1,1]){
     box(g,0xff6532,92.01,2.16,side*1.78,.09,4.3,.063,0,'light')
     halo(g,0xff5d24,92.1,2.2,side*1.77,3,7)
@@ -724,22 +1017,8 @@ export function amphitheatre(a:Art,g:T.Group,high:boolean){
     sign(relic,String(i+1).padStart(2,'0'),0,.79,0,.41,.26,'#ffdead','#241512')
     return relic
   })
-  // Keep the playable ramp surface above the ruins by retiring intersecting decoration.
-  for(let i=0;i<42;i++){
-    if(i<=4||i>=38||Math.abs(i-21)<2)continue
-    const t=tau*i/42,r=158+rnd()*40,h=11+rnd()*18
-    box(g,0x322c34,Math.cos(t)*r,h/2,Math.sin(t)*r,14+rnd()*17,h,19,t,'wall')
-    for(let j=0;j<7;j++)box(g,0x986842,Math.cos(t)*(r-10)+j-3,h*.82,Math.sin(t)*(r-10),.75,1.34,.74,0,'light')
-  }
   const exit=group(g,-147,15,0)
   for(const s of [-1,1]){
-    for(let i=0;i<5;i++){
-      const h=14+rnd()*19
-      box(exit,0x5f5354,-30-i*12,h*.5-15,s*(8+13*rnd()),10,h,12,0,'wall')
-      for(let j=0;j<12;j++){
-        box(exit,j%3?0x111921:0xef9f58,-24.94-i*12,h-17-3*Math.floor(j/3),s*13+2*(j%3),.08,1.36,.98,0,'light')
-      }
-    }
     const tank=vec(-6,1.8,s*6.28)
     a.put(exit,'round',0x856545,tank.x,tank.y,tank.z,2.1,3.55,2.1,0,'iron')
     for(let j=0;j<6;j++)a.put(exit,'round',0x3c3934,tank.x,.38+j*.587,tank.z,2.157,.081,2.157)
@@ -760,7 +1039,13 @@ export function amphitheatre(a:Art,g:T.Group,high:boolean){
   box(exit,0x82ffdb,-1.99,3.12,0,.09,.13,2.65,0,'light')
   sign(exit,'USCITA   ↗',-1.97,3.63,0,2.09,.46,'#bbffe9','#072e2a',pi/2)
   a.rod(g,vec(-93,28.52,0),vec(-141,17.41,0),.061,0x211a16)
-  a.rod(g,vec(-141,14,0),vec(-141,17.62,0),.14,0x3d3630)
+  // Suspend the landing eye above the player. Keep the centreline clear through dismount.
+  a.rod(g,vec(-141,17.48,-1.86),vec(-141,17.48,1.86),.128,0x3d3630)
+  for(const side of [-1,1]){
+    a.rod(g,vec(-141,14.95,side*1.78),vec(-141,17.54,side*1.78),.14,0x3d3630)
+    a.rod(g,vec(-141,16.75,side*1.78),vec(-141,17.46,side*1.09),.085,0x3d3630)
+    box(g,0xff9459,-140.915,17.3,side*1.78,.086,.125,.133,0,'light')
+  }
   a.rod(g,vec(-92,28.52,-2),vec(-92,28.52,2),.12,0xddd2b0)
   for(const s of [-1,1])a.rod(g,vec(-92,25,s*2),vec(-92,28.52,s*2),.17,0x644139)
   return {route,fragment,door}
