@@ -222,9 +222,19 @@ export function run(host:HTMLElement,o:Options){
   injuryView=chapter?parasite(camera):undefined
   scene.add(camera);scene.background=new T.Color(0x040608)
   torch=new T.SpotLight(0xffefd7,115,35,.44,.68,1.62);torch.position.set(.13,-.1,-.06);torch.target.position.set(.02,-.1,-7)
+  r.shadowMap.enabled=chapter===1
+  if(chapter===1){
+   r.shadowMap.type=T.PCFShadowMap
+   torch.castShadow=true
+   torch.shadow.mapSize.setScalar(o.lite?512:1024)
+   torch.shadow.camera.near=.145
+   torch.shadow.normalBias=.021
+   torch.shadow.bias=-.00013
+   torch.shadow.radius=1.6
+  }
   camera.add(torch,torch.target)
   w={scene,camera,lang:o.lang,high:!o.lite,reduced:o.reduced,mild:o.low,it,pos:new T.Vector3(),yaw:0,pitch:0,eye:1.64,cinematic:false,speed:1,hp:1200,
-    move,hurt,hud,say,sound:sound.sound,music:sound.music,checkpoint,done:()=>{finished=true}}
+    move,hurt,hud,say,audio:sound.audio,sound:sound.sound,music:sound.music,checkpoint,done:()=>{finished=true}}
   resize();levels()
   try{
    const [module]=await Promise.all([chapters[chapter](),chapter===0?sound.narration():undefined])

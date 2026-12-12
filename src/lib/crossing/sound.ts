@@ -79,5 +79,5 @@ export function orchestra(){
   o.start();o.stop(now+length)
  }
  function dispose(){clear();abort.abort();active.forEach(n=>n.stop());limiter.disconnect();bus.disconnect()}
- return {music,levels,resume,pause,dispose,sound,clear,narration,speak,now:()=>ctx.currentTime}
+ return {audio:{ctx,fx,noise},music,levels,resume,pause,dispose,sound,clear,narration,speak,now:()=>ctx.currentTime}
 }

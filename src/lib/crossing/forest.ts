@@ -1,3 +1,5 @@
+import {hunter,pursuit as roadChase} from './forest-hunt'
+import {forestSound} from './forest-sound'
 import * as T from 'three'
 import type {World,Frame,Factory} from './api'
 import {glowMap,vec,seed,places,car,woodland,group,mesh,halo,ceramic,TAU} from './forest-land'
@@ -138,7 +140,8 @@ export const create:Factory=(w,resume)=>{
   const save=(data:Record<string,unknown>)=>w.checkpoint(signal?{...data,signal,mask}:{...data,mask})
   let stage:Stage='woods',elapsed=0,reading=-1,bookTime=0
   let roadReady=false,transitioned=false,count=0
-  let attack=0,rest=0,alert=0,roar=0,pulse=0,pursuit=false,warn=0,boost=0
+  const brain=hunter(),overtake=roadChase(),layers=forestSound(w.audio)
+  let rest=0,pulse=0,pursuit=false,warn=0
   let steer=0,brake=0,lastBarrier=-1,pathAt=-1,routeAt=-1,routeId=-1
   let waypoint=[0,0],guide=[0,0],initial=vec(),orbital=false,scored=false
   const written=new T.MeshBasicMaterial({color:0xff9d49})
@@ -174,6 +177,7 @@ export const create:Factory=(w,resume)=>{
     })
   }
   function stageTo(s:Stage){
+    if(s!=='woods'&&s!=='verge')layers?.silence()
     stage=s;elapsed=0;w.driving=s==='chase'
     road.visible=s!=='woods'
     woods.visible=s==='woods'
@@ -196,6 +200,7 @@ export const create:Factory=(w,resume)=>{
       }
       jaw.position.set(count?-3:8,0,count?14:22)
       if(jaw.position.distanceTo(w.pos)<13)jaw.position.set(9,0,-12)
+      if(count)brain.signal(w.pos.x,w.pos.z)
       w.say(signal===3?text.frequency+' ✓':signal?nextSignal():text.wake,4)
     }
     if(s==='drive'){
@@ -216,6 +221,7 @@ export const create:Factory=(w,resume)=>{
       w.say(text.run,3)
     }
     if(s==='verge'){
+      ember.color.setHex(0xff9b54);ember.intensity=3.8
       w.music('chase')
       save({stage:'verge'})
       chassis.position.set(.13,.05,roadEnd)
@@ -223,7 +229,7 @@ export const create:Factory=(w,resume)=>{
       w.pos.set(-1.59,0,roadEnd-1.6)
       w.yaw=-.14;w.pitch=-.04
       jaw.position.set(0,0,roadEnd+13)
-      rest=attack=0;alert=1
+      rest=0;brain.signal(w.pos.x,w.pos.z)
       w.say(text.last,2.3)
     }
     if(s==='rupture'){
@@ -247,6 +253,7 @@ export const create:Factory=(w,resume)=>{
   }
   function collect(i:number){
     const entry=letters[i]
+    layers?.silence()
     reading=i;bookTime=0
     w.cinematic=true
     entry.base.visible=false
@@ -260,7 +267,7 @@ export const create:Factory=(w,resume)=>{
       mask|=1<<i
       save({last:i})
       rest=Math.max(1.7,rest)
-      attack=0
+      brain.signal(w.pos.x,w.pos.z)
       if(count===1)w.say(text.beam,3)
     }
     w.sound('chime')
@@ -285,53 +292,57 @@ export const create:Factory=(w,resume)=>{
       if(final)stageTo('rupture')
     }
   }
-  function hunt(f:Frame){
+  function hunt(f:Frame,walking:boolean){
     const j=jaw.position,p=w.pos
     const d=hypot(p.x-j.x,p.z-j.z),h=3+count
-    const end=stage==='verge'
-    const clear=end||field.clear(j.x,j.z,p.x,p.z)
-    const targetAngle=facing(j.x,j.z)
-    const beam=f.light&&clear&&Math.abs(targetAngle)<.24&&d<16&&boost<2.8
-    boost=clamp(boost+(beam?f.dt: -f.dt*.34),0,3.2)
-    if(clear&&(d<15||d<33&&f.light)||d<22&&f.run||count||end)alert=1
-    else alert=Math.max(0,alert-f.dt*.16)
-    const moving=alert>0&&rest<=0&&elapsed>(end?.45:2.6)
-    if(!end&&moving&&f.time>pathAt){waypoint=path(j.x,j.z,p.x,p.z);pathAt=f.time+.34}
-    const dx=(end||clear?p.x:waypoint[0])-j.x,dz=(end||clear?p.z:waypoint[1])-j.z
+    const end=stage==='verge',clear=end||field.clear(j.x,j.z,p.x,p.z)
+    const targetAngle=facing(j.x,j.z),pan=-Math.sin(targetAngle)
+    const active=rest<=0&&elapsed>(end?.45:1.75)
+    const r=1.08+.121*h,trail=brain.trail()
+    const result=brain.step({
+      dt:active?f.dt:0,distance:d,clear,walking,running:f.run,lit:f.light,angle:targetAngle,pitch:w.pitch,
+      pages:count,mild:w.mild,road:end,x:p.x,z:p.z,atTrail:hypot(trail.x-j.x,trail.z-j.z)<.79,contact:d<r+1.08
+    })
+    const {phase,x,z,entry,speed,beam,spent,blind}=result
+    const search=phase==='search'||phase==='listen'||phase==='still'
+    const moving=active&&speed>0
+    const attack=active?result.strike:0,tension=active?result.wind:0
+    if(!end&&moving&&(f.time>pathAt||entry)){
+      waypoint=path(j.x,j.z,x,z);pathAt=f.time+.27
+    }
+    const dx=(end||clear&&blind===0?x:waypoint[0])-j.x,dz=(end||clear&&blind===0?z:waypoint[1])-j.z
     const l=hypot(dx,dz)||.01
-    const v=(end?7.2:1.55+count*.48)*(w.mild?.73:1)*(beam?.32:1)*(signal===3?.76:1)
-    const s=Math.min(l,v*f.dt)/l
-    const r=1.08+.121*h
-    if(moving&&d>r+.27){
+    const s=Math.min(l,speed*(signal===3?.76:1)*f.dt)/l
+    if(moving&&(!clear||d>r+.27)){
       if(end||field.open(j.x+dx*s,j.z))j.x+=dx*s
       if(end||field.open(j.x,j.z+dz*s))j.z+=dz*s
     }
     j.y=end?0:field.floor(j.x,j.z)
-    jaw.rotation.y=Math.atan2(p.x-j.x,p.z-j.z)
-    if(d<r+1.08&&clear&&moving){
-      if(attack===0)w.sound('rush',-.6)
-      attack+=f.dt*(w.mild?1.2:1.65)
-      if(attack>=1){
-        const damage=(w.mild?63:137)+count*(w.mild?7:22)
-        w.hurt(damage);w.sound('impact')
-        rest=w.mild?2.45:1.6;attack=0
-      }
-    }else attack=0
+    const yaw=phase==='still'?jaw.rotation.y:Math.atan2(x-j.x,z-j.z)+(phase==='search'?Math.sin(f.time*1.41)*.81:0)
+    const delta=yaw-jaw.rotation.y
+    jaw.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-f.dt*(search?2.45:9)))
+    if(active&&entry){
+      if(phase==='coil'||phase==='strike')w.sound('rush',pan)
+      if(phase==='surge'||phase==='listen'&&d<19)w.sound('growl',pan)
+    }
+    if(result.hit&&active){
+      const damage=(w.mild?63:137)+count*(w.mild?7:22)
+      w.hurt(damage);w.sound('impact',pan)
+    }
     rest-=f.dt
-    monster.pose(f.dt,h,moving,attack)
+    monster.pose(f.dt,h,moving,attack,tension,phase==='surge',phase==='listen'||phase==='still',d,field.floor,end,p)
     red.position.copy(j);red.position.y+=Math.min(h*.49,3.5)
-    red.intensity=2.1+attack*15
+    red.intensity=(1.03+result.breath+attack*11+tension*6)*(w.mild?.54:1)
     const near=clamp(1-d/26,0,1)
-    if(near>.36&&moving&&f.time>roar){
-      roar=f.time+3.75
-      w.sound('growl',-Math.sin(targetAngle))
-    }
+    layers?.update(f.time,phase,targetAngle,result.breath,clear,tension,w.mild)
     if(near>.26&&f.time>pulse){
-      pulse=f.time+1.6-near*1.1;w.sound('pulse',-Math.sin(targetAngle))
+      pulse=f.time+1.7-near*1.08;w.sound('pulse',pan)
     }
-    if(d<8&&!pursuit){pursuit=true;w.music('chase')}
-    if(d>18&&pursuit&&!end){pursuit=false;w.music('forest')}
-    return {near,beam,d}
+    if(d<9&&!pursuit&&!search){pursuit=true;w.music('chase')}
+    if((d>18||blind>3.1)&&pursuit&&!end){pursuit=false;w.music('forest')}
+    const caption=phase==='surge'||phase==='strike'?3:phase==='coil'?2:spent?4:phase==='listen'?0:phase==='search'?1:-1
+    const warning=active&&caption>=0&&d<24?text.warnings[Math.max(0,caption)]:''
+    return {near,beam,d,warning}
   }
   function nextSignal(){
     const destination=relays[signal===1?1:0]
@@ -369,7 +380,7 @@ export const create:Factory=(w,resume)=>{
       w.sound('chime',tuning===0?-.44:.44)
       if(signal===3){
         w.hurt(-300)
-        rest=Math.max(3,rest);attack=0
+        rest=Math.max(3,rest);brain.signal(w.pos.x,w.pos.z)
         w.say(text.heard,5)
       }else w.say(nextSignal(),5)
       save({relay:tuning})
@@ -381,9 +392,9 @@ export const create:Factory=(w,resume)=>{
   }
   function explore(f:Frame){
     const end=stage==='verge',p=w.pos
-    w.move(f,end?(x,z)=>Math.abs(x)<4.35&&z>=-156&&z<=roadEnd-1:field.open,3.55,7.15)
+    const walking=w.move(f,end?(x,z)=>Math.abs(x)<4.35&&z>=-156&&z<=roadEnd-1:field.open,3.55,7.15)
     p.y=end?.045:field.floor(p.x,p.z)
-    const hit=hunt(f)
+    const hit=hunt(f,walking)
     if(w.hp<=0)return hit.near
     let i=-1,d=hypot(p.x-car[0],p.z-car[1])
     if(count<7||end){
@@ -408,7 +419,7 @@ export const create:Factory=(w,resume)=>{
     }
     ember.position.set(x,2,z+.34)
     const prompt=can?(i===-1?text.start:text.read):''
-    const danger=hit.near>.44?'   ◈ '+Math.ceil(hit.d)+' '+text.metre+(hit.beam?' ❄':''):''
+    const danger=hit.warning?'   ◈ '+hit.warning:hit.near>.44?'   ◈ '+Math.ceil(hit.d)+' '+text.metre+(hit.beam?' ❄':''):''
     if(!end&&radio(f,can,danger))return hit.near
     let extra=''
     if(!end&&!can&&signal&&signal<3){
@@ -442,7 +453,14 @@ export const create:Factory=(w,resume)=>{
       c.lookAt(aim.set(-1.1-9*Math.sin(turn),1.4+2.42*p,b.z-9*Math.cos(turn)))
       stalker.position.set(-1.51,0,b.z+21-17.8*ease(elapsed,.8,4.72))
       stalker.rotation.y=Math.PI
-      stranger.pose(f.time*1.76)
+      const stare=ease(elapsed,2.4,4.24)
+      stranger.pose(elapsed*1.46,stare,-.045)
+      ember.color.setHex(0x9bd9dd)
+      ember.position.set(-2.51,5.63,stalker.position.z+.61)
+      ember.intensity=7.8*stare
+      if(!w.reduced){
+        c.lookAt(aim.set(-1.1-9*Math.sin(turn),1.4+2.42*p+.8*stare,b.z-9*Math.cos(turn)-5.8*stare))
+      }
       red.position.set(-1.51,3.8,stalker.position.z-1.6);red.intensity=w.mild?4:11
       if(elapsed>=2.62&&!warn){warn=1;w.sound('growl',.2)}
       w.hud(text.shadow,'',skip)
@@ -458,14 +476,12 @@ export const create:Factory=(w,resume)=>{
       chassis.rotation.y=-steer*.083
       vehicle.wheel.rotation.z=-steer*.71
       // It overtakes the driver on the shoulder and falls back when the next barrier approaches.
-      const surge=Math.sin(elapsed*.97-.98)
-      const side=Math.cos(elapsed*.5)>.15?-1:1
-      const rush=Math.max(ease(surge,-.76,.98),ease(brake,0,.81))
-      stalker.position.set(side*(5.63-rush*.33),0,b.z+8.64-19.32*rush)
-      stalker.rotation.y=Math.PI+side*.37
-      red.position.set(side*4.3,3.8,stalker.position.z+.7)
+      const {x,z,rush,turn}=overtake(elapsed,f.dt,brake>0)
+      stalker.position.set(x,0,b.z+z)
+      stalker.rotation.y=turn
+      red.position.set(x*.78,3.8,stalker.position.z+.7)
       red.intensity=(w.mild?1.5:6.7)*rush
-      stranger.pose(f.time*2.7)
+      stranger.pose(4.77*1.46+elapsed*2.17,rush,-x*.072)
       const index=lastBarrier+1
       if(index<detour.length){
         if(b.z-detour[index]<=1.5){
@@ -526,6 +542,7 @@ export const create:Factory=(w,resume)=>{
   }
   let lastMild:boolean|undefined
   return {
+    dispose:()=>layers?.dispose(),
     tick(f){
       if(lastMild!==w.mild){
         lastMild=w.mild

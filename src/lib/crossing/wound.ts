@@ -5,8 +5,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 // attack, including the translucent membranes and fibres, moves with the eye.
 export function parasite(camera:T.PerspectiveCamera){
  const root=new T.Group();camera.add(root);root.visible=false
- const wet=new T.MeshStandardMaterial({color:0x740819,roughness:.19,metalness:.22,emissive:0x310008,fog:false})
- const gum=new T.MeshStandardMaterial({color:0x9c4332,roughness:.25,emissive:0x340607,fog:false})
+ const wet=new T.MeshStandardMaterial({color:0x4a0510,roughness:.19,metalness:.22,emissive:0x310008,fog:false})
+ const gum=new T.MeshStandardMaterial({color:0x70221d,roughness:.25,emissive:0x340607,fog:false})
  const bone=new T.MeshStandardMaterial({color:0xe1bda0,roughness:.41,emissive:0x38221a,fog:false})
  const black=new T.MeshBasicMaterial({color:0x050006,fog:false}),pupil=new T.MeshBasicMaterial({color:0xff9b54,fog:false})
  const white=new T.MeshBasicMaterial({color:0xfff8d6,fog:false})
@@ -46,15 +46,40 @@ export function parasite(camera:T.PerspectiveCamera){
  const light=new T.PointLight(0xffbc8d,.3,.84,1.4);light.position.set(-.19,.13,-.055);camera.add(light);light.intensity=0
  const image=document.createElement('canvas');image.width=1280;image.height=800
  const q=image.getContext('2d')!
- for(let i=0;i<660;i++){
-  const angle=rand()*tau,d=.62+rand()*.65,x=640+Math.cos(angle)*d*658,y=400+Math.sin(angle)*d*418
-  const rad=(1-rand()**.13)*78+1
-  const fill=q.createRadialGradient(x+rad*.3,y-rad*.29,.1,x,y,rad)
-  fill.addColorStop(0,'#bd3c2cba');fill.addColorStop(.21,'#78141ac9');fill.addColorStop(.75,'#380311d4');fill.addColorStop(.91,'#200208e0');fill.addColorStop(1,'#51030f00')
-  q.fillStyle=fill;q.beginPath();q.arc(x,y,rad,0,tau);q.fill()
-  if(rad>16){
-   q.strokeStyle='#54030a85';q.lineWidth=.4+rand()*2.2;q.beginPath();q.moveTo(x,y)
-   q.bezierCurveTo(x,y+rad*2,x+8,y+rad*2,x+6,y+rad*5);q.stroke()
+ // Droplets follow the surface of the lens. Narrow trailing rivulets break
+ // up the rim, preserving the centre of the viewport and all HUD text.
+ for(let i=0;i<32;i++){
+  const a=rand()*tau,c=Math.cos(a),s=Math.sin(a)
+  const x0=640+c*674,y0=400+s*427
+  const dx=-c*(32+rand()*172),dy=-s*(18+rand()*98)
+  const w=3+rand()*24
+  q.beginPath()
+  q.moveTo(x0-s*w,y0+c*w)
+  for(let k=0;k<=27;k++){
+   const u=k/27,v=w*(1-u)*(.64+.82*rand())
+   q.lineTo(x0+dx*u-s*v,y0+dy*u+c*v+21*u*u)
+  }
+  for(let k=27;k>=0;k--){
+   const u=k/27,v=w*(1-u)*(.38+1.09*rand())
+   q.lineTo(x0+dx*u+s*v,y0+dy*u-c*v+21*u*u)
+  }
+  q.closePath()
+  const wash=q.createLinearGradient(x0,y0,x0+dx,y0+dy)
+  wash.addColorStop(0,'#2d0004ed');wash.addColorStop(.7,'#5d040b88');wash.addColorStop(1,'#75041026')
+  q.fillStyle=wash;q.fill()
+  for(let k=0;k<37;k++){
+   const u=rand()*1.23,r=.38+Math.pow(rand(),3)*4.1
+   const x=x0+dx*u+(rand()-.5)*68,y=y0+dy*u+(rand()-.5)*45
+   q.fillStyle=k%3?'#39030ac0':'#86180ea8';q.beginPath()
+   q.ellipse(x,y,r,r*(1+rand()*1.7),a-1.6,0,tau);q.fill()
+   if(k%11||r<1.6)continue
+   const end=y+Math.min(116,10+r*rand()*28)
+   q.lineWidth=r*.59;q.strokeStyle='#4b0008a1'
+   q.beginPath();q.moveTo(x,y)
+   q.bezierCurveTo(x-3,y+8,x+4,end-25,x+2,end);q.stroke()
+   q.beginPath();q.ellipse(x+2,end,r*.71,r*1.52,0,0,tau)
+   q.fillStyle='#380104cb';q.fill()
+   q.fillStyle='#ca80744d';q.fillRect(x+1,end-1,1,r*.8)
   }
  }
  const map=new T.CanvasTexture(image);map.colorSpace=T.SRGBColorSpace
@@ -69,7 +94,7 @@ export function parasite(camera:T.PerspectiveCamera){
   light.intensity=0
   if(root.visible){
    const f=Math.sin(Math.PI*age/flash),progress=reduced?.52:f**.48
-   const z=.49-progress*.184
+   const z=.55-progress*.162
    root.position.set(hand*((1-progress)*1.61+(fatal?0:.32))*h*camera.aspect*z,.005,-z)
    root.scale.setScalar(z*h*(fatal?1.25:.83)*Math.min(1,camera.aspect+.19))
    root.rotation.z=hand*(.28+progress*.27)

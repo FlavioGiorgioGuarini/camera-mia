@@ -76,7 +76,7 @@ export function localize(lang:string|undefined,it:boolean){
   const [frequency,mission,hold,find,heard]=signal[locale]
   const [wake,nav,run,last,split,beam]=book.lines
   const [memory,paused,away,carLabel,start,read,pages,skip,salt,shadow,brakes,steer,fault,metre]=book.actions
-  return {sites:book.sites,frequency,mission,hold,find,heard,wake,nav,run,last,split,beam,memory,paused,away,carLabel,start,read,pages,skip,salt,shadow,brakes,steer,fault,metre}
+  return {warnings:warnings[locale],sites:book.sites,frequency,mission,hold,find,heard,wake,nav,run,last,split,beam,memory,paused,away,carLabel,start,read,pages,skip,salt,shadow,brakes,steer,fault,metre}
 }
 
 // Short label, optional clue, hold action, second location hint, recovered transmission.
@@ -94,4 +94,21 @@ const signal:Record<string,[string,string,string,string,string]>={
   'zh-Hans':['沉没的频率','支线任务 · 调好两台蓝色收音机。','长按','找到另一台收音机','“我听见了。”最多恢复300点生命值，线缆的速度下降。'],
   ko:['가라앉은 주파수','선택 · 파란 무전기 두 대의 주파수를 맞추세요.','길게 누르기','나머지 무전기 찾기','“들려요.” 체력이 최대 300 회복되고 케이블이 느려집니다.'],
   sw:['Masafa yaliyozama','Hiari · Rekebisha redio zote mbili za buluu.','Shikilia','Tafuta redio nyingine','“Nakusikia.” Unarejesha hadi HP 300. Nyaya zinapunguza kasi.']
+}
+
+// Short non-audio alternatives for the acoustic phases of the hunt.
+const warnings:Record<string,[string,string,string,string,string]>={
+ it:['Ascolta','Ti cerca','Si tende','Scatta','Luce inefficace'],
+ en:['Listening','Searching','Coiling','Lunging','Light resisted'],
+ es:['Escucha','Te busca','Se tensa','Se lanza','Luz sin efecto'],
+ ja:['聞き耳','捜索中','身構えた','突進','光の効果切れ'],
+ uk:['Слухає','Шукає','Напружується','Ривок','Світло не діє'],
+ ru:['Слушает','Ищет','Замер','Рывок','Свет не действует'],
+ pl:['Słucha','Szuka','Napina się','Skok','Światło nie działa'],
+ 'pt-BR':['Ouvindo','Procurando','Em tensão','Avanço','Luz sem efeito'],
+ ar:['ينصت','يبحث عنك','يتأهب','يندفع','الضوء بلا أثر'],
+ he:['מקשיב','מחפש','נדרך','מסתער','האור לא משפיע'],
+ 'zh-Hans':['聆听','搜寻','蓄力','突袭','灯光失效'],
+ ko:['듣는 중','수색 중','움츠린다','돌진','빛 효과 소진'],
+ sw:['Anasikiliza','Anakutafuta','Anajiandaa','Anavamia','Mwanga hauna athari']
 }

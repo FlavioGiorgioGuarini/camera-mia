@@ -278,7 +278,10 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,road=false){
   ground.setAttribute('color',new T.BufferAttribute(colors,3))
   const grit=road?grain():litter(high)
   grit.repeat.set(width/3.8,depth/3.8)
-  mesh(root,ground,new T.MeshStandardMaterial({vertexColors:true,map:grit,bumpMap:grit,bumpScale:.062,roughnessMap:grit,roughness:1}))
+  // The litter atlas is dark albedo. Reading it as linear roughness gave the
+  // forest floor a near-mirror BRDF and clipped the moonlight to white.
+  const earth=new T.MeshStandardMaterial({vertexColors:true,map:grit,bumpMap:grit,bumpScale:.082,roughness:road?.62:.87})
+  mesh(root,ground,earth).receiveShadow=true
   const shade=new Batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:glow,transparent:true,depthWrite:false,opacity:.98}))
   const pineColors=[0x697b67,0x776b5d,0x615e51,0x747167]
   for(let i=0;i<(road?(high?840:470):(high?1280:680));i++){
@@ -461,7 +464,11 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,road=false){
     boxes.put(3,2.62,-1.4,3.3,.21,.26,rust)
     field.rect(car[0],car[1],1.9,4.16)
   }
-  for(const b of [boxes,markers,wood,pipes,stones,leaves,grasses,trees])b.add(root)
+  for(const b of [boxes,markers,wood,pipes,stones,leaves,grasses,trees]){
+    const batch=b.add(root)
+    batch.receiveShadow=b!==markers&&b!==leaves
+    batch.castShadow=b===trees||b===boxes||b===wood||b===pipes||high&&b===stones
+  }
   if(shade.transforms.length)shade.add(root)
   else {shade.geometry.dispose();shade.material.dispose()}
   return field
