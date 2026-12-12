@@ -82,3 +82,15 @@ for(const lang of ['it','en','es','fr','pt-BR']){
 }
 for(const cue of cues)assert(fs.statSync(dist+'crossing/'+cue+'.mp3').size>10000,cue)
 console.log('PASS · 27 additional music cues, 5 voice banks, 120 clips, 4 more guides, alien, 6 planetary maps and Bari')
+
+// A tab from an earlier deployment can still ask Pages for these URLs.
+// Verify exact responses, including shared dependencies of the last chapters.
+const {createHash}=await import('node:crypto')
+const supported=JSON.parse(fs.readFileSync('scripts/compat.json','utf8'))
+for(const [file,expected] of Object.entries(supported)){
+ assert(/^[a-zA-Z0-9._-]+\.(?:css|js)$/.test(file))
+ const data=fs.readFileSync(dist+'_astro/'+file)
+ assert.equal(createHash('sha256').update(data).digest('hex'),expected,file)
+}
+for(const file of fs.readdirSync('public/_astro'))assert.ok(supported[file],file)
+console.log('PASS ·',Object.keys(supported).length,'published module and stylesheet URLs still available')

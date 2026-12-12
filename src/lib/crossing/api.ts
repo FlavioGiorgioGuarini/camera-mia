@@ -8,7 +8,7 @@ export interface Frame {
 export interface World {
   mach?:number; kph?:number; trip?:number; actions?:{label:string;run:()=>void}[]
   audio?:{ctx:AudioContext;fx:GainNode;noise:AudioBuffer}
-  scene:Scene; lang?:string; camera:PerspectiveCamera; high:boolean; reduced:boolean; mild:boolean; it:boolean
+  scene:Scene; lang?:string; touch:boolean; camera:PerspectiveCamera; high:boolean; reduced:boolean; mild:boolean; it:boolean
   /** navigation state in meters. Engine sets camera using pos + eye at end unless cinematic=true */
   pos:Vector3; driving?:boolean; yaw:number; pitch:number; eye:number; cinematic:boolean; speed:number; hp:number
   /** use each frame if needed, returns whether move succeeded. Defaults to normal walk/sprint. x and z are proposed new center */

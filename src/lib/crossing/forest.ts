@@ -532,7 +532,7 @@ export const create:Factory=(w,resume)=>{
       }
       const next=lastBarrier+1
       const info=next<detour.length?(lanes[next]===1?'→ ':'← ')+Math.max(1,Math.ceil(b.z-detour[next]))+' '+text.metre:text.brakes
-      w.hud(text.steer+'  ·  A / D  ⇆',info)
+      w.hud(text.steer+(w.touch?'  ⇆':'  ·  A / D  ⇆'),info)
       const shake=w.reduced?0:brake*.047*Math.sin(48*f.time)
       c.position.set(b.x-.382,1.315+shake,b.z-.074)
       c.lookAt(aim.set(b.x+input*.69,1.57,b.z-18))
@@ -542,7 +542,7 @@ export const create:Factory=(w,resume)=>{
   function breakWorld(f:Frame){
     const c=w.camera
     const t=elapsed
-    w.hud(text.fault,'08 / 08',text.skip)
+    w.hud(text.fault,'08 / 08')
     if(t<4.2){
       quake.split(t)
       const phase=ease(t,0,4.1)

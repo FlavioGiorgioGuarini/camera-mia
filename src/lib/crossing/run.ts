@@ -1,3 +1,4 @@
+import {reopen} from './recovery'
 import {shore} from './shore'
 import {liquidView} from './liquid-view'
 import {cluster} from './instrument'
@@ -40,6 +41,7 @@ export function run(host:HTMLElement,o:Options){
  const r=new T.WebGLRenderer({antialias:!o.lite,powerPreference:'high-performance'})
  const glass=liquidView(r)
  const sound=orchestra(o.lang),keys=new Set<string>()
+ let importFailed=false
  let state:'loading'|'play'|'pause'|'dead'|'end'|'lost'|'fail'='loading'
  let w:World,l:Level|undefined,torch:T.SpotLight,frame=0,last=0,elapsed=0,speech=0,injury=0
  let injuryView:ReturnType<typeof parasite>|undefined,fatal=0,ambush=-18
@@ -221,7 +223,10 @@ export function run(host:HTMLElement,o:Options){
    btn(overlay,'main',t.exit,o.onExit)
    btn(overlay,'next',t.restart,()=>void start({chapter:0}))
   }else{
-   btn(overlay,next==='pause'?'next':'main',uiText.retry,()=>void start(save))
+   btn(overlay,next==='pause'?'next':'main',uiText.retry,()=>{
+    if(next==='fail'&&importFailed){reopen(save.chapter);return}
+    void start(save)
+   })
    btn(overlay,'next',t.exit,o.onExit)
   }
   const osm=make('a',overlay,'attr','© OpenStreetMap contributors · ODbL')
@@ -242,6 +247,7 @@ export function run(host:HTMLElement,o:Options){
  let land:ReturnType<typeof shore>|undefined
  async function start(visit:Visit,washedAshore=false){
   const token=++serial
+  importFailed=false
   chapter=visit.chapter;finished=false;save=visit;attribution.hidden=![2,7,8].includes(chapter)
   dial();menu('loading');sound.clear()
   if(l){l.dispose?.();l=undefined}
@@ -264,11 +270,15 @@ export function run(host:HTMLElement,o:Options){
    torch.shadow.radius=1.6
   }
   camera.add(torch,torch.target)
-  w={scene,camera,lang:o.lang,high:!o.lite,reduced:o.reduced,mild:o.low,it,pos:new T.Vector3(),yaw:0,pitch:0,eye:1.64,cinematic:false,speed:1,hp:1200,
+  w={scene,camera,touch,lang:o.lang,high:!o.lite,reduced:o.reduced,mild:o.low,it,pos:new T.Vector3(),yaw:0,pitch:0,eye:1.64,cinematic:false,speed:1,hp:1200,
     move,hurt,hud,say,line,audio:sound.audio,sound:sound.sound,music:sound.music,checkpoint,done:()=>{finished=true}}
   resize();levels()
   try{
-   const [module]=await Promise.all([chapters[chapter](),sound.narration(chapter)])
+   const code=chapters[chapter]().catch(error=>{
+    if(token===serial&&!signal.aborted)importFailed=true
+    throw error
+   })
+   const [module]=await Promise.all([code,sound.narration(chapter)])
    if(token!==serial||signal.aborted)return
    const level:Level=await module.create(w,visit.data)
    if(token!==serial||signal.aborted){level.dispose?.();release(scene);return}

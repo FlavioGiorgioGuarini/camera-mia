@@ -1,3 +1,4 @@
+import {consumeRetry,reopen} from './lib/crossing/recovery'
 import {labels} from './lib/crossing/messages'
 import gameText from './domain-text.json'
 import {base,langs,texts,gear,email} from './lib/catalog'
@@ -7,7 +8,7 @@ const btn=(label:string,action:()=>void)=>{const b=document.createElement('butto
 if(location.pathname===base){
  let user='';try{user=localStorage.getItem('camera.language')||''}catch{}
  const choice=[user,...navigator.languages].map(x=>Object.keys(langs).find(k=>x.toLowerCase().split('-')[0]===k.split('-')[0])).find(Boolean)
- if(choice&&choice!==lang)location.replace(base+choice+'/'+location.hash)
+ if(choice&&choice!==lang)location.replace(base+choice+'/'+location.search+location.hash)
 }
 el<HTMLSelectElement>('lang').onchange=e=>{const code=(e.target as HTMLSelectElement).value;if(!(code in langs))return;try{localStorage.setItem('camera.language',code)}catch{}location.assign(base+code+'/'+location.hash)}
 function time(){document.querySelector('time')!.textContent=new Date().toLocaleTimeString('it-IT',{timeZone:'Europe/Rome',hour:'2-digit',minute:'2-digit'})}
@@ -102,7 +103,16 @@ async function cross(music:boolean,visitData?:Visit){
  room?.pause()
  try{
   if(visitData){
-   const {run}=await import('./lib/crossing/run')
+   const module=await import('./lib/crossing/run').catch(error=>{
+    if(game.open){
+     quit();panel(labels(lang).error)
+     add(labels(lang).retry,()=>reopen(visitData.chapter)).className='primary'
+    }
+    console.error(error)
+    return null
+   })
+   if(!module)return
+   const {run}=module
    if(!game.open)return
    game.replaceChildren()
    cleanup=run(game,{lang,lite:room?.light()??innerWidth<800,reduced:still,low,volume,setVolume,music,onExit:quit,visit:visitData})
@@ -240,8 +250,11 @@ function openObject(id:string){
   try{const x=JSON.parse(localStorage.getItem('cm.crossing.1')||'null');if(Number.isInteger(x?.chapter)&&x.chapter>0&&x.chapter<labelsGame.names.length)saved=x}catch{}
   const enter=(chapter:number)=>cross(music,{chapter})
   const direct=Number(location.hash.match(/^#domain-([1-8])$/)?.[1])
-  if(direct)add('0'+direct+'   /   '+labelsGame.names[direct],()=>enter(direct)).className='primary'
-  if(saved)add(labelsGame.next+' · '+saved.chapter,()=>cross(music,saved)).className=direct?'new-trip':'primary'
+  // Only an explicit retry can put a matching save ahead of the fresh start.
+  const resume=consumeRetry()&&direct&&saved?.chapter===direct?saved:undefined
+  if(resume)add(labelsGame.next+' · '+direct,()=>cross(music,resume)).className='primary'
+  if(direct)add('0'+direct+'   /   '+labelsGame.names[direct],()=>enter(direct)).className=resume?'new-trip':'primary'
+  if(saved&&!resume)add(labelsGame.next+' · '+saved.chapter,()=>cross(music,saved)).className=direct?'new-trip':'primary'
   add(t.go,()=>enter(0)).className=saved||direct?'new-trip':'primary'
   const select=document.createElement('details'),summary=document.createElement('summary')
   summary.textContent=labelsGame.chapters
