@@ -1,3 +1,4 @@
+import {follow} from './look'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {base,gear,vision} from './catalog'
@@ -96,9 +97,9 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);touch={x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,drag:false}}
  el.onpointermove=e=>{if(!touch)return
   if(Math.hypot(e.clientX-touch.x,e.clientY-touch.y)>5)touch.drag=true
-  if(touch.drag){setFree();yaw-=(e.clientX-touch.px)*.004*speed;pitch=T.MathUtils.clamp(pitch+(e.clientY-touch.py)*.004*speed,-1.19,1.19);touch.px=e.clientX;touch.py=e.clientY}
+  if(touch.drag){setFree();const d=follow(e.clientX-touch.px,e.clientY-touch.py,speed);yaw+=d.yaw;pitch=T.MathUtils.clamp(pitch+d.pitch,-1.19,1.19);touch.px=e.clientX;touch.py=e.clientY}
  }
- el.onpointercancel=()=>touch=undefined
+ el.onpointercancel=el.onlostpointercapture=()=>touch=undefined
  el.onpointerup=e=>{
   if(!touch||touch.drag){touch=undefined;return}touch=undefined
   ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),c)
