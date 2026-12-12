@@ -1,0 +1,13 @@
+Mars, Earth Day Map, Earth Clouds · Solar System Scope
+https://www.solarsystemscope.com/textures/
+CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/
+2K maps converted from JPEG to WebP. Colour, lighting, atmosphere, UV placement and the fracture are applied in real time.
+
+Gray Alien Creature · Mint · 18,994 triangles
+https://mint.gg/free-3d-models/gray-alien-creature
+CC0 1.0 · https://creativecommons.org/publicdomain/zero/1.0/
+The unrigged GLB is weighted, articulated, lit and animated in this game.
+
+Rocky Terrain 02 · Poly Haven · CC0 1.0
+https://polyhaven.com/a/rocky_terrain_02
+2K base color, 1K OpenGL normal and height, converted to WebP.

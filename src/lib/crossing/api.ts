@@ -6,6 +6,7 @@ export interface Frame {
   forward:number; right:number; run:boolean; use:boolean; pressed:boolean; light:boolean; skip:boolean
 }
 export interface World {
+  mach?:number; kph?:number; trip?:number; actions?:{label:string;run:()=>void}[]
   audio?:{ctx:AudioContext;fx:GainNode;noise:AudioBuffer}
   scene:Scene; lang?:string; camera:PerspectiveCamera; high:boolean; reduced:boolean; mild:boolean; it:boolean
   /** navigation state in meters. Engine sets camera using pos + eye at end unless cinematic=true */
@@ -14,6 +15,7 @@ export interface World {
   move:(f:Frame,canWalk:(x:number,z:number)=>boolean,walk?:number,sprint?:number)=>boolean
   hurt:(amount:number)=>void
   hud:(objective:string,detail?:string,action?:string)=>void
+  line:(key:string,seconds?:number)=>void
   say:(line:string,seconds?:number)=>void
   sound:(kind:'chime'|'impact'|'growl'|'step'|'click'|'rush'|'pulse',pan?:number)=>void
   music:(name:string)=>void

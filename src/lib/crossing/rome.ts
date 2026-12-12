@@ -1,11 +1,11 @@
 import * as T from 'three'
 import type {Factory,Frame} from './api'
 import labels from './rome-hud.json'
+import {bellsAt as gates,createRide} from './rome-street'
 import {Art,amphitheatre,city,clamp,district,group,halo,haunt,passage,pi,prng,products,rung,shards,store,street,tau,vec,yaw,along,type Track} from './rome-art'
 
 type Area='store'|'street'|'vault'|'roof'
-type Save={area:Area;food:number;meters:number;count:number;bells:number}
-const gates=[610,1540,2320]
+type Save={area:Area;food:number;meters:number;count:number;bells:number;chase?:boolean}
 const angle=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 const ar=(n:number)=>['↑','↖','←','↙','↓','↘','→','↗'][(8+Math.round(angle(n)*8/tau))%8]
 export const create:Factory=(w,raw)=>{
@@ -23,7 +23,7 @@ export const create:Factory=(w,raw)=>{
   const {door,route,fragment}=amphitheatre(a,ruins,high)
   const updateCity=city(a,roads,high)
   store(a,shop)
-  const boss=haunt(a,main,'legion'),stalker=haunt(a,main,'mourner'),mask=haunt(a,main,'mask')
+  const boss=haunt(a,main,'legion')
   const exit=vec(-149,15,0),shopExit=vec(0,0,-5.84)
   const sun=new T.DirectionalLight(0xffcbae,1.22),fill=new T.HemisphereLight(0x9abde4,0x684239,1.25)
   sun.position.set(1,1.95,-1.7)
@@ -39,10 +39,14 @@ export const create:Factory=(w,raw)=>{
   const beacons=gates.map((d,i)=>{
     const b=group(roads),hd=street.heading(d)
     b.position.copy(along(street.point(d),hd,0,1.88));b.rotation.y=hd
-    a.put(b,'round',0x2d2726,0,.679,0,.41,1.36,.41,0,'iron')
-    a.put(b,'cone',0x75fff9,0,1.537,0,.42,.46,.42,0,'light')
-    a.put(b,'ball',0xffd698,0,1.263,0,.179,.17,.17,0,'light')
-    halo(b,0x53ffdf,0,1.48,0,2.1,2.1)
+    // The bells hover above the right lane. A rider can pass beneath the bell.
+    a.put(b,'round',0x2d2726,2.77,2.24,0,.112,4.48,.112,0,'iron')
+    a.box(b,0x354039,1.35,4.41,0,2.93,.11,.115,0,'iron')
+    a.put(b,'cone',0x75fff9,0,3.825,0,1.047,1.128,1.047,0,'light')
+    a.put(b,'round',0x48cbef,0,3.31,0,1.15,.095,1.15,0,'light')
+    a.put(b,'ball',0xffd698,0,3.159,0,.315,.354,.315,0,'light')
+    halo(b,0x53ffdf,0,3.731,0,3.5,3.5)
+    a.put(b,'pool',0x42ffef,0,.04,0,3.66,1,13.445,0,'sheen')
     b.visible=!(bells&(1<<i))
     return b
   })
@@ -62,15 +66,16 @@ export const create:Factory=(w,raw)=>{
   geo.setAttribute('position',rainArray)
   const rain=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xc2d5e0,transparent:true,opacity:.22,depthWrite:false}));scene.add(rain)
   a.flush()
-  let lane=1,behind=s-29,ahead=s+48,breath=0,lastSay=-45
+  let behind=s-29,breath=0,chase=resume?.chase===true,parked=false
+  let ride:ReturnType<typeof createRide>|undefined
   const cue=(d:number)=>area==='store'?'store':area==='street'?'rome':(area==='roof'||d>rung?'escape':'catacombs')
-  const save=()=>w.checkpoint({area,food,meters:Math.floor(s),count,bells} satisfies Save)
+  const save=()=>w.checkpoint({area,food,meters:Math.floor(s),count,bells,...(area==='street'?{chase}:{})} satisfies Save)
   function enter(next:Area,at=0,fresh=true){
     area=next;s=at;flight=0;w.cinematic=false;w.pitch=0;damageTimer=0;w.eye=1.64
     shop.visible=area==='store';roads.visible=area==='street'
     ruins.visible=area==='roof'||area==='vault'||area==='street'&&street.size-s<290
     door.visible=area==='street';route.visible=area==='vault'||area==='roof'
-    mask.rig.visible=false;boss.rig.visible=false;stalker.rig.visible=false;zip.visible=false
+    boss.rig.visible=false;zip.visible=false
     dash.visible=false
     if(area==='store'){
       pos.set(0,0,4.92);w.yaw=0
@@ -81,11 +86,18 @@ export const create:Factory=(w,raw)=>{
     }else{
       const track=area==='street'?street:passage
       pos.copy(track.point(s));w.yaw=track.heading(s)
-      lane=s>0?-1.34:1.34;behind=s-(area==='street'?37:22);ahead=s+49
+      behind=s-22
       checkpointAt=Math.floor(s/385)*385
       if(area==='street'){
+        parked=s>=Math.floor(street.size)
+        if(parked){
+          s=street.size;pos.copy(street.point(s));w.yaw=street.heading(s)
+        }else{
+          ride??=createRide(w,roads,text,harm)
+          ride.mount(s,chase)
+          w.say(text.stick,6.6)
+        }
         updateCity(pos)
-        w.say(text.streetIntro,5)
       }else w.say(text.vaultIntro)
     }
     w.music(cue(s))
@@ -123,7 +135,10 @@ export const create:Factory=(w,raw)=>{
       choose?names[available]+' · '+boosts[available]:!food?text.choose:ar(yaw(pos,shopExit)-w.yaw)+' '+text.checkout,action)
     if(f.pressed&&choose){
       food|=1<<available;w.sound('chime');w.say(boosts[available],1.7)
-    }else if(f.pressed&&near&&food)enter('street')
+    }else if(f.pressed&&near&&food){
+      enter('street')
+      streetTick({...f,dt:0,pressed:false})
+    }
   }
   function face(h:ReturnType<typeof haunt>,track:Track,d:number,side:number,f:Frame){
     h.rig.position.copy(along(track.point(d),track.heading(d),0,side))
@@ -138,40 +153,29 @@ export const create:Factory=(w,raw)=>{
     return ar(yaw(pos,goal)-w.yaw)
   }
   function streetTick(f:Frame){
-    move(f,street,2.52)
-    const left=street.size-s
-    updateCity(pos);ruins.visible=left<275
-    if(s-checkpointAt>385&&left>75){checkpointAt+=385;save();w.sound('click')}
-    const aim=way(street,Math.min(s+14,street.size))
-    // The mask charges along a chosen lane. A horizontal sidestep or a temporary hit is possible.
-    ahead-=f.dt*(w.mild?2.16:3.64)
-    const gap=ahead-s
-    if(gap< -16||gap>348){ahead=s+246+92*Math.sin(s*.023);lane=Math.sin(ahead*.097)<0?-1.34:1.34}
-    mask.rig.visible=false;stalker.rig.visible=false
-    if(ahead<street.size-23&&Math.abs(gap)<73){
-      const offset=lane+.17*Math.sin(ahead*.067)
-      const dist=face(mask,street,ahead,offset,f)
-      if(dist<2.1&&Math.abs(gap)<2.13)harm(159,offset*.5)
-      if(gap>0&&gap<25&&f.time-lastSay>7){lastSay=f.time;w.sound(w.mild?'pulse':'growl',offset*.54);w.say(offset>0?text.left:text.right,1.8)}
+    if(parked){
+      w.hud(text.colosseum+' · XII',district(street.size),text.open)
+      if(f.pressed){enter('vault');w.sound('impact')}
+      return
     }
-    behind=Math.max(behind+f.dt*(w.mild?3.11:5.06),s-43)
-    if(behind>=0&&left>16){
-      if(behind>s+3)behind=s-12
-      const dist=face(stalker,street,behind,.36*Math.sin(behind*.43),f)
-      if(dist<2.41){harm(183,-.52);behind=s-10}
+    const result=ride!.tick(f,s,bells)
+    s=result.s;chase=result.third
+    updateCity(pos);ruins.visible=street.size-s<275
+    if(s-checkpointAt>385&&street.size-s>75){
+      checkpointAt+=385;save();w.sound('click')
     }
-    const bell=beacons.findIndex((g,i)=>g.visible&&Math.abs(s-gates[i])<24)
-    const ring=bell>=0&&beacons[bell].position.distanceTo(pos)<3.2
-    const close=left<4.2
-    const caption=behind>s-8&&left>28&&behind>=0?text.run:bell>=0?
-      text.bell+' '+Math.round(beacons[bell].position.distanceTo(pos))+' '+text.meter:district(s)
-    w.hud(aim+' '+text.colosseum+' · '+Math.ceil(left)+' '+text.meter,caption,ring?text.ring:close?text.open:'')
-    if(f.pressed&&ring){
-      beacons[bell].visible=false;bells|=1<<bell;w.sound('chime')
+    if(result.bell>=0){
+      const i=result.bell
+      beacons[i].visible=false;bells|=1<<i
       w.hp=Math.min(1200,w.hp+175)
-      w.say(bells===7?text.ward:text.heal,2)
-      behind=s-30;save()
-    }else if(f.pressed&&close){enter('vault');w.sound('impact')}
+      w.sound('chime');w.say(bells===7?text.ward:text.heal,1.82);save()
+    }
+    if(result.stop){
+      ride!.dismount();parked=true
+      w.yaw=street.heading(street.size);w.pitch=0;w.eye=1.64
+      w.sound('click');w.hud(text.colosseum+' · XII',district(s),text.open)
+      save()
+    }
   }
   function vaultTick(f:Frame){
     const next=shards[count]??passage.size
@@ -251,7 +255,7 @@ export const create:Factory=(w,raw)=>{
       glow.color.setHex(0xff6318)
       glow.position.copy(area==='roof'?exit:lamp);glow.position.y+=cave?2.22:4.12
     }
-    warning.visible=boss.rig.visible||mask.rig.visible;warning.position.copy(boss.rig.visible?boss.rig.position:mask.rig.position)
+    warning.visible=boss.rig.visible;warning.position.copy(boss.rig.position)
     warning.position.y+=2.23;warning.intensity=w.mild?3:9+13*bite
     rain.visible=!w.reduced&&!cave&&area!=='store'
     if(rain.visible){
@@ -263,5 +267,5 @@ export const create:Factory=(w,raw)=>{
       rainArray.needsUpdate=true
     }
   }
-  return {tick}
+  return {tick,dispose:()=>ride?.dismount()}
 }

@@ -59,6 +59,37 @@ const catalogue:Record<string,CinemaText>={
     second:"s",
     films:festival.map(f=>[f[1],f[3]])
   },
+  "fr":{
+    locale:"fr",rtl:false,
+    noTicket:"Pas de billet. Il te faut dix-sept tampons pour sortir.",exitHint:"Sortie au fond",screen:"Salle",
+    dodge:"Esquive sur le côté !",run:"Cours !",stamps:"Tampons",
+    exit:"Sortir",replay:"Revoir",enter:"Entrer",
+    finale:"Le billet, c’était toi.",watch:"Regarde l’écran",face:"Regarde à nouveau l’écran",
+    center:"Centrer",unlocked:"La sortie est ouverte.",toLobby:"Retourne dans le couloir.",
+    back:"Retour",overhead:"Au-dessus de la piste",follow:"Suis la passerelle jusqu’à la porte.",
+    quiet:"Silence dans la salle.",beyond:"Derrière la porte rouge",open:"Ouvrir",
+    end:"Fin de la séance",ai:"IA",metre:"m",
+    second:"s",
+    films:[
+      ["Le registre scellé","Chaque signature a laissé un trou."],
+      ["Une seule mesure","Même les ombres devaient marcher au pas."],
+      ["À parts égales","Avant de partager le pain, ils ont compté les palais."],
+      ["Témoin de synthèse","Mille voix. Une seule originale."],
+      ["Les clés du littoral","La maison a disparu. La clé est restée."],
+      ["Le mauvais rivage","La frontière a fini par atteindre la mer."],
+      ["Beau temps obligatoire","La pluie a disparu des journaux."],
+      ["La minute aux enchères","Tout notre temps est allé au plus offrant."],
+      ["Service de nuit","Qui surveille les surveillants ?"],
+      ["Le bulletin de retour","Une seule entrée. Une seule sortie."],
+      ["Le bon profil","L’entretien a pris fin avant de commencer."],
+      ["Une minute de silence","Les mots ont trouvé un autre chemin."],
+      ["Air pur","Ils ont déplacé la fumée derrière le panneau."],
+      ["Nuage à sec","Le nuage a bu la dernière rivière."],
+      ["Hors champ","La file d’attente pour l’aide est restée hors champ."],
+      ["Attente estimée","Le numéro grimpait. Le cœur ralentissait."],
+      ["Dernier rang","À la fin, c’est l’écran qui nous regardait."]
+    ]
+  },
   "es":{
     locale:"es",rtl:false,
     noTicket:"Sin entrada. Consigue 17 sellos para salir.",exitHint:"Salida al fondo",screen:"Sala",
@@ -433,6 +464,12 @@ const voices:Record<string,Echoes>={
     now:"Now!",wait:"Wait",answer:"Reply",
     shield:"The usher cannot see you",frame:"Recovered frame",caption:"They can’t cut us out again.",
     lines:["We had names.", "They sold our time.", "We are still here."]
+  },
+  "fr":{
+    name:"Voix effacées",hint:"Facultatif · Regarde le projectionniste",instruction:"Réponds quand il lève la main. Détourne le regard pour partir.",
+    now:"Maintenant !",wait:"Attends",answer:"Répondre",
+    shield:"Le contrôleur ne te voit pas",frame:"Photogramme retrouvé",caption:"Ils ne pourront plus nous couper au montage.",
+    lines:["On avait des noms.", "Ils ont vendu notre temps.", "On est toujours là."]
   },
   "es":{
     name:"Voces borradas",hint:"Opcional · Mira al proyeccionista",instruction:"Responde cuando alce la mano. Aparta la vista para salir.",

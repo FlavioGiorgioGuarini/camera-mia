@@ -1,0 +1,20 @@
+Bari • © OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+
+The derived database bari.json in this directory is available under
+Open Database License 1.0 (ODbL).
+https://opendatacommons.org/licenses/odbl/1-0/
+https://flaviogiorgioguarini.github.io/camera-mia/bari/bari.json
+
+Local extract via https://ovp.dresel.systems/api/interpreter
+Snapshot 2026-12-11T21:21:20Z. Query bbox south, west, north, east
+41.12155,16.86560,41.13365,16.87695. Roads, buildings, coastline, piers,
+parks, pedestrian route, monuments. Simplified, clipped and projected
+to a local plane. X east, Z south from origin [lon,lat] using scale
+[m/degree east, m/degree south]. Route and statue in metres. Polygon and
+polyline coordinates stored as interleaved X,Z in decimetres. Buildings
+and overhead passages start with height in metres (0 means unknown).
+Polylines start with illustrative street width in decimetres. Selected
+footprints are cut back for player clearance. Route uses weighted OSM
+network segments, sampled waypoints and a short plaza approach.
+This artistic reconstruction is not a navigation aid.

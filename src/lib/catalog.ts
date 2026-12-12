@@ -1,7 +1,7 @@
 import other from '../locales.json'
 import data from '../content.json'
 export const base='/camera-mia/'
-export const langs:Record<string,string>={it:'Italiano',en:'English',es:'Español',ja:'日本語',uk:'Українська',ru:'Русский',pl:'Polski','pt-BR':'Português (Brasil)',ar:'العربية',he:'עברית','zh-Hans':'简体中文',ko:'한국어',sw:'Kiswahili'}
+export const langs:Record<string,string>={it:'Italiano',en:'English',fr:'Français',es:'Español',ja:'日本語',uk:'Українська',ru:'Русский',pl:'Polski','pt-BR':'Português (Brasil)',ar:'العربية',he:'עברית','zh-Hans':'简体中文',ko:'한국어',sw:'Kiswahili'}
 export const texts=(lang:string):Record<string,string>=>({...data.en,...({...data,...other} as Record<string,object>)[lang]})
 export const vision='https://visionoir-platform.github.io/'
 export const band='https://etnasonica.bandcamp.com/album/data-sismic-01'

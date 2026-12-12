@@ -14,6 +14,11 @@ const packs:Record<string,Entry>={
     lines:['Amber lights. Someone hung my memories out to dry.','The satnav plays my own voice. “Do not look back.”','Weave through the barriers. It’s gaining.','The last page. Run.','The ground split open. Time did not.','The beam slows the cables. Briefly.'],
     actions:['Memory','Pursuit suspended','Put away','Car','Ignition','Read','Pages','Skip','Salt Road','It casts no shadow','Brake at the washout','Steer','Fault line','m']
   },
+  fr:{
+    sites:['Antenne','Orme creux','Ferme','Bunker','Puits','Pylône','Cimenterie','Éboulement'],
+    lines:['Des lueurs ambrées. Quelqu’un a suspendu mes souvenirs.','Le GPS parle avec ma voix. « Ne te retourne pas. »','Évite les barrières. Ça se rapproche.','La dernière feuille. Cours !','La terre s’est fendue. Le temps a tenu bon.','Le faisceau ralentit les câbles quelques instants.'],
+    actions:['Souvenir','Poursuite en pause','Ranger','Voiture','Démarrer','Lire','Feuilles','Passer','Route du Sel','Il n’a pas d’ombre','Freine à l’éboulement','Tourne','La faille','m']
+  },
   es:{
     sites:['Antena','Olmo hueco','Granja','Búnker','Pozo','Torre eléctrica','Cementera','Derrumbe'],
     lines:['Luces de ámbar. Alguien ha colgado mis recuerdos.','El GPS reproduce mi voz. «No mires atrás».','Esquiva las barreras. Se acerca.','La última hoja. Corre.','La tierra se abrió. El tiempo siguió intacto.','La luz frena los cables por un momento.'],
@@ -83,6 +88,7 @@ export function localize(lang:string|undefined,it:boolean){
 const signal:Record<string,[string,string,string,string,string]>={
   it:['La frequenza sommersa','Facoltativo · Sintonizza le due radio azzurre.','Tieni premuto','Cerca l’altra radio','«Ti sento.» Recuperi fino a 300 HP. I cavi rallentano.'],
   en:['Drowned frequency','Optional · Tune both blue radios.','Hold','Find the other radio','“I can hear you.” Restore up to 300 HP. The cables slow down.'],
+  fr:['La fréquence engloutie','Facultatif · Règle les deux radios bleues.','Maintiens','Trouve l’autre radio','« Je t’entends. » Tu récupères jusqu’à 300 PV. Les câbles ralentissent.'],
   es:['Frecuencia sumergida','Opcional · Sintoniza las dos radios azules.','Mantén pulsado','Busca la otra radio','«Te oigo». Recuperas hasta 300 PS. Los cables van más despacio.'],
   ja:['沈んだ周波数','任意 · 青い無線機を2台とも調整しよう。','長押し','もう一台の無線機を探す','「聞こえるよ」HPが最大300回復し、ケーブルの動きが鈍くなる。'],
   uk:['Затонула частота','За бажанням · Налаштуй обидві блакитні рації.','Утримуй','Знайди другу рацію','«Я тебе чую». Відновлено до 300 HP. Кабелі сповільнилися.'],
@@ -99,6 +105,7 @@ const signal:Record<string,[string,string,string,string,string]>={
 // Short non-audio alternatives for the acoustic phases of the hunt.
 const warnings:Record<string,[string,string,string,string,string]>={
  it:['Ascolta','Ti cerca','Si tende','Scatta','Luce inefficace'],
+ fr:['Il écoute','Il te cherche','Il se tend','Il bondit','La lumière ne fait plus effet'],
  en:['Listening','Searching','Coiling','Lunging','Light resisted'],
  es:['Escucha','Te busca','Se tensa','Se lanza','Luz sin efecto'],
  ja:['聞き耳','捜索中','身構えた','突進','光の効果切れ'],

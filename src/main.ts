@@ -216,10 +216,12 @@ function openObject(id:string){
   let music=true;check(t.low,low,v=>low=v);check(t.still,still,v=>still=v);check(t.music,music,v=>music=v)
   slider(t.volume,volume,v=>volume=v)
   let saved:Visit|undefined
-  try{const x=JSON.parse(localStorage.getItem('cm.crossing.1')||'null');if([1,2,3].includes(x?.chapter))saved=x}catch{}
+  try{const x=JSON.parse(localStorage.getItem('cm.crossing.1')||'null');if(Number.isInteger(x?.chapter)&&x.chapter>0&&x.chapter<labelsGame.names.length)saved=x}catch{}
   const enter=(chapter:number)=>cross(music,{chapter})
-  if(saved)add(labelsGame.next+' · '+saved.chapter,()=>cross(music,saved)).className='primary'
-  add(t.go,()=>enter(0)).className=saved?'new-trip':'primary'
+  const direct=Number(location.hash.match(/^#domain-([1-8])$/)?.[1])
+  if(direct)add('0'+direct+'   /   '+labelsGame.names[direct],()=>enter(direct)).className='primary'
+  if(saved)add(labelsGame.next+' · '+saved.chapter,()=>cross(music,saved)).className=direct?'new-trip':'primary'
+  add(t.go,()=>enter(0)).className=saved||direct?'new-trip':'primary'
   const select=document.createElement('details'),summary=document.createElement('summary')
   summary.textContent=labelsGame.chapters
   select.append(summary);body.append(select)
@@ -240,7 +242,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-object]').forEach(b=>b.oncli
 el('toDomain').onclick=()=>openObject('mirror')
 // A shared link opens only the warning. Loading the game always takes a gesture.
 function sharedEntrance(){
- if(location.hash==='#domain'&&!document.querySelector('dialog[open]'))openObject('mirror')
+ if(/^#domain(?:-[1-8])?$/.test(location.hash)&&!document.querySelector('dialog[open]'))openObject('mirror')
 }
 window.addEventListener('hashchange',sharedEntrance)
 sharedEntrance()

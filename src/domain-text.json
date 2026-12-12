@@ -362,5 +362,33 @@
     "split": "Nyaya zinafuata hatua zako.",
     "blackout": "Taa za korido zimezimika. Kimbia.",
     "step": "Hatua kwenye gridi"
+  },
+  "fr": {
+    "title": "Les archives englouties",
+    "pause": "Pause",
+    "exit": "Quitter",
+    "resume": "Reprendre",
+    "restart": "Recommencer",
+    "lost": "Signal perdu",
+    "won": "Retour dans ta chambre",
+    "power": "Réactive les nœuds",
+    "mirror": "Retourne au miroir",
+    "hold": "Maintiens",
+    "open": "Traverser",
+    "look": "WASD · Fais glisser pour regarder · Maintiens E près d’un nœud",
+    "touch": "Utilise les sticks · Maintiens la commande près d’un nœud",
+    "move": "Se déplacer",
+    "turn": "Regarder",
+    "sensitivity": "Sensibilité",
+    "motion": "Balancement de la caméra",
+    "low": "Intensité réduite",
+    "volume": "Volume",
+    "listening": "À l’écoute",
+    "alert": "Alerte",
+    "chase": "Poursuite",
+    "echo": "Quelque chose bouge dans le verre.",
+    "split": "Les câbles suivent tes pas.",
+    "blackout": "Le couloir a plongé dans le noir. Cours !",
+    "step": "Déplacement case par case"
   }
 }

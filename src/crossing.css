@@ -58,3 +58,18 @@
 .cr-film.cr-beacon .cr-use{display:inline-flex}
 .cr-film .cr-detail{margin-top:22px;max-width:min(390px,85vw);text-wrap:balance}
 @media(max-height:460px){.cr-film .cr-detail{max-width:68vw;margin-top:8px}.cr-film .cr-caption{bottom:59px;font-size:13px}}
+.cr-osm{position:absolute;inset:auto 10px 4px auto;font:10px/1.3 var(--mono);pointer-events:auto;color:#f8f2de;background:#0009;padding:2px 6px}
+.cr-film.cr-driving.cr-beacon .cr-use{display:inline-flex}
+.cr-driving .cr-caption{bottom:max(28%,120px)}
+@media(max-width:650px){.cr-osm{font-size:9px;bottom:2px}.cr-driving .cr-detail{max-width:90%}}
+.cr-dial{position:absolute;left:max(var(--m),env(safe-area-inset-left));bottom:max(var(--m),env(safe-area-inset-bottom));width:clamp(150px,18vw,225px);padding:11px 16px 13px 15px;background:linear-gradient(112deg,#06111cf5 20%,#08243ed9);border-inline-start:3px solid #90ffee;clip-path:polygon(0 0,90% 0,100% 23%,100% 100%,0 100%);color:#affff6;text-shadow:0 0 15px #8acbff7d}
+.cr-dial b{display:block;font:600 12px var(--mono);letter-spacing:.2em;white-space:pre}
+.cr-dial strong{color:#fff;font:750 italic clamp(26px,3.8vw,48px)/1.14 'Manrope Variable',sans-serif;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.cr-dial small{font-size:11px;padding-left:7px}.cr-dial div{display:flex;gap:3px;margin-top:8px;transform:skewX(-19deg)}
+.cr-dial i{background:#ffffff26;height:7px;flex:1}.cr-dial i.on{background:#72eedf}.cr-dial i.on:nth-child(n+8){background:#ffbc53}.cr-dial[data-mach="10"]{border-color:#ff9750;color:#ffca81}
+.cr-touch .cr-dial{bottom:calc(max(env(safe-area-inset-bottom),18px) + clamp(77px,24vw,128px) + 10px);left:14px;width:144px}
+@media(max-height:520px){.cr-touch .cr-dial{bottom:max(15px,env(safe-area-inset-bottom));left:124px;width:138px;padding:7px}.cr-dial strong{font-size:25px}}
+.cr-choices{position:absolute;bottom:15%;inset-inline:var(--m);display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:740px;margin:auto}
+.cr-choice{font:500 13px/1.26 var(--mono)}.cr-choose .cr-caption{bottom:38%}.cr-choose .cr-actions :is(.cr-light,.cr-run){display:none}
+@media(max-width:680px){.cr-choices{bottom:19%;display:grid;grid-template-columns:repeat(2,1fr)}.cr-choice{padding:6px!important}.cr-choose .cr-caption{bottom:42%}}
+@media(max-height:500px){.cr-choices{left:auto;top:56px;bottom:auto;right:9px;display:grid;grid-template-columns:1fr;width:135px}.cr-choice{font-size:11px;padding:4px!important}.cr-choose .cr-caption{bottom:60px}}

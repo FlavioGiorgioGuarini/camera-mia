@@ -1,7 +1,9 @@
+import {keys,speech} from './voices'
+import takes from './takes.json'
 import {gameContext} from '../audio'
 import {base} from '../catalog'
 import type {World} from './api'
-export function orchestra(){
+export function orchestra(lang:string){
  const ctx=gameContext(),bus=ctx.createGain(),amb=ctx.createGain(),fx=ctx.createGain(),narrator=ctx.createGain()
  const limiter=ctx.createDynamicsCompressor()
  limiter.threshold.value=-10;limiter.ratio.value=8;limiter.attack.value=.003
@@ -47,21 +49,68 @@ export function orchestra(){
   levels(vol,enabled,silent)
   void load(name).then(b=>{if(key===id){cue=b;begin()}}).catch(()=>{if(key===id)fade()})
  }
- async function narration(){try{dialogue=await load('guide')}catch{dialogue=undefined}}
+ const dubbed=Object.hasOwn(takes,lang)
+ let current:string='',token=0,local:SpeechSynthesisVoice|undefined
+ let offsetVoice=0,until=0,saidAt=0,utterance:SpeechSynthesisUtterance|undefined
+ const dict=speech(lang)
+ const engine=typeof window!=='undefined'&&'speechSynthesis' in window?window.speechSynthesis:undefined
+ function localVoice(){
+  return engine?.getVoices().find(v=>v.localService&&v.lang.split('-')[0]===lang.split('-')[0])
+ }
+ function endUtterance(){
+  if(utterance){utterance=undefined;engine?.cancel()}
+ }
+ async function narration(chapter:number){
+  const k=++token
+  if(![0,4,6,7,8].includes(chapter))return
+  local=dubbed?undefined:localVoice()
+  const guide=chapter===0
+  if(local&&!dubbed&&guide)return
+  const name=guide?dubbed&&lang!=='en'?'guide-'+lang:'guide':'voice-'+(dubbed?lang:'en')
+  try{const buffer=await load(name);if(k===token)dialogue=buffer}catch{if(k===token)dialogue=undefined}
+ }
  function speak(secs:number){
   voice?.stop();voice=undefined
   if(!stopped&&dialogue&&secs<dialogue.duration)voice=source(dialogue,narrator,false,secs)
  }
+ function sayLocal(text:string){
+  if(!local||!engine||stopped||silent||vol<=0)return
+  endUtterance()
+  const u=new SpeechSynthesisUtterance(text)
+  u.voice=local;u.lang=local.lang;u.volume=vol
+  u.onend=u.onerror=()=>{if(utterance===u)utterance=undefined}
+  utterance=u;engine.speak(u)
+ }
+ function perform(){
+  if(!current||stopped)return
+  saidAt=ctx.currentTime
+  const idx=keys.indexOf(current)
+  if(local&&idx>=0&&current!=='tongue')return sayLocal(dict[idx])
+  if(!dialogue||until<=offsetVoice)return
+  voice=source(dialogue,narrator,false,offsetVoice);voice.stop(ctx.currentTime+until-offsetVoice)
+ }
+ function line(key:string){
+  if(!keys.includes(key))return ''
+  endUtterance();voice?.stop();voice=undefined
+  current=key
+  const table=takes[dubbed?lang as keyof typeof takes:'en'] as Record<string,number[]>
+  const [offset,length]=table[key]
+  offsetVoice=offset;until=offset+length+.016
+  perform()
+  return dict[keys.indexOf(key)]
+ }
  function pause(){
   if(stopped)return
+  endUtterance()
+  if(current)offsetVoice+=ctx.currentTime-saidAt
   offset+=ctx.currentTime-start;stopped=true;levels(vol,enabled,silent);fade()
   voice?.stop();voice=undefined
  }
  function resume(){
   if(!stopped)return
-  stopped=false;start=ctx.currentTime;levels(vol,enabled,silent);begin()
+  stopped=false;start=ctx.currentTime;levels(vol,enabled,silent);begin();perform()
  }
- function clear(){pause();id++;last='';dialogue=cue=undefined;offset=0}
+ function clear(){pause();endUtterance();current='';token++;id++;last='';dialogue=cue=undefined;offset=0}
  const sound:World['sound']=(kind,pan=0)=>{
   if(stopped||vol<=0)return
   const [hz,length,amp,cut]={
@@ -79,5 +128,5 @@ export function orchestra(){
   o.start();o.stop(now+length)
  }
  function dispose(){clear();abort.abort();active.forEach(n=>n.stop());limiter.disconnect();bus.disconnect()}
- return {audio:{ctx,fx,noise},music,levels,resume,pause,dispose,sound,clear,narration,speak,now:()=>ctx.currentTime}
+ return {audio:{ctx,fx,noise},music,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
 }

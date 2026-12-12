@@ -1,13 +1,16 @@
+import {liquidView} from './liquid-view'
+import {cluster} from './instrument'
 import {parasite} from './wound'
 import * as T from 'three'
 import {follow} from '../look'
 import {orchestra} from './sound'
-import type {World,Level,Frame,Factory} from './api'
+import type {World,Level,Frame} from './api'
 import strings from '../../domain-text.json'
 import gameStyle from '../../crossing.css?inline'
 import {labels} from './messages'
 import {texts} from '../catalog'
-const chapters=[()=>import('./sea'),()=>import('./forest'),()=>import('./rome'),()=>import('./cinema')]
+const chapters=[()=>import('./sea'),()=>import('./forest'),()=>import('./rome'),()=>import('./cinema'),
+ ()=>import('./flight'),()=>import('./ether'),()=>import('./mars'),()=>import('./return'),()=>import('./bari')]
 const slot='cm.crossing.1'
 type Visit={chapter:number;data?:unknown}
 type Options={lang:string;lite:boolean;reduced:boolean;low:boolean;volume:number;music:boolean;onExit:()=>void;setVolume:(v:number)=>void;visit:Visit}
@@ -22,6 +25,7 @@ function release(scene:T.Scene){
     if(m instanceof T.ShaderMaterial)for(const v of Object.values(m.uniforms))if(v.value instanceof T.Texture)trash.add(v.value)
    }
   }
+  if(o instanceof T.SkinnedMesh)o.skeleton.dispose()
   if(o instanceof T.Light)o.dispose()
  })
  if(scene.background instanceof T.Texture)trash.add(scene.background)
@@ -33,7 +37,8 @@ export function run(host:HTMLElement,o:Options){
  const t=strings[o.lang as keyof typeof strings]||strings.en
  const ac=new AbortController(),{signal}=ac
  const r=new T.WebGLRenderer({antialias:!o.lite,powerPreference:'high-performance'})
- const sound=orchestra(),keys=new Set<string>()
+ const glass=liquidView(r)
+ const sound=orchestra(o.lang),keys=new Set<string>()
  let state:'loading'|'play'|'pause'|'dead'|'end'|'lost'|'fail'='loading'
  let w:World,l:Level|undefined,torch:T.SpotLight,frame=0,last=0,elapsed=0,speech=0,injury=0
  let injuryView:ReturnType<typeof parasite>|undefined,fatal=0,ambush=-18
@@ -54,8 +59,20 @@ export function run(host:HTMLElement,o:Options){
  const btn=(p:HTMLElement,cls:string,label:string,act:()=>void)=>{
   const b=make('button',p,cls,label);b.type='button';b.onclick=act;return b
  }
+ const dial=cluster(ui,o.lang)
+ const attribution=make('a',ui,'osm','© OpenStreetMap contributors')
+ attribution.href='https://www.openstreetmap.org/copyright'
+ attribution.target='_blank';attribution.rel='noopener noreferrer'
  const nav=make('div',root,'nav'),pause=btn(nav,'round','Ⅱ',()=>menu('pause')),exit=btn(nav,'round','×',o.onExit)
  pause.setAttribute('aria-label',t.pause);exit.setAttribute('aria-label',t.exit)
+ let seenActions:World['actions']
+ const options=make('div',ui,'choices')
+ function choices(){
+  if(w.actions===seenActions)return
+  seenActions=w.actions;options.replaceChildren()
+  root.classList.toggle('cr-choose',!!seenActions)
+  seenActions?.forEach(({label,run},index)=>btn(options,'choice',(touch?'':String(index+1)+' · ')+label,run))
+ }
  const actions=make('div',ui,'actions')
  const light=btn(actions,'light','F ◉',()=>{lantern=!lantern});light.setAttribute('aria-label',uiText.light)
  const sprint=btn(actions,'run',uiText.run,()=>{runFast=!runFast})
@@ -109,6 +126,9 @@ export function run(host:HTMLElement,o:Options){
  const code=(k:string)=>Number(keys.has(k))
  window.addEventListener('keydown',e=>{
   if(state!=='play'||e.altKey||e.ctrlKey||e.metaKey||e.key==='Tab')return
+  if(!e.repeat&&/^Digit[1-9]$/.test(e.code)&&w.actions){
+   e.preventDefault();e.stopPropagation();w.actions[Number(e.code[5])-1]?.run();return
+  }
   if(e.code==='Space'&&document.activeElement?.tagName==='BUTTON')return
   if(!['KeyW','KeyS','KeyA','KeyD','KeyE','KeyF','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftRight','ShiftLeft','Space','KeyP'].includes(e.code))return
   e.preventDefault();e.stopPropagation()
@@ -136,9 +156,13 @@ export function run(host:HTMLElement,o:Options){
   if(detail.textContent!==b)detail.textContent=b
   const label=(touch?'':'E  ')+(c||uiText.use)
   if(use.textContent!==label)use.textContent=label
-  use.classList.toggle('cr-live',!!c);root.classList.toggle('cr-beacon',chapter===0&&!!c)
+  use.classList.toggle('cr-live',!!c);root.classList.toggle('cr-beacon',!!c)
  }
- function say(line:string,secs=4){text.textContent=line;speech=elapsed+secs}
+ function say(line:string,secs=4){
+  text.textContent=line;speech=elapsed+secs
+  if(chapter===0&&line)sound.sayLocal(line.replace('CODEX  /  ',''))
+ }
+ function line(key:string,secs=4){say(sound.line(key),secs)}
  function checkpoint(data:unknown){
   save={chapter,data:structuredClone(data)}
   try{localStorage.setItem(slot,JSON.stringify(save))}catch{}
@@ -201,6 +225,10 @@ export function run(host:HTMLElement,o:Options){
   }
   const osm=make('a',overlay,'attr','© OpenStreetMap contributors · ODbL')
   osm.href='https://www.openstreetmap.org/copyright';osm.target='_blank';osm.rel='noopener noreferrer'
+  if(chapter===6||chapter===7){
+   const credit=make('a',overlay,'attr','Solar System Scope · CC BY 4.0')
+   credit.href='/camera-mia/orbit/credits.txt';credit.target='_blank';credit.rel='noopener noreferrer'
+  }
   overlay.querySelector('button')?.focus()
  }
  function resume(){
@@ -212,8 +240,8 @@ export function run(host:HTMLElement,o:Options){
  }
  async function start(visit:Visit){
   const token=++serial
-  chapter=visit.chapter;finished=false;save=visit
-  menu('loading');sound.clear()
+  chapter=visit.chapter;finished=false;save=visit;attribution.hidden=![2,7,8].includes(chapter)
+  dial();menu('loading');sound.clear()
   if(l){l.dispose?.();l=undefined}
   if(w)release(w.scene)
   r.renderLists.dispose();speech=elapsed=injury=step=fatal=0;ambush=-18;text.textContent='';lantern=true
@@ -234,13 +262,14 @@ export function run(host:HTMLElement,o:Options){
   }
   camera.add(torch,torch.target)
   w={scene,camera,lang:o.lang,high:!o.lite,reduced:o.reduced,mild:o.low,it,pos:new T.Vector3(),yaw:0,pitch:0,eye:1.64,cinematic:false,speed:1,hp:1200,
-    move,hurt,hud,say,audio:sound.audio,sound:sound.sound,music:sound.music,checkpoint,done:()=>{finished=true}}
+    move,hurt,hud,say,line,audio:sound.audio,sound:sound.sound,music:sound.music,checkpoint,done:()=>{finished=true}}
   resize();levels()
   try{
-   const [module]=await Promise.all([chapters[chapter](),chapter===0?sound.narration():undefined])
+   const [module]=await Promise.all([chapters[chapter](),sound.narration(chapter)])
    if(token!==serial||signal.aborted)return
-   const create:Factory=module.create
-   l=create(w,visit.data)
+   const level:Level=await module.create(w,visit.data)
+   if(token!==serial||signal.aborted){level.dispose?.();release(scene);return}
+   l=level
    if(!visit.data&&chapter>0&&save===visit)checkpoint(undefined)
    if(document.hidden)menu('pause');else resume()
   }catch(e){if(token===serial&&!signal.aborted){console.error(e);menu('fail')}}
@@ -252,7 +281,7 @@ export function run(host:HTMLElement,o:Options){
   if(delta>32&&delta<250)slow++;else slow=Math.max(0,slow-1)
   if(slow>18&&ratio>.72){ratio=Math.max(.7,ratio*.84);r.setPixelRatio(ratio);slow=0}
   if(!w.cinematic)steer((lookX+code('ArrowRight')-code('ArrowLeft'))*dt*610,lookY*dt*500)
-  const f={dt,time:elapsed,forward:code('KeyW')-code('KeyS')+code('ArrowUp')-code('ArrowDown')+walkZ,right:code('KeyD')-code('KeyA')+walkX,run:runFast||keys.has('ShiftLeft')||keys.has('ShiftRight'),use:tap||held||keys.has('KeyE'),pressed:tap,light:lantern,skip}
+  const f={dt,time:elapsed,forward:code('KeyW')-code('KeyS')+code('ArrowUp')-code('ArrowDown')+walkZ,right:code('KeyD')-code('KeyA')+walkX+(w.driving?code('ArrowRight')-code('ArrowLeft'):0),run:runFast||keys.has('ShiftLeft')||keys.has('ShiftRight'),use:tap||held||keys.has('KeyE'),pressed:tap,light:lantern,skip}
   tap=skip=false
   if(elapsed>speech)text.textContent=''
   try{
@@ -262,22 +291,23 @@ export function run(host:HTMLElement,o:Options){
     if(w.mild||fatal>=1.05||f.skip){menu('dead');return}
    }
    injuryView?.render(dt,w.mild,w.reduced)
-   if(finished){if(chapter===3){try{localStorage.removeItem(slot)}catch{}menu('end')}else void start({chapter:chapter+1});return}
+   choices();dial(chapter===6&&w.driving&&w.hp>0?w.mach:undefined,chapter===2&&w.hp>0?w.kph:undefined)
+   if(finished){if(chapter===chapters.length-1){try{localStorage.removeItem(slot)}catch{}menu('end')}else void start({chapter:chapter+1});return}
    if(!w.cinematic){
     w.camera.position.copy(w.pos);w.camera.position.y+=w.eye
     w.camera.rotation.set(w.pitch,w.yaw,0,'YXZ')
    }
-   torch.visible=lantern&&!w.cinematic
+   torch.visible=lantern&&!w.cinematic&&chapter!==6
    root.classList.toggle('cr-film',w.cinematic)
    root.classList.toggle('cr-driving',!!w.driving);jump.hidden=!w.cinematic||!!w.driving;tip.hidden=touch||elapsed>7||w.cinematic
    light.setAttribute('aria-pressed',String(lantern));sprint.setAttribute('aria-pressed',String(f.run))
    bar.style.transform='scaleX('+clamp(w.hp/1200,0,1)+')'
    count.textContent=Math.round(w.hp)+' HP'
    injury=Math.max(0,injury-dt*.72);cover.style.opacity=String(injury*(w.mild?.34:.88))
-   r.render(w.scene,w.camera)
+   glass.render(w.scene,w.camera,w.trip??0,elapsed,w.reduced)
   }catch(e){console.error(e);menu('fail');return}
   frame=requestAnimationFrame(draw)
  }
  void start(save)
- return ()=>{++serial;cancelAnimationFrame(frame);ac.abort();reset();sound.dispose();l?.dispose?.();if(w)release(w.scene);r.dispose();r.forceContextLoss();root.remove()}
+ return ()=>{++serial;cancelAnimationFrame(frame);ac.abort();reset();sound.dispose();l?.dispose?.();if(w)release(w.scene);glass.dispose();r.dispose();r.forceContextLoss();root.remove()}
 }

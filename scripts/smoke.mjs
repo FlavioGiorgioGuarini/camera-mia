@@ -3,7 +3,7 @@ import {strict as assert} from 'node:assert'
 const json=name=>JSON.parse(fs.readFileSync('src/'+name+'.json'))
 const langs={...json('content'),...json('locales')}
 const dist='dist/'
-assert.equal(Object.keys(langs).length,13)
+assert.equal(Object.keys(langs).length,14)
 for(const obj of [langs,json('desktop-text'),json('domain-text')]){
  assert.deepEqual(Object.keys(obj).sort(),Object.keys(langs).sort())
  for(const lang in obj){
@@ -13,7 +13,7 @@ for(const obj of [langs,json('desktop-text'),json('domain-text')]){
 }
 for(const lang of ['',...Object.keys(langs)]){
  const html=fs.readFileSync(dist+(lang?lang+'/':'')+'index.html','utf8')
- assert(!/href="[^"]*\/(?:desktop|domain|run|forest|cinema|rome|sea)\./.test(html),'early game or desktop dependency')
+ assert(!/href="[^"]*_astro[^"]*\/(?:desktop|domain|run|forest|cinema|rome|sea|mars|flight|ether|return|bari)\./.test(html),'early game or desktop dependency')
  assert(html.includes('lang="'+(lang||'it')+'"'))
  assert(html.includes('Content-Security-Policy')&&!html.includes('unsafe-eval'))
  assert(html.includes('https://visionoir-platform.github.io/')&&html.includes('mailto:guariniflavio@gmail.com'))
@@ -39,7 +39,7 @@ for(const lod of ['room','fine']){
  assert(primitives.every(p=>Number.isInteger(p.attributes.TEXCOORD_0)))
  console.log(lod,glb.length,'bytes',primitives.reduce((sum,p)=>sum+data.accessors[p.indices].count/3,0),'triangles')
 }
-console.log('PASS · asset paths, 13 locales, GLB structure, private path exclusions')
+console.log('PASS · asset paths, 14 locales, GLB structure, private path exclusions')
 
 assert(fs.readFileSync('src/lib/crossing/rome-osm.json').equals(fs.readFileSync(dist+'rome/roma.json')))
 for(const name of 'sea wave forest drive chase rupture store rome catacombs escape rave cinema credits guide'.split(' ')){
@@ -52,3 +52,32 @@ for (const name of ['oak','lime','weave'])for(const kind of ['normal','roughness
  assert.equal(fs.readFileSync(file).toString('ascii',8,12),'WEBP',file)
 }
 console.log('PASS · 14 audio files, 8 material maps, ODbL database')
+const orbit=dist+'orbit/'
+const visitor=fs.readFileSync(orbit+'grey.glb')
+assert.equal(visitor.readUInt32LE(8),visitor.length)
+const mesh=JSON.parse(visitor.toString('utf8',20,20+visitor.readUInt32LE(12)))
+assert.equal(mesh.accessors[mesh.meshes[0].primitives[0].indices].count,18994*3)
+assert.equal(mesh.images.length,3)
+assert(mesh.images.every(m=>m.mimeType==='image/jpeg'&&Number.isInteger(m.bufferView)&&!m.uri))
+assert(mesh.buffers.every(m=>!m.uri))
+for(const map of ['mars','earth_daymap','earth_clouds','Displacement','Diffuse','nor_gl']){
+ assert.equal(fs.readFileSync(orbit+map+'.webp').toString('ascii',8,12),'WEBP')
+}
+for(const name of ['orbit/credits.txt','bari/credits.txt','bari/bari.json'])assert(fs.statSync(dist+name).size>90)
+const takes=json('lib/crossing/takes')
+const cues=['adriatic','curtain','descent','flight','fold','horizon','nova','oldtown','repair','temple','white']
+for(let i=1;i<=16;i++)cues.push('acid'+String(i).padStart(2,'0'))
+for(const lang of ['it','en','es','fr','pt-BR']){
+ const clips=takes[lang]
+ assert.equal(Object.keys(clips).length,24)
+ let end=0
+ for(const [offset,duration] of Object.values(clips)){
+  assert(offset>=end-.001&&duration>0)
+  end=offset+duration
+ }
+ for(let i=1;i<=10;i++)assert(clips['mach'+i])
+ cues.push('voice-'+lang)
+ if(lang!=='en')cues.push('guide-'+lang)
+}
+for(const cue of cues)assert(fs.statSync(dist+'crossing/'+cue+'.mp3').size>10000,cue)
+console.log('PASS · 27 additional music cues, 5 voice banks, 120 clips, 4 more guides, alien, 6 planetary maps and Bari')

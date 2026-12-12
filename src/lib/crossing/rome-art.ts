@@ -86,6 +86,17 @@ function weathered(map:T.Texture,road=false,ancient=false){
       ${road?`
         float pool=smoothstep(.706,.935,texture2D(map,textUV*.34).r);
         diffuseColor.rgb*=(mineral*.57+pits*.46)*(.64+.49*pool);
+        if(romanPoint.y>-.025&&abs(romanPoint.x)+abs(romanPoint.z)>102.){
+          // Fine aggregate, compressed wheel scuffs and specular broken sky.
+          float aggregate=texture2D(map,textUV*9.36).r;
+          vec2 patched=uvRoman*vec2(.197,.288)+(mineral-.753)*.052;
+          vec2 joint=abs(fract(patched)-.5);
+          float seam=smoothstep(.479,.494,max(joint.x,joint.y));
+          float flake=1.-smoothstep(.66,.823,aggregate*.62+pits*.38);
+          float grazing=pow(1.-abs(normalize(cameraPosition-romanPoint).y),3.);
+          diffuseColor.rgb*=1.14-.36*flake-.235*seam;
+          totalEmissiveRadiance+=vec3(.039,.071,.104)*pool*(.21+grazing)*(.42+.64*aggregate);
+        }
       `:`
         vec2 bond=uvRoman*vec2(1.48,3.8);
         bond.x+=.51*mod(floor(bond.y),2.);
@@ -367,6 +378,136 @@ export function store(a:Art,g:T.Group){
   }
 }
 
+// Intersections projected onto the route from the local OSM road polylines.
+// Signals, lettering, murals, street furniture and lane paint are original set dressing.
+const junctions=[56,151,405,488,695,818,1016,1149,1266,1371,1454,1510,1563,1662,1788,1863,2022,2165,2219,2277,2750,2864,2985,3096]
+function crossroads(a:Art,chunk:(p:T.Vector3)=>T.Group,high:boolean){
+  const put=a.put.bind(a),box=a.box.bind(a),rnd=prng(69981)
+  for(const [i,d] of junctions.entries()){
+    const mark=d-10,p=street.point(mark),h=street.heading(mark),g=chunk(p)
+    const stop=along(p,h,-3.91)
+    box(g,0xb6b8ad,stop.x,.011,stop.z,7.99,.007,.255,h,'wet')
+    for(let stripe=-4;stripe<=4;stripe++){
+      const u=along(p,h,0,stripe*.911)
+      box(g,stripe%3===0?0xa2a298:0xaca99f,u.x,.014,u.z,.489,.006,3.54,h,'wet')
+      if(high)for(let k=0;k<4;k++){
+        const wear=along(u,h,(rnd()-.5)*3.2,(rnd()-.5)*.381)
+        box(g,0x524e4b,wear.x,.018,wear.z,.055+rnd()*.075,.002,.171+rnd()*.451,h+.064*rnd())
+      }
+    }
+    const s=i%2?1:-1
+    const base=along(stop,h,0,s*4.86)
+    put(g,'round',0x373d40,base.x,2.77,base.z,.176,5.54,.176,h,'iron')
+    put(g,'round',0x232627,base.x,.59,base.z,.331,1.18,.331)
+    const head=along(base,h,0,-s*1.567)
+    a.rod(g,vec(base.x,5.453,base.z),vec(head.x,5.669,head.z),.14,0x393e3d)
+    box(g,0x171817,head.x,5.157,head.z,.52,1.52,.392,h)
+    const light=along(head,h,-.226),visor=along(head,h,-.421)
+    for(let k=0;k<3;k++){
+      const y=5.634-k*.468,active=k===(i%3===1?1:2)
+      put(g,'round',active?(k===2?0x80eaba:0xffae42):0x260d12,light.x,y,light.z,.335,.106,.335,h,active?'light':'matte',pi/2)
+      box(g,0x161b1f,visor.x,y+.194,visor.z,.422,.06,.432,h,'iron',-.142)
+      if(active&&high){
+        halo(g,k===2?0x68e9be:0xff9836,visor.x,y,visor.z,1.89,1.89,.38)
+        put(g,'pool',k===2?0x45b489:0xd68132,light.x,.039,light.z,1.546,1,7.03,h,'sheen')
+      }
+    }
+    if(i%3===0||i===8){
+      const cross=along(stop,h,-14,-4.62*s),towards=along(cross,h,0,1.8*s)
+      put(g,'round',0x66696b,cross.x,2.81,cross.z,.117,5.62,.117)
+      box(g,0x454a52,towards.x,5.201,towards.z,4.52,1.01,.175,h,'iron')
+      const face=along(towards,h,-.092)
+      const km=Math.round((street.size-mark+14)/100)/10
+      const value=km>=1?km.toFixed(1).replace('.',',')+' km':Math.round(km*1000)+' m'
+      sign(g,'↑   COLOSSEO   '+value,face.x,5.2,face.z,4.423,.929,'#fcf1d8','#623a2a',h)
+    }
+    if(high&&i%2===0&&d<3060){
+      const fence=along(p,h,-4.5,-4.739*s)
+      for(let j=0;j<=4;j++){
+        const post=along(fence,h,-j*1.219)
+        put(g,'round',0x4f5655,post.x,.618,post.z,.084,1.037,.084,h,'iron')
+        if(!j)continue
+        const part=along(post,h,.609)
+        box(g,0x70716c,part.x,1.118,part.z,.066,.056,1.271,h,'iron')
+        box(g,0x454e4c,part.x,.32,part.z,.061,.041,1.271,h,'iron')
+        for(const tilt of [-.559,.559])box(g,0x444c4c,part.x,.71,part.z,.033,.049,1.438,h,'iron',tilt)
+      }
+    }
+  }
+  for(const at of [311,893,1415,1967,2488,2873]){
+    const p=street.point(at),h=street.heading(at),g=chunk(p)
+    const booth=along(p,h,0,5.912)
+    box(g,0x262e33,booth.x,2.959,booth.z,2.452,.166,5.26,h,'iron')
+    box(g,0xe6b880,booth.x,2.834,booth.z,.14,.037,4.317,h,'light')
+    for(const s of [-1,1]){
+      const pillar=along(booth,h,s*2.186,.774)
+      box(g,0x505150,pillar.x,1.563,pillar.z,.185,2.913,.17,h,'iron')
+      const leg=along(booth,h,s*1.278)
+      box(g,0x515352,leg.x,.372,leg.z,.49,.478,.128,h,'iron')
+    }
+    const back=along(booth,h,0,.849)
+    box(g,0x293d44,back.x,1.687,back.z,.052,2.394,4.31,h,'iron')
+    const seat=along(booth,h,0,.042)
+    box(g,0x795b43,seat.x,.642,seat.z,.492,.114,3.29,h)
+    const top=along(booth,h,-2.712)
+    sign(g,'FERMATA  •  '+district(at).toUpperCase(),top.x,2.866,top.z,2.487,.451,'#16171a','#d5aa45',h)
+    put(g,'pool',0xdd8941,booth.x,.134,booth.z,3.4,1,5.06,h,'sheen')
+  }
+}
+
+// Find the outside direction of those OSM façade edges that actually face
+// the carriageway. Skip rear walls, short segments and very tight passages.
+function frontage(a:Art,g:T.Group,p:T.Vector3,q:T.Vector3,len:number,h:number,n:number,seed:number){
+  const m=p.clone().lerp(q,.5)
+  let d=21,signed=0
+  for(let j=1;j<street.pts.length;j++){
+    const u=street.pts[j-1],v=street.pts[j]
+    const vx=v.x-u.x,vz=v.z-u.z
+    const t=clamp(((m.x-u.x)*vx+(m.z-u.z)*vz)/(vx*vx+vz*vz),0,1)
+    const x=u.x+t*vx-m.x,z=u.z+t*vz-m.z,ds=Math.hypot(x,z)
+    if(ds<d){d=ds;signed=(x*(p.z-q.z)+z*(q.x-p.x))/len}
+  }
+  if(d<6||d>20||Math.abs(signed)<d*.72)return
+  const side=Math.sign(signed),hd=yaw(p,q),box=a.box.bind(a),floor=h/n
+  const slots=Math.max(1,Math.round(len/3.3)),w=len/slots
+  const sill=along(m,hd,0,.09*side)
+  box(g,0x695343,sill.x,.265,sill.z,.251,.53,len,hd,'wall')
+  for(let i=0;i<slots;i++){
+    const spot=along(p,hd,w*(i+.5),.179*side)
+    if(i%4===seed%4){
+      const door=along(spot,hd,0,.04*side)
+      box(g,0x221f1c,door.x,1.522,door.z,.126,3.044,w*.698,hd)
+      for(let k=0;k<10;k++){
+        const panel=along(door,hd,0,.076*side)
+        box(g,0x393c3a,panel.x,.19+.249*k,panel.z,.08,.23,w*.628,hd,'iron')
+      }
+      const canopy=along(spot,hd,0,.803*side)
+      const fabric=[0x752f25,0x5e4936,0x385045][seed%3]
+      box(g,fabric,canopy.x,3.141,canopy.z,2.01,.11,w*.984,hd,'matte',0,-side*.22)
+      const brim=along(canopy,hd,0,.947*side)
+      box(g,fabric,brim.x,2.817,brim.z,.069,.267,w*.986,hd)
+      for(const sign of [-1,1]){
+        const end=along(canopy,hd,sign*w*.391)
+        box(g,0xd4b68b,end.x,3.209,end.z,2.01,.042,w*.062,hd,'matte',0,-side*.22)
+      }
+    }
+    if((i+seed)%3===1||n<3)continue
+    for(let k=1;k<Math.min(n,4);k+=2){
+      const y=(k+.171)*floor,edge=along(spot,hd,0,.922*side),base=along(spot,hd,0,.361*side)
+      box(g,0xac9082,base.x,y,base.z,1.3,.157,w*.728,hd,'stone')
+      box(g,0x2d2925,edge.x,y+1.02,edge.z,.072,.062,w*.674,hd,'iron')
+      for(let b=-3;b<=3;b++){
+        const post=along(edge,hd,b*.107*w)
+        box(g,0x343233,post.x,y+.53,post.z,.043,.996,.044,hd,'iron')
+      }
+      for(const s of [-1,1]){
+        const end=along(base,hd,s*w*.326)
+        box(g,0x2e3332,end.x,y+1.017,end.z,1.153,.068,.069,hd)
+      }
+    }
+  }
+}
+
 export function city(a:Art,g:T.Group,high:boolean){
   const rnd=prng(1421),debris=prng(72133),box=a.box.bind(a)
   const plaster=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.8})
@@ -410,6 +551,7 @@ export function city(a:Art,g:T.Group,high:boolean){
     }
     return chunks.get(id)!
   }
+  const horizon=group(g);storm(horizon,high)
   const walls=new Map<T.Group,{vs:number[];uv:number[];rgb:number[]}>()
   for(const row of data.buildings){
     const points=path(row,1),h=row[0]||Math.floor(rnd()*5+3)*3.25
@@ -427,6 +569,7 @@ export function city(a:Art,g:T.Group,high:boolean){
       if(len<2)continue
       const hd=yaw(p,q),mid=p.clone().lerp(q,.5)
       box(base,0x756861,mid.x,h,mid.z,.75,.49,len+.33,hd,'stone')
+      if(high&&len>5&&len<124&&h>5)frontage(a,base,p,q,len,h,n,shift)
       if(high&&len>5)box(base,0x645951,mid.x,3.8,mid.z,.4,.32,len+.15,hd,'stone')
     }
     // Roof accessories are scenery. Their placement is independent of surveyed OSM metadata.
@@ -474,7 +617,7 @@ export function city(a:Art,g:T.Group,high:boolean){
   })
   lining.slice(1).forEach((q,i)=>{
     const p=lining[i],m=p.clone().lerp(q,.5),ch=chunk(m),len=p.distanceTo(q),hd=yaw(p,q)
-    box(ch,0x343b44,m.x,-.056-i*.00005,m.z,9,.108,len+4.5,hd,'wet')
+    box(ch,0x393e47,m.x,-.056-i*.00005,m.z,9,.108,len+4.5,hd,'wet')
     for(const side of [-1,1]){
       const strip=(offset:number,width:number,y:number,h:number,c:number,finish:Finish)=>{
         const start=sections[i](side*offset),end=sections[i+1](side*offset)
@@ -493,11 +636,12 @@ export function city(a:Art,g:T.Group,high:boolean){
   })
   for(let d=0;d<street.size-5;d+=6){
     const p=street.point(d),hd=street.heading(d),ch=chunk(p)
+    const clear=junctions.every(c=>Math.abs(c-11-d)>5.27)
     const marker=along(p,hd,0,-.55)
-    box(ch,0x998e79,marker.x,.008,marker.z,.109,.008,2.1,hd)
-    for(const s of [-1,1]){
+    if(clear)box(ch,0xb5b0a3,marker.x,.008,marker.z,.116,.008,2.286,hd,'wet')
+    if(clear&&d%24===0)for(const s of [-1,1]){
       const tip=along(p,hd,0,.22*s)
-      box(ch,0xd78f4d,tip.x,.02,tip.z,.052,.006,.81,hd+s*.512,'light')
+      box(ch,0xb5a482,tip.x,.02,tip.z,.073,.006,.87,hd+s*.512,'wet')
     }
     if(high){
       const curbside=debris()>.5?1:-1
@@ -506,7 +650,7 @@ export function city(a:Art,g:T.Group,high:boolean){
         const paper=debris()>.87
         box(ch,paper?0xa9a18b:[0x664a26,0x987944,0x52382a][j%3],point.x,.021+debris()*.005,point.z,paper?.154:.054,.009,paper?.217:.113,debris()*pi,'stone',.026,.061)
       }
-      if(d%24===0){
+      if(clear&&d%24===0){
         const grille=along(p,hd,0,3.8*curbside)
         box(ch,0x1e1e21,grille.x,.015,grille.z,.56,.035,.94,hd,'iron')
         for(let l=-4;l<=4;l++){
@@ -524,6 +668,15 @@ export function city(a:Art,g:T.Group,high:boolean){
           a.put(ch,'canopy',0x191a1b,sack.x,.37,sack.z,.5,.5,.55,j,'iron')
           a.put(ch,'cone',0x191a1b,sack.x,.61,sack.z,.164,.174,.164,0,'iron',pi)
         }
+      }
+    }
+    if(clear&&d%72===0){
+      const cover=along(p,hd,0,1.091)
+      a.put(ch,'round',0x1b2022,cover.x,.014,cover.z,.721,.021,.721,hd,'iron')
+      a.put(ch,'round',0x59534a,cover.x,.026,cover.z,.657,.009,.657,hd,'iron')
+      if(high)for(let k=0;k<8;k++){
+        const line=along(cover,hd,(k-3.5)*.069)
+        box(ch,0x292d2f,line.x,.034,line.z,.531-.017*(k-3.5)**2,.007,.031,hd)
       }
     }
     if(d%30!==0)continue
@@ -561,7 +714,7 @@ export function city(a:Art,g:T.Group,high:boolean){
         a.put(ch,'canopy',j%3?0x263e2d:0x374733,top.x,top.y,top.z,2.98,1.36,3.36,j*2.15,'stone')
       }
     }
-    if(d%60&&high){
+    if(clear&&d%60&&high){
       const car=along(p,hd,0,-side*3.44),carTint=[0x243847,0x913930,0x7d7a71][Math.floor(rnd()*3)]
       a.put(ch,'pool',0x050408,car.x,.015,car.z,3.7,1,7.44,hd,'shade')
       a.put(ch,'auto',carTint,car.x,0,car.z,1,1,1,hd,'iron')
@@ -598,11 +751,13 @@ export function city(a:Art,g:T.Group,high:boolean){
       }
     }
   }
+  crossroads(a,chunk,high)
   for(const [t,name] of data.labels){
     const p=street.point(Number(t)+5),hd=street.heading(Number(t)+5),signPos=along(p,hd,0,-3.65)
     const ch=chunk(signPos)
+    box(ch,0x595955,signPos.x,3.051,signPos.z,3.613,.677,.121,hd,'iron')
     a.put(ch,'round',0x5d615b,signPos.x,1.68,signPos.z,.09,3.36,.09)
-    const face=along(signPos,hd,-.079)
+    const face=along(signPos,hd,-.082)
     sign(ch,String(name),face.x,3.05,face.z,3.48,.57,'#20211a','#d7d0bc',hd)
   }
   // Umbrella pines and low parapets frame the foot of the amphitheatre.
@@ -641,6 +796,7 @@ export function city(a:Art,g:T.Group,high:boolean){
     for(let k=0;k<11;k++)box(wall,0x965843,p.x+(k-5)*2*Math.cos(ang),10.57,p.z-(k-5)*2*Math.sin(ang),1.2,1.27,3,ang,'stone')
   }
   return (pos:T.Vector3)=>{
+    horizon.visible=pos.length()>377
     for(const ch of chunks.values()){
       const [x,z]=ch.name.split(':').map(Number)
       ch.visible=Math.hypot((x+.5)*165-pos.x,(z+.5)*165-pos.z)<(high?396:281)

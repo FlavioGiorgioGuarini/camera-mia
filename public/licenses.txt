@@ -405,3 +405,19 @@ Roma map data © OpenStreetMap contributors, ODbL 1.0.
 https://www.openstreetmap.org/copyright
 The extracted database is available in rome/roma.json. For details,
 licensing and architectural references see rome/credits.txt.
+
+DOMAIN / IV–VIII
+Custom code, animation, narrative and original score. Racing figures,
+vehicles and worlds are artistic interpretations. The rider encounters
+are fictional. No musical recordings from third parties were used.
+Voices rendered locally with Kokoro-82M · https://huggingface.co/hexgrad/Kokoro-82M
+IT im_nicola and if_sara, EN bm_george and af_heart, ES em_alex and
+ef_dora, FR ff_siwis, PT-BR pm_alex and pf_dora.
+Bari map data © OpenStreetMap contributors · ODbL 1.0
+https://www.openstreetmap.org/copyright · bari/credits.txt · bari/bari.json
+Mars, Earth and cloud textures · Solar System Scope · CC BY 4.0
+https://www.solarsystemscope.com/textures/ · orbit/credits.txt
+Gray Alien Creature · Mint · CC0 1.0
+https://mint.gg/free-3d-models/gray-alien-creature
+Rocky Terrain 02 · Poly Haven · CC0 1.0
+https://polyhaven.com/a/rocky_terrain_02
