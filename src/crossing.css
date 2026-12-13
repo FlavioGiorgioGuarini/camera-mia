@@ -213,3 +213,22 @@
  .cr-touch.cr-watch .cr-choices {inset:auto 10px 131px auto;transform:none;width:auto;max-width:27%}
  .cr-rome.cr-watch .cr-caption {bottom:130px;width:42%}
 }
+
+/* Roma. Keep the rear glass and the road centre free of speech captions. */
+.cr-driving:has(.cr-dial[data-kind="bike"]:not([hidden])) .cr-caption{
+ width:fit-content;max-width:min(86%,680px);bottom:auto;top:32%;line-height:1.28
+}
+@media(min-aspect-ratio:6/5){
+ .cr-driving:has(.cr-dial[data-kind="bike"]:not([hidden])) .cr-caption{top:auto;bottom:28.2%;max-width:min(43%,44vh);font-size:clamp(13px,2.05vh,20px)}
+}
+@media(max-width:680px) and (orientation:portrait){
+ .cr-touch .cr-dial[data-kind="bike"]{left:9px;width:min(144px,28vw);padding:8px 4px 8px 7px}
+ .cr-touch .cr-dial[data-kind="bike"] b{font-size:clamp(9px,2.55vw,12px);letter-spacing:.07em}
+ .cr-touch .cr-dial[data-kind="bike"] strong{font-size:clamp(20px,6.1vw,30px)}
+ .cr-touch .cr-dial[data-kind="bike"] small{font-size:9px;padding-left:4px}
+}
+.cr-driving :is(.cr-objective,.cr-detail):empty{display:none}
+@media(max-height:520px) and (orientation:landscape){
+ .cr-driving:has(.cr-dial[data-kind="bike"]:not([hidden])) .cr-caption{max-width:43%;top:32%;bottom:auto}
+ .cr-touch .cr-dial[data-kind="bike"]{left:110px;width:min(22vw,121px)}
+}

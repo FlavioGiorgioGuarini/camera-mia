@@ -88,7 +88,14 @@ function* procession(parent:T.Object3D,high:boolean){
  const giant=mount(parent),batch=foundry(high,false),spine=mount(giant,0,162,0),b=batch(spine)
  giant.name='L’ultimo acquedotto'
  // An open, broken rib vault around a second moving heart.
- b.body(coal,0,0,0,36,19,18)
+ b.body(coal,0,0,0,18,16,14)
+ for(const s of sides){
+  b.cable(ash,[[0,-9,4],[s*18,-6,9],[s*24,9,2],[s*31,19,-9]],10,4)
+  for(let k=0;k<6;k++){
+   b.cable(k%2===0?bone:ash,[[s*12,2,-3],[s*(26+k),12,2],[s*(33+k),19+k*2,4],[s*(25+k*2),28+k*1.52,-12]],4,.26)
+   b.cable(coal,[[s*24,7,0],[s*17,38-2*k,18],[s*(12+5*k),63,12]],2.5,1.3)
+  }
+ }
  b.cable(ash,[[0,0,0],[-8,56,-17],[8,123,-26],[-7,148,-21],[6,169,4]],10,8)
  for(let i=0;i<17;i++){
   const y=8+i*8.15
@@ -125,29 +132,75 @@ function* procession(parent:T.Object3D,high:boolean){
  }
  gut.finish();exposed.visible=false;exposed.name='Tendons'
  yield
- const limbs:{hip:T.Group;joint:T.Group;s:number}[]=[]
+ // Pelvic ridges, split shafts and an articulated shin. The bulk sits high
+ // above the bare joints, like the abutments of a collapsed aqueduct.
+ const limbs:{hip:T.Group;knee:T.Group;joint:T.Group;hand:T.Group;veil:T.Group;s:number}[]=[]
  for(const s of sides){
   const hip=mount(giant,s*19,164.4,0),leg=batch(hip)
-  leg.cable(ash,[[0,0,0],[s*8,-42,7],[s*11,-78,18]],13,8)
-  leg.body(bone,s*11,-78,18,12,13,13)
-  for(const edge of sides)leg.cable(edge<0?bone:ash,[[s*11,-76,18],[s*(16+edge*6),-119,-1],[s*12,-151,-8]],6,4)
-  for(let j=-2;j<3;j++)leg.cable(ash,[[s*12,-151,-8],[s*14+j*4,-158,4],[s*14+j*6,-160,25+3*Math.sin(j)]],5,2)
+  leg.cable(ash,[[0,0,0],[s*9,-19,4],[s*6,-52,11],[s*11,-76,18]],13,6)
+  leg.cable(bone,[[s*11,-78,18],[s*5,-65,15],[s*3,-31,13],[s*8,-16,11]],9,2.4)
+  for(const k of sides){
+   leg.body(ash,s*11+6*k,-77,17,7,10,9,k*.26)
+   leg.cable(coal,[[k*8,0,10],[s*11+k*11,-24,8],[s*7+k*8,-49,12],[s*11+k*8,-77,18]],3.5,1.52)
+  }
+  leg.cable(bone,[[s*11,-84,26],[s*11,-76,29],[s*7,-66,18]],4.6,6)
+  for(let j=0;j<4;j++)leg.cable(j===1?coal:ash,[[s*13,5,3],[s*(21-j*3),-10,7],[s*(19-j*3),-38,10],[s*14,-69+7*j,19]],2.6,.24)
   leg.finish()
+  const knee=mount(hip,s*11,-78,18),shin=batch(knee)
+  knee.name='Tibia '+s
+  for(const edge of sides){
+   shin.cable(edge<0?bone:ash,[[5*edge,0,0],[s*4+10*edge,-15,-4],[s*6+5*edge,-49,-19],[s,-74,-22]],6,3)
+   shin.cable(coal,[[edge*8,-7,4],[edge*8,-42,-6],[s+edge*4,-70,-18]],2,.72)
+  }
+  shin.cable(bone,[[0,-5,2],[0,-19,-2],[s*3,-63,-18]],6,.92)
+  shin.body(ash,s,-70,-21,8,7.5,8,0)
+  for(let j=-2;j<3;j++)shin.cable(ash,[[s,-72,-23],[s*3+j*4,-79,-12],[s*3+j*6,-81,14+4*Math.sin(j)]],4.7,1.5)
+  shin.finish()
   yield
   const joint=mount(spine,s*61,124,-5),arm=batch(joint),elbow=s<0?112:87,wrist=s<0?203:154
-  arm.body(ash,0,0,0,16,14,14)
-  arm.cable(bone,[[0,0,0],[s*17,-elbow*.5,-25],[s*27,-elbow,-11]],10,7)
-  arm.body(ash,s*27,-elbow,-11,11,13,12)
-  for(const edge of sides)arm.cable(ash,[[s*27,-elbow,-11],[s*(31+8*edge),-elbow-22,27],[s*17,-wrist,72]],6,4)
-  arm.body(coal,s*17,-wrist,72,17,22,10)
-  for(let j=0;j<5;j++){
-   const x=s*(4+j*6)
-   arm.cable(bone,[[x,-wrist,79],[x*1.5,-wrist-20,91],[x*1.58,-wrist-38,110],[x,-wrist-29,128-j*4]],4.8,.4)
+  arm.body(coal,0,0,0,17,17,14)
+  arm.cable(bone,[[0,0,0],[s*13,-18,-9],[s*12,-elbow*.61,-25],[s*27,-elbow,-11]],9.5,6.6)
+  arm.cable(ash,[[s*28,-elbow,-9],[s*21,-elbow*.72,-9],[s*24,-elbow*.43,-18],[s*8,-19,1]],7,3)
+  for(let k=0;k<6;k++){
+   const h=7-k*3
+   arm.cable(k%2?bone:ash,[[-s*17,h,-1],[s*4,h+12,1],[s*(18+k*1.7),h-1,4],[s*(21+k*1.89),h-17-k*4,-9]],4.2,.26)
+   arm.cable(k%3?coal:ash,[[s*12,1,6],[s*(17-k*4),-29,3],[s*(12-k*3),-elbow*.85,-16],[s*22,-elbow-7,-3]],1.3,.46)
   }
-  arm.finish();limbs.push({hip,joint,s})
+  for(const edge of sides){
+   arm.body(ash,s*27+edge*5,-elbow,-11,7,11,11,.34*edge)
+   arm.cable(ash,[[s*27,-elbow,-11],[s*(31+8*edge),-elbow-22,27],[s*17,-wrist,72]],6,4)
+   arm.cable(coal,[[s*26,-elbow+9,0],[s*(21+edge*15),-elbow-25,35],[s*21,-wrist+11,67]],2.6,.56)
+  }
+  arm.finish()
+  yield
+  const hand=mount(joint,s*17,-wrist,72),palm=batch(hand)
+  hand.name='Carpo '+s
+  palm.body(coal,0,-8,3,14,16,8)
+  for(let j=-2;j<=2;j++){
+   const x=s*j*7,reach=1-.093*Math.abs(j)-.08*(j===-2?1:0)
+   const tip=reach*(s<0?63:48)
+   palm.cable(ash,[[0,7,0],[x*.65,-6,9],[x,-20,13]],4,2.9)
+   palm.body(bone,x,-20,13,3.8,4.7,4)
+   palm.cable(bone,[[x,-20,13],[x*1.45,-22-tip*.49,18],[x*1.79,-31-tip*.41,34]],3.47,2)
+   palm.cable(ash,[[x*1.79,-31-tip*.41,34],[x*1.81,-27-tip*.42,47],[x*1.49,-12-tip*.3,57]],2.74,.19)
+  }
+  palm.finish()
+  const veil=mount(joint,s*4,5,-12),threads=batch(veil)
+  for(let j=0;j<(high?13:7);j++){
+   const x=s*(2*j-11),d=44+66*(.5+.5*Math.sin(j*39.4+s))
+   threads.cable(j%3===0?ash:coal,[[x,0,1],[x+5*s,-d*.24,-10],[x*2,-d*.7,-23],[x*2+9*s,-d,-34]],j%3===0?2.16:1.04,.21)
+  }
+  threads.finish()
+  limbs.push({hip,knee,joint,hand,veil,s})
   yield
  }
  const head=mount(spine,6,190,8),mask=batch(head)
+ for(const s of sides){
+  for(let j=0;j<7;j++){
+   mask.cable(j%3===0?bone:coal,[[s*12,22,12],[s*(23+j*2),17-j*2,6],[s*(32+j*1.9),-12-j*2,-6],[s*(33+j*2),-51-23*Math.sin(j),-10]],3.1,.22)
+  }
+  mask.cable(bone,[[s*29,-4,12],[s*24,4,29],[s*10,8,36],[s*2,2,38]],4,2.1)
+ }
  mask.body(ash,0,2,0,31,34,32,-.22)
  mask.body(bone,-6,9,13,28,29,25,-.28)
  // The fractured face is offset from the old skull; the larger socket is blind.
@@ -170,14 +223,53 @@ function* procession(parent:T.Object3D,high:boolean){
  hinge.cable(ash,[[-23,0,0],[-18,-20,20],[0,-25,26],[18,-20,20],[23,0,0]],4.8)
  for(let i=-6;i<=6;i++)hinge.cable(bone,[[i*2.57,-24+.14*i*i,25-i*i*.11],[i*2.34,-15+.12*i*i,25-i*i*.11]],1.53,.39)
  hinge.finish()
+ // Pitted travertine and darker eroded joints. Object-space striations
+ // follow each articulated bone instead of sliding through world space.
+ const roughen=new Set<T.Material>()
+ giant.traverse(o=>{
+  if(!(o instanceof T.Mesh)||!o.material.isMeshPhongMaterial||roughen.has(o.material))return
+  const stone=o.material as T.MeshPhongMaterial
+  roughen.add(stone)
+  stone.onBeforeCompile=shader=>{
+   shader.vertexShader='varying vec3 surface;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n surface=position;')
+   shader.fragmentShader='varying vec3 surface;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    float stratum=surface.y*.62+1.91*sin(surface.z*.26)+1.2*sin(surface.x*.47);
+    float ash=.5+.5*sin(stratum+2.2*sin(.62*stratum));
+    float crack=1.-smoothstep(.0,.14,abs(sin(stratum*.37)));
+    float tint=1.-smoothstep(2.,11.,fwidth(stratum));
+    float veins=.64+.29*ash-.36*crack;
+    diffuseColor.rgb*=mix(.722,veins,tint)*vec3(1.,.895,.917);
+    totalEmissiveRadiance+=vec3(.029,.013,.012)*(.27+.73*ash);
+   `)
+  }
+ })
  function pose(t:number,d:number,mild:boolean){
   if(!giant.visible)return
   const p=t*1.53,f=Math.sin(p)
-  spine.rotation.z=.034*f
-  spine.rotation.x=.066+.05*d+.046*Math.cos(2*p)
-  limbs.forEach(({hip,joint,s})=>{hip.rotation.x=s*f*.38;joint.rotation.x=-.14-s*f*.32-.21*d})
-  head.rotation.x=.42+.17*d+.097*f
-  head.rotation.z=-.16+.1*Math.sin(t*.72)
+  const swing=Math.cos(p)
+  spine.rotation.set(.122+.076*d+.042*Math.cos(2*p),-.135*f,.052*f)
+  spine.position.y=161.3+3.1*swing*swing
+  limbs.forEach(({hip,knee,joint,hand,veil,s})=>{
+   const lift=Math.max(0,-s*swing),angle=.326*s*f-.35*lift
+   const hinge=.081+.885*lift,below=angle+hinge
+   hip.rotation.x=angle;knee.rotation.x=hinge
+   // The ankle describes a step, rather than a pendulum cutting through
+   // the road. Solve for the lowest of the toe and heel contacts.
+   const ball=-78*Math.cos(angle)-18*Math.sin(angle)
+   const toe=-81*Math.cos(below)-14*Math.sin(below)-1.5
+   const heel=-79*Math.cos(below)+12*Math.sin(below)-3.4
+   const span=-ball-Math.min(toe,heel)
+   // Keep the hip socket attached to the pelvis throughout the stride.
+   hip.scale.z=hip.scale.y=(spine.position.y-24*lift*lift)/Math.max(1,span)
+   hip.position.y=spine.position.y
+   joint.rotation.set(-.102-s*f*.28-.16*d,.141*s*swing,.042*s-.088*f)
+   hand.rotation.set(-.101+.29*s*Math.sin(p-.38),s*.26*Math.sin(p-.61),-.13*s)
+   veil.rotation.x=.171+s*.36*Math.sin(p-.54)
+   veil.rotation.z=.09*s*swing
+  })
+  head.rotation.x=.48+.117*d+.059*f
+  head.rotation.y=.126*f-.051
+  head.rotation.z=-.194+.113*Math.sin(t*.72)
   jaw.rotation.x=.14+.36*d+.13*Math.cos(t*2.2)
   core.scale.setScalar(1+.12*Math.sin(5.6*t))
   exposed.visible=!mild&&d>.24
@@ -288,9 +380,9 @@ export function* createHorde(parent:T.Object3D,high:boolean){
   bodies.push({root,pivot,joint,wound})
   yield
  }
- function animate(time:number,threat:number,mild:boolean){
+ function animate(time:number,threat:number,mild:boolean,stride=time){
   const d=T.MathUtils.clamp(threat,0,1)
-  pose(time,d,mild)
+  pose(stride,d,mild)
   bodies.forEach(({root,pivot,joint,wound},i)=>{
    if(!root.visible)return
    const t=time*(1.9+.077*i)+i

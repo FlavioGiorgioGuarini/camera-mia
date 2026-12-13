@@ -114,7 +114,12 @@ export function roadWater(w:World,wet:T.MeshStandardMaterial){
   try{r.setRenderTarget(plate);r.compile(g,w.camera,w.scene)}
   finally{r.setRenderTarget(back)}
  }
- return {draw,warm,dispose:()=>plate.dispose()}
+ function behind(render:()=>void){
+  const before=wetness.value
+  wetness.value=0
+  try{render()}finally{wetness.value=before}
+ }
+ return {draw,warm,behind,dispose:()=>plate.dispose()}
 }
 
 // Droplets detach at the contact patch. They keep their own world position

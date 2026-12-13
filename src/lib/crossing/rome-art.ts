@@ -598,7 +598,8 @@ export function* city(a:Art,g:T.Group,high:boolean){
       }
     }
     if(d%90===0){
-      const tree=along(p,hd,0,-side*5.25)
+      // Leave the opening sightline back down Via Tuscolana clear.
+      const tree=along(p,hd,d===0?19:0,-side*5.25)
       a.put(ch,'round',0x523322,tree.x,4.55,tree.z,.43,9.1,.43,0,'stone')
       for(let j=0;j<(high?22:9);j++){
         const dx=rnd()*7-3.5,dz=rnd()*7-3.5,top=vec(tree.x+dx,8.5+rnd()*2.2,tree.z+dz)

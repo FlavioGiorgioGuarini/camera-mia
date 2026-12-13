@@ -1,3 +1,4 @@
+import './rear.mjs'
 import './elm.mjs'
 import './booth.mjs'
 import './fibre.mjs'

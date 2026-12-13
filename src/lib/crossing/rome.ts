@@ -139,6 +139,9 @@ export const create:Factory=(w,raw)=>{
     if(area==='store'){
       yield* till!.prepare()
       yield* streets()
+      // The mirrors, gloves and LCD are children of the player camera,
+      // outside the block of streets compiled while still in the shop.
+      if(ride)prepareCity.push(ride.cockpit)
       prepareCity.push(roads)
       yield
     }
@@ -181,7 +184,7 @@ export const create:Factory=(w,raw)=>{
           s=street.size;pos.copy(street.point(s));w.yaw=street.heading(s)
         }else{
           ride!.mount(s,chase)
-          if(street.size-s>260)w.say(text.stick,6.6)
+          if(w.touch&&street.size-s>260)w.say(text.stick,6.6)
         }
         updateCity!(pos)
       }else w.say(count===12?text.climb:count?text.flee:text.vaultIntro)
@@ -421,7 +424,11 @@ export const create:Factory=(w,raw)=>{
     if(w.driving)water.warm(r,scene)
   },beforeRender(r){
     const pending=prepareCity[0]
-    if(pending){
+    if(pending&&pending===ride?.cockpit){
+      // These objects are always omitted from both reflection passes.
+      r.compile(pending,w.camera,scene)
+      prepareCity.shift()
+    }else if(pending){
       // Warm both display and linear reflection variants ahead of their
       // first draw. A visible group already contributes its lights to scene.
       const objects=pending.visible?scene:pending
@@ -434,10 +441,11 @@ export const create:Factory=(w,raw)=>{
       mirrorPass=!mirrorPass
     }else if(complete)prepareUniforms(r)
     water.draw(r,clock,frameTime)
+    if(w.driving&&ride)water.behind(()=>ride!.draw(r,clock,frameTime))
     if(area==='store')till?.draw(r)
     else guard?.beforeRender()
-  },dispose(){
+  },pause(){ride?.pause()},dispose(){
     first.return();backlog.return()
-    water.dispose();till?.dispose();sound.dispose();ride?.dismount()
+    water.dispose();till?.dispose();sound.dispose();ride?.dispose()
   }}
 }

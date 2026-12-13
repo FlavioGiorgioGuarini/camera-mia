@@ -1,7 +1,7 @@
+import {cluster,brushed} from './rome-dials'
 import * as T from 'three'
 import {foundry,mount} from './rome-horde'
 
-const coal=0x211c33
 const tau=Math.PI*2,pi=Math.PI,midnight=0x101524,carbon=0x222836,rubber=0x111117,titanium=0xa9b8cb
 const blue=0x2042d0,indigo=0x14206b,silver=0xe5f2fb,azure=0x55ccff,red=0xff291c,amber=0xf6a736
 // Longitudinal sections of the fairing. Each row gives z, centre, beam, rise and chine.
@@ -105,53 +105,64 @@ export function* createBike(parent:T.Object3D,high:boolean){
 
  // Camera space. At 68° vertical FOV the visor stays below the vanishing point.
  const dash=mount(cockpit),trim=batch(dash)
- trim.box(carbon,0,-.316,-.578,.292,.161,.052)
- trim.box(midnight,0,-.313,-.542,.255,.124,.022)
- trim.box(0x0b1628,0,-.3,-.527,.226,.083,.008,0,true)
- const litBar=mount(dash,-.103,-.279,-.519),diodes=batch(litBar)
- diodes.box(azure,.103,0,0,.206,.01,.004,0,true);diodes.finish()
- for(let n=0;n<21;n++)trim.box(n>16?red:silver,-.1+n*.01,-.267,-.519,.002,n%5 ? .005:.01,.002,0,true)
- for(let i=0;i<5;i++)trim.box(indigo,-.07+i*.035,-.31,-.519,.027,.014,.006,0,true)
- trim.cable(blue,[[-.306,-.254,-.469],[-.18,-.249,-.49],[0,-.318,-.489],[.18,-.249,-.49],[.306,-.254,-.469]],.022)
- trim.cable(azure,[[-.317,-.265,-.85],[-.244,-.208,-.861],[0,-.162,-.88],[.244,-.208,-.861],[.317,-.265,-.85]],.003,.003,true)
- const meters=Array.from({length:5},(_,i)=>{
-  const g=mount(dash,-.07+i*.035,-.31,-.511),b=batch(g)
-  b.box(i===4?red:amber,0,0,0,.025,.014,.004,0,true);b.finish();return g
- })
- const skyline=[.008,.015,.022,.009,.017,.024,.01,.021,.017,.01,.025,.02,.012]
+ const enamel=brushed()
+ const screen=cluster(dash)
+ const core=0x1a212d,gunmetal=0x505c6e
+ // The upper triple clamp spans both fork tubes. Cut a recess around the display.
+ const frame=new T.Shape()
+ frame.moveTo(-.149,-.225);frame.lineTo(-.126,-.17)
+ frame.lineTo(-.103,-.154);frame.lineTo(.103,-.154)
+ frame.lineTo(.126,-.17);frame.lineTo(.149,-.225)
+ frame.lineTo(.121,-.279);frame.lineTo(-.121,-.279);frame.closePath()
+ trim.add(new T.ExtrudeGeometry(frame,{depth:.031,bevelSegments:2,bevelSize:.006,bevelThickness:.004}).translate(0,0,-.585),carbon)
+ trim.box(core,0,-.218,-.551,.231,.103,.015)
+ trim.cable(midnight,[[-.28,-.262,-.46],[-.16,-.294,-.43],[0,-.27,-.427],[.16,-.294,-.43],[.28,-.262,-.46]],.022)
+ trim.cable(rubber,[[-.26,-.212,-.47],[-.11,-.277,-.5],[.061,-.27,-.465],[.21,-.24,-.58]],.007)
+ trim.cable(blue,[[-.284,-.269,-.744],[-.225,-.204,-.808],[0,-.142,-.87],[.225,-.204,-.808],[.284,-.269,-.744]],.005)
+ trim.cable(titanium,[[-.284,-.264,-.744],[-.225,-.2,-.808],[0,-.138,-.87],[.225,-.2,-.808],[.284,-.264,-.744]],.0013)
  yield
- const reflections=[-1,1].map(s=>{
-  trim.cable(carbon,[[s*.124,-.308,-.543],[s*.201,-.232,-.712],[s*.312,-.16,-.76]],.017)
-  trim.body(midnight,s*.329,-.148,-.75,.118,.061,.019,s*.2)
-  trim.body(0x7087a3,s*.329,-.148,-.731,.104,.051,.003,s*.2,true)
-  for(const [index,h] of skyline.entries()){
-   const x=(index-6)*.012
-   trim.box(0x273148,s*.329+x,-.166+x*s*.2+h*.5,-.724,.012,h,.001,0,true)
+ for(const s of [-1,1]){
+  const x=s*.161
+  trim.cable(carbon,[[s*.127,-.265,-.546],[s*.188,-.226,-.684],[s*.264,-.165,-.778]],.014,.009)
+  trim.cable(titanium,[[s*.157,-.243,-.625],[s*.191,-.222,-.678],[s*.272,-.164,-.777]],.003)
+  trim.cable(blue,[[s*.149,-.213,-.572],[s*.193,-.224,-.612],[s*.257,-.183,-.694]],.009,.003)
+  trim.cable(midnight,[[s*.167,-.233,-.463],[s*.264,-.211,-.511],[s*.347,-.186,-.535]],.017)
+  trim.cable(silver,[[s*.203,-.205,-.512],[s*.232,-.181,-.542],[s*.337,-.173,-.558]],.006,.004)
+  trim.body(gunmetal,s*.339,-.173,-.558,.008,.008,.008)
+  // Layered fork cap with lock ring, anodised centre and hex socket.
+  for(const [j,color] of [core,titanium,midnight,blue,amber,core].entries()){
+   const r=[.035,.029,.026,.023,.013,.008][j]
+   trim.add(new T.CylinderGeometry(r,r,.009,j>=4?6:20).rotateX(1.05).translate(x,-.258+.004*j,-.484+.007*j),color)
   }
-  trim.panel(0x1b2233,[[s*.329,-.157,-.723],[s*.298,-.187,-.723],[s*.36,-.187,-.723]],true)
-  const reflection=mount(dash,s*.329,-.149,-.715),shadow=batch(reflection)
-  shadow.body(coal,0,.018,0,.016,.018,.002,.131,true)
-  for(const dir of [-1,1]){
-   shadow.cable(coal,[[0,0,0],[dir*.027,-.004,0],[dir*.041,-.021,0]],.006,.002,true)
-   shadow.body(dir===-1?red:midnight,.007*dir,.017,.003,.003,.003,.001,0,true)
+  for(const t of [-1,1]){
+   trim.body(gunmetal,s*.118,-.218+t*.027,-.536,.005,.005,.004)
+   trim.body(midnight,s*.118,-.218+t*.027,-.533,.002,.002,.003)
   }
-  for(let i=0;i<4;i++)shadow.box(coal,0,-.008-i*.007,0,.051-i*.009,.004,.001,0,true)
-  shadow.finish()
-  trim.body(midnight,s*.169,-.297,-.533,.036,.035,.023)
-  trim.body(titanium,s*.169,-.295,-.508,.026,.025,.01)
-  trim.body(blue,s*.169,-.295,-.496,.018,.018,.006)
-  trim.cable(rubber,[[s*.197,-.268,-.472],[s*.326,-.271,-.458]],.031)
-  trim.cable(titanium,[[s*.181,-.247,-.509],[s*.319,-.219,-.498]],.007)
-  trim.body(carbon,s*.261,-.263,-.449,.059,.044,.069,-s*.328)
-  trim.body(blue,s*.268,-.265,-.398,.052,.037,.026,-s*.328)
-  trim.cable(midnight,[[s*.278,-.288,-.427],[s*.362,-.382,-.344]],.054,.064)
-  for(let j=0;j<4;j++)trim.body(silver,s*(.236+j*.017),-.238-j*.004,-.404,.008,.01,.011)
-  return reflection
- })
+  trim.box(carbon,s*.196,-.226,-.49,.044,.061,.041)
+  trim.box(s===1?red:blue,s*.197,-.218,-.465,.028,.018,.021,s*.14)
+  trim.box(gunmetal,s*.19,-.239,-.462,.018,.008,.017)
+  // Curled glove, knuckle plates, piping, finger seams and leather cuff.
+  trim.body(rubber,s*.26,-.229,-.45,.063,.05,.058,s*.18)
+  trim.cable(core,[[s*.26,-.226,-.439],[s*.276,-.248,-.409],[s*.329,-.318,-.339]],.054,.061)
+  trim.cable(blue,[[s*.232,-.249,-.416],[s*.276,-.254,-.384],[s*.33,-.321,-.295]],.017,.026)
+  for(let j=0;j<4;j++){
+   const k=s*(.223+j*.024),y=-.207+.006*Math.sin(j*1.72)
+   trim.cable(j%2?carbon:core,[[k,y-.011,-.426],[k,y+.012,-.459],[k,y+.009,-.491],[k,y-.011,-.507]],.016,.0115)
+   trim.body(gunmetal,k,y+.001,-.438,.012,.017,.011,-s*.19)
+   trim.body(midnight,k,y+.005,-.431,.009,.013,.007,-s*.19)
+   trim.cable(j<3?titanium:blue,[[k-.009,y-.003,-.422],[k,y,-.418],[k+.009,y-.003,-.422]],.0015)
+  }
+  trim.cable(rubber,[[s*.262,-.238,-.405],[s*.244,-.243,-.421],[s*.22,-.244,-.455]],.026,.018)
+ }
  trim.finish()
+ for(const child of dash.children){
+  if(child instanceof T.Mesh&&child.material instanceof T.MeshPhongMaterial){
+   child.material.dispose();child.material=enamel
+  }
+ }
  let wheelPhase=0,lastTime=0
- function animate(time:number,speed01:number,lean:number,threat:number,mild:boolean){
-  const v=T.MathUtils.clamp(speed01,0,1),danger=T.MathUtils.clamp(threat,0,1)
+ function animate(time:number,speed01:number,lean:number){
+  const v=T.MathUtils.clamp(speed01,0,1)
   rider.rotation.z=-lean*.145
   rider.rotation.x=.112*v
   wheelPhase=(wheelPhase-T.MathUtils.clamp(time-lastTime,0,.05)*v*211)%tau
@@ -164,14 +175,9 @@ export function* createBike(parent:T.Object3D,high:boolean){
    dash.scale.y=ratio/.675
   }
   dash.rotation.z=lean*.113
-  litBar.scale.x=.057+.94*v
-  meters.forEach((meter,i)=>meter.visible=v*5>=i+.3)
-  reflections.forEach((mirror,i)=>{
-   mirror.scale.setScalar(.52+.33*danger)
-   mirror.position.x=(i?1:-1)*.329-.019*lean
-   mirror.position.y=-.149+.002*Math.sin(time*1.53)
-   mirror.visible=!mild||danger>.24
-  })
+  screen(240*v)
+  enamel.uniforms.phase.value=time*1.74
+  enamel.uniforms.glow.value=v
  }
- return {bike,cockpit,animate}
+ return {bike,cockpit,dash,animate}
 }

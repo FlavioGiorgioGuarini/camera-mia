@@ -1,3 +1,6 @@
+import {transmission} from './rome-dials'
+import {roadReverse} from './rome-reverse'
+import {wakeSound} from './rome-wake-sound'
 import * as T from 'three'
 import type {World,Frame} from './api'
 import {along,clamp,district,group,pi,street,vec,yaw} from './rome-art'
@@ -54,8 +57,7 @@ function motor(audio:World['audio']){
   let last=0
   return {
     tune(speed:number,boost:number,mild:boolean){
-      const now=ctx.currentTime,gear=[62,98,137,176,213].filter(v=>v<speed).length
-      const pitch=34+speed*[1.89,1.36,1.04,.842,.704,.621][gear]
+      const now=ctx.currentTime,{index:gear,pitch}=transmission(speed)
       if(last!==gear)output.gain.setTargetAtTime(.016,now,.024)
       output.gain.setTargetAtTime((mild?.043:.071)*(.45+.38*speed/240+.17*boost),now+(gear===last?0:.056),.078)
       filter.frequency.setTargetAtTime(264+speed*3.63+boost*147,now,.092)
@@ -79,6 +81,15 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
   const wings=flightFromXII(rig,w.high)
   let airborne=-1
   const {giant,mobs}=crowd,cam=w.camera,far=cam.far,zoom=cam.zoom
+  const sound=wakeSound(w.audio)
+  // Prepare each voice in its own loading slice. No source plays until launch.
+  yield
+  sound.warm('step',w.mild)
+  yield
+  if(!w.reduced)sound.warm('breath',w.mild)
+  yield
+  const glass=roadReverse(w,giant,model.cockpit)
+  const panes=[glass.pane(model.dash,-1),glass.pane(model.dash,1)]
   w.camera.add(model.cockpit)
   model.cockpit.visible=false
   const light=new T.SpotLight(0xffefd7,w.high?246:166,63,.427,.57,1.33)
@@ -103,7 +114,7 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     if(!active)return
     active=rig.visible=w.cinematic=w.driving=w.headlight=model.cockpit.visible=false
     tail.intensity=0
-    engine?.stop();engine=undefined
+    engine?.stop();engine=undefined;sound.pause()
     w.kph=undefined;cam.far=far;cam.zoom=zoom;cam.updateProjectionMatrix()
   }
   function obstacles(f:Frame,prev:number,s:number){
@@ -139,9 +150,9 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     const dt=f.dt,steer=clamp(f.right,-1,1),throttle=clamp(f.forward,0,1),brake=clamp(-f.forward,0,1)
     if(!launched&&f.pressed){
       launched=true;age=0;engine=motor(w.audio);w.sound('rush')
-      if(prev<street.size-revealAt-154)w.say(text.streetIntro,3.5)
+      if(w.reduced&&intro)w.say(text.streetIntro,3.5)
     }else if(launched&&f.pressed){
-      if(inRearView){mid=2;intro=false}
+      if(inRearView){if(mid>0)mid=2;intro=false}
       else if(!keepView&&!w.reduced&&street.size-prev<revealAt){keepView=true;third=false}
       else third=!third
     }
@@ -157,7 +168,7 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
       const corridor=1.81*clamp((street.size-s)/39,0,1)
       side=clamp(side+dt*steer*(w.mild?6.33:5.72),-corridor,corridor)
       motion=followed(motion,steer,dt,13)
-      if(!mid&&s>=1344){mid=.001;if(!w.reduced)w.say(text.pursuit,1.38)}
+      if(!mid&&s>=1344)mid=.001
       if(mid>0&&mid<2)mid+=dt
     }
     const left=street.size-s,ratio=kph/240
@@ -193,8 +204,7 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     const eyeBob=w.reduced?0:Math.sin(f.time*18)*ratio*.007
     if(rear){
       cam.position.copy(offset(s+8.86,side*.16));cam.position.y=1.174
-      cam.rotation.set(.311,hd+pi,0,'YXZ')
-      if(!inRearView)w.sound('pulse',.15)
+      cam.rotation.set(.408-.025*ratio,hd+pi,0,'YXZ')
     }else if(reveal){
       piazzaCamera(cam,p,left)
     }else if(model.bike.visible){
@@ -211,25 +221,37 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
       cam.position.copy(p);cam.position.y=1.349+eyeBob
       cam.rotation.set(-.096,hd+bend*.069,w.reduced?0:lean*.33,'YXZ')
     }
+    if(rear&&!inRearView)w.say("",0)
+    if(inRearView&&!rear)w.say(mid>0?text.pursuit:text.streetIntro,mid>0?1.7:3.2)
     inRearView=rear
     const scale=zoom*(w.reduced?1:1-.101*ratio)
     if(cam.zoom!==scale){cam.zoom=scale;cam.updateProjectionMatrix()}
-    // Out beyond the roofs, visible behind the rider in the reverse shots.
-    // The cockpit retains its own view in the mirror between these cuts.
-    giant.visible=rear
-    if(rear){
-      giant.position.copy(along(p,hd,-386+36*Math.sin(age*.91),26*Math.sin(age*.43)))
-      giant.rotation.y=yaw(p,giant.position)
-    }
+    // Use one physical pursuer for the cutaway and both rear views.
+    // Charge towards the rider when the engine drops, then break stride.
+    const stride=w.reduced?0:age
+    const sway=Math.sin(stride*.72)*.092
+    const cut=mid>0&&mid<1.42?mid:age
+    const distance=rear?(mid>0?402:446)-42*cut:299+68*ratio+18*Math.cos(stride*.61)
+    const pursuit=hd+sway
+    giant.position.copy(along(p,pursuit,-distance))
+    giant.rotation.y=pursuit+pi
+    giant.visible=rear||model.cockpit.visible
     const threat=rear?1:Math.max(danger,.31+.29*Math.sin(s*.013))
-    crowd.animate(w.reduced?0:f.time,threat,w.mild)
-    model.animate(w.reduced?0:f.time,ratio,w.reduced?0:lean,threat,w.mild)
+    crowd.animate(w.reduced?0:f.time,threat,w.mild,stride)
+    giant.visible=rear
+    if(launched)sound.tick(age,ratio,rear,sway*2.7,w.mild)
+    glass.align(p,hd,lean,age)
+    for(const pod of panes)pod.scale.y=.062*Math.min(1,.43+.62*cam.aspect)
+    model.animate(w.reduced?0:f.time,ratio,w.reduced?0:lean)
     engine?.tune(kph,throttle,w.mild);w.kph=kph
     const bell=bellsAt.findIndex((d,i)=>!(bells&(1<<i))&&prev<d&&s>=d&&side>.52)
     const next=bellsAt.find((d,i)=>!(bells&(1<<i))&&s<d&&d-s<Math.max(58,kph/3.6*1.76))
     const hint=target||(next?text.bellRide+'  '+Math.ceil(next-s)+' '+text.meter:'')
     const instructions=w.touch?text.touchRide:text.steer+' · '+text.pedals
-    w.hud(text.colosseum+' · '+Math.ceil(left)+' '+text.meter+'  /  '+district(s),
+    // Both cutaways occupy obstacle-free stretches. Keep the face clear
+    // of labels until the camera is back on the road.
+    if(rear&&!target)w.hud('','',text.camera)
+    else w.hud(text.colosseum+' · '+Math.ceil(left)+' '+text.meter+'  /  '+district(s),
       !launched?instructions:hint||(w.touch?text.touchRide:text.pedals),launched?text.camera:text.mount)
     return {s,bell,stop:s>=street.size,third}
   }
@@ -243,5 +265,7 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     light.position.copy(p);light.position.y=.94
     light.target.position.copy(offset(19,0));light.target.position.y=.053
   }
-  return {mount,dismount,tick,waiting}
+  return {mount,dismount,tick,waiting,cockpit:model.cockpit,draw:glass.draw,pause:sound.pause,dispose(){
+    dismount();glass.dispose();sound.dispose()
+  }}
 }
