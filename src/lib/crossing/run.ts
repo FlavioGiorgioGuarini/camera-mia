@@ -56,7 +56,7 @@ export function run(host:HTMLElement,o:Options){
  let held=false,tap=false,skip=false,runFast=false,walkX=0,walkZ=0,lookX=0,lookY=0
  const resolution=sampling(o.lite)
  let ratio=1,step=0,clock=0
- let finger:{id:number;x:number;y:number}|undefined
+ let finger:{id:number;x:number;y:number;drag:boolean;signal:number;action?:()=>void}|undefined
  const clamp=T.MathUtils.clamp
  const make=<K extends keyof HTMLElementTagNameMap>(tag:K,p:HTMLElement,cls:string,s='')=>{
   const e=document.createElement(tag);e.className='cr-'+cls;e.textContent=s;p.append(e);return e
@@ -161,22 +161,45 @@ export function run(host:HTMLElement,o:Options){
  })
  const releaseUse=hold(use,()=>{held=tap=true},()=>{held=false})
  use.onclick=e=>{if(e.detail===0)tap=true}
- function steer(dx:number,dy:number){
-  if(!w||state!=='play'||w.cinematic)return
-  const d=follow(dx,dy,sens,-1);w.yaw+=d.yaw;w.pitch=clamp(w.pitch+d.pitch,-1.35,1.35)
+ function steer(dx:number,dy:number,direct=false){
+  if(!w||state!=='play'||(!dx&&!dy))return
+  const d=follow(dx,dy,sens,-1)
+  if(w.cinematic){
+   if(direct)w.gaze?.turn(d.yaw,d.pitch)
+   return
+  }
+  w.yaw+=d.yaw;w.pitch=clamp(w.pitch+d.pitch,-1.35,1.35)
  }
  canvas.onpointerdown=e=>{
-  if(state!=='play'||e.button!==0)return
-  finger={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)
+  if(state!=='play'||e.button!==0||finger)return
+  if(document.pointerLockElement!==canvas){
+   try{canvas.setPointerCapture(e.pointerId)}catch{return}
+  }
+  const {clientX:x,clientY:y}=e
+  let call=-1
+  if(w.gaze&&w.gaze.signal>=0){
+   const r=canvas.getBoundingClientRect()
+   if(w.gaze.hit(x-r.left,y-r.top,r.width,r.height))call=w.gaze.signal
+  }
+  finger={id:e.pointerId,x,y,drag:false,signal:call,action:chapter===1?w.actions?.[0]?.run:undefined}
  }
  canvas.onpointermove=e=>{
   if(document.pointerLockElement===canvas)return
   if(finger?.id===e.pointerId){
-   steer(e.clientX-finger.x,e.clientY-finger.y);finger.x=e.clientX;finger.y=e.clientY
-  }else if(e.pointerType==='mouse'&&!e.buttons&&Math.hypot(e.movementX,e.movementY)<150)steer(e.movementX,e.movementY)
+   if(e.pointerType==='mouse'&&!(e.buttons&1)){finger=undefined;return}
+   const dx=e.clientX-finger.x,dy=e.clientY-finger.y
+   if(!finger.drag&&w.cinematic&&Math.hypot(dx,dy)<(e.pointerType==='touch'?8:4))return
+   finger.drag=true
+   steer(dx,dy,true);finger.x=e.clientX;finger.y=e.clientY
+  }else if(!finger&&e.pointerType==='mouse'&&!e.buttons&&Math.hypot(e.movementX,e.movementY)<150)steer(e.movementX,e.movementY)
  }
  canvas.onpointerup=e=>{
-  if(state==='play'&&chapter===1&&finger?.id===e.pointerId)w.actions?.[0]?.run()
+  if(finger?.id!==e.pointerId)return
+  const end=finger
+  finger=undefined
+  if(state!=='play'||end.drag||Math.hypot(e.clientX-end.x,e.clientY-end.y)>(e.pointerType==='touch'?8:4))return
+  if(end.signal>=0&&end.signal===w.gaze?.signal)tap=true
+  else if(end.action&&end.action===w.actions?.[0]?.run)end.action()
  }
  canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(finger?.id===e.pointerId)finger=undefined}
  document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas)steer(e.movementX,e.movementY)},{signal})
@@ -211,6 +234,7 @@ export function run(host:HTMLElement,o:Options){
  }
  window.addEventListener('blur',suspend,{signal});document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()},{signal})
  function resize(){
+  finger=undefined
   ratio=resolution.resize(innerWidth,innerHeight,devicePixelRatio);r.setPixelRatio(ratio);r.setSize(innerWidth,innerHeight,false)
   if(w){w.camera.aspect=innerWidth/innerHeight;w.camera.updateProjectionMatrix()}
  }
@@ -320,14 +344,16 @@ export function run(host:HTMLElement,o:Options){
  let land:ReturnType<typeof shore>|undefined
  async function start(visit:Visit,washedAshore=false){
   const token=++serial
-  const beacon=washedAshore?w.beacon:undefined
+  const beacon=chapter===0&&visit.chapter===1?w?.beacon:undefined
   requested=false
-  if(!beacon)closeShore()
+  if(!washedAshore||!beacon)closeShore()
   if(visit.chapter!==1){supplies?.discard();supplies=undefined}
   importFailed=false
   chapter=visit.chapter;root.classList.toggle('cr-rome',chapter===2);finished=false;save=visit
+  // Keep the crossing reward even if the first forest upload forces a reload.
+  if(beacon)checkpoint({beacon})
   dial();menu('loading');sound.clear()
-  if(beacon){
+  if(washedAshore&&beacon){
    mist(beacon)
    overlay.classList.add('cr-surfacing')
    if(!document.hidden)sound.resume()
@@ -423,7 +449,7 @@ export function run(host:HTMLElement,o:Options){
     if(token!==serial||signal.aborted)return
     o.hold=undefined
    }
-   if(!visit.data&&chapter>0&&save===visit)checkpoint(beacon?{beacon}:undefined)
+   if(!visit.data&&chapter>0&&save===visit)checkpoint(undefined)
    if(document.hidden)menu('pause');else resume()
   }catch(e){if(token===serial&&!signal.aborted){console.error(e);menu('fail')}}
  }
@@ -433,15 +459,16 @@ export function run(host:HTMLElement,o:Options){
   last=now;elapsed=chapter===0?Math.max(elapsed+dt,sound.now()-clock):elapsed+dt
   const next=resolution.sample(delta)
   if(next!==ratio){ratio=next;r.setPixelRatio(next)}
-  if(!w.cinematic)steer((lookX+code('ArrowRight')-code('ArrowLeft'))*dt*610,lookY*dt*500)
-  const f={dt,mediaDt:clamp(delta*.001,0,.25),time:elapsed,forward:code('KeyW')-code('KeyS')+code('ArrowUp')-code('ArrowDown')+walkZ,right:code('KeyD')-code('KeyA')+walkX+(w.driving?code('ArrowRight')-code('ArrowLeft'):0),run:runFast||keys.has('ShiftLeft')||keys.has('ShiftRight'),use:tap||held||keys.has('KeyE'),pressed:tap,light:lantern,skip}
+  const horizontal=code('ArrowRight')-code('ArrowLeft'),vertical=code('ArrowDown')-code('ArrowUp')
+  if(!w.cinematic||w.gaze)steer((lookX+horizontal)*dt*610,(lookY+(w.gaze?vertical:0))*dt*500,true)
+  const f={dt,mediaDt:clamp(delta*.001,0,.25),time:elapsed,looking:!!finger?.drag,forward:code('KeyW')-code('KeyS')-vertical+walkZ,right:code('KeyD')-code('KeyA')+walkX+(w.driving?horizontal:0),run:runFast||keys.has('ShiftLeft')||keys.has('ShiftRight'),use:tap||held||keys.has('KeyE'),pressed:tap,light:lantern,skip}
   tap=skip=false
   if(elapsed>speech)text.textContent=''
   try{
    if(fatal===0)l.tick(f)
    if(chapter===0){
     if(!requested&&!finished&&elapsed>=54)prepareTrees()
-    if(w.beacon)mist(w.beacon)
+    if(w.beacon&&!f.skip)mist(w.beacon)
    }else if(chapter===1&&ashore){
     if(drift){
      drift.style.opacity=String(1-T.MathUtils.smoothstep(elapsed,.13,.91))

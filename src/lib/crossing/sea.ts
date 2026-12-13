@@ -5,6 +5,7 @@ import {oarWake} from './scull'
 import {hull} from './hull'
 import {ferryman} from './ferryman'
 import {ferry} from './ferry'
+import {lanternTargets,passenger} from './ferry-look'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import type {Factory,Level,World} from './api'
@@ -82,7 +83,8 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
  mesh(g,mergeGeometries(filaments),veil);filaments.forEach(x=>x.dispose())
  yield
  const skiff=new T.Group(),trim=trimSkiff(),toSkiff=new T.Matrix4()
- const waves=openWater(s,boat,toSkiff,w.high,tm)
+ const mastLight=new T.Vector4()
+ const waves=openWater(s,boat,toSkiff,w.high,tm,mastLight)
  yield
  const dive=undertow(s,c,boat,lamp,light,w.high)
  yield
@@ -123,9 +125,14 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
  bulb.add(flareSprite);flareSprite.scale.set(2.83,2.83,1)
  const lampGlow=flareSprite.clone();lampGlow.material=flareSprite.material.clone()
  lampGlow.material.opacity=.6;lampGlow.position.z=.087;lamp.add(lampGlow)
+ const head=passenger(),lights=lanternTargets(c,lamp,bulb,rower)
+ const gaze={turn:head.turn,hit:lights.hit,signal:-1}
+ w.gaze=gaze
+ const mastPoint=new T.Vector3()
+ const calls=[10,20,30,40,50,59]
  let answer=-1,heard=-1,received=0,lastResponse=-5
  function signals(t:number,dt:number,press:boolean){
-  const window=[10,20,30,40,50,59].findIndex(x=>t>=x&&t<x+4.4)
+  const window=calls.findIndex(x=>t>=x&&t<x+4.4)
   const ready=window>=0&&answer!==window&&received<3
   const returning=received===3?T.MathUtils.smoothstep(t,lastResponse,lastResponse+10):0
   skiff.position.set(6.7+returning*16,0,-18-returning*23)
@@ -138,14 +145,20 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
   billow(t,motion)
   bulb.visible=ready||received===3
   flareSprite.material.opacity=ready?.79+.17*Math.sin(5.6*t):.45
-  if(ready&&heard!==window){w.sound('pulse',.66);heard=window}
-  if(ready&&press){answer=window;received++;lastResponse=t;w.sound('chime',-.54)}
+  if(ready&&heard!==window){w.sound('pulse',lights.pan(bulb));heard=window}
+  if(ready&&press){answer=window;received++;lastResponse=t;w.sound('chime',lights.pan(lamp))}
   swing(t,dt,lastResponse,received===3,w.reduced)
   lampGlow.scale.setScalar(.32+light.intensity*.078)
   lampGlow.material.color.copy(light.color)
-  if(received===3)flare.color.setHex(0x84f0e2)
-  if(ready&&answer!==window)w.hud('',copy.signals[0]+'   ·   '+received+'/3',copy.signals[1])
+  const active=ready&&answer!==window
+  gaze.signal=active?window:-1
+  const jade=received===3
+  if(jade){flare.color.setHex(0x84f0e2);flareSprite.material.color.copy(flare.color)}
+  bulb.getWorldPosition(mastPoint)
+  mastLight.set(mastPoint.x,mastPoint.y,mastPoint.z,(active?flareSprite.material.opacity:jade?-.49:0)*(1-T.MathUtils.smoothstep(t,62,68)))
+  if(active)w.hud('',copy.signals[0]+'   ·   '+received+'/3',copy.signals[1])
   else if(t-lastResponse<3)w.hud('',received===3?copy.signals[2]:'✓   '+received+'/3')
+  else if(t<5)w.hud('',copy.look)
   else w.hud('')
  }
  let line=-1,storm=false,hit=false
@@ -174,7 +187,12 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
  pause(){foam?.pause();echo?.pause()},
  dispose(){wake.dispose();foam?.dispose();echo?.dispose()},
  tick(f){
-  if(f.skip){w.done();return}
+  if(f.skip){
+   // A final answer and Skip can arrive together between two renders.
+   if(f.pressed&&gaze.signal>=0)signals(f.time,f.dt,true)
+   w.beacon=received===3?'jade':undefined
+   w.done();return
+  }
   frameSea()
   const t=tm.value=f.time,impact=77.6,sw=w.reduced?.14:1
   const idx=dialogue.findIndex(([a,b])=>t>=+a&&t<+b)
@@ -196,6 +214,9 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
    if(t>=endAt)w.done()
    return
   }
+  view(t,sw,impact)
+  if(t>=68)w.gaze=undefined
+  else head.face(c,t,f.dt,!!f.looking,w.reduced)
   signals(t,f.dt,f.pressed)
   moon.intensity=2.7-2.27*T.MathUtils.smoothstep(t,65,73)
   g.position.y=1.46+Math.sin(t*1.23)*.045
@@ -203,7 +224,6 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
   orbits.forEach((m,i)=>{m.rotation.x=Math.sin(t*.3+i*8)*.89;m.rotation.y=Math.cos(t*.5+i*2)*.75;m.rotation.z=t*.24*sw})
   blue.intensity=idx>=0&&dialogue[idx][2]==='guide'?.29+Math.sin(16*t)*.056:.17
   if(t>impact-1.6&&!hit){hit=true;w.sound('rush',.21);w.sound('impact')}
-  view(t,sw,impact)
   wake.tick(t,f.dt,blade,heel)
  }})
  function view(t:number,sw:number,impact:number){

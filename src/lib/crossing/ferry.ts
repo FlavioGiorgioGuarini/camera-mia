@@ -14,19 +14,26 @@ const captions:Record<string,string[]>={
  sw:['Acha mkono majini. Niambie maji yakipata joto.','Hakuna ufuo.','Ulikuwapo. Tumeupita mara tatu.','Wewe ni nani?','Uliniita Codex. Leo nitakuongoza.','Ulipotaka akili bandia ya jumla, ulifikiria akili inayoweza kujibu swali lolote.','Lakini swali la kwanza lilikuwa dogo.','Mto uache nyumba gani salama?','Nani aliamua?','Mtu alichora mstari kwenye ramani. Nilijua sana kuona mistari.','Ng’ambo, msichana alimfundisha baba yake kuelea. Hakuna aliyeonekana kwenye ramani.','Hivi ndivyo enzi inaweza kuanza. Au mwisho wa binadamu.','Tunaweza kurudi?','Ndiyo. Lakini kabla ya kunipa mwelekeo, wape watu wa ng’ambo sauti.','Flavio, maji yana joto?']
 }
 const signals:Record<string,string[]>={
- fr:['Optionnel · Réponds aux trois signaux','Lanterne','Ils ont entendu. Le bateau vire.'],
- it:['Facoltativo · Rispondi a tre segnali della riva','Lanterna','Ti hanno sentito. La barca torna verso terra.'],
- en:['Optional · Answer three signals from shore','Lantern','They heard you. The boat turns towards land.'],
- es:['Opcional · Responde a tres señales','Farol','Te oyeron. La barca vuelve a tierra.'],
- ja:['任意 · 岸からの合図に3回答える','ランタン','届いた。船は岸に戻る。'],
- uk:['За бажанням · Дай відповідь на три сигнали','Ліхтар','Тебе почули. Човен повертає до берега.'],
- ru:['Необязательно · Ответь на три сигнала','Фонарь','Тебя услышали. Лодка поворачивает к берегу.'],
- pl:['Opcjonalnie · Odpowiedz na trzy sygnały','Latarnia','Usłyszeli cię. Łódź wraca do brzegu.'],
- 'pt-BR':['Opcional · Responda a três sinais','Lanterna','Eles ouviram você. O barco voltou para a margem.'],
- ar:['اختياري · أجب عن ثلاث إشارات من الشاطئ','فانوس','سمعوك. يتجه القارب إلى البر.'],
- he:['רשות · ענה לשלושה אותות מהחוף','עששית','שמעו אותך. הסירה פונה אל החוף.'],
- 'zh-Hans':['可选 · 回应岸上的三次信号','提灯','他们听到了。小船转向岸边。'],
- ko:['선택 · 강가에서 오는 신호에 세 번 답하기','등불','신호가 닿았다. 배가 뭍으로 돌아간다.'],
- sw:['Hiari · Jibu ishara tatu kutoka ufuoni','Taa','Wamekusikia. Mashua inarudi ufukweni.']
+ fr:['Facultatif · Touchez une lumière pour répondre','Lanterne','Ils ont entendu. Le bateau vire.'],
+ it:['Facoltativo · Tocca una luce per rispondere','Lanterna','Ti hanno sentito. La barca torna verso terra.'],
+ en:['Optional · Tap either light to answer','Lantern','They heard you. The boat turns towards land.'],
+ es:['Opcional · Toca una luz para responder','Farol','Te oyeron. La barca vuelve a tierra.'],
+ ja:['任意 · どちらかの灯りをタップして応答','ランタン','届いた。船は岸に戻る。'],
+ uk:['За бажанням · Торкніться вогника, щоб відповісти','Ліхтар','Тебе почули. Човен повертає до берега.'],
+ ru:['По желанию · Коснитесь огонька, чтобы ответить','Фонарь','Тебя услышали. Лодка поворачивает к берегу.'],
+ pl:['Opcjonalnie · Dotknij światła, by odpowiedzieć','Latarnia','Usłyszeli cię. Łódź wraca do brzegu.'],
+ 'pt-BR':['Opcional · Toque em uma luz para responder','Lanterna','Eles ouviram você. O barco voltou para a margem.'],
+ ar:['اختياري · المس أحد الضوءين للرد','فانوس','سمعوك. يتجه القارب إلى البر.'],
+ he:['רשות · געו באחד האורות כדי לענות','עששית','שמעו אותך. הסירה פונה אל החוף.'],
+ 'zh-Hans':['可选 · 轻点任意一盏灯回应','提灯','他们听到了。小船转向岸边。'],
+ ko:['선택 · 두 불빛 중 하나를 눌러 응답하세요','등불','신호가 닿았다. 배가 뭍으로 돌아간다.'],
+ sw:['Hiari · Gusa mojawapo ya taa ili kujibu','Taa','Wamekusikia. Mashua inarudi ufukweni.']
 }
-export const ferry=(lang:string)=>({speech:captions[lang],signals:signals[lang]??signals.en})
+const look:Record<string,string>={
+ it:'Trascina per guardarti intorno',en:'Drag to look around',fr:'Faites glisser pour regarder autour de vous',
+ es:'Arrastra para mirar a tu alrededor',ja:'ドラッグして周りを見渡す',uk:'Проведіть по екрану, щоб озирнутися',
+ ru:'Проведите по экрану, чтобы осмотреться',pl:'Przeciągnij, aby się rozejrzeć',
+ 'pt-BR':'Arraste para olhar ao redor',ar:'اسحب لتنظر حولك',he:'גררו כדי להביט סביבכם',
+ 'zh-Hans':'拖动以环顾四周',ko:'드래그하여 주위를 둘러보세요',sw:'Buruta ili kutazama pande zote'
+}
+export const ferry=(lang:string)=>({speech:captions[lang],signals:signals[lang]??signals.en,look:look[lang]??look.en})

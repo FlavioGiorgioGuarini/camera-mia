@@ -4,11 +4,18 @@ export interface Frame {
   dt:number; time:number
   /** Foreground delta for media playback, independent of the physics step. */
   mediaDt?:number
+  looking?:boolean
   /** camera forward / right, normalized components -1..1. positive yaw looks left (-Z default) */
   forward:number; right:number; run:boolean; use:boolean; pressed:boolean; light:boolean; skip:boolean
 }
 export interface World {
-  /** Recovered only after the sea crossing. A skipped crossing leaves no trace. */
+  /** Optional direct interaction within a directed camera shot. */
+  gaze?:{
+   turn:(yaw:number,pitch:number)=>void
+   signal:number
+   hit:(x:number,y:number,width:number,height:number)=>boolean
+  }
+  /** An early skip carries no lamp. A completed rescue survives a later skip. */
   beacon?:'amber'|'jade'
   mach?:number; kph?:number; trip?:number; focus?:number; beam?:number; actions?:{label:string;run:()=>void}[]
   audio?:{immersion?:(depth:number)=>void;ctx:AudioContext;fx:GainNode;noise:AudioBuffer;raveTime?:()=>number|undefined;stare?:(amount:number)=>void;aperture?:(open:number)=>void}

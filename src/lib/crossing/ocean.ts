@@ -103,6 +103,7 @@ varying vec3 surface,normalWater,keel;
 varying vec4 breaker;
 uniform float immersion;
 uniform mat4 toSkiff;
+uniform vec4 mastLight;
 void main(){
  float hull=.96*(1.-.89*sq(keel.z/2.63))*clamp(.716+.495*(keel.y-.022*keel.z*keel.z),.59,1.07);
  float border=abs(keel.x)-hull;
@@ -142,6 +143,17 @@ void main(){
  vec3 reflection=sky(R)*(.68+.19*smoothstep(-.012,.12,R.y));
  vec3 C=mix(water,reflection,F);
  C+=vec3(1.,.64,.35)*(1.8*pow(glint,338.)+.31*pow(glint,37.));
+ // A broken path of light on facets facing the moving skiff. The signed
+ // intensity switches from a warm call to the rescued boat's green reply.
+ if(mastLight.w!=0.){
+  vec3 ray=mastLight.xyz-surface;
+  float rr=max(dot(ray,ray),.01);
+  vec3 L=ray*inversesqrt(rr);
+  float sparkle=pow(max(0.,dot(R,L)),83.);
+  float sheen=pow(max(0.,dot(R,L)),14.);
+  vec3 tint=mastLight.w>0.?vec3(1.,.55,.19):vec3(.18,.93,.79);
+  C+=tint*abs(mastLight.w)*(.93*sparkle+.21*sheen)*smoothstep(.0,.17,L.y)/(1.+.017*rr);
+ }
  C*=1.-.59*storm;
  // A darker face below the crest keeps the breaking water legible.
  float along=surface.x+.43*sin(surface.z*1.2+tm);
@@ -250,9 +262,9 @@ export function waterGrid(high:boolean){
  grid.boundingSphere=new T.Sphere(new T.Vector3(),45*Math.SQRT2)
  return grid
 }
-export function openWater(scene:T.Scene,boat:T.Group,toSkiff:T.Matrix4,high:boolean,tm:{value:number}){
+export function openWater(scene:T.Scene,boat:T.Group,toSkiff:T.Matrix4,high:boolean,tm:{value:number},mastLight:T.Vector4){
  const wall={value:-120},toKeel={value:new T.Matrix4()},immersion={value:0},pixels={value:0}
- const veil={value:1},uniforms={...windSea(!high),tm,veil,wall,toKeel,toSkiff:{value:toSkiff},immersion,pixels}
+ const veil={value:1},uniforms={...windSea(!high),tm,veil,wall,toKeel,toSkiff:{value:toSkiff},mastLight:{value:mastLight},immersion,pixels}
  const sea=new T.Mesh(waterGrid(high),new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:oceanVertex,fragmentShader:oceanFragment}))
  sea.frustumCulled=false;scene.add(sea)
  const spray=new T.BufferGeometry(),pts=new Float32Array((high?17200:5900)*3)
