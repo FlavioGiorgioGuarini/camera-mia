@@ -21,6 +21,9 @@ import {readStereo} from './audio'
 import {kit,decay} from './performance'
 import {interface476} from './volt'
 import {controller} from './push'
+import {palm} from './palm'
+import {aluminium} from './aluminium'
+import {adapters} from './adapter'
 type V=[number,number,number]
 type Mat=T.Material|number
 export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Record<string,string>){
@@ -56,7 +59,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   map.anisotropy=lite?1:4
   return {ctx,map,material:new T.MeshBasicMaterial({map})}
  }
- const black=0x0d0e13,grey=0x2d2d33,red=0xc31b10,silver=new T.MeshStandardMaterial({color:0xb8b3a5,metalness:.43,roughness:.24}),orange=flat(0xff673a),blue=flat(0x608eff),green=flat(0x6fff85)
+ const black=0x0d0e13,grey=0x2d2d33,red=0xc31b10,silver=new T.MeshStandardMaterial({color:0xb8b3a5,metalness:.43,roughness:.24}),blue=flat(0x608eff),green=flat(0x6fff85)
  const lamp=group('lamp',studio,.29,.12,-.33)
  group('bag',scene,-.54,-.529,-1.628)
  const desk=group('desk',studio,0,0,0)
@@ -79,11 +82,9 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  }
  const mouse=group('mouse',keyTray,.357,.01,.015)
  ergonomic(mouse,lite)
- const mac=group('mac',desk,-.435,.036,.093);mac.rotation.y=.148
- box(mac,silver,0,0,0,.325,.016,.228,.008)
+ const mac=group('mac',desk,-.435,.030,.093);mac.rotation.y=.148
  const laptop=group('',mac,0,.009,-.106);laptop.rotation.x=-.19
- box(laptop,black,0,.105,0,.325,.213,.008,.004)
- box(mac,0x88868a,0,.009,.064,.148,.002,.081,.003)
+ aluminium(mac,laptop,lite)
  keycaps(group('',mac,0,0,-.038),true,lite)
  const playable=keycaps(keyTray,false,lite)
  let pressed=-1,release=0
@@ -105,10 +106,6 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  const {left,right,update:updateLCD}=displays(lite,reduced)
  const builtIn=box(laptop,left,0,.107,.005,.311,.189,.002)
  const external=add(monitor,bow(new T.PlaneGeometry(.608,.336,48,1)),right,0,.002,.0139)
- for(const x of [-.148,.148])for(let i=0;i<38;i++)
-  box(mac,0x44454a,x,.009,-.092+i*.00262,.009,.0004,.00089)
- box(laptop,black,0,.2,.006,.034,.007,.001)
- disc(laptop,0x292a42,0,.2,.007,.0013,.0009,true)
  const adam=group('adam',desk,.588,.359,-.219),cones:T.Mesh[]=[]
  const carbon=new T.MeshStandardMaterial({color:0x202126,roughness:.72,side:T.DoubleSide})
  const surround=new T.MeshStandardMaterial({color:0x141418,roughness:.44,side:T.DoubleSide})
@@ -172,13 +169,13 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   const knots=raw.getPoints(count).map(p=>{p.y=Math.max(p.y,-.744+radius);p.z=Math.max(p.z,-.37);return p})
   add(desk,new T.TubeGeometry(new T.CatmullRomCurve3(knots),count,radius,lite?5:8),m,0,0,0)
  }
- harness(red,[[.341,.212,-.062],[.315,.166,-.077],[.32,.08,-.28],[.28,.032,-.354],[.28,-.04,-.36],[.25,-.32,-.32],[.26,-.59,-.19],[.325,-.727,-.12],[.48,-.738,-.1],[.51,-.738,.08],[.439,-.738,.189],[.28,-.738,.12],[.39,-.737,-.1],[.52,-.72,-.16],[.441,-.735,-.285],[.242,-.738,-.306],[.118,-.72,-.19],[-.018,-.68,-.18],[-.064,-.38,-.333],[-.061,-.076,-.355],[-.071,.012,-.359],[-.079,.054,-.281],[-.106,.037,-.162],[-.118,.052,-.057],[-.118,.052,.025]],.0042)
- harness(black,[[-.58,.29,-.315],[-.534,.18,-.34],[-.485,.073,-.357],[-.451,-.095,-.36],[-.427,-.448,-.287],[-.367,-.703,-.21],[-.251,-.736,-.18],[-.204,-.701,-.137],[-.093,-.584,-.179],[-.047,-.63,-.173],[-.047,-.656,-.165]],.004)
+ harness(red,[[.341,.212,-.062],[.315,.166,-.077],[.32,.08,-.28],[.28,.032,-.354],[.28,-.04,-.36],[.25,-.32,-.32],[.26,-.59,-.19],[.325,-.727,-.12],[.48,-.738,-.1],[.51,-.738,.08],[.439,-.738,.189],[.28,-.738,.12],[.39,-.737,-.1],[.52,-.72,-.16],[.441,-.735,-.285],[.242,-.738,-.306],[.118,-.738,-.261],[.025,-.738,-.26],[-.018,-.68,-.263],[-.064,-.38,-.333],[-.061,-.076,-.355],[-.071,.012,-.359],[-.079,.054,-.281],[-.106,.037,-.162],[-.118,.052,-.057],[-.118,.052,.025]],.0042)
+ harness(black,[[-.58,.29,-.315],[-.534,.18,-.34],[-.485,.073,-.357],[-.451,-.095,-.36],[-.427,-.448,-.287],[-.367,-.703,-.21],[-.302,-.738,-.135],[-.204,-.701,-.099],[-.093,-.584,-.179],[-.047,-.63,-.173],[-.047,-.656,-.165]],.004)
  harness(black,[[.588,.29,-.314],[.61,.12,-.362],[.55,.006,-.36],[.58,-.275,-.32],[.537,-.604,-.18],[.468,-.721,-.105],[.318,-.716,-.106],[.243,-.578,-.146],[.193,-.625,-.18],[.189,-.656,-.191]],.0041)
- harness(black,[[0,.384,-.25],[.03,.22,-.336],[-.009,.12,-.361],[.017,-.02,-.358],[.014,-.35,-.34],[-.03,-.713,-.284],[-.167,-.729,-.254],[-.246,-.729,-.192],[-.236,-.728,-.079],[-.19,-.724,-.17],[-.24,-.695,-.233],[-.25,-.635,-.216],[-.214,-.623,-.165],[-.159,-.656,-.165]])
+ harness(black,[[0,.384,-.25],[.03,.22,-.336],[-.009,.12,-.361],[.017,-.02,-.358],[.014,-.35,-.34],[-.03,-.713,-.284],[-.167,-.729,-.254],[-.335,-.729,-.232],[-.332,-.728,-.079],[-.273,-.724,-.128],[-.263,-.695,-.233],[-.25,-.635,-.216],[-.214,-.623,-.165],[-.159,-.656,-.165]])
  harness(0xd0cec5,[[-.515,.037,-.003],[-.656,.032,.016],[-.783,.025,.201],[-.796,-.032,.22],[-.808,-.665,.235],[-.724,-.73,.385],[-.439,-.727,.315],[-.413,-.715,.218],[-.254,-.729,.238],[-.177,-.736,.08],[-.066,-.667,.06],[.01,-.527,-.061],[.084,-.605,-.168],[.077,-.656,-.191]],.0033)
- harness(black,[[.105,-.72,-.191],[.295,-.739,-.215],[.322,-.715,-.335],[.481,-.727,-.356],[.705,-.735,-.315],[.897,-.738,-.268],[1.015,-.723,-.341],[1.03,-.53,-.393]],.005)
- harness(black,[[-.131,-.72,-.165],[-.26,-.739,-.161],[-.385,-.731,-.265],[-.621,-.736,-.333],[-.831,-.739,-.18],[-1.11,-.72,-.233],[-1.145,-.482,-.382]],.0045)
+ harness(black,[[.231,-.724,-.191],[.295,-.739,-.215],[.322,-.715,-.335],[.481,-.727,-.356],[.705,-.735,-.315],[.897,-.738,-.268],[1.015,-.723,-.341],[1.03,-.53,-.393]],.005)
+ harness(black,[[-.257,-.724,-.165],[-.275,-.729,-.165],[-.385,-.731,-.265],[-.621,-.736,-.333],[-.831,-.739,-.18],[-1.11,-.72,-.233],[-1.145,-.482,-.382]],.0045)
  const sets=(['ath','aiaiai'] as const).map((id,i)=>{
   const x=i?-.302:-.153,set=group(id,desk,x,.21,-.184)
   const pivot=group('',set,0,0,0)
@@ -196,13 +193,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  earLead.update()
  const buds=group('buds',desk,.015,.1888,-.132)
  const casework=charging(buds,lite)
- const phone=group('phone',desk,-.205,.031,.18);box(phone,grey,0,0,0,.078,.016,.158,.007)
- for(const k of [-.045,-.024])box(phone,black,-.04,.002,k,.003,.004,.014,.0013)
- box(phone,black,.04,.002,-.029,.003,.004,.021,.0013)
- box(phone,black,0,0,.08,.012,.004,.001,.00075)
- const glass=box(phone,black,0,.008,0,.071,.002,.148,.002)
- box(phone,black,0,.0092,-.064,.023,.001,.006,.001)
- disc(phone,0x1f2332,.008,.01,-.064,.0017,.0007)
+ const phone=group('phone',desk,-.205,.03,.18),mobile=palm(phone,lite,reduced)
  const tape=group('tape',desk,-.087,.05515,.242)
  const reels=cassette(tape,lite)
  const ring=group('ring',desk,.225,.18275,-.157)
@@ -231,12 +222,11 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  group('bed',scene,-1.17,.08,.05);group('rack',scene,1.79,.032,1.68)
  const furnishings=await interior(scene,targets,lite,reduced)
  const orangeLight=new T.PointLight(0xff4801,.22,1.15),under=new T.PointLight(0x092dff,1.26,1.6)
- orangeLight.position.set(.29,.262,-.29);under.position.set(.12,-.35,-.1);studio.add(orangeLight,under)
+ orangeLight.position.set(.29,.262,-.29);under.position.set(.12,-.32,-.23);studio.add(orangeLight,under)
  const strip=group('',desk,0,0,0);box(strip,blue,0,-.035,.12,1.26,.009,.009)
 
  // Sheltered floor and wall receive much less daylight than the exposed plaster.
  const alcove=falloff(0x06051a,.82);alcove.blending=T.NormalBlending
- add(desk,new T.PlaneGeometry(1.96,1.18),alcove,0,-.17,-.398).renderOrder=-2
  add(desk,new T.PlaneGeometry(2.37,1.18),alcove,0,-.7446,-.015).rotation.x=-Math.PI*.5
  const ambient=new T.HemisphereLight(0xffeee0,0x9c9bda,1.86),fill=new T.DirectionalLight(0xffe6d6,1.27)
  fill.position.set(.366,1.46,-1.7);fill.castShadow=true
@@ -246,20 +236,13 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  scene.add(ambient,fill)
  // Separate connector barrels, strain reliefs, vents and front-panel markings.
  wire(desk,black,[[.137,.045,.182],[.145,.027,.235],[.236,.028,.252],[.203,.025,-.05],[.181,.037,-.147],[.091,.046,-.125],[.095,.043,-.021],[.095,.043,.024]],.0033)
- harness(black,[[-.573,.044,.014],[-.691,.038,.071],[-.77,.028,.24],[-.815,-.07,.2],[-.8,-.664,.073],[-.645,-.718,.264],[-.514,-.724,.09],[-.48,-.737,-.012],[-.392,-.73,-.112],[-.25,-.725,-.165]],.0038)
+ harness(black,[[-.573,.044,.014],[-.691,.038,.071],[-.77,.028,.24],[-.815,-.07,.2],[-.8,-.664,.073],[-.645,-.718,.264],[-.514,-.724,.09],[-.48,-.737,-.012],[-.392,-.73,-.112],[-.328,-.712,-.103],[-.26,-.648,-.096],[-.215,-.63,-.151],[-.215,-.656,-.165]],.0038)
  for(const x of [-.118,.095]){
   disc(desk,grey,x,.048,-.001,x<0?.009:.007,.044,true)
   disc(desk,silver,x,.048,.015,x<0?.0096:.0076,.012,true)
  }
  wire(desk,black,[[-.454,.032,.003],[-.291,.031,.065],[-.236,.043,-.043],[-.167,.05,.034],[-.128,.045,.042]],.003)
- for(const j of [-1,1]){
-  const plug=group('',desk,j<0?-.131:.105,-.723,j<0?-.165:-.191)
-  box(plug,black,0,0,0,.248,.041,.067,.013)
-  for(let i=0;i<4;i++){disc(plug,grey,(i-1.5)*.056,.022,0,.019,.003)
-   if(i%2)box(plug,i===1&&j>0?0xe7e3dd:grey,(i-1.5)*.056,.045,0,.029,.045,.031,.005)
-  }
-  disc(plug,orange,.113,.024,0,.003,.003)
- }
+ adapters(desk,lite)
  const ledMat=new T.MeshBasicMaterial({color:new T.Color(.48,2.8,9.3)})
  const ledPath:V[]=[[-.88,.124,-.359],[-.28,.176,-.352],[.62,.31,-.354],[1.12,.47,-.35],[1.01,.739,-.353],[.48,1.26,-.357]]
  wire(strip,0x54525a,ledPath,.0011)
@@ -277,23 +260,9 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   const m=spot.material;m.color.setHex(color);m.transparent=true;m.depthWrite=false;m.blending=T.AdditiveBlending;m.opacity=alpha;m.toneMapped=false;m.userData.spill=true
   return m
  }
- const amber=falloff(0xff5707,.84),ice=falloff(0x051cf9,.97)
- amber.blending=ice.blending=T.NormalBlending
- add(lamp,new T.PlaneGeometry(.63,.43),amber,-.032,.073,-.066)
- add(strip,new T.PlaneGeometry(1.62,1.61),ice,.061,-.29,-.396)
+ const ice=falloff(0x0b2bff,.82)
+ ice.blending=T.NormalBlending
  add(strip,new T.PlaneGeometry(1.26,.53),ice,.01,-.743,-.123).rotation.x=-Math.PI*.5
- const beam=surface(224,256),ctx=beam.ctx
- for(let y=0;y<256;y++){
-  const t=y/255,r=108-88*t
-  const gradient=ctx.createLinearGradient(112-r,0,112+r,0)
-  for(const [d,a] of [[0,0],[.12,.43],[.37,.93],[.5,1],[.63,.93],[.88,.43],[1,0]]){
-   gradient.addColorStop(d,'rgba(255,255,255,'+a*Math.min(1,t*1.7,(1-t)*9)+')')
-  }
-  ctx.fillStyle=gradient;ctx.fillRect(0,y,224,1)
- }
- Object.assign(beam.material,{transparent:true,depthWrite:false,toneMapped:false})
- beam.material.color.setHex(0xff6902);beam.material.userData.spill=true
- add(lamp,new T.PlaneGeometry(.402,.37),beam.material,-.019,.143,-.064).renderOrder=1
  const aura=falloff(0x329eff,.86),diodes:T.BufferGeometry[]=[]
  for(let i=0;i<=67;i++){
   const p=cord.getPointAt(i/67)
@@ -329,6 +298,8 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
    tick(now:number){if(start!==-Infinity)pose(now)}
   }
  }
+ const underPhone=add(desk,new T.PlaneGeometry(.134,.249),shadow.material.clone(),-.205,.0206,.18)
+ underPhone.rotation.x=-Math.PI*.5
  const memories={ring:souvenir('ring',ring,.048,.04,.1728),tape:souvenir('tape',tape,.19,.064,.0206)}
  let wound=0
  const spool=(seconds:number)=>{
@@ -338,7 +309,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   reels[1].rotation.z=seconds*3.71
  }
  for(const [x,z,width,depth] of [[-.302,-.211,.192,.226],[-.153,-.211,.192,.226],[.015,-.132,.081,.047]])add(desk,new T.PlaneGeometry(width,depth),shadow.material,x,.17286,z).rotation.x=-Math.PI*.5
- const frozen=new Set<T.Object3D>([...Object.values(targets),...reels,...boom.moving,...casework.moving,...sets.map(s=>s.pivot),earLead.wire,laptop,glass,...cones,...preamp.moving,...deck.moving,...playable,strip])
+ const frozen=new Set<T.Object3D>([...Object.values(targets),...reels,...boom.moving,...casework.moving,...sets.map(s=>s.pivot),earLead.wire,laptop,mobile.glass,...cones,...preamp.moving,...deck.moving,...playable,strip])
  // Merge rigid parts by material within each independent pivot.
  const batches=new Map<T.Object3D,Map<T.Material,T.Mesh[]>>()
  studio.updateMatrixWorld(true)
@@ -359,7 +330,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   for(const o of meshes){o.removeFromParent();o.geometry.dispose()}geo.forEach(g=>g.dispose())
  }))
  studio.traverse(o=>{if(o instanceof T.Mesh&&!o.material.transparent){o.castShadow=true;o.receiveShadow=true}})
- let night=false,running=false,tray=false,lit=false,tilt=0,arm=0,openAngle=0,lift='',opened=false
+ let night=false,running=false,tray=false,tilt=0,arm=0,openAngle=0,lift='',opened=false
  function act(id:string,value?:number){
   if(id==='note'&&value!==undefined){pressed=value;release=performance.now()+165}
   if(id==='desk'||id==='key'){tray=!tray;if(!tray&&lift==='mouse')lift=''}
@@ -367,7 +338,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   if(id==='lamp'||id==='bed')night=!night
   if(id==='fan')running=!running
   if(id==='mic')tilt=value===undefined?(tilt>.5?0:1):T.MathUtils.clamp(value,0,1)
-  if(id==='phone'){lit=!lit;glass.material=mat(lit?blue:black)}
+  if(id==='phone')mobile.act(value===1)
   if(id==='buds')opened=!opened
   if(id==='tape'||id==='ring')memories[id].turn(value??((targets[id].userData.turn??0)+1))
   if(['ath','aiaiai','mouse'].includes(id))lift=lift===id?'':id
@@ -385,8 +356,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   strip.visible=!night;ambient.color.lerpColors(sunTint,moonTint,dusk)
   ambient.intensity=1.86-1.42*dusk;fill.intensity=1.27-1.17*dusk
   finish.light.value=ease(finish.light.value,night?.16:1,dt)
-  beam.material.opacity=.88*finish.light.value
-  amber.opacity=night?.37:.89;orangeLight.intensity=night?.22:.51;under.intensity=night?.35:2.52
+  orangeLight.intensity=.22+.26*(1-dusk);under.intensity=.26+1.15*(1-dusk)
   playable.forEach((k,i)=>k.position.y=ease(k.position.y,i===pressed&&now<release?-.0038:0,dt))
   mouse.rotation.y=ease(mouse.rotation.y,lift==='mouse'?.74:0,dt)
   if(!reduced&&!lift&&mouse.position.y<.011)mouse.rotation.y=0
@@ -397,6 +367,9 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   boom.pose(arm)
   openAngle=ease(openAngle,opened?1:0,dt)
   casework.pose(openAngle)
+  const raised=mobile.update(dt,now)
+  underPhone.material.opacity=1-.97*raised
+  underPhone.position.z=.18+.035*raised
   memories.tape.tick(now);memories.ring.tick(now)
   // The left pair first slides through the gap between the speaker and the
   // screen. The other pair fits under the display and comes straight forward.
@@ -423,7 +396,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   ripple.tick(dt,c);furnishings(dt,c,night,running)
  }
  return {ripple,spool,wound:()=>wound,proof:spin.proof,printSign:spin.print,targets,tick,act,armPosition:()=>tilt,
-  engaged:(id:string)=>id==='fan'?running:id==='bed'||id==='lamp'?night:id==='buds'?opened:id==='mic'?tilt>.5:id==='desk'?tray:lift===id,
-  putDown:(id:string)=>{if((lift==='aiaiai'||lift==='ath')&&lift!==id)lift=''},
+  engaged:(id:string)=>id==='phone'?mobile.awake():id==='phone-back'?mobile.back():id==='fan'?running:id==='bed'||id==='lamp'?night:id==='buds'?opened:id==='mic'?tilt>.5:id==='desk'?tray:lift===id,
+  putDown:(id:string)=>{mobile.focus(id==='phone');if((lift==='aiaiai'||lift==='ath')&&lift!==id)lift=''},
   revealTray:()=>{tray=true}}
 }

@@ -42,6 +42,28 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
    vec2 poolUV=(wall-vec2(-.45+.73*wall.y,.75))*vec2(.74,1.08);
    float spill=exp(-dot(poolUV,poolUV))*windowDay;
    diffuseColor.rgb*=mix(vec3(1.),vec3(.83+.17*hood)+vec3(.34,.45,.6)*spill,reach);
+  `).replace('#include <opaque_fragment>',`
+   // Project the desk and its two coloured lights onto the plaster itself.
+   // The lamp aperture widens with distance. Its soft fringe survives at dusk.
+   if(plasterPoint.x>1.92 && wall.y<2.04){
+    float side=1.-smoothstep(1.55,1.955,abs(wall.x));
+    float shelter=(1.-smoothstep(-.035,.36,wall.y))*(1.-smoothstep(.65,.94,abs(wall.x)));
+    vec2 loft=(wall-vec2(-.88,.5))*vec2(1.21,1.13);
+    vec3 gain=vec3(1.)+windowDay*exp(-dot(loft,loft))*vec3(.1,.30,.51);
+    gain*=1.-.72*shelter;
+    vec2 led=(wall-vec2(.09,-.42))*vec2(2.94,3.8);
+    float blue=exp(-dot(led,led))*(1.-smoothstep(-.23,-.05,wall.y));
+    vec2 bulb=wall-vec2(.279,.129);
+    float width=.021+.79*max(bulb.y,0.);
+    float cone=1.-smoothstep(width*.78,width+.028,abs(bulb.x+.31*bulb.y));
+    cone*=smoothstep(-.009,.044,bulb.y)*(1.-smoothstep(.077,.29,bulb.y));
+    vec2 glow=bulb*vec2(4.3,4.)-vec2(-.15,.42);
+    vec3 bounce=vec3(1.,.091,.002)*(2.38*cone+.31*exp(-dot(glow,glow)))*(.17+.83*windowDay);
+    gain*=1.-.49*cone*windowDay;
+    bounce+=vec3(.001,.036,2.1)*blue*windowDay;
+    outgoingLight=mix(outgoingLight,outgoingLight*gain+bounce,side);
+   }
+   #include <opaque_fragment>
   `)
  }
  const cloth=(c:number)=>color(c,{normalMap:weave,normalScale:new T.Vector2(.44,.44),roughnessMap:thread,roughness:.97})

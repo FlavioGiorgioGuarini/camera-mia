@@ -87,11 +87,15 @@ Con `node scripts/road.mjs` puoi controllare sterzata e frenata a quattro freque
 
 ## Partite già aperte
 
-I moduli in `public/_astro` conservano gli URL immutabili delle build dalla 3.0 alla 3.15.1. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
+I moduli in `public/_astro` conservano gli URL immutabili delle build dalla 3.0 alla 3.16. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
 
 Prima di sostituire una versione, confrontare i moduli JavaScript e i fogli di stile con la copia verificata di quella pubblicata. Conservare con il nome originale i file ancora necessari alle schede precedenti e registrarne lo SHA-256. Per provare l’aggiornamento lasciare aperto un capitolo, pubblicare, poi passare ai capitoli 06, 07 e 08 senza ricaricare. Se un import fallisce, il pulsante di ripresa richiede una pagina aggiornata e torna all’avviso del capitolo. Un salvataggio dello stesso capitolo viene offerto per primo. La ripresa richiede un gesto.
 
 ### Spazio sponsor e home studio
+
+La voce **Spazio sponsor** nel menu Oggetti mostra un disco di rame e la soglia del progetto. In camera libera, allontanati dalla parete. Quando il pulsante stampato diventa piccolo, un invito appare sotto l’insegna oppure sopra, se i comandi occupano la parte inferiore.
+
+In **Oggetti → iPhone** il telefono si solleva. Con **Schermo** accendi o spegni la veduta illustrata del porto. L’ora è quella di Bari. **Ruota** mostra il retro, mentre **Inquadra** chiude il pannello lasciando il telefono nella scena. Scegli un altro oggetto o torna alla vista iniziale per riporlo. Nel percorso HTML puoi provare l’orologio e il paesaggio anche senza grafica 3D.
 
 Apri `/camera-mia/it/#collab` per l’invito. Con JavaScript attivo apri **Prova il tuo brand su vinile**, inserisci un nome, scegli rame, azzurro o lilla e ascolta il motivo originale. Se lasci il nome vuoto, il disco porta la scritta Camera Mia. Trascina il disco o usa le frecce orizzontali sul comando di rotazione. **Guarda l’insegna nella stanza** carica la scena su richiesta e applica la tua scelta a etichetta, riflessi e insegna. Tocca il disco per riaprire la scheda e cambiare colore. La chiusura della stanza ripristina la grafica. Il nome non entra in un URL, un archivio o un messaggio. Contatto e importo sono disponibili anche senza JavaScript o WebGL.
 

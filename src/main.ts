@@ -1,3 +1,4 @@
+import {adriatic} from './lib/adriatic'
 import {keepsake} from './lib/replay'
 import type {Proof} from './lib/foil'
 import {pressing} from './lib/vinyl'
@@ -326,8 +327,43 @@ function openObject(id:string){
  }
  case 'mouse':slider(t.mouse,speed,v=>{speed=v;room?.speed(v)},.2,2,.1);action(t.move);break
  case 'phone':{
-  say(t.time);let clock=say('');const updateTime=()=>clock.textContent=new Date().toLocaleTimeString(lang,{timeZone:'Europe/Rome'})
-  updateTime();const handle=setInterval(updateTime,1000);onPanelClose=()=>clearInterval(handle);action(t.screen+' ◉');break
+  const model=visit.open?room?.inspect(id,label+' · '+t.rotate):undefined
+  const still=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const harbour=model?undefined:adriatic(lang,true,still)
+  if(model)body.append(model.canvas)
+  if(harbour){
+   harbour.canvas.className='harbour';harbour.canvas.setAttribute('aria-hidden','true')
+   body.append(harbour.canvas)
+  }
+  const row=say(t.time),clock=document.createElement('time')
+  row.className='bariClock';row.append(clock)
+  let power=model?!!room?.engaged('phone'):true,rear=!!room?.engaged('phone-back'),last=-1
+  const digital=new Intl.DateTimeFormat(lang,{timeZone:'Europe/Rome',timeStyle:'medium'})
+  const refresh=()=>{
+   if(!card.open||document.hidden)return
+   const now=Date.now(),second=Math.floor(now/1000)
+   if(second!==last){last=second;clock.textContent=digital.format(now)}
+   harbour?.frame(power,performance.now(),now)
+  }
+  const wake=add(t.screen+' ◉',()=>{
+   power=!power
+   if(model)move(0)
+   wake.setAttribute('aria-pressed',String(power))
+   touchSound(id,power,280);refresh()
+  })
+  wake.className='wake';wake.setAttribute('aria-pressed',String(power))
+  if(model){
+   const flip=add(t.rotate,()=>{
+    rear=!rear;move(1);model.rotate(Number(rear))
+    flip.setAttribute('aria-pressed',String(rear))
+    touchSound(id,rear,260)
+   })
+   flip.className='reverse';flip.setAttribute('aria-pressed',String(rear))
+  }
+  refresh()
+  const handle=setInterval(refresh,harbour&&!still?110:500)
+  onPanelClose=()=>{clearInterval(handle);model?.close()}
+  break
  }
  case 'key':case 'rack':{
   say(t.board);let keys=document.createElement('div');keys.className='piano';body.append(keys)
@@ -436,7 +472,17 @@ function sharedEntrance(){
 }
 window.addEventListener('hashchange',sharedEntrance)
 sharedEntrance()
-el('menu').onclick=()=>{panel(t.gear);for(const [id,k] of Object.entries(gear))add(t[k]||k,()=>openObject(id))}
+el('menu').onclick=()=>{
+ panel(t.gear)
+ for(const [id,k] of Object.entries(gear)){
+  const item=add(t[k]||k,()=>openObject(id))
+  if(id==='sponsor'){
+   item.className='sponsorInvite'
+   const budget=document.createElement('bdi')
+   budget.dir='ltr';budget.textContent='€50K+ ↗';item.append(budget)
+  }
+ }
+}
 const loadRoom=()=>import('./lib/room')
 async function enterRoom(signal?:AbortSignal){
  if(isLoading||signal?.aborted)return false

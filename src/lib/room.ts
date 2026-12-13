@@ -38,7 +38,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  let crossing=false,free=false,mode='home',yaw=0,pitch=0,selected='',speed=1
  const keys=new Set<string>(),ray=new T.Raycaster()
  function where(id:string){return targets[id].getWorldPosition(new T.Vector3())}
- const dist:Record<string,number>={ring:.085,tape:.26,phone:.33,mac:.65,monitor:.89,mouse:.29,key:.64,adam:.67,logo:.57}
+ const dist:Record<string,number>={ring:.085,tape:.26,mac:.65,monitor:.89,mouse:.29,key:.64,adam:.67,logo:.57}
  const clearance=v(.58,.68,0)
  let detour=false
  function cans(id:string){
@@ -50,13 +50,20 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  function focus(id:string){
   detour=!reduced&&free&&c.position.z>.4&&['ring','mouse','tape'].includes(id)
-  selected=id;free=false;mode=id;resetSensors()
+  selected=id;putDown(id);free=false;mode=id;resetSensors()
   const p=where(id);if(id==='mic')p.add(v(-.067,.515,-.247))
   if(id==='mouse'||id==='key'){revealTray();p.x=id==='mouse'?1.085:1.10}
   if(id==='desk'||id==='lamp'){home();if(id==='desk')look.y=0;return}
   if(id==='mirror'){
    const tan=Math.tan(c.fov*Math.PI/360)
    goal.copy(p).add(v(0,c.aspect<1?.224:.39,Math.max(.764/tan,.417/(tan*c.aspect))))
+  }
+  else if(id==='phone'){
+   // The handset lifts into the gap ahead of the interface. Use final
+   // coordinates so interrupting the move never changes the camera target.
+   p.set(1.247,.18132,-.205)
+   const distance=Math.max(.219,.145/Math.tan(c.fov*Math.PI/360),.077/(c.aspect*Math.tan(c.fov*Math.PI/360)))
+   goal.copy(p).add(v(-.955*distance,.30*distance,-.073*distance))
   }
   else if(id==='mic')goal.set(c.aspect<1?.49:.856,.794,-.129)
   else if(id==='buds'){
@@ -89,7 +96,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   else if(id==='sponsor')goal.copy(p).add(v(-Math.max(.82,.49/(c.aspect*Math.tan(c.fov*Math.PI/360))),.025,0))
   else if(id==='rack')goal.set(.73,.56,1.23)
   else {let d=(dist[id]||.6)*(c.aspect<1?1.18:1)
-   goal.copy(p).add(v(-d*.84,d*(['key','mouse','phone'].includes(id)?.96:.38),-.13*d))
+   goal.copy(p).add(v(-d*.84,d*(['key','mouse'].includes(id)?.96:.38),-.13*d))
   }
   if(id!=='ath'&&id!=='aiaiai')look.copy(p)
   syncControls()
@@ -98,7 +105,10 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   detour=false
   free=false;selected='';mode='home';resetSensors();const width=c.aspect*Math.tan(c.fov*Math.PI/360)
   const back=T.MathUtils.clamp(1.21-.841/width,-1.31,.058)
-  goal.set(back,c.aspect<1?.646:.445,-.022);look.set(1.6,c.aspect<1?.232:.249,0);syncControls()
+  // Frame the entire lightbox on wide displays without shrinking the desk on phones.
+  const reveal=T.MathUtils.smoothstep(c.aspect,1.21,1.48)
+  const offset=reveal*T.MathUtils.clamp((1.79-1.756*width)/(1+width*.66),0,.365)
+  goal.set(back-.66*offset,c.aspect<1?.646:.445,-.022);look.set(1.6,c.aspect<1?.232:.249,offset);syncControls()
  }
  function setFree(){
   detour=false
@@ -260,7 +270,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   c.aspect=innerWidth/innerHeight;c.fov=c.aspect<1?74:55;c.updateProjectionMatrix();pixel=Math.min(lite?1:1.55,devicePixelRatio);r.setPixelRatio(pixel);r.setSize(innerWidth,innerHeight,false)
   if(!lite){post??=optics(r,s,c);post.resize(pixel)}
   if(mode==='home')home()
-  else if(!crossing&&['sponsor','push','volt','mirror','ring','tape','bed','fan'].includes(mode))focus(mode)
+  else if(!crossing&&['sponsor','push','volt','mirror','ring','tape','bed','fan','phone'].includes(mode))focus(mode)
  }
  const pos=v(0,0,0)
  function draw(now:number){
@@ -288,7 +298,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   putDown(selected)
   if(selected==='ath'||selected==='aiaiai')cans(selected)
   if(detour&&c.position.distanceToSquared(clearance)<.0025)detour=false
-  const side=(innerWidth>=1050&&panel.open&&['push','volt','sponsor','mirror','ring','tape'].includes(mode))
+  const side=(innerWidth>=1050&&panel.open&&['push','volt','sponsor','mirror','ring','tape','phone'].includes(mode))
   const offset=side?(panel.offsetWidth/2+innerWidth*.015)*(document.documentElement.dir==='rtl'?-1:1):0
   const fit=side?Math.min(1,c.aspect*(mode==='sponsor'?.57:.53)):1
   const nextZoom=T.MathUtils.damp(zoom,fit,13,dt)
@@ -332,10 +342,16 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    const width=Math.abs(right-left)*innerWidth*.5
    const threshold=Math.max(203,.225*innerHeight)+(b.hasAttribute('data-far')?20:0)
    if(width>threshold)return
-   const cy=(.5-pos.set(x-.056,y-.207,z).project(c).y*.5)*innerHeight+32
    const px=T.MathUtils.clamp(cx,104,innerWidth-104)
-   if(cy<104||cy>innerHeight-106||(px<275&&cy>innerHeight-(innerHeight<515?204:267)))return
-   return [px,cy]
+   // Prefer below the sign. When the thumb pad or the footer would
+   // cover the label, attach it to the top edge instead.
+   const pad=dpad.getBoundingClientRect()
+   for(const edge of [-1,1]){
+    const cy=(.5-pos.set(x-.056,y+edge*.207,z).project(c).y*.5)*innerHeight-edge*32
+    if(cy<104||cy>innerHeight-106)continue
+    if(px<pad.right+102&&cy>pad.top-30&&cy<pad.bottom+30)continue
+    return [px,cy]
+   }
   }
   let used:number[][]=[]
   markers.forEach((b,i)=>{

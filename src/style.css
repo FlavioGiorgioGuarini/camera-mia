@@ -70,6 +70,11 @@ body:has(#visit[open]):not(:has(#computer[open])) #card[data-item]:not([data-ite
 @media(max-width:365px){#toDomain span{display:none}.hud button,#toDomain{padding-inline:7px}}
 #body .inspect3d{display:block;width:100%;aspect-ratio:1.58;max-height:43svh;object-fit:contain;background:#0d1017;border-radius:10px;touch-action:none;cursor:grab}
 #body .inspect3d:active{cursor:grabbing}
+#card[data-item=phone] #body .harbour{display:block;width:auto;height:min(41svh,352px);max-width:90%;margin:auto;border-radius:min(3.9svh,28px);box-shadow:0 0 0 4px #070910,0 0 0 6px #36343b}
+#body .bariClock{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;width:100%;margin:4px 0;gap:6px;line-height:1.35}
+.bariClock time{font:500 18px var(--mono);color:#ffc795}
+#card[data-item=phone] #body button{min-height:44px}
+#body .inspect3d:focus-visible{outline:2px solid #ffc795}
 #visit.clean>:not(#world){display:none!important}
 #visit.clean #world canvas{cursor:none;outline:none}
 

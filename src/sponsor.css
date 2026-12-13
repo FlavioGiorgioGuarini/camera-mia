@@ -176,3 +176,24 @@ html:has(#collab:target){scroll-behavior:auto}
 #portfolio .pressing .savePoster:is(:hover,:focus-visible),#body .pressing .savePoster:is(:hover,:focus-visible){
  border-color:var(--foil-base);background:#fff1
 }
+
+/* Carry the record sleeve into the object index, within the normal tab order. */
+#body button.sponsorInvite {
+ display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;width:100%;min-height:64px;
+ border:1px solid #ff9960;border-radius:16px;padding:12px 14px;text-align:start;
+ background:radial-gradient(ellipse at 2% 110%,#934227,transparent 58%),linear-gradient(112deg,#451920,#1c101c);
+ font-weight:750;color:#fff4e3;overflow-wrap:anywhere
+}
+#body .sponsorInvite::before {
+ content:'';flex:none;width:34px;aspect-ratio:1;border-radius:50%;
+ background:radial-gradient(circle,#260f14 4%,#ffc587 5% 29%,#130e1a 30% 34%,transparent 35%),
+ repeating-radial-gradient(circle,#ff956028 0 1px,transparent 1px 3px),
+ conic-gradient(#140e18,#c57347,#22101c 24%,#120c14 50%,#ffa572,#140e18 76%);
+ box-shadow:0 0 0 1px #ffbb8aba,0 2px 6px #140b0b80
+}
+#body .sponsorInvite bdi {margin-inline-start:auto;color:#ffbd8b;white-space:nowrap;letter-spacing:0}
+#body .sponsorInvite:is(:hover,:focus-visible) {outline:2px solid #ffe3b9;outline-offset:2px}
+@media (prefers-reduced-motion:no-preference) {
+ #body .sponsorInvite::before {animation:invite-spin 6s linear infinite}
+ @keyframes invite-spin {to{transform:rotate(1turn)}}
+}

@@ -1,8 +1,8 @@
 // Short, original contact sounds. A filtered friction bed and decaying metal,
 // plastic or pad resonances. No files, microphone, or network activity.
-type Contact='fan'|'mic'|'ath'|'aiaiai'|'buds'|'desk'
+type Contact='phone'|'fan'|'mic'|'ath'|'aiaiai'|'buds'|'desk'
 export function movement(kind:Contact,opening:boolean,hz:number){
- const result=new Float32Array(Math.ceil(hz*(kind==='fan'?1.68:kind==='buds'?.36:kind==='mic'?.62:.87)))
+ const result=new Float32Array(Math.ceil(hz*(kind==='fan'?1.68:kind==='phone'?.23:kind==='buds'?.36:kind==='mic'?.62:.87)))
  let seed=kind.charCodeAt(1)*287+(opening?78:45)
  const noise=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2147483648-1}
  function hit(at:number,freq:number,decay:number,level:number){
@@ -34,6 +34,12 @@ export function movement(kind:Contact,opening:boolean,hz:number){
    const env=Math.min(1,18*t)*speed*Math.min(1,Math.max(0,(1.67-t)*1.66))
    result[i]+=env*(.038*Math.sin(a)+.014*Math.sin(2.04*a)+.17*(air-bearing)*(.8+.2*Math.sin(a*4)))
   }
+ }else if(kind==='phone'){
+  // Rocker press, the rebound of the silicone rim and a short chassis buzz.
+  rub(.001,.036,.042,.3)
+  hit(.014,opening?2031:1750,.0029,.088)
+  hit(.022,702,.005,.052)
+  hit(.045,opening?176:137,.024,.069)
  }else if(kind==='buds'){
   hit(0,opening?1455:1040,.004,.094)
   const end=opening?.205:.12

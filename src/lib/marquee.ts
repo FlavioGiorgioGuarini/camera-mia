@@ -37,7 +37,7 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
    line(name,224,132,'#fff6df',832)
   }else{
    line(t.sponsor.toUpperCase(),91,70,tone.light,832)
-   line(t.yourBrand,240,143,'#fff6df',832)
+   line(t.brand3d,243,125,'#fff6df',842)
   }
   ctx.direction='ltr';ctx.textAlign='left'
   ctx.fillStyle=tone.base;ctx.font='800 216px "Manrope Variable", Arial, sans-serif'
@@ -50,7 +50,20 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
  }
  paint('','copper')
  const map=new T.CanvasTexture(paper);map.colorSpace=T.SRGBColorSpace;map.anisotropy=lite?2:6
- const sign=new T.Mesh(new T.PlaneGeometry(.732,.366),new T.MeshBasicMaterial({map,toneMapped:false}))
+ // A glint follows the foil of the printed button only. No texture uploads per frame.
+ const foil=new T.MeshBasicMaterial({map,toneMapped:false})
+ const sweep={value:-1}
+ if(!reduced)foil.onBeforeCompile=shader=>{
+  shader.uniforms.sweep=sweep
+  shader.fragmentShader='uniform float sweep;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+   #include <map_fragment>
+   vec2 px=vMapUv*vec2(1536.,768.);
+   vec2 rim=vec2(px.x-clamp(px.x,154.,823.),px.y-151.5);
+   float band=1.-smoothstep(0.,95.,abs(px.x+.38*px.y-sweep));
+   if(length(rim)<77.)diffuseColor.rgb*=1.+vec3(.18,.51,.69)*band;
+  `)
+ }
+ const sign=new T.Mesh(new T.PlaneGeometry(.732,.366),foil)
  sign.position.z=.052;root.add(sign)
  // A small light inside the sculpture. The filaments catch a broad warm key
  // and a narrow rim as they turn. No extra light or post-processing pass.
@@ -108,7 +121,7 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
   hoops.setMatrixAt(i,spool.matrix)
   hoops.setColorAt(i,new T.Color(i%4===0?0xfff9ea:0xffac55))
  }
- hoops.position.set(.184,0,.196);hoops.scale.setScalar(.76);root.add(hoops)
+ hoops.position.set(.18,0,.174);hoops.scale.setScalar(.76);root.add(hoops)
  const centre=copper.clone();centre.defines={SOLAR_CORE:1}
  const sun=new T.Mesh(new T.SphereGeometry(.056,lite?20:36,lite?12:24),centre)
  hoops.add(sun)
@@ -123,6 +136,7 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
  let pressing:ReturnType<typeof pressing3d>|undefined
  let clock=0
  function pose(){
+  sweep.value=(clock%5.8)*780-150
   if(!hoops.visible)pressing?.pose(clock)
   hoops.rotation.set(.35+.38*Math.sin(clock*.91),.98+.43*Math.cos(clock*.8),-.62+clock*.34)
   hoops.position.y=.009*Math.sin(clock*1.1)

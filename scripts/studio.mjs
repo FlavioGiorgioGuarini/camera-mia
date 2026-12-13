@@ -78,13 +78,94 @@ for(const lite of [true,false]){
  }
  console.log(lite?'Light':'Detailed','· headphones, case and both ends of XLR at 41 poses')
 }
-for(const rate of [44100,48000])for(const id of ['mic','buds','aiaiai','ath','desk','fan']){
+import {registerHooks} from 'node:module'
+import {aluminium} from '../src/lib/aluminium.ts'
+import {adapters} from '../src/lib/adapter.ts'
+const hooks=registerHooks({resolve(name,context,next){
+ if(context.parentURL?.endsWith('/lib/palm.ts')&&['./adriatic','./handset'].includes(name))name+='.ts'
+ return next(name,context)
+}})
+const {palm}=await import('../src/lib/palm.ts').finally(()=>hooks.deregister())
+document.documentElement={lang:'it'}
+const gradient=()=>({addColorStop(){}})
+Object.assign(context,{scale(){},closePath(){},arc(){},strokeRect(){},drawImage(){},
+ createLinearGradient:gradient,createRadialGradient:gradient})
+
+const bounds=node=>new Box3().setFromObject(node,true)
+const below=(node,x,z)=>new Raycaster(new Vector3(x,1,z),new Vector3(0,-1,0)).intersectObject(node,true)[0]
+for(const lite of [true,false]){
+ const mac=new Group(),lid=new Group(),keys=new Group(),floor=new Group()
+ aluminium(mac,lid,lite)
+ keycaps(keys,true,lite)
+ keys.position.z=-.038
+ const span=bounds(keys)
+ assert(span.min.x>-.1413&&span.max.x<.1413,'Keycaps extend beyond the keyboard bed')
+ assert(bounds(lid).min.z<0&&bounds(lid).max.z>.006,'Lid must enclose the back of the display and expose the front camera')
+ mac.add(keys)
+ mac.position.y=.030
+ assert(Math.abs(bounds(mac).min.y-.020)<1e-6,'Laptop feet must touch the desk')
+ assert(Math.abs(below(mac,0,.063).point.y-.03761)<1e-6,'Trackpad must sit below the palm rest')
+ const pitch=.010/(lite?4:6)
+ for(const x of [-.150,.150]){
+  const hole=x-.005+.5*pitch,z=.012-.5*pitch
+  assert(Math.abs(below(mac,hole,z).point.y-.03763)<1e-6,'Felt must be visible through each grille')
+  assert(Math.abs(below(mac,hole+.43*pitch,z).point.y-.038)<1e-6,'Metal between apertures missing')
+ }
+ adapters(floor,lite)
+ assert.equal(floor.children.length,2)
+ const [left,right]=floor.children.map(bounds)
+ assert(left.max.x<right.min.x,'Power strips overlap')
+ for(const box of [left,right])assert(Math.abs(box.min.y+.745)<1e-6,'Strip feet lost the floor')
+ // Probe all five occupied sockets and three unused shutters in desk coordinates.
+ for(const [x,z,occupied] of [[-.131,-.165,[true,true,false,true]],[.105,-.191,[false,true,false,true]]]){
+  occupied.forEach((plug,i)=>assert.equal(below(floor,x-.084+i*.056,z).point.y>-.68,plug))
+ }
+ for(const model of [mac,lid,floor])model.traverse(mesh=>{
+  if(mesh.isMesh)assert(mesh.geometry.attributes.position.array.every(Number.isFinite))
+ })
+ for(const reduced of [true,false]){
+  const phone=new Group(),mobile=palm(phone,lite,reduced)
+  const resting=bounds(phone)
+  assert(Math.abs(resting.min.y-.020)<1e-5,'Case and camera collar must rest on the tabletop')
+  const hit=below(phone,phone.position.x+.018,phone.position.z-.036)
+  assert.equal(hit.object,mobile.glass)
+  assert(hit.uv.x>.5&&hit.uv.y>.5,'Clock texture flipped or mirrored')
+  mobile.focus(true)
+  assert(mobile.awake())
+  mobile.act(false)
+  assert(!mobile.awake())
+  mobile.act(true)
+  let back=false
+  for(let i=0;i<165;i++){
+   if(i===80)mobile.focus(false)
+   mobile.update(1/60,i*1000/60)
+   assert(bounds(phone).min.y>=.01999,'Handset intersects the desk during lift, roll or return')
+   if(phone.rotation.z>3.14)back=true
+  }
+  assert(back&&!mobile.awake()&&!mobile.back())
+  assert(bounds(phone).equals(resting),'Handset drifted after inspection')
+  // Select again after putting it down asleep, then dismiss halfway through a turn.
+  const asleep=mobile.glass.material.emissiveMap.version
+  mobile.focus(true)
+  mobile.act(true)
+  for(let i=0;i<126;i++){
+   if(i===46)mobile.focus(false)
+   mobile.update(1/60,3000+i*1000/60)
+   if(i===1)assert(mobile.awake()&&phone.userData.displayTick>asleep,'Reopening must relight the display')
+   assert(bounds(phone).min.y>=.01999,'Interrupted turn clipped through the desk')
+  }
+  assert(bounds(phone).equals(resting)&&!phone.userData.phoneBack)
+ }
+ console.log(lite?'Light':'Detailed','· trackpad, grilles, adapters, handset lift and return with both motion preferences')
+}
+for(const rate of [44100,48000])for(const id of ['mic','buds','aiaiai','ath','desk','fan','phone']){
  const versions=[true,false].map(open=>movement(id,open,rate))
  assert.notDeepEqual(versions[0],versions[1])
  for(const wave of versions){
+  if(id==='phone')assert.equal(wave.length,Math.ceil(rate*.23))
   assert(wave.every(sample=>Number.isFinite(sample)&&Math.abs(sample)<.44))
   assert(wave.some(sample=>Math.abs(sample)>.045))
   assert(Math.abs(wave[0])<.001&&Math.abs(wave.at(-1))<.003)
  }
 }
-console.log('PASS · twelve mechanical cues at two sample rates')
+console.log('PASS · fourteen mechanical cues at two sample rates')

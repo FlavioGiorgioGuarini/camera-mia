@@ -9,7 +9,7 @@ const rows=[
  'tab:1.5 Q W E R T Y U I O P [ ] ↵:1.5',
  'caps:1.8 A S D F G H J K L : ; enter:2.2',
  'shift:2.3 Z X C V B N M , . / shift:2.7',
- 'fn ctrl alt ⌘:1.3 _:5.4 ⌘:1.3 alt ← ↑ ↓ →'
+ 'fn ctrl alt ⌘:1.3 _:4.4 ⌘:1.3 alt ← ↑ ↓ →'
 ]
 const numberPad=['del end pg↑ pg↓','num / × −','7 8 9 +','4 5 6 =','1 2 3 ↵','0:2 . ↲']
 
