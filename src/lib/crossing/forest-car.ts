@@ -5,7 +5,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 const pi=Math.PI,tau=pi*2,sides=[-1,1]
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const carbon=0x222836,ink=0x101821,seal=0x11151a,steel=0xa8b5b4,jade=0x275f68,enamel=0x397d83,leather=0x343e43
-const amber=0xffad39,ivory=0xffe6b2,ember=0xff8837
+const mint=0x56f6a2,ivory=0xffe6b2,ember=0xff8837
 const dashX=-.382,dashY=1.023,dashZ=-.582,radius=.333,axle=1.323
 
 function group(parent:T.Object3D,x=0,y=0,z=0){
@@ -64,9 +64,9 @@ function batch(parent:T.Object3D,high:boolean,defaultMaterial:T.Material){
 
 // Three instrument faces occupy one texture. Needle pivots use these same fractions.
 const gauges=[
- {x:-.134,r:.049,max:8,n:8,title:'× 1000',accent:'#fe9a59'},
+ {x:-.134,r:.049,max:8,n:8,title:'× 1000',accent:'#48ed9c'},
  {x:0,r:.073,max:120,n:6,title:'km/h',accent:'#baf6ee'},
- {x:.134,r:.049,max:1,n:4,title:'FUEL',accent:'#fe9a59'}
+ {x:.134,r:.049,max:1,n:4,title:'FUEL',accent:'#48ed9c'}
 ]
 const sweep=pi*1.52,low=pi*1.26
 function instruments(high:boolean){
@@ -83,7 +83,7 @@ function instruments(high:boolean){
   p.strokeStyle='#526567';p.lineWidth=1.3;p.stroke()
   for(let j=0;j<=n*5;j++){
    const a=low-sweep*j/(n*5),u=Math.cos(a),v=-Math.sin(a),big=j%5===0
-   const c=j>=n*4&&max!==1?'#ff643c':accent
+   const c=j>=n*4&&max!==1?'#ff4969':accent
    p.strokeStyle=c;p.lineWidth=big?2:.78;p.beginPath()
    p.moveTo(u*(size-4),v*(size-4));p.lineTo(u*(size-(big?14:9)),v*(size-(big?14:9)));p.stroke()
    if(big){
@@ -95,7 +95,7 @@ function instruments(high:boolean){
   p.font='bold 8px monospace';p.fillStyle='#afc9bd';p.fillText(title,0,size*.51)
   if(max===120){
    p.fillStyle='#070d0e';p.fillRect(-22,43,44,13)
-   p.font='bold 10px monospace';p.fillStyle='#e2bc82';p.fillText('121226',0,50)
+   p.font='bold 10px monospace';p.fillStyle='#91dfbb';p.fillText('121226',0,50)
   }
   p.restore()
  }
@@ -208,7 +208,7 @@ export function coupe(scene:T.Group,glow:T.Texture,high:boolean){
  }
  shell.slab(ink,.017,.842,-.38,.194,.113,.021,.009,matte)
  for(const s of sides)shell.disk(steel,.017+s*.067,.844,-.362,.019)
- for(let i=0;i<13;i++)shell.slab(i<9?amber:0x513a21,-.022+i*.007,.855,-.367,.004,.014,.002,0,light)
+ for(let i=0;i<13;i++)shell.slab(i<9?mint:0x1b4731,-.022+i*.007,.855,-.367,.004,.014,.002,0,light)
  // The binnacle sits just ahead of the wheel, with its top below the near-road sightline.
  shell.slab(ink,dashX,1.004,-.793,.493,.214,.381,.048,matte)
  shell.slab(0x151b21,dashX,1.099,-.772,.456,.038,.311,.017,matte)
@@ -217,7 +217,7 @@ export function coupe(scene:T.Group,glow:T.Texture,high:boolean){
  card.position.set(dashX,dashY,dashZ);body.add(card)
  const needles=gauges.map(({x,r},i)=>{
   const hand=group(body,dashX+x,dashY,dashZ+.005),basis=batch(hand,high,light)
-  basis.slab(i===1?0xff5425:0xff9a47,r*.34,0,0,r*.98,.003,.001)
+  basis.slab(i===1?0xfb3455:0x48ed9c,r*.34,0,0,r*.98,.003,.001)
   basis.disk(0xdac597,0,0,.001,.006);basis.finish()
   shell.add(new T.TorusGeometry(r+.001,.0035,6,high?48:30).translate(dashX+x,dashY,dashZ+.005),steel)
   return hand

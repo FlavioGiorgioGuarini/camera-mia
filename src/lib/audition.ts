@@ -56,7 +56,7 @@ export function audition(host:HTMLElement,t:Record<string,string>,play:HTMLButto
   c.font='bold 23px monospace';c.textAlign='center';c.textBaseline='middle'
   const mode=monitorMode()
   for(let i=0;i<2;i++){
-   const y=i?88:33,color=(i?mode==='left':mode==='right')?'#757988':i?'#86e5e3':'#ffa277'
+   const y=i?88:33,color=(i?mode==='left':mode==='right')?'#757988':i?'#86e5e3':'#78efb1'
    c.strokeStyle=c.fillStyle=color;c.lineWidth=2.4
    c.fillText(i?'R':'L',27,y)
    const channel=monitorFrames[i]

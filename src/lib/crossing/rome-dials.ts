@@ -61,10 +61,10 @@ export function cluster(dash:T.Group){
  g.fillStyle='#15394b';g.fillRect(43,135,202,195)
  g.fillStyle='#b8f4ff';g.font='600 42px monospace'
  g.fillText('KM/H',872,282);g.fillText('TCS',878,180)
- g.fillStyle='#2dccff';g.fillRect(753,214,220,7)
+ g.fillStyle='#48ed9c';g.fillRect(753,214,220,7)
  for(let i=0;i<32;i++){
   const x=52+i*29
-  g.fillStyle=i>25?'#ff7850':'#bde6f8'
+  g.fillStyle=i>25?'#ff516e':'#bde6f8'
   g.fillRect(x,80,5,i%4===0?28:12)
  }
  g.fillStyle='#ffffff';g.font='italic 900 238px Arial'
@@ -96,10 +96,10 @@ export function cluster(dash:T.Group){
     if(index>=0.&&index<3.&&(index==2.||number>0.||speed>=100.)){
      screen=mix(screen,vec3(.92,.97,.99),digit(vec2(fract(x),(v.y-.057)*1.57),number));
     }
-    screen=mix(screen,vec3(.13,.96,1.),digit((v-vec2(.084,.106))*vec2(8.15,1.86),gear));
+    screen=mix(screen,vec3(.093,.95,.43),digit((v-vec2(.084,.106))*vec2(8.15,1.86),gear));
     vec2 p=vec2(v.x-.058-.041*(v.y-.85),v.y-.82);
     if(p.x>0.&&p.x<.90&&p.y>0.&&p.y<.10&&fract(p.x*35.555)<.82){
-     vec3 shade=mix(vec3(.082,.83,1.),vec3(1.,.118,.014),step(.72,p.x));
+     vec3 shade=mix(vec3(.049,.83,.39),vec3(1.,.045,.139),step(.72,p.x));
      screen=shade*mix(.093,1.,step(p.x,load*.9));
     }
     screen+=vec3(.018,.021,.029)*(1.-smoothstep(.01,.28,abs(v.x+v.y*.37-.3)));

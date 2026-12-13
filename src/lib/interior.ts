@@ -34,7 +34,7 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  const cloth=(c:number)=>color(c,{normalMap:weave,normalScale:new T.Vector2(.44,.44),roughnessMap:thread,roughness:.97})
  const sheets=cloth(0xe2d6c2),linen=cloth(0xffeed9),coal=cloth(0x282938),mat=cloth(0x73999f)
  const nickel=color(0xb9c2c2,{metalness:.78,roughness:.25}),porcelain=color(0xf6ede5,{roughness:.3})
- const paper=0xf2e5d1,ink=0x141519,red=0xbb513b,white=0xe6e1d8
+ const paper=0xf2e5d1,ink=0x141519,green=0x168254,white=0xe6e1d8
  const paint=new Map<number,T.Material>()
  let seed=1057
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -93,8 +93,8 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
   box(mirrorWall,c,x,y,0,a,b,.012)
   for(const z of [-1,1])cyl(mirrorWall,nickel,x+z*a*.41,y+b*.439,.012,.007,.012).rotation.x=1.57
  }
- tube(mirrorWall,0xbe874b,.006,[-.11,.12,.021],[-.059,.165,.021],[-.065,-.151,.021],[.005,-.157,.021],[.011,.133,.021],[.079,.123,.021],[.086,-.158,.021],[.154,-.146,.021],[.151,.114,.021])
- for(let i=0;i<4;i++)box(mirrorWall,red,.321,.019+i*.043,.015,.111-i*.022,.035,.016).rotation.z=i*.36
+ tube(mirrorWall,0x4ba188,.006,[-.11,.12,.021],[-.059,.165,.021],[-.065,-.151,.021],[.005,-.157,.021],[.011,.133,.021],[.079,.123,.021],[.086,-.158,.021],[.154,-.146,.021],[.151,.114,.021])
+ for(let i=0;i<4;i++)box(mirrorWall,green,.321,.019+i*.043,.015,.111-i*.022,.035,.016).rotation.z=i*.36
  const rug=group(.53,F+.007,-.948)
  box(rug,mat,0,0,0,1.726,.014,.75,.007)
  for(const d of [-1,1])for(let i=0;i<3;i++)box(rug,0x48677a,0,.008,(.36-i*.011)*d,1.71,.002,.003)

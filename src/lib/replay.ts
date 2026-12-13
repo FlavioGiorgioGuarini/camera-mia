@@ -36,7 +36,7 @@ export function keepsake(body:HTMLElement,t:Record<string,string>,desk:Desk|unde
   const k=side()
   for(let i=0;i<180;i++){
    const height=2+31*trace(k,i/30)*(.4+.6*Math.abs(Math.sin(i*17)))
-   paint.fillStyle=i/30<time?'#ff8b57':k?'#96dce5':'#e5d7c0'
+   paint.fillStyle=i/30<time?'#48ed9c':k?'#96dce5':'#e5d7c0'
    paint.fillRect(i*5,35-height,3,height*2)
   }
  }

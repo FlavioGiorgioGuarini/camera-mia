@@ -1,8 +1,8 @@
 // The night shift only accepts the three copper tokens in the story.
 export const groceries=[
- {word:'SODA',mark:'電',dark:'#681120',color:'#ed4228',light:'#ffdd97',ink:0xff6638},
+ {word:'SODA',mark:'電',dark:'#681120',color:'#ed2855',light:'#ffd9e0',ink:0xff4678},
  {word:'MATCHA',mark:'茶',dark:'#07352e',color:'#238973',light:'#ddfab0',ink:0x84ebbe},
- {word:'ONIGIRI',mark:'米',dark:'#4b2131',color:'#ce8738',light:'#fff0c2',ink:0xffce73}
+ {word:'ONIGIRI',mark:'米',dark:'#182454',color:'#5580cc',light:'#e2f1ff',ink:0x86caff}
 ] as const
 export const aisle=(i:number)=>(i-1)*3.25
 export function canShop(x:number,z:number){

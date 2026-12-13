@@ -197,7 +197,7 @@ export function nearfields(pair:T.Group,lite:boolean){
    const amount=reduced?0:T.MathUtils.damp(cone.position.z,level*.0036,level>.12?72:22,dt)
    cone.position.z=amount<.000005?0:amount
    rolls[i].morphTargetInfluences![0]=cone.position.z/.0036
-   if(pair.userData.solo>=0&&pair.userData.solo!==i)lamps[i].color.setHex(0xf88538)
+   if(pair.userData.solo>=0&&pair.userData.solo!==i)lamps[i].color.setHex(0x4ea2ff)
    else lamps[i].color.setRGB(.054+level*.33,1.3+level*4,.136+level*.37)
   }
  }}

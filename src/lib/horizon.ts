@@ -159,8 +159,16 @@ export function horizon(root:T.Group,lite:boolean,reflection:T.Texture){
   root.add(m);m.layers.set(1);m.raycast=()=>{}
   return m
  }
- const dome=surface(new T.PlaneGeometry(2300,1600),sky,'void main(){vec3 p=position;'+finish+'gl_Position.z=.9999999*gl_Position.w;}')
- dome.position.z=-57;dome.renderOrder=5
+ // An enormous physical billboard can straddle the eye plane during a
+ // pan. Its clipped vertices then lose depth precision. Reconstruct the
+ // view ray on a screen quad, including off-axis projections for panels.
+ const dome=surface(new T.PlaneGeometry(2,2),sky,`
+ void main(){
+  vec4 ray=inverse(projectionMatrix)*vec4(position.xy,0.,1.);
+  world=cameraPosition+transpose(mat3(viewMatrix))*ray.xyz/ray.w;
+  gl_Position=vec4(position.xy,.9999998,1.);
+ }`)
+ dome.frustumCulled=false;dome.material.depthWrite=false;dome.renderOrder=5
  const count=lite?64:128
  const sea=new T.PlaneGeometry(1,1,count,count).rotateX(-Math.PI/2)
  const v=sea.attributes.position

@@ -4,7 +4,7 @@ import {group,mesh,pigment,neon,shape,flare,line,ease,limit,V,random,tau,put,shi
 import {vision} from './mars-beast'
 export function rider(root:T.Group,high:boolean,soil:Awaited<ReturnType<typeof surface>>){
  const {dragon,lady,animate}=vision(root,high),g=group(root),path=group(g)
- const metal=pigment(0x131320,.64,.31),aqua=neon(0xb3ffff),lava=neon(0xfa6b32)
+ const metal=pigment(0x131320,.64,.31),aqua=neon(0xb3ffff),jade=neon(0x48ed9c)
  const rim=pigment(0xf6a065,.7,.28)
  const gate=group(g,0,9,-260)
  for(let i=0;i<8;i++){

@@ -2,7 +2,7 @@ import * as T from 'three'
 import type {World} from './api'
 
 const {PI,sin,cos}=Math
-const dark=0x141626,carbon=0x252031,steel=0xac9f92,ember=0xff7547,ice=0x62e4ff,blue=0x3e70ff,paper=0xffebb2
+const dark=0x141626,carbon=0x252031,steel=0xac9f92,mint=0x48ed9c,ice=0x62e4ff,blue=0x3e70ff,paper=0xffebb2
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 type Part={matrix:T.Matrix4;color:number}
 type Shape='body'|'lit'|'cable'|'hoop'
@@ -32,7 +32,7 @@ function cell(level:number){
     }
     for(const y of [-.745,2.115]){
       box(dark,0,y,s*2,4.2,.068,.07);box(dark,s*2.08,y,0,.065,.068,4.1)
-      if(detail)lit(s>0?ember:ice,0,y+.045,s*2,4.12,.01,.01)
+      if(detail)lit(s>0?mint:ice,0,y+.045,s*2,4.12,.01,.01)
     }
   }
   box(dark,0,-.8,0,4.2,.11,4.07)
@@ -54,7 +54,7 @@ function cell(level:number){
     box(0x552f35,1.42,-.22,1.807,1.1,.94,.045)
     for(let j=0;j<12;j++)box(0x395c78,.96+j*.087,-.117,.32,.052,.022+.011*cos(j),1.25)
     box(steel,-1.86,.41,1.1,.335,.043,1.45)
-    for(let j=0;j<11;j++)box([carbon,ember,steel,blue][j%4],-1.83,.56,.63+j*.072,.173,.25+.05*sin(j*8),.065,0,0,.072)
+    for(let j=0;j<11;j++)box([carbon,mint,steel,blue][j%4],-1.83,.56,.63+j*.072,.173,.25+.05*sin(j*8),.065,0,0,.072)
     box(0x201e2e,-1.84,.77,-.24,.088,1.95,.95)
     lit(0x4f706b,-1.789,.77,-.24,.012,1.83,.84)
   }
@@ -66,7 +66,7 @@ function cell(level:number){
   desk(dark,0,0,0,1.57,.04,.68)
   desk(dark,0,.16,-.22,1.49,.025,.21)
   desk(blue,0,-.04,.21,1.39,.018,.02,0,true)
-  desk(ember,0,.15,-.345,1.38,.021,.022,0,true)
+  desk(mint,0,.15,-.345,1.38,.021,.022,0,true)
   for(const s of [-1,1]){
     desk(dark,s*.694,-.37,0,.06,.74,.57)
     desk(dark,s*.56,.08,-.22,.048,.155,.171)
@@ -84,7 +84,7 @@ function cell(level:number){
   desk(ice,0,.46,-.133,.51,.008,.004,0,true)
   desk(steel,-.435,.036,.093,.325,.016,.228)
   desk(dark,-.435,.145,-.024,.325,.213,.008,-.19)
-  desk(ember,-.435,.145,-.016,.303,.182,.003,-.19,true)
+  desk(mint,-.435,.145,-.016,.303,.182,.003,-.19,true)
   desk(steel,.015,.052,.054,.293,.059,.191)
   desk(dark,.486,.054,.045,.367,.056,.264)
   if(detail){

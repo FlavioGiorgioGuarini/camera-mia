@@ -103,14 +103,14 @@ function tile(kind:'rack'|'floor'|'ceiling'|'mirror'|string){
     for(let i=0;i<3;i++){
       p.save();p.translate(166*i+38,140+85*i);p.rotate(i*.12-.2)
       rect(0,0,128,64,'#111016');rect(3,3,122,56,'#384a61')
-      for(let j=0;j<42;j++)rect(j*2.7+6,30,1,Math.sin(j*.72)*16,'#e68e57')
+      for(let j=0;j<42;j++)rect(j*2.7+6,30,1,Math.sin(j*.72)*16,'#39ce90')
       rect(58,64,10,17,'#171c27');rect(-19,80,169,6,'#08101b');p.restore()
     }
     for(let i=0;i<512;i+=4)rect(0,i,512,1,'#08040644')
   }else{
-    rect(2,2,508,508,'#c87342');rect(22,22,468,468,'#161b1f')
-    write('D / M',54,115,'#da9668',68);write(kind,64,368,'#eaeadd',296)
-    for(let j=0;j<16;j++)rect(j*25+60,420,14,24,'#da9668')
+    rect(2,2,508,508,'#2c9b73');rect(22,22,468,468,'#161b1f')
+    write('D / M',54,115,'#64d7a1',68);write(kind,64,368,'#eaeadd',296)
+    for(let j=0;j<16;j++)rect(j*25+60,420,14,24,'#64d7a1')
   }
   let seed=93171
   for(let i=0;i<21000;i++){seed=Math.imul(seed,1664525)+1013904223|0
@@ -143,20 +143,20 @@ function archive(s:T.Scene,lite:boolean){
     part(x,3.02,z,unit,.17,.1,0x11151d)
     if(direction){
       part(x,2.93,z,east?1.24:.3,.11,east?.3:1.24,0x091923)
-      part(x,2.87,z,east?1.12:.17,.04,east?.17:1.12,(i+2*j)%5?0x9fd2ce:0xf29762,glow)
+      part(x,2.87,z,east?1.12:.17,.04,east?.17:1.12,(i+2*j)%5?0x9fd2ce:0x60e5a3,glow)
     }
     if(!east){
       part(x+1.15,1.54,z-1.12,.19,3.08,.18,0x394550)
-      part(x+1.15,1.6,z-1.12,.2,.08,.2,0xdf7e48,glow)
+      part(x+1.15,1.6,z-1.12,.2,.08,.2,0x41cf8e,glow)
     }
-    if(j===3||j===6)part(x,.003,z+.79,unit,.006,.048,0xe29b62)
+    if(j===3||j===6)part(x,.003,z+.79,unit,.006,.048,0x72e5a7)
     if(i===5)part(x-.79,.004,z,.048,.008,unit,0xb0cfc5)
   }
   // The recorder's desk has been repeated and stretched into the return portal.
   const X=exit.x,Z=exit.z+.85
   for(let i of [-1,1]){
     part(X+i*1.1,1.37,Z,.13,2.74,.22,0x963c1e)
-    part(X+i*1.03,1.37,Z-.128,.032,2.74,.02,0xff7846,glow)
+    part(X+i*1.03,1.37,Z-.128,.032,2.74,.02,0x48ed9c,glow)
     part(X+i*2.12,.99,Z,1.88,.1,.76,0x0d0e17)
     for(let j=0;j<2;j++){
       part(X+i*(1.55+j*.77),1.45+j*.28,Z,.73,.68,.22,0x10131e,lit,i*j*.27)
@@ -165,7 +165,7 @@ function archive(s:T.Scene,lite:boolean){
     }
     for(let k=0;k<4;k++)part(X+i*(1.6+.1*k),.85,Z-.37,.02,1.64,.02,k===1?0x9c3821:0x151218,lit,i*k*.21)
   }
-  part(X,2.72,Z,2.3,.14,.22,0xdc5422)
+  part(X,2.72,Z,2.3,.14,.22,0x169460)
   const glass=new T.MeshBasicMaterial({map:tile('mirror')})
   part(X,1.33,Z,2.1,2.68,.04,0xffffff,glass)
   const relays=nodes.map(({x,z},i)=>{
@@ -175,7 +175,7 @@ function archive(s:T.Scene,lite:boolean){
     part(x,1.18,z,.6,.47,.68,0x773b28)
     part(x,1.96,z,.6,.6,.6,0xffffff,new T.MeshBasicMaterial({map:tile('0'+(i+1))}))
     part(x,1.46,z,.09,.43,.09,0x45535b)
-    const led=new T.MeshBasicMaterial({color:0xff9358})
+    const led=new T.MeshBasicMaterial({color:0x7da8ff})
     part(x,1.52,z,.645,.084,.73,0xffffff,led)
     const wheel=new T.Group();wheel.position.set(x,1.17,z);s.add(wheel)
     for(const k of [-1,1]){
@@ -212,7 +212,7 @@ function listener(scene:T.Scene,lite:boolean) {
   scene.add(root);root.add(heart)
   const center=new T.Mesh(new T.IcosahedronGeometry(.32,1),new T.MeshStandardMaterial({color:0x240e10,emissive:0x440700,roughness:.48}))
   heart.add(center)
-  const live=new T.MeshBasicMaterial({color:0xff6937}),black=new T.MeshLambertMaterial({color:0x141721})
+  const live=new T.MeshBasicMaterial({color:0x48ed9c}),black=new T.MeshLambertMaterial({color:0x141721})
   const shell=new T.IcosahedronGeometry(1,1)
   for(let n=0;n<11;n++){
     const m=new T.Mesh(shell,n%3?black:live),a=n*2.39
@@ -251,7 +251,7 @@ function listener(scene:T.Scene,lite:boolean) {
       new T.BoxGeometry(.078,.024,.15).rotateX(-.32).translate(0,.082,-.041)
     ],new T.MeshLambertMaterial({color:0xb6ccc5,transparent:true,opacity:.65,depthWrite:false})),
     plugs(Array.from({length:8},(_,j)=>new T.BoxGeometry(.011,.026,.13).translate((j-3.5)*.018,-.044,-.112)),
-      new T.MeshBasicMaterial({color:0xffaf55}))
+      new T.MeshBasicMaterial({color:0x64f1aa}))
   ]
   const shadow=document.createElement('canvas');shadow.width=shadow.height=96
   const pShadow=shadow.getContext('2d')!,fade=pShadow.createRadialGradient(48,48,3,48,48,48)
@@ -270,7 +270,7 @@ function listener(scene:T.Scene,lite:boolean) {
   }
   heart.add(new T.Mesh(mergeGeometries(filaments),new T.MeshLambertMaterial({color:0x9ca5a1})))
   filaments.forEach(g=>g.dispose())
-  const source=new T.PointLight(0xff431d,3,3);source.position.y=1.48;root.add(source)
+  const source=new T.PointLight(0xff2443,3,3);source.position.y=1.48;root.add(source)
   const end=Array.from({length:8},()=>new T.Vector3())
   const tip=new T.Object3D(),p=new T.Vector3(),v=new T.Vector3()
   const tangent=new T.Vector3(),normal=new T.Vector3(),side=new T.Vector3(),up=new T.Vector3(0,1,0)
@@ -330,7 +330,7 @@ export function startGame(host:HTMLElement,options:GameOptions):()=>void {
   scene.background=new T.Color(dark);scene.fog=new T.FogExp2(dark,.082)
   const ambient=new T.HemisphereLight(0xc9f0ff,0x8a6771,1.23)
   const torch=new T.PointLight(0xc7edff,8,7.8,1.56)
-  const beacon=new T.PointLight(0xff7536,4,4.7,1.9)
+  const beacon=new T.PointLight(0x25da81,4,4.7,1.9)
   scene.add(ambient,torch,beacon)
   const {relays,glass,motes}=archive(scene,options.lite),beast=listener(scene,options.lite)
   const make=<K extends keyof HTMLElementTagNameMap>(tag:K,cls:string,parent:HTMLElement,label='')=>{
@@ -484,7 +484,7 @@ export function startGame(host:HTMLElement,options:GameOptions):()=>void {
     Object.assign(player,spawn);Object.assign(hunter,cell(8,1))
     yaw=pitch=walk=time=progress=completed=arrival=lastTone=follow=flash=lightCut=echo=moved=0
     interval=0;hunt='listening';nearId=-1;nextStep=null;route=[];done.fill(false)
-    for(const relay of relays){relay.led.color.setHex(0xff9358);relay.wheel.rotation.z=0}
+    for(const relay of relays){relay.led.color.setHex(0x7da8ff);relay.wheel.rotation.z=0}
     glass.color.setHex(0xffffff);beast.root.visible=false;status()
     say(touch?t.touch:t.look,6);menu('active')
   }
@@ -575,9 +575,9 @@ export function startGame(host:HTMLElement,options:GameOptions):()=>void {
     for(let j=1;j<10;j++)for(let i=1;i<10;i++)if(grid[j][i]==='.')c.fillRect(20*i,20*j,20,20)
     const xy=(u:number)=>10+20*u/unit
     nodes.forEach((v,i)=>{
-      c.fillStyle=done[i]?'#82ffcb':'#ff8b49'
+      c.fillStyle=done[i]?'#82ffcb':'#54f5ad'
       c.fillRect(xy(v.x)-6,xy(v.z)-6,12,12)
-      if(!done[i]){c.strokeStyle='#ffae76';c.strokeRect(xy(v.x)-8,xy(v.z)-8,16,16)}
+      if(!done[i]){c.strokeStyle='#7ff5bb';c.strokeRect(xy(v.x)-8,xy(v.z)-8,16,16)}
     })
     c.fillStyle=completed===3?'#7bfff5':'#88a4aa';c.fillRect(99,197,22,6)
     if(completed){
@@ -597,10 +597,10 @@ export function startGame(host:HTMLElement,options:GameOptions):()=>void {
       p.translate(w*.57,h*.28);p.rotate(.032)
       const r=Math.min(w,h)*.15
       p.fillStyle='#141b20';p.fillRect(-r,-r,r*2,r*2.7)
-      p.strokeStyle='#ecba71';p.lineWidth=2;p.strokeRect(-r,-r,r*2,r*2.7)
+      p.strokeStyle='#89e2ae';p.lineWidth=2;p.strokeRect(-r,-r,r*2,r*2.7)
       p.fillStyle='#567378';p.fillRect(-r*.96,-r*.96,1.92*r,2.6*r)
       for(let i=0;i<13;i++){
-        p.beginPath();p.strokeStyle=i===3?'#d4582c':'#0a0c12';p.lineWidth=r*.066
+        p.beginPath();p.strokeStyle=i===3?'#06794e':'#0a0c12';p.lineWidth=r*.066
         p.moveTo(r*Math.sin(i+time*.5)*.81,r*1.62)
         p.quadraticCurveTo(r*Math.cos(i-q)*1.25,-r*.23,Math.sin(i)*r*.23,-r*.3)
         p.stroke()
@@ -634,7 +634,7 @@ export function startGame(host:HTMLElement,options:GameOptions):()=>void {
     const outage=lightCut>time?Math.pow(Math.sin(Math.PI*(lightCut-time)/2.55),2):0
     ambient.intensity=1.38-outage*(low?.36:1.09)
     torch.intensity=8.2-outage*(low?1:4.7)
-    beacon.color.setHex(completed===3?0x4afbea:0xff7c39)
+    beacon.color.setHex(completed===3?0x4afbea:0x48ed9c)
     motes.position.y=.12*Math.sin(time*.7)
     beast.root.visible=completed>0
     if(completed){

@@ -1,5 +1,8 @@
+import {surface} from './finish'
+import {gallery} from './awards'
 import {gateClock,opening,rendezvous} from './sluice'
 import {inks,type Proof} from './foil'
+import {fishing} from './balcony'
 import {composition} from './framing'
 import {inspection} from './inspection'
 import {optics} from './optics'
@@ -186,7 +189,19 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  sill.id='sill';sill.setAttribute('role','group');sill.setAttribute('aria-label',t.harbour)
  dialog.append(sill)
  const sash=button('',()=>change('sash')),shade=button('',()=>change('window')),hour=button('',()=>change('lamp'))
- sill.append(sash,shade,hour)
+ const trip=fishing(dialog,s,c,targets.window,reduced,t,engaged,act,()=>{
+  keys.clear();focus('window');terrace.focus({preventScroll:true})
+ })
+ function balcony(){
+  if(mode==='balcony'||crossing)return
+  dismissWalkTip();resetSensors();keys.clear()
+  targets.chair.userData.seated=false
+  selected='';mode='balcony';free=detour=false
+  putDown('');syncControls();trip.enter()
+ }
+ const terrace=button(trip.title,balcony)
+ terrace.dataset.balcony=''
+ sill.append(sash,shade,hour,terrace)
  function change(id:string){
   act(id)
   touchSound(id,engaged(id),148)
@@ -198,6 +213,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   hour.textContent=engaged('lamp')?t.morning:t.evening
  }
  function syncControls(){
+  if(mode!=='balcony')trip.stop()
   sill.hidden=mode!=='window'
   if(!sill.hidden)switchLabels()
   scroll.hidden=mode!=='guide';dpad.hidden=!free;walk.setAttribute('aria-pressed',String(free));tour.setAttribute('aria-pressed',String(mode==='guide'))}
@@ -230,17 +246,22 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  dialog.addEventListener('cancel',e=>{
   if(dialog.classList.contains('clean')){e.preventDefault();clean(false)}
+  else if(mode==='balcony'){e.preventDefault();trip.exit()}
  })
- dialog.addEventListener('close',()=>clean(false))
- const spots=['sponsor','mac','push','monitor','mic','tape','logo','mirror','window','bag','bed','adam','ring','chair','lamp']
+ dialog.addEventListener('close',()=>{if(mode==='balcony')home();clean(false)})
+ const wallGallery=gallery(s,targets)
+ for(const id of ['desk','mouse','mic','aiaiai','ath','mac','volt','push','key','boot','thm','ring','monitor','adam','chair','tape']){
+  if(targets[id])surface(targets[id])
+ }
+ const spots=['sponsor','thm','boot','mac','push','monitor','mic','tape','logo','mirror','window','bag','bed','adam','ring','chair','lamp']
  const markers=spots.map(id=>{
-  const b=document.createElement('button');b.type='button';b.dataset.id=id;b.title=t[gear[id]]||gear[id];b.setAttribute('aria-label',b.title)
+  const b=document.createElement('button');b.type='button';b.dataset.id=id;b.title=id==='thm'?'TryHackMe':id==='boot'?'Boot.dev':t[gear[id]]||gear[id];b.setAttribute('aria-label',b.title)
   if(id==='sponsor'){
    const label=document.createElement('span'),amount=document.createElement('bdi')
    amount.dir='ltr';amount.textContent='€50K+ ↗'
    label.append(t.badge,amount);b.append(label)
    b.setAttribute('aria-label',b.title+' · €50K+')
-  }else b.textContent=id==='mirror'?'◈':id==='logo'?'↗':id==='lamp'?'☼':'+'
+  }else b.textContent=id==='thm'||id==='boot'?'↗':id==='mirror'?'◈':id==='logo'?'↗':id==='lamp'?'☼':'+'
   // A wide label can sit under the start of a swipe. Let the gesture
   // turn the camera, keeping native click, keyboard and AT activation.
   let swiped=false
@@ -295,6 +316,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  el.onpointerdown=e=>{
   el.setPointerCapture(e.pointerId)
+  if(mode==='balcony'){beginLook(e);return}
   if(!dialog.classList.contains('clean')){
    const hit=pick(e),n=padAt(hit)
    if(hit?.object.userData.liquid&&hit.uv){
@@ -335,6 +357,11 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  function dragView(e:PointerEvent){
   if(!touch||touch.id!==e.pointerId)return
   if(Math.hypot(e.clientX-touch.x,e.clientY-touch.y)>5)touch.drag=true
+  if(touch.drag&&mode==='balcony'){
+   const d=follow(e.clientX-touch.px,e.clientY-touch.py,speed)
+   trip.drag(d.yaw,d.pitch)
+   touch.px=e.clientX;touch.py=e.clientY;return
+  }
   if(touch.drag&&touch.water){
    const hit=pick(e)
    if(hit?.object.userData.liquid&&hit.uv)ripple.touch(hit.uv)
@@ -348,6 +375,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   const {drag}=touch;touch=undefined
   if(drag)return
   if(dialog.classList.contains('clean')){clean(false);return}
+  if(mode==='balcony'){trip.start();return}
   const hit=pick(e)
   if(!hit)return
   let node:T.Object3D|null=hit.object
@@ -361,6 +389,11 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   const k=e.key.toLowerCase(),hidden=dialog.classList.contains('clean')
   if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.code==='KeyH'||(hidden&&(e.code==='Enter'||e.code==='Space')))){
    e.preventDefault();if(!e.repeat)clean(!hidden);return
+  }
+  if(mode==='balcony'){
+   if(k==='e'||e.code==='Space'){e.preventDefault();if(!e.repeat)trip.start()}
+   else if(movingKeys.includes(k)){e.preventDefault();keys.add(k)}
+   return
   }
   if(!movingKeys.includes(k)||mode==='guide')return
   e.preventDefault();setFree();keys.add(k)
@@ -446,6 +479,8 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    ripple.dive(glide,aperture,c.aspect)
    c.position.lerpVectors(gate.start,goal,settle)
    aim.lerpVectors(gate.aim,look,settle)
+  }else if(mode==='balcony'){
+   trip.advance(dt,keys,aim)
   }else{
    const alpha=reduced?1:1-Math.exp(-dt*(free?24:detour?11:6))
    c.position.lerp(detour?clearance:goal,alpha)
@@ -467,10 +502,12 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
     return pos
    }
    if(id==='mirror')pos.y-=.406
+   if(id==='thm'||id==='boot'){pos.z-=.055;pos.y-=.348}
    if(id==='sponsor'){pos.x-=.056;pos.y-=.11;pos.z-=.137}
    if(id==='mic'){pos.y+=.46;pos.z+=.1}
    return pos.project(c)
   }
+  wallGallery(reduced?0:performance.now()*.001)
   let logo=project('logo');tick(dt,c,logo.z<1&&Math.abs(logo.x)<1&&Math.abs(logo.y)<1)
   // At a distance the printed button is only a few pixels high. Anchor a
   // touch target below the lightbox until the print is big enough to read.
@@ -499,12 +536,17 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
     return [px,cy]
    }
   }
-  let used:number[][]=[]
+  // Reserve actual control footprints, including wrapped rows after a rotation.
+  const obstacles=[buttons,dpad,sill,dialog.querySelector('.hud')!]
+    .map(el=>el.getBoundingClientRect()).filter(b=>b.height>0&&b.width>0)
+  const used:number[][]=[]
   markers.forEach((b,i)=>{
    const id=spots[i],tag=id==='sponsor'?callout(b):undefined,p=project(id)
    const x=tag?.[0]??(p.x*.5+.5)*innerWidth,y=tag?.[1]??((.5-p.y*.5)*innerHeight+(id==='logo'?34:0))
+   const radius=tag?100:23
+   const blocked=obstacles.some(rect=>x+radius+2>rect.left&&x-radius-2<rect.right&&y+25>rect.top&&y-25<rect.bottom)
    if(id==='sponsor')b.toggleAttribute('data-far',!!tag)
-   b.hidden=(id==='lamp'&&(mode!=='home'||free))||((id==='push'||id==='adam'||id==='window')&&selected===id)||(mode==='guide')||p.z>1||p.z<0||x<26||x>innerWidth-26||y<85||y>innerHeight-106||used.some(([a,d,r])=>tag||r?Math.abs(y-d)<54&&Math.abs(x-a)<(tag?100:24)+(r||24):Math.hypot(x-a,y-d)<56)||(selected!==''&&selected!==id)
+   b.hidden=blocked||(id==='lamp'&&(mode!=='home'||free))||((id==='push'||id==='adam'||id==='window')&&selected===id)||(mode==='guide')||p.z>1||p.z<0||x<26||x>innerWidth-26||y<85||y>innerHeight-106||used.some(([a,d,r])=>Math.abs(y-d)<53&&Math.abs(x-a)<radius+(r||24)+4)||(selected!==''&&selected!==id)
    if(!b.hidden){used.push([x,y,tag?100:0]);b.style.left=x+'px';b.style.top=y+'px'}
   })
   reflect(r,c)
@@ -570,5 +612,5 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  el.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;clean(false);pause();note(t.lost)})
  el.addEventListener('webglcontextrestored',()=>{lightRoom();reflect.invalidate();lost=false;status.textContent='';state()})
  window.addEventListener('resize',resize);resize();home();c.position.copy(goal);aim.copy(look)
- return {turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
+ return {balcony,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
 }

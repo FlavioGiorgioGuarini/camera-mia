@@ -112,7 +112,7 @@ export function temple(root:T.Group,high:boolean){
     parts[k].push({pose:matrix.matrix.clone(),tint:c})
   }
   const rock=0x603837,shale=0x3c2935,pale=0xac745c,blue=0x234956,green=0x1e727e
-  const gold=0xf8b966,copper=0xc07342,sea=0x6bfbed,lapis=0x229fab,amber=0xff995d
+  const gold=0xf8b966,copper=0xc07342,sea=0x6bfbed,lapis=0x229fab,jade=0x48ed9c
 
   // The wings frame a clear aisle. Nothing stands inside x ±12, z −13…19.
   for(const s of [-1,1]){
@@ -145,7 +145,7 @@ export function temple(root:T.Group,high:boolean){
       set('brass',copper,ax,3.43,z,.12,1.34,1.34,0,0,PI/4)
       set('crystal',sea,ax-s*.2,3.43,z,.24,.99,.47)
       if(high)for(let k=0;k<6;k++){
-        set('light',k<=i?amber:lapis,ax-s*.013,2.3-.12*k,z,.05,.042,.46-.04*k)
+        set('light',k<=i?jade:lapis,ax-s*.013,2.3-.12*k,z,.05,.042,.46-.04*k)
       }
       if(i<5){
         const back=s*16.38
@@ -161,7 +161,7 @@ export function temple(root:T.Group,high:boolean){
       const H=7.21+19.36*(.5+.5*cos(a*.7))
       set('slab',shale,X,H*.355,Z,5.67,H*.71,6.9)
       set('fin',rock,X,H*.79,Z,4.21,.52*H,4.63,.092*sin(a),PI/4)
-      set('light',amber,X-s*2.85,H*.59,Z,.1,.11,6.24)
+      set('light',jade,X-s*2.85,H*.59,Z,.1,.11,6.24)
       if(high)for(let n=0;n<4;n++)set('slab',n%2?rock:shale,X,H*(.15+.16*n),Z,9-.53*n,1,8-.62*n)
     }
   }
@@ -179,7 +179,7 @@ export function temple(root:T.Group,high:boolean){
       set('slab',rock,x,h*.5,z,2.51,h,2.59)
       set('keystone',shale,x,h*.53,z+1.26,1.63,h*.9,.58)
       set('fin',pale,x,h+1.84,z,1.77,3.8,1.81,0,PI/4)
-      set('light',i===1?amber:lapis,x,h*.54,z+1.59,.082,h*.84,.054)
+      set('light',i===1?jade:lapis,x,h*.54,z+1.59,.082,h*.84,.054)
       set('crystal',sea,x,h*.75,z+1.61,.48,1.54,.35)
       for(let j=0;j<7;j++){
         const Y=.78+h*(j+1)/8
@@ -214,7 +214,7 @@ export function temple(root:T.Group,high:boolean){
         }
       }
       const rr=r-(k===0?.97:k<=2?.52:0),depth=z+.55
-      set('light',notch?sea:amber,x*rr,cy+y*rr,depth,k===3?.15:.057,notch?.41:.175,.067,-a)
+      set('light',notch?sea:jade,x*rr,cy+y*rr,depth,k===3?.15:.057,notch?.41:.175,.067,-a)
       if(high&&k<=1){
         const q=notch?.22:-.23
         set('brass',gold,x*r+y*q,cy+y*r-x*q,z+.469,.046,k===0?.83:.44,.067,-a+.31)

@@ -45,7 +45,7 @@ export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:strin
   stage.environmentIntensity=.19
   key.intensity=1.18;key.position.set(-2,1.3,1)
   rim.color.setHex(0x65bdff);rim.intensity=3.1
-  const edge=new T.DirectionalLight(0xff7541,3.8)
+  const edge=new T.DirectionalLight(0x57efae,3.8)
   edge.position.set(-1.6,.37,-1);stage.add(edge)
  }
  camera.position.z=pair?.83:arm?1.84:phone?.318:ring?.059:caseOnly?.127:headset?.397:.174

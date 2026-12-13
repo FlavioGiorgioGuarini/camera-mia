@@ -142,7 +142,7 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
    const blob=await poster(proof,t,host.querySelector('.budget bdi')!.textContent!)
    if(!shell.open||!shell.isConnected)return
    const link=document.createElement('a')
-   link.href=URL.createObjectURL(blob);link.download='Camera-Mia-'+proof.ink+'.png'
+   link.href=URL.createObjectURL(blob);link.download='Camera-Mia-'+(proof.ink==='copper'?'emerald':proof.ink)+'.png'
    try{shell.append(link);link.click();status.textContent=''}
    finally{link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),30000)}
   }catch{status.textContent=t.error}

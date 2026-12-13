@@ -2,6 +2,7 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {horizon} from './horizon'
 import {roadstead} from './roadstead'
+import {distantRail,terrace} from './landing'
 import {breakwater} from './breakwater'
 
 const {clamp,smoothstep}=T.MathUtils
@@ -20,6 +21,8 @@ export function casement(frame:T.Group,lite:boolean,reduced:boolean){
  const pier=new T.Group();exterior.add(pier)
  const surface=new T.WebGLRenderTarget(lite?320:720,lite?256:512)
  const sea=horizon(exterior,lite,surface.texture),port=breakwater(pier,lite),channel=roadstead(pier,lite)
+ const distant=distantRail(exterior)
+ let close:ReturnType<typeof terrace>|undefined
  exterior.traverse(o=>{o.layers.set(1);o.raycast=()=>{}})
  // Slightly dusty glazing. Grazing angles reflect the warm interior rim.
  const glass=new T.ShaderMaterial({
@@ -119,7 +122,7 @@ export function casement(frame:T.Group,lite:boolean,reduced:boolean){
  const priorView=new T.Matrix4()
  let redraw=true
  function reflect(r:T.WebGLRenderer,c:T.Camera){
-  if(!exterior.visible||progress===1)return
+  if(!exterior.visible)return
   if(!redraw&&priorView.equals(vp)&&Math.abs(phase-past)<(lite?.067:.033))return
   priorView.copy(vp);past=phase;redraw=false
   pier.children.forEach((p,i)=>{
@@ -158,9 +161,20 @@ export function casement(frame:T.Group,lite:boolean,reduced:boolean){
    prev=progress
   }
   vp.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)
-  exterior.visible=progress<1&&view.setFromProjectionMatrix(vp).intersectsBox(aperture)
+  // A camera beyond the sill has the window *behind* its near plane.
+  // Never gate time or the harbour reflection on that backwards view.
+  if(!reduced)phase+=dt
+  frame.userData.seaTime=phase
+  const outside=c.position.z<=origin.z+.08
+  exterior.visible=outside||progress<1&&view.setFromProjectionMatrix(vp).intersectsBox(aperture)
+  // Keep the full ironwork out of distant windows and the reflected scene.
+  const approach=exterior.visible&&c.position.z<origin.z+(close?.visible ? .92 : .76)
+  if(approach&&!close){
+   close=terrace(frame,lite);close.layers.set(1)
+  }
+  if(close)close.visible=approach
+  distant.visible=!approach
   if(exterior.visible){
-   if(!reduced)phase+=dt
    sea(phase,dusk);port(phase,dusk);channel(phase,dusk)
   }
   return smoothstep(progress,0,1)

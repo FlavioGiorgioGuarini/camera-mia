@@ -28,10 +28,10 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
  const counter=put(court,new T.PointLight(0xe64924,70,37),6,9,2)
  const shield=mesh(court,new T.SphereGeometry(3.47,44,24),new T.MeshBasicMaterial({transparent:true,opacity:.18,color:0x65feeb,wireframe:true}),0,1,-9)
  const ark=ship(court);ark.scale.setScalar(2.23)
- const arc=neon(0xff9f64)
+ const arc=neon(0x48ed9c)
  const beam=mesh(court,new T.CylinderGeometry(.13,.13,1,8),arc)
  const target=mesh(court,new T.TorusGeometry(1.7,.079,6,40),arc);target.rotation.x=-1.571
- const flash=flare(court,0xff621c,0,2,-9,9)
+ const flash=flare(court,0x34eb93,0,2,-9,9)
  const road=rider(wastes,w.high,soil)
  const cosmos=nebula(limbo,w.high)
  const veil=soil.crater(hall)

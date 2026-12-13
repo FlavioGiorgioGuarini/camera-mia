@@ -3,7 +3,7 @@ import * as T from 'three'
 import {foundry,mount} from './rome-horde'
 
 const tau=Math.PI*2,pi=Math.PI,midnight=0x101524,carbon=0x222836,rubber=0x111117,titanium=0xa9b8cb
-const blue=0x2042d0,indigo=0x14206b,silver=0xe5f2fb,azure=0x55ccff,red=0xff291c,amber=0xf6a736
+const blue=0x2042d0,indigo=0x14206b,silver=0xe5f2fb,azure=0x55ccff,red=0xff291c,emerald=0x40b487
 // Longitudinal sections of the fairing. Each row gives z, centre, beam, rise and chine.
 function hull(sections:number[][]){
  const positions:number[]=[],triangles:number[]=[]
@@ -58,7 +58,7 @@ export function* createBike(parent:T.Object3D,high:boolean){
  for(const s of [-1,1]){
   const x=.126*s
   steel.cable(titanium,[[x,.316,-.715],[x,.973,-.462]],.028)
-  steel.cable(amber,[[x,.473,-.652],[x,.936,-.477]],.034)
+  steel.cable(emerald,[[x,.473,-.652],[x,.936,-.477]],.034)
   steel.cable(carbon,[[s*.143,.319,.711],[s*.154,.461,.062]],.058,.083)
   steel.cable(blue,[[x,.461,-.914],[x,.604,-.756],[x,.499,-.54]],.044)
   steel.cable(silver,[[s*.231,.695,-.617],[s*.248,.592,-.343],[s*.209,.386,-.042]],.031,.003)
@@ -130,7 +130,7 @@ export function* createBike(parent:T.Object3D,high:boolean){
   trim.cable(silver,[[s*.203,-.205,-.512],[s*.232,-.181,-.542],[s*.337,-.173,-.558]],.006,.004)
   trim.body(gunmetal,s*.339,-.173,-.558,.008,.008,.008)
   // Layered fork cap with lock ring, anodised centre and hex socket.
-  for(const [j,color] of [core,titanium,midnight,blue,amber,core].entries()){
+  for(const [j,color] of [core,titanium,midnight,blue,emerald,core].entries()){
    const r=[.035,.029,.026,.023,.013,.008][j]
    trim.add(new T.CylinderGeometry(r,r,.009,j>=4?6:20).rotateX(1.05).translate(x,-.258+.004*j,-.484+.007*j),color)
   }

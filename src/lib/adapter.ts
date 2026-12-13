@@ -5,7 +5,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 // studio can batch all the mouldings together and both pilot lamps together.
 export function adapters(desk:T.Group,lite:boolean){
  const plastic=new T.MeshStandardMaterial({vertexColors:true,roughness:.54})
- const pilot=new T.MeshBasicMaterial({color:0xff6a23,toneMapped:false})
+ const pilot=new T.MeshBasicMaterial({color:0x48ed9c,toneMapped:false})
  const resin=0x171820,edge=0x303039,rubber=0x0b0c11,shadow=0x060609
  const bone=0xe6e1d8,nickel=0x797985
  const up=new T.Vector3(0,1,0)

@@ -74,7 +74,7 @@ export function folio(scene:T.Scene,id:number,center:T.Vector3,high:boolean){
   const attr=sheet.attributes.position,neutral=attr.array.slice()
   const page=new T.Mesh(sheet,new T.MeshBasicMaterial({map,side:T.DoubleSide}))
   const mesh=new T.Group();mesh.position.copy(center);mesh.add(page);scene.add(mesh)
-  const beacon=new T.Mesh(new T.TorusGeometry(.773,.009,5,72,PI*1.84),new T.MeshBasicMaterial({color:0xffae6d}))
+  const beacon=new T.Mesh(new T.TorusGeometry(.773,.009,5,72,PI*1.84),new T.MeshBasicMaterial({color:0x76f6b8}))
   beacon.position.z=-.131;mesh.add(beacon)
   const marker=new T.Mesh(new T.OctahedronGeometry(.068),new T.MeshBasicMaterial({color:0xffefb7}))
   marker.position.set(0,.82,0);mesh.add(marker)
@@ -105,7 +105,7 @@ export function folio(scene:T.Scene,id:number,center:T.Vector3,high:boolean){
 function glove(camera:T.Camera,sign:number){
   const root=new T.Group(),joints=new T.Group()
   camera.add(root);root.add(joints)
-  const light=0xd4cdc0,edge=0x5c6877,carbon=0x18202d,orange=0xff7946,teal=0x9deffc
+  const light=0xd4cdc0,edge=0x5c6877,carbon=0x18202d,mint=0x48ed9c,teal=0x9deffc
   const material=new T.ShaderMaterial({
     vertexShader:`
       varying vec3 vN;varying vec3 vColor;varying vec3 vP;
@@ -141,8 +141,8 @@ function glove(camera:T.Camera,sign:number){
     m.setMatrixAt(m.count,tmp.matrix);m.setColorAt(m.count++,color.setHex(c))
   }
   part(sphere,light,0,-.139,0,.081,.167,.077)
-  for(let i=0;i<6;i++)part(sphere,i===3?orange:light,0,-.202+i*.027,.001,.083-i*.002,.033,.081-i*.002)
-  for(let i=0;i<4;i++)part(barrel,[carbon,edge,orange,carbon][i],0,-.071+.014*i,0,.073,.014,.073)
+  for(let i=0;i<6;i++)part(sphere,i===3?mint:light,0,-.202+i*.027,.001,.083-i*.002,.033,.081-i*.002)
+  for(let i=0;i<4;i++)part(barrel,[carbon,edge,mint,carbon][i],0,-.071+.014*i,0,.073,.014,.073)
   part(sphere,light,0,.001,0,.057,.077,.036)
   part(sphere,carbon,-.002,.015,-.016,.057,.06,.025)
   part(block,edge,0,.015,.029,.072,.062,.015)

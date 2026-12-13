@@ -36,7 +36,7 @@ function alloy(tint:number,finish=.5){
 export function aircraft(scene:T.Group,map:T.Texture){
   const root=block(scene)
   const pearl=alloy(0xb9c9d4),carbon=alloy(0x454954),glass=alloy(0x41586e,.9)
-  const amber=lamp(0xff982e),ice=lamp(0xb7f9ff),rim=lamp(0x25d9f9)
+  const mint=lamp(0x48ed9c),ice=lamp(0xb7f9ff),rim=lamp(0x25d9f9)
   const cube=new T.BoxGeometry()
   const ball=new T.SphereGeometry(1,16,14)
   const box=(x:number,y:number,z:number,a:number,h:number,b:number,m:T.Material)=>{
@@ -62,10 +62,10 @@ export function aircraft(scene:T.Group,map:T.Texture){
   for(const s of [-1,1]){
     panel(s,[[.15,.095,-2.16],[2.43,.04,1.14],[2.31,.04,1.37],[.33,.16,.9]],pearl)
     panel(s,[[.58,.13,-1.15],[2.21,.09,1.02],[2.04,.11,1.11],[.65,.21,.76]],carbon)
-    panel(s,[[.71,.16,.49],[1.84,.115,1.07],[1.67,.124,1.1],[.8,.18,.84]],amber)
+    panel(s,[[.71,.16,.49],[1.84,.115,1.07],[1.67,.124,1.1],[.8,.18,.84]],mint)
     panel(s,[[.56,.19,-.17],[.97,1.04,1.07],[1.11,.96,1.42],[.61,.12,1.04]],carbon)
-    panel(s,[[.95,.99,1.08],[1.09,.93,1.4],[1.05,.86,1.37],[.89,.87,.96]],amber)
-    box(2.26*s,.062,1.21,.21,.058,.081,s>0?rim:amber)
+    panel(s,[[.95,.99,1.08],[1.09,.93,1.4],[1.05,.86,1.37],[.89,.87,.96]],mint)
+    box(2.26*s,.062,1.21,.21,.058,.081,s>0?rim:mint)
     piece(root,ball,carbon,.53*s,.07,.29).scale.set(.254,.245,1.1)
     for(let i=0;i<4;i++){
       const d=.23-.01*i

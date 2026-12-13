@@ -54,7 +54,7 @@ export function pressing3d(root:T.Group,lite:boolean){
  const map=new T.CanvasTexture(paper);map.colorSpace=T.SRGBColorSpace
  const label=new T.Mesh(new T.RingGeometry(.004,.059,80),new T.MeshBasicMaterial({map,toneMapped:false}))
  label.position.z=.0029;record.add(label)
- const bolt=new T.Mesh(new T.SphereGeometry(.0053,16,10),new T.MeshStandardMaterial({color:0xffbc76,metalness:.8,roughness:.26}))
+ const bolt=new T.Mesh(new T.SphereGeometry(.0053,16,10),new T.MeshStandardMaterial({color:0x9bffca,metalness:.8,roughness:.26}))
  bolt.position.z=.003;record.add(bolt)
  // One reusable overlay. Only allocate and upload on a recorded take.
  let etching:T.Mesh<T.RingGeometry,T.MeshBasicMaterial>|undefined
@@ -84,7 +84,7 @@ export function pressing3d(root:T.Group,lite:boolean){
    ctx.fillStyle=foil;ctx.fillRect(0,0,512,512)
    ctx.strokeStyle=tone.line;ctx.lineWidth=3
    for(const radius of [241,234,50]){ctx.beginPath();ctx.arc(256,256,radius,0,Math.PI*2);ctx.stroke()}
-   ctx.fillStyle='#24111a';ctx.textAlign='center';ctx.direction='inherit'
+   ctx.fillStyle='#07261b';ctx.textAlign='center';ctx.direction='inherit'
    ctx.font='800 79px "Manrope Variable", Arial, sans-serif';ctx.fillText(name,256,178,382)
    ctx.font='bold 34px monospace';ctx.fillText('CM   •   001   /   A',256,361,362)
   }

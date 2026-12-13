@@ -36,7 +36,7 @@ function tapePrint(){
   const n=document.createElementNS(svg.namespaceURI,'path')
   n.setAttribute('d',d);n.setAttribute('fill','none');n.setAttribute('stroke',c);n.setAttribute('stroke-width',String(width));n.setAttribute('opacity',String(opacity));svg.append(n)
  }
- const orange='var(--dt-hot)',blue='var(--dt-blue)'
+ const mint='var(--dt-hot)',blue='var(--dt-blue)'
  for(let i=0;i<111;i++)stroke('M'+i*5+' 2v'+(i%10===0?10:4)+' M'+i*5+' 144v-'+(i%10===0?10:4),blue,1,.62)
  for(const x of [133,417]){
   for(let i=0;i<31;i++){
@@ -47,11 +47,11 @@ function tapePrint(){
     const radius=r+3.1*Math.cos(a*4+i*.35)*Math.sin(i*.107)
     d+=(j?'L':'M')+(x+Math.cos(a)*radius).toFixed(2)+' '+(73+Math.sin(a)*radius).toFixed(2)
    }
-   stroke(d,orange,.67,.87)
+   stroke(d,mint,.67,.87)
   }
   for(let j=0;j<6;j++){
    const a=j*Math.PI/3
-   stroke('M'+(x+Math.cos(a)*9)+' '+(73+Math.sin(a)*9)+'l'+Math.cos(a)*7+' '+Math.sin(a)*7,orange,3)
+   stroke('M'+(x+Math.cos(a)*9)+' '+(73+Math.sin(a)*9)+'l'+Math.cos(a)*7+' '+Math.sin(a)*7,mint,3)
   }
  }
  for(let i=0;i<19;i++)stroke('M133 19 C275 '+(19+i*2.7)+' 275 '+(127-i*2.7)+' 417 127',blue,.8,.44)

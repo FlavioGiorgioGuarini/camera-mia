@@ -428,3 +428,12 @@ https://polyhaven.com/a/forrest_ground_03
 Worn Asphalt · Amal Kumar
 https://polyhaven.com/a/worn_asphalt
 Derived WebP maps in grove/ · albedo, OpenGL normals and roughness, two resolutions.
+
+Fishing Rod · Grab3D · CC0 1.0 · https://grab3d.com/models/sports/fishing-rod/
+https://creativecommons.org/publicdomain/zero/1.0/
+models/rod.glb · fork support and hanging float removed, separate spool and crank, flexible shaft. Original PBR textures by Grab3D.
+TryHackMe and Boot.dev marks from the supplied CV, p. 2, used to identify personal training. Trademarks belong to their respective owners. No endorsement or sponsorship is implied.
+Brushed steel and plastic surface detail · ambientCG · CC0 1.0
+https://ambientcg.com/view?id=Metal009
+https://ambientcg.com/view?id=Plastic011
+OpenGL normal and roughness maps converted to WebP (2048 and 768). https://docs.ambientcg.com/license/

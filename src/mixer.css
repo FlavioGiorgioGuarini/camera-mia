@@ -4,9 +4,9 @@
 #card:is([data-item=push],[data-item=volt]) #body p{font-size:14px;line-height:1.47;color:#dfdde8;margin:0 0 4px}
 #card:is([data-item=push],[data-item=volt]) #body>button{padding:8px 11px;font-size:14px}
 #body .channels{display:grid;gap:2px;width:100%;margin-block:5px 0}
-#body .channels label{font:12px/1.3 var(--mono);color:var(--pad-ink,#ffad71);display:flex;flex-flow:column;justify-content:center;gap:3px;white-space:nowrap;min-width:0;background:#101117;border-radius:6px;padding:8px 0}
+#body .channels label{font:12px/1.3 var(--mono);color:var(--pad-ink,#84f4c3);display:flex;flex-flow:column;justify-content:center;gap:3px;white-space:nowrap;min-width:0;background:#101117;border-radius:6px;padding:8px 0}
 #body .channels span{font-size:11px;color:#dedbe6}
-#body .channels input[type=range]{width:100%;min-width:30px;height:80px;flex:none;margin:0;writing-mode:vertical-lr;direction:rtl;accent-color:var(--pad-ink,#ffa56e);cursor:ns-resize}
+#body .channels input[type=range]{width:100%;min-width:30px;height:80px;flex:none;margin:0;writing-mode:vertical-lr;direction:rtl;accent-color:var(--pad-ink,#72eeae);cursor:ns-resize}
 #body .stereo{width:100%;padding:12px 14px;background:#0a0a11;border-radius:10px}
 #body .stereo div{display:flex;align-items:center;font:13px var(--mono);gap:10px}
 #body .stereo meter{height:20px;flex:1}
@@ -15,9 +15,9 @@
 #body #pads button[data-pad].beat{border-color:var(--pad-ink)}
 #body #pads button[data-pad][aria-pressed=true]{color:#15151b;background:var(--pad-ink)}
 #body #pads button[data-pad].hit{color:#121319;background:#fff2dc;box-shadow:inset 0 2px 4px #0003,0 0 16px var(--pad-ink)}
-#pads button:nth-child(-n+8),[data-item=push] .channels label:nth-child(1){--pad-ink:#ff8561}
-#pads button:nth-child(n+9):nth-child(-n+16),[data-item=push] .channels label:nth-child(2){--pad-ink:#ffbc59}
-#pads button:nth-child(n+17):nth-child(-n+24),[data-item=push] .channels label:nth-child(3){--pad-ink:#ffdf8a}
+#pads button:nth-child(-n+8),[data-item=push] .channels label:nth-child(1){--pad-ink:#52f6a0}
+#pads button:nth-child(n+9):nth-child(-n+16),[data-item=push] .channels label:nth-child(2){--pad-ink:#70e09b}
+#pads button:nth-child(n+17):nth-child(-n+24),[data-item=push] .channels label:nth-child(3){--pad-ink:#afecca}
 #pads button:nth-child(n+25):nth-child(-n+32),[data-item=push] .channels label:nth-child(4){--pad-ink:#7aeacb}
 #pads button:nth-child(n+33):nth-child(-n+40),[data-item=push] .channels label:nth-child(5){--pad-ink:#56cff4}
 #pads button:nth-child(n+41):nth-child(-n+48),[data-item=push] .channels label:nth-child(6){--pad-ink:#8aacff}
@@ -39,14 +39,14 @@
 .scope{display:block;width:100%;height:auto;background:linear-gradient(125deg,#151b24,#080a10);border:1px solid #363b45;border-radius:10px 10px 0 0}
 .bus{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));direction:ltr;gap:1px;background:#3a3f47;border:1px solid #3a3f47;border-top:0;border-radius:0 0 10px 10px}
 #body .bus button{border:0;border-radius:0;background:#222633;font-size:13px;font-weight:650;color:#ede9e2;padding:6px 2px;min-height:45px;overflow-wrap:anywhere}
-#body .bus button:first-child{border-bottom-left-radius:9px;color:#ffa277}
+#body .bus button:first-child{border-bottom-left-radius:9px;color:#78efb1}
 #body .bus button:last-child{border-bottom-right-radius:9px;color:#86e5e3}
 #body .bus button[aria-pressed=true]{background:#e8e2d4;color:#16161a}
-#body .bus button:first-child[aria-pressed=true]{background:#ffa277}
+#body .bus button:first-child[aria-pressed=true]{background:#78efb1}
 #body .bus button:last-child[aria-pressed=true]{background:#86e5e3}
-#body .bus button:focus-visible{z-index:1;outline:2px solid #ff916b;outline-offset:2px}
+#body .bus button:focus-visible{z-index:1;outline:2px solid #64f5a8;outline-offset:2px}
 .auditionActions{margin:12px 0 7px}
 #body .auditionActions button{min-height:44px;flex:1 1 92px;padding:8px 10px}
-#body .auditionActions .musicToggle{background:#ff7447;color:#130e0e;border:none;font-weight:750}
+#body .auditionActions .musicToggle{background:#46ec9a;color:#130e0e;border:none;font-weight:750}
 .guideBus{font:400 13px/1.53 'Manrope Variable',sans-serif;letter-spacing:normal;text-transform:none;color:#cccbd1;display:block;padding:4px 0}
 @media(max-height:520px){#card[data-item=adam] .inspect3d{max-height:34svh}}

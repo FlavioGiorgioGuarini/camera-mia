@@ -1,13 +1,13 @@
 /* Compact two-channel light desk. Keep the viewport behind it unobstructed. */
 #card[data-item=lamp]{
- padding:20px 22px 18px;background:linear-gradient(125deg,#2c2020,#14151c 48%,#121a2a);border-color:#feeddf31;
+ padding:20px 22px 18px;background:linear-gradient(125deg,#162921,#14151c 48%,#121a2a);border-color:#feeddf31;
  box-shadow:0 10px 40px #0005;width:min(460px,95vw);max-height:92dvh
 }
 #card[data-item=lamp] h2{margin:0;margin-inline-end:44px;font:600 clamp(18px,2.1vw,28px)/1.22 'Manrope Variable',sans-serif;letter-spacing:-.03em}
 #card[data-item=lamp] .dismiss{top:9px;inset-inline-end:9px;inset-inline-start:auto}
 #card[data-item=lamp] #body{gap:12px;padding-top:12px}
 #body .practicals{width:100%;display:grid;gap:4px;min-width:0}
-#body .practicals label{--tint:#ff9761;display:grid;grid-template-columns:minmax(78px,32%) minmax(68px,1fr) 4ch;gap:9px;align-items:center;font-size:13px;font-weight:600;line-height:1.15;overflow-wrap:anywhere}
+#body .practicals label{--tint:#48ed9c;display:grid;grid-template-columns:minmax(78px,32%) minmax(68px,1fr) 4ch;gap:9px;align-items:center;font-size:13px;font-weight:600;line-height:1.15;overflow-wrap:anywhere}
 #body .practicals [data-channel=blue]{--tint:#78adff}
 #body .practicals [data-channel=angle]{--tint:#eedcd1}
 #body .practicals output{text-align:end;font-size:12px;color:var(--tint);white-space:nowrap;justify-self:end}
@@ -16,7 +16,7 @@
 #body .practicals input::-moz-range-thumb{width:15px;height:15px;border:3px solid #fff9;border-radius:50%;background:var(--tint)}
 #body .practicals div{display:flex;align-items:stretch;gap:6px;margin-top:8px}
 #body .practicals button{flex:1;padding:8px 7px;font-size:13px;overflow-wrap:anywhere;line-height:1.15;min-height:44px}
-#body .practicals .timeOfDay{background:#ff9761;color:#140e12;font-weight:750}
+#body .practicals .timeOfDay{background:#48ed9c;color:#140e12;font-weight:750}
 #body .practicals button:hover{border-color:#fff}
 #body .practicals :focus-visible{outline:2px solid white;outline-offset:1px}
 #body .lightStudy{width:100%;aspect-ratio:16/10;position:relative;overflow:hidden;border-radius:12px;background:#07080d;isolation:isolate}
@@ -37,6 +37,6 @@ body:has(#visit[open]) #card[data-item=lamp]::backdrop{background:transparent;ba
  #body .practicals div{margin-top:5px}
  #body .practicals button{font-size:12px}
 }
-#tags button[data-id=lamp]{color:#ffe7c0;font:21px/1 system-ui}
-#tags button[data-id=lamp]::before{background:#160f19cf;border-color:#ffcda6da;box-shadow:0 0 0 3px #ffd6b123,0 0 16px #5922f97a}
-#tags button[data-id=lamp]:is(:focus-visible,:hover)::before{background:#ffbc83}
+#tags button[data-id=lamp]{color:#dbffea;font:21px/1 system-ui}
+#tags button[data-id=lamp]::before{background:#160f19cf;border-color:#a3f5c2da;box-shadow:0 0 0 3px #b0ffd323,0 0 16px #5922f97a}
+#tags button[data-id=lamp]:is(:focus-visible,:hover)::before{background:#80f4b9}

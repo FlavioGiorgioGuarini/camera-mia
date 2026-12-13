@@ -1,0 +1,45 @@
+---
+import data from './journey.json'
+import site from './site.json'
+import {base,email} from './lib/catalog'
+import {routeLabels} from './lib/route-labels'
+import './journey.css'
+const {lang}=Astro.props, it=lang==='it', copy=it?'it':'en', list=data[copy], l=routeLabels(lang)
+const labs=[
+ {key:'thm',title:'TryHackMe',figure:'Top 3%',detail:'0xA Wizard · Platinum',url:site.links.TryHackMe,stats:it?'151 room · 115 giorni di fila':'151 rooms · 115 day streak',skills:it?'Nei laboratori ricostruisco un evento dai log, classifico gli avvisi e analizzo il traffico di rete.':'In the labs I trace events through logs, triage alerts and analyse network traffic.',invite:it?'TryHackMe, mi sponsorizzate? Vorrei mostrare come si passa da un avviso al suo primo rapporto di analisi.':'TryHackMe, will you sponsor me? I’d like to show how an alert becomes a first incident report.'},
+ {key:'boot',title:'Boot.dev',figure:'44 / 167',detail:it?'Livello 9 · Python':'Level 9 · Python',url:site.links['Boot.dev'],stats:it?'3 capitoli · Prossimo, Scope':'3 chapters · Next up, Scope',skills:it?'Ho completato introduzione, variabili e funzioni. Sto imparando Python lungo il percorso backend Python e Go.':'I’ve finished introduction, variables and functions. I’m learning Python on the Python and Go backend path.',invite:it?'Boot.dev, mi sponsorizzate? Vorrei trasformare gli esercizi di Python in piccoli strumenti da provare qui nella stanza.':'Boot.dev, will you sponsor me? I’d love to turn my Python exercises into small tools visitors can try in this room.'}
+]
+---
+<section class="journey" id="cv" aria-label={l.journey}>
+ <div class="j-head"><h3>{l.journey} &nbsp; / &nbsp; 01–09</h3><span dir="ltr">CV &nbsp; 11.12.2026</span></div>
+ <div class="labs">
+ {labs.map((lab,i)=><section id={lab.key} class="lab" aria-label={lab.title}>
+   <div class="lab-head"><img width="206" height="99" loading="lazy" src={base+'marks/'+lab.key+'.webp'} alt={lab.title}/><a href={lab.url} target="_blank" rel="noopener noreferrer">{l.profile} ↗</a></div>
+   <div class="j-data" lang={copy} dir="ltr">
+    <strong>{lab.figure}</strong>
+    <div>{lab.detail}</div>
+    <svg viewBox="0 0 310 36" aria-hidden="true" focusable="false" preserveAspectRatio="none">
+     {Array.from({length:62},(_,k)=><rect x={k*5} y={i?8:18-Math.abs(14*Math.sin(k*.35)*Math.sin(k*1.9))} width="2.7" height={i?20:2+Math.abs(28*Math.sin(k*.35)*Math.sin(k*1.9))} fill={i&&k>=16?'#33574c':'currentColor'} style={'--delay:'+(-k*.069)+'s'}/>)}
+    </svg>
+    <span>{lab.stats}</span>
+    <p>{lab.skills}</p>
+   </div>
+   <button data-exhibit={lab.key}>{l.explore}<span aria-hidden="true">↗</span></button>
+   <details class="request"><summary>{l.sponsor}</summary><div>
+     <p lang={copy} dir="ltr">{lab.invite}</p>
+     <a href={'mailto:'+email+'?subject='+encodeURIComponent(lab.title+' · Camera Mia')}>{email} ↗</a>
+     <p>{l.notice}</p>
+   </div></details>
+ </section>)}
+ </div>
+ <div class="j-head"><h3>{l.cv} &nbsp; / &nbsp; {copy.toUpperCase()}</h3><button data-exhibit="1">{l.explore} ↗</button></div>
+ <div class="chapters" lang={copy} dir="ltr">
+ {list.map(({title,entries},i)=><details class="chapter" id={'cv-'+(i+1)}>
+  <summary><span>0{i+1}</span><b>{title}</b></summary>
+  <div class="chapterText">
+  {entries.map(([key,text],j)=><div class="entry" data-group={i===1?(j===3?'boot':'thm'):''}><h4>{key}</h4><p>{text}</p></div>)}
+  <div class="j-more">{(i===1?labs.map(o=>o.key):[String(i+1)]).map((obj,j)=><button data-exhibit={obj}>{i===1?labs[j].title+' · ':''}{l.explore} ↗</button>)}</div>
+  </div>
+ </details>)}
+ </div>
+</section>

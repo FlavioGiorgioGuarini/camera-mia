@@ -12,7 +12,7 @@ export function nearestPad(x:number,z:number){
  return i>=0&&i<8&&j>=0&&j<8?1+j*8+i:0
 }
 const clamp=(x:number)=>Math.min(1,Math.max(0,x)),tau=2*Math.PI
-const colors=[0xff8561,0xffbc59,0xffdf8a,0x7aeacb,0x56cff4,0x8aacff,0xb599ff,0xfa86be]
+const colors=[0x52f6a0,0x70e09b,0xafecca,0x7aeacb,0x56cff4,0x8aacff,0xb599ff,0xfa86be]
 const ink=0x141619,graphite=0x28282a,rubber=0x39383a,shadow=0x09090c
 const white='#e6e5df',dim='#bfbdbc',mint='#99feda'
 
@@ -60,7 +60,7 @@ function screen(lite:boolean){
    ctx.fillStyle='#383d49';ctx.fillRect(x+12,91,112,5)
    ctx.fillStyle=c;ctx.fillRect(x+12,91,112*f,5)
    for(let k=0;k<12;k++){
-    ctx.fillStyle=k>=peak?'#384251':k>9?'#ffbf5b':mint
+    ctx.fillStyle=k>=peak?'#384251':k>9?'#bcfa5b':mint
     ctx.fillRect(x+135,175-8*k,10,6)
    }
    ctx.fillStyle=c
@@ -155,7 +155,7 @@ export function controller(root:T.Group,lite:boolean){
   for(const side of [-1,1]){
    const z=-78+37.8*side
    key(x,z,26.8,12.7)
-   slab(side>0?colors[i]:i===0?0xf9dfaa:0x5d6570,x,2.79,z-side*3,20.8,.17,1.3,0,diode)
+   slab(side>0?colors[i]:i===0?0xc1f5da:0x5d6570,x,2.79,z-side*3,20.8,.17,1.3,0,diode)
   }
  }
  // Pitch strip, transport column and secondary controls.
@@ -168,7 +168,7 @@ export function controller(root:T.Group,lite:boolean){
  for(const [i,t] of ['▣','□','M','S'].entries())key(-176.1+i*14.35,-40.2,13.8,12.5,t,3.6)
  for(const [z,d,label] of [[4.5,17,'Tap|Tempo'],[19.8,12.5,'● ○'],[31.4,10,'Quantize'],
   [54.5,10.7,'Fixed Length'],[66,10.7,'Automate'],[88.7,10,'New'],[100.1,10.9,'⌗'],[115.1,17.4,'◎'],[136.4,19.1,'▶']] as const){
-  key(-169.4,z,27.5,d,label,z===136.4?7:z===115.1?6:label==='⌗'?4:2.9,z===136.4?mint:z===115.1?'#ff8979':white)
+  key(-169.4,z,27.5,d,label,z===136.4?7:z===115.1?6:label==='⌗'?4:2.9,z===136.4?mint:z===115.1?'#ff7997':white)
  }
  for(const [i,t] of ['◠','▥','▣','|||'].entries())key(131+i*14.3,-115.7,13.7,12.5,t,4.2)
  key(130.5,-93,12.7,12.8,'+',5.9)

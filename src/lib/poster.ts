@@ -8,7 +8,7 @@ export function poster({name,ink,cut}:Proof,t:Record<string,string>,budget:strin
  canvas.width=1080;canvas.height=1350
  const c=canvas.getContext('2d',{alpha:false})
  if(!c)throw new Error('Canvas 2D')
- const tone=inks[ink],cream='#fff5e0',dark='#110e17',tau=Math.PI*2
+ const tone=inks[ink],cream='#ebfff1',dark='#091712',tau=Math.PI*2
  const fill=(color:string|CanvasGradient,x:number,y:number,w:number,h:number)=>{
   c.fillStyle=color;c.fillRect(x,y,w,h)
  }
@@ -39,7 +39,7 @@ export function poster({name,ink,cut}:Proof,t:Record<string,string>,budget:strin
  disk(402,dark)
  // Pairs of narrow specular reflections, with individually cut lead-out bands.
  const glare=c.createConicGradient(-.91,0,0)
- const stops:[number,string][]=[[0,'#070813'],[.047,'#221422'],[.077,tone.base],[.09,tone.light],[.107,tone.base],[.151,'#251422'],[.188,'#0e0e14'],[.28,'#17111d'],[.33,'#46404d'],[.348,'#aaa4a0'],[.36,'#484550'],[.39,'#17111d'],[.47,'#070813']]
+ const stops:[number,string][]=[[0,'#070813'],[.047,'#0d241a'],[.077,tone.base],[.09,tone.light],[.107,tone.base],[.151,'#0b271a'],[.188,'#0e0e14'],[.28,'#101d19'],[.33,'#46404d'],[.348,'#aaa4a0'],[.36,'#484550'],[.39,'#101d19'],[.47,'#070813']]
  for(const side of [0,.5])for(const [x,color] of stops)glare.addColorStop(x+side,color)
  disk(398,glare)
  for(let r=152;r<=396;r+=2.35){

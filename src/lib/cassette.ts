@@ -11,14 +11,14 @@ function inlay(back:boolean,lite:boolean){
  paper.width=96*s;paper.height=56*s
  const c=paper.getContext('2d')!
  c.scale(s,s);c.direction='ltr'
- const coal='#14131a',cream='#dcd6c7',rust='#c6441e'
+ const coal='#14131a',cream='#dcd6c7',jade='#08845b'
  c.fillStyle=cream;c.fillRect(0,0,96,56)
  c.fillStyle=coal;c.fillRect(0,40.5,96,16)
  function type(x:number,y:number,h:number,text:string,color:string,max:number){
   c.font='bold '+h*s+'px "IBM Plex Mono",monospace';c.fillStyle=color
   c.save();c.scale(1/s,1/s);c.fillText(text,x*s,y*s,max*s);c.restore()
  }
- c.fillStyle=back?coal:rust
+ c.fillStyle=back?coal:jade
  c.fillRect(3,2,8,7.8)
  type(5,8.4,6.6,back?'B':'A',cream,5)
  type(13,7.9,5.75,back?'3   1   4   2':'ETNA SONICA',coal,45)
@@ -30,13 +30,13 @@ function inlay(back:boolean,lite:boolean){
  }
  for(let i=0;i<5;i++)c.fillRect(2.8+i*1.35,14,.62,14-i*2.35)
  for(let i=0;i<8;i++)c.fillRect(86+i*.97,28-i*.95,.4,10+i*.95)
- c.fillStyle=rust;c.fillRect(40,16,16,1.3)
+ c.fillStyle=jade;c.fillRect(40,16,16,1.3)
  type(41,36.3,2.38,'OS / 01',coal,14)
  type(3,47.6,3.9,back?'OPERA FESTIVAL':'MATTEO NASINI',cream,35)
  type(3,52.3,2.6,'ETNASONICA',cream,28)
  // One irregular ink line with a slow fold and two orthogonal aftershocks.
  for(let k=0;k<3;k++){
-  c.beginPath();c.strokeStyle=k?'#ef7842':cream;c.lineWidth=k?.19:.36
+  c.beginPath();c.strokeStyle=k?'#48ed9c':cream;c.lineWidth=k?.19:.36
   for(let i=0;i<=790;i++){
    const t=i*6/790,y=trace(back?1:0,t)*5.5*(sin(t*113+k)*.45+cos(57*t+k*3)*.47+sin(t*357)*.14)
    c.lineTo(39+i*54/790,48+y+k*.51)
@@ -77,7 +77,7 @@ export function cassette(target:T.Group,lite:boolean){
  const material=(color:number,roughness:number,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness})
  const graphite=material(0x282731,.33),poly=material(0x8c8990,.24,.25),dark=material(0x0d0b10,.59)
  const nickel=material(0xc3b7a3,.28,.84),acetate=material(0x271612,.36,.15)
- const ivory=material(0xf3edda,.46),red=material(0xe65a31,.48)
+ const ivory=material(0xf3edda,.46),accent=material(0x1cc885,.48)
  const n=lite?28:56
  function place(p:T.Object3D,g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number){
   const o=new T.Mesh(g,m);p.add(o);o.position.set(x,y,z);return o
@@ -107,7 +107,7 @@ export function cassette(target:T.Group,lite:boolean){
    for(let j=0;j<6;j++){
     const a=TAU*j/6
     box(reel,ivory,4.84*cos(a),4.84*sin(a),s*4.53,2.43,1.75,1.03,.22).rotation.z=a
-    box(reel,j===0?red:poly,8.48*cos(a+.37),8.48*sin(a+.37),s*3.23,1.63,.98,.44).rotation.z=a+.37
+    box(reel,j===0?accent:poly,8.48*cos(a+.37),8.48*sin(a+.37),s*3.23,1.63,.98,.44).rotation.z=a+.37
    }
    for(let i=0;i<4;i++)rail(reel,i%2?dark:acetate,0,0,s*3.07,9.78+.8*i,.2)
   }

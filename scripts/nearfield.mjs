@@ -32,7 +32,7 @@ try{
    assert(z>0&&z<=.0036)
    assert.equal(cones[1-channel].position.z,0)
    assert.equal(cabinets[channel].getObjectByName('surround').morphTargetInfluences[0],z/.0036)
-   assert.equal(cabinets[1-channel].getObjectByName('lamp').material.color.getHex(),0xf88538)
+   assert.equal(cabinets[1-channel].getObjectByName('lamp').material.color.getHex(),0x4ea2ff)
    update(.016,[1,1],true)
    assert(cones.every(c=>c.position.z===0))
   }

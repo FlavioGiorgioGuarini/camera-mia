@@ -1,3 +1,5 @@
+import {routeLabels} from './lib/route-labels'
+import {showcase} from './lib/showcase'
 import {mixer} from './lib/light-mix'
 import {audition} from './lib/audition'
 import {adriatic} from './lib/adriatic'
@@ -289,7 +291,20 @@ function voltPanel(){
  },still?200:40)
  onPanelClose=()=>{clearInterval(handle);cancel()}
 }
+const route=routeLabels(lang)
+const displayCV=showcase(el<HTMLDialogElement>('showcase'),()=>{
+ if(card.open)card.close()
+ if(visit.open)room?.pause()
+},()=>{if(visit.open)room?.resume()})
+document.querySelectorAll<HTMLButtonElement>('[data-exhibit]').forEach(b=>b.onclick=()=>void displayCV(b.dataset.exhibit!))
+async function pier(){
+ if(card.open)card.close()
+ if(!visit.open&&!(await enterRoom())){openObject('window');return}
+ room?.balcony()
+}
+el<HTMLButtonElement>('items').querySelector<HTMLButtonElement>('[data-pier]')!.onclick=()=>void pier()
 function openObject(id:string){
+ if(id==='thm'||id==='boot'){void displayCV(id);return}
  const label=t[gear[id]]||gear[id]||t.settings
  panel(label,id)
  const move=(v?:number)=>room?.act(id,v)
@@ -432,6 +447,7 @@ function openObject(id:string){
    body.append(pic)
   }
   say(t.harbourInfo)
+  add(route.balcony+' · '+route.fish+' ↗',pier).className='enterLab'
   const sash=add('',()=>{ajar=!ajar;toggleVista('sash',ajar)})
   const shade=add('',()=>{lowered=!lowered;toggleVista('window',lowered)})
   const hour=add('',()=>{night=!night;toggleVista('lamp',night)})
@@ -537,12 +553,19 @@ document.querySelectorAll<HTMLButtonElement>('[data-object]').forEach(b=>b.oncli
 el('toDomain').onclick=()=>openObject('mirror')
 // A shared link opens only the warning. Loading the game always takes a gesture.
 function sharedEntrance(){
+ if(/^#cv-[1-9]$/.test(location.hash)){
+  const section=el<HTMLDetailsElement>(location.hash.slice(1));section.open=true;section.scrollIntoView()
+ }
  if(/^#domain(?:-[1-8])?$/.test(location.hash)&&!document.querySelector('dialog[open]'))openObject('mirror')
 }
 window.addEventListener('hashchange',sharedEntrance)
 sharedEntrance()
 el('menu').onclick=()=>{
  panel(t.gear)
+ add('CV · 01 — 09    ↗',()=>displayCV('1')).className='enterLab'
+ add('TryHackMe · Top 3%    ↗',()=>displayCV('thm'))
+ add('Boot.dev · 44 / 167    ↗',()=>displayCV('boot'))
+ add(route.balcony+' · '+route.fish+' ↗',pier)
  for(const [id,k] of Object.entries(gear)){
   const item=add(t[k]||k,()=>openObject(id))
   if(id==='sponsor'){

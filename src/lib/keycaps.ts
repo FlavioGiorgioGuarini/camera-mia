@@ -33,7 +33,7 @@ export function keycaps(parent:T.Group,portable:boolean,lite:boolean){
   const w=units*pitchX,h=pitchZ,gap=portable?.0016:.0012
   const space=label==='_'
   const u=(x+width/2)*scale,v=(z+depth/2)*scale
-  const tint=12+208*(.5+.5*Math.sin(13*x+.2*row))
+  const tint=118+136*(.5+.5*Math.sin(13*x+.2*row))
   ctx.fillStyle=portable?'#17161b':'hsl('+tint+' 83% 56%)'
   ctx.fillRect(u-w*scale/2-1,v-h*scale/2-1,w*scale+2,h*scale+2)
   ctx.fillStyle=space&&!portable?'#bc1e15':!portable&&col===0&&row===0?'#ab1c1a':portable?'#131317':'#17171b'

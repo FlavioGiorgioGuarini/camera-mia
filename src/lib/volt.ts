@@ -213,11 +213,11 @@ export function interface476(root:T.Group,lite:boolean){
  for(let i=0;i<8;i++)for(let j=0;j<5;j++)place(i*5+j,columns[i],-10.7-j*3.7)
  place(40,77,-10.7);lamps.setColorAt(40,new T.Color(0x52c0ff).multiplyScalar(2))
  pose.position.set(.121,.02605,.0664);pose.rotation.x=0;pose.scale.set(.6,1,1)
- pose.updateMatrix();lamps.setMatrixAt(41,pose.matrix);lamps.setColorAt(41,new T.Color(0xffac43).multiplyScalar(2))
+ pose.updateMatrix();lamps.setMatrixAt(41,pose.matrix);lamps.setColorAt(41,new T.Color(0x52f6a0).multiplyScalar(2))
  lamps.instanceColor!.setUsage(T.DynamicDrawUsage);root.add(lamps)
  const moving:T.Object3D[]=[...knobs,lamps]
  const thresholds=[.012,.07,.25,.6,.96]
- const palette=[0x92fa70,0xb9f74f,0xffd447,0xff981c,0xff2a10].map(v=>new T.Color(v).multiplyScalar(2.4))
+ const palette=[0x92fa70,0xb9f74f,0xd1fb47,0xfbf759,0xff243e].map(v=>new T.Color(v).multiplyScalar(2.4))
  const peaks=new Float32Array(6),steps=new Int8Array(6)
  let first=true,elapsed=0
  function update(dt:number,levels:readonly number[],left:number,right:number,reduced:boolean,meters:readonly number[]){

@@ -61,8 +61,8 @@ export const create:Factory=(w,raw)=>{
     return b
   })
   const dash=group(main)
-  for(const side of [-1,1])a.box(dash,0xffbd63,side*.276,0,0,.68,.056,.057,0,'light',0,side*.63)
-  halo(dash,0xffad31,0,0,0,1.68,.74,.34)
+  for(const side of [-1,1])a.box(dash,0x75f8af,side*.276,0,0,.68,.056,.057,0,'light',0,side*.63)
+  halo(dash,0x3bea9b,0,0,0,1.68,.74,.34)
   const sound=vaultAudio(w.audio)
   let travel:ReturnType<typeof sound.travel>,caught=false,braked=false
   const random=prng(393),drops=new Float32Array((high?920:265)*6)

@@ -4,7 +4,7 @@ import {base} from './catalog'
 import {transport} from './audio'
 
 const symbols=['▤','›_','◎','♫','▧','☼']
-const inks=['#ff926b','#6ed5ed','#92eba2']
+const inks=['#48ed9c','#6ed5ed','#92eba2']
 const tau=2*Math.PI
 function round(c:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r:number,fill:string){
  c.fillStyle=fill;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()
@@ -25,9 +25,9 @@ function wallpaper(index:number,lite:boolean){
   const grain=Math.sin(x*77+y*17)*3
   const light=(.3+.7*u)*(.58*Math.pow(1-d,3)+.36*(1-v)+.23*Math.cos(p*8.6))
   const edge=Math.exp(-d*137)*(.4+.6*v)
-  rgb[i]=grain+18+(index?51:137)*light+69*edge
-  rgb[i+1]=grain+18+(index?72:62)*light+56*edge
-  rgb[i+2]=grain+30+(index?122:102)*light+48*edge
+  rgb[i]=grain+18+(index?51:26)*light+45*edge
+  rgb[i+1]=grain+18+(index?72:122)*light+78*edge
+  rgb[i+2]=grain+30+(index?122:82)*light+64*edge
   rgb[i+3]=255
  }
  ctx.putImageData(image,0,0)
@@ -155,7 +155,7 @@ function draw(c:CanvasRenderingContext2D,k:0|1,state:Layout|undefined,background
  round(c,340,553,440,64,18,'#181c24e0')
  apps.forEach((a,i)=>{
   const left=358+i*69
-  round(c,left,559,52,48,12,[ink,blue,'#83c3b0','#fa956d','#b492eb','#ced0d5'][i])
+  round(c,left,559,52,48,12,[ink,blue,'#83c3b0','#50e69f','#b492eb','#ced0d5'][i])
   text(symbols[i],left+13,592,24,'#1c2431',true,34)
   if(frames.some(w=>w.id===a))round(c,left+20,610,12,3,2,white)
  })

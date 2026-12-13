@@ -9,6 +9,9 @@ import '../mixer.css'
 import '../lighting.css'
 export function getStaticPaths(){return [undefined,...Object.keys(langs)].map(lang=>({params:{lang}}))}
 const lang=Astro.params.lang||'it',t=texts(lang)
+import Journey from '../Journey.astro'
+import {routeLabels} from '../lib/route-labels'
+const l=routeLabels(lang)
 import site from '../site.json'
 const budget=new Intl.NumberFormat(lang,{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(50000).replace(/[\u200e\u200f]/g,"")
 const sponsorEmail='mailto:'+email+'?subject='+encodeURIComponent('Camera Mia · '+t.sponsor+' · '+budget+'+')
@@ -42,15 +45,12 @@ const cover=site.cover==='leon'?'leon':'studio'
 <section id="portfolio" tabindex="-1">
 <div class="foliohead"><div class="overline"><b></b>{t.bio} / Bari</div><a href="#home">Camera mia ↑</a></div>
 <h2>Flavio Giorgio <em>Guarini</em></h2>
-<div class="bio"><p>{t.intro}</p><div class="links">{['it','en'].map(l=><a href={base+'cv-'+l+'.pdf'}>CV {l.toUpperCase()} ↓</a>)}<a href="#contact">{t.contact} ↘</a><a class="sponsorLink" href="#collab">{t.sponsor} <span aria-hidden="true">↓</span></a></div></div>
+<div class="bio"><p>{t.intro}</p><div class="links"><a href="#cv">{l.journey} ↓</a>{['it','en'].map(l=><a href={base+'cv-'+l+'.pdf'}>CV {l.toUpperCase()} ↓</a>)}<a href="#contact">{t.contact} ↘</a><a class="sponsorLink" href="#collab">{t.sponsor} <span aria-hidden="true">↓</span></a></div></div>
+<Journey lang={lang}/>
 <h3>{t.works}</h3>
 {[['VISIONOIR',t.work1],['NOCTURNE',t.work2],['170 BPM',t.work3]].map(([name,body],i)=><article><small>0{i+1}</small><h4>{name}</h4><div>{body}<br/>{i===0&&<a href={vision} target="_blank" rel="noopener noreferrer">VISIONOIR ↗</a>}{i===2&&<button id="play">{t.listen} · Filo di ritorno ▷</button>}</div></article>)}
-<h3>{t.career} / {t.study}</h3>
-<article><small>05–11.26</small><h4>IT · Bari</h4><div>{t.job}</div></article>
-<article><small>L8 / L20</small><h4>Universitas Mercatorum</h4><div>{t.degree}</div></article>
-<article><small>06–07.26</small><h4>León</h4><div>{t.trip}</div></article>
 <h3 id="objects">{t.gear}</h3>
-<div id="items">{Object.entries(gear).map(([k,v])=><button data-object={k}>{t[v]||v} ↗</button>)}</div>
+<div id="items"><button data-pier>{l.balcony} ↗</button>{Object.entries(gear).map(([k,v])=><button data-object={k}>{t[v]||v} ↗</button>)}</div>
 <details><summary>Data Sismic #01</summary><p>{t.etna}</p><a href={band} target="_blank" rel="noopener noreferrer">Bandcamp ↗</a></details>
 <aside id="collab" tabindex="-1" aria-label={t.sponsor}>
   <div class="proposal">
@@ -76,8 +76,18 @@ const cover=site.cover==='leon'?'leon':'studio'
 <details><summary>{t.credits}</summary><p>{t.credit}</p><a href={base+'licenses.txt'}>© 2026 Flavio Giorgio Guarini · {t.credits} ↗</a><p><a href={base+'rome/credits.txt'}>Roma · © OpenStreetMap contributors · ODbL 1.0 ↗</a> · <a href={base+'rome/roma.json'}>JSON</a></p><p><a href={base+'bari/credits.txt'}>Bari · © OpenStreetMap contributors · ODbL 1.0 ↗</a> · <a href={base+'bari/bari.json'}>JSON</a></p><a href={base+'orbit/credits.txt'}>Solar System Scope · CC BY 4.0 / Mint · CC0 ↗</a></details>
 <div class="foliohead"><span>{t.signature}</span><a href="#home">Camera mia ↑</a></div></section>
 </main>
-<dialog id="visit" aria-label={t.room}><div id="world"></div><div class="hud"><button id="leave">← {t.back}</button><button id="toDomain" aria-label={t.mirror+" · Domain"}><span aria-hidden="true">◈</span> Domain</button><button id="menu">{t.gear} ☰</button></div><div id="controls"></div><div id="tags"></div></dialog>
+<dialog id="visit" aria-label={t.room}><div id="world"></div><div class="hud"><button id="leave">← {t.back}</button><button id="toDomain" aria-label={t.mirror+" · Domain"}><span aria-hidden="true">◈</span> Domain</button><button id="menu">CV · {t.gear} ☰</button></div><div id="controls"></div><div id="tags"></div></dialog>
 <dialog id="card" aria-labelledby="name"><button class="dismiss" aria-label={t.close}>×</button><h2 id="name"></h2><div id="body"></div></dialog>
+<dialog id="showcase" aria-label={l.journey}>
+ <div class="viewerHead"><span>{l.journey} &nbsp; / &nbsp; <bdi id="viewerIndex"></bdi></span><button id="shut" aria-label={t.close}>×</button></div>
+ <div class="viewerBody">
+  <div id="showroom"><span>{l.drag}</span><button id="spin" aria-label={l.turn}>⟳</button></div>
+  <div id="story" tabindex="0"><div class="viewerNav" dir="ltr"><button data-station="thm">TryHackMe</button><button data-station="boot">Boot.dev</button></div>
+   <div id="storyMain" lang={lang==='it'?'it':'en'} dir="ltr"></div>
+  </div>
+ </div>
+ <div class="viewerFoot" dir="ltr"><button id="past" aria-label={t.prev}>←</button><div>{Array.from({length:9},(_,i)=><button data-no={i+1}>0{i+1}</button>)}</div><button id="future" aria-label={t.next}>→</button></div>
+</dialog>
 <dialog id="computer" aria-label="CM OS"></dialog>
 <dialog id="game" aria-label="Domain"></dialog>
 <script src="../main.ts"></script>

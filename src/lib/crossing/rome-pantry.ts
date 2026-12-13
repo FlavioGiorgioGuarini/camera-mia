@@ -45,7 +45,7 @@ function printPack(i:number){
    c.fillStyle='#f8edd3';c.beginPath();c.roundRect(303,200,418,290,27);c.fill()
    ink(c,'おむすび',512,247,57,dark,364);ink(c,word,512,408,53,dark,360)
    ink(c,'ROMA   /   03:17   •   03',512,460,24,dark,347,'monospace')
-   medallion(c,512,324,49,'#ff9945',mark)
+   medallion(c,512,324,49,'#48ed9c',mark)
   }else{
    const foil=c.createLinearGradient(0,0,0,640)
    foil.addColorStop(0,dark);foil.addColorStop(.28,color);foil.addColorStop(.7,color);foil.addColorStop(1,dark)

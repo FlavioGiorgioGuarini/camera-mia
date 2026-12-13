@@ -4,7 +4,7 @@ type Point=[number,number,number]
 // Height, half width, half depth, lateral offset, fore/aft offset, fabric.
 type Section=[number,number,number,number,number,number]
 const black=0x13161b,web=0x25282c,edge=0x383b42,graphite=0x242631
-const nickel=0x88847b,gunmetal=0x45484b,brick=0xbf5131,green=0x215449
+const nickel=0x88847b,gunmetal=0x45484b,emerald=0x239562,green=0x215449
 
 export function luggage(backpack:T.Group,cases:T.Group,lite:boolean,cloth:T.MeshStandardMaterial){
  // All dimensions below in millimetres, relative to each existing pivot.
@@ -174,7 +174,7 @@ export function luggage(backpack:T.Group,cases:T.Group,lite:boolean,cloth:T.Mesh
  skin([
   [base,542,172,0,0,black],[-131,577,193,0,0,black],[-114,588,201,0,0,black],
   [-65,591,203,0,0,web],[-11,590,202,0,0,web],[-2,589,207,0,0,black],
-  [0,589,206,0,0,brick],[13,590,206,0,0,brick],[15,591,208,0,0,black],
+  [0,589,206,0,0,emerald],[13,590,206,0,0,emerald],[15,591,208,0,0,black],
   [21,589,204,0,0,web],[79,586,201,0,0,web],[111,580,194,0,0,black],
   [123,565,185,0,0,web],[deck,531,166,0,0,web]
  ],.31,.016)

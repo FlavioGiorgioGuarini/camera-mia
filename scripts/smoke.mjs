@@ -158,3 +158,36 @@ for(let n=1;n<=17;n++){
 }
 assert.equal(cinemaScores.size,17)
 console.log('PASS · 17 unique short-film scores')
+
+// The training marks have their own approved assets. Do not copy a source CV.
+for(const lang of ['it','en']){
+ const profile=json('journey')[lang]
+ assert.equal(profile.length,9)
+ assert.equal(profile[4].entries.length,6)
+ assert.equal(profile.flatMap(c=>c.entries).length,35)
+}
+for(const lang of ['',...Object.keys(langs)]){
+ const html=fs.readFileSync(dist+(lang?lang+'/':'')+'index.html','utf8')
+ for(let n=1;n<=9;n++)assert(html.includes('id="cv-'+n+'"'))
+ for(const id of ['boot','thm'])assert(html.includes('data-exhibit="'+id+'"'))
+ assert(html.includes('Top 3%')&&html.includes('44 / 167'))
+}
+for(const k of ['boot','thm']){
+ const img=fs.readFileSync(dist+'marks/'+k+'.webp')
+ assert.equal(img.toString('ascii',8,16),'WEBPVP8L')
+ assert.equal(img.length,20+img.readUInt32LE(16)+(img.readUInt32LE(16)%2))
+}
+for(const set of ['steel','grain'])for(const kind of ['n','r'])for(const small of ['','-s']){
+ const img=fs.readFileSync(dist+'materials/'+set+'-'+kind+small+'.webp')
+ assert.equal(img.toString('ascii',8,16),'WEBPVP8 ')
+ for(const n of [26,28])assert.equal(img.readUInt16LE(n),small?768:2048)
+}
+const glb=fs.readFileSync(dist+'models/rod.glb')
+assert.equal(glb.readUInt32LE(8),glb.length)
+const rod=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)))
+assert.deepEqual(rod.nodes.map(x=>x.name),['Blank','Crank','Spool','LineGuide'])
+assert.equal(rod.meshes[0].primitives[0].targets.length,1)
+assert(rod.images.length===3&&rod.images.every(x=>Number.isInteger(x.bufferView)&&!x.uri))
+assert(rod.buffers.length===1&&!rod.buffers[0].uri)
+assert.equal(rod.meshes.reduce((n,m)=>n+rod.accessors[m.primitives[0].indices].count,0),9450*3)
+console.log('PASS · nine sections, 35 entries, two profile marks, local flexible rod, eight surface maps')

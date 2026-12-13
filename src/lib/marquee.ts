@@ -4,7 +4,7 @@ import {edition} from './edition'
 import {pressing3d} from './pressing3d'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
-// Enamel lightbox and a kinetic stack of copper hoops. The print never moves.
+// Enamel lightbox and a kinetic stack of anodised hoops. The print never moves.
 export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduced:boolean){
  const enamel=(color:number)=>new T.MeshBasicMaterial({color,toneMapped:false})
  const casing=(width:number,height:number,depth:number,z:number,mat:T.Material)=>{
@@ -12,10 +12,10 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
   mesh.position.z=z
   root.add(mesh)
  }
- casing(.769,.413,.104,-.022,new T.MeshStandardMaterial({color:0x1e1a22,roughness:.29,metalness:.64}))
- const rim=enamel(0xff754f)
+ casing(.769,.413,.104,-.022,new T.MeshStandardMaterial({color:0x152220,roughness:.29,metalness:.64}))
+ const rim=enamel(0x48ed9c)
  casing(.755,.399,.034,.027,rim)
- casing(.748,.392,.032,.035,enamel(0x140e15))
+ casing(.748,.392,.032,.035,enamel(0x081b14))
  const paper=document.createElement('canvas'),ctx=paper.getContext('2d')!
  paper.width=1536;paper.height=768
  const rtl=document.documentElement.dir==='rtl'
@@ -29,24 +29,24 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
   const tone=inks[ink]
   rim.color.set(tone.edge)
   const wash=ctx.createRadialGradient(1275,388,10,1275,388,742)
-  wash.addColorStop(0,name?tone.light:'#ed4914');wash.addColorStop(.24,name?tone.edge:'#7b2027')
-  wash.addColorStop(.59,name?tone.wash:'#360f22');wash.addColorStop(1,'#140e15')
+  wash.addColorStop(0,name?tone.light:'#0bd976');wash.addColorStop(.24,name?tone.edge:'#028458')
+  wash.addColorStop(.59,name?tone.wash:'#073727');wash.addColorStop(1,'#081b14')
   ctx.fillStyle=wash;ctx.fillRect(0,0,1536,768)
   ctx.direction=rtl?'rtl':'ltr';ctx.textAlign=rtl?'right':'left'
   if(name){
    line(t.badge.toUpperCase()+'   /   '+t.proof.toUpperCase(),78,47,tone.light,832)
-   line(name,224,132,'#fff6df',832)
+   line(name,224,132,'#eefff2',832)
   }else{
    line(t.sponsor.toUpperCase(),91,70,tone.light,832)
-   line(t.brand3d,243,125,'#fff6df',791)
+   line(t.brand3d,243,125,'#eefff2',791)
   }
   ctx.direction='ltr';ctx.textAlign='left'
   ctx.fillStyle=tone.base;ctx.font='800 216px "Manrope Variable", Arial, sans-serif'
   ctx.fillText('€50K+',70,467,822)
   ctx.beginPath();ctx.roundRect(75,538,827,157,79);ctx.fillStyle=tone.base;ctx.fill()
   ctx.direction=rtl?'rtl':'ltr';ctx.textAlign=rtl?'right':'left'
-  ctx.translate(48,0);line(t.pitch,648,94,'#1c1120',598);ctx.translate(-48,0)
-  ctx.strokeStyle='#1c1120';ctx.lineWidth=15;ctx.beginPath();ctx.moveTo(781,650);ctx.lineTo(847,584)
+  ctx.translate(48,0);line(t.pitch,648,94,'#092217',598);ctx.translate(-48,0)
+  ctx.strokeStyle='#092217';ctx.lineWidth=15;ctx.beginPath();ctx.moveTo(781,650);ctx.lineTo(847,584)
   ctx.lineTo(779,584);ctx.moveTo(847,584);ctx.lineTo(847,651);ctx.stroke()
  }
  paint('','copper')
@@ -61,14 +61,14 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
    vec2 px=vMapUv*vec2(1536.,768.);
    vec2 rim=vec2(px.x-clamp(px.x,154.,823.),px.y-151.5);
    float band=1.-smoothstep(0.,95.,abs(px.x+.38*px.y-sweep));
-   if(length(rim)<77.)diffuseColor.rgb*=1.+vec3(.18,.51,.69)*band;
+   if(length(rim)<77.)diffuseColor.rgb*=1.+vec3(.69,.18,.51)*band;
   `)
  }
  const sign=new T.Mesh(new T.PlaneGeometry(.732,.366),foil)
  sign.position.z=.052;root.add(sign)
- // A small light inside the sculpture. The filaments catch a broad warm key
+ // A small light inside the sculpture. The filaments catch a broad green key
  // and a narrow rim as they turn. No extra light or post-processing pass.
- const copper=new T.ShaderMaterial({
+ const emerald=new T.ShaderMaterial({
   toneMapped:false,
   vertexShader:`
    varying vec3 axis;
@@ -102,19 +102,19 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
     float edge=pow(1.-clamp(dot(n,v),0.,1.),2.);
     float gleam=pow(max(0.,dot(n,normalize(key+v))),10.);
     #ifndef SOLAR_CORE
-     vec3 metal=mix(vec3(.4,.014,.006),vec3(1.,.51,.17),diffuse)*tint;
-     vec3 c=metal+vec3(1.,.64,.36)*(1.55*gleam+.62*edge);
+     vec3 metal=mix(vec3(.004,.34,.071),vec3(.31,1.,.57),diffuse)*tint;
+     vec3 c=metal+vec3(.56,1.,.68)*(1.55*gleam+.62*edge);
     #else
-     vec3 c=mix(vec3(.96,.034,.002),vec3(1.,.66,.08),diffuse*diffuse);
-     c+=vec3(1.,.72,.35)*(edge+.5*gleam);
+     vec3 c=mix(vec3(.005,.64,.14),vec3(.33,1.,.53),diffuse*diffuse);
+     c+=vec3(.52,1.,.69)*(edge+.5*gleam);
     #endif
     gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
    }`
  })
- const count=21,hoops=new T.InstancedMesh(new T.TorusGeometry(.098,.0049,lite?6:10,lite?48:80),copper,count)
+ const count=21,hoops=new T.InstancedMesh(new T.TorusGeometry(.098,.0049,lite?6:10,lite?48:80),emerald,count)
  const spool=new T.Object3D()
- // The copper ribbon uncoils into a scalloped bezel around the record.
+ // The emerald ribbon uncoils into a scalloped bezel around the record.
  // Keep one draw call. Reuse the same matrices during both resting poses.
  let lastOpening=-1
  function shape(open:number){
@@ -129,14 +129,14 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
    spool.scale.setScalar(T.MathUtils.lerp(.91+.14*Math.cos(u*6.28),1.025,x))
    spool.updateMatrix()
    hoops.setMatrixAt(i,spool.matrix)
-   if(lastOpening<0)hoops.setColorAt(i,new T.Color(i%4===0?0xfff9ea:0xffac55))
+   if(lastOpening<0)hoops.setColorAt(i,new T.Color(i%4===0?0xf4fffa:0x63f9a7))
   }
   hoops.instanceMatrix.needsUpdate=true
   lastOpening=open
  }
  hoops.boundingSphere=new T.Sphere(new T.Vector3(),.235)
  hoops.position.set(.203,0,.159);root.add(hoops)
- const centre=copper.clone();centre.defines={SOLAR_CORE:1}
+ const centre=emerald.clone();centre.defines={SOLAR_CORE:1}
  const sun=new T.Mesh(new T.SphereGeometry(.056,lite?20:36,lite?12:24),centre)
  hoops.add(sun)
  // Wall spill is a single transparent quad, excluded from pointer picking.
@@ -144,7 +144,7 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
  const s=spill.getContext('2d')!;s.shadowColor='#fff';s.shadowBlur=28;s.fillStyle='#fff'
  s.fillRect(57,55,206,110)
  const glow=new T.CanvasTexture(spill);glow.colorSpace=T.SRGBColorSpace
- const halo=new T.Mesh(new T.PlaneGeometry(1.19,.82),new T.MeshBasicMaterial({map:glow,color:0xff521f,transparent:true,opacity:.57,depthWrite:false,blending:T.AdditiveBlending}))
+ const halo=new T.Mesh(new T.PlaneGeometry(1.19,.82),new T.MeshBasicMaterial({map:glow,color:0x0acf6b,transparent:true,opacity:.57,depthWrite:false,blending:T.AdditiveBlending}))
  halo.layers.set(1);halo.position.z=-.064;halo.raycast=()=>{};root.add(halo)
  const p=new T.Vector3()
  let pressing:ReturnType<typeof pressing3d>|undefined
