@@ -251,10 +251,13 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  }
  const mir=group('mirror',scene,-1.03,-.1491,-1.778);mir.rotation.x=-.105
  const ivory=new T.MeshStandardMaterial({color:0xe1c494,metalness:.18,roughness:.43})
- box(mir,0x211c22,0,0,-.035,.689,1.188,.06,.016)
+ const inlay=new T.MeshStandardMaterial({color:0x452a24,metalness:.7,roughness:.29})
+ box(mir,0x211c22,0,0,-.048,.689,1.188,.05,.016)
  for(const d of [-1,1]){
   box(mir,ivory,d*.324,0,0,.039,1.192,.04,.008)
   box(mir,ivory,0,d*.578,0,.68,.039,.041,.008)
+  box(mir,inlay,d*.312,0,.019,.016,1.128,.01,.002)
+  box(mir,inlay,0,d*.564,.634,.014,.01,.002)
   box(mir,silver,d*.309,0,.022,.005,1.119,.005)
   box(mir,silver,0,d*.559,.022,.619,.005,.005)
  }
@@ -454,9 +457,9 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   decay(dt)
   lcdBounds.setFromProjectionMatrix(viewProjection.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse))
   if(lcdBounds.intersectsObject(builtIn)||lcdBounds.intersectsObject(external))updateLCD()
-  ripple(dt,c);furnishings(dt,c,night)
+  ripple.tick(dt,c);furnishings(dt,c,night)
  }
- return {printSign:spin.print,targets,tick,act,armPosition:()=>tilt,
+ return {ripple,proof:spin.proof,printSign:spin.print,targets,tick,act,armPosition:()=>tilt,
   engaged:(id:string)=>id==='buds'?opened:id==='mic'?tilt>.5:id==='desk'?tray:lift===id,
   putDown:(id:string)=>{if((lift==='aiaiai'||lift==='ath')&&lift!==id)lift=''},
   revealTray:()=>{tray=true}}

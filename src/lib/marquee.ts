@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {pressing3d} from './pressing3d'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // Enamel lightbox and a kinetic stack of copper hoops. The print never moves.
@@ -68,8 +69,10 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
  const halo=new T.Mesh(new T.PlaneGeometry(1.19,.82),new T.MeshBasicMaterial({map:glow,transparent:true,opacity:.57,depthWrite:false,blending:T.AdditiveBlending}))
  halo.position.z=-.064;halo.raycast=()=>{};root.add(halo)
  const p=new T.Vector3()
+ let pressing:ReturnType<typeof pressing3d>|undefined
  let clock=0
  function pose(){
+  if(!hoops.visible)pressing?.pose(clock)
   hoops.rotation.set(.35+.38*Math.sin(clock*.91),.98+.43*Math.cos(clock*.8),-.62+clock*.34)
   hoops.position.y=.009*Math.sin(clock*1.1)
   halo.material.opacity=.56+.065*Math.sin(clock*1.42)
@@ -85,6 +88,9 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
  function print(name:string){
   if(name===current)return
   current=name;headline(current);map.needsUpdate=true
+  hoops.visible=!name
+  if(name)pressing??=pressing3d(root,lite)
+  pressing?.print(name);pose()
  }
- return {animate,print}
+ return {animate,print,proof:()=>current}
 }

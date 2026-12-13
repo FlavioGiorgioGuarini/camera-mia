@@ -1,7 +1,7 @@
 import {gameContext,strike,controls} from './audio'
 
 // A local, disposable label. No form, persistent storage, remote fonts or URLs.
-export function pressing(host:HTMLElement,t:Record<string,string>,wall:(name:string)=>Promise<boolean>){
+export function pressing(host:HTMLElement,t:Record<string,string>,wall:(name:string)=>Promise<boolean>,initial=''){
  const copy=<K extends keyof HTMLElementTagNameMap>(tag:K,parent:HTMLElement,cls:string)=>{
   const e=document.createElement(tag);e.className=cls;parent.append(e);return e
  }
@@ -19,7 +19,7 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(name:str
  const caption=copy('label',tools,'')
  caption.append(t.labelName)
  const input=copy('input',caption,'')
- input.type='text';input.dir='auto';input.autocomplete='off';input.spellcheck=false;input.maxLength=18;input.placeholder='Camera Mia'
+ input.type='text';input.dir='auto';input.autocomplete='off';input.spellcheck=false;input.maxLength=18;input.placeholder='Camera Mia';input.value=initial
  const play=copy('button',tools,'audition')
  play.type='button'
  const view=copy('button',shell,'seeSign')

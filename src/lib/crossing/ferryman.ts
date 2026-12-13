@@ -165,10 +165,12 @@ export function ferryman(boat:T.Group,body:T.Group,head:T.Group,wood:T.Material,
  })
  combine(scull);combine(clamp)
  const beat=T.MathUtils.smoothstep
- return (t:number,speaking:boolean,motion:number)=>{
+ return (t:number,speaking:boolean,motion:number,tip:T.Vector3,heel:T.Vector3)=>{
   const hush=beat(t,65,68),sweep=t*1.16
   const action=(1-hush)*(.46+.54*motion)
   scull.rotation.set(.21*Math.cos(sweep)*action,.43*Math.sin(sweep)*action,-.42+.171*Math.cos(sweep)*action,'YZX')
+  scull.localToWorld(tip.set(2.035,0,0))
+  scull.localToWorld(heel.set(1.21,0,0))
   const ask=(beat(t,31.9,33)-beat(t,35,36))+(beat(t,59,61)-beat(t,65,66.7))
   left.position.set(-.295-.13*ask,.588+.49*ask+Math.sin(t*.57)*.032,-.732+.16*ask)
   left.rotation.set(-.2-ask*.86,.31,pi*ask)

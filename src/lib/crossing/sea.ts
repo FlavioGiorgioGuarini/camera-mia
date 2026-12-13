@@ -1,4 +1,5 @@
 import {lantern} from './lantern'
+import {oarWake} from './scull'
 import {hull} from './hull'
 import {ferryman} from './ferryman'
 import {ferry} from './ferry'
@@ -29,7 +30,7 @@ export const create:Factory=w=>{
  s.add(skybox)
  const v=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
  const boat=new T.Group();s.add(boat)
- const {wood,tar,bronze}=hull(boat,base,w.high)
+ const {wood,tar,bronze,ready}=hull(boat,base,w.high)
  function mesh(p:T.Object3D,g:T.BufferGeometry,m:T.Material,x=0,y=0,z=0){
   const a=new T.Mesh(g,m);a.position.set(x,y,z);p.add(a);return a
  }
@@ -43,6 +44,7 @@ export const create:Factory=w=>{
  const silver=new T.MeshStandardMaterial({color:0x476367,metalness:.6,roughness:.3,emissive:0x09292e})
  const halo=new T.MeshBasicMaterial({color:0x71edeb,transparent:true,opacity:.6,blending:T.AdditiveBlending,depthWrite:false})
  const crown=new T.Group();g.add(crown)
+ const wake=oarWake(w),blade=new T.Vector3(),heel=new T.Vector3()
  const pose=ferryman(boat,g,crown,wood,bronze,silver,w.high)
  const orbits=Array.from({length:5},(_,i)=>mesh(crown,new T.TorusGeometry(.25+i*.041,i===4?.008:.003,8,96),i%2?bronze:halo))
  for(let i=0;i<9;i++)mesh(g,new T.TorusGeometry(.07+i*.016,.013,6,36),i%3?silver:halo,0,-.214-i*.035,0).rotation.x=1.57
@@ -137,7 +139,7 @@ export const create:Factory=w=>{
   c.fov=T.MathUtils.lerp(55,83,portrait)
   c.updateProjectionMatrix()
  }
- return {tick(f){
+ return {ready,dispose:wake.dispose,tick(f){
   if(f.skip){w.done();return}
   frameSea()
   const t=tm.value=f.time,impact=77.6,sw=w.reduced?.14:1
@@ -148,7 +150,7 @@ export const create:Factory=w=>{
   signals(t,f.dt,f.pressed)
   moon.intensity=2.7-2.27*T.MathUtils.smoothstep(t,65,73)
   g.position.y=1.46+Math.sin(t*1.23)*.045
-  pose(t,idx>=0&&dialogue[idx][2]==='guide',sw)
+  pose(t,idx>=0&&dialogue[idx][2]==='guide',sw,blade,heel)
   orbits.forEach((m,i)=>{m.rotation.x=Math.sin(t*.3+i*8)*.89;m.rotation.y=Math.cos(t*.5+i*2)*.75;m.rotation.z=t*.24*sw})
   blue.intensity=idx>=0&&dialogue[idx][2]==='guide'?.29+Math.sin(16*t)*.056:.17
   const push=T.MathUtils.smoothstep(t,3,44)-T.MathUtils.smoothstep(t,61,71)
@@ -161,6 +163,7 @@ export const create:Factory=w=>{
   boat.localToWorld(c.position);c.position.y-=crash*4
   destination.set(0,1.12+.25*push*sw+rise*2.54,-1.15);boat.localToWorld(destination)
   c.lookAt(destination);c.rotateZ(sw*(.39*boat.rotation.z+crash*1.35))
+  wake.tick(t,f.dt,blade,heel)
   if(crash>.18){
    s.fog=deep;deep.density=crash*2.9;skybox.visible=false;s.background=blackWater
   }

@@ -6,9 +6,12 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 // material so individual planks, seams and fasteners don't cost a draw each.
 export function hull(boat:T.Group,base:string,high:boolean){
  const V=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
- const loader=new T.TextureLoader()
+ const loader=new T.TextureLoader(),pending:Promise<T.Texture|null>[]=[]
  function oak(layer:string){
-  const map=loader.load(base+'materials/oak-'+layer+'.webp')
+  let map!:T.Texture
+  pending.push(new Promise(resolve=>{
+   map=loader.load(base+'materials/oak-'+layer+'.webp',resolve,undefined,()=>resolve(null))
+  }))
   if(layer==='albedo')map.colorSpace=T.SRGBColorSpace
   map.wrapS=map.wrapT=T.RepeatWrapping
   map.anisotropy=high?8:2
@@ -87,5 +90,6 @@ export function hull(boat:T.Group,base:string,high:boolean){
   boat.add(new T.Mesh(mergeGeometries(gs),m))
   gs.forEach(g=>g.dispose())
  }
- return {wood,tar,bronze}
+ const ready=Promise.all(pending).then(maps=>maps.filter((map):map is T.Texture=>!!map))
+ return {wood,tar,bronze,ready}
 }

@@ -48,9 +48,7 @@
 .cr-shell:has(.cr-panel:not([hidden])) .cr-nav{position:absolute}
 .cr-shell:has(.cr-panel:not([hidden])) .cr-panel{background:radial-gradient(ellipse at 30% 20%,#112029df,#03080cf2)}
 .cr-mark{white-space:nowrap}
-#visit.through :is(#tags,#controls,.hud,#dpad,#scroll){display:none}
-#visit.through{pointer-events:none}
-#visit.through canvas{filter:contrast(1.09) brightness(1.1)}
+
 #tags button{width:44px;height:44px;min-width:44px;background:radial-gradient(circle,#111a 0 42%,#eee9 44% 46%,#171c201c 48% 65%,transparent 67%);border:0;font-size:17px;box-shadow:none;backdrop-filter:none;text-shadow:0 2px 6px #000}
 #tags button:is(:hover,:focus-visible){background-color:#0c1327b8}
 #tags button[data-id=mirror]{outline-offset:3px}

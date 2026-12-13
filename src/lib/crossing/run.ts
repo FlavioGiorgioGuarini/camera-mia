@@ -16,7 +16,7 @@ const chapters=[()=>import('./sea'),()=>import('./forest'),()=>import('./rome'),
  ()=>import('./flight'),()=>import('./ether'),()=>import('./mars'),()=>import('./return'),()=>import('./bari')]
 const slot='cm.crossing.1'
 type Visit={chapter:number;data?:unknown}
-type Options={lang:string;lite:boolean;reduced:boolean;low:boolean;volume:number;music:boolean;onExit:()=>void;setVolume:(v:number)=>void;visit:Visit}
+type Options={hold?:Promise<void>;onVisible?:()=>void;lang:string;lite:boolean;reduced:boolean;low:boolean;volume:number;music:boolean;onExit:()=>void;setVolume:(v:number)=>void;visit:Visit}
 function release(scene:T.Scene){
  const trash=new Set<T.Material|T.Texture|T.BufferGeometry>()
  scene.traverse(o=>{
@@ -36,6 +36,8 @@ function release(scene:T.Scene){
  trash.forEach(t=>t.dispose());scene.clear()
 }
 export function run(host:HTMLElement,o:Options){
+ let reveal=o.onVisible
+ function visible(){reveal?.();reveal=undefined}
  const it=o.lang==='it',uiText=labels(o.lang),site=texts(o.lang)
  const t=strings[o.lang as keyof typeof strings]||strings.en
  const ac=new AbortController(),{signal}=ac
@@ -206,6 +208,7 @@ export function run(host:HTMLElement,o:Options){
  }
  function levels(){sound.levels(volume,music,mute)}
  function menu(next:'pause'|'end'|'dead'|'lost'|'loading'|'fail'){
+  if(next!=='loading')visible()
   state=next;cancelAnimationFrame(frame);sound.pause();reset()
   pause.hidden=true;ui.hidden=true;overlay.hidden=false;overlay.replaceChildren()
   make('small',overlay,'id','DOMAIN    /    0'+chapter)
@@ -287,7 +290,7 @@ export function run(host:HTMLElement,o:Options){
    if(token!==serial||signal.aborted){level.dispose?.();release(scene);return}
    l=level
    if(level.ready){
-    // Prepare the road as well as the woods during the texture fetch.
+    // Compile in parallel with texture loading, including the oak on the boat.
     // Leave the gameplay clock stopped until the first GPU upload.
     r.compile(scene,camera)
     const textures=await level.ready
@@ -307,11 +310,16 @@ export function run(host:HTMLElement,o:Options){
      camera.position.copy(w.pos);camera.position.y+=w.eye
      camera.rotation.set(w.pitch,w.yaw,0,'YXZ')
     }
-    if(!document.hidden){
+    if(chapter!==0&&!document.hidden){
      glass.render(scene,camera,0,0,w.reduced)
      await breathe()
      if(!valid())return
     }
+   }
+   if(o.hold){
+    await o.hold
+    if(token!==serial||signal.aborted)return
+    o.hold=undefined
    }
    if(!visit.data&&chapter>0&&save===visit)checkpoint(undefined)
    if(document.hidden)menu('pause');else resume()
@@ -354,6 +362,7 @@ export function run(host:HTMLElement,o:Options){
    count.textContent=Math.round(w.hp)+' HP'
    injury=Math.max(0,injury-dt*.72);cover.style.opacity=String(injury*(w.mild?.34:.88))
    glass.render(w.scene,w.camera,w.trip??0,elapsed,w.reduced,w.focus)
+   visible()
   }catch(e){console.error(e);menu('fail');return}
   frame=requestAnimationFrame(draw)
  }

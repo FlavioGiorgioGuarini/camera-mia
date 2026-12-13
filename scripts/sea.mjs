@@ -56,3 +56,46 @@ for(const reduced of [true,false]){
   if(!reduced){assert(camera.position.y<-.9);assert.equal(land(2.53,false),false)}
   assert.equal(camera.children.length,0)
 }
+
+import { Scene, Vector3 } from 'three'
+import { oarWake } from '../src/lib/crossing/scull.ts'
+
+// Put the middle of the blade on the travelling surface, independent of frame rate.
+for(const high of [false,true])for(const reduced of [false,true]){
+  const scene=new Scene(),camera=new PerspectiveCamera(),rate=high?60:30
+  const wake=oarWake({scene,camera,high,reduced})
+  const water=scene.children.find(o=>o.geometry.attributes.pulseData)
+  const spray=scene.children.find(o=>o.geometry.isInstancedBufferGeometry)
+  const blade=new Vector3(),heel=new Vector3()
+  function stroke(frame,wet){
+    const t=frame/rate,h=level(2.4,-.8,t)+(wet?0:.55)
+    blade.set(2.65,h-.2,-.8)
+    heel.set(2.15,h+.2,-.8)
+    wake.tick(t,1/rate,blade,heel)
+  }
+  for(let i=0;i<6;i++){
+    stroke(i,false)
+    assert(!water.visible&&!spray.visible)
+  }
+  stroke(6,true)
+  assert(water.visible&&water.geometry.drawRange.count>0)
+  const {position,pulseData}=water.geometry.attributes
+  assert(Math.abs(position.getX(0)-pulseData.getX(0)-2.4)<.005)
+  assert(Math.abs(position.getZ(0)-pulseData.getY(0)+.8)<.001)
+  assert.equal(spray.visible,!reduced)
+  if(!reduced)assert(spray.geometry.instanceCount>0&&spray.geometry.instanceCount<=(high?64:26))
+  // A stationary submerged blade must not continuously spawn fresh splashes.
+  for(let i=7;i<=2*rate;i++)stroke(i,true)
+  assert(!water.visible&&!spray.visible)
+  stroke(2*rate+1,false)
+  assert(water.visible)
+  let releases=0
+  for(const item of [water.geometry,water.material,spray.geometry,spray.material]){
+    item.addEventListener('dispose',()=>releases++)
+  }
+  wake.dispose();wake.dispose()
+  stroke(2*rate+2,true)
+  assert.equal(scene.children.length,0)
+  assert.equal(releases,4)
+}
+console.log('Oar wake, surface contact, stillness, lift and cleanup in both profiles with and without reduced motion')

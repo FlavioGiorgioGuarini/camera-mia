@@ -29,7 +29,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  lightRoom()
  r.shadowMap.enabled=!lite;r.shadowMap.type=T.PCFShadowMap
- const {printSign,targets,act,tick,revealTray,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced,t)
+ const {ripple,proof,printSign,targets,act,tick,revealTray,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced,t)
  host.append(el);s.background=new T.Color(0x282534)
  const status=document.createElement('span');status.id='tip';status.role='status';dialog.append(status)
  let timer=0
@@ -54,7 +54,10 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   const p=where(id);if(id==='mic')p.add(v(-.067,.515,-.247))
   if(id==='mouse'||id==='key'){revealTray();p.x=id==='mouse'?1.085:1.10}
   if(id==='desk'||id==='lamp'){home();if(id==='desk')look.y=0;return}
-  if(id==='mirror')goal.set(-1.03,.22,c.aspect<1?-.53:-.33)
+  if(id==='mirror'){
+   const tan=Math.tan(c.fov*Math.PI/360)
+   goal.copy(p).add(v(0,c.aspect<1?.224:.39,Math.max(.764/tan,.417/(tan*c.aspect))))
+  }
   else if(id==='mic')goal.set(c.aspect<1?.49:.856,.794,-.129)
   else if(id==='buds'){
    p.y+=.012
@@ -144,7 +147,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const markers=spots.map(id=>{
   const b=document.createElement('button');b.type='button';b.dataset.id=id;b.title=t[gear[id]]||gear[id];b.setAttribute('aria-label',b.title)
   b.textContent=id==='sponsor'?'':id==='mirror'?'◈':id==='logo'?'↗':'+'
-  b.onclick=()=>choose(id);tags.append(b);return b
+  b.onclick=()=>{if(id==='mirror')ripple.touch(new T.Vector2(.5,.15));choose(id)};tags.append(b);return b
  })
  function choose(id:string){if(id==='logo')window.open(vision,'_blank','noopener,noreferrer');else open(id)}
  function pick(e:PointerEvent){
@@ -159,12 +162,19 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   const p=targets.push.worldToLocal(hit.point.clone())
   return p.y>=-.001?nearestPad(p.x,p.z):0
  }
- let touch:{id:number,x:number,y:number,px:number,py:number,drag:boolean}|undefined
+ let touch:{id:number,x:number,y:number,px:number,py:number,drag:boolean,water?:boolean}|undefined
  const hands=new Map<number,{n:number}|{input:boolean,index:number,x:number,y:number,v:number}>()
  el.onpointerdown=e=>{
   el.setPointerCapture(e.pointerId)
   if(!dialog.classList.contains('clean')){
    const hit=pick(e),n=padAt(hit)
+   if(hit?.object.userData.liquid&&hit.uv){
+    ripple.touch(hit.uv)
+    if(selected==='mirror'&&!touch){
+     touch={id:e.pointerId,x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,drag:false,water:true}
+     return
+    }
+   }
    if(n){
     hands.set(e.pointerId,{n});playPad(n);return
    }
@@ -193,6 +203,11 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   }
   if(!touch||touch.id!==e.pointerId)return
   if(Math.hypot(e.clientX-touch.x,e.clientY-touch.y)>5)touch.drag=true
+  if(touch.drag&&touch.water){
+   const hit=pick(e)
+   if(hit?.object.userData.liquid&&hit.uv)ripple.touch(hit.uv)
+   return
+  }
   if(touch.drag){setFree();const d=follow(e.clientX-touch.px,e.clientY-touch.py,speed);yaw+=d.yaw;pitch=T.MathUtils.clamp(pitch+d.pitch,-1.19,1.19);touch.px=e.clientX;touch.py=e.clientY}
  }
  el.onpointercancel=el.onlostpointercapture=e=>{hands.delete(e.pointerId);if(touch?.id===e.pointerId)touch=undefined}
@@ -226,7 +241,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   c.aspect=innerWidth/innerHeight;c.fov=c.aspect<1?74:55;c.updateProjectionMatrix();pixel=Math.min(lite?1:1.55,devicePixelRatio);r.setPixelRatio(pixel);r.setSize(innerWidth,innerHeight,false)
   if(!lite){post??=optics(r,s,c);post.resize(pixel)}
   if(mode==='home')home()
-  else if(['sponsor','push','volt'].includes(mode))focus(mode)
+  else if(!crossing&&['sponsor','push','volt','mirror'].includes(mode))focus(mode)
  }
  const pos=v(0,0,0)
  function draw(now:number){
@@ -254,7 +269,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   putDown(selected)
   if(selected==='ath'||selected==='aiaiai')cans(selected)
   if(detour&&c.position.distanceToSquared(clearance)<.0025)detour=false
-  const side=(innerWidth>=1050&&panel.open&&['push','volt','sponsor'].includes(mode))
+  const side=(innerWidth>=1050&&panel.open&&['push','volt','sponsor','mirror'].includes(mode))
   const offset=side?(panel.offsetWidth/2+innerWidth*.015)*(document.documentElement.dir==='rtl'?-1:1):0
   const fit=side?Math.min(1,c.aspect*(mode==='sponsor'?.57:.53)):1
   const nextZoom=T.MathUtils.damp(zoom,fit,13,dt)
@@ -264,11 +279,20 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    if(offset)c.setViewOffset(innerWidth,innerHeight,offset,0,innerWidth,innerHeight)
    else c.clearViewOffset()
   }
-  const alpha=reduced?1:1-Math.exp(-dt*(free?24:crossing?8:detour?11:6))
+  if(crossing){
+   // Move down the surface normal. Hold on the horizon during network stalls.
+   const u=T.MathUtils.clamp((now-started)/1700,0,1)
+   const d=T.MathUtils.lerp(1.05,Math.min(.102,.24/c.aspect),T.MathUtils.smoothstep(u,.13,.98))
+   goal.copy(targets.mirror.localToWorld(pos.set(0,0,d)))
+   look.copy(targets.mirror.position)
+   ripple.dive(T.MathUtils.smoothstep(u,.23,.96))
+  }
+  const alpha=reduced?1:1-Math.exp(-dt*(free?24:crossing?12:detour?11:6))
   c.position.lerp(detour?clearance:goal,alpha)
   aim.lerp(look,free?1:alpha);c.lookAt(aim);c.updateMatrixWorld()
   const project=(id:string)=>{
    targets[id].getWorldPosition(pos)
+   if(id==='mirror')pos.y-=.406
    if(id==='sponsor'){pos.x-=.056;pos.y-=.11;pos.z-=.137}
    if(id==='mic'){pos.y+=.46;pos.z+=.1}
    return pos.project(c)
@@ -283,16 +307,17 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   closeup?.draw(dt,s.environment)
   if(!lite&&post)post.render();else r.render(s,c);frame=requestAnimationFrame(draw)
  }
- async function cross(){
+ let started=0
+ function cross(){
   if(!dialog.open||lost||reduced)return
-  detour=false;crossing=true;resetSensors();free=false;keys.clear();dialog.classList.add('through')
-  const film=where('mirror')
-  const at=v(-1.03,.17,-.94)
-  look.copy(film);goal.copy(at)
-  await new Promise(resolve=>setTimeout(resolve,480))
-  goal.copy(film).add(v(0,.006,.052))
-  await new Promise(resolve=>setTimeout(resolve,720))
-  crossing=false;dialog.classList.remove('through');focus('mirror')
+  focus('mirror');detour=false;crossing=true;started=performance.now()
+  touch=undefined;hands.clear();keys.clear();dialog.classList.add('through')
+  return new Promise<void>(resolve=>setTimeout(resolve,1770))
+ }
+ function leaveWater(){
+  if(!crossing)return
+  crossing=false;ripple.dive(0);dialog.classList.remove('through')
+  focus('mirror');c.position.copy(goal);aim.copy(look)
  }
  function pause(){running=false;cancelAnimationFrame(frame);keys.clear();resetSensors()}
  function resume(){if(running||lost||document.hidden||!dialog.open)return;running=true;resize();lastTime=performance.now();frame=requestAnimationFrame(draw)}
@@ -302,10 +327,10 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   closeup=view
   return {...view,close:()=>{if(closeup===view)closeup=undefined}}
  }
- const state=()=>{if(document.hidden||document.querySelector('#computer[open],#game[open]'))pause();else resume()}
+ const state=()=>{if(document.hidden||document.querySelector('#computer[open],#game[open]:not(.diving)'))pause();else resume()}
  document.addEventListener('visibilitychange',state)
  el.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;clean(false);pause();note(t.lost)})
  el.addEventListener('webglcontextrestored',()=>{lightRoom();lost=false;status.textContent='';state()})
  window.addEventListener('resize',resize);resize();home();c.position.copy(goal);aim.copy(look)
- return {printSign,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
+ return {printSign,proof,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
 }

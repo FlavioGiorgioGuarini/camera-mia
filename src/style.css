@@ -41,8 +41,15 @@ h1{font-size:min(12vw,18vh);margin:.2em 0 .4em}h1 em{display:inline;font-size:1.
 [dir=rtl] :is(button,h3,small,.frame,.overline){letter-spacing:normal}
 @media(min-width:761px){#home .title .overline{background:none}}
 @media(max-width:760px){#tags button{width:44px;height:44px}#controls{gap:3px}#controls button{padding-inline:9px}}
-#game.passing{display:grid;place-items:center;animation:passage .64s ease-in both;pointer-events:none}
-@keyframes passage{from{opacity:0;transform:scale(.88)}to{opacity:1;transform:scale(1)}}
+#visit.through :is(#tags,#controls,.hud,#dpad,#scroll,#tip){display:none}
+#visit.through{pointer-events:none}
+#game .cancel-load{position:absolute;right:16px;top:max(env(safe-area-inset-top),16px);min-width:44px;background:#070a0ce0;color:white}
+#game:is(.diving,.surfacing),#game:is(.diving,.surfacing)::backdrop{background:transparent;backdrop-filter:none}
+#game.diving .cr-shell{background:transparent}
+#game.diving .cr-shell>:not(.cr-nav),#game.diving .cr-shell:after{visibility:hidden}
+#game.diving:before{content:attr(data-load);position:absolute;bottom:12vh;left:50%;transform:translateX(-50%);border-radius:8px;padding:.7rem 1rem;background:#081217de;font:14px var(--mono);animation:surface .3s ease 2.2s both}
+#game.surfacing .cr-shell{animation:surface .55s ease both}
+@keyframes surface{from{opacity:0}to{opacity:1}}
 #body .device{aspect-ratio:2/1;object-fit:cover;object-position:center;width:100%}#body.alternate .device{object-position:center 67%;filter:brightness(.65) saturate(1.7)}
 #card[data-item=mic] .device{object-position:top}#card[data-item=mic] #body.alternate .device{object-position:center 24%}
 #body [aria-pressed=true]:not([data-pad]){background:var(--accent);color:var(--ink)}.night .photo{filter:brightness(.6)}

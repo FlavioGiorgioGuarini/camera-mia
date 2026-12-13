@@ -25,7 +25,7 @@ function enableCopy(button:HTMLElement,address:Element){
  }
 }
 enableCopy(el('copy'),document.querySelector('#contact h2')!)
-function sponsorCard(proposal:HTMLElement){
+function sponsorCard(proposal:HTMLElement,initial=''){
  enableCopy(proposal.querySelector('.copyEmail')!,proposal.querySelector('.inquiry bdi')!)
  watch?.observe(proposal)
  return pressing(proposal.querySelector('.pitch')!,t,async name=>{
@@ -34,7 +34,7 @@ function sponsorCard(proposal:HTMLElement){
   if(card.open)card.close()
   room!.printSign(name);room!.focus('sponsor')
   return true
- })
+ },initial)
 }
 const watch='IntersectionObserver' in window?new IntersectionObserver(entries=>{
  for(const entry of entries)entry.target.classList.toggle('onstage',entry.isIntersecting)
@@ -120,8 +120,12 @@ function restoreMix(){
  controls.music=previousMusic;controls.fx=previousFx;update()
  void play('home',wasPlaying)
 }
+let trip=0
 function quit(){
  if(!game.open)return
+ trip++;isLoading=false
+ game.classList.remove('diving','surfacing');delete game.dataset.load;game.setAttribute('aria-label','Domain')
+ room?.leaveWater()
  const dispose=cleanup;cleanup=undefined;dispose?.();game.replaceChildren();game.close()
  restoreMix()
  room?.resume()
@@ -136,17 +140,31 @@ async function cross(music:boolean,visitData?:Visit){
  }
  isLoading=true;wasPlaying=playing();previousMusic=controls.music;previousFx=controls.fx
  function setVolume(v:number){volume=v;controls.music=v;controls.fx=v*.72;update()}
- setVolume(volume);fx(78,-.2,1.4);void play('mirror',!visitData&&music)
+ const ticket=++trip
+ const current=()=>ticket===trip&&game.open
  card.close()
- if(visit.open&&!still&&room){await room.cross();if(!visit.open){isLoading=false;restoreMix();return}}
- game.showModal();game.textContent=t.load
- if(visit.open&&!still){game.classList.add('passing');await new Promise(r=>setTimeout(r,640));game.classList.remove('passing')}
- if(!game.open){isLoading=false;return}
- room?.pause()
+ const hold=visit.open&&!still&&visitData?room?.cross():undefined
+ setVolume(volume);fx(78,-.2,1.4);void play('mirror',music&&(!visitData||!!hold))
+ const close=btn('×',quit);close.className='cancel-load';close.setAttribute('aria-label',t.back)
+ const destination=visitData?'Domain  /  '+labels(lang).names[visitData.chapter]+' …':t.load
+ game.textContent=hold?'':destination;game.append(close)
+ if(hold){
+  game.classList.add('diving');game.dataset.load=destination
+  game.setAttribute('aria-label',destination)
+ }
+ else room?.pause()
+ game.showModal()
+ function onVisible(){
+  if(!hold||!current())return
+  void play('mirror',false)
+  game.classList.replace('diving','surfacing');game.setAttribute('aria-label','Domain')
+  room?.pause()
+  setTimeout(()=>{if(current())game.classList.remove('surfacing')},580)
+ }
  try{
   if(visitData){
    const module=await import('./lib/crossing/run').catch(error=>{
-    if(game.open){
+    if(current()){
      quit();panel(labels(lang).error)
      add(labels(lang).retry,()=>reopen(visitData.chapter)).className='primary'
     }
@@ -155,17 +173,17 @@ async function cross(music:boolean,visitData?:Visit){
    })
    if(!module)return
    const {run}=module
-   if(!game.open)return
+   if(!current())return
    game.replaceChildren()
-   cleanup=run(game,{lang,lite:room?.light()??innerWidth<800,reduced:still,low,volume,setVolume,music,onExit:quit,visit:visitData})
+   cleanup=run(game,{hold,onVisible,lang,lite:room?.light()??innerWidth<800,reduced:still,low,volume,setVolume,music,onExit:quit,visit:visitData})
    return
   }
   const {startGame}=await import('./lib/domain')
-  if(!game.open)return
+  if(!current())return
   game.replaceChildren()
   cleanup=startGame(game,{lang,lite:room?.light()??innerWidth<800,reduced:still,low,volume,setVolume,onExit:quit,mix:threat=>mix(threat?'threat':'mirror'),fx})
- }catch(err){console.error(err);quit();panel(t.error)}
- finally{isLoading=false}
+ }catch(err){if(current()){console.error(err);quit();panel(t.error)}}
+ finally{if(ticket===trip)isLoading=false}
 }
 game.addEventListener('cancel',e=>{if(!cleanup){e.preventDefault();quit()}})
 function channels(input:boolean){
@@ -357,7 +375,7 @@ function openObject(id:string){
   const copy=proposal.querySelector('.copyEmail')!
   copy.textContent=t.copy
   proposal.querySelector('.pressing')?.remove()
-  body.append(proposal);const closeSample=sponsorCard(proposal)
+  body.append(proposal);const closeSample=sponsorCard(proposal,room?.proof())
   onPanelClose=()=>{closeSample();watch?.unobserve(proposal)}
   break
  }
