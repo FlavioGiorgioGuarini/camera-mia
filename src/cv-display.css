@@ -14,7 +14,9 @@
 #cvScreen[open]{display:flex;flex-direction:column}
 #cvScreen::backdrop{background:#010a09a8;backdrop-filter:blur(11px)}
 @media(prefers-reduced-motion:no-preference){
- #visit[open]{animation:arrive .32s ease-out}
+ /* The dialog already contains the live terminal. Fade only the room
+    behind it so showModal() never dims the signature or the progress bar. */
+ #visit[open] #world{animation:arrive .32s ease-out}
  #cvScreen[open]{animation:mount .4s cubic-bezier(.15,.83,.3,1)}
  @keyframes arrive{from{opacity:0}}
  @keyframes mount{from{opacity:.08;transform:translateY(5%) perspective(1000px) rotateX(-7deg) scale(.93)}}
