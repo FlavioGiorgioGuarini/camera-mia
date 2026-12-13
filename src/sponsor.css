@@ -17,7 +17,8 @@
 }
 /* Avoid animating through the whole portfolio on a direct sponsor link. */
 html:has(#collab:target){scroll-behavior:auto}
-#collab{margin-block:2.4rem 0;scroll-margin:1rem}
+#collab{margin-block:2.4rem 0;scroll-margin:1rem;border-radius:22px}
+#collab:focus-visible{outline:3px solid #a93c19;outline-offset:4px}
 .proposal{container-type:inline-size;position:relative;isolation:isolate;width:100%;overflow:hidden;border-radius:22px;background:#161018;color:#fff4e3;text-align:start}
 .pitch{padding:clamp(22px,5cqi,64px);position:relative;overflow-wrap:anywhere}
 .edition,#card[data-item=sponsor] #name{color:#ff9367;font:500 clamp(12px,1.3cqi,16px)/1.4 var(--mono);letter-spacing:.09em;text-transform:uppercase}
@@ -145,9 +146,24 @@ html:has(#collab:target){scroll-behavior:auto}
 .printed .orb::before{background:radial-gradient(circle,var(--foil-light),var(--foil-edge) 22%,transparent 67%)}
 .printed .orb i{border-color:var(--foil-base);border-block-end-color:var(--foil-edge);border-inline-start-color:var(--foil-light);box-shadow:none}
 .printed .proofCover{display:block;position:absolute;inset:15%;width:70%;transform:rotate(-9deg)}
+#portfolio .links .sponsorLink{
+ display:inline-flex;align-items:center;gap:.56em;max-width:100%;
+ padding:8px 15px 8px 10px;min-height:44px;background:#1f131e;color:#ffe5cb;
+ border:0;border-radius:22px;font-size:max(15px,.91em);line-height:1.28
+}
+#portfolio .sponsorLink::before{
+ content:"";height:24px;width:24px;flex-shrink:0;border-radius:50%;
+ background:radial-gradient(circle,#28141c 7%,#ffb273 8% 30%,transparent 31%),conic-gradient(#4b3245,#ffd8b1,#6c3540 39%,#ff9163 58%,#412434 83%,#4b3245)
+}
+#portfolio .sponsorLink:is(:hover,:focus-visible){background:#462137}
+@media (prefers-reduced-motion:no-preference){
+ .printed.onstage .proofCover>.wax{animation:issue .61s cubic-bezier(.15,.83,.3,1)}
+ #portfolio .sponsorLink:is(:hover,:focus-visible)::before{transform:rotate(320deg);transition:transform .78s ease-out}
+ @keyframes issue{from{transform:rotateX(58deg) rotateZ(-84deg) scale(.5);opacity:0}}
+}
 .printed .budget bdi{color:var(--foil-base)}
-#body .printed .inquiry a{background:var(--foil-base)}
-#body .printed .inquiry a:is(:hover,:focus-visible){background:var(--foil-light)}
+#collab .printed .inquiry a,#body .printed .inquiry a{background:var(--foil-base)}
+#collab .printed .inquiry a:is(:hover,:focus-visible),#body .printed .inquiry a:is(:hover,:focus-visible){background:var(--foil-light)}
 @media(prefers-reduced-motion:no-preference){
  .printed.onstage .proofCover{animation:labelRock 5s ease-in-out infinite alternate}
  @keyframes labelRock{to{transform:rotate(8deg) translateY(-4%)}}

@@ -109,3 +109,33 @@
  .cr-shell.cr-reading .cr-choices{bottom:calc(52px + var(--foot))}
  .cr-shell.cr-reading :is(.cr-use,.cr-choice){width:100%;padding:5px}
 }
+
+/* The director's cut is optional. Keep the two actions clear of both sticks. */
+.cr-shell.cr-stage{--edge:max(17px,env(safe-area-inset-bottom))}
+.cr-shell.cr-stage :is(.cr-choices,.cr-actions){
+ position:absolute;display:flex;inset:auto calc(50% + 4px) var(--edge) auto;
+ margin:0;width:max-content;max-width:45%;transform:none
+}
+.cr-shell.cr-stage .cr-actions{left:calc(50% + 4px);right:auto}
+.cr-shell.cr-stage :is(.cr-choice,.cr-use){
+ display:flex;align-items:center;justify-content:center;min-height:44px;
+ font:500 13px/1.26 var(--mono);padding:9px 14px;overflow-wrap:anywhere
+}
+.cr-shell.cr-stage .cr-choice{
+ color:#ffdf97;border:1px solid #efae66;border-radius:4px;background:#1f1314ed
+}
+.cr-shell.cr-stage .cr-choice:is(:hover,:focus-visible){background:#ffdf97;color:#170e12}
+.cr-shell.cr-stage .cr-caption{bottom:calc(var(--edge) + 60px);font-size:clamp(14px,1.13vw,18px)}
+.cr-shell.cr-stage .cr-tip{display:none}
+.cr-shell.cr-stage.cr-film .cr-detail{margin-top:5px}
+@media(min-width:681px) and (max-height:520px){
+ .cr-shell.cr-stage :is(.cr-choices,.cr-actions){max-width:28%}
+}
+@media(max-width:680px){
+ .cr-shell.cr-stage :is(.cr-choices,.cr-actions){
+  inset:auto auto var(--edge) 50%;width:min(43%,180px);transform:translateX(-50%)
+ }
+ .cr-shell.cr-stage .cr-choices{bottom:calc(var(--edge) + 50px)}
+ .cr-shell.cr-stage :is(.cr-choice,.cr-use){width:100%;padding:5px;font-size:12px}
+ .cr-shell.cr-stage .cr-caption{bottom:calc(var(--edge) + 107px)}
+}

@@ -40,7 +40,7 @@ const cover=site.cover==='leon'?'leon':'studio'
 <section id="portfolio" tabindex="-1">
 <div class="foliohead"><div class="overline"><b></b>{t.bio} / Bari</div><a href="#home">Camera mia ↑</a></div>
 <h2>Flavio Giorgio <em>Guarini</em></h2>
-<div class="bio"><p>{t.intro}</p><div class="links">{['it','en'].map(l=><a href={base+'cv-'+l+'.pdf'}>CV {l.toUpperCase()} ↓</a>)}<a href="#contact">{t.contact} ↘</a></div></div>
+<div class="bio"><p>{t.intro}</p><div class="links">{['it','en'].map(l=><a href={base+'cv-'+l+'.pdf'}>CV {l.toUpperCase()} ↓</a>)}<a href="#contact">{t.contact} ↘</a><a class="sponsorLink" href="#collab">{t.sponsor} <span aria-hidden="true">↓</span></a></div></div>
 <h3>{t.works}</h3>
 {[['VISIONOIR',t.work1],['NOCTURNE',t.work2],['170 BPM',t.work3]].map(([name,body],i)=><article><small>0{i+1}</small><h4>{name}</h4><div>{body}<br/>{i===0&&<a href={vision} target="_blank" rel="noopener noreferrer">VISIONOIR ↗</a>}{i===2&&<button id="play">{t.listen} · Filo di ritorno ▷</button>}</div></article>)}
 <h3>{t.career} / {t.study}</h3>
@@ -50,7 +50,7 @@ const cover=site.cover==='leon'?'leon':'studio'
 <h3 id="objects">{t.gear}</h3>
 <div id="items">{Object.entries(gear).map(([k,v])=><button data-object={k}>{t[v]||v} ↗</button>)}</div>
 <details><summary>Data Sismic #01</summary><p>{t.etna}</p><a href={band} target="_blank" rel="noopener noreferrer">Bandcamp ↗</a></details>
-<aside id="collab" aria-label={t.sponsor}>
+<aside id="collab" tabindex="-1" aria-label={t.sponsor}>
   <div class="proposal">
     <div class="orb" aria-hidden="true"><div>{Array.from({length:21},(_,i)=><i style={'--angle:'+(i*6-60)+'deg;--step:'+(i-10)}></i>)}</div></div>
     <div class="pitch">

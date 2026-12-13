@@ -26,6 +26,7 @@ for(const lang of ['',...Object.keys(langs)]){
  assert(locale.foil&&locale.yourBrand&&locale.demoTrace&&locale.savePoster&&locale.bedInfo&&locale.fan)
  for(const key of Object.keys(inks))assert(locale[key]?.trim(),lang+' '+key)
  assert.equal(new Set(Object.keys(inks).map(k=>locale[k])).size,Object.keys(inks).length)
+ assert(html.includes('class="sponsorLink" href="#collab"')&&html.includes('id="collab" tabindex="-1"'),lang+' sponsor shortcut')
  assert(proposal?.includes(locale.sponsor)&&proposal.includes(locale.pitch)&&proposal.includes(locale.invite))
  assert(proposal.includes('mailto:guariniflavio@gmail.com')&&proposal.includes('class="copyEmail"'))
  assert(proposal.replace(/\D/g,'').includes('50000')&&!proposal.includes('<form'))

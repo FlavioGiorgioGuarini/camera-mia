@@ -26,18 +26,27 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
  input.value=original
  // A visitor returning from the lightbox sees the same pressing on the invitation.
  // Keep it decorative so only the real turntable enters the tab order.
- const proof=initial?host.closest<HTMLElement>('.proposal'):null
+ const proof=host.closest<HTMLElement>('.proposal')
  const art=proof?.querySelector<HTMLElement>('.orb')
- let echo:HTMLElement|undefined
+ let echo:HTMLElement|undefined,cover:HTMLElement|undefined
+ // An invitation can be cloned from an open preview. Never inherit a draft.
+ art?.querySelector('.proofCover')?.remove()
+ proof?.classList.remove('printed')
  if(proof&&art){
-  proof.classList.add('printed')
-  const cover=copy('span',art,'plinth proofCover')
+  cover=document.createElement('span');cover.className='plinth proofCover'
   const record=copy('span',cover,'wax')
   record.dir='ltr'
   const tag=label.cloneNode(true) as HTMLElement
   record.append(tag)
   echo=tag.querySelector<HTMLElement>('.imprint')!
  }
+ function preview(active:boolean){
+  if(!art||!cover||!proof)return
+  proof.classList.toggle('printed',active)
+  if(active)art.append(cover)
+  else cover.remove()
+ }
+ preview(!!initial)
  const play=copy('button',tools,'audition')
  play.type='button'
  const colors=copy('div',shell,'finishes')
@@ -125,7 +134,7 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
   playing=false;spin=0;last=0;beat=-1
   voices.forEach(v=>v.release());voices=[];clearTimeout(delay)
   cancelAnimationFrame(frame);frame=0;rotate();setPlay()
-  table.style.removeProperty('--pulse')
+  table.style.removeProperty('--pulse');cover?.style.removeProperty('--pulse')
  }
  const pattern=[[57,25,9],[51],[43,19],[38,54],[61,29],[6,54],[47,23],[16,56]]
  function render(now:number){
@@ -139,7 +148,11 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
   rotate()
   if(playing&&audio&&!reduced.matches){
    const b=Math.floor((audio.currentTime-origin)*4)
-   if(b!==beat){beat=b;table.style.setProperty('--pulse',String(b%4===0?.97:b%2===0?.64:.44))}
+   if(b!==beat){
+    beat=b
+    const glow=String(b%4===0?.97:b%2===0?.64:.44)
+    table.style.setProperty('--pulse',glow);cover?.style.setProperty('--pulse',glow)
+   }
   }
   if(!reduced.matches&&(playing||Math.abs(spin)>.01))frame=requestAnimationFrame(render)
   else last=0
@@ -193,7 +206,7 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
  }):undefined
  shell.ontoggle=()=>{
   if(shell.open){
-   watch?.observe(stage)
+   preview(true);watch?.observe(stage)
    document.addEventListener('visibilitychange',hide)
    if(shell.isConnected)requestAnimationFrame(()=>shell.scrollIntoView({block:'nearest',behavior:'instant'}))
   }else close()
@@ -201,7 +214,7 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
  function close(){
   pending?.abort()
   stop();status.textContent='';watch?.disconnect();document.removeEventListener('visibilitychange',hide)
-  input.value=original;angle=0;color(initial?.ink??'copper');title();rotate()
+  preview(!!initial);input.value=original;angle=0;color(initial?.ink??'copper');title();rotate()
  }
  return ()=>{shell.ontoggle=null;close();shell.remove()}
 }

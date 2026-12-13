@@ -76,10 +76,13 @@ export function run(host:HTMLElement,o:Options){
  const options=make('div',ui,'choices')
  function choices(){
   if(w.actions===seenActions)return
+  const hadFocus=options.contains(document.activeElement)
   seenActions=w.actions;options.replaceChildren()
+  root.classList.toggle('cr-stage',chapter===3&&!!seenActions)
   root.classList.toggle('cr-choose',!!seenActions)
   root.classList.toggle('cr-meeting',chapter===6&&w.cinematic&&!!seenActions)
   seenActions?.forEach(({label,run},index)=>btn(options,'choice',(touch?'':String(index+1)+' · ')+label,run))
+  if(hadFocus)(options.querySelector('button')??canvas).focus({preventScroll:true})
  }
  const actions=make('div',ui,'actions')
  const light=btn(actions,'light','F ◉',()=>{lantern=!lantern});light.setAttribute('aria-label',uiText.light)
@@ -364,7 +367,7 @@ export function run(host:HTMLElement,o:Options){
    const reading=chapter===1&&!!w.actions
    root.classList.toggle('cr-reading',reading)
    root.classList.toggle('cr-film',w.cinematic)
-   root.classList.toggle('cr-driving',!!w.driving);jump.hidden=!w.cinematic||!!w.driving||reading;tip.hidden=touch||elapsed>7||w.cinematic
+   root.classList.toggle('cr-driving',!!w.driving);jump.hidden=!w.cinematic||!!w.driving||reading||(chapter===3&&!!w.actions);tip.hidden=touch||elapsed>7||w.cinematic
    light.setAttribute('aria-pressed',String(lantern));sprint.setAttribute('aria-pressed',String(f.run))
    bar.style.transform='scaleX('+clamp(w.hp/1200,0,1)+')'
    count.textContent=Math.round(w.hp)+' HP'

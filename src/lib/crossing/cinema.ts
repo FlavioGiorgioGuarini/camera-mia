@@ -1,3 +1,4 @@
+import {waltz} from './cinema-waltz'
 import {clubSound} from './club-sound'
 import {foley} from './cinema-foley'
 import {foyer} from './cinema-foyer'
@@ -6,7 +7,7 @@ import * as T from 'three'
 import type {Factory,Frame} from './api'
 import {festival,filmLength,number} from './cinema-films'
 import {club,doorZ,lobby,side,theatre} from './cinema-sets'
-import {cinemaText,dialogue} from './cinema-i18n'
+import {cinemaText,dialogue,cameraViews} from './cinema-i18n'
 
 type Phase='threshold'|'rave'|'stare'|'gate'|'through'|'lobby'|'film'|'leave'|'recovered'|'end'
 const cleanId=(n:unknown):n is number=>typeof n==='number'&&Number.isInteger(n)&&n>=0&&n<festival.length
@@ -24,7 +25,7 @@ export const create:Factory=(w,resume)=>{
   const found=new Set<number>(Array.isArray(resume?.voices)?
     resume.voices.filter((id:unknown)=>cleanId(id)&&seen.has(id)&&missing.includes(id)):[])
   let safe=found.size===3&&Number.isFinite(resume?.safe)?T.MathUtils.clamp(resume.safe,0,20):0
-  let gesture=0
+  let gesture=0,bowAge=2
   const roomName=(i:number)=>copy.films[i][0]
   let phase:Phase='threshold',since=0,room=0,elapsed=0,watched=0,stamp=0,warning=false
   let flight=0,attack=0,alarm=0,blow=0,cooldown=0
@@ -33,7 +34,25 @@ export const create:Factory=(w,resume)=>{
   const night=club(scene,w.high,w),hall=lobby(scene,copy),roomSet=theatre(scene,w.high,it,w,copy)
   foyer(hall.p,w.high)
   const mechanisms=clubSound(w)
-  const theatreSound=foley(w.audio)
+  const theatreSound=foley(w.audio),reel=waltz(w.audio)
+  const [booth,screen,respond]=cameraViews(copy)
+  let close=false,angleAge=0
+  function reverse(){
+    close=!close;w.cinematic=close;angleAge=0
+    w.actions=close?toScreen:toBooth
+    w.sound('click',side(room)*.35)
+  }
+  const toBooth=[{label:booth,run:reverse}],toScreen=[{label:screen,run:reverse}]
+  function stageShot(){
+    const actor=roomSet.performer,s=side(room)
+    // Keep the seat and the user's yaw. Only the cutaway camera moves.
+    const tangent=Math.tan(camera.fov*PI/360)
+    const pan=w.reduced?0:.19*(1-ease(angleAge/.74))
+    const distance=Math.max(1.81/tangent,1.095/(tangent*camera.aspect))+.18+pan
+    const yaw=-s*.655,offset=s*.14
+    shot(actor.x+distance*sin(yaw)+offset*cos(yaw),actor.y+1.328+pan*.25,
+      actor.z+distance*cos(yaw)-offset*sin(yaw),yaw,-.028)
+  }
   const hunter=usher(hall.p,w.high,w)
   const wolf=hunter.body,eye=hunter.eye
   const ballistic=new T.Vector3(),victim=new T.Vector3()
@@ -45,7 +64,8 @@ export const create:Factory=(w,resume)=>{
   const lightbox=new T.Mesh(new T.PlaneGeometry(3.21,3.8),new T.MeshBasicMaterial({color:0x9bfff4,fog:false}))
   lightbox.position.set(0,1.84,-91.58);hall.p.add(lightbox)
   function local(which:'club'|'lobby'|'film'){
-    theatreSound?.silence()
+    theatreSound?.silence();reel?.silence()
+    close=false;w.actions=undefined
     w.beam=which==='lobby'?40:undefined
     night.p.visible=which==='club';hall.p.visible=which==='lobby';roomSet.p.visible=which==='film'
     fog.density=which==='club'?.031:which==='lobby'?.047:.018
@@ -81,7 +101,7 @@ export const create:Factory=(w,resume)=>{
     return Math.min(15,Math.max(7.5,4.87/(Math.tan(camera.fov*PI/360)*camera.aspect)))
   }
   function enterFilm(i:number){
-    gesture=0
+    gesture=0;bowAge=2
     room=i;watched=0;elapsed=0;stamp=seen.has(i)?1:0;warning=false;stalker=false
     local('film');next('film');roomSet.enter(i)
     w.music('reel-'+number(i))
@@ -182,7 +202,8 @@ export const create:Factory=(w,resume)=>{
     }else if(f.pressed&&ready)enterFilm(nearby)
   }
   function auditorium(f:Frame){
-    w.move(f,(x,z)=>abs(x)<5.86&&z> -2.96&&z<10.98&&(abs(x)<.66||z<-.91||z>9.14||abs(x)>5.39),2.24,4.2)
+    if(close){angleAge+=f.dt;stageShot();if(f.skip)reverse()}
+    else w.move(f,(x,z)=>abs(x)<5.86&&z> -2.96&&z<10.98&&(abs(x)<.66||z<-.91||z>9.14||abs(x)>5.39),2.24,4.2)
     const ax=-pos.x,az=5.11+pos.z
     const facing=(cos(w.yaw)*az-sin(w.yaw)*ax)/hypot(ax,az)>.89&&abs(w.pitch-atan2(3.19-w.eye,hypot(ax,az)))<.49
     const filmDt=f.mediaDt??f.dt
@@ -192,12 +213,18 @@ export const create:Factory=(w,resume)=>{
     const clue=!!stamp&&missing.includes(room)&&!found.has(room)
     // Answer the call only when the visitor is deliberately facing the performer.
     const actor=roomSet.performer,dx=actor.x-pos.x,dz=pos.z-actor.z
-    const facingActor=clue&&(cos(w.yaw)*dz-sin(w.yaw)*dx)/hypot(dx,dz)>Math.cos(.245)
-      &&abs(w.pitch-atan2(actor.y+1.6-w.eye,hypot(dx,dz)))<.39
+    const facingActor=clue&&(close||(cos(w.yaw)*dz-sin(w.yaw)*dx)/hypot(dx,dz)>Math.cos(.245)
+      &&abs(w.pitch-atan2(actor.y+1.6-w.eye,hypot(dx,dz)))<.39)
     if(clue)gesture+=f.dt
     const beat=gesture%3.2
     const signal=!clue?-1:w.reduced?1:ease((beat-.52)/.36)*(1-ease((beat-2.46)/.34))
-    roomSet.animate(room,elapsed%filmLength,signal)
+    bowAge+=f.dt
+    const bow=bowAge<1.37&&!w.reduced?ease(bowAge/.37)*(1-ease((bowAge-.59)/.78)):0
+    roomSet.animate(room,elapsed%filmLength,signal,bow)
+    if(stamp&&!w.actions)w.actions=toBooth
+    const distance=close?camera.position.distanceTo(actor):hypot(dx,dz)
+    const bearing=close?side(room)*.17:(dx*cos(w.yaw)+dz*sin(w.yaw))/Math.max(.15,distance)
+    reel?.update(room,elapsed,facing||!!stamp,bearing,distance,signal,w.mild)
     if(!stalker&&!w.mild&&room%4===2&&watched>3){
       stalker=true;w.sound('growl',side(room)*.8)
     }
@@ -213,10 +240,11 @@ export const create:Factory=(w,resume)=>{
       const progress=story.name+'   '+ltr(found.size+' / 3')
       if(facingActor){
         const answering=signal>=.85
-        w.hud(progress,answering?story.now+'   '+story.instruction:story.instruction,answering?story.answer:story.wait)
+        const hint=close?respond:story.instruction
+        w.hud(progress,answering?story.now+'   '+hint:hint,answering?story.answer:story.wait)
         if(f.pressed){
-          if(!answering){w.sound('click');w.say(story.instruction,1.1);return}
-          found.add(room)
+          if(!answering){w.sound('click');w.say(hint,1.1);return}
+          bowAge=0;found.add(room)
           if(found.size===missing.length)safe=20
           w.sound('chime',side(room)*.65)
           w.say(story.lines[missing.indexOf(room)]+(safe?'   ·   '+story.shield+'   20 '+copy.second:''),3.7)
@@ -238,7 +266,7 @@ export const create:Factory=(w,resume)=>{
     shot(0,1.67,4.52,0,-.18)
     night.animate(0,0,0,0)
   }
-  return {ready:Promise.resolve([]),dispose(){theatreSound?.silence();mechanisms.dispose()},tick(f:Frame){
+  return {ready:Promise.resolve([]),dispose(){theatreSound?.silence();reel?.silence();mechanisms.dispose()},tick(f:Frame){
     since+=f.dt
     const skip=f.skip||w.reduced
     switch(phase){

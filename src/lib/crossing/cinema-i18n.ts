@@ -539,3 +539,13 @@ const voices:Record<string,Echoes>={
   },
 }
 export const dialogue=(copy:CinemaText)=>voices[copy.locale]??voices.en
+
+// Reverse angle available only once the audience has earned the stamp.
+const views:Record<string,[string,string,string]>={
+ it:['Proiezionista','Schermo','Rispondi quando alza la mano.'],en:['Projectionist','Screen','Answer when the hand goes up.'],fr:['Projectionniste','Écran','Réponds quand il lève la main.'],
+ es:['Proyeccionista','Pantalla','Responde cuando alce la mano.'],ja:['映写技師','スクリーン','手を上げたら応えろ。'],uk:['Кіномеханік','Екран','Відповідай на підняту руку.'],
+ ru:['Киномеханик','Экран','Ответь, когда он поднимет руку.'],pl:['Kinooperator','Ekran','Odpowiedz, gdy uniesie dłoń.'],'pt-BR':['Projecionista','Tela','Responda quando ele levantar a mão.'],
+ ar:['مشغّل العرض','الشاشة','ردّ عندما يرفع يده.'],he:['מקרין','מסך','להגיב כשהיד מורמת.'],'zh-Hans':['放映员','银幕','举手时回应。'],
+ ko:['영사 기사','스크린','손을 들면 답해.'],sw:['Mwendesha filamu','Skrini','Jibu anapoinua mkono.']
+}
+export const cameraViews=(copy:CinemaText)=>views[copy.locale]??views.en

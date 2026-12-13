@@ -1,3 +1,4 @@
+import {puppet} from './cinema-puppet'
 import {dance} from './club-dance'
 import * as T from 'three'
 import {festival,number,paint} from './cinema-films'
@@ -18,7 +19,7 @@ function group(parent:T.Object3D,x=0,y=0,z=0){
   const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g
 }
 // Architecture and articulations use one draw call per profile, including the crowd.
-class Batch {
+export class Batch {
   private arrays:T.InstancedMesh[]=[]
   private lengths:number[]=[]
   private transform=new T.Object3D()
@@ -521,6 +522,15 @@ export function theatre(parent:T.Scene,high:boolean,it:boolean,prefs:Preferences
       }
     }
     box(walls,0,.15,-4.88,12,.32,3.26)
+    // An apron under the winding bench and footlights under the dancer.
+    const wing=side(id)
+    box(black,wing*4.995,.14,-3.36,1.88,.34,.65)
+    neon(wing*4.995,.259,-3.025,1.83,.028,.022)
+    for(let i=0;i<8;i++){
+      const x=wing*(4.2+i*.226)
+      b.put(4,black,x,.326,-3.127,.068,.067,.068)
+      b.put(3,trim,x,.37,-3.127,.045,.026,.045)
+    }
     neon(0,.3,-3.22,11,.016,.018)
     box(black,0,4.5,-5.99,9.3,6,.9)
     box(fabric,0,6.14,-5.41,12,1,.65)
@@ -549,8 +559,8 @@ export function theatre(parent:T.Scene,high:boolean,it:boolean,prefs:Preferences
   const screen=new T.Mesh(sheet,new T.MeshBasicMaterial({map,fog:false}))
   screen.position.set(0,3.19,-5.11);p.add(screen)
   const light=new T.PointLight(0xfde5b1,31,16);light.position.set(0,4.8,-1);p.add(light)
-  const booth=new Batch(p,32),lamp=new Batch(p,64)
-  const actor=group(p),operator=new Batch(actor,80)
+  const booth=new Batch(p,64),lamp=new Batch(p,64)
+  const actor=group(p),pose=puppet(new Batch(actor,176),high)
   const shaft=beams(p,4.9,2.75,2,new T.Vector3(0,3.2,-4.97),3.93,2.1,cream,.046)
   shaft.rotation.order='YXZ'
   const lens=new T.PointLight(cream,4,4);p.add(lens)
@@ -571,18 +581,48 @@ export function theatre(parent:T.Scene,high:boolean,it:boolean,prefs:Preferences
     booth.begin()
     booth.put(0,black,x,1.1,z,.62,2.21,.66)
     booth.put(0,dark,x,2.56,z,.69,.8,1.27)
-    booth.put(3,cream,x,2.75,z-.67,.18,.18,.12)
-    booth.put(1,festival[id][4],x,2.36,z+.64,.4,.14,.045)
+    const ink=festival[id][4]
+    // Brass feet, service door, pressure vents, return rollers and reader.
+    for(const y of [.055,.172,2.14,2.96]){
+      booth.put(0,y===.172||y===2.96?gold:dark,x,y,z,.745,.065,y<1?.83:1.32)
+    }
+    booth.put(0,wine,x,1.14,z+.339,.52,1.57,.026)
+    for(let i=0;i<6;i++)booth.put(1,black,x,1.68-i*.061,z+.36,.396,.028,.012)
+    booth.put(7,gold,x,.94,z+.368,.131,.131,.075)
+    booth.put(3,ink,x,.94,z+.372,.078,.078,.031)
+    booth.put(1,ink,x,2.36,z+.64,.4,.14,.045)
+    for(const d of [-1,1]){
+      const flank=x+d*.352
+      booth.put(1,wine,flank,2.55,z,.026,.594,1.107)
+      for(let j=0;j<7;j++)booth.put(1,black,flank+d*.019,2.55,z+.124*j-.372,.012,.39,.066,0,.2)
+      booth.bar(gold,.045,x,2.82,z+.225*d,x,3.307,z+d*.44)
+      booth.put(4,dark,x,3.307,z+d*.44,.316,.145,.316,0,0,PI/2)
+      booth.put(4,gold,x,3.307,z+d*.44,.074,.266,.074,0,0,PI/2)
+    }
+    // Angle the lens and its cone together, onto the centre of the screen.
+    const pivot=new T.Vector3(x,2.75,z-.61)
+    const target=new T.Vector3(0,3.19,-5.11)
+    const axis=target.clone().sub(pivot).normalize()
+    const rim=pivot.clone().addScaledVector(axis,.37)
+    booth.bar(black,.185,pivot.x,pivot.y,pivot.z,rim.x,rim.y,rim.z)
+    for(const depth of [.193,.282,.346]){
+      const a=pivot.clone().addScaledVector(axis,depth),b=a.clone().addScaledVector(axis,.024)
+      booth.bar(gold,.2,a.x,a.y,a.z,b.x,b.y,b.z)
+    }
+    booth.put(3,cream,rim.x,rim.y,rim.z,.148,.148,.148)
     booth.end()
-    lens.position.set(x,2.77,z-.79)
-    shaft.position.set(x,2.75,z-.68)
-    shaft.lookAt(2*x,2.3,2*(z-.68)+5.11)
+    lens.position.copy(rim).addScaledVector(axis,.22)
+    shaft.position.copy(rim)
+    shaft.scale.z=target.distanceTo(rim)
+    shaft.lookAt(rim.clone().multiplyScalar(2).sub(target))
     light.color.setHex(festival[id][4]).lerp(new T.Color(cream),.61)
-    actor.position.set(s*4.66,.35,-3.67)
+    actor.visible=true
+    actor.position.set(s*4.79,.313,-3.869)
+    actor.rotation.y=-s*.655
   }
-  function animate(id:number,seconds:number,signal=-1){
+  function animate(id:number,seconds:number,signal=-1,bow=0){
     const {reduced}=prefs
-    const t=seconds*(reduced?.75:2.5),s=side(id),x=s*4.94,z=1.89
+    const t=reduced?0:seconds*PI*(6+id%4)/4,s=side(id),x=s*4.94,z=1.89
     visitor.visible=!prefs.mild&&id%4===2&&seconds>2.9&&seconds<5.68
     if(visitor.visible){
       const f=flip((seconds-2.9)/2.78)
@@ -594,72 +634,22 @@ export function theatre(parent:T.Scene,high:boolean,it:boolean,prefs:Preferences
     if(frame!==tick){paint(ctx,id,seconds,it,reduced,copy);map.needsUpdate=true;frame=tick}
     lamp.begin()
     for(const d of [-1,1]){
-      lamp.put(7,gold,x,3.21,z+d*.44,.415,.415,.415,PI/2)
+      const X=x-s*.097,Y=3.307,Z=z+d*.44
+      lamp.put(7,gold,X,Y,Z,.415,.415,.215,PI/2)
       for(let j=0;j<5;j++){
-        const a=t*d+2*PI*j/5
-        lamp.bar(gold,.024,x,3.21,z+d*.44,x,3.21+.4*sin(a),z+d*.44+.4*cos(a))
+        const a=t*(d===1?1:.5)+2*PI*j/5
+        lamp.bar(gold,.024,X,Y,Z,X,Y+.4*sin(a),Z+.4*cos(a))
       }
+    }
+    // A few motes close to the lens. Avoid drawing over the movie.
+    if(high)for(let i=0;i<22;i++){
+      const d=(i+.5)/22,cycle=3.72*i+(reduced?0:seconds*PI/4)
+      const r=.002+.004*(1+cos(cycle))
+      lamp.put(3,cream,shaft.position.x*(1-d*.42)+.47*d*sin(cycle),
+        shaft.position.y+d*(.16+.52*cos(cycle)),shaft.position.z-d*2.35,r,r,r)
     }
     lamp.end()
-    const col=festival[id][4],dance=t*(2.45+.16*(id%7))+id
-    const pulse=sin(dance),k=cos(dance)
-    const blink=Math.abs(sin(seconds*1.25+id))<.075,trim=palettes[id][2]
-    const h=1.51+(id%4)*.1,hip=.77+.11*pulse,dx=.17*k
-    actor.rotation.y=.27*k+(s===1?-.61:.61)
-    operator.begin()
-    for(const d of [-1,1]){
-      operator.bar(black,.078,dx+d*.14,hip,0,d*.19,.39,.06+d*.094*k)
-      operator.bar(black,.06,d*.19,.39,.06+d*.094*k,d*.22,.09,.13*d*pulse)
-      operator.put(2,gold,d*.22,.09,.09+.13*d*pulse,.15,.11,.21)
-      const call=signal>=0&&d===-s
-      const elbow=call?h-.47+signal*.49:h-.51+.14*k
-      const hand=call?h-.3+signal*.78:h-.24+.26*k*d
-      operator.bar(black,.061,-dx*.8+d*.2,h-.37,0,d*.44,elbow,.08)
-      operator.bar(black,.052,d*.44,elbow,.08,d*.5,hand,.2)
-      operator.put(call?3:2,call&&signal>=.85?cyan:cream,d*.5,hand,.2,.11,.11,.1)
-      if(call){
-        operator.put(7,signal>=.85?cyan:gold,d*.5,hand,.23,.197,.197,.085)
-        if(signal>=.85)operator.put(7,cyan,d*.5,hand,.235,.278,.278,.06)
-      }
-    }
-    operator.put(2,col,dx,hip,0,.34,.23,.22)
-    operator.put(0,col,0,(hip+h-.3)/2,0,.44,h-.3-hip,.28,0,0,.35*k)
-    operator.put(0,cream,0,h-.51,.155,.052,.25,.03)
-    operator.put(2,black,-dx,h,0,.326,.313,.262)
-    for(const d of [-1,1]){
-      const x=-dx+.13*d
-      operator.put(3,cream,x,h,.232,.071,blink?.014:.092,.027)
-      if(!blink)operator.put(3,black,x+.021*sin(t),h+.011,.256,.024,.044,.011)
-      operator.put(1,trim,x,h+.126,.243,.124,.021,.013,0,0,d*.19*pulse)
-      operator.put(2,trim,-dx+d*.309,h-.014,0,.042,.092,.098)
-      operator.put(5,trim,-dx*.72+d*.083,h-.342,.166,.074,.148,.086,0,0,d*PI/2)
-      if(id%4===0)operator.put(7,gold,x,h,.262,.111,.111,.05)
-    }
-    operator.put(7,gold,-dx,h-.122,.252,.043,.051+.012*k,.061)
-    // Each performer borrows a silhouette from their stage.
-    const hat=(x:number,y:number,r:number,H:number,c:number=col)=>operator.put(4,c,x-dx,h+y,0,r,H,r)
-    const badge=(x:number,y:number,r:number,c=trim)=>operator.put(3,c,x-dx,h+y,.209,r,r,.041)
-    hat(0,.27,.325,.075,trim)
-    switch(id){
-      case 0:hat(0,.405,.261,.254);hat(0,.552,.285,.062,black);badge(0,.419,.056);break
-      case 1:for(let i=-2;i<=2;i++)operator.put(0,cream,i*.094-dx,h+.434,0,.067,.41-(i+2)*.049,.21);break
-      case 2:for(let i=-2;i<=2;i++)operator.put(2,cream,i*.099-dx,h+.38+.061*cos(i),0,.136,.146,.199);break
-      case 3:operator.put(0,col,-dx,h+.356,0,.518,.163,.43);for(let i=-2;i<=2;i++)badge(i*.08,.37,.025);break
-      case 4:operator.put(7,trim,-dx,h+.483,0,.161,.161,.057);badge(0,.32,.053);break
-      case 5:hat(0,.344,.324,.14,cream);hat(0,.41,.267,.04);badge(0,.32,.065);break
-      case 6:for(let j=0;j<9;j++)badge(.27*cos(j*PI/8),.29+.27*sin(j*PI/8),.046);break
-      case 7:operator.put(5,col,-dx,h+.46,0,.236,.52,.223);operator.put(5,trim,-dx,h+.649,0,.17,.247,.155,0,PI);break
-      case 8:badge(0,.4,.145,cream);operator.put(3,black,-dx+.04*k,h+.4,.253,.055,.085,.023);break
-      case 9:hat(0,.39,.244,.25,black);operator.put(0,cream,-dx,h+.535,0,.24,.15,.06,0,0,.17);break
-      case 10:operator.put(0,col,-dx,h+.385,0,.403,.25,.395);break
-      case 11:for(const d of [-1,1])operator.put(5,cream,-dx+d*.243,h+.407,0,.14,.53,.144,0,0,-d*.81);break
-      case 12:hat(0,.472,.188,.35);hat(0,.602,.207,.061,gold);break
-      case 13:hat(0,.38,.244,.202);for(let j=0;j<3;j++)hat(0,.35+j*.067,.248,.021,trim);break
-      case 14:for(const d of [-1,1])operator.put(7,trim,-dx+d*.132,h+.431,0,.121,.121,.052);break
-      case 15:hat(0,.36,.25,.211,cream);for(const d of [0,1])operator.put(1,pink,-dx,h+.36,.26,.04,.151,.02,0,0,d*PI/2);break
-      default:operator.put(5,col,-dx,h+.465,0,.3,.44,.28);badge(0,.662,.058)
-    }
-    operator.end()
+    pose(id,s,seconds,signal,festival[id][4],palettes[id][2],reduced,bow)
   }
   function restore(seconds:number,recovered:Echoes){
     // A resumed final checkpoint can arrive here without a visit to a screening.

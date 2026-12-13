@@ -1,3 +1,4 @@
+import './booth.mjs'
 import './road.mjs'
 import assert from 'node:assert/strict'
 import * as T from 'three'
