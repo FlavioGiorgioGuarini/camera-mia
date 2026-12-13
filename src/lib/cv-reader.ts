@@ -58,7 +58,7 @@ export function reader(dialog:HTMLDialogElement,preview:(id:string)=>void,exhibi
     tabs.append(tab);buttons.push(tab)
     title.append(chapter.querySelector('summary span')!.cloneNode(true),name.cloneNode(true))
     section.append(title)
-    for(const entry of chapter.querySelectorAll('.entry,.j-more'))section.append(entry.cloneNode(true))
+    for(const entry of chapter.querySelectorAll('.entry,.regulation,.j-more'))section.append(entry.cloneNode(true))
     for(const button of section.querySelectorAll<HTMLButtonElement>('[data-exhibit]')){
      button.onclick=()=>exhibit(button.dataset.exhibit!)
     }

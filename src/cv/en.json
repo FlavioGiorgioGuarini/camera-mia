@@ -1,0 +1,30 @@
+{
+  "title": "Cover letter",
+  "remote": "Fully remote only · Worldwide",
+  "download": "Download text",
+  "items": "3 items",
+  "icons": "Icons",
+  "list": "List",
+  "grow": "Zoom in",
+  "shrink": "Zoom out",
+  "body": [
+    "Dear hiring team,",
+    "I’m Flavio Giorgio Guarini. For a referral, I went straight to my most influential contact, the error log. We go way back. It says I’m a good listener, especially when everyone swears they haven’t touched a thing.",
+    "I’m looking for a junior role in QA, application support or defensive security. I’m based in Bari, Italy, and I’m considering fully remote roles only, with companies anywhere in the world. I work in Italian, English and Spanish.",
+    "Here’s a little of what I do. In Camera mia, you could sometimes lift your finger off your iPhone and keep walking. Great for a treadmill. Less great for a bedroom. I documented the bug. I enjoy doing that for other people’s products too. I retrace the steps, compare what actually happened with what should have happened and leave the person fixing it a way to check their work.",
+    "I’ve supported business software users and checked the quality of their data. In security labs I practise sorting meaningful alerts from noise. When your teammate is three time zones away, a report they can act on the first time they read it is a small gift.",
+    "Please, pretty please, give me an interview. I’ll bring a reproducible bug. If tradition holds and everything works perfectly during the interview, I’ll have screenshots.",
+    "Thanks for your time,\nFlavio Giorgio Guarini\nguariniflavio@gmail.com\nhttps://flaviogiorgioguarini.github.io/camera-mia/en/"
+  ],
+  "special": "Special",
+  "message": "Error 03. Referral not found.",
+  "welcome": "Welcome to Macintosh.",
+  "labs": [
+    "151 rooms · 115 day streak",
+    "3 chapters · Up next, variable scope",
+    "TryHackMe, will you sponsor me? I’d like to show how an alert becomes a first incident report.",
+    "Boot.dev, will you sponsor me? I’d love to turn my Python exercises into tools people can try in this room."
+  ],
+  "privacy": "Personal data are processed for recruitment purposes in accordance with Regulation (EU) 2016/679 (GDPR).",
+  "language": "Language"
+}

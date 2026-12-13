@@ -20,7 +20,7 @@ export function showcase(dialog:HTMLDialogElement,pause:()=>void,resume:()=>void
    const image=panel.querySelector('img')!.cloneNode(true) as HTMLImageElement
    image.loading='eager'
    main.prepend(image)
-   const stamp=document.createElement('small');stamp.textContent='CV · 11.12.2026'
+   const stamp=document.createElement('small');stamp.textContent='CV · 13.12.2026'
    main.append(stamp)
   }
   page.querySelectorAll<HTMLElement>('.entry').forEach(e=>{

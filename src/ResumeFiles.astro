@@ -1,0 +1,18 @@
+---
+import {base,langs} from './lib/catalog'
+import {resumeCopy} from './lib/resume-copy'
+const {lang}=Astro.props
+const m=resumeCopy(lang)
+const codes=[lang,...Object.keys(langs).filter(x=>x!==lang)]
+const files=[['ats-it',m.europe+' · Italiano','A4'],['ats-en',m.europe+' · English','A4'],['ats-us',m.us+' · English','Letter']]
+---
+<div class="resFiles">
+ <strong>{m.full} · 09</strong>
+ <div class="cvEditions">
+  {codes.map(code=><a href={base+'cv-'+code+'.pdf'} data-pdf={code} download={'Flavio-Giorgio-Guarini-CV-'+code+'.pdf'}>
+   <span lang={code} dir="auto">{langs[code]}</span><bdi>{code.toUpperCase()} ↓</bdi>
+  </a>)}
+ </div>
+ <strong>{m.apply} · ATS</strong>
+ {files.map(([id,text,variant])=><a href={base+id+'.pdf'} download={'Flavio-Giorgio-Guarini-'+id.toUpperCase()+'.pdf'}><span>{text}</span><bdi>{variant} ↓</bdi></a>)}
+</div>

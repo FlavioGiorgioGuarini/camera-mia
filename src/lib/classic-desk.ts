@@ -1,20 +1,32 @@
 import {classicCopy} from './classic-copy'
+import {resumeWindow} from './classic-resume'
+import {letterWindow} from './letters'
+import {trash} from './trash'
+import {diskWindow} from './disk'
 import {fx} from './audio'
 
 export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void){
  const desk=visit.querySelector<HTMLElement>('#retro')!
  const app=desk.querySelector<HTMLButtonElement>('#cameraFile')!
+ const resume=resumeWindow(desk,signal)
+ const letter=letterWindow(desk,signal)
+ const luck=desk.querySelector<HTMLDialogElement>('#macLuck')!
+ luck.addEventListener('keydown',e=>e.stopPropagation(),{signal})
+ luck.addEventListener('close',()=>{if(!signal.aborted&&luck.returnValue==='letter')letter()},{signal})
+ signal.addEventListener('abort',()=>{if(luck.open)luck.close()},{once:true})
+ const disk=diskWindow(desk,signal)
  const heads=[...desk.querySelectorAll<HTMLButtonElement>('button[aria-controls]')]
  const panel=desk.querySelector<HTMLElement>('.retroWindow')!
  const header=panel.querySelector<HTMLElement>('header')!
  const pages=panel.querySelectorAll<HTMLElement>('[data-app]')
  const notes=desk.querySelector<HTMLTextAreaElement>('textarea')!
- const status=desk.querySelector<HTMLElement>('[role=status]')!
+ const status=panel.querySelector<HTMLElement>('[role=status]')!
  const volume=desk.querySelector<HTMLElement>('[data-command=sound] span')!
  const lang=document.documentElement.lang,m=classicCopy(lang)
  const key='camera.notebook.1'
  let lastTap=0,audio=true
  try{notes.value=localStorage.getItem(key)||''}catch{notes.value=''}
+ trash(desk,notes,signal)
  const clock=()=>{
   const now=new Date()
   desk.querySelector('.macClock time')!.textContent=now.toLocaleTimeString(lang,{hour:'2-digit',minute:'2-digit',hour12:false})
@@ -56,6 +68,11 @@ export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void
   }
   lastTap=0
   switch(button?.dataset.command){
+   case 'disk':case 'zoomDisk':case 'hideDisk':case 'list':case 'icons':
+    select(false);panel.hidden=true;disk(button);break
+   case 'fortune':luck.returnValue='';luck.showModal();break
+   case 'letter':select(false);letter();break
+   case 'resume':select(false);resume();break
    case 'close':close();break
    case 'open':launch();break
    case 'paper':desk.dataset.pattern=String(((Number(desk.dataset.pattern)||0)+1)%3);break
@@ -73,6 +90,7 @@ export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void
  },{signal})
  notes.addEventListener('input',()=>{status.textContent=m.local},{signal})
  window.addEventListener('keydown',e=>{
+  if(desk.querySelector('dialog[open]'))return
   if(e.key==='Escape'){
    const active=heads.find(el=>el.getAttribute('aria-expanded')==='true')
    if(active||!panel.hidden){e.preventDefault();e.stopPropagation();if(active){menu();active.focus()}else close()}

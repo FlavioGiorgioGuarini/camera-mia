@@ -1,0 +1,19 @@
+---
+import {base,texts} from './lib/catalog'
+import {edition,direction,letterName} from './lib/cv-edition'
+import EditionPicker from './EditionPicker.astro'
+const {lang}=Astro.props,t=texts(lang),e=await edition(lang)
+---
+<dialog id="macLetter" aria-label={e.title}>
+ <div class="letterFrame">
+  <header><button aria-label={t.close} autofocus></button><strong dir="ltr">{letterName}.txt</strong></header>
+  <div class="paperActions">
+   <EditionPicker lang={lang} label={e.language}/>
+   <a class="saveTXT" aria-label={e.download} href={base+'letters/'+lang+'.txt'} download={letterName+'.txt'} dir="ltr">TXT ↓</a>
+  </div>
+  <article class="letterBody" lang={lang} dir={direction(lang)} tabindex="0">
+   <h2>{e.title}</h2>
+   <div>{e.body.map(text=><p>{text}</p>)}</div>
+  </article>
+ </div>
+</dialog>

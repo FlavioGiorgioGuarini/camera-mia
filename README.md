@@ -24,6 +24,10 @@ Al 100% premi il vetro del Macintosh Classic. Sul desktop fai doppio clic o dopp
 
 Il desktop vintage è una simulazione interattiva del sito. La prima immagine è un fotogramma del modello originale in `src/lib/classic-model.ts` e `src/lib/classic-keys.ts`. Il computer e lo studio condividono il contesto WebGL. I crediti si aprono dal foglio sulla parete accanto al letto, da **Oggetti**, dalla pausa di Domain e dal fondo del portfolio. Le attribuzioni e le licenze complete rimangono accessibili dal foglio.
 
+Sul desktop trovi tre file. Per **Camera mia** usa doppio clic, doppio tocco o Invio. Apri **CV** o **Cover Letter Motivazionale vi supplico vi prego!** con un clic o un tocco. Entrambe le finestre consentono di scegliere fra le 14 lingue del sito. La lettera è scaricabile come TXT UTF-8. Il CV conserva la pagina quando cambi lingua. La sezione 04 descrive il progetto. **PDF ↓** offre il dossier di nove pagine nella lingua selezionata e tre versioni compatte a colonna singola per le candidature in Europa (italiano o inglese in A4) e negli Stati Uniti (inglese in formato Letter). Il portfolio HTML offre anche i file senza WebGL.
+
+Trascina la cartella dalla barra a righe. Puoi cambiare vista, ingrandire o chiudere. Riaprila dal disco Macintosh HD. Il Cestino simula un solo scomparto per gli Appunti del sito. Le operazioni restano locali e il salvataggio degli Appunti cambia solo con Salva. La cartella non accede ai file personali del dispositivo.
+
 Scegli **Visualizza CV** sul display verticale a sinistra della scrivania o nel menu **Oggetti**. Nel dossier scorri il testo o scegli una linguetta da 01 a 09. Il modello 3D cambia con la sezione. Trascinalo per ruotarlo o usa il comando di ingrandimento per ispezionarlo. Alla chiusura ritrovi la stessa riga. Nella sezione 08 trovi lo stesso anello di León della scrivania. In basso puoi scaricare i PDF in italiano e inglese.
 
 Scegli **Oggetti → VISIONOIR** per vedere il simbolo bianco fluttuare sul fondo nero. La rotazione si arresta fuori campo e quando è attiva la riduzione del movimento. Seleziona il poster per aprire il progetto in una nuova scheda.

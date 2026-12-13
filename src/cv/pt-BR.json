@@ -1,0 +1,225 @@
+{
+  "title": "Carta de apresentação",
+  "remote": "Somente trabalho 100% remoto · Mundo todo",
+  "download": "Baixar texto",
+  "items": "3 itens",
+  "icons": "Ícones",
+  "list": "Lista",
+  "grow": "Ampliar",
+  "shrink": "Reduzir",
+  "body": [
+    "Olá, equipe de recrutamento!",
+    "Sou Flavio Giorgio Guarini. Na hora de pedir uma indicação, recorri ao meu contato mais influente, o log de erros. A gente se conhece há anos. Ele diz que sei ouvir, principalmente quando todo mundo jura que não mexeu em nada.",
+    "Busco uma vaga júnior em QA, suporte a aplicações ou segurança defensiva. Moro em Bari, na Itália, e só considero vagas 100% remotas em empresas de qualquer lugar do mundo. Trabalho em italiano, inglês e espanhol.",
+    "No Camera mia, às vezes a pessoa tirava o dedo da tela do iPhone e continuava andando. Ótimo para uma esteira, péssimo para um quarto. Documentei o bug. Gosto de fazer isso nos produtos de outras equipes também. Refaço os passos, comparo o resultado obtido com o esperado e explico como verificar a correção.",
+    "Já dei suporte a usuários de um sistema de gestão e conferi a qualidade dos dados. Nos laboratórios de segurança, pratico a triagem de alertas. Para quem trabalha a três fusos horários de distância, um relato que dá para entender de primeira é um presente.",
+    "Por favor, eu imploro, me deem uma entrevista! Vou levar um bug reproduzível. Se, como manda a tradição, tudo funcionar perfeitamente bem na hora, terei as capturas de tela.",
+    "Obrigado pelo seu tempo,\nFlavio Giorgio Guarini\nguariniflavio@gmail.com\nhttps://flaviogiorgioguarini.github.io/camera-mia/pt-BR/"
+  ],
+  "special": "Especial",
+  "message": "Erro 03. Indicação não encontrada.",
+  "welcome": "Boas-vindas ao Macintosh.",
+  "labs": [
+    "151 salas · 115 dias seguidos",
+    "3 capítulos · A seguir, escopo das variáveis",
+    "TryHackMe, que tal me patrocinar? Quero mostrar como transformar um alerta no primeiro relatório de incidente.",
+    "Boot.dev, que tal me patrocinar? Quero transformar meus exercícios de Python em ferramentas para testar aqui."
+  ],
+  "privacy": "Tratamento de dados pessoais para fins de recrutamento e seleção nos termos do Regulamento (UE) 2016/679 (RGPD).",
+  "language": "Idioma",
+  "sections": [
+    {
+      "title": "Perfil",
+      "entries": [
+        [
+          "Segurança defensiva e suporte de TI",
+          "Quando uma estação de trabalho para de responder, parto do que o usuário vê, reproduzo o problema, analiso os logs e documento como testar a correção. Busco minha primeira oportunidade em um SOC, em um Blue Team ou no suporte a aplicações."
+        ],
+        [
+          "Bari · Itália",
+          "Estudo Engenharia da Computação e Comunicação e Multimídia. Trabalho em italiano, inglês e espanhol. Busco exclusivamente um emprego totalmente remoto em empresas de qualquer lugar do mundo. Sou cidadão da UE e tenho habilitação nas categorias AM e B."
+        ],
+        [
+          "Como verifico meu trabalho",
+          "Uso Git para isolar alterações, Obsidian para registrar fontes e hipóteses e Codex e Claude Code para criar protótipos e investigar erros. Também confiro os arquivos exportados, as licenças e os resultados dos testes fora do editor."
+        ]
+      ]
+    },
+    {
+      "title": "Laboratórios e ferramentas",
+      "entries": [
+        [
+          "TryHackMe · Top 3%",
+          "Desde novembro de 2025. Nível 0xA Wizard, pontuação de competências de 82 e liga máxima Platinum. Minha maior sequência foi de 115 dias. Meu perfil registrava 151 salas concluídas e 1.383 atividades em um ano. Trilha Pre Security em andamento."
+        ],
+        [
+          "SOC · SIEM · Blue Team",
+          "Nos laboratórios, analiso logs do Windows e do Linux, faço a triagem de alertas e preparo relatórios com Splunk, Elastic Stack e Microsoft Sentinel. Estudei Active Directory, EDR, SOAR, Registro do Windows, phishing, MITRE ATT&CK e fundamentos de YARA. Uso Wireshark e tcpdump para interpretar o tráfego TCP/IP, DNS e HTTP."
+        ],
+        [
+          "Advent of Cyber 2025",
+          "Concluí os 24 desafios guiados em 24 de dezembro de 2025. Trabalho com Windows, Linux e macOS e estudo linha de comando, virtualização e fundamentos de computação em nuvem."
+        ],
+        [
+          "Boot.dev · Nível 9",
+          "Iniciei a trilha de backend em Python e Go. Concluí 44 das 167 lições de Learn Python for Beginners. Introdução 11/11, variáveis 16/16 e funções 17/17. O próximo tema é o escopo das variáveis."
+        ],
+        [
+          "Relato independente",
+          "Relatei pelo HackerOne um loop persistente na minha configuração de NordVPN e NextDNS. O problema foi classificado como não reproduzível e não recebi recompensa."
+        ]
+      ]
+    },
+    {
+      "title": "Modelagem 3D",
+      "entries": [
+        [
+          "Córnea · Outubro de 2026",
+          "Modelei a córnea de um olho direito para mostrar como as suturas e a superfície mudam durante a recuperação após um transplante. No protótipo, separo os dados documentados da geometria estimada e dos elementos ilustrativos."
+        ],
+        [
+          "Das medidas ao volume",
+          "Organizei as topografias e observações por data e alinhei os modelos em sequência. A comparação entre as etapas permite perceber as mudanças mesmo sem familiaridade com mapas topográficos."
+        ],
+        [
+          "Python · Blender · GLB",
+          "Usei scripts em Python, modelagem e animação no Blender, assistência de IA, exportação em GLB e verificações de geometria reproduzíveis. A simulação é ilustrativa. Os documentos clínicos permanecem privados."
+        ]
+      ]
+    },
+    {
+      "title": "Projetos técnicos",
+      "entries": [
+        [
+          "Camera mia · Dezembro de 2026",
+          "Idealizei e dirigi um portfólio interativo a partir de fotos e de uma digitalização 3D do meu estúdio. Ele reúne um desktop Macintosh clássico, uma estação com duas telas, instrumentos musicais, um enigma e os oito capítulos de Domain. O portfólio HTML também é acessível sem WebGL."
+        ],
+        [
+          "QA e publicação · Astro, TypeScript, Three.js",
+          "Documentei falhas de navegação, zoom e carregamento no iPhone. Os testes com Playwright no Chromium e no WebKit cobrem toque, navegação pelo teclado e recuperação após falhas. O projeto usa WebGL 2 e Web Audio, com interface em 14 idiomas. O GitHub Actions executa o build e os testes antes da publicação no GitHub Pages."
+        ],
+        [
+          "NOCTURNE · Echoes of Flavio",
+          "Na versão local 0.3.4 de 31 de outubro de 2026, integrei interações, diálogos, missões, salvamento de partidas e áudio com Godot, GDScript e COGITO. Joguei 11 capítulos seguidos e testei 7 cenários de encerramento na versão exportada."
+        ],
+        [
+          "QA · macOS e Android",
+          "Medi o uso de memória, a estabilidade e a regularidade dos quadros no Mac e testei o APK em um emulador do Android 15. Preparei um DMG com assinatura ad hoc e uma versão para Windows x64, verificando estrutura, hashes e licenças. Faltam os testes em PC físico e com controles."
+        ],
+        [
+          "31 faixas originais",
+          "Produzi o álbum offline com DSP, Surge XT e percussão CC0. Exportei as matrizes em WAV estéreo de 24 bits e 48 kHz e as cópias em MP3 a 320 kbps."
+        ],
+        [
+          "VISIONOIR · Vite e Three.js",
+          "Integrei um logotipo em extrusão com três materiais, áudio e análise FFT. Testei a validação do briefing, o resumo, a cópia, o download e o envio ao aplicativo de e-mail em janelas de celular, tablet e computador. O site está no GitHub Pages."
+        ]
+      ]
+    },
+    {
+      "title": "Experiência e iniciativas",
+      "entries": [
+        [
+          "Suporte operacional de TI · Maio–nov. de 2026",
+          "Na recepção de uma academia, verificava o sistema de gestão, a conectividade, as impressoras, o espaço em disco e os backups. Automatizei verificações com PowerShell e tarefas agendadas do Windows. Validava cadastros, ajudava os usuários e documentava procedimentos em Markdown com o Obsidian."
+        ],
+        [
+          "VISIONOIR · 2025–2026",
+          "Idealizei e coordenei o projeto de maio a novembro de 2025. No relançamento de 2026, cuido da estratégia, das operações, das vendas, da identidade sonora e dos fluxos de trabalho com IA. Preparei cinco ofertas, um plano de ação, um orçamento anual e indicadores de impacto. O projeto está em validação."
+        ],
+        [
+          "Assistente pessoal · Roma · Jul.–dez. de 2024",
+          "Coordenei logística, prioridades e comunicações confidenciais em italiano, inglês e espanhol para um cliente particular."
+        ],
+        [
+          "Adhuna Collective · Dez. de 2023–jul. de 2024",
+          "Fundei e coordenei o coletivo e organizei retiros de som e atenção plena, entre eles o The Methe Resort Experience em maio de 2024."
+        ],
+        [
+          "Professor particular de idiomas · Dez. de 2023–abr. de 2024",
+          "Em Bari e a distância, dei aulas individuais de inglês e espanhol com exercícios de conversação, pronúncia e vocabulário."
+        ],
+        [
+          "Designer de som · Desde 2019",
+          "Componho música eletrônica desde novembro de 2019. Uso Ableton Live, controladores MPE e equipamentos de áudio em projetos pessoais e trabalhos como freelancer."
+        ]
+      ]
+    },
+    {
+      "title": "Formação e certificados",
+      "entries": [
+        [
+          "Universitas Mercatorum · L-8 e L-20",
+          "Estou no segundo ano e curso duas graduações. Comecei Comunicação e Multimídia em setembro de 2025 e Engenharia da Computação em março de 2026. Combino o estudo da comunicação digital com laboratórios de segurança e desenvolvimento de software."
+        ],
+        [
+          "Università degli Studi di Bari Aldo Moro",
+          "Em 2024/25, estudei ciências sociais e comunicação. Tirei 24/30 tanto em Sociologia quanto em História Contemporânea. Depois mudei de curso."
+        ],
+        [
+          "The American School of Las Palmas",
+          "Obtive o High School Diploma dos Estados Unidos na Espanha em 19 de junho de 2023, com verificação pelo CIMEA em junho de 2024. Cursei disciplinas AP de Língua Inglesa, História da Arte, História Mundial, Literatura Espanhola e História dos Estados Unidos."
+        ],
+        [
+          "Google e Coursera · Maio de 2026",
+          "Concluí três cursos individuais. Terminei Accelerate Your Job Search with AI em 28 de maio e Introduction to AI e Start Writing Prompts like a Pro em 29 de maio."
+        ]
+      ]
+    },
+    {
+      "title": "Trajetória internacional e idiomas",
+      "entries": [
+        [
+          "Bari · Gran Canaria · Munique",
+          "Concluí o terceiro ano da ESO no IES Mesa y López em 2017/18 e o quarto no Salesianos Las Palmas em 2018/19. Estudei no liceu de línguas Marco Polo, em Bari, em 2018 e de 2019 a 2021, com intercâmbio em Munique em 2019. Voltei a Gran Canaria em 2022 e me formei lá em 2023."
+        ],
+        [
+          "Italiano · Inglês · Espanhol",
+          "O italiano é minha língua materna. Uso inglês e espanhol nos estudos e no trabalho e avalio meu nível atual como C2 nos dois idiomas. Obtive 78/120 no TOEFL iBT em 2022 e o DELE B1 na sessão de novembro de 2018."
+        ],
+        [
+          "Outros idiomas",
+          "Avalio meu alemão como A2 e meu francês e português brasileiro como A1. Comecei a estudar russo e neerlandês."
+        ]
+      ]
+    },
+    {
+      "title": "Erasmus+ e participação europeia",
+      "entries": [
+        [
+          "León · 29 de junho – 3 de julho de 2026",
+          "Concluí a quinta edição do Blended Intensive Programme sobre o marco europeu de prevenção de riscos ocupacionais. Após a abertura online em 9 de junho, viajei à Espanha, passei na avaliação e obtive 3 créditos ECTS. Das 75 horas, 18 foram online, 15 presenciais e 42 de trabalho individual."
+        ],
+        [
+          "Tecnologia e responsabilidade",
+          "Em um grupo multilíngue, comparei as normas de prevenção de vários países e discuti o papel da IA, o direito à desconexão, os riscos psicossociais e o uso de equipamentos de proteção."
+        ],
+        [
+          "GEN C · Francavilla al Mare",
+          "De 6 a 8 de novembro de 2026, participei do Generation Change no MuMi Museo Michetti com uma bolsa de participação. Em 7 de novembro, apresentei o VISIONOIR ao júri da Impact Pitch Arena. Preparei uma ficha da ideia, uma ficha de impacto, um orçamento resumido e 12 slides para o programa Erasmus+ KA154 YOU."
+        ]
+      ]
+    },
+    {
+      "title": "Entrevistas e orientação profissional",
+      "entries": [
+        [
+          "NASA · Orientação profissional · 16 de outubro de 2026",
+          "Em uma ligação de orientação com o Dr. Antti A. Pulkkinen, conversamos sobre carreiras de TI no setor espacial, experiência e requisitos de ingresso. Recebi materiais do Office of the Chief Information Officer. A conversa teve caráter informativo."
+        ],
+        [
+          "BIP · Join Cybersec · Fevereiro de 2026",
+          "Após o questionário Security Intelligence & Blue Team de 4 de fevereiro, participei em 20 de fevereiro de uma entrevista técnica com um exercício sobre redes, protocolos, confidencialidade, integridade e disponibilidade."
+        ],
+        [
+          "Radio Bari · 30 de setembro de 2026",
+          "Contei minha trajetória a Carlo Chicco no programa de rádio Alta Fedeltà."
+        ],
+        [
+          "Música e esporte",
+          "Em 2025 e 2026, estudei piano no Il Pentagramma, em Bari. A natação competitiva me ensinou a acompanhar meu progresso ao longo do tempo e a manter uma rotina de treinos."
+        ]
+      ]
+    }
+  ]
+}

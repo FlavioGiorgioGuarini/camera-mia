@@ -1,0 +1,55 @@
+---
+import {classicCopy} from './lib/classic-copy'
+import './trash.css'
+const {lang}=Astro.props
+const m=classicCopy(lang)
+const labels:Record<string,string>={
+ it:'Cestino|Cestino vuoto|Sposta le note nel cestino|Ripristina nelle note|Scambia con le note|Svuota il cestino…|Eliminare definitivamente il testo nel cestino?|Elimina|Annulla|Solo per le note di questo computer virtuale. Per rendere definitive le modifiche, salva le note.|Cestino disponibile solo in questa sessione.',
+ en:'Trash|Trash is empty|Move notes to Trash|Restore to Notes|Swap with Notes|Empty Trash…|Permanently delete the text in the Trash?|Delete|Cancel|Only for notes on this virtual computer. Save your notes to keep the changes.|Trash is available for this session only.',
+ es:'Papelera|La papelera está vacía|Mover las notas a la papelera|Restaurar en Notas|Intercambiar con Notas|Vaciar la papelera…|¿Eliminar para siempre el texto de la papelera?|Eliminar|Cancelar|Solo para las notas de este ordenador virtual. Guarda las notas para conservar los cambios.|La papelera solo está disponible durante esta sesión.',
+ fr:'Corbeille|La corbeille est vide|Mettre les notes à la corbeille|Restaurer dans Notes|Échanger avec Notes|Vider la corbeille…|Supprimer définitivement le texte de la corbeille ?|Supprimer|Annuler|Uniquement pour les notes de cet ordinateur virtuel. Enregistrez les notes pour conserver vos modifications.|La corbeille est disponible uniquement pour cette session.',
+ 'pt-BR':'Lixeira|A lixeira está vazia|Mover notas para a lixeira|Restaurar em Notas|Trocar com Notas|Esvaziar lixeira…|Excluir permanentemente o texto da lixeira?|Excluir|Cancelar|Apenas para as notas deste computador virtual. Salve as notas para manter as alterações.|A lixeira está disponível apenas nesta sessão.',
+ ja:'ゴミ箱|ゴミ箱は空です|メモをゴミ箱に移す|メモに戻す|メモと入れ替える|ゴミ箱を空にする…|ゴミ箱のテキストを完全に削除しますか？|削除|キャンセル|この仮想コンピューターのメモ専用です。変更を残すにはメモを保存してください。|ゴミ箱は今回のセッションでのみ利用できます。',
+ ko:'휴지통|휴지통이 비었습니다|메모를 휴지통으로 이동|메모로 복원|메모와 맞바꾸기|휴지통 비우기…|휴지통의 텍스트를 영구 삭제할까요?|삭제|취소|이 가상 컴퓨터의 메모만 다룹니다. 변경 사항을 유지하려면 메모를 저장하세요.|휴지통은 이번 세션에서만 사용할 수 있습니다.',
+ 'zh-Hans':'废纸篓|废纸篓为空|将笔记移入废纸篓|恢复到笔记|与笔记交换|清空废纸篓…|要永久删除废纸篓里的文字吗？|删除|取消|仅适用于这台虚拟电脑上的笔记。请保存笔记以保留更改。|废纸篓仅在本次会话中可用。',
+ uk:'Смітник|Смітник порожній|Перемістити нотатки у смітник|Відновити в нотатках|Обміняти з нотатками|Очистити смітник…|Остаточно видалити текст зі смітника?|Видалити|Скасувати|Лише для нотаток цього віртуального комп’ютера. Збережіть нотатки, щоб зафіксувати зміни.|Смітник доступний лише в цьому сеансі.',
+ ru:'Корзина|Корзина пуста|Переместить заметки в корзину|Восстановить в заметках|Поменять с заметками|Очистить корзину…|Удалить текст из корзины без возможности восстановления?|Удалить|Отмена|Только для заметок этого виртуального компьютера. Сохраните заметки, чтобы изменения остались.|Корзина доступна только в этом сеансе.',
+ pl:'Kosz|Kosz jest pusty|Przenieś notatki do kosza|Przywróć do notatek|Zamień z notatkami|Opróżnij kosz…|Trwale usunąć tekst z kosza?|Usuń|Anuluj|Tylko do notatek na tym wirtualnym komputerze. Zapisz notatki, aby zachować zmiany.|Kosz jest dostępny tylko podczas tej sesji.',
+ ar:'المهملات|سلة المهملات فارغة|نقل الملاحظات إلى المهملات|استعادة النص إلى الملاحظات|تبديل النص مع الملاحظات|إفراغ المهملات…|هل تريد حذف النص الموجود في المهملات نهائيًا؟|حذف|إلغاء|مخصصة لملاحظات هذا الحاسوب الافتراضي فقط. احفظ الملاحظات للاحتفاظ بالتغييرات.|المهملات متاحة خلال هذه الجلسة فقط.',
+ he:'פח האשפה|פח האשפה ריק|העברת ההערות לפח|שחזור להערות|החלפה עם ההערות|ריקון הפח…|למחוק לצמיתות את הטקסט שבפח?|מחיקה|ביטול|מיועד רק להערות במחשב הווירטואלי הזה. יש לשמור את ההערות כדי לשמור את השינויים.|הפח זמין רק בהפעלה הנוכחית.',
+ sw:'Kikapu|Kikapu ni tupu|Hamisha madokezo hadi kwenye kikapu|Rejesha kwenye madokezo|Badilishana na madokezo|Ondoa yaliyomo…|Ungependa kufuta kabisa maandishi yaliyo kwenye kikapu?|Futa|Ghairi|Kwa madokezo ya kompyuta hii pepe pekee. Hifadhi madokezo ili mabadiliko yadumu.|Kikapu kinapatikana katika kipindi hiki pekee.'
+}
+const [title,empty,move,restore,swap,clear,question,remove,cancel,help,temporary]=(labels[lang]||labels.en).split('|')
+---
+<button type="button" class="macBin" aria-haspopup="dialog">
+ <svg viewBox="0 0 42 40" aria-hidden="true">
+  <g stroke="#111" stroke-width="2" fill="#fffffa" stroke-linejoin="miter">
+   <path d="M8 11H34L31 36H11Z"/>
+   <path d="M11 36H31M13 14L15 33M18 14L19 33M24 14L23 33M29 14L27 33M10 19H32M10 26H32" fill="none"/>
+   <path class="scrap" d="M10 14L7 6L17 2L22 7L29 3L35 11L31 16Z"/>
+   <g class="binLid"><path d="M17 7V4H25V7M5 11V8L10 7H32L37 8V11Z"/><path d="M6 11H36" fill="none"/></g>
+  </g>
+ </svg>
+ <bdi>{title}</bdi>
+</button>
+<dialog id="macTrash" aria-labelledby="binTitle" aria-describedby="binHelp">
+ <header><button type="button" class="binClose" aria-label={m.close}></button><strong id="binTitle">{title}</strong></header>
+ <div class="binBody">
+  <p id="binHelp">{help}</p>
+  <p class="binTemp" hidden>{temporary}</p>
+  <div aria-live="polite">
+   <p class="binEmpty">{empty}</p>
+   <pre dir="auto" tabindex="0" hidden></pre>
+  </div>
+  <div class="binActions">
+   <button type="button" data-bin="move">{move}</button>
+   <button type="button" data-bin="restore" data-normal={restore} data-swap={swap} hidden>{restore}</button>
+   <button type="button" data-bin="clear" hidden>{clear}</button>
+  </div>
+  <div class="binConfirm" hidden>
+   <p role="alert">{question}</p>
+   <button type="button" data-bin="cancel">{cancel}</button>
+   <button type="button" data-bin="remove">{remove}</button>
+  </div>
+ </div>
+</dialog>

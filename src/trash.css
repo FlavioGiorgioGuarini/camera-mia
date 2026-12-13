@@ -1,0 +1,42 @@
+@media(min-width:701px) and (min-height:551px){
+ #retro .shortcuts .macBin{position:fixed;inset-inline-end:max(2vw,14px);bottom:max(4vh,24px);width:min(28vw,130px)}
+}
+#retro .macBin:not(.hasNote) .scrap{display:none}
+#retro .macBin.hasNote .binLid{transform:translate(1px,-1px) rotate(12deg);transform-origin:34px 11px}
+#retro .macBin:active svg{filter:invert(1)}
+#retro #macTrash{
+ background:var(--paper);color:var(--ink);font:inherit;text-align:start;letter-spacing:inherit;
+ border:2px solid;box-shadow:4px 4px var(--ink);width:min(445px,92vw);padding:0;
+ margin:auto;max-height:min(86dvh,540px);overflow:auto;overscroll-behavior:contain;
+}
+#retro #macTrash::backdrop{background:#0002;backdrop-filter:none}
+#macTrash header{
+ position:sticky;top:0;display:flex;align-items:center;justify-content:center;min-height:44px;
+ background:var(--paper) repeating-linear-gradient(var(--ink) 0 1px,transparent 1px 4px);
+ padding:4px 46px;border-bottom:2px solid
+}
+#macTrash header strong{padding:4px 11px;background:var(--paper);overflow-wrap:anywhere}
+#macTrash .binClose{position:absolute;inset-inline-start:0;top:0;width:44px;height:44px;padding:0}
+#macTrash .binClose:after{content:'';flex:none;width:17px;height:17px;border:2px solid;background:var(--paper);outline:3px solid var(--paper)}
+#macTrash .binBody{padding:16px;overflow-wrap:anywhere}
+#macTrash p{font-size:.92em;line-height:1.42;margin:0 0 13px;font-weight:500}
+#macTrash .binEmpty{text-align:center;border:1px dashed;padding:14px;font-weight:700}
+#macTrash pre{
+ white-space:pre-wrap;overflow-wrap:anywhere;background:#fffde8;color:#111;max-height:24dvh;
+ overflow:auto;padding:12px;margin:12px 0 16px;font:500 16px/1.35 monospace;border:1px solid;
+ user-select:text;-webkit-user-select:text
+}
+#macTrash :is(.binActions,.binConfirm){display:flex;justify-content:center;flex-wrap:wrap;gap:10px}
+#macTrash .binConfirm p{font-weight:700;width:100%;margin:0}
+#retro #macTrash [data-bin]{
+ background:var(--paper);min-height:44px;max-width:100%;padding:6px 12px;border:2px solid;
+ border-radius:6px;box-shadow:2px 2px var(--ink);overflow-wrap:anywhere
+}
+#retro #macTrash [data-bin]:disabled{opacity:.55;cursor:default}
+#retro #macTrash [data-bin]:is(:hover,:active):enabled{background:var(--ink);color:var(--paper)}
+#retro #macTrash [data-bin=cancel]{outline:1px solid var(--ink);outline-offset:2px}
+@media (max-height:420px) and (min-width:521px){
+ #retro .shortcuts:has(.macBin){gap:6px;top:54px}
+ #retro .shortcuts:has(.macBin) button{gap:2px}
+ #retro .shortcuts:has(.macBin) svg{width:26px}
+}

@@ -1,0 +1,104 @@
+.macFiles{
+ position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,2.4vw,36px);
+ width:min(94vw,clamp(300px,50vmin,524px));align-items:center;justify-items:center
+}
+#retro .macFiles button{
+ position:static;translate:none;display:flex;flex-direction:column;align-items:center;
+ padding:0;gap:7px;max-width:100%;font-size:clamp(17px,3vmin,25px);white-space:nowrap
+}
+#retro .macFiles svg{width:clamp(72px,14vmin,124px);height:auto;filter:drop-shadow(3px 3px #111)}
+#retro .macFiles button:hover bdi,#retro #cameraFile[aria-pressed=true] bdi{background:var(--ink);color:var(--paper)}
+#openHint span{display:block;font-size:.95em}
+#macCV{
+ width:min(1050px,96vw);height:min(870px,94dvh);max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 14px);
+ max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 12px);
+ overflow:hidden;background:var(--paper);color:#141414;font:600 16px/1.26 'Courier New',monospace;
+ letter-spacing:-.02em;box-shadow:4px 5px #0e1010;border:2px solid #131414
+}
+#macCV::backdrop{background:#12160d30;backdrop-filter:none}
+#macCV :focus-visible{outline:2px dashed #141414;outline-offset:-4px;box-shadow:none}
+#macCV .paperWindow{display:grid;height:100%;grid-template-rows:auto auto 1fr auto}
+#macCV header{
+ position:relative;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 40px;
+ background:repeating-linear-gradient(#111 0 1px,transparent 1px 4px) center / 98% 56% no-repeat;
+ min-height:44px;border-bottom:2px solid var(--ink)
+}
+#macCV header strong{background:var(--paper);padding:3px 11px;font-size:clamp(14px,2.3vw,19px);line-height:1.04}
+#macClose{position:absolute;inset-inline-start:0;min-width:44px}
+#macClose:after{content:'';flex:none;width:18px;height:18px;border:2px solid #111;background:var(--paper);outline:3px solid var(--paper)}
+#macClose:active:after,#macClose:hover:after{background:#111}
+#macCV .paperActions,#macCV footer{
+ display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid var(--ink);padding:0 10px
+}
+#macCV footer{border:0;border-top:2px solid var(--ink);gap:10px}
+#macCV footer button{font:700 23px/1 monospace;padding:0;min-width:44px}
+#macCV footer button:disabled{opacity:.3;cursor:default}
+#macCV footer output{white-space:nowrap;letter-spacing:0;font-size:14px}
+#macCV select{width:min(500px,78%);min-width:0;min-height:42px;border:0;border-radius:0;text-overflow:ellipsis;cursor:pointer;background:var(--paper)}
+#macCV .paperActions>div{display:flex;align-items:center}
+#macCV .paperActions button,#macCV summary{font-weight:bold;font-size:15px;letter-spacing:-.03em;min-width:44px;padding:0 9px}
+#macCV .paperActions [aria-pressed=true],#macCV .paperActions button:hover,#macCV details[open] summary,#macCV summary:hover,#macCV footer button:enabled:hover{
+ background:var(--ink);color:var(--paper);outline-color:var(--paper)
+}
+#macCV details{border:none;margin:0;padding:0}
+#macCV summary{display:flex;min-height:44px;align-items:center;justify-content:center;gap:7px}
+#macCV summary::-webkit-details-marker{display:none}
+#macCV summary bdi{color:inherit;background:transparent;padding:0}
+.resFiles{font:600 16px/1.25 var(--mono);letter-spacing:-.03em}
+.resFiles strong{display:block;margin:11px 0 4px;padding-block:6px;border-bottom:1px solid}
+.resFiles a{min-height:44px;justify-content:space-between;align-items:center;width:100%;gap:12px;padding:4px}
+.resFiles a bdi{white-space:nowrap;font-size:14px}
+#cvFiles{margin-top:24px;padding-top:5px;border-top:1px solid #191a1977}
+#cvFiles summary{font-size:17px}
+#cvFiles a{font-size:16px}
+#macSave .resFiles{
+ position:absolute;inset-block-start:88px;inset-inline-end:7px;z-index:2;
+ background:var(--paper);border:2px solid var(--ink);box-shadow:3px 3px #111;padding:0 10px 8px;
+ width:min(370px,95%);max-height:calc(100% - 100px);overflow:auto;overscroll-behavior:contain
+}
+#macSave .resFiles bdi{color:inherit;background:transparent}
+#macSave .resFiles a:hover{background:#111;color:var(--paper)}
+#macCV .paperMain{display:grid;grid-template-columns:min(29%,260px) minmax(0,1fr);min-height:0}
+#macCV .paperIndex,#macCV .paperText{overflow:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}
+#macCV .paperIndex{display:block;padding:9px 0;border-right:2px solid var(--ink);background:#f0f0e9}
+#macCV .paperIndex button{
+ display:flex;text-align:start;justify-content:start;align-items:baseline;line-height:1.24;font-size:15px;
+ width:100%;padding:12px 10px;overflow-wrap:anywhere;gap:14px
+}
+#macCV .paperIndex span{font-size:13px;font-weight:400}
+#macCV .paperIndex button[aria-current=page],#macCV .paperIndex button:hover{
+ color:var(--paper);background:var(--ink);outline-color:var(--paper)
+}
+#macCV .paperText{
+ background:var(--paper);padding:clamp(16px,3vw,38px);
+ user-select:text;-webkit-user-select:text;overflow-wrap:anywhere;font-weight:500;
+ scrollbar-width:auto;scrollbar-color:#262723 #ddded5
+}
+#macCV .stationery{display:flex;align-items:center;justify-content:space-between;font-size:14px;border-bottom:3px double;padding-bottom:7px}
+#macCV .stationery span:first-child{background:#111;color:var(--paper);font-weight:bold;padding:2px 6px}
+#macCV h2{margin:18px 0 22px;font:700 clamp(25px,3.8vw,40px)/1.07 'Courier New',monospace;letter-spacing:-.065em}
+#macCV h3{margin:21px 0 6px;font:700 clamp(17px,2vw,20px)/1.24 'Courier New',monospace;letter-spacing:-.045em}
+#macCV p{margin:0;font:500 clamp(16px,2vmin,18px)/1.55 Manrope,sans-serif;letter-spacing:0}
+#macCV .paperText a{border-top:1px solid;margin-top:24px;width:100%;font-size:15px;text-decoration:underline}
+#macCV .paperText .regulation{padding-top:14px;border-top:1px dotted;margin-top:20px;font-size:14px;font-weight:500;line-height:1.5}
+@media(max-width:720px){
+ #macCV .paperIndex{display:none}
+ #macCV .paperMain{grid-template-columns:minmax(0,1fr)}
+ #macCV footer{gap:4px;padding-inline:3px}
+ #macCV .paperActions{padding:0 3px}
+ #macCV select{font-size:16px}
+}
+@media(max-width:460px),(max-height:475px){
+ #macCV summary span{display:none}
+ #macCV{height:97dvh}
+}
+@media (max-height:550px){
+ #retro .macFiles{top:46%}
+ #retro .macFiles svg{width:54px}
+ #openHint{font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #macCV[open]{animation:openFile .28s cubic-bezier(.16,.76,.26,1)}
+ @keyframes openFile{from{transform:translate(6%,-1%) scale(.78);opacity:.2}}
+}

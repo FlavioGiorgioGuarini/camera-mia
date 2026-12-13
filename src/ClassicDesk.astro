@@ -1,12 +1,22 @@
 ---
 import {classicCopy} from './lib/classic-copy'
+import {resumeCopy} from './lib/resume-copy'
+import {routeLabels} from './lib/route-labels'
+import ClassicLetter from './ClassicLetter.astro'
+import {edition,letterName} from './lib/cv-edition'
+import Trash from './Trash.astro'
+import ClassicResume from './ClassicResume.astro'
 import './classic-desk.css'
+import './finder.css'
 const {lang,folio}=Astro.props
 const m=classicCopy(lang)
+const ed=await edition(lang)
+const cv=routeLabels(lang).cv
 const dir=['ar','he'].includes(lang)?'rtl':'ltr'
 ---
 <button id="macWake" type="button" aria-label={m.wake}><span dir={dir}>{m.wake} <b aria-hidden="true">↵</b></span></button>
 <div id="macWelcome" aria-hidden="true" dir={dir}>
+ <div class="welcomePane">
  <svg viewBox="0 0 42 46" shape-rendering="crispEdges" aria-hidden="true">
   <path fill="currentColor" d="M4 0H38V2H40V39H38V44H36V46H6V44H4V39H2V2H4Z"/>
   <path fill="#fffff8" d="M4 2H38V37H4ZM6 39H36V43H6Z"/>
@@ -14,7 +24,8 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
   <path fill="#fff" d="M8 7H34V26H8Z"/>
   <path fill="currentColor" d="M14 11H16V15H14ZM26 11H28V15H26ZM20 10H22V18H19V16H20ZM13 18H15V20H17V21H25V20H27V18H29V21H27V22H25V23H17V22H15V21H13Z"/>
  </svg>
- <strong>{m.welcome}</strong>
+ <strong>{ed.welcome}</strong>
+ </div>
 </div>
 <section id="retro" dir={dir} aria-label="Macintosh Classic" hidden>
  <div class="retroBar">
@@ -33,6 +44,9 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
    <button aria-controls="fileCommands" aria-expanded="false">{m.file}</button>
    <div id="fileCommands" class="retroMenu" hidden>
     <button data-command="open">{m.open}<small dir="ltr">↵</small></button>
+    <button data-command="resume">{cv}…</button>
+    <button data-command="letter">{ed.title}…</button>
+    <button data-command="disk">Macintosh HD</button>
     <button data-command="info">{m.info}…</button>
     <button data-command="close">{m.close}</button>
    </div>
@@ -40,20 +54,48 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
   <div>
    <button aria-controls="viewCommands" aria-expanded="false">{m.view}</button>
    <div id="viewCommands" class="retroMenu" hidden>
+    <button data-command="icons" aria-pressed="true">{ed.icons}</button>
+    <button data-command="list" aria-pressed="false">{ed.list}</button>
     <button data-command="paper">{m.background}</button>
     <button data-command="sound">{m.sound} <span></span></button>
+   </div>
+  </div>
+  <div>
+   <button aria-controls="specialCommands" aria-expanded="false">{ed.special}</button>
+   <div id="specialCommands" class="retroMenu" hidden>
+    <button data-command="note">{m.note}…</button>
+    <button data-command="clock">{m.clock}</button>
+    <button data-command="fortune" dir="ltr">ID = 03</button>
    </div>
   </div>
   <button class="macClock" data-command="clock" aria-label={m.clock}><time dir="ltr"></time></button>
  </div>
  <div class="shortcuts">
-  <button data-command="about">
-   <svg viewBox="0 0 42 33" aria-hidden="true"><path fill="#fff" stroke="#111" stroke-width="2" d="M2 16L8 3H34L40 16V29H2Z"/><path d="M2 16H40M6 22H10M23 22H36" stroke="#111" stroke-width="2"/></svg><bdi>Macintosh</bdi>
+  <button data-command="disk" id="macDisk">
+   <svg viewBox="0 0 42 33" aria-hidden="true"><path fill="#fff" stroke="#111" stroke-width="2" d="M2 16L8 3H34L40 16V29H2Z"/><path d="M2 16H40M6 22H10M23 22H36" stroke="#111" stroke-width="2"/></svg><bdi>Macintosh HD</bdi>
   </button>
   <button data-command="note">
    <svg viewBox="0 0 42 40" aria-hidden="true"><path fill="#fff" stroke="#111" stroke-width="2" d="M6 5H36V29L29 37H6ZM36 29H28V37M11 14H30M11 20H30M11 26H24M12 2V9M18 2V9M24 2V9M30 2V9"/></svg><bdi>{m.note}</bdi>
   </button>
+  <Trash lang={lang}/>
  </div>
+ <div id="systemFolder" role="region" aria-label="Macintosh HD">
+  <div class="folderTitle" dir="ltr">
+   <button data-command="hideDisk" aria-label={m.close}></button>
+   <strong>Flavio Giorgio Guarini</strong>
+   <button data-command="zoomDisk" aria-label={ed.grow} data-grow={ed.grow} data-shrink={ed.shrink}></button>
+  </div>
+  <div class="diskInfo">
+   <span>{ed.items}</span>
+   <span class="availability">{ed.remote}</span>
+   <button data-command="list" aria-pressed="false" aria-label={ed.list} data-list={ed.list} data-icons={ed.icons}>
+    <svg viewBox="0 0 24 18" shape-rendering="crispEdges" aria-hidden="true">
+     <path class="lines" d="M1 1h3v3H1zM7 1h16v3H7zM1 7h3v3H1zM7 7h16v3H7zM1 13h3v3H1zM7 13h16v3H7z"/>
+     <path class="squares" d="M3 0h7v7H3zM14 0h7v7H14zM3 10h7v7H3zM14 10h7v7h-7z"/>
+    </svg>
+   </button>
+  </div>
+ <div class="macFiles" dir="ltr">
  <button id="cameraFile" aria-label={m.enter} aria-describedby="openHint" aria-pressed="false">
   <svg viewBox="0 0 76 74" shape-rendering="crispEdges" aria-hidden="true">
    <path fill="#111" d="M6 4H57V8H61V12H65V16H69V20H73V72H6Z"/>
@@ -66,7 +108,41 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
   </svg>
   <bdi>Camera mia</bdi>
  </button>
- <div id="openHint">{m.hint}</div>
+ <button id="resumeFile" data-command="resume" aria-label={cv} aria-haspopup="dialog" aria-describedby="openHint">
+  <svg viewBox="0 0 76 74" shape-rendering="crispEdges" aria-hidden="true">
+   <path fill="#111" d="M7 10H63V71H7ZM12 5H68V66H12ZM17 0H57V4H61V8H65V12H69V16H73V61H17Z"/>
+   <path fill="#fffffa" d="M10 13H12V66H60V68H10ZM15 8H17V61H65V63H15ZM20 3H54V20H70V58H20ZM57 6H60V10H64V14H68V17H57Z"/>
+   <path fill="#111" d="M30 10H44V13H47V27H44V30H30V27H27V13H30ZM30 33H44V36H49V40H25V36H30ZM51 24H65V27H51ZM51 31H65V34H51ZM25 44H65V47H25ZM25 51H59V54H25Z"/>
+   <path fill="#fffffa" d="M30 18H34V15H44V25H41V27H33V25H30Z"/>
+   <path d="M33 19H35V22H33ZM39 19H41V22H39ZM35 24H39V25H35Z"/>
+  </svg>
+  <bdi>CV</bdi>
+ </button>
+ <button id="letterFile" data-command="letter" aria-label={ed.title+' · '+letterName} aria-haspopup="dialog">
+  <svg viewBox="0 0 76 74" shape-rendering="crispEdges" aria-hidden="true">
+   <path fill="#111" d="M15 5H53V9H57V13H61V17H65V47H73V70H3V47H15Z"/>
+   <path fill="#fff" d="M18 8H50V21H62V48H18ZM53 11H56V15H59V18H53Z"/>
+   <path d="M23 16H43V19H23ZM23 24H57V27H23ZM23 31H57V34H23ZM23 38H46V41H23Z"/>
+   <path fill="#fff" d="M6 51L22 59L6 66ZM70 51L54 59L70 66ZM13 67L27 60H49L63 67ZM11 50H65L41 61H35Z"/>
+   <path d="M30 54H36V57H39V54H46V61H43V64H40V67H36V64H33V61H30Z"/>
+  </svg>
+  <bdi>{letterName}</bdi>
+ </button>
+ </div>
+ <div id="openHint">{m.hint}<span>{resumeCopy(lang).read}</span></div>
+ </div>
+ <dialog id="macLuck" aria-label={ed.message}>
+  <p>
+   <svg viewBox="0 0 32 32" width="44" height="44" aria-hidden="true" shape-rendering="crispEdges">
+    <path d="M7 6H2V3H9V7H12V9H20V7H23V3H30V6H25V9H22V12H25V15H30V18H25V21H30V24H24V27H21V30H11V27H8V24H2V21H7V18H2V15H7V12H10V9H7Z"/>
+    <path fill="white" d="M11 12H14V15H11ZM18 12H21V15H18ZM15 18H17V28H15Z"/>
+   </svg>
+   {ed.message}
+  </p>
+  <form method="dialog"><button value="close">{m.close}</button><button value="letter">{ed.title}</button></form>
+ </dialog>
+ <ClassicLetter lang={lang}/>
+ <ClassicResume lang={lang}/>
  <div class="retroWindow" hidden role="region">
   <header><button aria-label={m.close} data-command="close"></button><strong></strong></header>
   <div class="retroPage" data-app="about" hidden>

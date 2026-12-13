@@ -1,0 +1,40 @@
+---
+import EditionPicker from './EditionPicker.astro'
+import {edition} from './lib/cv-edition'
+import ResumeFiles from './ResumeFiles.astro'
+import {routeLabels} from './lib/route-labels'
+import {resumeCopy} from './lib/resume-copy'
+import {texts} from './lib/catalog'
+import './classic-resume.css'
+const {lang}=Astro.props, l=routeLabels(lang), t=texts(lang), m=resumeCopy(lang), e=await edition(lang)
+---
+<dialog id="macCV" aria-label="CV · Flavio Giorgio Guarini">
+ <div class="paperWindow">
+  <header>
+   <button id="macClose" aria-label={t.close} autofocus></button>
+   <strong dir="ltr">CV · Flavio Giorgio Guarini</strong>
+  </header>
+  <div class="paperActions">
+   <EditionPicker lang={lang} label={e.language}/>
+   <details id="macSave">
+    <summary><span>{m.download}</span> <bdi>PDF ↓</bdi></summary>
+    <ResumeFiles lang={lang}/>
+   </details>
+  </div>
+  <div class="paperMain" dir="ltr">
+   <nav aria-label={l.journey} class="paperIndex"></nav>
+   <div class="paperText" role="region" aria-label={l.cv} tabindex="0">
+    <div class="stationery"><span>FGG</span><span>CV / 2026</span></div>
+    <h2></h2>
+    <div class="paperEntries"></div>
+    <a href="mailto:guariniflavio@gmail.com">guariniflavio@gmail.com</a>
+   </div>
+  </div>
+  <footer dir="ltr">
+   <button class="prevSheet" aria-label={t.prev}>←</button>
+   <select class="sheetPicker" aria-label={m.page}></select>
+   <output aria-live="polite"></output>
+   <button class="nextSheet" aria-label={t.next}>→</button>
+  </footer>
+ </div>
+</dialog>

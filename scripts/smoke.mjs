@@ -37,10 +37,10 @@ for(const lang of ['',...Object.keys(langs)]){
  assert.equal(Object.keys(intro).length,20)
  assert(Object.values(intro).every(s=>s.trim()))
  if(lang&&lang!=='en')assert.notEqual(intro.hint,classicCopy('en').hint)
- for(const key of ['macWake','macWelcome','cameraFile','openHint','retro','systemCommands','fileCommands','viewCommands']){
+ for(const key of ['macWake','macWelcome','systemFolder','cameraFile','resumeFile','letterFile','macLetter','macTrash','macLuck','specialCommands','macCV','macSave','openHint','retro','systemCommands','fileCommands','viewCommands']){
   assert(loader.includes('id="'+key+'"'),lang+' Macintosh '+key)
  }
- assert(loader.includes(intro.welcome)&&loader.includes('Camera mia</bdi>'))
+ assert(loader.includes(json('cv/'+(lang||'it')).welcome)&&loader.includes('Camera mia</bdi>'))
  assert(html.includes('id="parchment"')&&html.includes('id="acknowledgements"')&&html.includes('https://www.openstreetmap.org/copyright')&&html.includes('licenses.txt'),lang+' credit sheet')
  assert(loader.includes('id="bootExit"')&&loader.includes('href="#portfolio"'),lang+' HTML escape during startup')
  for(const id of ['cvItem','cvZoom','cvTurn'])assert(html.includes('id="'+id+'"'),lang+' '+id)
@@ -194,15 +194,29 @@ for(const suffix of ['-s','']){
 console.log('PASS · 17 unique short-film scores')
 
 // The training marks have their own approved assets. Do not copy a source CV.
-for(const lang of ['it','en']){
- const profile=json('journey')[lang]
+for(const lang of Object.keys(langs)){
+ const localized=json('cv/'+lang)
+ const profile=json('journey')[lang]||localized.sections
+ const txt=fs.readFileSync(dist+'letters/'+lang+'.txt','utf8')
+ assert.equal(txt,localized.body.join('\n\n')+'\n')
+ assert(txt.includes('guariniflavio@gmail.com')&&txt.includes('Camera mia'))
+ assert(localized.privacy.includes('2016/679')&&localized.remote.length>6)
  assert.equal(profile.length,9)
  assert.equal(profile[4].entries.length,6)
- assert.equal(profile.flatMap(c=>c.entries).length,35)
+ assert.equal(profile.flatMap(c=>c.entries).length,37)
+ const projects=JSON.stringify(profile[3].entries)
+ for(const word of ['Camera mia','TypeScript','Playwright','GitHub Pages','Domain'])assert(projects.includes(word),lang+' '+word)
 }
 for(const lang of ['',...Object.keys(langs)]){
  const html=fs.readFileSync(dist+(lang?lang+'/':'')+'index.html','utf8')
  for(let n=1;n<=9;n++)assert(html.includes('id="cv-'+n+'"'))
+ for(const name of [...Object.keys(langs).map(k=>'cv-'+k),'ats-it','ats-en','ats-us']){
+  const file=fs.readFileSync(dist+name+'.pdf')
+  assert(file.toString('ascii',0,5)==='%PDF-'&&file.length<(['cv-ja','cv-zh-Hans'].includes(name)?1400000:1000000))
+  for(const block of ['cvFiles','macSave']){
+   assert(html.split('id="'+block+'"')[1].split('</details>')[0].includes('/camera-mia/'+name+'.pdf'),lang+' '+block+' '+name)
+  }
+ }
  for(const id of ['boot','thm'])assert(html.includes('data-exhibit="'+id+'"'))
  assert(html.includes('Top 3%')&&html.includes('44 / 167'))
 }
@@ -224,4 +238,4 @@ assert.equal(rod.meshes[0].primitives[0].targets.length,1)
 assert(rod.images.length===3&&rod.images.every(x=>Number.isInteger(x.bufferView)&&!x.uri))
 assert(rod.buffers.length===1&&!rod.buffers[0].uri)
 assert.equal(rod.meshes.reduce((n,m)=>n+rod.accessors[m.primitives[0].indices].count,0),9450*3)
-console.log('PASS · nine sections, 35 entries, two profile marks, local flexible rod, eight surface maps')
+console.log('PASS · nine sections, 37 entries in 14 languages, 14 text letters, 17 PDF files, two profile marks, local flexible rod, eight surface maps')

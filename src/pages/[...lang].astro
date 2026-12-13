@@ -8,12 +8,15 @@ import '../style.css'
 import '../terminal.css'
 import Terminal from '../Terminal.astro'
 import Credits from '../Credits.astro'
+import {edition,direction,letterName} from '../lib/cv-edition'
+import ResumeFiles from '../ResumeFiles.astro'
+import {resumeCopy} from '../lib/resume-copy'
 import '../cv-display.css'
 import '../sponsor.css'
 import '../mixer.css'
 import '../lighting.css'
 export function getStaticPaths(){return [undefined,...Object.keys(langs)].map(lang=>({params:{lang}}))}
-const lang=Astro.params.lang||'it',t=texts(lang)
+const lang=Astro.params.lang||'it',t=texts(lang),cvInfo=await edition(lang)
 import Journey from '../Journey.astro'
 import {routeLabels} from '../lib/route-labels'
 const l=routeLabels(lang)
@@ -91,7 +94,10 @@ const cover=site.cover==='leon'?'leon':'studio'
 <section id="portfolio" tabindex="-1">
 <div class="foliohead"><div class="overline"><b></b>{t.bio} / Bari</div><a href="#home">Camera mia ↑</a></div>
 <h2>Flavio Giorgio <em>Guarini</em></h2>
-<div class="bio"><p>{t.intro}</p><div class="links"><button hidden id="readCv">{l.cv} ↗</button><a href="#cv">{l.journey} ↓</a>{['it','en'].map(l=><a href={base+'cv-'+l+'.pdf'}>CV {l.toUpperCase()} ↓</a>)}<a href="#contact">{t.contact} ↘</a><a class="sponsorLink" href="#collab">{t.sponsor} <span aria-hidden="true">↓</span></a></div></div>
+<div class="bio"><p>{t.intro}</p><div class="links"><button hidden id="readCv">{l.cv} ↗</button><a href="#cv">{l.journey} ↓</a><a href="#contact">{t.contact} ↘</a><a class="sponsorLink" href="#collab">{t.sponsor} <span aria-hidden="true">↓</span></a></div>
+<p class="remoteOnly">{cvInfo.remote}</p>
+<a class="txtLink" href={base+'letters/'+lang+'.txt'} download={letterName+'.txt'}>{cvInfo.title} · TXT ↓</a>
+<details id="cvFiles"><summary>{resumeCopy(lang).download} · PDF / ATS ↓</summary><ResumeFiles lang={lang}/></details></div>
 <Journey lang={lang}/>
 <h3>{t.works}</h3>
 {[['VISIONOIR',t.work1],['NOCTURNE',t.work2],['170 BPM',t.work3]].map(([name,body],i)=><article><small>0{i+1}</small><h4>{name}</h4><div>{body}<br/>{i===0&&<a href={vision} target="_blank" rel="noopener noreferrer">VISIONOIR ↗</a>}{i===2&&<button id="play">{t.listen} · Filo di ritorno ▷</button>}</div></article>)}
@@ -146,11 +152,11 @@ const cover=site.cover==='leon'?'leon':'studio'
     <button id="cvZoom" aria-label={l.explore} title={l.explore}><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg></button>
    </div>
   </div>
-  <div class="cvScroll" tabindex="0" role="region" aria-label={l.journey} lang={lang==='it'?'it':'en'}></div>
+  <div class="cvScroll" tabindex="0" role="region" aria-label={l.journey} lang={lang} dir={direction(lang)}></div>
  </div>
  <div class="cvFoot">
   <nav class="cvTabs" aria-label={l.journey}></nav>
-  <div class="cvDownloads">{['it','en'].map(code=><a href={base+'cv-'+code+'.pdf'} download>PDF &nbsp; {code.toUpperCase()} ↓</a>)}</div>
+  <div class="cvDownloads">{[lang,lang==='en'?'it':'en'].map(code=><a href={base+'cv-'+code+'.pdf'} download>PDF &nbsp; {code.slice(0,2).toUpperCase()} ↓</a>)}</div>
  </div>
 </dialog>
 <dialog id="showcase" aria-label={l.journey}>
@@ -158,7 +164,7 @@ const cover=site.cover==='leon'?'leon':'studio'
  <div class="viewerBody">
   <div id="showroom"><span>{l.drag}</span><button id="spin" aria-label={l.turn}>⟳</button></div>
   <div id="story" tabindex="0"><div class="viewerNav" dir="ltr"><button data-station="thm">TryHackMe</button><button data-station="boot">Boot.dev</button></div>
-   <div id="storyMain" lang={lang==='it'?'it':'en'} dir="ltr"></div>
+   <div id="storyMain" lang={lang} dir={direction(lang)}></div>
   </div>
  </div>
  <div class="viewerFoot" dir="ltr"><button id="past" aria-label={t.prev}>←</button><div>{Array.from({length:9},(_,i)=><button data-no={i+1}>0{i+1}</button>)}</div><button id="future" aria-label={t.next}>→</button></div>

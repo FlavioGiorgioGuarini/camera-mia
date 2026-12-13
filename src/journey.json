@@ -9,7 +9,7 @@
         ],
         [
           "Bari · Italia",
-          "Studio Ingegneria informatica e Comunicazione e multimedialità. Lavoro in italiano, inglese e spagnolo. Sono disponibile al trasferimento in Italia o all’estero e al lavoro in sede, ibrido o da remoto. Cittadinanza UE, patenti AM e B."
+          "Studio Ingegneria informatica e Comunicazione e multimedialità. Lavoro in italiano, inglese e spagnolo. Cerco esclusivamente un lavoro al 100% da remoto per aziende di tutto il mondo. Cittadinanza UE, patenti AM e B."
         ],
         [
           "Come verifico il lavoro",
@@ -62,6 +62,14 @@
     {
       "title": "Progetti tecnici",
       "entries": [
+        [
+          "Camera mia · Dicembre 2026",
+          "Ho ideato e diretto la realizzazione di un portfolio interattivo a partire da foto e scansione 3D del mio studio. Il sito integra un desktop Macintosh, una postazione a due schermi, strumenti musicali, un enigma e gli otto capitoli di Domain. Il portfolio HTML è accessibile anche senza WebGL."
+        ],
+        [
+          "QA e pubblicazione · Astro, TypeScript, Three.js",
+          "Ho documentato su iPhone i difetti di navigazione, zoom e caricamento. Le verifiche con Playwright su Chromium e WebKit coprono comandi touch, tastiera e percorsi di recupero. Il progetto usa WebGL 2, Web Audio e 14 lingue per l’interfaccia. GitHub Actions esegue build e test prima del rilascio su GitHub Pages."
+        ],
         [
           "NOCTURNE · Echoes of Flavio",
           "Nella versione locale 0.3.4 del 31 ottobre 2026 ho integrato interazioni, dialoghi, missioni, salvataggi e audio con Godot, GDScript e COGITO. Ho attraversato 11 capitoli di seguito e verificato 7 scenari finali nella build esportata."
@@ -196,7 +204,7 @@
         ],
         [
           "Bari · Italy",
-          "I study Computer Engineering and Communication and Multimedia. I work in Italian, English and Spanish. I’m an EU citizen open to relocation in Italy and abroad, and to on-site, hybrid or remote work. AM and B driving licences."
+          "I study Computer Engineering and Communication and Multimedia. I work in Italian, English and Spanish. I’m an EU citizen looking exclusively for fully remote roles with companies anywhere in the world. AM and B driving licences."
         ],
         [
           "How I check my work",
@@ -249,6 +257,14 @@
     {
       "title": "Technical projects",
       "entries": [
+        [
+          "Camera mia · December 2026",
+          "I conceived and directed an interactive portfolio based on photographs and a 3D scan of my studio. It brings together a vintage Macintosh desktop, a dual-screen workstation, musical instruments, a puzzle and the eight chapters of Domain. The HTML portfolio is also accessible without WebGL."
+        ],
+        [
+          "QA and release · Astro, TypeScript, Three.js",
+          "I documented navigation, zoom and loading issues on iPhone. Playwright checks in Chromium and WebKit cover touch controls, keyboard navigation and recovery paths. The project uses WebGL 2 and Web Audio, with UI in 14 languages. GitHub Actions runs builds and tests before deployment to GitHub Pages."
+        ],
         [
           "NOCTURNE · Echoes of Flavio",
           "For the local 0.3.4 release on 31 October 2026, I integrated interactions, dialogue, quests, saves and audio using Godot, GDScript and COGITO. I played through 11 chapters continuously and tested 7 ending scenarios in the exported build."

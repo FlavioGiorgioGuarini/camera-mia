@@ -1,0 +1,7 @@
+---
+import {langs} from './lib/catalog'
+const {lang,label}=Astro.props
+---
+<select class="editionSelect" aria-label={label} dir="auto">
+ {Object.entries(langs).map(([code,text])=><option lang={code} value={code} selected={lang===code}>{text}</option>)}
+</select>
