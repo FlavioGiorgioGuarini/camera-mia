@@ -93,6 +93,29 @@ export function run(host:HTMLElement,o:Options){
  const mark=make('div',head,'mark','DOMAIN'),hp=make('div',head,'life'),bar=make('div',hp,'bar'),count=make('span',head,'hp')
  const objective=make('div',ui,'objective'),detail=make('div',ui,'detail'),text=make('div',ui,'caption')
  objective.setAttribute('aria-live','polite');text.setAttribute('aria-live','polite')
+ const strip=make('div',ui,'strip'),roll=make('i',strip,'roll'),subtitle=make('div',ui,'subtitle')
+ strip.setAttribute('role','progressbar')
+ subtitle.dir='auto';subtitle.setAttribute('aria-live','polite')
+ let tinted=-1,lastPercent=-1
+ function screening(){
+  const view=w.screening
+  if(!view&&lastPercent===-1)return
+  root.classList.toggle('cr-screening',!!view)
+  root.classList.toggle('cr-turned',!!view?.paused)
+  if(!view){lastPercent=-1;subtitle.textContent='';return}
+  if(subtitle.textContent!==view.subtitle)subtitle.textContent=view.subtitle
+  if(tinted!==view.accent){
+   tinted=view.accent
+   strip.style.setProperty('--reel','#'+tinted.toString(16).padStart(6,'0'))
+  }
+  const percent=Math.floor(view.fraction*100)
+  if(percent!==lastPercent){
+   lastPercent=percent
+   strip.setAttribute('aria-label',objective.textContent||'Domain')
+   strip.setAttribute('aria-valuenow',String(percent))
+  }
+  roll.style.transform='scaleX('+view.fraction+')'
+ }
  const btn=(p:HTMLElement,cls:string,label:string,act:()=>void)=>{
   const b=make('button',p,cls,label);b.type='button';b.onclick=act;return b
  }
@@ -431,7 +454,7 @@ export function run(host:HTMLElement,o:Options){
     if(w.mild||fatal>=1.05||f.skip){menu('dead');return}
    }
    injuryView?.render(dt,w.mild,w.reduced)
-   choices();dial(chapter===6&&w.driving&&w.hp>0?w.mach:undefined,chapter===2&&w.hp>0?w.kph:undefined)
+   choices();screening();dial(chapter===6&&w.driving&&w.hp>0?w.mach:undefined,chapter===2&&w.hp>0?w.kph:undefined)
    if(finished){if(chapter===chapters.length-1){try{localStorage.removeItem(slot)}catch{}menu('end')}else void start({chapter:chapter+1},chapter===0&&elapsed>=78&&!f.skip);return}
    if(!w.cinematic){
     w.camera.position.copy(w.pos);w.camera.position.y+=w.eye

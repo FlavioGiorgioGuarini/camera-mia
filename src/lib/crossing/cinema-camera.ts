@@ -35,9 +35,24 @@ export function approach(t:number,x:number,z:number,yaw:number,pitch:number,fina
 // The curved screen is nearest at its bottom corners. Keep a margin for
 // perspective and the upward pitch, including after landscape → portrait.
 export function screenSeat(aspect:number,fov:number,eye:number){
- const width=tan(fov*PI/360)*aspect
+ const tangent=tan(fov*PI/360),width=tangent*aspect
  const distance=Math.min(15,Math.max(7.5,.87+4.59/width))
- return {distance,pitch:atan2(3.19-eye,distance),zoom:Math.min(1,width*(distance-.87)/4.59)}
+ // A wider handset's native FOV otherwise leaves the film very small
+ // after rotation. Reserve headroom and the strip below for subtitles.
+ return {distance,pitch:atan2(3.19-eye,distance),zoom:Math.min(1.81*tangent,width*(distance-.87)/4.59)}
+}
+
+// Project the screen's centre with the *current* pose, before the engine
+// copies it into Three's camera. Keep the angular guard for very wide FOVs.
+export function watchingScreen(x:number,z:number,eye:number,yaw:number,pitch:number,
+ camera:{aspect:number,fov:number,zoom:number}){
+ const dz=5.11+z,dy=3.19-eye
+ const forward=cos(yaw)*dz+sin(yaw)*x,right=sin(yaw)*dz-cos(yaw)*x
+ const up=cos(pitch)*dy-sin(pitch)*forward
+ const depth=cos(pitch)*forward+sin(pitch)*dy
+ const half=depth*tan(camera.fov*PI/360)/camera.zoom
+ return depth>0 && Math.abs(right)<half*camera.aspect*.8 && Math.abs(up)<half*.8
+   && forward>.89*Math.hypot(x,dz) && Math.abs(pitch-atan2(dy,Math.hypot(x,dz)))<.49
 }
 
 // An auditorium is placed behind the selected opening. Its screen faces the

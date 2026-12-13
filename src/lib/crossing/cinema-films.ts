@@ -23,12 +23,20 @@ export const festival = [
 ] as const
 export const filmLength=8
 export const number=(i:number)=>String(i+1).padStart(2,'0')
+export const filmClock=(seconds:number,reduced:boolean)=>{
+  const rate=reduced?6:12
+  const frameTime=Math.floor(seconds*rate)/rate
+  return {frameTime,storyTime:Math.max(0,Math.min(8,(frameTime-1.31)*8/5.15))}
+}
+export function restoredLine(recovered:Echoes,t:number,reduced:boolean){
+  return t<3.86&&!reduced?recovered.lines[Math.min(2,Math.floor(t/1.29))]:recovered.caption
+}
 const ink='#160f20', paper='#f9ebce', blue='#5f6680', white='#fff8e4'
-export function paint(ctx:CanvasRenderingContext2D,id:number,seconds:number,it:boolean,reduced:boolean,copy?:CinemaText,recovered?:Echoes){
+export function paint(ctx:CanvasRenderingContext2D,id:number,seconds:number,it:boolean,reduced:boolean,copy?:CinemaText,recovered?:Echoes,externalText=false){
   const film=festival[id], red='#'+film[4].toString(16).padStart(6,'0')
-  const frameTime=Math.floor(seconds*(reduced?6:12))/(reduced?6:12)
+  const {frameTime,storyTime}=filmClock(seconds,reduced)
   // Keep the entire middle reel, compressing its own clock between the two cuts.
-  const t=recovered?frameTime:Math.max(0,Math.min(8,(frameTime-1.31)*8/5.15))
+  const t=recovered?frameTime:storyTime
   const {sin,cos,PI}=Math, two=PI*2
   const cut=(at:number,d:number)=>{const a=Math.max(0,Math.min(1,(t-at)/d));return a*a*(3-2*a)}
   const a=cut(.3,2),b=cut(2.4,2.1),c=cut(4.7,1.9)
@@ -52,6 +60,16 @@ export function paint(ctx:CanvasRenderingContext2D,id:number,seconds:number,it:b
   function caption(s:string,x:number,y:number,sz:number,color=ink){
     ctx.fillStyle=color;ctx.font='900 '+sz+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle'
     ctx.fillText(s,x,y,900)
+  }
+  // When the HTML subtitle is visible, the print carries an optical
+  // soundtrack in its lower margin instead of a second, tiny subtitle.
+  function track(){
+    const phase=reduced?0:frameTime*6
+    for(let i=0;i<116;i++){
+      const u=i*.27+phase
+      const h=2+Math.abs(9*sin(u*.4+id)*cos(3*u)+5*sin(u))
+      rect(38+8*i,474-h,4,h*2,i%8===0?red:'#948895')
+    }
   }
   function at(x:number,y:number,rotation:number,scale:number,fn:()=>void){
     ctx.save();ctx.translate(x,y);ctx.rotate(rotation);ctx.scale(scale,scale);fn();ctx.restore()
@@ -282,12 +300,12 @@ export function paint(ctx:CanvasRenderingContext2D,id:number,seconds:number,it:b
       }
     })
     range(4,i=>rect(0,164+i*51,1000*(1-reveal),27))
-    const part=reduced?2:Math.min(2,Math.floor(t/1.29))
     ctx.restore()
     ctx.direction=copy?.rtl?'rtl':'ltr'
     rect(0,0,1000,56);rect(0,448,1000,52)
     caption(recovered.frame.toUpperCase(),500,29,25,white)
-    caption(t<3.86&&!reduced?recovered.lines[part]:recovered.caption,500,475,25,white)
+    if(externalText)track()
+    else caption(restoredLine(recovered,t,reduced),500,475,25,white)
     ctx.restore()
     return
   }
@@ -470,7 +488,8 @@ export function paint(ctx:CanvasRenderingContext2D,id:number,seconds:number,it:b
   const translated=copy?.films[id]
   ctx.direction=copy?.rtl?'rtl':'ltr'
   caption((translated?.[0]??film[it?0:1]).toLocaleUpperCase(copy?.locale),533,29,25,white)
-  caption(t>4?(translated?.[1]??film[it?2:3]):'•   •   •',500,475,25,white)
+  if(externalText)track()
+  else caption(t>4?(translated?.[1]??film[it?2:3]):'•   •   •',500,475,25,white)
   rect(0,496,1000*Math.min(1,frameTime/filmLength),4,red)
   ctx.restore()
 }

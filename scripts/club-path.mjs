@@ -1,7 +1,7 @@
 import {strict as assert} from 'node:assert'
 import {registerHooks} from 'node:module'
 import {Group,PerspectiveCamera,Raycaster,Vector3,Box3,Matrix4} from 'three'
-import {entrance,approach,screenSeat,walkIn,walkOut,side,spans,doorZ,theatreMount,wallX,hinge,thresholdZ,gateZ,lobbyExit,hallShift} from '../src/lib/crossing/cinema-camera.ts'
+import {entrance,approach,screenSeat,watchingScreen,walkIn,walkOut,side,spans,doorZ,theatreMount,wallX,hinge,thresholdZ,gateZ,lobbyExit,hallShift} from '../src/lib/crossing/cinema-camera.ts'
 import {drumSound} from '../src/lib/crossing/club-motor.ts'
 
 const scope=new URL('../src/lib/crossing/',import.meta.url)
@@ -88,6 +88,17 @@ for(const fov of [68,79])for(const aspect of [320/900,393/852,375/812,1,16/9,852
   const x=i*4.21/24
   const p=new Vector3(x,y,-5.11+x*x*.034).project(camera)
   assert(Math.abs(p.x)<.96&&Math.abs(p.y)<.64&&p.z<1,JSON.stringify({p,aspect,fov}))
+ }
+ // Use Three's actual camera projection as an independent oracle. The previous
+ // angle-only test counted time even with the centre outside a narrow phone.
+ for(const x of [-.54,0,.54])for(const offset of [0,.16,.28,.46,-.46,Math.PI])for(const dy of [0,-.489,.458]){
+  const z=seat.distance-5.11,yaw=Math.atan2(x,seat.distance)+offset,pitch=seat.pitch+dy
+  view({x,z,pitch,yaw})
+  const p=new Vector3(0,3.19,-5.11).project(camera)
+  const playing=watchingScreen(x,z,eye,yaw,pitch,camera)
+  if(p.z>1||Math.abs(p.x)>=.8||Math.abs(p.y)>=.8)assert(!playing)
+  if(!offset&&!dy)assert(playing)
+  if(!x&&aspect<.5&&offset===.46&&!dy)assert(!playing)
  }
 }
 

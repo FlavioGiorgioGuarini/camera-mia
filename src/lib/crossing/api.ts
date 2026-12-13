@@ -24,6 +24,8 @@ export interface World {
   sound:(kind:'chime'|'impact'|'growl'|'step'|'click'|'rush'|'pulse',pan?:number)=>void
   music:(name:string)=>void
   project?:(position:number,playing:boolean)=>void
+  /** Synchronized with the projector. Absent outside a screening. */
+  screening?:{fraction:number;subtitle:string;paused:boolean;accent:number}
   /** Save a JSON-serializable resumable chapter state. Sparse checkpoints only. */
   checkpoint:(data:unknown)=>void
   done:()=>void

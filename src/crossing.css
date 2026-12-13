@@ -223,6 +223,46 @@
  .cr-touch .cr-dial[data-kind="bike"] small{font-size:9px;padding-left:4px}
 }
 .cr-driving :is(.cr-objective,.cr-detail):empty{display:none}
+
+/* The movie lives in 3D. Its readable text track follows the projector clock. */
+.cr-strip,.cr-subtitle{display:none}
+.cr-screening .cr-ui{background:linear-gradient(#05050aef,transparent 23%,transparent 75%,#06060a90)}
+.cr-screening :is(.cr-detail,.cr-objective){text-shadow:0 1px 3px #000,0 1px 8px #000}
+.cr-screening :is(.cr-header,.cr-tip,.cr-caption,.cr-run,.cr-light,.cr-use:not(.cr-live)){display:none}
+.cr-screening :is(.cr-detail,.cr-objective){
+ margin:0;max-width:min(550px,100% - 104px);padding:0 0 3px;background:none;text-wrap:balance
+}
+.cr-screening .cr-detail{color:#ebeadc}
+.cr-screening .cr-strip{
+ display:block;margin-top:5px;width:min(264px,100% - 110px);height:4px;background:#fff3;
+ mask:repeating-linear-gradient(90deg,black 0 calc(12.5% - 3px),transparent calc(12.5% - 3px) 12.5%)
+}
+.cr-roll{display:block;height:100%;background:linear-gradient(90deg,var(--reel),#fff5dc);transform-origin:left}
+.cr-turned .cr-roll{background:#bbb}
+.cr-screening .cr-subtitle:not(:empty){
+ display:block;position:absolute;left:50%;transform:translateX(-50%);top:min(81%,50% + 24vw + 14px);
+ width:max-content;max-width:min(92%,740px);background:#080810e8;padding:.35em .72em;
+ font:620 clamp(16px,1.55vw,25px)/1.35 'Manrope Variable',sans-serif;color:#fff8e4;
+ text-align:center;text-wrap:balance;border-radius:3px;overflow-wrap:anywhere
+}
+@media(orientation:landscape),(max-height:620px){
+ .cr-shell.cr-screening .cr-subtitle:not(:empty){top:87%;transform:translate(-50%,-50%);max-width:min(68%,740px)}
+ .cr-touch.cr-screening .cr-subtitle:not(:empty){max-width:min(100% - 286px,740px)}
+ .cr-shell.cr-screening:not(.cr-turned) .cr-actions{
+  top:calc(max(env(safe-area-inset-top),var(--m)) + 53px);bottom:auto;left:auto;right:var(--m);transform:none;
+  width:auto;max-width:28%;display:flex
+ }
+}
+@media(max-height:520px){
+ .cr-screening .cr-strip{margin-top:0}
+ .cr-touch.cr-screening .cr-subtitle:not(:empty){max-width:calc(100% - 226px)}
+ .cr-shell.cr-screening.cr-film .cr-subtitle:not(:empty){max-width:85%}
+ .cr-screening .cr-ui{padding-inline:max(var(--m),env(safe-area-inset-left),env(safe-area-inset-right))}
+}
+@media(max-width:540px) and (max-height:620px){
+ .cr-shell.cr-screening .cr-subtitle:not(:empty){top:min(76%,50% + 24vw + 8px);max-width:90%;transform:translateX(-50%)}
+ .cr-screening .cr-pad{width:62px;bottom:6px}
+}
 @media(max-height:520px) and (orientation:landscape){
  .cr-driving:has(.cr-dial[data-kind="bike"]:not([hidden])) .cr-caption{max-width:43%;top:32%;bottom:auto}
  .cr-touch .cr-dial[data-kind="bike"]{left:110px;width:min(22vw,121px)}

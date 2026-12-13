@@ -9,13 +9,23 @@ const hooks=registerHooks({resolve(name,context,next){
  if(context.parentURL?.startsWith(crossing.href)&&/^\.\/[a-z-]+$/.test(name))name+='.ts'
  return next(name,context)
 }})
-const [{Batch,side},{festival,filmLength},{mask},{puppet}]=await Promise.all([
+const [{Batch,side},{festival,filmLength,filmClock,restoredLine},{mask},{puppet}]=await Promise.all([
  import('../src/lib/crossing/cinema-sets.ts'),import('../src/lib/crossing/cinema-films.ts'),
  import('../src/lib/crossing/cinema-masks.ts'),import('../src/lib/crossing/cinema-puppet.ts')
 ]).finally(()=>hooks.deregister())
 
 assert.equal(festival.length,17)
 assert.equal(filmLength,8)
+const echo={lines:['a','b','c'],caption:'end'}
+for(const reduced of [true,false]){
+ const clock=t=>filmClock(t,reduced)
+ assert.equal(clock(0).storyTime,0)
+ assert(clock(3.88).storyTime<=4)
+ assert(clock(4).storyTime>4)
+ assert.equal(clock(7.5).storyTime,8)
+ assert.deepEqual([.2,1.5,2.7,4].map(t=>restoredLine(echo,clock(t).frameTime,reduced)),
+  reduced?Array(4).fill('end'):['a','b','c','end'])
+}
 const matrix=new Matrix4()
 let peak=0,headPeak=0,poses=0
 function check(group,capacity,performer){

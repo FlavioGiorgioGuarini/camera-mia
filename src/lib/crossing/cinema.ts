@@ -1,7 +1,7 @@
 import {iris} from './cinema-doors'
 import {walkIn,walkOut,theatreMount} from './cinema-camera'
 import {drumSound} from './club-motor'
-import {entrance,approach,screenSeat,hallShift,gateZ} from './cinema-camera'
+import {entrance,approach,screenSeat,watchingScreen,hallShift,gateZ} from './cinema-camera'
 import {waltz} from './cinema-waltz'
 import {clubSound} from './club-sound'
 import {foley} from './cinema-foley'
@@ -9,7 +9,7 @@ import {foyer} from './cinema-foyer'
 import {usher} from './cinema-usher'
 import * as T from 'three'
 import type {Factory,Frame} from './api'
-import {festival,filmLength,number} from './cinema-films'
+import {festival,filmLength,filmClock,restoredLine,number} from './cinema-films'
 import {club,doorZ,lobby,side,theatre} from './cinema-sets'
 import {cinemaText,dialogue,cameraViews} from './cinema-i18n'
 
@@ -40,9 +40,12 @@ export const create:Factory=(w,resume)=>{
   const mechanisms=clubSound(w),motor=drumSound(w)
   const theatreSound=foley(w.audio),reel=waltz(w.audio)
   const [booth,screen,respond]=cameraViews(copy)
-  let close=false,angleAge=0
+  let close=false,angleAge=0,returnZoom=1
   function reverse(){
     close=!close;w.cinematic=close;angleAge=0
+    if(close){returnZoom=camera.zoom;camera.zoom=1;camera.updateProjectionMatrix()}
+    else if(seated)seat()
+    else{camera.zoom=returnZoom;camera.updateProjectionMatrix()}
     w.actions=close?toScreen:toBooth
     w.sound('click',side(room)*.35)
   }
@@ -69,6 +72,7 @@ export const create:Factory=(w,resume)=>{
   const lightbox=new T.Mesh(new T.PlaneGeometry(3.21,3.8),new T.MeshBasicMaterial({color:0x9bfff4,fog:false}))
   lightbox.position.set(0,1.84,-91.58);hall.p.add(lightbox)
   function local(which:'club'|'lobby'|'film'){
+    w.screening=undefined
     theatreSound?.silence();reel?.silence()
     close=false;w.actions=undefined
     shutter(0);hall.swing(room,0)
@@ -86,8 +90,15 @@ export const create:Factory=(w,resume)=>{
     w.cinematic=true
     camera.position.set(x,y,z);camera.rotation.set(pitch,yaw,0,'YXZ')
   }
-  function save(z:number){
-    w.checkpoint({cinema:1,seen:[...seen],voices:[...found],safe,z})
+  const projection={fraction:0,subtitle:'',paused:false,accent:0}
+  function show(fraction:number,subtitle:string,paused:boolean,accent:number){
+    projection.fraction=clamp(fraction);projection.subtitle=subtitle
+    projection.paused=paused;projection.accent=accent
+    w.screening=projection
+  }
+  function save(z:number,seconds?:number){
+    w.checkpoint({cinema:1,seen:[...seen],voices:[...found],safe,z,
+      ...(seconds!==undefined?{reel:{room,seconds}}:{})})
   }
   function arrive(z:number,first=false){
     local('lobby');next('lobby');place(z)
@@ -133,14 +144,15 @@ export const create:Factory=(w,resume)=>{
   function sit(){
     local('film');next('film');seated=false;seat()
     w.music('reel-'+number(room));w.say(number(room)+'   /   '+roomName(room),2.1)
+    w.project?.(elapsed,true)
     w.hud(number(room)+'   '+roomName(room),copy.watch)
   }
-  function enterFilm(i:number){
+  function enterFilm(i:number,from=0){
     gesture=0;bowAge=2
-    room=i;watched=0;elapsed=0;stamp=seen.has(i)?1:0;warning=false;stalker=false
+    room=i;watched=elapsed=from;stamp=seen.has(i)?1:0;warning=false;stalker=from>3
     theatreSound?.silence();wolf.visible=eye.visible=false
-    roomSet.enter(i);roomSet.animate(i,0)
-    if(w.reduced){sit();return}
+    roomSet.enter(i);roomSet.animate(i,from,-1,0,!stamp)
+    if(w.reduced||from>0){sit();return}
     start={x:pos.x,z:pos.z,yaw:w.yaw,pitch:w.pitch}
     next('admit');join();hinges=false;w.cinematic=true
     shot(pos.x,w.eye,pos.z,w.yaw,w.pitch)
@@ -158,6 +170,7 @@ export const create:Factory=(w,resume)=>{
     shot(view.x,view.y,view.z,view.yaw,view.pitch)
   }
   function goBack(){
+    w.screening=undefined
     if(w.reduced){arrive(doorZ(room));return}
     next('return');w.cinematic=true;w.actions=undefined
     unmasked=latched=false
@@ -273,15 +286,14 @@ export const create:Factory=(w,resume)=>{
     }else if(f.pressed&&ready)enterFilm(nearby)
   }
   function auditorium(f:Frame){
-    if(seated&&aspect!==camera.aspect)seat()
+    if(!close&&seated&&aspect!==camera.aspect)seat()
     if(close){angleAge+=f.dt;stageShot();if(f.skip)reverse()}
     else if(w.move(f,(x,z)=>abs(x)<5.86&&z> -2.96&&z<10.98&&(abs(x)<.66||z<-.91||z>9.14||abs(x)>5.39),2.24,4.2))seated=false
-    const ax=-pos.x,az=5.11+pos.z
-    const facing=(cos(w.yaw)*az-sin(w.yaw)*ax)/hypot(ax,az)>.89&&abs(w.pitch-atan2(3.19-w.eye,hypot(ax,az)))<.49
+    let facing=watchingScreen(pos.x,pos.z,w.eye,w.yaw,w.pitch,camera)
+    if(!stamp&&(!facing||!seated)&&f.pressed){seated=false;seat();facing=true}
     const filmDt=f.mediaDt??f.dt
     if(facing||stamp)elapsed+=filmDt
     w.project?.(elapsed,facing||!!stamp)
-    if(!facing&&!stamp&&f.pressed){w.yaw=atan2(-ax,az);w.pitch=atan2(3.19-w.eye,hypot(ax,az))}
     const clue=!!stamp&&missing.includes(room)&&!found.has(room)
     // Answer the call only when the visitor is deliberately facing the performer.
     const actor=roomSet.performer,dx=actor.x-pos.x,dz=pos.z-actor.z
@@ -292,7 +304,7 @@ export const create:Factory=(w,resume)=>{
     const signal=!clue?-1:w.reduced?1:ease((beat-.52)/.36)*(1-ease((beat-2.46)/.34))
     bowAge+=f.dt
     const bow=bowAge<1.37&&!w.reduced?ease(bowAge/.37)*(1-ease((bowAge-.59)/.78)):0
-    roomSet.animate(room,elapsed%filmLength,signal,bow)
+    roomSet.animate(room,elapsed%filmLength,signal,bow,!stamp)
     if(stamp&&!w.actions)w.actions=toBooth
     const distance=close?camera.position.distanceTo(actor):hypot(dx,dz)
     const bearing=close?side(room)*.17:(dx*cos(w.yaw)+dz*sin(w.yaw))/Math.max(.15,distance)
@@ -301,12 +313,17 @@ export const create:Factory=(w,resume)=>{
       stalker=true;w.sound('growl',side(room)*.8)
     }
     if(!stamp){
-      if(facing)watched+=filmDt
+      const previous=Math.floor(watched)
+      watched=elapsed
       const secs=Math.max(0,Math.ceil(filmLength-watched))
-      w.hud(number(room)+'   '+roomName(room),facing?copy.watch+'   ·   '+secs+' '+copy.second:copy.face,facing?'':copy.center)
+      w.hud(number(room)+'   '+roomName(room),facing?copy.watch+'   ·   '+secs+' '+copy.second:copy.face,facing&&seated?'':copy.center)
       if(watched>=filmLength){
+        w.screening=undefined
         seen.add(room);stamp=1;w.sound('chime');w.hp=Math.min(1200,w.hp+(w.mild?85:35))
         save(doorZ(room));w.say(copy.films[room][1],2.65)
+      }else{
+        if(Math.floor(watched)>previous)save(doorZ(room),Math.floor(watched))
+        show(watched/filmLength,facing&&filmClock(elapsed,w.reduced).storyTime>4?copy.films[room][1]:'',!facing,festival[room][4])
       }
     }else{
       const progress=story.name+'   '+ltr(found.size+' / 3')
@@ -332,7 +349,10 @@ export const create:Factory=(w,resume)=>{
     }
   }
   if(resume?.cinema===1&&Number.isFinite(resume.z)&&resume.z>=-90.79&&resume.z<=2.8){
-    arrive(resume.z,true)
+    const r=resume.reel
+    if(cleanId(r?.room)&&!seen.has(r.room)&&resume.z===doorZ(r.room)&&
+      Number.isInteger(r.seconds)&&r.seconds>0&&r.seconds<filmLength)enterFilm(r.room,r.seconds)
+    else arrive(resume.z,true)
   }else{
     local('club');w.music('rave');place(5.2);w.cinematic=true
     shot(0,w.eye,4.52,0,.042)
@@ -438,8 +458,9 @@ export const create:Factory=(w,resume)=>{
       case 'recovered':{
         if(aspect!==camera.aspect)seat(true)
         roomSet.restore(since,story)
+        show(since/5.6,restoredLine(story,filmClock(since,w.reduced).frameTime,w.reduced),false,0x83dfba)
         w.hud(story.frame,story.name+'   '+ltr('3 / 3'))
-        if(f.skip||since>=5.6){next('end');w.done()}
+        if(f.skip||since>=5.6){w.screening=undefined;next('end');w.done()}
         break
       }
       case 'end':break

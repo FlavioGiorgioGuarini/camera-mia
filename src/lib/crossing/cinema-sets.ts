@@ -606,6 +606,7 @@ export function theatre(parent:T.Scene,high:boolean,it:boolean,prefs:Preferences
   const screen=new T.Mesh(sheet,new T.MeshBasicMaterial({map,fog:false}))
   screen.position.set(0,3.19,-5.11);p.add(screen)
   const light=new T.PointLight(0xfde5b1,31,16);light.position.set(0,4.8,-1);p.add(light)
+  const stock=new T.Color(cream),tint=new T.Color()
   const booth=new Batch(p,64),lamp=new Batch(p,64)
   const actor=group(p),pose=puppet(new Batch(actor,176),high)
   const shaft=beams(p,4.9,2.75,2,new T.Vector3(0,3.2,-4.97),3.93,2.1,cream,.046)
@@ -662,12 +663,14 @@ export function theatre(parent:T.Scene,high:boolean,it:boolean,prefs:Preferences
     shaft.position.copy(rim)
     shaft.scale.z=target.distanceTo(rim)
     shaft.lookAt(rim.clone().multiplyScalar(2).sub(target))
-    light.color.setHex(festival[id][4]).lerp(new T.Color(cream),.61)
+    tint.setHex(festival[id][4])
+    light.color.copy(tint).lerp(stock,.61)
+    light.intensity=31
     actor.visible=true
     actor.position.set(s*4.79,.313,-3.869)
     actor.rotation.y=-s*.655
   }
-  function animate(id:number,seconds:number,signal=-1,bow=0){
+  function animate(id:number,seconds:number,signal=-1,bow=0,externalText=false){
     const {reduced}=prefs
     const t=reduced?0:seconds*PI*(6+id%4)/4,s=side(id),x=s*4.94,z=1.89
     visitor.visible=!prefs.mild&&id%4===2&&seconds>2.9&&seconds<5.68
@@ -678,7 +681,13 @@ export function theatre(parent:T.Scene,high:boolean,it:boolean,prefs:Preferences
       visitor.scale.setScalar(.32+1.02*Math.sin(f*PI))
     }
     const tick=Math.floor(seconds*(reduced?6:12))
-    if(frame!==tick){paint(ctx,id,seconds,it,reduced,copy);map.needsUpdate=true;frame=tick}
+    if(frame!==tick){
+      paint(ctx,id,seconds,it,reduced,copy,undefined,externalText);map.needsUpdate=true;frame=tick
+      // Fade the existing spill on the upholstery with the projected cuts.
+      const spill=reduced?0:flip((seconds-1.31)/1.3)*(1-flip((seconds-5.3)/1.16))
+      light.color.copy(tint).lerp(stock,.61-.22*spill)
+      light.intensity=31+11*spill
+    }
     lamp.begin()
     for(const d of [-1,1]){
       const X=x-s*.097,Y=3.307,Z=z+d*.44
@@ -704,7 +713,7 @@ export function theatre(parent:T.Scene,high:boolean,it:boolean,prefs:Preferences
     const tick=Math.floor(seconds*(prefs.reduced?1:12))
     if(actor.visible||tick!==frame){
       actor.visible=visitor.visible=false
-      paint(ctx,0,seconds,it,prefs.reduced,copy,recovered)
+      paint(ctx,0,seconds,it,prefs.reduced,copy,recovered,true)
       map.needsUpdate=true;frame=tick
     }
   }
