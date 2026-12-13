@@ -77,7 +77,8 @@ export function* vigil(w:World,base:T.Group,a:Art,sound:ReturnType<typeof vaultA
  const resume=[{label:text.ahead,run:()=>{glance=0;w.actions=check}}]
  function reset(){
   w.actions=undefined;glance=0;time=-1
-  rig.visible=shadow.visible=rim.visible=false
+  rig.visible=shadow.visible=false
+  rim.intensity=0
   lead=0;dirt?.(-1);gate(-1)
  }
  function start(d:number){
@@ -87,7 +88,7 @@ export function* vigil(w:World,base:T.Group,a:Art,sound:ReturnType<typeof vaultA
  function pose(f:Frame,d:number,shift:number,stride:number,awaken:number,attack:number){
   at=d
   const p=passage.point(at),h=passage.heading(at)
-  rig.visible=shadow.visible=rim.visible=true
+  rig.visible=shadow.visible=true
   rig.position.copy(along(p,h,0,shift))
   rig.rotation.y=time>=0?h+Math.PI:yaw(w.pos,rig.position)
   rig.scale.setScalar(.722+.278*ease(at,rung+10,rung+21))

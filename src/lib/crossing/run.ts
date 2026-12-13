@@ -356,6 +356,7 @@ export function run(host:HTMLElement,o:Options){
    if(level.ready||level.opening){
     // Compile in parallel with texture loading, including the oak on the boat.
     // Leave the gameplay clock stopped until the first GPU upload.
+    if(w.headlight)torch.visible=false
     r.compile(scene,camera)
     level.warmup?.(r)
     const textures=level.ready?await level.ready:[]
@@ -428,9 +429,9 @@ export function run(host:HTMLElement,o:Options){
    // Keeping the two spots attached avoids recompiling all lit materials
    // every time the torch is lowered to read a sheet or enter the car.
    const lit=lantern&&!w.cinematic&&chapter!==6
-   // During a riding shot the bike provides the spot. Keep a zero-power
+   // The parked bike also provides the spot during checkout. Keep a zero-power
    // slot on foot so that turning the torch off at XII doesn't relink the city.
-   torch.visible=chapter===1||lit||(chapter===2&&!w.driving)
+   torch.visible=chapter===1||lit||(chapter===2&&!w.headlight)
    torch.intensity=lit?(w.beam??115):0
    if(chapter===1){torch.shadow.autoUpdate=lit;torch.shadow.needsUpdate=lit}
    const reading=chapter===1&&!!w.actions

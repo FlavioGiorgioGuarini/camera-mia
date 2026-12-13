@@ -1,3 +1,4 @@
+import {roadWater} from './rome-water'
 import {crossingAt,releaseAt,throughXII,thresholdTime,unlock} from './rome-entry'
 import {portion} from './staging'
 import {vigil} from './rome-vigil'
@@ -37,8 +38,11 @@ export const create:Factory=(w,raw)=>{
   const exit=vec(-149,15,0)
   const sun=new T.DirectionalLight(0xffcbae,1.22),fill=new T.HemisphereLight(0x9abde4,0x684239,1.25)
   sun.position.set(1,1.95,-1.7)
-  const glow=new T.PointLight(0xff6318,24,18,1.72),warning=new T.PointLight(0xff1504,8,11,1.8)
-  scene.add(sun,fill,glow,warning)
+  const glow=new T.PointLight(0xff6318,24,18,1.72),warning=new T.PointLight(0xff1504,0,11,1.8)
+  // Three local lights in addition to the camera light, just like the shop:
+  // overhead lamp, sentinel rim and brake light (later, the next relic).
+  const accent=new T.PointLight(0xff1a07,0,4.6,1.8)
+  scene.add(sun,fill,glow,warning,accent)
   const vaultSky=new T.Color(0x160f11)
   const sky=new T.Color(0x3e5264),fog=new T.FogExp2(sky,high?.008:.013)
   scene.background=sky;scene.fog=fog
@@ -73,9 +77,31 @@ export const create:Factory=(w,raw)=>{
   glow.visible=area!=='store'
   // Only the area at the checkpoint is needed before the first playable frame.
   // Build into hidden parents, then publish the controls and visuals together.
+  const water=roadWater(w,a.mats.wet)
+  let clock=0,frameTime=0
+  // Only enqueue models built after opening. The initial scene is already
+  // prepared by run.ts with the gameplay clock stopped.
+  const prepareCity:T.Group[]=[]
+  let mirrorPass=false
+  // compile() links the shaders but Three defers querying their uniforms
+  // until the first draw. Resolve at most one ready program per tick, never
+  // wait synchronously for a link on devices without the parallel extension.
+  let inspected=0
+  function prepareUniforms(r:T.WebGLRenderer){
+    const program=r.info.programs?.[inspected]
+    if(!program)return
+    const gl=r.getContext()
+    const ext=gl.getExtension('KHR_parallel_shader_compile')
+    if(!ext||!program.program||!program.usedTimes){inspected++;return}
+    if(gl.getProgramParameter(program.program as WebGLProgram,ext.COMPLETION_STATUS_KHR)){
+      program.getUniforms()
+      inspected++
+    }
+  }
   function* streets(){
     const reveal=yield* city(a,roads,high)
     yield* a.flush()
+    if(s<Math.floor(street.size))ride=yield* createRide(w,roads,text,harm,accent,a.contact)
     updateCity=reveal
   }
   function* arena(){
@@ -87,6 +113,7 @@ export const create:Factory=(w,raw)=>{
     guard=yield* vigil(w,sentinel,a,sound,text,glow,warning)
     yield* a.flush()
     // The cashier may have sent us outside while these batches were built.
+    guard.reset()
     vault=model
     showArena()
   }
@@ -112,20 +139,27 @@ export const create:Factory=(w,raw)=>{
     if(area==='store'){
       yield* till!.prepare()
       yield* streets()
+      prepareCity.push(roads)
       yield
     }
-    if(!vault)yield* arena()
+    if(!vault){
+      yield* arena()
+      prepareCity.push(ruins)
+    }
   }
   const backlog=remaining()
   let complete=false
   let breath=0,chase=resume?.chase===true,parked=false
-  let ride:ReturnType<typeof createRide>|undefined
+  let ride:Built<ReturnType<typeof createRide>>|undefined
   const cue=(d:number)=>area==='store'?'store':area==='street'?'rome':(area==='roof'||d>rung?'escape':'catacombs')
   const save=()=>w.checkpoint({area,food,meters:Math.floor(s),count,bells,...(area==='street'?{chase}:{})} satisfies Save)
   function enter(next:Area,at=0,fresh=true){
     area=next;s=at;flight=0;w.cinematic=false;w.pitch=0;damageTimer=0;w.eye=1.64
     threshold=-1;closeTime=0
     shop.visible=area==='store';roads.visible=area==='street'
+    glow.visible=warning.visible=accent.visible=!shop.visible
+    accent.intensity=0
+    accent.color.setHex(area==='street'?0xff1a07:0xff863b)
     showArena()
     guard?.reset()
     dash.visible=false
@@ -146,8 +180,7 @@ export const create:Factory=(w,raw)=>{
         if(parked){
           s=street.size;pos.copy(street.point(s));w.yaw=street.heading(s)
         }else{
-          ride??=createRide(w,roads,text,harm)
-          ride.mount(s,chase)
+          ride!.mount(s,chase)
           if(street.size-s>260)w.say(text.stick,6.6)
         }
         updateCity!(pos)
@@ -188,8 +221,7 @@ export const create:Factory=(w,raw)=>{
         shop.position.copy(along(p,approach,-11.85))
         shop.updateMatrixWorld(true)
         updateCity!(p);roads.visible=true
-        ride??=createRide(w,roads,text,harm)
-        ride.waiting()
+        ride!.waiting()
       }
       w.camera.position.applyMatrix4(shop.matrixWorld)
       w.camera.quaternion.premultiply(shop.quaternion)
@@ -309,6 +341,7 @@ export const create:Factory=(w,raw)=>{
     }
   }
   function tick(f:Frame){
+    clock=f.time;frameTime=f.mediaDt??f.dt
     if(!complete&&f.time>.10)complete=portion(backlog,high?2.35:1.75)
     footfall+=f.dt;damageTimer-=f.dt;breath-=f.dt
     if(threshold>=0)cross(f)
@@ -328,7 +361,13 @@ export const create:Factory=(w,raw)=>{
     fill.intensity=area==='store'?1.41:cave?.46:1.13
     sky.setHex(cave?0x160f11:area==='store'?0x0e2224:0x263244)
     fog.color.copy(sky);fog.density=cave?.038:high?.0072:.011
-    glow.visible=area!=='store';glow.intensity=cave?14:33
+    glow.intensity=cave?14:33
+    if(area==='vault'){
+      const piece=vault!.fragment[count]
+      if(piece)accent.position.copy(piece.position).y-=.37
+      const lit=piece&&piece.visible&&!guard?.playing()&&!flight
+      accent.intensity=lit?(w.reduced?1.32:1.32+.14*Math.sin(f.time*3)):0
+    }
     const path=area==='street'?street:passage,spacing=cave?9:30
     // Carry the bounce light continuously through the tunnel. Street lamps stay fixed.
     const at=cave?s:Math.round(s/spacing)*spacing
@@ -377,11 +416,28 @@ export const create:Factory=(w,raw)=>{
     }
   }
   const first=opening()
-  return {opening:first,tick,warmup(r){till?.warmup(r)},beforeRender(r){
+  return {opening:first,tick,warmup(r){
+    till?.warmup(r)
+    if(w.driving)water.warm(r,scene)
+  },beforeRender(r){
+    const pending=prepareCity[0]
+    if(pending){
+      // Warm both display and linear reflection variants ahead of their
+      // first draw. A visible group already contributes its lights to scene.
+      const objects=pending.visible?scene:pending
+      if(!mirrorPass)r.compile(objects,w.camera,scene)
+      else{
+        if(pending===roads)water.warm(r,rain)
+        water.warm(r,objects)
+        prepareCity.shift()
+      }
+      mirrorPass=!mirrorPass
+    }else if(complete)prepareUniforms(r)
+    water.draw(r,clock,frameTime)
     if(area==='store')till?.draw(r)
     else guard?.beforeRender()
   },dispose(){
     first.return();backlog.return()
-    till?.dispose();sound.dispose();ride?.dismount()
+    water.dispose();till?.dispose();sound.dispose();ride?.dismount()
   }}
 }

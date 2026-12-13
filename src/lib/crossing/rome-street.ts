@@ -3,6 +3,7 @@ import type {World,Frame} from './api'
 import {along,clamp,district,group,pi,street,vec,yaw} from './rome-art'
 import {flightFromXII} from './rome-flock'
 import {piazzaCamera,revealAt} from './rome-entry'
+import {tyreWake} from './rome-water'
 import {createBike} from './rome-bike'
 import {createHorde} from './rome-horde'
 import type labels from './rome-hud.json'
@@ -68,23 +69,29 @@ function motor(audio:World['audio']){
   }
 }
 
-export function createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,pan:number)=>void){
-  const rig=group(roads),model=createBike(rig,w.high),crowd=createHorde(rig,w.high)
+export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,pan:number)=>void,tail:T.PointLight,shade:T.Texture){
+  const rig=group(roads)
+  rig.visible=false
+  const model=yield* createBike(rig,w.high)
+  yield
+  const crowd=yield* createHorde(rig,w.high)
+  yield
   const wings=flightFromXII(rig,w.high)
   let airborne=-1
   const {giant,mobs}=crowd,cam=w.camera,far=cam.far,zoom=cam.zoom
   w.camera.add(model.cockpit)
-  model.cockpit.visible=rig.visible=false
+  model.cockpit.visible=false
   const light=new T.SpotLight(0xffefd7,w.high?246:166,63,.427,.57,1.33)
   rig.add(light,light.target)
-  const contact=new T.Mesh(new T.PlaneGeometry(1.11,2.87).rotateX(-pi/2),
-    new T.MeshBasicMaterial({color:0x0c1015,transparent:true,opacity:.49,depthWrite:false}))
+  const contact=new T.Mesh(new T.PlaneGeometry(1.56,3.54).rotateX(-pi/2),
+    new T.MeshBasicMaterial({color:0x080808,map:shade,transparent:true,opacity:.92,depthWrite:false}))
   rig.add(contact)
+  const spray=w.reduced?undefined:tyreWake(rig,w.high)
   let launched=false,third=false,age=0,side=0,lean=0,kph=0,motion=0
   let engine:ReturnType<typeof motor>,warned=-1,mid=0,intro=false,active=false
   let inRearView=false,keepView=false
   function mount(s:number,chase:boolean){
-    active=rig.visible=w.cinematic=w.driving=true
+    active=rig.visible=w.cinematic=w.driving=w.headlight=true
     airborne=-1;wings(-1)
     keepView=s>street.size-revealAt+2;third=chase;launched=false;side=lean=kph=age=motion=0
     intro=s<1;mid=s>1280?2:0
@@ -94,7 +101,8 @@ export function createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,p
   }
   function dismount(){
     if(!active)return
-    active=rig.visible=w.cinematic=w.driving=model.cockpit.visible=false
+    active=rig.visible=w.cinematic=w.driving=w.headlight=model.cockpit.visible=false
+    tail.intensity=0
     engine?.stop();engine=undefined
     w.kph=undefined;cam.far=far;cam.zoom=zoom;cam.updateProjectionMatrix()
   }
@@ -176,6 +184,12 @@ export function createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,p
     light.intensity=(w.high?246:166)*(.025+.975*T.MathUtils.smoothstep(left,1,39))
     light.target.position.copy(offset(Math.min(s+19,street.size),side*.37))
     light.target.position.y=.053
+    // The rear lens overhangs the tyre. Light follows the fairing through a
+    // bank and brightens under braking, including the automatic slow-downs.
+    tail.position.set(0,.84,1.065).applyQuaternion(model.bike.quaternion).add(p)
+    const stop=launched?Math.max(brake,T.MathUtils.smoothstep(kph-limitAt(s),0,15)):0
+    tail.intensity=followed(tail.intensity,1.35+stop*6.8,dt,16)
+    spray?.(p,near,model.bike.visible?ratio:0,stop,dt)
     const eyeBob=w.reduced?0:Math.sin(f.time*18)*ratio*.007
     if(rear){
       cam.position.copy(offset(s+8.86,side*.16));cam.position.y=1.174
@@ -221,7 +235,7 @@ export function createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,p
   }
   // The actual bike stays parked in its launch pose as the shutters slide.
   function waiting(){
-    rig.visible=model.bike.visible=true
+    w.headlight=rig.visible=model.bike.visible=true
     for(const entity of [...mobs,giant])entity.visible=false
     const p=street.point(0),hd=heading(0,5)
     model.bike.position.copy(p);model.bike.rotation.y=hd

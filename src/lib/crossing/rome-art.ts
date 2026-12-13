@@ -503,11 +503,15 @@ export function* city(a:Art,g:T.Group,high:boolean){
   for(let i=0;i<lining.length-1;i++){
     yield
     const q=lining[i+1]
-    const p=lining[i],m=p.clone().lerp(q,.5),ch=chunk(m),len=p.distanceTo(q),hd=yaw(p,q)
-    box(ch,0x393e47,m.x,-.056-i*.00005,m.z,9,.108,len+4.5,hd,'wet')
+    // The staging camera sits 5.31 m behind the route origin. Continue the
+    // surface under it without lengthening the measured ride into the shop.
+    const p=lining[i],len=p.distanceTo(q),hd=yaw(p,q),apron=i===0?4:0
+    const m=along(p,hd,(len-apron)*.5),ch=chunk(m)
+    box(ch,0x393e47,m.x,-.056-i*.00005,m.z,9,.108,len+4.5+apron,hd,'wet')
     for(const side of [-1,1]){
       const strip=(offset:number,width:number,y:number,h:number,c:number,finish:Finish)=>{
         const start=sections[i](side*offset),end=sections[i+1](side*offset)
+        if(apron)start.copy(along(start,hd,-apron))
         const center=start.clone().lerp(end,.5),length=start.distanceTo(end)
         box(ch,c,center.x,y,center.z,width,h,length+.035,hd,finish)
         return {start,length}

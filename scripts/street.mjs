@@ -1,3 +1,4 @@
+import './road-water.mjs'
 import './entry.mjs'
 import './vigil.mjs'
 import {strict as assert} from 'node:assert'

@@ -19,10 +19,11 @@ function hull(sections:number[][]){
  g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setIndex(triangles);g.computeVertexNormals()
  return g
 }
-export function createBike(parent:T.Object3D,high:boolean){
+export function* createBike(parent:T.Object3D,high:boolean){
  const bike=mount(parent),cockpit=mount(parent),batch=foundry(high,true,true),steel=batch(bike)
  bike.name='Fuga 04';cockpit.name='Fuga 04 · onboard'
- const wheels=[-.715,.712].map((z,i)=>{
+ const wheels:T.Group[]=[]
+ for(const [i,z] of [-.715,.712].entries()){
   const hub=mount(bike,0,.316,z),rim=batch(hub),width=i ? .101:.081
   function loop(r:number,d:number,c:number,x=0,k=1){
    rim.add(new T.TorusGeometry(r,d,high?13:8,high?48:32).scale(1,1,k).rotateY(pi/2).translate(x,0,0),c)
@@ -30,6 +31,7 @@ export function createBike(parent:T.Object3D,high:boolean){
   loop(.264,.052,rubber,0,width/.052)
   loop(.218,.022,indigo,0,2.38)
   rim.body(titanium,0,0,0,.112,.049,.049)
+  yield
   for(const s of [-1,1]){
    loop(.22,.009,azure,.049*s)
    loop(.138,.02,titanium,.058*s)
@@ -42,9 +44,11 @@ export function createBike(parent:T.Object3D,high:boolean){
     const a=tau*j/(high?28:15)
     rim.cable(carbon,[[.016*s,.315*Math.cos(a),.315*Math.sin(a)],[width*.82*s,.293*Math.cos(a+.097),.293*Math.sin(a+.097)]],.003)
    }
+   yield
   }
-  rim.finish();return hub
- })
+  rim.finish();wheels.push(hub)
+  yield
+ }
  steel.add(hull([[-.8,.74,.015,.025,0],[-.67,.66,.179,.172,.07],[-.35,.49,.21,.23,.049],[.17,.476,.188,.196,-.09],[.39,.61,.12,.064,-.09],[.51,.7,.04,.01,0]]),carbon)
  steel.add(hull([[-1.001,.841,.026,.008,0],[-.939,.83,.183,.068,.04],[-.714,.83,.265,.182,.039],[-.553,.71,.24,.229,.086],[-.346,.548,.238,.299,.089],[-.074,.44,.173,.166,.14],[.16,.41,.023,.022,.03]]),blue)
  steel.add(hull([[-.613,.84,.062,.025,0],[-.449,.851,.2,.118,.074],[-.185,.869,.228,.139,.043],[.08,.805,.15,.051,-.047],[.184,.761,.102,.016,0]]),indigo)
@@ -72,6 +76,7 @@ export function createBike(parent:T.Object3D,high:boolean){
  steel.body(titanium,.235,.528,.785,.074,.073,.042)
  steel.body(rubber,.235,.528,.812,.062,.057,.032)
  steel.finish()
+ yield
 
  const rider=mount(bike,0,.783,.249),suit=batch(rider)
  suit.body(rubber,0,.109,.081,.196,.165,.196)
@@ -96,6 +101,7 @@ export function createBike(parent:T.Object3D,high:boolean){
  suit.body(rubber,0,.39,-.623,.123,.062,.126)
  suit.cable(red,[[-.093,.484,-.383],[0,.478,-.347],[.093,.484,-.383]],.013,.013,true)
  suit.finish()
+ yield
 
  // Camera space. At 68° vertical FOV the visor stays below the vanishing point.
  const dash=mount(cockpit),trim=batch(dash)
@@ -113,6 +119,7 @@ export function createBike(parent:T.Object3D,high:boolean){
   b.box(i===4?red:amber,0,0,0,.025,.014,.004,0,true);b.finish();return g
  })
  const skyline=[.008,.015,.022,.009,.017,.024,.01,.021,.017,.01,.025,.02,.012]
+ yield
  const reflections=[-1,1].map(s=>{
   trim.cable(carbon,[[s*.124,-.308,-.543],[s*.201,-.232,-.712],[s*.312,-.16,-.76]],.017)
   trim.body(midnight,s*.329,-.148,-.75,.118,.061,.019,s*.2)

@@ -84,7 +84,7 @@ function maw(b:Part,x:number,y:number,z:number,w:number,h:number){
  }
 }
 
-function procession(parent:T.Object3D,high:boolean){
+function* procession(parent:T.Object3D,high:boolean){
  const giant=mount(parent),batch=foundry(high,false),spine=mount(giant,0,162,0),b=batch(spine)
  giant.name='L’ultimo acquedotto'
  // An open, broken rib vault around a second moving heart.
@@ -102,12 +102,14 @@ function procession(parent:T.Object3D,high:boolean){
    if(!front)chain.push([s*(8+9*Math.cos(i*.47)),h-13,30])
    b.cable(i%3?bone:ash,chain,4.7,front ? .2:2)
   }
+  yield
  }
  for(let i=0;i<11;i++){
   const x=i*7-34,y=120+Math.sin(i)*4
   b.cable(coal,[[x,y,-4],[x*1.38,y+14,-26],[x*1.65,y+21+i*3,-19]],3.8,.12)
  }
  b.finish()
+ yield
  const core=mount(spine,5,76,15),pulse=batch(core)
  pulse.body(0xff6a27,0,0,0,12,17,11,.33,true)
  for(let i=0;i<8;i++){
@@ -115,19 +117,23 @@ function procession(parent:T.Object3D,high:boolean){
   pulse.cable(coal,[[0,0,0],[12*Math.sin(a),11*Math.cos(a),8],[6*Math.sin(a),20*Math.cos(a),13]],2.6,.46)
  }
  pulse.finish()
+ yield
  const exposed=mount(spine),gut=batch(exposed)
  for(let i=0;i<20;i++){
   const x=Math.sin(47*i)*42
   gut.cable(i%2?wet:sinew,[[x,88+i*1.6,12],[x*.86,86-i*1.11,21],[x*.53,28+14*Math.sin(i),22],[x*.69,74,16]],1+i%3,.53)
  }
  gut.finish();exposed.visible=false;exposed.name='Tendons'
- const limbs=sides.map(s=>{
+ yield
+ const limbs:{hip:T.Group;joint:T.Group;s:number}[]=[]
+ for(const s of sides){
   const hip=mount(giant,s*19,164.4,0),leg=batch(hip)
   leg.cable(ash,[[0,0,0],[s*8,-42,7],[s*11,-78,18]],13,8)
   leg.body(bone,s*11,-78,18,12,13,13)
   for(const edge of sides)leg.cable(edge<0?bone:ash,[[s*11,-76,18],[s*(16+edge*6),-119,-1],[s*12,-151,-8]],6,4)
   for(let j=-2;j<3;j++)leg.cable(ash,[[s*12,-151,-8],[s*14+j*4,-158,4],[s*14+j*6,-160,25+3*Math.sin(j)]],5,2)
   leg.finish()
+  yield
   const joint=mount(spine,s*61,124,-5),arm=batch(joint),elbow=s<0?112:87,wrist=s<0?203:154
   arm.body(ash,0,0,0,16,14,14)
   arm.cable(bone,[[0,0,0],[s*17,-elbow*.5,-25],[s*27,-elbow,-11]],10,7)
@@ -138,8 +144,9 @@ function procession(parent:T.Object3D,high:boolean){
    const x=s*(4+j*6)
    arm.cable(bone,[[x,-wrist,79],[x*1.5,-wrist-20,91],[x*1.58,-wrist-38,110],[x,-wrist-29,128-j*4]],4.8,.4)
   }
-  arm.finish();return {hip,joint,s}
- })
+  arm.finish();limbs.push({hip,joint,s})
+  yield
+ }
  const head=mount(spine,6,190,8),mask=batch(head)
  mask.body(ash,0,2,0,31,34,32,-.22)
  mask.body(bone,-6,9,13,28,29,25,-.28)
@@ -158,6 +165,7 @@ function procession(parent:T.Object3D,high:boolean){
  mask.body(voidInk,0,-12,37,5,8,2.4)
  for(let i=-6;i<=6;i++)mask.cable(bone,[[i*2.7,-16,35],[i*2.45,-23+1.8*Math.sin(i*3),36]],1.7,.45)
  mask.finish()
+ yield
  const jaw=mount(head,0,-14,9),hinge=batch(jaw)
  hinge.cable(ash,[[-23,0,0],[-18,-20,20],[0,-25,26],[18,-20,20],[23,0,0]],4.8)
  for(let i=-6;i<=6;i++)hinge.cable(bone,[[i*2.57,-24+.14*i*i,25-i*i*.11],[i*2.34,-15+.12*i*i,25-i*i*.11]],1.53,.39)
@@ -178,10 +186,11 @@ function procession(parent:T.Object3D,high:boolean){
 }
 
 // Eight silhouettes, sorted by how near they should appear to the amphitheatre.
-export function createHorde(parent:T.Object3D,high:boolean){
- const {giant,pose}=procession(parent,high),batch=foundry(high)
+export function* createHorde(parent:T.Object3D,high:boolean){
+ const {giant,pose}=yield* procession(parent,high),batch=foundry(high)
  const names=['Lanterna','Corteo','Falena','Vedova','Trono','Corolla','Testimoni','Ventre']
- const bodies=names.map((name,i)=>{
+ const bodies:{root:T.Group;pivot:T.Group;joint:T.Group;wound:T.Group}[]=[]
+ for(const [i,name] of names.entries()){
   const root=mount(parent),pivot=mount(root,0,1.4,0),b=batch(pivot),wound=mount(pivot),f=batch(wound)
   root.name=name
   const iris=[0x92fcfc,amber,0xffeee0,0xff873a,0xffef89,0xff1758,0xff2746,0xff192a][i]
@@ -267,6 +276,7 @@ export function createHorde(parent:T.Object3D,high:boolean){
     maw(k,0,-.076,.449,.306,.581)
     break
   }
+  yield
   for(let n=0;n<=i+1;n++){
    const x=.26*Math.sin(5.72*n),y=.28-.094*(n%4),z=i===7 ? .582:.348
    const bottom=y-.21-.116*(n%7)
@@ -275,8 +285,9 @@ export function createHorde(parent:T.Object3D,high:boolean){
   }
   b.finish();k.finish();f.finish()
   wound.visible=false;wound.name='Tendons'
-  return {root,pivot,joint,wound}
- })
+  bodies.push({root,pivot,joint,wound})
+  yield
+ }
  function animate(time:number,threat:number,mild:boolean){
   const d=T.MathUtils.clamp(threat,0,1)
   pose(time,d,mild)
