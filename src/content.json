@@ -1,5 +1,9 @@
 {
   "it": {
+    "chair": "Sedia da studio",
+    "sit": "Siediti alla scrivania",
+    "wires": "Guarda sotto il banco",
+    "chairInfo": "Segui il cavo rosso dal microfono all’interfaccia audio.",
     "hideUi": "Nascondi i comandi · Tocca o premi H per tornare",
     "enter": "Entra nella stanza",
     "folio": "Portfolio",
@@ -124,6 +128,10 @@
     "enabled": "Audio attivo"
   },
   "en": {
+    "chair": "Studio chair",
+    "sit": "Take a seat",
+    "wires": "Look under the desk",
+    "chairInfo": "Follow the red cable from the microphone to the audio interface.",
     "hideUi": "Hide controls · Tap or press H to return",
     "enter": "Enter the room",
     "folio": "Portfolio",

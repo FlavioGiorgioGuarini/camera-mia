@@ -1,3 +1,5 @@
+import {workbench} from './workbench'
+import {deskLoom} from './desk-loom'
 import {cassette} from './cassette'
 import {signet} from './leon'
 import {pickup,stride,type MemoryObject} from './lift'
@@ -65,10 +67,9 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  const desk=group('desk',studio,0,0,0)
  const finish=laminate()
  box(desk,finish.material,0,0,0,1.57,.04,.68,.007);box(desk,black,0,.16,-.22,1.49,.025,.21,.005)
- for(const x of [-.694,.694]){box(desk,black,x,-.37,0,.06,.74,.57);box(desk,black,x*.84,.09,-.22,.066,.15,.17)}
- box(desk,black,0,.09,-.23,.22,.14,.12)
  const keyTray=group('key',desk,0,-.086,.16)
- box(keyTray,0x1b1921,0,-.026,0,1.32,.022,.34,.005)
+ workbench(desk,keyTray,lite)
+ box(keyTray,0x111016,0,-.026,0,1.32,.022,.34,.005)
  box(keyTray,black,0,.001,0,.446,.024,.15,.009)
  box(keyTray,red,0,.001,.076,.435,.009,.002)
  // Items on the sliding shelf follow its pivot.
@@ -169,13 +170,13 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   const knots=raw.getPoints(count).map(p=>{p.y=Math.max(p.y,-.744+radius);p.z=Math.max(p.z,-.37);return p})
   add(desk,new T.TubeGeometry(new T.CatmullRomCurve3(knots),count,radius,lite?5:8),m,0,0,0)
  }
- harness(red,[[.341,.212,-.062],[.315,.166,-.077],[.32,.08,-.28],[.28,.032,-.354],[.28,-.04,-.36],[.25,-.32,-.32],[.26,-.59,-.19],[.325,-.727,-.12],[.48,-.738,-.1],[.51,-.738,.08],[.439,-.738,.189],[.28,-.738,.12],[.39,-.737,-.1],[.52,-.72,-.16],[.441,-.735,-.285],[.242,-.738,-.306],[.118,-.738,-.261],[.025,-.738,-.26],[-.018,-.68,-.263],[-.064,-.38,-.333],[-.061,-.076,-.355],[-.071,.012,-.359],[-.079,.054,-.281],[-.106,.037,-.162],[-.118,.052,-.057],[-.118,.052,.025]],.0042)
+ harness(red,[[.341,.212,-.062],[.293,.163,-.059],[.294,.124,-.082],[.32,.08,-.28],[.28,.032,-.354],[.28,-.04,-.36],[.25,-.32,-.32],[.26,-.59,-.19],[.325,-.727,-.12],[.48,-.738,-.1],[.51,-.738,.08],[.439,-.738,.189],[.28,-.738,.12],[.39,-.726,-.1],[.52,-.72,-.16],[.441,-.735,-.285],[.242,-.738,-.306],[.118,-.738,-.261],[.025,-.738,-.26],[-.018,-.68,-.263],[-.064,-.38,-.333],[-.061,-.076,-.355],[-.136,.012,-.359],[-.155,.054,-.281],[-.141,.037,-.162],[-.118,.052,-.057],[-.118,.052,.025]],.0042)
  harness(black,[[-.58,.29,-.315],[-.534,.18,-.34],[-.485,.073,-.357],[-.451,-.095,-.36],[-.427,-.448,-.287],[-.367,-.703,-.21],[-.302,-.738,-.135],[-.204,-.701,-.099],[-.093,-.584,-.179],[-.047,-.63,-.173],[-.047,-.656,-.165]],.004)
- harness(black,[[.588,.29,-.314],[.61,.12,-.362],[.55,.006,-.36],[.58,-.275,-.32],[.537,-.604,-.18],[.468,-.721,-.105],[.318,-.716,-.106],[.243,-.578,-.146],[.193,-.625,-.18],[.189,-.656,-.191]],.0041)
- harness(black,[[0,.384,-.25],[.03,.22,-.336],[-.009,.12,-.361],[.017,-.02,-.358],[.014,-.35,-.34],[-.03,-.713,-.284],[-.167,-.729,-.254],[-.335,-.729,-.232],[-.332,-.728,-.079],[-.273,-.724,-.128],[-.263,-.695,-.233],[-.25,-.635,-.216],[-.214,-.623,-.165],[-.159,-.656,-.165]])
- harness(0xd0cec5,[[-.515,.037,-.003],[-.656,.032,.016],[-.783,.025,.201],[-.796,-.032,.22],[-.808,-.665,.235],[-.724,-.73,.385],[-.439,-.727,.315],[-.413,-.715,.218],[-.254,-.729,.238],[-.177,-.736,.08],[-.066,-.667,.06],[.01,-.527,-.061],[.084,-.605,-.168],[.077,-.656,-.191]],.0033)
+ harness(black,[[.588,.29,-.314],[.61,.12,-.362],[.55,.006,-.36],[.58,-.275,-.32],[.537,-.604,-.18],[.468,-.708,-.105],[.318,-.696,-.106],[.243,-.578,-.146],[.193,-.625,-.18],[.189,-.656,-.191]],.0041)
+ harness(black,[[0,.384,-.25],[.03,.22,-.336],[-.009,.12,-.361],[.017,-.02,-.358],[.014,-.35,-.34],[-.03,-.713,-.284],[-.167,-.729,-.254],[-.335,-.686,-.232],[-.332,-.677,-.079],[-.273,-.674,-.128],[-.263,-.695,-.233],[-.25,-.635,-.216],[-.214,-.623,-.165],[-.159,-.656,-.165]])
+ harness(0xd0cec5,[[-.515,.037,-.003],[-.656,.032,.016],[-.79,.031,.201],[-.8,-.032,.22],[-.808,-.665,.235],[-.724,-.73,.385],[-.439,-.727,.315],[-.413,-.715,.218],[-.254,-.729,.238],[-.177,-.736,.08],[-.066,-.667,.06],[.01,-.527,-.061],[.084,-.605,-.168],[.077,-.656,-.191]],.0033)
  harness(black,[[.231,-.724,-.191],[.295,-.739,-.215],[.322,-.715,-.335],[.481,-.727,-.356],[.705,-.735,-.315],[.897,-.738,-.268],[1.015,-.723,-.341],[1.03,-.53,-.393]],.005)
- harness(black,[[-.257,-.724,-.165],[-.275,-.729,-.165],[-.385,-.731,-.265],[-.621,-.736,-.333],[-.831,-.739,-.18],[-1.11,-.72,-.233],[-1.145,-.482,-.382]],.0045)
+ harness(black,[[-.257,-.724,-.165],[-.275,-.729,-.165],[-.385,-.731,-.265],[-.621,-.736,-.333],[-.743,-.737,-.316],[-.831,-.737,-.18],[-1.11,-.72,-.233],[-1.145,-.482,-.382]],.0045)
  const sets=(['ath','aiaiai'] as const).map((id,i)=>{
   const x=i?-.302:-.153,set=group(id,desk,x,.21,-.184)
   const pivot=group('',set,0,0,0)
@@ -221,28 +222,29 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  const spin=marquee(sponsor,t,lite,reduced)
  group('bed',scene,-1.17,.08,.05);group('rack',scene,1.79,.032,1.68)
  const furnishings=await interior(scene,targets,lite,reduced)
- const orangeLight=new T.PointLight(0xff4801,.22,1.15),under=new T.PointLight(0x092dff,1.26,1.6)
+ const orangeLight=new T.PointLight(0xff5001,.22,1.15),under=new T.PointLight(0x092dff,1.26,1.6)
  orangeLight.position.set(.29,.262,-.29);under.position.set(.12,-.32,-.23);studio.add(orangeLight,under)
  const strip=group('',desk,0,0,0);box(strip,blue,0,-.035,.12,1.26,.009,.009)
 
  // Sheltered floor and wall receive much less daylight than the exposed plaster.
  const alcove=falloff(0x06051a,.82);alcove.blending=T.NormalBlending
  add(desk,new T.PlaneGeometry(2.37,1.18),alcove,0,-.7446,-.015).rotation.x=-Math.PI*.5
- const ambient=new T.HemisphereLight(0xffeee0,0x9c9bda,1.86),fill=new T.DirectionalLight(0xffe6d6,1.27)
- fill.position.set(.366,1.46,-1.7);fill.castShadow=true
+ const ambient=new T.HemisphereLight(0xfff0dc,0x8c86ae,1.62),fill=new T.DirectionalLight(0xffe6d6,1.27)
+ fill.position.set(.33,1.46,-1.75);fill.target.position.set(1.37,-.06,0);scene.add(fill.target);fill.castShadow=true
  fill.shadow.mapSize.set(lite?1024:2048,lite?1024:2048)
  Object.assign(fill.shadow.camera,{left:-2.75,right:2.75,top:2.25,bottom:-2.25,near:.05,far:6})
- fill.shadow.camera.updateProjectionMatrix();fill.shadow.bias=-.0002;fill.shadow.normalBias=.003
+ fill.shadow.radius=3.25;fill.shadow.camera.updateProjectionMatrix();fill.shadow.bias=-.0002;fill.shadow.normalBias=.003
  scene.add(ambient,fill)
  // Separate connector barrels, strain reliefs, vents and front-panel markings.
  wire(desk,black,[[.137,.045,.182],[.145,.027,.235],[.236,.028,.252],[.203,.025,-.05],[.181,.037,-.147],[.091,.046,-.125],[.095,.043,-.021],[.095,.043,.024]],.0033)
- harness(black,[[-.573,.044,.014],[-.691,.038,.071],[-.77,.028,.24],[-.815,-.07,.2],[-.8,-.664,.073],[-.645,-.718,.264],[-.514,-.724,.09],[-.48,-.737,-.012],[-.392,-.73,-.112],[-.328,-.712,-.103],[-.26,-.648,-.096],[-.215,-.63,-.151],[-.215,-.656,-.165]],.0038)
+ harness(black,[[-.573,.044,.014],[-.691,.038,.071],[-.79,.034,.25],[-.816,-.07,.216],[-.8,-.664,.073],[-.778,-.73,.258],[-.718,-.733,.325],[-.657,-.724,.312],[-.596,-.725,.217],[-.514,-.724,.09],[-.48,-.737,-.012],[-.392,-.73,-.112],[-.328,-.712,-.103],[-.26,-.648,-.096],[-.215,-.63,-.151],[-.215,-.656,-.165]],.0038)
  for(const x of [-.118,.095]){
   disc(desk,grey,x,.048,-.001,x<0?.009:.007,.044,true)
   disc(desk,silver,x,.048,.015,x<0?.0096:.0076,.012,true)
  }
  wire(desk,black,[[-.454,.032,.003],[-.291,.031,.065],[-.236,.043,-.043],[-.167,.05,.034],[-.128,.045,.042]],.003)
  adapters(desk,lite)
+ deskLoom(desk,lite)
  const ledMat=new T.MeshBasicMaterial({color:new T.Color(.48,2.8,9.3)})
  const ledPath:V[]=[[-.88,.124,-.359],[-.28,.176,-.352],[.62,.31,-.354],[1.12,.47,-.35],[1.01,.739,-.353],[.48,1.26,-.357]]
  wire(strip,0x54525a,ledPath,.0011)
@@ -354,9 +356,9 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   if(!reduced&&visible)logo.rotation.y+=dt*.46
   dusk=ease(dusk,Number(night),dt)
   strip.visible=!night;ambient.color.lerpColors(sunTint,moonTint,dusk)
-  ambient.intensity=1.86-1.42*dusk;fill.intensity=1.27-1.17*dusk
+  ambient.intensity=1.62-1.2*dusk;fill.intensity=1.27-1.17*dusk
   finish.light.value=ease(finish.light.value,night?.16:1,dt)
-  orangeLight.intensity=.22+.26*(1-dusk);under.intensity=.26+1.15*(1-dusk)
+  orangeLight.intensity=.22+.135*(1-dusk);under.intensity=.26+.36*(1-dusk)
   playable.forEach((k,i)=>k.position.y=ease(k.position.y,i===pressed&&now<release?-.0038:0,dt))
   mouse.rotation.y=ease(mouse.rotation.y,lift==='mouse'?.74:0,dt)
   if(!reduced&&!lift&&mouse.position.y<.011)mouse.rotation.y=0

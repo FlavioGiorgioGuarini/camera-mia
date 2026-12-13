@@ -1,3 +1,5 @@
+import {paintRoom} from './plaster'
+import {studioChair} from './studio-chair'
 import {contact} from './contact'
 import {luggage} from './luggage'
 import {bedside} from './bedside'
@@ -21,51 +23,13 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
   if(name.endsWith('albedo'))m.colorSpace=T.SRGBColorSpace
   return m
  }
- const [oak,norm,rough,lime,grain,limestone,weave,thread]=await Promise.all([
+ const [oak,norm,rough,weave,thread]=await Promise.all([
   map('oak-albedo',1.96,2.1),map('oak-normal',1.96,2.1),map('oak-roughness',1.96,2.1),
-  map('lime-albedo',2,1.3),map('lime-normal',2,1.3),map('lime-roughness',2,1.3),map('weave-normal',5,5),map('weave-roughness',5,5)])
+  map('weave-normal',5,5),map('weave-roughness',5,5)])
  const color=(c:number,props:T.MeshStandardMaterialParameters={})=>new T.MeshStandardMaterial({color:c,...props})
- const floor=color(0xe4b098,{map:oak,normalMap:norm,normalScale:new T.Vector2(.58,.58),roughness:.72,roughnessMap:rough})
- const plaster=color(0xfffaf0,{map:lime,normalMap:grain,normalScale:new T.Vector2(.12,.12),roughness:.95,roughnessMap:limestone})
- // Sky light from the window falls on the side wall.
- // Tint in world space so the falloff remains continuous across plaster seams.
+ const floor=color(0xd79c89,{map:oak,normalMap:norm,normalScale:new T.Vector2(.58,.58),roughness:1.55,roughnessMap:rough,envMapIntensity:.35})
  const daylight={value:1}
- plaster.onBeforeCompile=shader=>{
-  shader.uniforms.windowDay=daylight
-  shader.vertexShader='varying vec3 plasterPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-   '#include <begin_vertex>\nplasterPoint=(modelMatrix*vec4(transformed,1.)).xyz;')
-  shader.fragmentShader='varying vec3 plasterPoint; uniform float windowDay;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
-   #include <color_fragment>
-   vec2 wall=plasterPoint.zy;
-   float reach=1.-smoothstep(-2.,-1.6,plasterPoint.x);
-   float hood=smoothstep(-.50,.17,wall.y);
-   vec2 poolUV=(wall-vec2(-.45+.73*wall.y,.75))*vec2(.74,1.08);
-   float spill=exp(-dot(poolUV,poolUV))*windowDay;
-   diffuseColor.rgb*=mix(vec3(1.),vec3(.83+.17*hood)+vec3(.34,.45,.6)*spill,reach);
-  `).replace('#include <opaque_fragment>',`
-   // Project the desk and its two coloured lights onto the plaster itself.
-   // The lamp aperture widens with distance. Its soft fringe survives at dusk.
-   if(plasterPoint.x>1.92 && wall.y<2.04){
-    float side=1.-smoothstep(1.55,1.955,abs(wall.x));
-    float shelter=(1.-smoothstep(-.035,.36,wall.y))*(1.-smoothstep(.65,.94,abs(wall.x)));
-    vec2 loft=(wall-vec2(-.88,.5))*vec2(1.21,1.13);
-    vec3 gain=vec3(1.)+windowDay*exp(-dot(loft,loft))*vec3(.1,.30,.51);
-    gain*=1.-.72*shelter;
-    vec2 led=(wall-vec2(.09,-.42))*vec2(2.94,3.8);
-    float blue=exp(-dot(led,led))*(1.-smoothstep(-.23,-.05,wall.y));
-    vec2 bulb=wall-vec2(.279,.129);
-    float width=.021+.79*max(bulb.y,0.);
-    float cone=1.-smoothstep(width*.78,width+.028,abs(bulb.x+.31*bulb.y));
-    cone*=smoothstep(-.009,.044,bulb.y)*(1.-smoothstep(.077,.29,bulb.y));
-    vec2 glow=bulb*vec2(4.3,4.)-vec2(-.15,.42);
-    vec3 bounce=vec3(1.,.091,.002)*(2.38*cone+.31*exp(-dot(glow,glow)))*(.17+.83*windowDay);
-    gain*=1.-.49*cone*windowDay;
-    bounce+=vec3(.001,.036,2.1)*blue*windowDay;
-    outgoingLight=mix(outgoingLight,outgoingLight*gain+bounce,side);
-   }
-   #include <opaque_fragment>
-  `)
- }
+ const plaster=paintRoom(lite,daylight,targets.sponsor)
  const cloth=(c:number)=>color(c,{normalMap:weave,normalScale:new T.Vector2(.44,.44),roughnessMap:thread,roughness:.97})
  const sheets=cloth(0xe2d6c2),linen=cloth(0xffeed9),coal=cloth(0x282938),mat=cloth(0x73999f)
  const nickel=color(0xb9c2c2,{metalness:.78,roughness:.25}),porcelain=color(0xf6ede5,{roughness:.3})
@@ -79,7 +43,7 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
   return paint.get(m)!
  }
  function attach(p:T.Object3D,g:T.BufferGeometry,m:M,x:number,y:number,z:number){
-  const a=new T.Mesh(g,material(m));a.position.set(x,y,z);p.add(a);a.castShadow=a.receiveShadow=true;return a
+  const a=new T.Mesh(g,material(m));a.position.set(x,y,z);p.add(a);a.receiveShadow=true;a.castShadow=m!==plaster;return a
  }
  const box=(p:T.Object3D,m:M,x:number,y:number,z:number,a:number,b:number,d:number,r=0)=>attach(p,r?new RoundedBoxGeometry(a,b,d,lite?1:2,r):new T.BoxGeometry(a,b,d),m,x,y,z)
  const tube=(p:T.Object3D,m:M,r:number,...v:Vec[])=>attach(p,new T.TubeGeometry(new T.CatmullRomCurve3(v.map(q=>new T.Vector3(...q))),lite?13:24,r,8),m,0,0,0)
@@ -168,17 +132,8 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  cyl(house,0x252731,1.611,F+.271,.962,.098,.006)
  for(let i=0;i<7;i++)box(house,paper,1.57+rand()*.067,F+.23+rand()*.051,.936+rand()*.025,.055,.024,.038,.006).rotation.y=i*.45
  const seat=group(.542,F,.79,-1.94)
- cyl(seat,nickel,0,.26,0,.033,.355)
- for(let j=0;j<5;j++){
-  const x=.305*Math.cos(j*Math.PI*.4),z=.305*Math.sin(j*Math.PI*.4)
-  tube(seat,ink,.021,[0,.15,0],[.69*x,.128,.69*z],[x,.068,z])
-  cyl(seat,ink,x,.044,z,.044,.044).rotation.z=1.57
- }
- const leather=cloth(0x494958)
- box(seat,leather,0,.452,0,.521,.119,.48,.059)
- box(seat,leather,0,.759,-.231,.538,.635,.143,.066).rotation.x=-.09
- for(let i=0;i<6;i++)box(seat,coal,0,.585+i*.075,-.157-i*.006,.432,.008,.01,.004)
- for(const d of [-1,1])tube(seat,ink,.022,[.235*d,.441,.127],[.26*d,.654,.12],[.265*d,.665,-.11],[.228*d,.492,-.171])
+ targets.chair=seat;seat.userData.id='chair'
+ studioChair(seat,lite)
  // Batch only static meshes within the same movable parent. Preserve pivots for motion.
  contact(house,0,F,0,4.16,4.08,[
   [-1.12,-.015,1.39,1.049,.77],[-1.761,1.301,.658,.724,.78],[-.542,-1.62,.231,.179,.86],
@@ -234,7 +189,8 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
   // Roll the chair clear of the line of sight from the foot of the bed.
   // Settle before the first frame so it does not slide at the opening.
   const back=1-T.MathUtils.smoothstep(c.position.x,-1.03,-.31)
-  const angle=-1.94+.45*back,rail=.79+.223*back
+  const seated=seat.userData.seated
+  const angle=seated?Math.PI/2:2.08-.48*back,rail=seated?0:.892+.12*back
   seat.rotation.y=initial?angle:toward(seat.rotation.y,angle)
   seat.position.z=initial?rail:toward(seat.position.z,rail)
   initial=false

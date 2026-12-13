@@ -1,3 +1,4 @@
+import {composition} from './framing'
 import {inspection} from './inspection'
 import {optics} from './optics'
 import {follow} from './look'
@@ -49,8 +50,24 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   goal.copy(look).add(v(-(c.aspect<1?.328:.273),.151-.118*raised,(left?.113:.067)-.206*raised))
  }
  function focus(id:string){
-  detour=!reduced&&free&&c.position.z>.4&&['ring','mouse','tape'].includes(id)
+  const seat=targets.chair
+  const chairView=id==='sit'||id==='wires'
+  // Clear the backrest on the way in, the keyboard shelf on the way out.
+  detour=!reduced&&(chairView||mode==='wires'||seat.userData.seated||
+   (free&&c.position.z>.4&&['ring','mouse','tape'].includes(id)))
+  seat.userData.seated=id==='sit'
   selected=id;putDown(id);free=false;mode=id;resetSensors()
+  if(chairView||id==='chair'){
+   if(id==='sit'){
+    goal.set(c.aspect<1?.50:.65,.487,c.aspect<1?.14:0)
+    look.set(1.63,c.aspect<1?.62:.32,c.aspect<1?.161:0);selected=''
+   }else if(id==='wires'){
+    goal.set(.375,-.245,0);look.set(1.58,-.54,0)
+   }else{
+    goal.set(c.aspect<1?-.61:-.515,.35,.19);look.set(.542,-.13,.91)
+   }
+   syncControls();return
+  }
   const p=where(id);if(id==='mic')p.add(v(-.067,.515,-.247))
   if(id==='mouse'||id==='key'){revealTray();p.x=id==='mouse'?1.085:1.10}
   if(id==='desk'||id==='lamp'){home();if(id==='desk')look.y=0;return}
@@ -102,13 +119,12 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   syncControls()
  }
  function home(){
-  detour=false
-  free=false;selected='';mode='home';resetSensors();const width=c.aspect*Math.tan(c.fov*Math.PI/360)
-  const back=T.MathUtils.clamp(1.21-.841/width,-1.31,.058)
-  // Frame the entire lightbox on wide displays without shrinking the desk on phones.
-  const reveal=T.MathUtils.smoothstep(c.aspect,1.21,1.48)
-  const offset=reveal*T.MathUtils.clamp((1.79-1.756*width)/(1+width*.66),0,.365)
-  goal.set(back-.66*offset,c.aspect<1?.646:.445,-.022);look.set(1.6,c.aspect<1?.232:.249,offset);syncControls()
+  detour=!reduced&&(mode==='wires'||!!targets.chair.userData.seated)
+  targets.chair.userData.seated=false
+  free=false;selected='';mode='home';resetSensors()
+  const {back,eye,aim,offset}=composition(innerWidth,innerHeight)
+  goal.set(back,eye,-.022)
+  look.set(1.6,aim,offset);syncControls()
  }
  function setFree(){
   detour=false
@@ -167,7 +183,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(dialog.classList.contains('clean')){e.preventDefault();clean(false)}
  })
  dialog.addEventListener('close',()=>clean(false))
- const spots=['mac','push','monitor','mic','tape','logo','mirror','sponsor','bag','bed','adam','ring']
+ const spots=['sponsor','mac','push','monitor','mic','tape','logo','mirror','bag','bed','adam','ring','chair']
  const markers=spots.map(id=>{
   const b=document.createElement('button');b.type='button';b.dataset.id=id;b.title=t[gear[id]]||gear[id];b.setAttribute('aria-label',b.title)
   if(id==='sponsor'){
@@ -267,10 +283,14 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const panel=document.getElementById('card') as HTMLDialogElement
  let paneOffset=0,zoom=1,running=false,frame=0,lastTime=0,slow=0
  function resize(){
-  c.aspect=innerWidth/innerHeight;c.fov=c.aspect<1?74:55;c.updateProjectionMatrix();pixel=Math.min(lite?1:1.55,devicePixelRatio);r.setPixelRatio(pixel);r.setSize(innerWidth,innerHeight,false)
+  const view=composition(innerWidth,innerHeight)
+  c.aspect=innerWidth/innerHeight;c.fov=view.fov;c.updateProjectionMatrix()
+  targets.sponsor.position.fromArray(view.mount)
+  pixel=Math.min(lite?1.76:1.55,devicePixelRatio,Math.max(1,Math.sqrt((lite?1.08e6:2.6e6)/(innerWidth*innerHeight))))
+  r.setPixelRatio(pixel);r.setSize(innerWidth,innerHeight,false)
   if(!lite){post??=optics(r,s,c);post.resize(pixel)}
   if(mode==='home')home()
-  else if(!crossing&&['sponsor','push','volt','mirror','ring','tape','bed','fan','phone'].includes(mode))focus(mode)
+  else if(!crossing&&['sponsor','push','volt','mirror','ring','tape','bed','fan','phone','sit','wires','chair'].includes(mode))focus(mode)
  }
  const pos=v(0,0,0)
  function draw(now:number){
@@ -284,6 +304,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    yaw+=dt*1.6*(key('arrowright')-key('arrowleft'))
    pitch=T.MathUtils.clamp(pitch+dt*(key('e')-key('q')),-1.19,1.19)
    if(forward||side){
+    targets.chair.userData.seated=false
     const step=dt/Math.hypot(forward,side)
     goal.z=T.MathUtils.clamp(goal.z+step*(Math.sin(yaw)*forward+Math.cos(yaw)*side),-1.58,1.5)
     // A close-up can start beyond the walking bounds. Ease back out on the first steps.
@@ -298,7 +319,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   putDown(selected)
   if(selected==='ath'||selected==='aiaiai')cans(selected)
   if(detour&&c.position.distanceToSquared(clearance)<.0025)detour=false
-  const side=(innerWidth>=1050&&panel.open&&['push','volt','sponsor','mirror','ring','tape','phone'].includes(mode))
+  const side=(innerWidth>=1050&&panel.open&&['push','volt','sponsor','mirror','ring','tape','phone','chair'].includes(mode))
   const offset=side?(panel.offsetWidth/2+innerWidth*.015)*(document.documentElement.dir==='rtl'?-1:1):0
   const fit=side?Math.min(1,c.aspect*(mode==='sponsor'?.57:.53)):1
   const nextZoom=T.MathUtils.damp(zoom,fit,13,dt)
@@ -321,6 +342,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   aim.lerp(look,free?1:alpha);c.lookAt(aim);c.updateMatrixWorld()
   const project=(id:string)=>{
    targets[id].getWorldPosition(pos)
+   if(id==='chair')pos.y+=.82
    if(id==='mirror')pos.y-=.406
    if(id==='sponsor'){pos.x-=.056;pos.y-=.11;pos.z-=.137}
    if(id==='mic'){pos.y+=.46;pos.z+=.1}
@@ -330,7 +352,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   // At a distance the printed button is only a few pixels high. Anchor a
   // touch target below the lightbox until the print is big enough to read.
   const callout=(b:HTMLButtonElement)=>{
-   if(!free)return
+   if(!free&&mode!=='home')return
    const center=targets.sponsor.getWorldPosition(pos)
    const {x,y,z}=center
    if(x-c.position.x<.18)return
@@ -346,7 +368,8 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    // Prefer below the sign. When the thumb pad or the footer would
    // cover the label, attach it to the top edge instead.
    const pad=dpad.getBoundingClientRect()
-   for(const edge of [-1,1]){
+   // Keep the invitation clear of the mic below the portrait mount.
+   for(const edge of !free&&c.aspect<1?[1,-1]:[-1,1]){
     const cy=(.5-pos.set(x-.056,y+edge*.207,z).project(c).y*.5)*innerHeight-edge*32
     if(cy<104||cy>innerHeight-106)continue
     if(px<pad.right+102&&cy>pad.top-30&&cy<pad.bottom+30)continue

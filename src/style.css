@@ -41,6 +41,10 @@ h1{font-size:min(12vw,18vh);margin:.2em 0 .4em}h1 em{display:inline;font-size:1.
 [dir=rtl] :is(button,h3,small,.frame,.overline){letter-spacing:normal}
 @media(min-width:761px){#home .title .overline{background:none}}
 @media(max-width:760px){#tags button{width:44px;height:44px}#controls{gap:3px}#controls button{padding-inline:9px}}
+@media(max-width:415px){
+ #controls{display:grid;grid-template-columns:44px minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1fr) 44px}
+ #controls button{padding:5px 2px;white-space:normal;overflow-wrap:anywhere;line-height:1.2;text-wrap:balance}
+}
 #visit.through :is(#tags,#controls,.hud,#dpad,#scroll,#tip){display:none}
 #visit.through{pointer-events:none}
 #game .cancel-load{position:absolute;right:16px;top:max(env(safe-area-inset-top),16px);min-width:44px;background:#070a0ce0;color:white}
@@ -99,7 +103,7 @@ body:has(#visit[open]):not(:has(#computer[open])) #card[data-item]:not([data-ite
 #body .keepsake .sideCode{font-size:14px;letter-spacing:.075em;line-height:1.45}
 #body .keepsake .trace{display:block;width:100%;height:34px;background:#0d1017;border-radius:4px;padding:3px}
 #body .keepsake small{font:400 14px/1.5 "Manrope Variable",sans-serif;text-transform:none;letter-spacing:normal;color:#d4d0c8}
-#card[data-item=bed] #body .device{aspect-ratio:16/9;height:auto;object-position:center;filter:none}
+#card:is([data-item=bed],[data-item=chair]) #body .device{aspect-ratio:16/9;height:auto;object-position:center;filter:none}
 .airControl::before{content:"";display:inline-block;width:.68em;height:.68em;margin-inline-end:.8em;border-radius:50%;border:1px solid currentColor;vertical-align:baseline}
 .airControl[aria-pressed=true]::before{background:currentColor;box-shadow:0 0 0 3px #fff5}
 @media (prefers-reduced-motion:no-preference){.airControl.breeze::before{animation:puff 1.4s ease-in-out 2 alternate}@keyframes puff{to{transform:translateX(.32rem) scale(.8)}}}

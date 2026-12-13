@@ -388,6 +388,22 @@ function openObject(id:string){
   })
   if(id==='key')action(t.tray,152);break
  }
+ case 'chair':{
+  const pic=visit.open?null:new Image()
+  function show(view:'sit'|'wires'){
+   if(pic){
+    pic.src=base+'art/'+view+'.webp';pic.alt=t[view]
+    for(const button of [sit,wires])button.setAttribute('aria-pressed',String(button===(view==='sit'?sit:wires)))
+   }else {room!.focus(view);card.close()}
+  }
+  if(pic){pic.className='device';pic.width=1280;pic.height=720;body.append(pic)}
+  say(t.chairInfo)
+  const sit=add(t.sit,()=>{touchSound('chair',true,105);show('sit')})
+  const wires=add(t.wires,()=>{touchSound('chair',false,95);show('wires')})
+  if(pic)show('sit')
+  else sit.className='primary'
+  break
+ }
  case 'desk':action(t.tray,140);break
  case 'bed':{
   const pic=!visit.open?new Image():null

@@ -1,6 +1,6 @@
 // Short, original contact sounds. A filtered friction bed and decaying metal,
 // plastic or pad resonances. No files, microphone, or network activity.
-type Contact='phone'|'fan'|'mic'|'ath'|'aiaiai'|'buds'|'desk'
+type Contact='chair'|'phone'|'fan'|'mic'|'ath'|'aiaiai'|'buds'|'desk'
 export function movement(kind:Contact,opening:boolean,hz:number){
  const result=new Float32Array(Math.ceil(hz*(kind==='fan'?1.68:kind==='phone'?.23:kind==='buds'?.36:kind==='mic'?.62:.87)))
  let seed=kind.charCodeAt(1)*287+(opening?78:45)
@@ -23,7 +23,15 @@ export function movement(kind:Contact,opening:boolean,hz:number){
    result[i+start]+=(fast-slow)*pressure*level
   }
  }
- if(kind==='fan'){
+ if(kind==='chair'){
+  // Two sets of casters travel over the joints in the boards, then settle.
+  rub(.001,.51,.33,.15);rub(.071,.49,.18,.28)
+  const times=opening?[.04,.115,.187,.269,.382,.546]:[.022,.182,.307,.4,.47,.534]
+  for(const at of times){
+   hit(at,128,.014,.055);hit(at+.031,193,.012,.032)
+  }
+  hit(.625,opening?82:104,.022,.069)
+ }else if(kind==='fan'){
   // A short motor spin-up or coast-down. Never hold a live audio source.
   hit(.001,opening?1335:976,.007,.102)
   let a=0,air=0,bearing=0

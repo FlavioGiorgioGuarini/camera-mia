@@ -95,7 +95,7 @@ export function memorySound(kind:'ring'|'tape',side?:0|1){
  }
 }
 export function touchSound(id:string,opening:boolean,hz:number){
- if(id!=='phone'&&id!=='fan'&&id!=='mic'&&id!=='buds'&&id!=='ath'&&id!=='aiaiai'&&id!=='desk'){fx(hz);return}
+ if(id!=='chair'&&id!=='phone'&&id!=='fan'&&id!=='mic'&&id!=='buds'&&id!=='ath'&&id!=='aiaiai'&&id!=='desk'){fx(hz);return}
  if(!controls.fx||document.hidden)return
  init()
  const samples=movement(id,opening,ctx.sampleRate)

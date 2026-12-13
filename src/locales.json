@@ -1,5 +1,9 @@
 {
   "es": {
+    "chair": "Silla de estudio",
+    "sit": "Siéntate al escritorio",
+    "wires": "Mira bajo el escritorio",
+    "chairInfo": "Sigue el cable rojo desde el micrófono hasta la interfaz de audio.",
     "hideUi": "Ocultar controles · Toca o pulsa H para volver",
     "enter": "Entrar en la habitación",
     "folio": "Portfolio",
@@ -124,6 +128,10 @@
     "enabled": "Audio activado"
   },
   "ja": {
+    "chair": "スタジオの椅子",
+    "sit": "机の前に座る",
+    "wires": "机の下を見る",
+    "chairInfo": "マイクからオーディオインターフェースまで赤いケーブルをたどってみよう。",
     "hideUi": "操作を隠す · タップまたは H キーで戻る",
     "enter": "部屋に入る",
     "folio": "ポートフォリオ",
@@ -248,6 +256,10 @@
     "enabled": "音声オン"
   },
   "uk": {
+    "chair": "Студійне крісло",
+    "sit": "Сісти за стіл",
+    "wires": "Зазирнути під стіл",
+    "chairInfo": "Простеж за червоним кабелем від мікрофона до аудіоінтерфейсу.",
     "hideUi": "Приховати керування · Торкніться або натисніть H для повернення",
     "enter": "Увійти до кімнати",
     "folio": "Портфоліо",
@@ -372,6 +384,10 @@
     "enabled": "Звук увімкнено"
   },
   "ru": {
+    "chair": "Студийное кресло",
+    "sit": "Сесть за стол",
+    "wires": "Заглянуть под стол",
+    "chairInfo": "Проследи за красным кабелем от микрофона до аудиоинтерфейса.",
     "hideUi": "Скрыть управление · Коснитесь экрана или нажмите H для возврата",
     "enter": "Войти в комнату",
     "folio": "Портфолио",
@@ -496,6 +512,10 @@
     "enabled": "Звук включён"
   },
   "pl": {
+    "chair": "Fotel studyjny",
+    "sit": "Usiądź przy biurku",
+    "wires": "Zajrzyj pod biurko",
+    "chairInfo": "Zobacz, jak biegnie czerwony kabel od mikrofonu do interfejsu audio.",
     "hideUi": "Ukryj sterowanie · Dotknij lub naciśnij H, aby wrócić",
     "enter": "Wejdź do pokoju",
     "folio": "Portfolio",
@@ -620,6 +640,10 @@
     "enabled": "Dźwięk włączony"
   },
   "pt-BR": {
+    "chair": "Cadeira do estúdio",
+    "sit": "Sente-se à mesa",
+    "wires": "Olhe embaixo da mesa",
+    "chairInfo": "Siga o cabo vermelho do microfone até a interface de áudio.",
     "hideUi": "Ocultar controles · Toque ou pressione H para voltar",
     "enter": "Entrar no quarto",
     "folio": "Portfólio",
@@ -744,6 +768,10 @@
     "enabled": "Áudio ligado"
   },
   "ar": {
+    "chair": "كرسي الاستوديو",
+    "sit": "اجلس إلى المكتب",
+    "wires": "انظر تحت المكتب",
+    "chairInfo": "تتبّع الكابل الأحمر من الميكروفون إلى واجهة الصوت.",
     "hideUi": "إخفاء أدوات التحكم · المس الشاشة أو اضغط على H للعودة",
     "enter": "دخول الغرفة",
     "folio": "ملف الأعمال",
@@ -868,6 +896,10 @@
     "enabled": "الصوت مفعّل"
   },
   "he": {
+    "chair": "כיסא האולפן",
+    "sit": "לשבת ליד השולחן",
+    "wires": "להציץ מתחת לשולחן",
+    "chairInfo": "אפשר לעקוב אחרי הכבל האדום מהמיקרופון עד לכרטיס הקול.",
     "hideUi": "הסתרת הפקדים · כדי לחזור יש לגעת במסך או ללחוץ על H",
     "enter": "כניסה לחדר",
     "folio": "תיק עבודות",
@@ -992,6 +1024,10 @@
     "enabled": "השמע פועל"
   },
   "zh-Hans": {
+    "chair": "录音室座椅",
+    "sit": "坐到桌前",
+    "wires": "看看桌子下面",
+    "chairInfo": "沿着红色线缆，从麦克风找到音频接口。",
     "hideUi": "隐藏控件 · 点按或按 H 返回",
     "enter": "进入房间",
     "folio": "作品集",
@@ -1116,6 +1152,10 @@
     "enabled": "声音已开启"
   },
   "ko": {
+    "chair": "스튜디오 의자",
+    "sit": "책상 앞에 앉기",
+    "wires": "책상 아래 보기",
+    "chairInfo": "마이크에서 오디오 인터페이스까지 빨간 케이블을 따라가 보세요.",
     "hideUi": "조작 버튼 숨기기 · 탭하거나 H 키를 눌러 돌아가기",
     "enter": "방에 들어가기",
     "folio": "포트폴리오",
@@ -1240,6 +1280,10 @@
     "enabled": "오디오 켜짐"
   },
   "sw": {
+    "chair": "Kiti cha studio",
+    "sit": "Keti mezani",
+    "wires": "Angalia chini ya meza",
+    "chairInfo": "Fuata kebo nyekundu kutoka kwa maikrofoni hadi kwenye kiolesura cha sauti.",
     "hideUi": "Ficha vidhibiti · Gusa au bonyeza H ili kurudi",
     "enter": "Ingia chumbani",
     "folio": "Kazi zangu",
@@ -1364,6 +1408,10 @@
     "enabled": "Sauti imewashwa"
   },
   "fr": {
+    "chair": "Chaise de studio",
+    "sit": "S’asseoir au bureau",
+    "wires": "Regarder sous le bureau",
+    "chairInfo": "Suis le câble rouge du micro à l’interface audio.",
     "hideUi": "Masquer les commandes · Touchez l’écran ou appuyez sur H pour les rétablir",
     "enter": "Entrer dans la chambre",
     "folio": "Portfolio",

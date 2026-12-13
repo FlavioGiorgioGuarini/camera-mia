@@ -87,9 +87,15 @@ Con `node scripts/road.mjs` puoi controllare sterzata e frenata a quattro freque
 
 ## Partite già aperte
 
-I moduli in `public/_astro` conservano gli URL immutabili delle build dalla 3.0 alla 3.17. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
+I moduli in `public/_astro` conservano gli URL immutabili delle build dalla 3.0 alla 3.18. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
 
 Prima di sostituire una versione, confrontare i moduli JavaScript e i fogli di stile con la copia verificata di quella pubblicata. Conservare con il nome originale i file ancora necessari alle schede precedenti e registrarne lo SHA-256. Per provare l’aggiornamento lasciare aperto un capitolo, pubblicare, poi passare ai capitoli 06, 07 e 08 senza ricaricare. Se un import fallisce, il pulsante di ripresa richiede una pagina aggiornata e torna all’avviso del capitolo. Un salvataggio dello stesso capitolo viene offerto per primo. La ripresa richiede un gesto.
+
+### La postazione
+
+In verticale il cartello animato è sopra il microfono. In orizzontale è a destra della scrivania. Se la stampa diventa piccola, tocca il pulsante Sponsor €50K+ per vedere la proposta e provare il tuo marchio su un vinile. La personalizzazione resta nel browser e si azzera quando esci dalla stanza.
+
+Da Oggetti scegli Sedia da studio, poi Siediti alla scrivania o Guarda sotto il banco. Per tornare alla vista iniziale premi ⌂. Nel portfolio HTML trovi le due inquadrature anche senza WebGL.
 
 ### Il primo osso
 

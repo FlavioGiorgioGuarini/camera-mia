@@ -121,7 +121,7 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
   hoops.setMatrixAt(i,spool.matrix)
   hoops.setColorAt(i,new T.Color(i%4===0?0xfff9ea:0xffac55))
  }
- hoops.position.set(.18,0,.174);hoops.scale.setScalar(.76);root.add(hoops)
+ hoops.position.set(.203,0,.159);hoops.scale.setScalar(.655);root.add(hoops)
  const centre=copper.clone();centre.defines={SOLAR_CORE:1}
  const sun=new T.Mesh(new T.SphereGeometry(.056,lite?20:36,lite?12:24),centre)
  hoops.add(sun)
@@ -131,7 +131,7 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
  s.fillRect(57,55,206,110)
  const glow=new T.CanvasTexture(spill);glow.colorSpace=T.SRGBColorSpace
  const halo=new T.Mesh(new T.PlaneGeometry(1.19,.82),new T.MeshBasicMaterial({map:glow,color:0xff521f,transparent:true,opacity:.57,depthWrite:false,blending:T.AdditiveBlending}))
- halo.position.z=-.064;halo.raycast=()=>{};root.add(halo)
+ halo.layers.set(1);halo.position.z=-.064;halo.raycast=()=>{};root.add(halo)
  const p=new T.Vector3()
  let pressing:ReturnType<typeof pressing3d>|undefined
  let clock=0
