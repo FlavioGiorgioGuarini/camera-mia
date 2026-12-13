@@ -1,4 +1,6 @@
 import {routeLabels} from './route-labels'
+import {classic} from './classic'
+import {signedPaper} from './folio-paper'
 import {hold} from './hold'
 import {roomMotion} from './room-motion'
 import {clipRay,sightLines,visibleHit} from './sight'
@@ -30,6 +32,12 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  r.toneMapping=T.AgXToneMapping;r.toneMappingExposure=.97
  let post:ReturnType<typeof optics>|undefined
  const el=r.domElement,host=dialog.querySelector<HTMLElement>('#world')!,tags=dialog.querySelector<HTMLElement>('#tags')!,buttons=dialog.querySelector<HTMLElement>('#controls')!
+ host.append(el)
+ let intro:ReturnType<typeof classic>|undefined
+ if(progress&&document.documentElement.hasAttribute('data-arriving')){
+  try{intro=classic(r,dialog,reduced,()=>{intro=undefined})}
+  catch{delete dialog.dataset.classic}
+ }
  let env:T.WebGLRenderTarget|undefined
  function lightRoom(){
  const factory=new T.PMREMGenerator(r),lighting=new RoomEnvironment()
@@ -42,7 +50,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  r.shadowMap.enabled=!lite;r.shadowMap.type=T.PCFShadowMap
  progress?.(31)
  const {reflect,ripple,spool,wound,proof,printSign:printWall,targets,act,tick,revealTray,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced,t,progress)
- host.append(el);s.background=new T.Color(0x282534)
+ s.background=new T.Color(0x282534)
  const status=document.createElement('span');status.id='tip';status.role='status';dialog.append(status)
  let timer=0
  function note(text:string){clearTimeout(timer);status.textContent=text;timer=window.setTimeout(()=>status.textContent='',4500)}
@@ -273,14 +281,20 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  })
  dialog.addEventListener('close',()=>{if(mode==='balcony')home();clean(false)})
  const wallGallery=gallery(s,targets)
+ const letter=signedPaper(t.credits)
+ letter.position.set(-2.082,.68,1.31)
+ letter.rotation.set(0,Math.PI/2,-.048,'YXZ')
+ letter.userData.id='credits'
+ targets.credits=letter
+ s.add(letter)
  for(const id of ['desk','mouse','mic','aiaiai','ath','mac','volt','push','key','boot','thm','ring','monitor','adam','chair','tape']){
   if(targets[id])surface(targets[id])
  }
  const occluded=sightLines(s,c),anchor=new T.Vector3()
  const cvLabel=routeLabels(document.documentElement.lang).cv
- const spots=['cv','sponsor','thm','boot','mac','push','monitor','mic','tape','logo','mirror','window','bag','bed','adam','ring','chair','lamp']
+ const spots=['cv','sponsor','thm','boot','mac','push','monitor','mic','tape','logo','mirror','window','bag','bed','adam','ring','chair','lamp','credits']
  const markers=spots.map(id=>{
-  const b=document.createElement('button');b.type='button';b.dataset.id=id;b.title=id==='cv'?cvLabel:id==='thm'?'TryHackMe':id==='boot'?'Boot.dev':t[gear[id]]||gear[id];b.setAttribute('aria-label',b.title)
+  const b=document.createElement('button');b.type='button';b.dataset.id=id;b.title=id==='cv'?cvLabel:id==='thm'?'TryHackMe':id==='boot'?'Boot.dev':id==='credits'?t.credits:t[gear[id]]||gear[id];b.setAttribute('aria-label',b.title)
   if(id==='sponsor'){
    const label=document.createElement('span'),amount=document.createElement('bdi')
    amount.dir='ltr';amount.textContent='€50K+ ↗'
@@ -322,7 +336,11 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   badge.style.setProperty('--glint',tone.light)
   badge.style.setProperty('--vinyl',tone.wash)
  }
- function choose(id:string){if(id==='logo')window.open(vision,'_blank','noopener,noreferrer');else open(id)}
+ function choose(id:string){
+  if(id==='credits')document.dispatchEvent(new Event('cm:credits'))
+  else if(id==='logo')window.open(vision,'_blank','noopener,noreferrer')
+  else open(id)
+ }
  function pick(e:PointerEvent){
   const bounds=el.getBoundingClientRect()
   ray.setFromCamera(new T.Vector2((e.clientX-bounds.left)/bounds.width*2-1,1-(e.clientY-bounds.top)/bounds.height*2),c)
@@ -447,6 +465,13 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const pos=v(0,0,0)
  function draw(now:number){
   if(!running||document.hidden||lost)return
+  // No studio redraws while the visitor considers the app file. Keep the
+  // same context alive for the launch and redraw the CRT on viewport change.
+  const phase=document.documentElement.dataset.arriving
+  if(phase==='desktop'||phase==='ready'||phase==='boot'){
+   if(phase!=='desktop')intro?.(now)
+   lastTime=now;frame=requestAnimationFrame(draw);return
+  }
   const gap=now-lastTime,dt=Math.min(.06,gap*.001||.016);lastTime=now
   if(gap>39&&gap<300)slow++;else slow=Math.max(0,slow-1)
   if(slow>16&&pixel>.69){pixel=Math.max(.65,pixel*.82);r.setPixelRatio(pixel);if(!lite)post?.resize(pixel);slow=0}
@@ -560,6 +585,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   reflect(r,c)
   closeup?.draw(dt,s.environment)
   if(!lite&&post)post.render();else r.render(s,c)
+  intro?.(now)
   if(progress&&!context!.isContextLost()){
    progress(100)
    progress=undefined
@@ -656,7 +682,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   hushSea();running=false;cancelAnimationFrame(frame);stopWalk();resetSensors()
   gate?.cancel();unmask()
  }
- function resume(){if(running||lost||document.hidden||!dialog.open||document.querySelector('#cvScreen[open],#showcase[open]'))return;running=true;resize();lastTime=performance.now();frame=requestAnimationFrame(draw)}
+ function resume(){if(running||lost||document.hidden||!dialog.open||document.querySelector('#cvScreen[open],#showcase[open],#acknowledgements[open]'))return;running=true;resize();lastTime=performance.now();frame=requestAnimationFrame(draw)}
  let closeup:ReturnType<typeof inspection>|undefined
  function inspect(id:string,label:string){
   const view=inspection(r,targets[id],label,reduced)

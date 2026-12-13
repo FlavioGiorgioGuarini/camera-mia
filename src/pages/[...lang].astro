@@ -7,6 +7,7 @@ import '@fontsource/ibm-plex-mono/latin-400.css'
 import '../style.css'
 import '../terminal.css'
 import Terminal from '../Terminal.astro'
+import Credits from '../Credits.astro'
 import '../cv-display.css'
 import '../sponsor.css'
 import '../mixer.css'
@@ -39,6 +40,15 @@ const entrance=`(()=>{
   if('scrollRestoration'in history)history.scrollRestoration='manual'
   if('WebGL2RenderingContext'in window){
    root.dataset.arriving=''
+   // Preserve the very first tap even while the application JS is in flight.
+   window.addEventListener('click',e=>{
+    if(root.dataset.arriving===''&&e.target.closest?.('#macWake'))root.dataset.wake=''
+   },{once:true,capture:true})
+   if(!root.hasAttribute('data-redirecting')){
+    const still=document.createElement('link')
+    still.rel='preload';still.as='image';still.href=${JSON.stringify(base+'entry/classic.webp')}
+    document.head.append(still)
+   }
    // The escape link works even if the application bundle never arrives.
    const release=()=>{if(root.dataset.arriving==='')delete root.dataset.arriving}
    window.addEventListener('hashchange',()=>{
@@ -109,11 +119,14 @@ const cover=site.cover==='leon'?'leon':'studio'
 <section id="contact"><div class="overline"><b></b>{t.contact}</div>
 <h2><a href={'mailto:'+email}>{email}</a></h2><button id="copy">{t.copy}</button>
 <div class="links">{links.map(([name,url])=><a href={url} target="_blank" rel="noopener noreferrer">{name} ↗</a>)}</div>
-<details><summary>{t.credits}</summary><p>{t.credit}</p><a href={base+'licenses.txt'}>© 2026 Flavio Giorgio Guarini · {t.credits} ↗</a><p><a href={base+'rome/credits.txt'}>Roma · © OpenStreetMap contributors · ODbL 1.0 ↗</a> · <a href={base+'rome/roma.json'}>JSON</a></p><p><a href={base+'bari/credits.txt'}>Bari · © OpenStreetMap contributors · ODbL 1.0 ↗</a> · <a href={base+'bari/bari.json'}>JSON</a></p><a href={base+'orbit/credits.txt'}>Solar System Scope · CC BY 4.0 / Mint · CC0 ↗</a></details>
+<Credits t={t} base={base}/>
 <div class="foliohead"><span>{t.signature}</span><a href="#home">Camera mia ↑</a></div></section>
 </main>
+<dialog id="acknowledgements" aria-label={t.credits}>
+ <button class="dismiss" aria-label={t.close}>×</button>
+</dialog>
 <dialog id="visit" aria-label={t.room}>
- <Terminal room={t.room} folio={t.folio}/>
+ <Terminal room={t.room} folio={t.folio} base={base} lang={lang}/>
  <div id="world"></div>
  <div class="hud"><button id="leave">{t.folio} ↓</button><button id="toDomain" aria-label={t.mirror+" · Domain"}><span aria-hidden="true">◈</span> Domain</button><button id="menu">{t.gear} ☰</button></div>
  <div id="controls"></div><div id="tags"></div>

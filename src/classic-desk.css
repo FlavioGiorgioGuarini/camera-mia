@@ -1,0 +1,115 @@
+/* The glass is also a single large, keyboard-accessible target. */
+#macWake{
+ position:absolute;inset:0;display:block;padding:0;width:100%;height:100%;touch-action:manipulation;
+ font:500 clamp(12px,2.4vmin,16px)/1.25 var(--mono);color:#89ffc0;cursor:progress
+}
+#macWake:active{transform:none}
+#macWake span{
+ display:none;align-items:center;gap:12px;justify-content:center;position:absolute;left:50%;transform:translateX(-50%);
+ bottom:max(6px,env(safe-area-inset-bottom));min-height:44px;background:#07170e;color:inherit;
+ border:1px solid #78ffa290;border-radius:32px;padding:7px 19px;max-width:90%;width:max-content
+}
+#macWake b{font-size:1.35em}
+html[data-arriving="ready"] #macWake{cursor:pointer}
+html[data-arriving="ready"] #macWake span{display:flex}
+#macWake:focus-visible span,#macWake:hover span{background:#96ffc1;color:#041609}
+#macWake:focus-visible{outline-offset:-5px}
+html[data-arriving="ready"] #bootExit{
+ top:max(6px,env(safe-area-inset-top));bottom:auto;right:max(8px,env(safe-area-inset-right))
+}
+html[data-arriving="boot"] :is(#macWake,#bootExit),
+html:is([data-arriving="desktop"],[data-arriving="enter"]) #terminal>:not(#retro){display:none}
+#macWelcome{
+ display:none;position:absolute;inset:0;align-items:center;justify-content:center;flex-direction:column;
+ gap:3vmin;color:#141414;font:bold clamp(18px,4vmin,28px)/1.22 'Courier New',monospace;
+ opacity:0;pointer-events:none
+}
+html[data-arriving="boot"] #macWelcome{display:flex}
+#macWelcome svg{width:clamp(50px,12vmin,108px)}
+#macWelcome strong{background:#fffff9;border:2px solid currentColor;box-shadow:3px 3px;padding:.45em 1.33em}
+#retro{
+ --ink:#101010;--paper:#fffffa;--grain:#575955;position:absolute;inset:0;
+ background-color:#cdd0c9;
+ background-image:conic-gradient(var(--grain) 25%,transparent 25% 50%,var(--grain) 50% 75%,transparent 75%);
+ background-size:4px 4px;box-shadow:inset 0 0 0 2px var(--ink);
+ color:var(--ink);font:700 clamp(14px,2.25vmin,18px)/1.24 'Courier New',monospace;letter-spacing:-.04em
+}
+#retro[data-pattern="1"]{background:#b4d7bf repeating-linear-gradient(45deg,#244739 0 1px,transparent 1px 5px)}
+#retro[data-pattern="2"]{background:radial-gradient(#666 1px,transparent 1.3px) 0 0 / 9px 9px,#18191a}
+#retro [hidden]{display:none}
+#retro :is(button,a){color:inherit;letter-spacing:inherit;touch-action:manipulation}
+#retro :is(button,a):active{transform:none}
+#retro :focus-visible{outline:2px solid #131513;outline-offset:1px;box-shadow:0 0 0 4px white}
+.retroBar{
+ display:flex;align-items:stretch;position:relative;z-index:4;
+ background:var(--paper);border:2px solid var(--ink);border-radius:11px 11px 0 0;
+ padding:max(0px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) 0 max(6px,env(safe-area-inset-left))
+}
+.retroBar>div{display:flex;position:relative}
+#retro .retroBar button{padding-inline:clamp(6px,2.3vw,16px);min-width:42px}
+#retro .macClock{margin-inline-start:auto;letter-spacing:.01em}
+#retro .retroBar :is(button,a):is(:hover,:focus-visible,[aria-expanded=true]){background:var(--ink);color:var(--paper)}
+.retroMenu{
+ position:absolute;inset-block-start:100%;inset-inline-start:0;background:var(--paper);border:2px solid var(--ink);box-shadow:3px 3px var(--ink);
+ width:max-content;max-width:min(63vw,340px);max-height:calc(100dvh - 65px);overflow:auto
+}
+#retro .retroMenu :is(button,a){padding:6px 14px;display:flex;width:100%;justify-content:space-between;text-align:start;overflow-wrap:anywhere}
+#retro .retroMenu small{font-size:1em;padding-inline-start:12px}
+#retro .shortcuts{
+ position:absolute;top:max(75px,calc(66px + env(safe-area-inset-top)));inset-inline-end:max(2vw,14px);
+ display:grid;gap:clamp(12px,2.3vh,28px);width:min(28vw,130px);font-size:.9em
+}
+#retro .shortcuts button,#cameraFile{display:flex;flex-direction:column;align-items:center;padding:0;gap:6px;max-width:100%}
+#retro .shortcuts svg{width:clamp(34px,6vmin,58px);height:auto;filter:drop-shadow(2px 2px #111);shape-rendering:crispEdges}
+#retro bdi{line-height:1.23;background:var(--paper);color:var(--ink);padding:3px 6px;overflow-wrap:anywhere}
+#cameraFile{position:absolute;left:50%;top:50%;translate:-50% -50%;font-size:clamp(18px,3vmin,25px)}
+#cameraFile svg{width:clamp(76px,15vmin,132px);height:auto;filter:drop-shadow(3px 3px #111)}
+#retro .shortcuts button:hover bdi,#cameraFile:is(:hover,[aria-pressed=true]) bdi{background:var(--ink);color:var(--paper)}
+#cameraFile[aria-pressed=true] svg{filter:invert(1) drop-shadow(3px 3px #111)}
+#openHint{
+ position:absolute;left:50%;transform:translateX(-50%);bottom:max(5.2%,calc(12px + env(safe-area-inset-bottom)));
+ padding:11px 18px;font-size:.94em;line-height:1.42;text-align:center;width:max-content;max-width:90%;
+ background:var(--paper);border:2px solid var(--ink);box-shadow:3px 3px var(--ink)
+}
+#openHint:before{content:'▸';margin-inline-end:9px}
+.retroWindow{
+ position:absolute;left:50%;top:53%;transform:translate(-50%,-50%);z-index:2;
+ background:var(--paper);border:2px solid var(--ink);box-shadow:4px 4px var(--ink);text-align:center;
+ width:min(440px,93%);max-height:calc(89% - 60px);overflow:auto
+}
+.retroWindow header{
+ display:flex;align-items:center;justify-content:center;border-bottom:2px solid var(--ink);min-height:42px;
+ cursor:move;touch-action:none;position:sticky;top:0;padding:4px 44px;background:var(--paper) repeating-linear-gradient(var(--ink) 0 1px,transparent 1px 4px) center / 98% 62% no-repeat
+}
+.retroWindow header strong{background:var(--paper);padding:4px 11px;overflow-wrap:anywhere}
+.retroWindow header button{position:absolute;inset-inline-start:0;width:40px;height:40px}
+.retroWindow header button:after{content:'';flex:none;width:17px;height:17px;border:2px solid;background:var(--paper);outline:3px solid var(--paper)}
+.retroPage{padding:clamp(12px,4vmin,30px);overflow-wrap:anywhere}
+.retroPage p{font-weight:500;line-height:1.4;margin:14px auto}
+#retro .retroPage button{background:var(--paper);padding:5px 16px;border:2px solid var(--ink);border-radius:6px;box-shadow:2px 2px var(--ink)}
+#retro .retroPage button:active{background:var(--ink);color:var(--paper)}
+.retroPage time{font-size:1.8em}
+.retroPage textarea{font:500 16px/1.5 monospace;padding:10px;width:100%;height:20dvh;min-height:52px;color:var(--ink);border:1px solid;background:#fffcda;resize:none;user-select:text;-webkit-user-select:text}
+@media (max-height:550px){
+ #retro .shortcuts{top:57px;gap:9px;width:19vw;inset-inline-end:6px}
+ #cameraFile{top:46%}
+ #cameraFile svg{width:54px}
+ #openHint{padding:5px 9px;bottom:max(8px,env(safe-area-inset-bottom));max-width:69%}
+ #macWake span{min-height:38px;bottom:2px}
+}
+@media(max-width:520px) and (max-height:655px){
+ #retro .shortcuts{display:flex;align-items:end;justify-content:space-evenly;inset-inline:0;width:100%}
+}
+html[data-arriving="enter"] #visit #world{z-index:101;pointer-events:none}
+html[data-arriving="enter"] #retro{pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+ html[data-arriving="enter"] #retro{animation:launchDesk .83s ease-in both}
+ html[data-arriving="enter"] #visit #world{animation:launchStudio .83s cubic-bezier(.42,0,.2,1) both}
+ @keyframes launchStudio{
+  0%{transform:scale(.06);opacity:0;box-shadow:0 0 0 9px black}
+  18%{opacity:1;box-shadow:0 0 0 6px black}
+  80%{box-shadow:0 0 0 2px black}
+  100%{transform:scale(1);opacity:1;box-shadow:none}
+ }
+ @keyframes launchDesk{to{transform:scale(2.4)}}
+}

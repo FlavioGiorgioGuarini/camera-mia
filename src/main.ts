@@ -552,6 +552,27 @@ function openObject(id:string){
 }
 document.querySelectorAll<HTMLButtonElement>('[data-object]').forEach(b=>b.onclick=()=>openObject(b.dataset.object!))
 el('toDomain').onclick=()=>openObject('mirror')
+const imprint=el<HTMLDetailsElement>('imprint'),paper=el('parchment')
+const credits=el<HTMLDialogElement>('acknowledgements')
+function readCredits(){
+ if(credits.open)return
+ const inRoom=visit.open&&!game.open
+ if(inRoom)room?.pause()
+ const thanks=paper.querySelector('details')!
+ thanks.open=game.open
+ credits.append(paper)
+ credits.showModal()
+ paper.scrollTop=0
+ credits.addEventListener('close',()=>{
+  imprint.append(paper)
+  thanks.open=false
+  if(inRoom&&visit.open)room?.resume()
+ },{once:true})
+}
+credits.querySelector('button')!.onclick=()=>credits.close()
+credits.addEventListener('keydown',e=>e.stopPropagation())
+imprint.querySelector('summary')!.onclick=e=>{e.preventDefault();readCredits()}
+document.addEventListener('cm:credits',readCredits)
 // A shared link opens only the warning. Loading the game always takes a gesture.
 function sharedEntrance(){
  if(/^#cv-[1-9]$/.test(location.hash)){
@@ -567,6 +588,7 @@ el('menu').onclick=()=>{
  add('TryHackMe · Top 3%    ↗',()=>displayCV('thm'))
  add('Boot.dev · 44 / 167    ↗',()=>displayCV('boot'))
  add(route.balcony+' · '+route.fish+' ↗',pier)
+ add(t.credits,readCredits).dataset.credits=''
  for(const [id,k] of Object.entries(gear)){
   const item=add(t[k]||k,()=>openObject(id))
   if(id==='sponsor'){

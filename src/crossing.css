@@ -27,7 +27,7 @@
 .cr-title{font:normal clamp(37px,6vmin,76px)/1.06 'Instrument Serif',serif;letter-spacing:-.02em;overflow-wrap:anywhere;margin-bottom:8px}
 .cr-panel .cr-main{background:#f0e9ce;color:#101514}
 .cr-row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:38px}.cr-range{max-width:45%;accent-color:#8ce0b8}.cr-check{width:24px;height:24px;accent-color:#8ce0b8}
-.cr-attr{font-size:11px;text-decoration:underline;margin-bottom:auto}
+.cr-panel .cr-acknowledge{border:0;background:transparent;color:#bfd0c7;font-size:14px;text-decoration:underline;text-underline-offset:4px;margin-bottom:auto;min-height:44px}
 .cr-touch .cr-pad{position:absolute;bottom:max(env(safe-area-inset-bottom),18px);display:grid;place-items:center;aspect-ratio:1;width:clamp(77px,24vw,128px);background:#07080c61;border-radius:100%;border:1px solid #fff8}
 .cr-left{left:10px}.cr-right{right:10px}.cr-nub{width:32%;aspect-ratio:1;background:#e4d8c697;border-radius:100%;pointer-events:none}
 .cr-film :is(.cr-hp,.cr-life,.cr-light,.cr-run,.cr-pad,.cr-use){display:none}
@@ -86,10 +86,9 @@
 .cr-film.cr-beacon .cr-use{display:inline-flex}
 .cr-film .cr-detail{margin-top:22px;max-width:min(390px,85vw);text-wrap:balance}
 @media(max-height:460px){.cr-film .cr-detail{max-width:68vw;margin-top:8px}.cr-film .cr-caption{bottom:59px;font-size:13px}}
-.cr-osm{position:absolute;inset:auto 10px 4px auto;font:10px/1.3 var(--mono);pointer-events:auto;color:#f8f2de;background:#0009;padding:2px 6px}
 .cr-film.cr-driving.cr-beacon .cr-use{display:inline-flex}
 .cr-driving .cr-caption{bottom:max(28%,120px)}
-@media(max-width:650px){.cr-osm{font-size:9px;bottom:2px}.cr-driving .cr-detail{max-width:90%}}
+@media(max-width:650px){.cr-driving .cr-detail{max-width:90%}}
 .cr-dial{position:absolute;left:max(var(--m),env(safe-area-inset-left));bottom:max(var(--m),env(safe-area-inset-bottom));width:clamp(150px,18vw,225px);padding:11px 16px 13px 15px;background:linear-gradient(112deg,#06111cf5 20%,#08243ed9);border-inline-start:3px solid #90ffee;clip-path:polygon(0 0,90% 0,100% 23%,100% 100%,0 100%);color:#affff6;text-shadow:0 0 15px #8acbff7d}
 .cr-dial b{display:block;font:600 12px var(--mono);letter-spacing:.2em;white-space:pre}
 .cr-dial strong{color:#fff;font:750 italic clamp(26px,3.8vw,48px)/1.14 'Manrope Variable',sans-serif;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
@@ -196,12 +195,8 @@
  .cr-touch.cr-watch .cr-choices {bottom:128px}
  .cr-watch .cr-caption {width:52%}
 }
-/* Keep attribution in its own row, clear of the right stick and rear view. */
+
 .cr-rome:not(.cr-driving) .cr-actions {bottom:max(28px,env(safe-area-inset-bottom))}
-.cr-rome:not(.cr-driving) .cr-osm {
- min-height:24px;bottom:1px;right:50%;transform:translateX(50%);
- white-space:nowrap;direction:ltr;display:grid;align-items:center
-}
 @media(max-width:380px){
  .cr-rome:not(.cr-driving) .cr-pad {width:24vw;bottom:max(28px,env(safe-area-inset-bottom))}
 }

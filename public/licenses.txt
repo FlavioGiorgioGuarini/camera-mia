@@ -4,8 +4,9 @@ Original material is reserved to the extent protected by applicable law.
 No open source licence is granted for the original photos, scans, recordings,
 artwork, music or game by publication of the source.
 Creative direction, room, photography, scan and project history — Flavio Giorgio Guarini.
-Implementation, modelling, score, sound synthesis and translation — created for
-this project with assistance from Codex. Filo di ritorno uses no third-party samples.
+The entrance computer, keyboard and mouse were modelled for this project
+from a visual reference. No Apple models or logos are distributed.
+Filo di ritorno uses no third-party samples.
 VISIONOIR mark from the official VISIONOIR website, used for identification.
 Product names and marks belong to their respective owners. No endorsement implied.
 Data Sismic #01 — Matteo Nasini, Etnasonica / Opera Festival.
@@ -392,8 +393,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 DOMAIN / I–III
 Original score, dialogue, fictional guide, creature designs, satirical
 projections and procedural environments created for this game.
-English synthetic voices created offline with Kokoro-82M (bm_george,
-af_heart). No model weights or engine are distributed.
+English voice assets · Kokoro-82M (bm_george, af_heart).
 https://huggingface.co/hexgrad/Kokoro-82M
 https://github.com/thewh1teagle/kokoro-onnx
 Surface textures adapted from Poly Haven, CC0

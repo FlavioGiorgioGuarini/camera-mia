@@ -97,9 +97,6 @@ export function run(host:HTMLElement,o:Options){
   const b=make('button',p,cls,label);b.type='button';b.onclick=act;return b
  }
  const dial=cluster(ui,o.lang)
- const attribution=make('a',ui,'osm','© OpenStreetMap contributors')
- attribution.href='https://www.openstreetmap.org/copyright'
- attribution.target='_blank';attribution.rel='noopener noreferrer'
  const nav=make('div',root,'nav'),pause=btn(nav,'round','Ⅱ',()=>menu('pause')),exit=btn(nav,'round','×',o.onExit)
  pause.setAttribute('aria-label',t.pause);exit.setAttribute('aria-label',t.exit)
  let seenActions:World['actions']
@@ -277,12 +274,7 @@ export function run(host:HTMLElement,o:Options){
    })
    btn(overlay,'next',t.exit,o.onExit)
   }
-  const osm=make('a',overlay,'attr','© OpenStreetMap contributors · ODbL')
-  osm.href='https://www.openstreetmap.org/copyright';osm.target='_blank';osm.rel='noopener noreferrer'
-  if(chapter===1||chapter===6||chapter===7){
-   const credit=make('a',overlay,'attr','Solar System Scope · CC BY 4.0')
-   credit.href='/camera-mia/orbit/credits.txt';credit.target='_blank';credit.rel='noopener noreferrer'
-  }
+  btn(overlay,'acknowledge',site.credits,()=>document.dispatchEvent(new Event('cm:credits')))
   overlay.querySelector('button')?.focus()
  }
  function resume(){
@@ -310,7 +302,7 @@ export function run(host:HTMLElement,o:Options){
   if(!beacon)closeShore()
   if(visit.chapter!==1){supplies?.discard();supplies=undefined}
   importFailed=false
-  chapter=visit.chapter;root.classList.toggle('cr-rome',chapter===2);finished=false;save=visit;attribution.hidden=![2,7,8].includes(chapter)
+  chapter=visit.chapter;root.classList.toggle('cr-rome',chapter===2);finished=false;save=visit
   dial();menu('loading');sound.clear()
   if(beacon){
    mist(beacon)

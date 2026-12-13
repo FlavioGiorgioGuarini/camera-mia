@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto'
 import {inks} from '../src/lib/foil.ts'
+import {classicCopy} from '../src/lib/classic-copy.ts'
 import './groove.mjs'
 import './grove.mjs'
 import './street.mjs'
@@ -30,6 +31,17 @@ for(const lang of ['',...Object.keys(langs)]){
  const loader=html.slice(html.indexOf('id="terminal"'),html.indexOf('id="world"'))
  assert(startup.includes('dataset.arriving')&&loader.includes('role="progressbar"')&&loader.includes('aria-valuenow="0"'),lang+' pre-rendered room loader')
  assert.equal((loader.match(/class="asciiLine"/g)||[]).length,3,lang+' ASCII signature')
+ assert(loader.includes('class="bootGlass"')&&loader.includes('/camera-mia/entry/classic.webp')&&startup.includes('entry/classic.webp'),lang+' Macintosh first frame')
+ assert(fs.statSync(dist+'entry/classic.webp').size<65536)
+ const intro=classicCopy(lang||'it')
+ assert.equal(Object.keys(intro).length,20)
+ assert(Object.values(intro).every(s=>s.trim()))
+ if(lang&&lang!=='en')assert.notEqual(intro.hint,classicCopy('en').hint)
+ for(const key of ['macWake','macWelcome','cameraFile','openHint','retro','systemCommands','fileCommands','viewCommands']){
+  assert(loader.includes('id="'+key+'"'),lang+' Macintosh '+key)
+ }
+ assert(loader.includes(intro.welcome)&&loader.includes('Camera mia</bdi>'))
+ assert(html.includes('id="parchment"')&&html.includes('id="acknowledgements"')&&html.includes('https://www.openstreetmap.org/copyright')&&html.includes('licenses.txt'),lang+' credit sheet')
  assert(loader.includes('id="bootExit"')&&loader.includes('href="#portfolio"'),lang+' HTML escape during startup')
  for(const id of ['cvItem','cvZoom','cvTurn'])assert(html.includes('id="'+id+'"'),lang+' '+id)
  const proposal=html.match(/<aside id="collab"[^>]*>(.*?)<\/aside>/s)?.[1]
