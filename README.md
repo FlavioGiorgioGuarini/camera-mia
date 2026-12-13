@@ -79,6 +79,10 @@ Il test dello studio verifica anche gli attacchi del cavo XLR lungo 41 pose, il 
 
 Il prologo calcola il moto dello scafo a partire dalle stesse onde disegnate dal materiale del mare. Esegui `node scripts/sea.mjs` per confrontare 75 secondi di simulazione a 30, 60 e 120 Hz e verificare la modalità con movimento ridotto. Il confronto misura il comportamento numerico della barca. Il tempo dei fotogrammi si misura separatamente sul dispositivo.
 
+Dopo l’onda, la lanterna si stacca dal gancio. Se hai risposto a tre segnali, il vetro si illumina di turchese e cambia anche il suo suono. La modalità a intensità ridotta nasconde la creatura subacquea. La modalità con movimento ridotto stabilizza l’inquadratura. Puoi usare la pausa o saltare direttamente al bosco anche durante l’immersione.
+
+Il test del mare verifica anche il passaggio della lanterna tra le due scene, la visibilità in verticale e in orizzontale, la pausa del suono e il suo riavvio dal punto corretto. La coda sonora è sintetizzata in locale da `undertow-sound.ts` e dura 6,55 secondi.
+
 ## Domain · Selva
 
 Il capitolo I usa le superfici elencate nei [crediti](public/licenses.txt). All’ingresso nel bosco prepara nove mappe WebP della qualità selezionata e le condivide con la strada. Durante la lettura di un foglio e il passaggio in auto, le luci restano nella scena con intensità regolata. La camera, le ruote, il volante, le lancette e i fanali reagiscono alla fase dell’inseguimento. Il test `node scripts/grove.mjs`, da avviare dopo la build, verifica entrambi i gruppi di mappe in `dist/grove`.

@@ -48,6 +48,12 @@
 .cr-shell:has(.cr-panel:not([hidden])) .cr-nav{position:absolute}
 .cr-shell:has(.cr-panel:not([hidden])) .cr-panel{background:radial-gradient(ellipse at 30% 20%,#112029df,#03080cf2)}
 .cr-mark{white-space:nowrap}
+/* Keep the last underwater blackout over the forest upload. On slower
+   connections the chapter label appears without removing the exit button. */
+.cr-shell:has(.cr-panel:not([hidden])) .cr-panel.cr-surfacing{background:#010405}
+.cr-surfacing>*{animation:shore-caption .28s 1.2s backwards}
+@keyframes shore-caption{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.cr-surfacing>*{animation-duration:1ms}}
 
 #tags button{width:44px;height:44px;min-width:44px;background:radial-gradient(circle,#111a 0 42%,#eee9 44% 46%,#171c201c 48% 65%,transparent 67%);border:0;font-size:17px;box-shadow:none;backdrop-filter:none;text-shadow:0 2px 6px #000}
 #tags button:is(:hover,:focus-visible){background-color:#0c1327b8}

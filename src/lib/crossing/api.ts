@@ -9,7 +9,7 @@ export interface Frame {
 }
 export interface World {
   mach?:number; kph?:number; trip?:number; focus?:number; beam?:number; actions?:{label:string;run:()=>void}[]
-  audio?:{ctx:AudioContext;fx:GainNode;noise:AudioBuffer;raveTime?:()=>number|undefined;stare?:(amount:number)=>void;aperture?:(open:number)=>void}
+  audio?:{immersion?:(depth:number)=>void;ctx:AudioContext;fx:GainNode;noise:AudioBuffer;raveTime?:()=>number|undefined;stare?:(amount:number)=>void;aperture?:(open:number)=>void}
   scene:Scene; lang?:string; touch:boolean; camera:PerspectiveCamera; high:boolean; reduced:boolean; mild:boolean; it:boolean
   /** navigation state in meters. Engine sets camera using pos + eye at end unless cinematic=true */
   pos:Vector3; driving?:boolean; yaw:number; pitch:number; eye:number; cinematic:boolean; speed:number; hp:number
@@ -26,5 +26,5 @@ export interface World {
   checkpoint:(data:unknown)=>void
   done:()=>void
 }
-export type Level={opening?:Generator<void,void>; warmup?:(renderer:WebGLRenderer)=>void; beforeRender?:(renderer:WebGLRenderer)=>void; ready?:Promise<Texture[]>; tick:(f:Frame)=>void; dispose?:()=>void}
+export type Level={pause?:()=>void;opening?:Generator<void,void>; warmup?:(renderer:WebGLRenderer)=>void; beforeRender?:(renderer:WebGLRenderer)=>void; ready?:Promise<Texture[]>; tick:(f:Frame)=>void; dispose?:()=>void}
 export type Factory=(w:World,resume?:any)=>Level

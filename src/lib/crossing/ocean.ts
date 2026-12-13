@@ -196,7 +196,7 @@ void main(){
 }`
 const immersionFragment=noise+`
 varying vec2 coord;
-uniform float tm;
+uniform float tm,veil;
 void main(){
  vec2 p=coord*2.-1.;
  float t=tm-76.55;
@@ -204,16 +204,16 @@ void main(){
  vec2 f=vec2(fbm(q+vec2(t*.3,0.)),fbm(q*1.87-vec2(.7*t,0.)));
  float a=fbm(q*1.76+f*3.8+t*1.23);
  float b=fbm(q*8.+f*5.4-t*3.6);
- float opacity=smoothstep(.02,.49,t+.24*a+.036*b-.17);
+ float opacity=smoothstep(.02,.49,t+.24*a+.036*b-.17+.113*smoothstep(.43,.58,t));
  vec3 foam=vec3(.46,.69,.74)*smoothstep(.24,.83,a*.57+b*.43);
  vec3 deep=vec3(.009,.051,.067);
  vec3 shafts=vec3(.013,.18,.21)*a*pow(.7+p.y*.47,2.)*(.46+.76*f.x);
  vec3 col=mix(foam,deep+shafts,smoothstep(.24,1.08,t+b*.37));
- gl_FragColor=vec4(col*(1.-smoothstep(1.34,2.,t))*(1.-.24*dot(p,p)),opacity);
+ gl_FragColor=vec4(col*(1.-smoothstep(1.34,2.,t))*(1.-.24*dot(p,p)),opacity*veil);
 }`
 export function openWater(scene:T.Scene,boat:T.Group,high:boolean,tm:{value:number}){
  const wall={value:-120},toKeel={value:new T.Matrix4()},immersion={value:0},pixels={value:0}
- const uniforms={tm,wall,toKeel,immersion,pixels}
+ const veil={value:1},uniforms={tm,veil,wall,toKeel,immersion,pixels}
  const res=high?450:242
  const sea=new T.Mesh(new T.PlaneGeometry(90,90,res,res).rotateX(-Math.PI/2),new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:oceanVertex,fragmentShader:oceanFragment}))
  sea.frustumCulled=false;scene.add(sea)
@@ -235,12 +235,16 @@ export function openWater(scene:T.Scene,boat:T.Group,high:boolean,tm:{value:numb
   vertexShader:'varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:immersionFragment}))
  scene.add(submerge);submerge.renderOrder=100;submerge.frustumCulled=false
  const float=flotation()
- return (time:number,dt:number,motion:number)=>{
+ return (time:number,dt:number,motion:number,under=-1)=>{
+  veil.value=1-T.MathUtils.smoothstep(under,.06,1.14)
+  sea.visible=under<0
+  submerge.visible=time>76.31&&veil.value>0
+  if(!sea.visible){drops.visible=sheets.visible=false;return}
   const dive=immersion.value=T.MathUtils.smoothstep(time,76.8,77.57)
   wall.value=Math.max(-120,-65+Math.max(0,time-67)*5.91)
   pixels.value=innerHeight*.076
   drops.visible=time>69&&dive<1
-  sheets.visible=time>68&&dive<1;submerge.visible=time>76.31
+  sheets.visible=time>68&&dive<1
   float(boat,time,dt,motion)
   boat.updateMatrixWorld()
   toKeel.value.copy(boat.matrixWorld).invert()

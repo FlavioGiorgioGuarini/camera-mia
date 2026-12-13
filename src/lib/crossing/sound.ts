@@ -15,14 +15,14 @@ export function orchestra(lang:string){
  let last='',id=0,stopped=true,silent=false,enabled=true,offset=0,start=0,vol=0
  let dialogue:AudioBuffer|undefined,voice:AudioBufferSourceNode|undefined,cue:AudioBuffer|undefined
  let corridor:AudioBuffer|undefined
- let raveGain=1,open=0
+ let raveGain=1,open=0,under=0
  let shutter:BiquadFilterNode|undefined
  let projection=false,holding=false,head=0
  let track:{node:AudioBufferSourceNode,channel:GainNode}|undefined
  const ramp=(param:AudioParam,target:number,s=.045)=>param.setTargetAtTime(target,ctx.currentTime,s)
  function levels(v:number,on:boolean,mute=false){
   vol=v;enabled=on;silent=mute
-  ramp(bus.gain,stopped?0:v);ramp(amb.gain,on?(last==='sea'?.34:.84):0)
+  ramp(bus.gain,stopped?0:v);ramp(amb.gain,on?(last==='sea'?.34:.84-under*.62):0)
   ramp(fx.gain,.7);ramp(narrator.gain,mute?0:1)
  }
  levels(0,true)
@@ -45,6 +45,11 @@ export function orchestra(lang:string){
  }
  function cutoff(){
   return Math.min(ctx.sampleRate*.48,245*Math.pow(86,open))
+ }
+ function immersion(amount:number){
+  if(under===amount)return
+  under=amount
+  if(last==='wave'&&enabled)ramp(amb.gain,.84-under*.62,.18)
  }
  function aperture(amount:number){
   if(last!=='rave'||amount===open)return
@@ -186,7 +191,7 @@ export function orchestra(lang:string){
   if(!stopped)return
   stopped=false;start=ctx.currentTime;levels(vol,enabled,silent);begin();perform()
  }
- function clear(){pause();endUtterance();current='';token++;id++;last='';dialogue=duet=cue=corridor=undefined;offset=head=0;projection=holding=false}
+ function clear(){pause();under=0;endUtterance();current='';token++;id++;last='';dialogue=duet=cue=corridor=undefined;offset=head=0;projection=holding=false}
  const sound:World['sound']=(kind,pan=0)=>{
   if(stopped||vol<=0)return
   const [hz,length,amp,cut]={
@@ -204,5 +209,5 @@ export function orchestra(lang:string){
   o.start();o.stop(now+length)
  }
  function dispose(){clear();abort.abort();active.forEach(n=>n.stop());limiter.disconnect();bus.disconnect()}
- return {audio:{ctx,fx,noise,stare,raveTime,aperture},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
+ return {audio:{ctx,fx,noise,immersion,stare,raveTime,aperture},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
 }

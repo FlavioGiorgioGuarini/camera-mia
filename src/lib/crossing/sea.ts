@@ -1,3 +1,5 @@
+import {undertow,underAt,endAt} from './undertow'
+import {breakerSound,undertowSound} from './undertow-sound'
 import {lantern} from './lantern'
 import {oarWake} from './scull'
 import {hull} from './hull'
@@ -38,14 +40,15 @@ export const create:Factory=w=>{
  const blue=new T.PointLight(0x66e9e9,1.9,4.1)
  blue.position.set(0,1.32,-1.04);boat.add(blue)
  const moon=new T.DirectionalLight(0xffd0a6,2.7);moon.position.set(-5,2,-5)
- s.add(new T.HemisphereLight(0xacd4ec,0x44636f,1.26),moon)
+ const fill=new T.HemisphereLight(0xacd4ec,0x44636f,1.26)
+ s.add(fill,moon)
  // A weathered brass ferry automaton. In place of a face, an impossible orrery.
- const g=new T.Group();boat.add(g);g.position.set(.03,1.44,-1.22)
+ const g=new T.Group(),rower=new T.Group();boat.add(rower);rower.add(g);g.position.set(.03,1.44,-1.22)
  const silver=new T.MeshStandardMaterial({color:0x476367,metalness:.6,roughness:.3,emissive:0x09292e})
  const halo=new T.MeshBasicMaterial({color:0x71edeb,transparent:true,opacity:.6,blending:T.AdditiveBlending,depthWrite:false})
  const crown=new T.Group();g.add(crown)
  const wake=oarWake(w),blade=new T.Vector3(),heel=new T.Vector3()
- const pose=ferryman(boat,g,crown,wood,bronze,silver,w.high)
+ const pose=ferryman(rower,g,crown,wood,bronze,silver,w.high)
  const orbits=Array.from({length:5},(_,i)=>mesh(crown,new T.TorusGeometry(.25+i*.041,i===4?.008:.003,8,96),i%2?bronze:halo))
  for(let i=0;i<9;i++)mesh(g,new T.TorusGeometry(.07+i*.016,.013,6,36),i%3?silver:halo,0,-.214-i*.035,0).rotation.x=1.57
  const filaments:T.BufferGeometry[]=[]
@@ -59,8 +62,9 @@ export const create:Factory=w=>{
  const veil=halo.clone();veil.opacity=.089;veil.color.setHex(0x7bbec5)
  mesh(g,mergeGeometries(filaments),veil);filaments.forEach(x=>x.dispose())
  const waves=openWater(s,boat,w.high,tm)
- const deep=new T.FogExp2(0x020d14,0)
- const blackWater=new T.Color(0x020d14)
+ const dive=undertow(s,c,boat,lamp,light,w.high)
+ const foam=w.audio&&breakerSound(w.audio.ctx,w.audio.fx)
+ const echo=w.audio&&undertowSound(w.audio.ctx,w.audio.fx)
  // A second skiff signals across the swells. Answer the lantern before it fades.
  const skiff=new T.Group();s.add(skiff)
  // Tapered hull, stays, a reefed sail and an old cage lantern on the other boat.
@@ -139,14 +143,31 @@ export const create:Factory=w=>{
   c.fov=T.MathUtils.lerp(55,83,portrait)
   c.updateProjectionMatrix()
  }
- return {ready,dispose:wake.dispose,tick(f){
+ return {ready,
+ pause(){foam?.pause();echo?.pause()},
+ dispose(){wake.dispose();foam?.dispose();echo?.dispose()},
+ tick(f){
   if(f.skip){w.done();return}
   frameSea()
   const t=tm.value=f.time,impact=77.6,sw=w.reduced?.14:1
   const idx=dialogue.findIndex(([a,b])=>t>=+a&&t<+b)
   if(idx>=0&&idx!==line){line=idx;const [,end,who,words]=dialogue[idx];w.say((who==='guide'?'CODEX  /  ':'')+(copy.speech?.[idx]??words),+end-t)}
   if(t>67&&!storm){storm=true;w.music('wave');w.sound('rush',-.6)}
-  waves(t,f.dt,sw)
+  const under=t-underAt
+  foam?.tick(under+6.84,false)
+  echo?.tick(under,received===3)
+  const quiet=.67*T.MathUtils.smoothstep(under,-6.8,-1.7)+.33*T.MathUtils.smoothstep(under,-.32,.56)
+  w.audio?.immersion?.(quiet)
+  waves(t,f.dt,sw,under)
+  if(under>=0){
+   skybox.visible=rower.visible=skiff.visible=false
+   blue.intensity=0;moon.intensity=1.36;moon.color.setHex(0x85e2ff)
+   fill.intensity=.89;fill.color.setHex(0x579baa);fill.groundColor.setHex(0x112a36)
+   dive(under,received===3,w.reduced,w.mild)
+   lampGlow.scale.setScalar(.43);lampGlow.material.color.copy(light.color)
+   if(t>=endAt)w.done()
+   return
+  }
   signals(t,f.dt,f.pressed)
   moon.intensity=2.7-2.27*T.MathUtils.smoothstep(t,65,73)
   g.position.y=1.46+Math.sin(t*1.23)*.045
@@ -164,9 +185,5 @@ export const create:Factory=w=>{
   destination.set(0,1.12+.25*push*sw+rise*2.54,-1.15);boat.localToWorld(destination)
   c.lookAt(destination);c.rotateZ(sw*(.39*boat.rotation.z+crash*1.35))
   wake.tick(t,f.dt,blade,heel)
-  if(crash>.18){
-   s.fog=deep;deep.density=crash*2.9;skybox.visible=false;s.background=blackWater
-  }
-  if(t>impact+1.05)w.done()
  }}
 }

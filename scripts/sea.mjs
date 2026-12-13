@@ -99,3 +99,84 @@ for(const high of [false,true])for(const reduced of [false,true]){
   assert.equal(releases,4)
 }
 console.log('Oar wake, surface contact, stillness, lift and cleanup in both profiles with and without reduced motion')
+
+import {undertow,underAt,endAt} from '../src/lib/crossing/undertow.ts'
+import {breakerSound,undertowSound} from '../src/lib/crossing/undertow-sound.ts'
+
+// Render-independent checks for both ways out of the storm, with aspect
+// changes mid-shot. The lantern is the old physical object, not a copy.
+assert(Math.abs(endAt-underAt-6.6)<1e-6)
+for(const high of [false,true])for(const reduced of [true,false]){
+ const scene=new Scene(),boat=new Group(),camera=new PerspectiveCamera(65,1,.04,350)
+ scene.add(camera,boat)
+ const {body,hinge,light}=lantern(boat,high)
+ const dive=undertow(scene,camera,boat,body,light,high)
+ const shot=scene.getObjectByName('Undertow'),eye=scene.getObjectByName('The watcher')
+ assert(!shot.visible&&body.parent===hinge)
+ for(const answered of [false,true]){
+  const lens=new Vector3()
+  for(let frame=0;frame<=396;frame++){
+   const t=frame/60
+   camera.aspect=frame%2?393/735:1280/800
+   dive(t,answered,reduced,false)
+   camera.updateMatrixWorld()
+   scene.updateMatrixWorld(true)
+   assert(body.parent===shot&&shot.visible&&eye.visible===(t>=2.7))
+   assert.equal(light.color.g>light.color.r,answered)
+   assert(body.position.distanceTo(camera.position)>.35)
+   if(t>1.3&&t<4.2){
+    lens.copy(body.position).project(camera)
+    assert(Math.max(Math.abs(lens.x),Math.abs(lens.y))<.96&&lens.z<1)
+   }
+   if(t>5.25&&t<5.9){
+    lens.copy(eye.position).project(camera)
+    assert(Math.max(Math.abs(lens.x),Math.abs(lens.y))<.51&&lens.z<1)
+   }
+   assert(camera.matrix.elements.every(Number.isFinite))
+   if(reduced)assert(Math.abs(camera.rotation.z)<1e-8)
+  }
+  dive(5.5,answered,reduced,true)
+  assert(!eye.visible)
+ }
+}
+console.log('Overboard: 3176 samples, attached light, roll, framing, response colour and low intensity')
+
+function cue(rescued,breaker=false){
+ const starts=[],nodes=new Set(),buffers=[]
+ const ctx={
+  currentTime:0,
+  createBuffer(channels,size,rate){
+   const data=Array.from({length:channels},()=>new Float32Array(size))
+   assert.equal(channels,2);assert(Math.abs(size/rate-(breaker?7.31:6.55))<.001)
+   buffers.push(data);return {getChannelData:c=>data[c]}
+  },
+  createBufferSource(){
+   return {connect(){},disconnect(){nodes.delete(this)},stop(){this.onended()},start(_,offset){starts.push(offset);nodes.add(this)}}
+  },
+  createGain(){return {connect(){},disconnect(){},gain:{cancelScheduledValues(){},setTargetAtTime(){}}}}
+ }
+ const audio=(breaker?breakerSound:undertowSound)(ctx,{})
+ for(let i=-500;i<0;i++)audio.tick(i/60,rescued)
+ assert.equal(starts.length,0)
+ for(let i=0;i<60;i++){
+  ctx.currentTime=i/60
+  audio.tick(i/60,rescued)
+ }
+ assert.deepEqual(starts,[0])
+ audio.pause();assert(!nodes.size)
+ ctx.currentTime=5;audio.tick(1,rescued);audio.tick(4.5,rescued)
+ assert.deepEqual(starts,[0,1,4.5]);assert.equal(nodes.size,1)
+ audio.dispose();audio.tick(5,rescued);assert(!nodes.size)
+ assert.equal(buffers.length,1)
+ for(const data of buffers[0]){
+  let peak=0
+  for(const x of data)peak=Math.max(peak,Math.abs(x))
+  assert(peak>.03&&peak<(breaker?.7:.25)&&Math.abs(data.at(-1))<.0001)
+ }
+ return buffers[0]
+}
+assert.deepEqual(cue(false,true),cue(false,true))
+const bright=cue(true)
+assert.deepEqual(bright,cue(true))
+assert.notDeepEqual(bright,cue(false))
+console.log('Submerged stereo: deterministic variants, pause, seek, release and peak')

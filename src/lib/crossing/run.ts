@@ -219,7 +219,8 @@ export function run(host:HTMLElement,o:Options){
  function levels(){sound.levels(volume,music,mute)}
  function menu(next:'pause'|'end'|'dead'|'lost'|'loading'|'fail'){
   if(next!=='loading')visible()
-  state=next;cancelAnimationFrame(frame);sound.pause();reset()
+  overlay.classList.remove('cr-surfacing')
+  state=next;cancelAnimationFrame(frame);l?.pause?.();sound.pause();reset()
   pause.hidden=true;ui.hidden=true;overlay.hidden=false;overlay.replaceChildren()
   make('small',overlay,'id','DOMAIN    /    0'+chapter)
   make('h2',overlay,'title',{pause:t.pause,dead:t.lost,end:uiText.end,lost:'WebGL',loading:uiText.names[chapter],fail:uiText.error}[next])
@@ -266,6 +267,7 @@ export function run(host:HTMLElement,o:Options){
   importFailed=false
   chapter=visit.chapter;root.classList.toggle('cr-rome',chapter===2);finished=false;save=visit;attribution.hidden=![2,7,8].includes(chapter)
   dial();menu('loading');sound.clear()
+  if(washedAshore)overlay.classList.add('cr-surfacing')
   if(l){l.dispose?.();l=undefined}
   if(w)release(w.scene)
   r.renderLists.dispose();speech=elapsed=injury=step=fatal=0;ambush=-18;text.textContent='';lantern=true
