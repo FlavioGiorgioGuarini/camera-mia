@@ -1,3 +1,4 @@
+import {Ground} from './forest-space'
 import {elmSite} from './forest-elm-wood.ts'
 // The drowned grove. Distances in metres, Y up. Geometry is generated locally. See public/licenses.txt for surface maps.
 import {masonry} from './forest-masonry'
@@ -132,34 +133,9 @@ function terrain(x:number,z:number){
   return z>46?T.MathUtils.lerp(.32,y,T.MathUtils.smoothstep(Math.hypot(x+.48,z-49.43),1.68,3.35)):y
 }
 
-// Loose grid of buckets shared by sight checks, player collisions and monster pathfinding.
-export class Terrain {
-  buckets=new Map<number,number[][]>()
-  key(x:number,z:number){return Math.floor(x/4)+128*Math.floor(z/4)}
-  rect(x:number,z:number,w:number,d:number,r=0){
-    const box=[x,z,w*.5+.29,d*.5+.29,r?r+.29:0]
-    for(let i=this.key(x-box[2],0);i<=this.key(x+box[2],0);i++)
-      for(let j=this.key(0,z-box[3]);j<=this.key(0,z+box[3]);j+=128){
-        if(!this.buckets.has(i+j))this.buckets.set(i+j,[])
-        this.buckets.get(i+j)!.push(box)
-      }
-  }
-  open=(x:number,z:number)=>{
-    if(Math.abs(x)>53||z>56||z< -57)return false
-    const list=this.buckets.get(this.key(x,z))
-    if(list)for(const [a,b,h,k,r] of list){
-      if(r? (x-a)**2+(z-b)**2<r*r : Math.abs(x-a)<h&&Math.abs(z-b)<k)return false
-    }
-    return true
-  }
-  clear(x:number,z:number,X:number,Z:number){
-    const n=Math.ceil(Math.hypot(X-x,Z-z)/.35)
-    for(let i=1;i<=n;i++)if(!this.open(x+(X-x)*i/n,z+(Z-z)*i/n))return false
-    return true
-  }
-  floor=terrain
-}
+export class Terrain extends Ground {floor=terrain}
 
+const towers=[[-2.9,34.55,9,1],[-22,-39.15,23,2.93]] as const
 // A small neutral tile for unpainted masonry, metal and branch tips.
 function grain(){
   const rand=seed(200),raw=new Uint8Array(128*128*4)
@@ -281,6 +257,7 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
   const trees=new Batch(trunk,maps.pine)
   const wood=new Batch(new T.CylinderGeometry(.46,1,1,5),ash)
   const stones=new Batch(new T.DodecahedronGeometry(1,0),ash)
+  const steel=new Batch(new T.BoxGeometry(),maps.steel)
   const boxes=new Batch(new T.BoxGeometry(),ash)
   const pipes=new Batch(new T.CylinderGeometry(1,1,1,18),ash)
   const markers=new Batch(new T.BoxGeometry(),new T.MeshBasicMaterial())
@@ -303,6 +280,9 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
   ground.setAttribute('color',new T.BufferAttribute(colors,3))
   mesh(root,ground,maps.earth).receiveShadow=true
   const shade=new Batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:glow,transparent:true,depthWrite:false,opacity:.98}))
+  // Reserve the entire leaning shaft when spacing trees, then take the
+  // projected envelope of the actual trunk rings around head height.
+  const planted=new Ground(100,-210,210)
   const pineColors=[0xb1bbaa,0xc0ad9d,0x99978c,0xb6b8b2]
   for(let i=0;i<(road?(high?840:470):(high?1280:680));i++){
     const x=width*(rand()-.5),z=depth*(rand()-.5)
@@ -311,14 +291,33 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
     const y=road?d*.15*(1+Math.sin(z*.32)):terrain(x,z)
     const r=.16+rand()**2*.46,h=8+rand()*19,lean=(rand()-.5)*.064
     const t=pineColors[Math.floor(rand()*pineColors.length)]
+    const broad=r*1.49+Math.abs(lean)*(.5*h+.7)
+    if(!planted.open(x,z,broad)||(!road&&(
+      towers.some(([u,v,,span])=>Math.abs(x-u)<span*2+broad&&Math.abs(z-v)<span+broad)||
+      Math.abs(x+34)<7.8+broad&&Math.abs(z+4)<6.4+broad||
+      Math.abs(x-30)<5.9+broad&&Math.abs(z-18)<6.9+broad||
+      Math.abs(x-20)<7+broad&&Math.abs(z+36)<5+broad)))continue
+    planted.rect(x,z,0,0,broad)
+    const c=Math.cos(lean),s=Math.sin(lean),base=x+s*(h*.5-.27-1.2)
+    if(!road){
+      let reach=0,crown=0
+      for(let j=0;j<cross.count;j++){
+        const dx=cross.getX(j)*r,dz=cross.getZ(j)*r,dy=cross.getY(j)*(h+.8)
+        const height=h*.5-.27+dx*s+dy*c
+        const radial=Math.hypot(x-base+dx*c-dy*s,dz)
+        if(height<2.6+(h+.8)/(high?10:5))reach=Math.max(reach,radial)
+        if(height<11+(h+.8)/(high?10:5))crown=Math.max(crown,radial)
+      }
+      field.rect(base,z,0,0,reach+.015)
+      if(crown>reach+.04)field.rect(base,z,0,0,crown+.015,0,true)
+    }
     trees.put(x,y+h*.5-.27,z,r,h+.8,r,t,0,0,lean)
-    if(!road)field.rect(x,z,r*2,r*2,r)
-    if(Math.abs(x)<53&&Math.abs(z)<56)shade.put(x,y+.045,z,r*6,.01+r*6,1,0x000000,-Math.PI/2)
+    if(Math.abs(x)<53&&Math.abs(z)<56)shade.put(base,y+.045,z,r*6,.01+r*6,1,0x000000,-Math.PI/2)
     const close=road?d<11:Math.abs(x)<56&&Math.abs(z)<60
     const branches=close?(high?9:5):2
     for(let j=0;j<branches;j++){
       const u=rand()*TAU,dx=Math.sin(u),dz=Math.cos(u),sz=.45+rand()*1.66
-      const yy=y+h*(.17+.77*rand())
+      const yy=y+Math.max(3.12,h*(.17+.77*rand()))
       const a=vec(x-lean*(yy-y-h*.5),yy,z),b=vec(a.x+dx*sz,yy+(rand()-.32)*1.5,a.z+dz*sz)
       wood.line(a,b,r*(.095+rand()*.11),t)
       if(j%2===0&&close){
@@ -328,7 +327,7 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
       }
       if(yy-y>4&&j%2===0)leaves.put(b.x,b.y+.3,b.z,sz*2,sz*2.9,1,0x567565,.33,u,.32+rand())
       if(j<3&&close){
-        wood.line(vec(x,y+r,z),vec(x+dx*r*3,y-.1,z+dz*r*3),r*.42,t)
+        wood.line(vec(base,y+r,z),vec(base+dx*r*3,y-.1,z+dz*r*3),r*.42,t)
       }
     }
     leaves.put(x-lean*h*.25,y+h*.73,z,h*.39,h*.68,1,0x758770,0,rand()*TAU)
@@ -375,18 +374,14 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
       }
     }
     for(const patch of fern.cells(root,false))patch.receiveShadow=true
-    // A fallen crossarm and wire snagged on a live high line.
+    // Parabolic slack between the actual insulators.
     for(const sign of [-1,1]){
-      const sag=(a:number)=>{
-        const x=-1.6+sign*1.79
-        return vec(x+(-20+sign*5.2-x)*a,8.35+14*a-6.1*Math.sin(Math.PI*a),38-74*a)
-      }
+      const [[a,b,h,r],[A,B,H,R]]=towers
+      const x=a+sign*r*1.79,X=A+sign*R*1.79
+      const sag=(u:number)=>vec(x+(X-x)*u,h-.59+(H-h)*u-22*u*(1-u),b+(B-b)*u)
       for(let j=0;j<48;j++)wood.line(sag(j/48),sag((j+1)/48),.035,0x211c1c)
-      for(let j=0;j<5;j++)pipes.put(-1.6+sign*1.79,8.19+j*.073,38,.092,.043,.092,0x8da2a9)
-    }
-    for(let j=0;j<12;j++){
-      const a=j*.17
-      wood.line(vec(.17+Math.sin(a),8.35-a*2.7,38+a),vec(.17+Math.sin(a+.17),8.35-(a+.17)*2.7,38+a+.17),.025,0x1d1b1b)
+      for(const [tx,tz,th,span] of towers)for(let j=0;j<5;j++)
+        pipes.put(tx+sign*span*1.79,th-.77+j*.073,tz,.092,.057,.092,0x8da2a9)
     }
   }
   function beacon(x:number,y:number,z:number,c=0xff9947){
@@ -403,13 +398,14 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
       boxes.put(0,.05,z,.11,.015,2.2,0xdfd1ac)
       for(const i of [-1,1]){
         boxes.put(i*4.22,.05,z,.12,.02,5,0xdedbc8)
-        boxes.put(i*4.7,.45,z,.17,1,.15,0x8e958e)
-        boxes.put(i*4.7,.67,z,.11,.29,5.1,0x999b98)
+        steel.put(i*4.7,.45,z,.17,1,.15,0xdbebe9)
+        steel.put(i*4.61,.67,z,.085,.29,4.997,0xd3e0e1)
+        for(const y of [.57,.76])steel.put(i*4.55,y,z,.055,.06,4.997,0xf2f9ff)
         markers.put(i*4.7,.94,z,.12,.07,.07,i===-1?0xeee3bd:0xc4532c)
       }
       if(j%4===0){
         pipes.put(-5.4,4,z,.15,8.5,.15,0x8b7f67)
-        boxes.put(-4,7.88,z,3.2,.22,.21,0x72695e)
+        steel.put(-4,7.88,z,3.2,.22,.21,0x72695e)
         beacon(-2.51,7.78,z)
         if(j<38)wood.line(vec(-5.4,8,z),vec(-5.4,8,z+20),.028,0x1b1916)
       }
@@ -420,7 +416,7 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
       buildings.wall(x,y,z,w,h,d,t,finish)
       if(y-h*.5<1.85)field.rect(x,z,w,d)
     }
-    const red=0xc26c51,grey=0x999a8b,rust=0xaa6647
+    const red=0xc26c51
     for(const i of [-1,1]){
       wall(30+i*5,2.6,18,.28,5.35,12,red,'timber')
       wall(30+i*3.48,2.57,24,3.2,5.34,.27,red,'timber')
@@ -428,6 +424,7 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
     }
     wall(30,2.5,12,10,5.45,.31,red,'timber')
     buildings.barn()
+    field.rect(30,18,11,12.5,0,0,true)
     beacon(30,3.63,24.48)
     field.rect(37,17,3.7,3.7,1.85)
     wall(-34,1.45,-9.6,14.4,3.25,.84,0xcacbbc)
@@ -439,6 +436,7 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
       for(let j=0;j<4;j++)wall(-34+i*4.88,.73,-7+j*2.05,1.32,1.46,1.8,0x947758,'timber')
     }
     buildings.bunker()
+    field.rect(-34,-4,15,12.5,0,0,true)
     beacon(-34,2.9,2.13)
     for(const i of [-1,1]){
       const x=20+i*4.2
@@ -447,17 +445,30 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
     }
     buildings.works()
     beacon(20,5.77,-33.22,0xff4841)
-    // Dead aerial, forked elm, hand pump, ruined pylon.
-    for(const [x,z,height,span] of [[-1.6,38,9,1],[-20,-36,23,2.93]]){
+    // Four bolted pads. Opposite diagonal straps sit on separate faces
+    // of the uprights. Keep the cross-bracing behind both page approaches.
+    for(const [x,z,height,span] of towers){
+      field.rect(x,z,2*span+.58,2*span+.58)
       for(const i of [-1,1])for(const k of [-1,1]){
         const v=(u:number,s=1)=>vec(x+s*i*span*(1-u*.68),height*u,z+k*span*(1-u*.68))
-        wood.line(v(0),v(1),.115,grey)
+        const foot=v(0)
+        wall(foot.x,.087,foot.z,.58,.42,.58,0xb4aea0)
+        steel.put(foot.x,.321,foot.z,.48,.06,.48,0xbeb9b5)
+        for(const a of [-1,1])for(const b of [-1,1])
+          pipes.put(foot.x+.179*a,.369,foot.z+.179*b,.031,.053,.031,0xabaea8)
+        steel.line(v(.32/height),v(1),.18,0xc0c7ca)
+        const edge=(u:number,s:number)=>i===1?v(u,s):vec(x+i*span*(1-u*.68),height*u,z+k*s*span*(1-u*.68))
         for(let j=0;j<8;j++){
-          wood.line(v(j/8),v((j+1)/8,-1),.063,rust)
-          wood.line(v(j/8,-1),v((j+1)/8),.065,grey)
+          const lo=(.36+(height-.36)*j/8)/height,hi=(.36+(height-.36)*(j+1)/8)/height
+          for(const d of [-1,1]){
+            const a=edge(lo,d),b=edge(hi,-d)
+            if(i===1){a.z+=d*k*.058;b.z+=d*k*.058}else{a.x+=d*i*.058;b.x+=d*i*.058}
+            steel.line(a,b,.076,d===1?0x868e8e:0xc2bcb5)
+          }
+          steel.line(edge(hi,1),edge(hi,-1),.093,0x95a3a4)
         }
       }
-      boxes.put(x,height-.9,z,span*4,.21,.23,grey)
+      steel.put(x,height-.9,z,span*4,.21,.23,0xcbcfce)
       beacon(x,height+.1,z,0xf64e39)
     }
     const {x:ex,z:ez,radius}=elmSite
@@ -465,13 +476,13 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
     shade.put(ex,.027,ez,6,6,1,0x000000,-Math.PI/2)
     buildings.well()
     field.rect(3,-1.85,2.9,2.9,1.45)
-    field.rect(car[0],car[1],1.9,4.16)
+    field.vehicle(car[0],car[1])
   }
-  for(const b of [boxes,markers,wood,pipes,stones,leaves,grasses,trees]){
+  for(const b of [boxes,steel,markers,wood,pipes,stones,leaves,grasses,trees]){
     const groups=b===trees||b===wood||b===grasses?b.cells(root,road):[b.add(root)]
     for(const batch of groups){
       batch.receiveShadow=b!==markers&&b!==leaves
-      batch.castShadow=b===trees||b===boxes||b===wood||b===pipes||high&&b===stones
+      batch.castShadow=b===steel||b===trees||b===boxes||b===wood||b===pipes||high&&b===stones
     }
   }
   if(shade.transforms.length)shade.add(root)

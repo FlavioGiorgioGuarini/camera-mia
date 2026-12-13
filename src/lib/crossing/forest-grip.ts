@@ -1,3 +1,4 @@
+import type {Reach} from './forest-space'
 import * as T from 'three'
 
 // Eight fibre roots use independent stance and swing intervals. The anchor lives
@@ -10,8 +11,15 @@ export function roots(){
  const target=new T.Vector3(),last=new T.Vector3(),velocity=new T.Vector3(),heading=new T.Vector3()
  const local=foot.map(()=>new T.Vector3())
  let warm=false,beat=0
- function update(body:T.Group,dt:number,h:number,moving:boolean,floor:(x:number,z:number)=>number,road:boolean){
+ function update(body:T.Group,dt:number,h:number,moving:boolean,floor:(x:number,z:number)=>number,road:boolean,limit?:Reach){
   const pos=body.position,c=Math.cos(body.rotation.y),s=Math.sin(body.rotation.y)
+  function constrain(point:T.Vector3){
+   if(!limit)return false
+   const x=point.x-pos.x,z=point.z-pos.z,k=limit(x,z,.04*h)
+   if(k>=1)return false
+   point.x=pos.x+x*k;point.z=pos.z+z*k
+   return true
+  }
   const reset=!warm||pos.distanceTo(last)>h
   if(reset){last.copy(pos);velocity.set(0,0,0);warm=true}
   const dt1=Math.max(dt,.001)
@@ -26,6 +34,7 @@ export function roots(){
    const x=Math.cos(phase)*reach*h,z=Math.sin(phase)*reach*h
    target.set(pos.x+c*x+s*z,0,pos.z+c*z-s*x)
    if(moving)target.add(heading)
+   constrain(target)
    target.y=road?0:floor(target.x,target.z)
    if(reset||!k.ready){
     k.at.copy(target);k.ready=true;k.swing=1;k.goal.copy(target)
@@ -41,6 +50,10 @@ export function roots(){
     k.at.lerpVectors(k.source,k.goal,k.swing*k.swing*(3-2*k.swing))
     k.at.y+=Math.sin(Math.PI*k.swing)*h*(.049+.008*(i%3))
     if(k.swing>=1)k.delay=period*(.24+.09*(i%3))
+   }
+   if(constrain(k.at)){
+    const ground=road?0:floor(k.at.x,k.at.z)
+    k.at.y=ground+(k.swing<1?Math.sin(k.swing*Math.PI)*.052*h:0)
    }
    const dx=k.at.x-pos.x,dz=k.at.z-pos.z
    local[i].set((c*dx-s*dz)/h,(k.at.y-pos.y+.027)/h,(s*dx+c*dz)/h)

@@ -1,9 +1,11 @@
 ---
+import {createHash} from 'node:crypto'
 import {base,langs,texts,vision,band,email,gear} from '../lib/catalog'
 import '@fontsource-variable/manrope'
 import '@fontsource/instrument-serif/latin-400-italic.css'
 import '@fontsource/ibm-plex-mono/latin-400.css'
 import '../style.css'
+import '../cv-display.css'
 import '../sponsor.css'
 import '../mixer.css'
 import '../lighting.css'
@@ -16,13 +18,30 @@ import site from '../site.json'
 const budget=new Intl.NumberFormat(lang,{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(50000).replace(/[\u200e\u200f]/g,"")
 const sponsorEmail='mailto:'+email+'?subject='+encodeURIComponent('Camera Mia · '+t.sponsor+' · '+budget+'+')
 const links=Object.entries(site.links).filter(([,url])=>new URL(url).protocol==='https:')
+// Run before the parser discovers the invitation. Otherwise the browser
+// can focus the fragment before any deferred module gets a chance to run.
+const entrance=`(()=>{
+ const returning=performance.getEntriesByType('navigation')[0]?.type==='back_forward'
+ if(returning)return
+ if(location.hash==='#collab'||location.hash==='#home')history.replaceState(history.state,'',location.pathname+location.search)
+ if(!location.hash){
+  if('scrollRestoration'in history)history.scrollRestoration='manual'
+  if('WebGL2RenderingContext'in window){
+   const root=document.documentElement
+   root.dataset.arriving=''
+   setTimeout(()=>delete root.dataset.arriving,12000)
+  }
+ }
+})()`
+const digest=createHash('sha256').update(entrance).digest('base64')
 const cover=site.cover==='leon'?'leon':'studio'
 ---
 <!doctype html>
 <html lang={lang} dir={['ar','he'].includes(lang)?'rtl':'ltr'}>
 <head>
 <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' blob:; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"/>
+<meta http-equiv="Content-Security-Policy" content={`default-src 'self'; script-src 'self' 'sha256-${digest}'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' blob:; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'`}/>
+<script is:inline set:html={entrance}></script>
 <meta name="referrer" content="no-referrer"/><meta name="description" content={t.intro}/><title>Camera mia — Flavio Giorgio Guarini · {t.field}</title>
 {Object.keys(langs).map(k=><link rel="alternate" hreflang={k} href={new URL(base+k+'/',Astro.site).href}/>)}<link rel="icon" href={base+'mark.svg'}/><link rel="canonical" href={Astro.url.href}/>
 </head>
@@ -45,7 +64,7 @@ const cover=site.cover==='leon'?'leon':'studio'
 <section id="portfolio" tabindex="-1">
 <div class="foliohead"><div class="overline"><b></b>{t.bio} / Bari</div><a href="#home">Camera mia ↑</a></div>
 <h2>Flavio Giorgio <em>Guarini</em></h2>
-<div class="bio"><p>{t.intro}</p><div class="links"><a href="#cv">{l.journey} ↓</a>{['it','en'].map(l=><a href={base+'cv-'+l+'.pdf'}>CV {l.toUpperCase()} ↓</a>)}<a href="#contact">{t.contact} ↘</a><a class="sponsorLink" href="#collab">{t.sponsor} <span aria-hidden="true">↓</span></a></div></div>
+<div class="bio"><p>{t.intro}</p><div class="links"><button hidden id="readCv">{l.cv} ↗</button><a href="#cv">{l.journey} ↓</a>{['it','en'].map(l=><a href={base+'cv-'+l+'.pdf'}>CV {l.toUpperCase()} ↓</a>)}<a href="#contact">{t.contact} ↘</a><a class="sponsorLink" href="#collab">{t.sponsor} <span aria-hidden="true">↓</span></a></div></div>
 <Journey lang={lang}/>
 <h3>{t.works}</h3>
 {[['VISIONOIR',t.work1],['NOCTURNE',t.work2],['170 BPM',t.work3]].map(([name,body],i)=><article><small>0{i+1}</small><h4>{name}</h4><div>{body}<br/>{i===0&&<a href={vision} target="_blank" rel="noopener noreferrer">VISIONOIR ↗</a>}{i===2&&<button id="play">{t.listen} · Filo di ritorno ▷</button>}</div></article>)}
@@ -76,8 +95,15 @@ const cover=site.cover==='leon'?'leon':'studio'
 <details><summary>{t.credits}</summary><p>{t.credit}</p><a href={base+'licenses.txt'}>© 2026 Flavio Giorgio Guarini · {t.credits} ↗</a><p><a href={base+'rome/credits.txt'}>Roma · © OpenStreetMap contributors · ODbL 1.0 ↗</a> · <a href={base+'rome/roma.json'}>JSON</a></p><p><a href={base+'bari/credits.txt'}>Bari · © OpenStreetMap contributors · ODbL 1.0 ↗</a> · <a href={base+'bari/bari.json'}>JSON</a></p><a href={base+'orbit/credits.txt'}>Solar System Scope · CC BY 4.0 / Mint · CC0 ↗</a></details>
 <div class="foliohead"><span>{t.signature}</span><a href="#home">Camera mia ↑</a></div></section>
 </main>
-<dialog id="visit" aria-label={t.room}><div id="world"></div><div class="hud"><button id="leave">← {t.back}</button><button id="toDomain" aria-label={t.mirror+" · Domain"}><span aria-hidden="true">◈</span> Domain</button><button id="menu">CV · {t.gear} ☰</button></div><div id="controls"></div><div id="tags"></div></dialog>
+<dialog id="visit" aria-label={t.room}><div id="world"></div><div class="hud"><button id="leave">{t.folio} ↓</button><button id="toDomain" aria-label={t.mirror+" · Domain"}><span aria-hidden="true">◈</span> Domain</button><button id="menu">{t.gear} ☰</button></div><div id="controls"></div><div id="tags"></div></dialog>
 <dialog id="card" aria-labelledby="name"><button class="dismiss" aria-label={t.close}>×</button><h2 id="name"></h2><div id="body"></div></dialog>
+<dialog id="cvScreen" aria-label={l.cv}>
+ <div class="cvBar"><span>CV &nbsp; / &nbsp; FGG</span><output aria-live="off" dir="ltr">01 / 09</output><button aria-label={t.close}>×</button><i class="cvProgress"></i></div>
+ <div class="cvScroll" tabindex="0" role="region" aria-label={l.journey} lang={lang==='it'?'it':'en'} dir="ltr">
+  <div class="cvIntro"><small>BARI &nbsp; / &nbsp; IT</small><h2>Flavio Giorgio<br/>Guarini</h2><p>IT &nbsp; · &nbsp; QA &nbsp; · &nbsp; Sound design</p></div>
+ </div>
+ <div class="cvDownloads">{['it','en'].map(code=><a href={base+'cv-'+code+'.pdf'} download>PDF &nbsp; {code.toUpperCase()} ↓</a>)}</div>
+</dialog>
 <dialog id="showcase" aria-label={l.journey}>
  <div class="viewerHead"><span>{l.journey} &nbsp; / &nbsp; <bdi id="viewerIndex"></bdi></span><button id="shut" aria-label={t.close}>×</button></div>
  <div class="viewerBody">

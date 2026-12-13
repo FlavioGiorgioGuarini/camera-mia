@@ -1,3 +1,4 @@
+import {signet} from './leon'
 import {surface} from './finish'
 import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
@@ -119,14 +120,15 @@ function sculpture(id:string,wake:()=>void){
   earth.rotation.x=pi*.37
   move.push(t=>{earth.rotation.z=.2*t;point.position.set(1.078*Math.cos(t),.32*Math.sin(t),1.032*Math.sin(t))})
  }else if(id==='8'){
-  ring(silver,.802,.211,0).rotation.x=.94
-  const face=new T.Group();face.position.set(0,.222,.585);face.rotation.x=-.22;group.add(face)
-  disc(dark,.614,.21,.028,face);ring(silver,.599,.078,.115,face);ring(jade,.533,.023,.121,face)
-  for(let i=0;i<3;i++){
-   const petal=new T.Group();face.add(petal);petal.rotation.z=i*pi*2/3
-   tube(silver,.048,[[0,-.104,.219],[.178,.122,.18],[.075,.445,.18],[-.212,.273,.221],[-.119,-.086,.16],[.208,-.259,.161]],petal)
-  }
-  for(let i=0;i<39;i++)mesh(new T.SphereGeometry(.017,8,6),ivory,.519*Math.sin(pi*2*i/39),.519*Math.cos(pi*2*i/39),.164,face)
+  // Keep the millimetre geometry of the studio object. Only the display
+  // scale changes in this viewer, including the scale of the patina.
+  const casting=new T.Group()
+  signet(casting,false)
+  casting.scale.setScalar(83)
+  const finishes=new Set<T.MeshStandardMaterial>()
+  casting.traverse(o=>{if(o instanceof T.Mesh)finishes.add(o.material)})
+  for(const finish of finishes)finish.bumpScale*=casting.scale.x
+  group.add(casting)
  }else{
   const mic=new T.Group();group.add(mic);mic.position.y=.23
   mesh(new T.CapsuleGeometry(.411,.61,9,38),silver,0,0,0,mic)
@@ -217,17 +219,18 @@ export function relics(host:HTMLElement,description:string,fallback:()=>void){
   yaw+=(e.clientX-x)*.014;pitch=T.MathUtils.clamp(pitch+(e.clientY-y)*.014,-1.47,1.47)
   x=e.clientX;y=e.clientY;wake()
  }
- canvas.onlostpointercapture=e=>{if(e.timeStamp-lastTouch>75)velX=velY=0;grab=undefined}
+ canvas.onpointerup=e=>{if(e.pointerId===grab){if(e.timeStamp-lastTouch>75)velX=velY=0;grab=undefined}}
+ canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(e.pointerId===grab){velX=velY=0;grab=undefined}}
  const visible=()=>{if(!document.hidden){last=performance.now();wake()}}
  document.addEventListener('visibilitychange',visible)
  host.append(canvas);resize()
  return {
   set(id:string){
-   velX=velY=0
+   velX=velY=0;grab=undefined
    if(obj){s.remove(obj.group);free(obj.group)}
    obj=sculpture(id,wake)
    s.add(obj.group);age=0;last=performance.now()
-   a=yaw=id==='5'||id==='6'?-.29:.12;b=pitch=id==='6'?.235:.052
+   a=yaw=id==='5'||id==='6'?-.29:.12;b=pitch=id==='6'?.235:id==='8'?.189:.052
    wake()
   },
   spin(){yaw+=pi*.5;wake()},

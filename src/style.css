@@ -1,3 +1,10 @@
+/* Let two taps activate a control twice. Keep panning and pinch zoom on reading surfaces. */
+:where(*){touch-action:manipulation}
+:where(button,summary,[role=button],#dpad,.cr-pad){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#dpad{touch-action:none}
+#dpad button{display:grid;place-items:center;min-height:44px;padding:0}
+#dpad button::before{content:"";width:20px;height:20px;background:currentColor;clip-path:polygon(5% 46%,77% 46%,49% 18%,55% 12%,94% 50%,55% 88%,49% 82%,77% 54%,5% 54%);transform:rotate(var(--turn));pointer-events:none}
+#dpad button[data-held]{color:#06190e;background:#50eba5}
 :root{--accent:#48ed9c;--ink:#101115;--cream:#f3f0e9;--pad:clamp(22px,5vw,110px);--mono:'IBM Plex Mono',monospace;font:500 16px/1.55 'Manrope Variable',Arial,sans-serif;background:var(--ink);color:var(--cream);color-scheme:dark}
 *{box-sizing:border-box}body,h1,h2,h3,h4,p{margin:0}a,button,select,input{font:inherit;color:inherit}a,button{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;min-height:44px;text-decoration:none;cursor:pointer}button{background:none;border:0;padding:0 12px}button:hover,a:hover,summary:hover{color:var(--accent)}button:active{transform:translateY(1px)}:focus-visible{outline:3px solid #278aff;outline-offset:3px}summary{cursor:pointer;min-height:46px;padding:12px 0;font-weight:650}details{border-top:1px solid #8886;padding:10px 0}details p{max-width:60ch}.skip{position:fixed;top:-10rem;z-index:10;background:#111;padding:10px}.skip:focus{top:0}
 #home{height:100vh;height:100svh;min-height:565px;display:grid;grid-template-rows:auto 1fr auto;padding:0 var(--pad);position:relative;isolation:isolate;overflow:hidden;background:#090a0d}

@@ -37,7 +37,7 @@ try{
    return texture
   }
   const maps=surfaces(high,'/camera-mia/')
-  const names=['pine','needles','tarmac'].flatMap(tile=>['albedo','normal','roughness'].map(layer=>
+  const names=['pine','needles','tarmac','steel'].flatMap(tile=>['albedo','normal','roughness'].map(layer=>
    '/camera-mia/grove/'+tile+'-'+layer+(high?'':'-s')+'.webp'))
   assert.deepEqual(requests.map(r=>r.url),names)
   const total=names.reduce((size,path)=>size+check(path),0)
@@ -48,22 +48,26 @@ try{
    assert.equal(texture.colorSpace,i%3?T.NoColorSpace:T.SRGBColorSpace)
    assert.equal(texture.wrapS,T.RepeatWrapping)
    assert.equal(texture.wrapT,T.RepeatWrapping)
-   if(i!==8)ready(texture)
+   if(i!==requests.length-1)ready(texture)
   }
   await new Promise(resolve=>setImmediate(resolve))
   assert.equal(ready,false)
-  requests[8].ready(requests[8].texture)
+  requests.at(-1).ready(requests.at(-1).texture)
   await loaded
   assert.equal(ready,true)
   const shader={...T.ShaderLib.standard}
   maps.road.onBeforeCompile(shader)
   assert.match(shader.vertexShader,/lanePos = position/)
   assert.match(shader.fragmentShader,/totalEmissiveRadiance .*glimmer/)
+  assert.equal(maps.steel.metalnessMap,maps.steel.roughnessMap)
+  const metal={...T.ShaderLib.standard}
+  maps.steel.onBeforeCompile(metal)
+  assert.match(metal.vertexShader,/vMetalnessMapUv = plateUV/)
   let disposed=0
   for(const {texture} of requests)texture.addEventListener('dispose',()=>disposed++)
   maps.discard()
-  assert.equal(disposed,9)
-  console.log('Grove',high?'fine':'lite',total,'bytes, 9 maps OK')
+  assert.equal(disposed,12)
+  console.log('Grove',high?'fine':'lite',total,'bytes, 12 maps OK')
  }
  assert.deepEqual(readdirSync('dist/grove').sort(),[...expected].sort())
 }finally{T.TextureLoader.prototype.load=load}

@@ -266,13 +266,18 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
  const watch='IntersectionObserver' in window?new IntersectionObserver(entries=>{
   if(!entries.at(-1)?.isIntersecting)stop()
  }):undefined
+ let reveal=false
+ summary.addEventListener('click',()=>{reveal=!shell.open})
+ shortcut?.addEventListener('click',()=>{reveal=shell.open})
  shell.ontoggle=()=>{
+  const requested=reveal
+  reveal=false
   shortcut?.setAttribute('aria-expanded',String(shell.open))
   if(shell.open){
    preview(true);watch?.observe(stage)
    reduced.addEventListener('change',preference)
    document.addEventListener('visibilitychange',hide)
-   if(shell.isConnected)requestAnimationFrame(()=>shell.scrollIntoView({block:'nearest',behavior:'instant'}))
+   if(requested)requestAnimationFrame(()=>shell.isConnected&&shell.open&&shell.scrollIntoView({block:'nearest',behavior:'instant'}))
   }else close()
  }
  function close(){

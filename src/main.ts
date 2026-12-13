@@ -1,3 +1,4 @@
+import {reader} from './lib/cv-reader'
 import {routeLabels} from './lib/route-labels'
 import {showcase} from './lib/showcase'
 import {mixer} from './lib/light-mix'
@@ -13,12 +14,13 @@ import {base,langs,texts,gear,email} from './lib/catalog'
 const lang=document.documentElement.lang,t=texts(lang)
 const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
 const btn=(label:string,action:()=>void)=>{const b=document.createElement('button');b.textContent=label;b.onclick=action;return b}
+let redirecting=false
 if(location.pathname===base){
  let user='';try{user=localStorage.getItem('camera.language')||''}catch{}
  const choice=[user,...navigator.languages].map(x=>Object.keys(langs).find(k=>x.toLowerCase().split('-')[0]===k.split('-')[0])).find(Boolean)
- if(choice&&choice!==lang)location.replace(base+choice+'/'+location.search+location.hash)
+ if(choice&&choice!==lang){redirecting=true;location.replace(base+choice+'/'+location.search+location.hash)}
 }
-el<HTMLSelectElement>('lang').onchange=e=>{const code=(e.target as HTMLSelectElement).value;if(!(code in langs))return;try{localStorage.setItem('camera.language',code)}catch{}location.assign(base+code+'/'+location.hash)}
+el<HTMLSelectElement>('lang').onchange=e=>{const code=(e.target as HTMLSelectElement).value;if(!(code in langs))return;try{localStorage.setItem('camera.language',code)}catch{}location.assign(base+code+'/'+(location.hash==='#collab'?'':location.hash))}
 function time(){document.querySelector('time')!.textContent=new Date().toLocaleTimeString('it-IT',{timeZone:'Europe/Rome',hour:'2-digit',minute:'2-digit'})}
 time();setInterval(time,30000)
 let slide=el('counter').textContent==='02'?1:0
@@ -47,24 +49,6 @@ const watch='IntersectionObserver' in window?new IntersectionObserver(entries=>{
  for(const entry of entries)entry.target.classList.toggle('onstage',entry.isIntersecting)
 }):undefined
 sponsorCard(document.querySelector('#collab .proposal')!)
-// A first visit can place the fragment before the web fonts have reflowed the
-// preceding project descriptions. Yield immediately if the visitor takes over.
-if(location.hash==='#collab'){
- const cancel=new AbortController()
- const stop=()=>cancel.abort()
- for(const type of ['pointerdown','touchstart','wheel','keydown','hashchange','pagehide']){
-  window.addEventListener(type,stop,{signal:cancel.signal,passive:true})
- }
- const settled=()=>document.fonts.ready.then(()=>requestAnimationFrame(()=>{
-  if(!cancel.signal.aborted&&location.hash==='#collab'&&performance.getEntriesByType('navigation')
-    .every(entry=>(entry as PerformanceNavigationTiming).type!=='back_forward')){
-   el('collab').scrollIntoView({block:'start',behavior:'instant'})
-  }
-  stop()
- }))
- if(document.readyState==='complete')settled()
- else window.addEventListener('load',settled,{once:true,signal:cancel.signal})
-}
 import {vision,band} from './lib/catalog'
 import {kit,sequencerClock,playPad,adjust} from './lib/performance'
 import {controls,fx,touchSound,hushSea,mix,gameContext,strike,readStereo,keyboardNote,playing,toggle,update,play} from './lib/audio'
@@ -292,10 +276,25 @@ function voltPanel(){
  onPanelClose=()=>{clearInterval(handle);cancel()}
 }
 const route=routeLabels(lang)
+const screenCV=el<HTMLDialogElement>('cvScreen')
 const displayCV=showcase(el<HTMLDialogElement>('showcase'),()=>{
  if(card.open)card.close()
  if(visit.open)room?.pause()
-},()=>{if(visit.open)room?.resume()})
+},()=>{if(visit.open&&!screenCV.open)room?.resume()})
+const viewCV=reader(screenCV,id=>void displayCV(id),()=>{
+ if(visit.open){
+  room?.resume()
+  room?.home()
+ }
+})
+function readCV(){
+ if(screenCV.open)return
+ if(card.open)card.close()
+ if(visit.open)room?.focus('cv')
+ viewCV()
+}
+el('readCv').hidden=false
+el('readCv').onclick=readCV
 document.querySelectorAll<HTMLButtonElement>('[data-exhibit]').forEach(b=>b.onclick=()=>void displayCV(b.dataset.exhibit!))
 async function pier(){
  if(card.open)card.close()
@@ -304,6 +303,12 @@ async function pier(){
 }
 el<HTMLButtonElement>('items').querySelector<HTMLButtonElement>('[data-pier]')!.onclick=()=>void pier()
 function openObject(id:string){
+ if(id==='cv'){readCV();return}
+ if(id==='logo'&&visit.open&&room){
+  if(card.open)card.close()
+  room.focus('logo')
+  return
+ }
  if(id==='thm'||id==='boot'){void displayCV(id);return}
  const label=t[gear[id]]||gear[id]||t.settings
  panel(label,id)
@@ -562,6 +567,7 @@ window.addEventListener('hashchange',sharedEntrance)
 sharedEntrance()
 el('menu').onclick=()=>{
  panel(t.gear)
+ add(route.cv+'  ↗',readCV).className='cvFirst'
  add('CV · 01 — 09    ↗',()=>displayCV('1')).className='enterLab'
  add('TryHackMe · Top 3%    ↗',()=>displayCV('thm'))
  add('Boot.dev · 44 / 167    ↗',()=>displayCV('boot'))
@@ -596,7 +602,7 @@ async function enterRoom(signal?:AbortSignal){
   if(room.engaged('lamp')!==document.body.classList.contains('night')){
    room.act('lamp');room.switchLabels()
   }
-  visit.showModal();room.resume();status.textContent=''
+  visit.showModal();visit.focus({preventScroll:true});room.resume();status.textContent=''
   return true
  }catch(error){
   if(!signal?.aborted){console.warn(error);status.textContent=t.error}
@@ -607,7 +613,12 @@ async function enterRoom(signal?:AbortSignal){
  }
 }
 el('enter').onclick=()=>void enterRoom()
-el('leave').onclick=()=>visit.close()
+el('leave').onclick=()=>{
+ visit.close()
+ history.replaceState(history.state,'',location.pathname+location.search+'#portfolio')
+ el('portfolio').focus({preventScroll:true})
+ el('portfolio').scrollIntoView({block:'start',behavior:'instant'})
+}
 visit.onclose=()=>{
  if(!room)return
  if(room.engaged('fan'))room.act('fan')
@@ -625,3 +636,19 @@ document.addEventListener('keydown',e=>{
  if(n<0&&document.activeElement?.id==='portfolio')n=items.findIndex(i=>i.closest('#portfolio'))-(delta>0?1:0)
  n+=delta;e.preventDefault();items[(n+items.length)%items.length].focus()
 })
+
+// A direct CV, chapter or portfolio link already has its own destination.
+// Do not steal focus if the visitor followed the HTML route during startup.
+if(!redirecting&&!location.hash&&!document.querySelector('dialog[open]')){
+ const arrival=new AbortController()
+ const cancel=()=>{
+  delete document.documentElement.dataset.arriving
+  arrival.abort()
+ }
+ window.addEventListener('hashchange',cancel,{once:true,signal:arrival.signal})
+ window.addEventListener('pagehide',cancel,{once:true,signal:arrival.signal})
+ document.querySelectorAll('main a, main button:not(#enter), main select').forEach(n=>{
+  n.addEventListener('click',cancel,{once:true,signal:arrival.signal})
+ })
+ void enterRoom(arrival.signal).finally(cancel)
+}

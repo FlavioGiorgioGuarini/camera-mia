@@ -45,6 +45,25 @@ export function surfaces(high:boolean,base:string){
   const earth=pbr('needles',.93,.7)
   earth.vertexColors=true
   const road=pbr('tarmac',.66,.47)
+  // Packed occlusion / roughness / metalness. Follow local beam axes so a
+  // five-metre guardrail doesn't stretch the finish of a small mounting plate.
+  const steel=pbr('steel',.89,.94)
+  steel.metalnessMap=steel.roughnessMap
+  steel.metalness=.84
+  steel.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      #ifdef USE_INSTANCING
+        vec3 metre = vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+        vec2 face = abs(normal.x)>.5 ? metre.zy : (abs(normal.y)>.5 ? metre.xz : metre.xy);
+        vec2 plateUV = uv * face * 1.53 + fract(instanceMatrix[3].xz * .317);
+        vMapUv = plateUV;
+        vNormalMapUv = plateUV;
+        vRoughnessMapUv = plateUV;
+        vMetalnessMapUv = plateUV;
+      #endif
+    `)
+  }
   road.color.setRGB(.71,.85,1.08)
   // Thin wet areas in the wheel tracks reflect each of the overhead lamps.
   // World axes here are also local axes of the horizontal plane after rotation.
@@ -79,9 +98,9 @@ export function surfaces(high:boolean,base:string){
   }
   // Only for cancelled or failed preparations. After adoption the scene
   // owns all maps, including the bitmap close handlers above.
-  return {pine,earth,road,ready:Promise.all(pending),discard(){
+  return {pine,earth,road,steel,ready:Promise.all(pending),discard(){
     for(const tex of owned)tex.dispose()
-    pine.dispose();earth.dispose();road.dispose()
+    pine.dispose();earth.dispose();road.dispose();steel.dispose()
   }}
 }
 export type Surfaces=ReturnType<typeof surfaces>

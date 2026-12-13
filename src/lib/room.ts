@@ -1,3 +1,5 @@
+import {routeLabels} from './route-labels'
+import {hold} from './hold'
 import {roomMotion} from './room-motion'
 import {clipRay,sightLines,visibleHit} from './sight'
 import {surface} from './finish'
@@ -51,7 +53,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  let crossing=false,free=false,mode='home',yaw=0,pitch=0,selected='',speed=1
  const keys=new Set<string>(),ray=new T.Raycaster()
  function where(id:string){return targets[id].getWorldPosition(new T.Vector3())}
- const dist:Record<string,number>={ring:.085,tape:.26,mac:.65,monitor:.89,mouse:.29,key:.64,logo:.57}
+ const dist:Record<string,number>={ring:.085,tape:.26,mac:.65,monitor:.89,mouse:.29,key:.64}
  const motionPath=roomMotion()
  let detour=false
  function cans(id:string){
@@ -144,6 +146,14 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    const distance=.14+Math.max(.404,.165/(c.aspect*Math.tan(c.fov*Math.PI/360)))
    goal.copy(p).add(v(-distance*.98,.036,-distance*.1987))
   }
+  else if(id==='cv'){
+   const tan=Math.tan(c.fov*Math.PI/360)
+   goal.copy(p).add(v(-Math.max(.714/tan,.392/(tan*c.aspect)),0,0))
+  }
+  else if(id==='logo'){
+   const tan=Math.tan(c.fov*Math.PI/360)
+   goal.copy(p).add(v(-Math.max(.865/tan,.539/(tan*c.aspect)),.018,.04))
+  }
   else if(id==='sponsor')goal.copy(p).add(v(-Math.max(.82,.49/(c.aspect*Math.tan(c.fov*Math.PI/360))),.025,0))
   else if(id==='rack')goal.set(.73,.56,1.23)
   else {let d=(dist[id]||.6)*(c.aspect<1?1.18:1)
@@ -184,9 +194,15 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  })
  const settings=button('⚙',()=>open('settings'));settings.setAttribute('aria-label',t.settings)
  const dpad=document.createElement('div');dpad.id='dpad';dialog.append(dpad)
- for(const [k,l] of [['w','↑'],['a','←'],['s','↓'],['d','→']]){
-  const b=document.createElement('button');b.textContent=l;b.onpointerdown=e=>{if(e.button!==0)return;dismissWalkTip();b.setPointerCapture(e.pointerId);keys.add(k)};b.onlostpointercapture=()=>keys.delete(k);dpad.append(b)
- }
+ const directions=new Set<string>()
+ const releases=['w','a','s','d'].map((key,i)=>{
+  const button=document.createElement('button')
+  button.type='button';button.setAttribute('aria-label',['↑','←','↓','→'][i])
+  button.style.setProperty('--turn',[-90,180,90,0][i]+'deg')
+  dpad.append(button)
+  return hold(button,()=>{dismissWalkTip();directions.add(key)},()=>directions.delete(key))
+ })
+ function stopWalk(){keys.clear();for(const release of releases)release()}
  const sill=document.createElement('div')
  sill.id='sill';sill.setAttribute('role','group');sill.setAttribute('aria-label',t.harbour)
  dialog.append(sill)
@@ -219,6 +235,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(!free&&!reduced&&mode!=='balcony')motionPath.begin(c.position,aim,goal,look,detour)
   sill.hidden=mode!=='window'
   if(!sill.hidden)switchLabels()
+  if(!free)stopWalk()
   scroll.hidden=mode!=='guide';dpad.hidden=!free;walk.setAttribute('aria-pressed',String(free));tour.setAttribute('aria-pressed',String(mode==='guide'))}
  let sensor=false,last:number[]|null=null
  function orient(e:DeviceOrientationEvent){
@@ -238,6 +255,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   }catch{note(t.motionFail);return false}
  }
  function clean(enable:boolean){
+  stopWalk()
   dialog.classList.toggle('clean',enable)
   if(enable){
    status.textContent=''
@@ -257,15 +275,17 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(targets[id])surface(targets[id])
  }
  const occluded=sightLines(s,c),anchor=new T.Vector3()
- const spots=['sponsor','thm','boot','mac','push','monitor','mic','tape','logo','mirror','window','bag','bed','adam','ring','chair','lamp']
+ const cvLabel=routeLabels(document.documentElement.lang).cv
+ const spots=['cv','sponsor','thm','boot','mac','push','monitor','mic','tape','logo','mirror','window','bag','bed','adam','ring','chair','lamp']
  const markers=spots.map(id=>{
-  const b=document.createElement('button');b.type='button';b.dataset.id=id;b.title=id==='thm'?'TryHackMe':id==='boot'?'Boot.dev':t[gear[id]]||gear[id];b.setAttribute('aria-label',b.title)
+  const b=document.createElement('button');b.type='button';b.dataset.id=id;b.title=id==='cv'?cvLabel:id==='thm'?'TryHackMe':id==='boot'?'Boot.dev':t[gear[id]]||gear[id];b.setAttribute('aria-label',b.title)
   if(id==='sponsor'){
    const label=document.createElement('span'),amount=document.createElement('bdi')
    amount.dir='ltr';amount.textContent='€50K+ ↗'
    label.append(t.badge,amount);b.append(label)
    b.setAttribute('aria-label',b.title+' · €50K+')
-  }else b.textContent=id==='thm'||id==='boot'?'↗':id==='mirror'?'◈':id==='logo'?'↗':id==='lamp'?'☼':'+'
+  }else if(id==='cv')b.textContent=cvLabel+' ↗'
+  else b.textContent=id==='thm'||id==='boot'?'↗':id==='mirror'?'◈':id==='logo'?'↗':id==='lamp'?'☼':'+'
   // A wide label can sit under the start of a swipe. Let the gesture
   // turn the camera, keeping native click, keyboard and AT activation.
   let swiped=false
@@ -405,7 +425,8 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   e.preventDefault();setFree();keys.add(k)
  }
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
- window.addEventListener('blur',()=>keys.clear())
+ window.addEventListener('blur',stopWalk)
+ window.addEventListener('pagehide',stopWalk)
  const panel=document.getElementById('card') as HTMLDialogElement
  let paneOffset=0,paneRise=0,zoom=1,running=false,frame=0,lastTime=0,slow=0
  function resize(){
@@ -416,7 +437,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   r.setPixelRatio(pixel);r.setSize(innerWidth,innerHeight,false)
   if(!lite){post??=optics(r,s,c);post.resize(pixel)}
   if(mode==='home')home()
-  else if(!crossing&&['sponsor','push','volt','mirror','ring','tape','adam','bed','window','fan','phone','sit','wires','chair','lamp','lens'].includes(mode))focus(mode)
+  else if(!crossing&&['cv','logo','sponsor','push','volt','mirror','ring','tape','adam','bed','window','fan','phone','sit','wires','chair','lamp','lens'].includes(mode))focus(mode)
  }
  const lights=[v(1.562,-.368,.076),v(1.562,-.246,.076),v(1.605,.13,.214),
   v(1.905,.203,-.112),v(1.903,.406,.947),v(1.905,.147,-.78),
@@ -428,7 +449,8 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(gap>39&&gap<300)slow++;else slow=Math.max(0,slow-1)
   if(slow>16&&pixel>.69){pixel=Math.max(.65,pixel*.82);r.setPixelRatio(pixel);if(!lite)post?.resize(pixel);slow=0}
   if(free){
-   const key=(a:string,b?:string)=>Number(keys.has(a)||!!b&&keys.has(b))
+   if(panel.open||!dialog.open||gap>750)stopWalk()
+   const key=(a:string,b?:string)=>Number(directions.has(a)||keys.has(a)||!!b&&keys.has(b))
    const forward=key('w','arrowup')-key('s','arrowdown'),side=key('d')-key('a')
    yaw+=dt*1.6*(key('arrowright')-key('arrowleft'))
    pitch=T.MathUtils.clamp(pitch+dt*(key('e')-key('q')),-1.19,1.19)
@@ -437,7 +459,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
     const step=dt/Math.hypot(forward,side)
     goal.z=T.MathUtils.clamp(goal.z+step*(Math.sin(yaw)*forward+Math.cos(yaw)*side),-1.58,1.5)
     // A close-up can start beyond the walking bounds. Ease back out on the first steps.
-    const edge=Math.abs(goal.z)<.83?1.31:1.59
+    const edge=goal.z<-.786?1.18:Math.abs(goal.z)<.83?1.31:1.59
     const limit=Math.max(edge,goal.x-2*dt)
     goal.x=T.MathUtils.clamp(goal.x+step*(Math.cos(yaw)*forward-Math.sin(yaw)*side),-1.64,limit)
     // The open sashes swing into the aisle. Ease away from their swept
@@ -455,7 +477,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(selected==='ath'||selected==='aiaiai')cans(selected)
   const mixing=panel.open&&panel.dataset.item==='lamp'&&(mode==='lamp'||mode==='lens')
   const docked=mixing&&innerWidth>=640&&innerWidth>innerHeight
-  const side=docked||(innerWidth>=1050&&panel.open&&['push','volt','sponsor','mirror','ring','tape','phone','chair','adam','window'].includes(mode))
+  const side=docked||(innerWidth>=1050&&panel.open&&['logo','push','volt','sponsor','mirror','ring','tape','phone','chair','adam','window'].includes(mode))
   const travel=gate?.advance(dt)??0
   const settle=T.MathUtils.smoothstep(travel,0,.49)
   const offset=gate?gate.offset*(1-settle):side?(panel.offsetWidth/2+innerWidth*.015)*(document.documentElement.dir==='rtl'?-1:1):0
@@ -521,6 +543,8 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
     }
     return pos
    }
+   if(id==='cv'){pos.x-=.025;pos.y-=.496}
+   if(id==='logo'){pos.z+=.32;pos.y-=.493;pos.x-=.028}
    if(id==='mirror')pos.y-=.406
    if(id==='thm'||id==='boot'){pos.z-=.055;pos.y-=.348}
    if(id==='sponsor'){pos.x-=.056;pos.y-=.11;pos.z-=.137}
@@ -529,7 +553,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    return pos.project(c)
   }
   wallGallery(reduced?0:performance.now()*.001)
-  let logo=project('logo');tick(dt,c,logo.z<1&&Math.abs(logo.x)<1&&Math.abs(logo.y)<1)
+  const logo=targets.logo.getWorldPosition(pos).project(c);tick(dt,c,logo.z>0&&logo.z<1&&Math.abs(logo.x)<1&&Math.abs(logo.y)<1)
   if(!gate)placeMarkers()
   reflect(r,c)
   closeup?.draw(dt,s.environment)
@@ -570,9 +594,16 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
      .map(el=>el.getBoundingClientRect()).filter(b=>b.height>0&&b.width>0)
    markers.forEach((b,i)=>{
     const id=spots[i],tag=id==='sponsor'?callout(b):undefined,p=project(id)
-    const x=tag?.[0]??(p.x*.5+.5)*innerWidth,y=tag?.[1]??((.5-p.y*.5)*innerHeight+(id==='logo'?34:0))
-    const radius=tag?100:23
+    const cv=id==='cv'
+    const radius=cv?Math.min(78,innerWidth*.194):tag?100:23
+    const px=(p.x*.5+.5)*innerWidth,py=(.5-p.y*.5)*innerHeight
+    const x=cv&&mode==='home'?T.MathUtils.clamp(px,radius+8,innerWidth-radius-8):tag?.[0]??px
+    const y=cv&&mode==='home'?Math.max(104,py):tag?.[1]??py
     const blocked=obstacles.some(rect=>x+radius+2>rect.left&&x-radius-2<rect.right&&y+25>rect.top&&y-25<rect.bottom)
+    if(cv){
+     const reach=Math.abs(.55*c.projectionMatrix.elements[5]*innerHeight/Math.max(.1,c.position.distanceTo(anchor)))
+     b.toggleAttribute('data-print',reach>380)
+    }
     if(id==='sponsor')b.toggleAttribute('data-far',!!tag)
     b.hidden=blocked||(id==='lamp'&&(mode!=='home'||free))||((id==='push'||id==='adam'||id==='window')&&selected===id)||(mode==='guide')||p.z>1||p.z<0||x<26||x>innerWidth-26||y<85||y>innerHeight-106||used.some(([a,d,r])=>Math.abs(y-d)<53&&Math.abs(x-a)<radius+(r||24)+4)||(selected!==''&&selected!==id)
     if(!b.hidden&&id!=='lamp'){
@@ -580,7 +611,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
      if(id==='sponsor'||id==='thm'||id==='boot')targets[id].getWorldPosition(anchor)
      b.hidden=occluded(targets[id],anchor,now)
     }
-    if(!b.hidden){used.push([x,y,tag?100:0]);b.style.left=x+'px';b.style.top=y+'px'}
+    if(!b.hidden){used.push([x,y,radius]);b.style.left=x+'px';b.style.top=y+'px'}
    })
   }
  }
@@ -596,7 +627,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  function cross(){
   if(!dialog.open||lost||reduced||!running||document.hidden)return
   focus('mirror');detour=false;crossing=true
-  touch=undefined;hands.clear();keys.clear();dialog.classList.add('through')
+  touch=undefined;hands.clear();stopWalk();dialog.classList.add('through')
   const ticket=gate=Object.assign(gateClock(),{start:c.position.clone(),aim:aim.clone(),offset:paneOffset})
   return {
    ready:ticket.ready,
@@ -616,7 +647,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   focus('mirror');motionPath.update(2,c.position,aim,goal,look)
  }
  function pause(){
-  hushSea();running=false;cancelAnimationFrame(frame);keys.clear();resetSensors()
+  hushSea();running=false;cancelAnimationFrame(frame);stopWalk();resetSensors()
   gate?.cancel();unmask()
  }
  function resume(){if(running||lost||document.hidden||!dialog.open)return;running=true;resize();lastTime=performance.now();frame=requestAnimationFrame(draw)}

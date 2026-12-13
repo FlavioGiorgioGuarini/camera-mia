@@ -430,6 +430,8 @@ https://polyhaven.com/a/bark_brown_02
 https://polyhaven.com/a/forrest_ground_03
 Worn Asphalt · Amal Kumar
 https://polyhaven.com/a/worn_asphalt
+Rusty Metal 02 by Rob Tuytel · steelwork and guard rails · reduced saturation and packed material channels
+https://polyhaven.com/a/rusty_metal_02
 Derived WebP maps in grove/ · albedo, OpenGL normals and roughness, two resolutions.
 
 Fishing Rod · Grab3D · CC0 1.0 · https://grab3d.com/models/sports/fishing-rod/

@@ -1,3 +1,4 @@
+import {cvDisplay} from './cv-display'
 import {portalFrame} from './portal-frame'
 import {surface as finishSurface} from './finish'
 import {trayAccessories,drawerMotion,trayShade} from './tray-accessories'
@@ -23,8 +24,7 @@ import {pool} from './portal'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {SVGLoader} from 'three/addons/loaders/SVGLoader.js'
-import {base} from './catalog'
+import {edition} from './visionoir'
 import {readStereo,monitorMode} from './audio'
 import {kit,decay} from './performance'
 import {interface476} from './volt'
@@ -159,12 +159,11 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  const reels=cassette(tape,lite)
  const ring=group('ring',desk,.225,.18275,-.157)
  signet(ring,lite)
- const logo=group('logo',studio,-.405,.68,-.14)
- const svg=await new SVGLoader().loadAsync(base+'art/visionoir.svg')
- for(const path of svg.paths)for(const shape of SVGLoader.createShapes(path)){
-  const g=new T.ExtrudeGeometry(shape,{depth:51,bevelEnabled:true,bevelSize:3,bevelThickness:4,bevelSegments:2});g.center();g.scale(.00022,-.00022,.00022)
-  add(logo,g,new T.MeshStandardMaterial({color:0xf5cba1,emissive:0x91634a,metalness:.25,roughness:.27}),0,0,0)
- }
+ const cv=group('cv',scene,1.9,1.25,-.53)
+ cv.rotation.y=-Math.PI/2;cvDisplay(cv,lite)
+ const logo=group('logo',scene,1.923,.806,-1.388)
+ logo.rotation.y=-Math.PI/2
+ const turnLogo=await edition(logo,lite,reduced)
  const mir=group('mirror',scene,-1.03,-.1491,-1.778);mir.rotation.x=-.105
  finishSurface(portalFrame(mir,lite),'steel')
  const ripple=pool(mir,lite,reduced)
@@ -306,7 +305,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  function tick(dt:number,c:T.Camera,visible:boolean){
   const now=performance.now()
   spin.animate(dt,c)
-  if(!reduced&&visible)logo.rotation.y+=dt*.46
+  turnLogo(dt,visible)
   dusk=ease(dusk,Number(night),dt)
   mix.set(ease(mix.x,levels.amber,dt),ease(mix.y,levels.blue,dt),ease(mix.z,levels.angle,dt))
   if(Math.abs(mix.z-levels.angle)<.0001)mix.z=levels.angle

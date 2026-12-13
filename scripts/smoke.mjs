@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import {inks} from '../src/lib/foil.ts'
 import './groove.mjs'
 import './grove.mjs'
@@ -22,6 +23,10 @@ for(const obj of [langs,json('desktop-text'),json('domain-text')]){
 for(const lang of ['',...Object.keys(langs)]){
  const html=fs.readFileSync(dist+(lang?lang+'/':'')+'index.html','utf8')
  assert(!/href="[^"]*_astro[^"]*\/(?:desktop|domain|run|forest|cinema|rome|sea|mars|flight|ether|return|bari)\./.test(html),'early game or desktop dependency')
+ const startup=html.match(/<script>([\s\S]*?)<\/script>/)?.[1]
+ assert(startup?.includes('#collab')&&html.indexOf(startup)<html.indexOf('<body'),lang+' pre-paint arrival')
+ assert(html.includes("'sha256-"+createHash('sha256').update(startup).digest('base64')+"'"))
+ assert(html.includes('id="cvScreen"')&&html.includes('id="readCv"'))
  const proposal=html.match(/<aside id="collab"[^>]*>(.*?)<\/aside>/s)?.[1]
  const locale=langs[lang||'it']
  assert(locale.foil&&locale.yourBrand&&locale.demoTrace&&locale.savePoster&&locale.bedInfo&&locale.fan)
@@ -115,7 +120,6 @@ console.log('PASS · 27 additional music cues, 5 voice banks, 120 clips, 4 more 
 
 // A tab from an earlier deployment can still ask Pages for these URLs.
 // Verify exact responses, including shared dependencies of the last chapters.
-const {createHash}=await import('node:crypto')
 const supported=JSON.parse(fs.readFileSync('scripts/compat.json','utf8'))
 for(const [file,expected] of Object.entries(supported)){
  assert(/^[a-zA-Z0-9._-]+\.(?:css|js)$/.test(file))

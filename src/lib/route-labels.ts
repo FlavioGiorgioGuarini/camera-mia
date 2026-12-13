@@ -1,6 +1,6 @@
 const captions:Record<string,string>={
- it:'Esplora in 3D|Vai al balcone|Prova a pescare|Gira|Mostra il CV|Sponsorizzate il mio percorso|Proposta indipendente. Nessuna sponsorizzazione attiva.|Il mio percorso|Trascina per ruotare|Profilo',
- en:'Explore in 3D|Step onto the balcony|Go fishing|Turn|Read CV|Sponsor my learning|Independent proposal. No current sponsorship.|My journey|Drag to rotate|Profile',
+ it:'Esplora in 3D|Vai al balcone|Prova a pescare|Gira|Visualizza CV|Sponsorizzate il mio percorso|Proposta indipendente. Nessuna sponsorizzazione attiva.|Il mio percorso|Trascina per ruotare|Profilo',
+ en:'Explore in 3D|Step onto the balcony|Go fishing|Turn|View CV|Sponsor my learning|Independent proposal. No current sponsorship.|My journey|Drag to rotate|Profile',
  fr:'Explorer en 3D|Aller au balcon|Pêcher|Tourner|Lire le CV|Parrainez ma formation|Proposition indépendante sans partenariat actuel.|Mon parcours|Glisser pour tourner|Profil',
  es:'Explorar en 3D|Salir al balcón|Pescar|Girar|Ver CV|Patrocina mi formación|Propuesta independiente sin patrocinio actual.|Mi trayectoria|Arrastra para girar|Perfil',
  'pt-BR':'Explorar em 3D|Sair na varanda|Pescar|Girar|Ver currículo|Patrocine meus estudos|Proposta independente sem patrocínio atual.|Minha trajetória|Arraste para girar|Perfil',

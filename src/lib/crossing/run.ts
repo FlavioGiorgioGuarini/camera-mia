@@ -1,3 +1,4 @@
+import {hold} from '../hold'
 import {prepare} from './staging'
 import {sampling} from './quality'
 import {reopen} from './recovery'
@@ -135,13 +136,11 @@ export function run(host:HTMLElement,o:Options){
    if(i){lookX=x;lookY=y}else{walkX=x;walkZ=-y}
    knob.style.transform='translate('+x*104+'%,'+y*104+'%)'
   }
-  pad.onpointerdown=e=>{id=e.pointerId;pad.setPointerCapture(id);drag(e)}
-  pad.onpointermove=drag
   const reset=()=>{id=-1;if(i)lookX=lookY=0;else walkX=walkZ=0;knob.style.transform=''}
-  pad.onlostpointercapture=reset;return reset
+  return hold(pad,e=>{id=e.pointerId;drag(e)},reset,drag)
  })
- use.onpointerdown=e=>{held=tap=true;use.setPointerCapture(e.pointerId)}
- use.onlostpointercapture=()=>{held=false};use.onclick=e=>{if(e.detail===0)tap=true}
+ const releaseUse=hold(use,()=>{held=tap=true},()=>{held=false})
+ use.onclick=e=>{if(e.detail===0)tap=true}
  function steer(dx:number,dy:number){
   if(!w||state!=='play'||w.cinematic)return
   const d=follow(dx,dy,sens,-1);w.yaw+=d.yaw;w.pitch=clamp(w.pitch+d.pitch,-1.35,1.35)
@@ -159,13 +158,13 @@ export function run(host:HTMLElement,o:Options){
  canvas.onpointerup=e=>{
   if(state==='play'&&chapter===1&&finger?.id===e.pointerId)w.actions?.[0]?.run()
  }
- canvas.onlostpointercapture=()=>finger=undefined
+ canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(finger?.id===e.pointerId)finger=undefined}
  document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas)steer(e.movementX,e.movementY)},{signal})
  canvas.ondblclick=()=>{if(!touch&&state==='play'&&!w.cinematic&&canvas.requestPointerLock)Promise.resolve(canvas.requestPointerLock()).catch(()=>{})}
  document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&state==='play')menu('pause')},{signal})
  function reset(){
   if(document.pointerLockElement===canvas)document.exitPointerLock()
-  keys.clear();finger=undefined;held=tap=skip=runFast=false;pads.forEach(f=>f())
+  releaseUse();keys.clear();finger=undefined;held=tap=skip=runFast=false;pads.forEach(f=>f())
  }
  const code=(k:string)=>Number(keys.has(k))
  window.addEventListener('keydown',e=>{

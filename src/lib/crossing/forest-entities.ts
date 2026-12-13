@@ -1,3 +1,4 @@
+import type {Reach} from './forest-space'
 import {terminations,insulation} from './forest-plug'
 import {thorax} from './forest-pulse'
 import {roots,sheaths} from './forest-grip'
@@ -107,12 +108,12 @@ export function fibre(root:T.Group,glow:T.Texture,high:boolean,mild:boolean){
   const prev=vec(),next=vec(),mid=vec(),dir=vec(),size=vec(),up=vec(0,1,0)
   const q=new T.Quaternion(),m=new T.Matrix4()
   let clock=0,gait=0,rayPhase=0
-  function pose(dt:number,h:number,moving:boolean,attack:number,tension=0,surge=false,listen=false,distance=30,floor=(x:number,z:number)=>0,road=false,eye?:T.Vector3,beam=false,spent=false){
+  function pose(dt:number,h:number,moving:boolean,attack:number,tension=0,surge=false,listen=false,distance=30,floor=(x:number,z:number)=>0,road=false,eye?:T.Vector3,beam=false,spent=false,limit?:Reach){
     gait=T.MathUtils.damp(gait,Number(moving),10,dt)
     const advance=dt*(surge?2.84:moving?1.64:listen?0:.71)
     clock+=advance
     rayPhase=(rayPhase+advance*(.45+.67*gait))%1
-    const pins=stepRoots(body,dt,h,moving,floor,road)
+    const pins=stepRoots(body,dt,h,moving,floor,road,limit)
     if(!velocityReady||lastPosition.distanceTo(body.position)>h){
       lastPosition.copy(body.position);velocityReady=true;trailVelocity.set(0,0,0)
     }
@@ -189,7 +190,12 @@ export function fibre(root:T.Group,glow:T.Texture,high:boolean,mild:boolean){
         if(eye&&gap<.57/h&&gap>1e-6&&Math.abs(next.y*h-1.6)<.7){
           next.x=eyeX+(next.x-eyeX)*.57/(gap*h);next.z=eyeZ+(next.z-eyeZ)*.57/(gap*h)
         }
-        const len=dir.subVectors(next,prev).length(),r=(leg?.025:.014)*(1.14-s*.77)
+        const r=(leg?.025:.014)*(1.14-s*.77)
+        if(limit){
+          const k=limit(h*(co*next.x+si*next.z),h*(co*next.z-si*next.x),h*(r+.013))
+          next.x*=k;next.z*=k
+        }
+        const len=dir.subVectors(next,prev).length()
         q.setFromUnitVectors(up,dir.normalize())
         mid.addVectors(next,prev).multiplyScalar(.5)
         bundle.points[i].copy(next)

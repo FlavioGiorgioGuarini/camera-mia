@@ -1,3 +1,4 @@
+import './holds.mjs'
 import './room-motion.mjs'
 import './portal-frame.mjs'
 import './tray-accessories.mjs'
