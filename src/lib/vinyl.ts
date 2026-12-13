@@ -31,9 +31,23 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
  let echo:HTMLElement|undefined,cover:HTMLElement|undefined
  // An invitation can be cloned from an open preview. Never inherit a draft.
  art?.querySelector('.proofCover')?.remove()
+ art?.querySelector('.tryRecord')?.remove()
  proof?.classList.remove('printed')
+ let shortcut:HTMLButtonElement|undefined
  if(proof&&art){
+  // The moving sculpture doubles as a shortcut to the same accessible disclosure.
+  art.removeAttribute('aria-hidden')
+  shortcut=copy('button',art,'tryRecord')
+  shortcut.type='button'
+  shortcut.setAttribute('aria-label',t.preview)
+  shortcut.title=t.preview
+  shortcut.setAttribute('aria-expanded','false')
+  shortcut.onclick=()=>{
+   shell.open=!shell.open
+   summary.focus({preventScroll:true})
+  }
   cover=document.createElement('span');cover.className='plinth proofCover'
+  cover.setAttribute('aria-hidden','true')
   const record=copy('span',cover,'wax')
   record.dir='ltr'
   const tag=label.cloneNode(true) as HTMLElement
@@ -205,6 +219,7 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
   if(!entries.at(-1)?.isIntersecting)stop()
  }):undefined
  shell.ontoggle=()=>{
+  shortcut?.setAttribute('aria-expanded',String(shell.open))
   if(shell.open){
    preview(true);watch?.observe(stage)
    document.addEventListener('visibilitychange',hide)

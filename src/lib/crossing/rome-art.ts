@@ -1,3 +1,4 @@
+import {hypogeum} from './rome-hypogeum'
 import {relics} from './rome-relics'
 import * as T from 'three'
 import data from './rome-osm.json'
@@ -164,21 +165,12 @@ function arch(){
   return new T.ExtrudeGeometry(p,{bevelEnabled:false,depth:1}).translate(0,0,-.5)
 }
 // Planar rings form tapered sculpted surfaces, with a different section at each height.
-function loft(rings:number[][],power:number,organic=false){
-  const n=organic?48:32,vs:number[]=[],uv:number[]=[],idx:number[]=[]
+function loft(rings:number[][],power:number){
+  const n=32,vs:number[]=[],uv:number[]=[],idx:number[]=[]
   const edge=(x:number)=>Math.sign(x)*Math.abs(x)**power
   for(const [j,[y,rx,rz,offset]] of rings.entries())for(let i=0;i<n;i++){
     const t=i*tau/n,c=edge(Math.cos(t)),s=edge(Math.sin(t))
-    let x=rx*c,z=offset+rz*s,h=y
-    if(organic){
-      const warp=Math.cos(t*3+y*17)*.009+Math.cos(t*7-y*11)*.006
-      const socket=Math.exp(-((Math.abs(x)-.163)**2*175+(y-.127)**2*128))
-      const cheek=Math.exp(-((Math.abs(x)-.263)**2*206+(y+.017)**2*449))
-      x+=.027*Math.sin(y*5)+warp
-      z+=warp+Math.max(s,0)*(.056*cheek-.106*socket+.024*Math.cos(x*46+y*4))
-      h+=Math.sin(t*4+.7)*.016+Math.cos(t+y*14)*.008
-    }
-    vs.push(x,h,z);uv.push(i/n,j/(rings.length-1))
+    vs.push(rx*c,y,offset+rz*s);uv.push(i/n,j/(rings.length-1))
     if(j){
       const left=(j-1)*n+i,right=(j-1)*n+(i+1)%n
       idx.push(left,left+n,right+n,left,right+n,right)
@@ -206,7 +198,7 @@ function contactMap(){
   const t=new T.DataTexture(buf,size,size);t.magFilter=T.LinearFilter;t.needsUpdate=true
   return t
 }
-type Shape='voussoirs'|'box'|'arch'|'round'|'ball'|'cone'|'canopy'|'mask'|'auto'|'glass'|'pool'
+type Shape='voussoirs'|'box'|'arch'|'round'|'ball'|'cone'|'canopy'|'auto'|'glass'|'pool'
 type Finish='matte'|'light'|'stone'|'iron'|'wall'|'aged'|'wet'|'shade'|'sheen'
 type Batch={geo:T.BufferGeometry;mat:T.Material;transforms:T.Matrix4[];colors:number[]}
 export class Art{
@@ -214,8 +206,7 @@ export class Art{
   shapes={voussoirs:archivolt(),box:new T.BoxGeometry(),round:new T.CylinderGeometry(.5,.5,1,14),ball:new T.SphereGeometry(.5,16,12),cone:new T.ConeGeometry(.5,1,9),arch:arch(),
     canopy:crowns(),pool:new T.PlaneGeometry().rotateX(-pi/2),
     auto:loft([[.191,.57,1.52,0],[.263,.77,1.859,.01],[.399,.851,1.964,0],[.611,.848,1.972,0],[.77,.835,1.91,.039],[.867,.781,1.776,.124],[.921,.758,1.423,.217],[.925,.003,.003,0]],.315),
-    glass:loft([[.835,.773,1.43,.074],[1.028,.721,1.303,.18],[1.389,.633,.864,.254],[1.433,.61,.786,.276],[1.451,.021,.036,.33]],.421),
-    mask:loft([[-.238,.01,.049,.186],[-.194,.164,.147,.206],[-.139,.221,.213,.169],[-.061,.267,.319,.07],[.011,.324,.351,.019],[.065,.366,.37,-.012],[.107,.354,.377,-.03],[.15,.343,.383,-.039],[.211,.368,.401,-.041],[.279,.394,.387,-.063],[.357,.389,.353,-.082],[.432,.35,.313,-.1],[.51,.263,.211,-.127],[.554,.162,.126,-.121],[.592,.012,.02,-.11]],.87,true)}
+    glass:loft([[.835,.773,1.43,.074],[1.028,.721,1.303,.18],[1.389,.633,.864,.254],[1.433,.61,.786,.276],[1.451,.021,.036,.33]],.421)}
   stone=rock()
   contact=contactMap()
   mats={shade:new T.MeshBasicMaterial({map:this.contact,transparent:true,opacity:.83,depthWrite:false}),sheen:new T.MeshBasicMaterial({map:this.contact,transparent:true,opacity:.28,depthWrite:false,blending:T.AdditiveBlending}),light:new T.MeshBasicMaterial(),matte:new T.MeshStandardMaterial({roughness:.72}),iron:new T.MeshStandardMaterial({metalness:.5,roughness:.24}),stone:new T.MeshStandardMaterial({roughness:.96,map:this.stone}),wall:weathered(this.stone),aged:weathered(this.stone,false,true),wet:weathered(this.stone,true)}
@@ -928,7 +919,7 @@ export function amphitheatre(a:Art,g:T.Group,high:boolean){
         }
         const rear=along(p,hd,-6.84)
         if(!intersects(rear,y,y+10.05,6.78)){
-          box(g,0x2a1812,rear.x,y+4.86,rear.z,w+.17,9.76,.31,hd,'wall')
+          box(g,0x2a1812,rear.x,y+4.86,rear.z,k===0&&(i===1||i===79)?w-.59:w+.17,9.76,.31,hd,'wall')
           const glow=along(p,hd,-5.072)
           if((i+2*k)%3===1){
             box(g,0xe27934,glow.x,y+2.86,glow.z,1.13,.089,1.06,hd,'light')
@@ -1004,8 +995,8 @@ export function amphitheatre(a:Art,g:T.Group,high:boolean){
   box(door,0x271612,91.75,2.65,0,.4,5.3,6.9)
   sign(door,'XII   •   SUB ARENA',92.18,2.78,0,3.74,.56,'#ffb990','#2c0807',pi/2)
   for(const side of [-1,1]){
-    box(g,0xff6532,92.01,2.16,side*1.78,.09,4.3,.063,0,'light')
-    halo(g,0xff5d24,92.1,2.2,side*1.77,3,7)
+    box(door,0xff6532,92.01,2.16,side*1.78,.09,4.3,.063,0,'light')
+    halo(door,0xff5d24,92.1,2.2,side*1.77,3,7)
   }
   const route=group(g)
 
@@ -1048,6 +1039,7 @@ export function amphitheatre(a:Art,g:T.Group,high:boolean){
     from.y+=3.27;to.y+=3.31
     a.rod(route,from,to,.114,0x512212,'iron')
   }
+  hypogeum(a,route,high)
   const sculpt=relics(high)
   const fragment=shards.map((d,i)=>{
     const p=passage.point(d),hd=passage.heading(d),b=along(p,hd,0,i%2===0?1.13:-1.13)
@@ -1091,153 +1083,4 @@ export function amphitheatre(a:Art,g:T.Group,high:boolean){
   box(exit,0x82ffdb,-1.99,3.12,0,.09,.13,2.65,0,'light')
   sign(exit,'USCITA   ↗',-1.97,3.63,0,2.09,.46,'#bbffe9','#072e2a',pi/2)
   return {route,fragment,door}
-}
-
-export function haunt(a:Art,base:T.Group,kind:'mask'|'legion'|'mourner'){
-  const rig=group(base),lord=kind==='legion',mask=kind==='mask',face=group(rig,0,mask?1.88:lord?5.12:3.26,0)
-  const bone=lord?0xc1aa87:0x9d8b7b,shade=0x090710,gore=0x63101b,rnd=prng(lord?927:108)
-  const joint=(g:T.Group,x:number,y:number,z:number,r=.19,c=bone)=>a.put(g,'ball',c,x,y,z,r,r,r,0,'stone')
-  const ball=(g:T.Group,c:number,x:number,y:number,z:number,dx:number,dy:number,dz:number)=>a.put(g,'ball',c,x,y,z,dx,dy,dz,0,'stone')
-  const box=a.box.bind(a)
-  face.scale.setScalar(mask?3.16:lord?1.32:1.04)
-  a.put(face,'mask',bone,0,0,0,1,1,1,0,'stone')
-  a.put(rig,'pool',0x090607,0,.036,0,mask?5.3:3.52,1,mask?7:4.2,0,'shade')
-  ball(face,shade,0,-.257,.314,.392,.314,.236)
-  const jaw=group(face,0,-.316,.11),streaks=group(face)
-  ball(jaw,bone,0,-.173,.177,.449,.163,.239)
-  const threads=group(streaks),scar=group(streaks),tatters=group(face)
-  const reds=[0x360908,0x861820,0x4c0c11,0xac3c2b,0x561216]
-  // Ruptured cheek, dark tendons and asymmetric strands silhouetted against the street.
-  for(let i=0;i<32;i++){
-    const t=i*.503,x=.156+.079*Math.cos(t),y=.26-.012*i
-    const position=vec(x,y,.328+.018*Math.sin(i))
-    const end=vec(x+.034+rnd()*.029,y-.054,.298+.084*rnd())
-    a.rod(scar,position,end,.013+.029*rnd(),reds[i%5],'iron')
-    if(i%4===0)joint(scar,x,y,position.z,.038,reds[(i+2)%5])
-  }
-  for(let j=0;j<21;j++){
-    const ang=j*tau/21,h=.24+.69*rnd()
-    const start=vec(.314*Math.cos(ang),.125+.29*Math.sin(ang),-.154)
-    let p=start
-    for(let i=1;i<=5;i++){
-      const u=i*.2
-      const end=vec(start.x+Math.cos(ang)*u*.22+.032*Math.sin(i+j),start.y-u*u*h,-.16-.46*u+.047*Math.cos(i*.55+j))
-      a.rod(tatters,p,end,.005+.026*(1-u),j%3===0?0x2d1f1a:0x171113,'iron')
-      p=end
-    }
-  }
-  for(let j=0;j<14;j++){
-    const x=(j%2?1:-1)*(.13+.18*rnd()),z=.203+rnd()*.107,h=.23+rnd()*.439
-    const mid=vec(x*1.07,-.29-h*.32,z+.042)
-    const end=vec(x-.035,-.24-h,z)
-    a.rod(threads,vec(x,-.044,z),mid,.014+.022*rnd(),reds[j%5],'iron')
-    a.rod(threads,mid,end,.007+.009*rnd(),reds[j%5],'iron')
-    a.put(threads,'ball',gore,end.x,end.y,end.z,.021,.063,.021,0,'iron')
-  }
-  for(const s of [-1,1]){
-    ball(face,shade,s*.165,.119,.282,.247,.213,.157)
-    a.rod(face,vec(s*.029,.203,.36),vec(s*.281,.259,.26),.072,bone)
-    if(s<0){
-      ball(face,0xc0ad94,-.149,.122,.342,.119,.103,.089)
-      ball(face,0x180f0d,-.148,.112,.387,.049,.059,.022)
-      a.put(face,'ball',0xffbc8e,-.132,.128,.401,.014,.014,.014,0,'light')
-    }else{
-      a.put(face,'ball',0xeb5320,.176,.111,.363,.018,.027,.02,0,'light')
-    }
-    ball(face,bone,s*.275,-.03,.256,.159,.216,.19)
-    a.rod(jaw,vec(s*.18,-.147,.14),vec(s*.255,.19,-.04),.084,bone)
-    ball(face,shade,s*.033,-.018,.381,.066,.148,.053)
-    for(let i=0;i<5;i++){
-      const n=i*.043
-      if(!(s>0&&i===1))a.put(face,'cone',bone,s*(n+.019),-.194,.432-n*n,.048,.095+rnd()*.106,.054,0,'stone',pi,s*.22*rnd())
-      a.put(jaw,'cone',bone,s*(n+.019),-.063,.286-n*n,.039,.127,.039,0,'stone')
-      a.rod(streaks,vec(s*(.087+n),.03,.37),vec(s*(.081+n),-.17-(i%3)*.05,.34),.016,gore)
-    }
-    if(lord){
-      box(face,0x776038,s*.369,.008,.066,.085,.64,.319,.19*s,'iron',0,s*.138)
-      box(face,0xb68f55,s*.166,.229,.378,.42,.094,.1,0,'iron',0,s*.18)
-    }
-  }
-  if(lord){
-    ball(face,0xa58250,0,.425,-.046,.923,.556,.898)
-    for(let i=0;i<19;i++){
-      const t=pi*i/18
-      box(face,0x882323,0,.486+.53*Math.sin(t),.51*Math.cos(t),.19,.54,.127,0,'stone',pi/2-t)
-    }
-  }
-  const arms:T.Group[]=[],legs:T.Group[]=[]
-  if(!mask){
-    const scale=lord?1:.63,body=group(rig)
-    body.scale.setScalar(scale)
-    for(let i=0;i<16;i++)joint(body,0,2.38+i*.152,-.041-.17*Math.sin(i*.22),.235)
-    for(let i=0;i<8;i++){
-      const w=.43+.19*Math.sin(i*.35)
-      for(const s of [-1,1]){
-        const mid=vec(s*w,3.28+i*.16,.059)
-        a.rod(body,vec(0,3.47+i*.157,-.2),mid,.089,bone)
-        a.rod(body,mid,vec(s*.133,3.198+i*.164,.294),.084,bone)
-      }
-    }
-    if(lord){
-      // A broken cuirass with one missing shoulder, exposed ribs and a torn train.
-      for(let i=0;i<26;i++){
-        const side=i/25-.5,h=1.62+rnd()*1.97
-        let p=vec(side*1.762,4.34,-.271)
-        for(let l=0;l<4;l++){
-          const u=(l+1)*.25,end=vec(side*(1.73+.74*u)+.056*Math.sin(i*.72+l),4.34-u*h,-.24-u*(.971+.32*Math.sin(i*.731)))
-          const d=end.clone().sub(p),mid=p.clone().lerp(end,.5)
-          box(body,i%4?0x541117:0x360a11,mid.x,mid.y,mid.z,.086,d.length()+.045,.061,0,'stone',Math.atan2(d.z,-d.y)*-1,.081*side)
-          p=end
-        }
-      }
-      for(let i=0;i<6;i++){
-        const h=4.34-i*.194
-        a.rod(body,vec(-.049,h,.367),vec(-.51,h-.048,.188),.13,0x816146,'iron')
-        a.rod(body,vec(-.51,h-.048,.188),vec(-.547,h-.081,-.109),.119,0x493a26,'iron')
-        joint(body,-.185,h+.013,.339,.099,0xbb8744)
-      }
-      for(let j=0;j<17;j++){
-        const t=tau*j/17
-        box(body,0x5c2e21,Math.cos(t)*.463,2.411,Math.sin(t)*.355,.168,.96,.092,pi/2-t,'iron',-.19)
-      }
-      a.put(body,'round',0x8e6e42,0,2.92,0,1.1,.247,.849,0,'iron')
-    }
-    for(const s of [-1,1]){
-      const arm=group(body,s*.72,4.259,0),leg=group(body,s*.34,2.403,0)
-      arms.push(arm);legs.push(leg)
-      joint(arm,0,0,0,.39,lord?0xa37e49:bone)
-      if(lord&&s<0)for(let l=0;l<5;l++){
-        box(arm,0x7d5e43,s*.17,-l*.122+.079,.034,.63-l*.051,.148,.759,0,'iron',0,.352)
-        joint(arm,s*.21,-l*.122+.083,.421,.074,0xc19546)
-      }
-      a.rod(arm,vec(),vec(s*.31,-1.2,.11),.152,bone)
-      joint(arm,s*.31,-1.2,.11,.21)
-      for(const side of [-1,1])a.rod(arm,vec(s*.31+side*.07,-1.2,.11),vec(s*.19+side*.058,-2.36,.41),.076,bone)
-      for(let k=0;k<5;k++)a.rod(arm,vec(s*.19+(k-2)*.049,-2.36,.41),vec(s*.13+(k-2)*.086,-2.82,.572),.048,bone)
-      a.rod(leg,vec(),vec(0,-1.23,.22),.193,bone);joint(leg,0,-1.23,.22,.28)
-      a.rod(leg,vec(0,-1.23,.22),vec(0,-2.29,-.045),.178,bone)
-      ball(leg,bone,0,-2.28,.116,.32,.222,.599)
-      if(lord)box(leg,0x7d653a,0,-1.773,.172,.31,.89,.158,0,'iron',.226)
-    }
-  }
-  return {rig,animate(time:number,attack:number,mild:boolean,reduced:boolean){
-    streaks.visible=!mild
-    const sway=reduced?0:mild?.42:1
-    const stride=Math.sin(time*(lord?4.7:7.8))
-    threads.rotation.x=.116*sway*Math.sin(time*2.7)+attack*.21
-    threads.rotation.z=.099*sway*Math.sin(time*1.68)
-    tatters.rotation.x=.14*sway*Math.cos(time*2.36)+attack*.26
-    tatters.rotation.z=.06*sway*Math.sin(time*2.09)
-    face.rotation.z=sway*(Math.sin(time*1.6)*.08+.174*Math.pow(Math.sin(time*1.14),9))+(kind==='mourner'?.91:mask?-.19:0)
-    face.rotation.x=.21+sway*Math.sin(time*1.27)*.11+attack*.24
-    jaw.rotation.x=(mask?.63:.26)+sway*.24*Math.sin(time*3.1)+attack*.58
-    if(mask)face.position.y=2.41+sway*.35*Math.sin(time*1.7)
-    for(let i=0;i<legs.length;i++){
-      const k=i===0?stride:-stride
-      arms[i].rotation.x=.24*k-.41-attack*.819
-      arms[i].rotation.z=(i===0?-1:1)*(.18+.118*k)
-      legs[i].rotation.x=.461*k
-      legs[i].position.y=2.406+.16*k*k
-    }
-  }}
 }

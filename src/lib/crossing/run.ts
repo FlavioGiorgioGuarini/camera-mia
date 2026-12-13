@@ -79,7 +79,8 @@ export function run(host:HTMLElement,o:Options){
   const hadFocus=options.contains(document.activeElement)
   seenActions=w.actions;options.replaceChildren()
   root.classList.toggle('cr-stage',chapter===3&&!!seenActions)
-  root.classList.toggle('cr-choose',!!seenActions)
+  root.classList.toggle('cr-watch',chapter===2&&!!seenActions)
+  root.classList.toggle('cr-choose',chapter!==2&&!!seenActions)
   root.classList.toggle('cr-meeting',chapter===6&&w.cinematic&&!!seenActions)
   seenActions?.forEach(({label,run},index)=>btn(options,'choice',(touch?'':String(index+1)+' · ')+label,run))
   if(hadFocus)(options.querySelector('button')??canvas).focus({preventScroll:true})
@@ -261,7 +262,7 @@ export function run(host:HTMLElement,o:Options){
  async function start(visit:Visit,washedAshore=false){
   const token=++serial
   importFailed=false
-  chapter=visit.chapter;finished=false;save=visit;attribution.hidden=![2,7,8].includes(chapter)
+  chapter=visit.chapter;root.classList.toggle('cr-rome',chapter===2);finished=false;save=visit;attribution.hidden=![2,7,8].includes(chapter)
   dial();menu('loading');sound.clear()
   if(l){l.dispose?.();l=undefined}
   if(w)release(w.scene)

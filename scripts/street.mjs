@@ -1,3 +1,4 @@
+import './vigil.mjs'
 import {strict as assert} from 'node:assert'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'

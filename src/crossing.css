@@ -139,3 +139,47 @@
  .cr-shell.cr-stage :is(.cr-choice,.cr-use){width:100%;padding:5px;font-size:12px}
  .cr-shell.cr-stage .cr-caption{bottom:calc(var(--edge) + 107px)}
 }
+
+/* The shoulder check must leave both walking controls and the lamp available. */
+.cr-watch .cr-choices {
+ inset: auto var(--m) max(26px,env(safe-area-inset-bottom)) auto;
+ display:flex;width:fit-content;max-width:28%;margin:0
+}
+.cr-watch .cr-choice {
+ border:1px solid #e5b47f;border-radius:4px;padding:8px 13px;
+ background:#211313e6;color:#ffddac;min-height:44px;overflow-wrap:anywhere
+}
+.cr-watch .cr-choice:focus-visible,.cr-watch .cr-choice:hover {background:#ffe5bd;color:#170b0d}
+.cr-watch .cr-tip {display:none}
+.cr-touch.cr-watch .cr-choices {
+ inset: auto max(var(--m),env(safe-area-inset-right)) max(154px,calc(env(safe-area-inset-bottom) + 145px)) auto
+}
+@media(max-width:680px){
+ .cr-watch .cr-choices,.cr-touch.cr-watch .cr-choices {
+  inset:auto auto max(130px,calc(env(safe-area-inset-bottom) + 105px)) 50%;
+  transform:translateX(-50%);width:45%;max-width:190px
+ }
+ .cr-watch .cr-choice {font-size:12px;width:100%}
+ .cr-watch .cr-caption {bottom:calc(max(130px,env(safe-area-inset-bottom) + 105px) + 56px)}
+}
+@media(max-height:520px) and (min-width:681px){
+ .cr-touch.cr-watch .cr-choices {bottom:128px}
+ .cr-watch .cr-caption {width:52%}
+}
+/* Keep attribution in its own row, clear of the right stick and rear view. */
+.cr-rome:not(.cr-driving) .cr-actions {bottom:max(28px,env(safe-area-inset-bottom))}
+.cr-rome:not(.cr-driving) .cr-osm {
+ min-height:24px;bottom:1px;right:50%;transform:translateX(50%);
+ white-space:nowrap;direction:ltr;display:grid;align-items:center
+}
+@media(max-width:380px){
+ .cr-rome:not(.cr-driving) .cr-pad {width:24vw;bottom:max(28px,env(safe-area-inset-bottom))}
+}
+@media(max-height:520px){
+ .cr-rome.cr-film:not(.cr-driving) .cr-caption {bottom:81px}
+ .cr-rome.cr-watch .cr-caption {bottom:max(29%,92px)}
+}
+@media(max-height:520px) and (max-width:680px){
+ .cr-touch.cr-watch .cr-choices {inset:auto 10px 131px auto;transform:none;width:auto;max-width:27%}
+ .cr-rome.cr-watch .cr-caption {bottom:130px;width:42%}
+}

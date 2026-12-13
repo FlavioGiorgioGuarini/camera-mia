@@ -67,5 +67,32 @@ export function vaultAudio(audio:World['audio']){
    }
   }
  }
- return {latch,collect,travel,dispose(){for(const src of sources)src.stop();sources.clear()}}
+ // The falling mortar, the resonant bronze and the last exhalation
+ // are cued by the pose, not by a wall clock. Pausing holds the next cue.
+ function wake(beat:number,mild:boolean){
+  const k=mild?.47:1
+  if(beat===0){
+   knock(112,29,1.63,.127*k,-.24)
+   knock(288,87,1.23,.16*k,.21,.023,true)
+   knock(2350,190,1.07,.043*k,-.32,.04,true)
+  }else if(beat===1){
+   knock(285,128,.78,.062*k,-.32)
+   knock(651,637,1.18,.026*k,.22,.036)
+   knock(920,3180,.6,.07*k,.14,0,true)
+  }else{
+   knock(58,38,1.27,.138*k,0)
+   knock(207,53,.71,.118*k,-.21,.021)
+   knock(965,113,.94,.18*k,.19,.012,true)
+   knock(203,114,1.84,.041*k,.02,.128,true)
+  }
+ }
+ function tread(left:boolean,range:number,bearing:number,mild:boolean){
+  const v=(mild?.57:1)*Math.min(1,6/Math.max(1,range))
+  const pan=Math.max(-.93,Math.min(.93,bearing+(left?-.13:.13)))
+  knock(left?92:111,34,.39,.118*v,pan)
+  knock(437,84,.34,.138*v,pan,0,true)
+  knock(left?515:658,492,.43,.021*v,pan,.05)
+  knock(221,76,.47,.057*v,-.68*pan,.151,true)
+ }
+ return {latch,collect,travel,wake,tread,dispose(){for(const src of sources)src.stop();sources.clear()}}
 }

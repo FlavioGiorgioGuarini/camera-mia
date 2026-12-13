@@ -25,7 +25,7 @@
     "shards": "Frammenti",
     "ride": "Agganciati",
     "pickup": "Raccogli",
-    "flee": "Non voltarti. Corri.",
+    "flee": "Corri. Ti segue.",
     "climb": "Sali entrambe le rampe. Il cavo è sopra l’arena.",
     "view": "Oltre l’ultima arcata.",
     "roof": "Terrazza",
@@ -45,7 +45,11 @@
     "touchRide": "↔ Schiva   ↑ Accelera   ↓ Frena",
     "stick": "Sterza anche con lo stick. Curve automatiche.",
     "bellRide": "→ Campana azzurra · tieni la destra",
-    "pursuit": "Resta sulla corsia libera. Ti segue."
+    "pursuit": "Resta sulla corsia libera. Ti segue.",
+    "firstBone": "Il primo osso",
+    "wake": "Chi ha svegliato la legione?",
+    "back": "Voltati",
+    "ahead": "Avanti"
   },
   "en": {
     "intro": "Shop the aisles. You have three copper tokens.",
@@ -73,7 +77,7 @@
     "shards": "Fragments",
     "ride": "Ride",
     "pickup": "Collect",
-    "flee": "Don’t turn back. Run.",
+    "flee": "Run. He’s behind you.",
     "climb": "Climb both ramps. A line crosses the arena.",
     "view": "Beyond the last arch.",
     "roof": "Rooftop",
@@ -93,7 +97,11 @@
     "touchRide": "↔ Dodge   ↑ Accelerate   ↓ Brake",
     "stick": "Steer with the stick too. Turns are automatic.",
     "bellRide": "→ Blue bell · keep right",
-    "pursuit": "Stay in the clear lane. It follows."
+    "pursuit": "Stay in the clear lane. It follows.",
+    "firstBone": "The first bone",
+    "wake": "Who woke the legion?",
+    "back": "Look back",
+    "ahead": "Face forward"
   },
   "es": {
     "intro": "Elige en los pasillos. Tienes tres fichas de cobre.",
@@ -121,7 +129,7 @@
     "shards": "Fragmentos",
     "ride": "Deslizarse",
     "pickup": "Recoger",
-    "flee": "No mires atrás. Corre.",
+    "flee": "Corre. Te sigue.",
     "climb": "Sube las dos rampas. El cable cruza la arena.",
     "view": "Más allá del último arco.",
     "roof": "Azotea",
@@ -141,7 +149,11 @@
     "touchRide": "↔ Esquiva   ↑ Acelera   ↓ Frena",
     "stick": "Usa también el joystick. Curvas automáticas.",
     "bellRide": "→ Campana azul · ve por la derecha",
-    "pursuit": "Mantente en el carril libre. Te sigue."
+    "pursuit": "Mantente en el carril libre. Te sigue.",
+    "firstBone": "El primer hueso",
+    "wake": "¿Quién despertó a la legión?",
+    "back": "Mira atrás",
+    "ahead": "Al frente"
   },
   "ja": {
     "intro": "棚から選べ。銅のメダルは3枚だ。",
@@ -169,7 +181,7 @@
     "shards": "骨の欠片",
     "ride": "滑降",
     "pickup": "拾う",
-    "flee": "振り返るな。走れ。",
+    "flee": "走れ。追ってくる。",
     "climb": "坂道を2つ上れ。闘技場の上にケーブルがある。",
     "view": "最後のアーチの先へ。",
     "roof": "屋上",
@@ -189,7 +201,11 @@
     "touchRide": "↔ 回避   ↑ 加速   ↓ ブレーキ",
     "stick": "スティックでも左右に移動。カーブは自動。",
     "bellRide": "→ 青い鐘・右側を走れ",
-    "pursuit": "空いた車線へ。やつが追ってくる。"
+    "pursuit": "空いた車線へ。やつが追ってくる。",
+    "firstBone": "最初の骨",
+    "wake": "軍団を目覚めさせたのは誰だ？",
+    "back": "振り返る",
+    "ahead": "前を向く"
   },
   "uk": {
     "intro": "Обирай товари на полицях. У тебе три мідні жетони.",
@@ -217,7 +233,7 @@
     "shards": "Уламки",
     "ride": "Спуск",
     "pickup": "Зібрати",
-    "flee": "Не озирайся. Біжи.",
+    "flee": "Біжи. Він позаду.",
     "climb": "Піднімись обома пандусами. Трос над ареною.",
     "view": "За останньою аркою.",
     "roof": "Дах",
@@ -237,7 +253,11 @@
     "touchRide": "↔ Ухилення   ↑ Газ   ↓ Гальма",
     "stick": "Можна керувати стіком. Повороти автоматичні.",
     "bellRide": "→ Синій дзвін · тримайся праворуч",
-    "pursuit": "Тримайся вільної смуги. Він женеться за тобою."
+    "pursuit": "Тримайся вільної смуги. Він женеться за тобою.",
+    "firstBone": "Перша кістка",
+    "wake": "Хто розбудив легіон?",
+    "back": "Озирнися",
+    "ahead": "Уперед"
   },
   "ru": {
     "intro": "Выбирай товары с полок. У тебя три медных жетона.",
@@ -265,7 +285,7 @@
     "shards": "Осколки",
     "ride": "Спуск",
     "pickup": "Собрать",
-    "flee": "Не оглядывайся. Беги.",
+    "flee": "Беги. Он за тобой.",
     "climb": "Поднимись по обоим пандусам. Трос над ареной.",
     "view": "За последней аркой.",
     "roof": "Крыша",
@@ -285,7 +305,11 @@
     "touchRide": "↔ Уклонение   ↑ Газ   ↓ Тормоз",
     "stick": "Можно управлять стиком. Повороты автоматические.",
     "bellRide": "→ Синий колокол · держись справа",
-    "pursuit": "Держись свободной полосы. Он тебя преследует."
+    "pursuit": "Держись свободной полосы. Он тебя преследует.",
+    "firstBone": "Первая кость",
+    "wake": "Кто разбудил легион?",
+    "back": "Обернись",
+    "ahead": "Вперёд"
   },
   "pl": {
     "intro": "Wybierz towar z półek. Masz trzy miedziane żetony.",
@@ -313,7 +337,7 @@
     "shards": "Odłamki",
     "ride": "Zjedź",
     "pickup": "Zbierz",
-    "flee": "Nie oglądaj się. Biegnij.",
+    "flee": "Biegnij. Jest za tobą.",
     "climb": "Wejdź po obu rampach. Lina biegnie nad areną.",
     "view": "Za ostatnim łukiem.",
     "roof": "Dach",
@@ -333,7 +357,11 @@
     "touchRide": "↔ Unik   ↑ Gaz   ↓ Hamulec",
     "stick": "Możesz też użyć drążka. Zakręty są automatyczne.",
     "bellRide": "→ Niebieski dzwon · trzymaj się prawej",
-    "pursuit": "Trzymaj się wolnego pasa. On cię ściga."
+    "pursuit": "Trzymaj się wolnego pasa. On cię ściga.",
+    "firstBone": "Pierwsza kość",
+    "wake": "Kto zbudził legion?",
+    "back": "Obejrzyj się",
+    "ahead": "Do przodu"
   },
   "pt-BR": {
     "intro": "Escolha nas prateleiras. Você tem três fichas de cobre.",
@@ -361,7 +389,7 @@
     "shards": "Fragmentos",
     "ride": "Deslizar",
     "pickup": "Coletar",
-    "flee": "Não olhe para trás. Corra.",
+    "flee": "Corra. Ele está atrás de você.",
     "climb": "Suba as duas rampas. O cabo passa sobre a arena.",
     "view": "Além do último arco.",
     "roof": "Terraço",
@@ -381,7 +409,11 @@
     "touchRide": "↔ Desvie   ↑ Acelere   ↓ Freie",
     "stick": "Você pode usar o direcional. Curvas automáticas.",
     "bellRide": "→ Sino azul · mantenha a direita",
-    "pursuit": "Fique na pista livre. Ele está te seguindo."
+    "pursuit": "Fique na pista livre. Ele está te seguindo.",
+    "firstBone": "O primeiro osso",
+    "wake": "Quem acordou a legião?",
+    "back": "Olhar atrás",
+    "ahead": "Olhar à frente"
   },
   "ar": {
     "intro": "اختر من الرفوف. لديك ثلاث قطع نحاسية.",
@@ -409,7 +441,7 @@
     "shards": "الشظايا",
     "ride": "انزلق",
     "pickup": "اجمع",
-    "flee": "لا تلتفت. اركض.",
+    "flee": "اركض. إنه يلاحقك.",
     "climb": "اصعد المنحدرَين. الحبل فوق الساحة.",
     "view": "بعد القوس الأخير.",
     "roof": "السطح",
@@ -429,7 +461,11 @@
     "touchRide": "↔ تَفادَ   ↑ تسارع   ↓ فرامل",
     "stick": "يمكنك استخدام عصا التحكم أيضًا. المنعطفات تلقائية.",
     "bellRide": "الجرس الأزرق · الزم اليمين →",
-    "pursuit": "الزم المسار الخالي. إنه يلاحقك."
+    "pursuit": "الزم المسار الخالي. إنه يلاحقك.",
+    "firstBone": "العظمة الأولى",
+    "wake": "من أيقظ الفيلق؟",
+    "back": "انظر خلفك",
+    "ahead": "إلى الأمام"
   },
   "he": {
     "intro": "יש לכם שלושה אסימוני נחושת. בחרו מוצרים מהמדפים.",
@@ -457,7 +493,7 @@
     "shards": "שברים",
     "ride": "לגלוש",
     "pickup": "לאסוף",
-    "flee": "אל תסתובבו. רוצו.",
+    "flee": "רוצו. הוא מאחוריכם.",
     "climb": "עלו בשתי הרמפות. הכבל מעל הזירה.",
     "view": "מעבר לקשת האחרונה.",
     "roof": "הגג",
@@ -477,7 +513,11 @@
     "touchRide": "↔ התחמקות   ↑ האצה   ↓ בלימה",
     "stick": "אפשר להשתמש גם במוט ההיגוי. הפניות אוטומטיות.",
     "bellRide": "פעמון כחול · להיצמד לימין →",
-    "pursuit": "יש להישאר בנתיב הפנוי. הוא רודף אחריך."
+    "pursuit": "יש להישאר בנתיב הפנוי. הוא רודף אחריך.",
+    "firstBone": "העצם הראשונה",
+    "wake": "מי העיר את הלגיון?",
+    "back": "מבט לאחור",
+    "ahead": "קדימה"
   },
   "zh-Hans": {
     "intro": "从货架上挑吧。你有三枚铜币。",
@@ -505,7 +545,7 @@
     "shards": "碎片",
     "ride": "滑降",
     "pickup": "收集",
-    "flee": "别回头。快跑。",
+    "flee": "快跑。他追上来了。",
     "climb": "爬上两段坡道。滑索在竞技场上方。",
     "view": "越过最后一道拱门。",
     "roof": "屋顶",
@@ -525,7 +565,11 @@
     "touchRide": "↔ 躲避   ↑ 加速   ↓ 刹车",
     "stick": "也可用摇杆左右移动，自动过弯。",
     "bellRide": "→ 蓝色钟 · 靠右行驶",
-    "pursuit": "走空车道。它在追你。"
+    "pursuit": "走空车道。它在追你。",
+    "firstBone": "第一块骨头",
+    "wake": "谁唤醒了军团？",
+    "back": "回头看",
+    "ahead": "向前看"
   },
   "ko": {
     "intro": "진열대에서 고르세요. 구리 토큰은 세 개입니다.",
@@ -553,7 +597,7 @@
     "shards": "파편",
     "ride": "활강",
     "pickup": "수집",
-    "flee": "뒤돌아보지 말고 뛰세요.",
+    "flee": "달려. 쫓아오고 있어.",
     "climb": "경사로 두 곳을 모두 오르세요. 케이블은 경기장 위에 있습니다.",
     "view": "마지막 아치 너머로.",
     "roof": "옥상",
@@ -573,7 +617,11 @@
     "touchRide": "↔ 회피   ↑ 가속   ↓ 제동",
     "stick": "스틱으로도 이동 가능. 커브는 자동입니다.",
     "bellRide": "→ 파란 종 · 오른쪽 유지",
-    "pursuit": "빈 차선을 따라가세요. 놈이 쫓아옵니다."
+    "pursuit": "빈 차선을 따라가세요. 놈이 쫓아옵니다.",
+    "firstBone": "첫 번째 뼈",
+    "wake": "누가 군단을 깨웠나?",
+    "back": "뒤돌아보기",
+    "ahead": "앞을 보기"
   },
   "sw": {
     "intro": "Chagua bidhaa rafuni. Una sarafu tatu za shaba.",
@@ -601,7 +649,7 @@
     "shards": "Vipande",
     "ride": "Teleza",
     "pickup": "Kusanya",
-    "flee": "Usigeuke. Kimbia.",
+    "flee": "Kimbia. Anakufuata.",
     "climb": "Panda njia zote mbili. Kamba iko juu ya uwanja.",
     "view": "Ng’ambo ya tao la mwisho.",
     "roof": "Paa",
@@ -621,7 +669,11 @@
     "touchRide": "↔ Kwepa   ↑ Ongeza kasi   ↓ Funga breki",
     "stick": "Unaweza pia kutumia kijiti. Pikipiki inakata kona yenyewe.",
     "bellRide": "→ Kengele ya buluu · kaa kulia",
-    "pursuit": "Fuata njia iliyo wazi. Anakufuata."
+    "pursuit": "Fuata njia iliyo wazi. Anakufuata.",
+    "firstBone": "Mfupa wa kwanza",
+    "wake": "Ni nani aliyewaamsha wanajeshi?",
+    "back": "Tazama nyuma",
+    "ahead": "Mbele"
   },
   "fr": {
     "intro": "Choisis dans les rayons. Tu as trois jetons de cuivre.",
@@ -649,7 +701,7 @@
     "shards": "Fragments",
     "ride": "Descendre",
     "pickup": "Ramasser",
-    "flee": "Ne te retourne pas. Cours !",
+    "flee": "Cours. Il te suit.",
     "climb": "Monte les deux rampes. Un câble traverse l’arène.",
     "view": "Au-delà de la dernière arche.",
     "roof": "Toit-terrasse",
@@ -669,6 +721,10 @@
     "touchRide": "↔ Esquiver   ↑ Accélérer   ↓ Freiner",
     "stick": "Le stick permet aussi de se décaler. Virages automatiques.",
     "bellRide": "→ Cloche bleue · reste à droite",
-    "pursuit": "Reste sur la voie libre. Il te suit."
+    "pursuit": "Reste sur la voie libre. Il te suit.",
+    "firstBone": "Le premier os",
+    "wake": "Qui a réveillé la légion ?",
+    "back": "Regarder derrière",
+    "ahead": "Devant"
   }
 }
