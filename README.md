@@ -20,9 +20,11 @@ Aprire [l’anteprima](http://127.0.0.1:4377/camera-mia/). Per lavorare ai sorge
 
 Il link principale apre direttamente lo studio 3D. Scegli **Portfolio** per passare alla versione HTML. [Apri direttamente il portfolio](https://flaviogiorgioguarini.github.io/camera-mia/it/#portfolio) anche senza WebGL.
 
-Scegli **Visualizza CV** sul display verticale a sinistra della scrivania o nel menu **Oggetti**. Scorri le nove sezioni, apri un oggetto 3D e torna alla stessa riga. Nella sezione 08 trovi il modello dell’anello di León che vedi sulla scrivania. In basso puoi scaricare i PDF in italiano e inglese.
+Scegli **Visualizza CV** sul display verticale a sinistra della scrivania o nel menu **Oggetti**. Nel dossier scorri il testo o scegli una linguetta da 01 a 09. Il modello 3D cambia con la sezione. Trascinalo per ruotarlo o usa il comando di ingrandimento per ispezionarlo. Alla chiusura ritrovi la stessa riga. Nella sezione 08 trovi lo stesso anello di León della scrivania. In basso puoi scaricare i PDF in italiano e inglese.
 
-Scegli **Oggetti → VISIONOIR** per vedere il poster da vicino. Attiva il poster per aprire il progetto in una nuova scheda.
+Scegli **Oggetti → VISIONOIR** per vedere il simbolo bianco fluttuare sul fondo nero. La rotazione si arresta fuori campo e quando è attiva la riduzione del movimento. Seleziona il poster per aprire il progetto in una nuova scheda.
+
+Il piano della scrivania, i cuscinetti delle cuffie, la biancheria, il parquet e le parti metalliche usano mappe locali. La finitura lucida riflette un panorama di studio. Il mare del balcone e quello del prologo campionano una mappa periodica di onde su due scale. Le risorse in `public/finish` e `public/tide` hanno i relativi crediti in `public/licenses.txt`.
 
 Lo spazio sponsor mostra la proposta e il budget anche senza WebGL. Trovi il collegamento accanto ai CV. Mentre personalizzi il vinile, la scheda riprende il nome e la finitura scelti. La bozza resta sul dispositivo e si azzera chiudendo il pannello nel portfolio. In **Oggetti → Spazio sponsor** si apre la stessa scheda. Chiudila per guardare l’insegna sulla parete e toccala per riaprire il contatto. Il pulsante apre l’app di posta con il titolo del progetto, la voce sponsor nella lingua della pagina e il budget nell’oggetto. L’indirizzo è selezionabile e copiabile. Apri **Prova il tuo brand su vinile** e scegli la finitura. **Salva il poster** crea un PNG da 1080 × 1350 con il nome, il budget e il contatto. Il file viene generato sul dispositivo anche senza WebGL. Il sito non invia il nome e non lo salva nel browser. Per vedere lo stesso vinile sulla parete, premi **Guarda l’insegna nella stanza**.
 

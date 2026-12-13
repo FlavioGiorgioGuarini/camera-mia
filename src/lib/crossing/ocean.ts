@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {windSea,windSlopes} from '../sea-slope.ts'
 
 // Wave number (radians/m), direction and amplitude in metres. The same
 // dispersion law and phase offsets drive vertex displacement and flotation.
@@ -97,7 +98,7 @@ void main(){
  breaker=vec4(crest*powerUp(),lip*powerUp(),h,a);
  gl_Position=projectionMatrix*modelViewMatrix*vec4(surface,1.);
 }`
-const oceanFragment=common+sky+`
+const oceanFragment=common+sky+windSlopes+`
 varying vec3 surface,normalWater,keel;
 varying vec4 breaker;
 uniform float immersion;
@@ -123,6 +124,12 @@ void main(){
  vec2 q=vec2(fbm(p*vec2(2.62,5.61)+drift),fbm(p*vec2(4.2,9.71)-drift));
  vec2 capillary=vec2(n(p*vec2(21.,43.)-drift*2.),n(p*vec2(32.,81.)+drift*2.));
  vec2 bump=(q-.48)*.51+(capillary-.5)*.084*(1.-smoothstep(4.,17.,dist));
+ // Keep the displacement field shared with flotation. Small wavelets
+ // disturb reflections and wrap over the increasingly vertical breaker.
+ if(waveReady){
+  vec2 slope=chopNormal(p+normalWater.xz*.19,tm);
+  bump=mix(bump,slope*vec2(.289,.246),.75);
+ }
  vec3 N=normalize(normalWater+vec3(bump.x,bump.y*rise,bump.y));
  if(dot(N,eye)<0.)N=-N;
  vec3 R=reflect(-eye,N);
@@ -245,7 +252,7 @@ export function waterGrid(high:boolean){
 }
 export function openWater(scene:T.Scene,boat:T.Group,toSkiff:T.Matrix4,high:boolean,tm:{value:number}){
  const wall={value:-120},toKeel={value:new T.Matrix4()},immersion={value:0},pixels={value:0}
- const veil={value:1},uniforms={tm,veil,wall,toKeel,toSkiff:{value:toSkiff},immersion,pixels}
+ const veil={value:1},uniforms={...windSea(!high),tm,veil,wall,toKeel,toSkiff:{value:toSkiff},immersion,pixels}
  const sea=new T.Mesh(waterGrid(high),new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:oceanVertex,fragmentShader:oceanFragment}))
  sea.frustumCulled=false;scene.add(sea)
  const spray=new T.BufferGeometry(),pts=new Float32Array((high?17200:5900)*3)

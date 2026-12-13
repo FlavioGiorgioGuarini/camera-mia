@@ -53,21 +53,45 @@ export function showcase(dialog:HTMLDialogElement,pause:()=>void,resume:()=>void
  dialog.onkeydown=e=>{
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}
  }
+ const dossier=get<HTMLDialogElement>('cvScreen'),inline=get('cvItem')
+ let pageId='1'
+ function release(){
+  epoch++;viewer?.close();viewer=undefined
+ }
+ function unavailable(){
+  release()
+  dossier.classList.add('unavailable')
+  dialog.classList.add('unavailable')
+ }
+ async function present(host:HTMLElement,id:string){
+  if(viewer){viewer.mount(host);viewer.set(id);return}
+  const token=++epoch
+  try{
+   const {relics}=await import('./relics')
+   if(epoch!==token||!(host===inline?dossier:dialog).open)return
+   viewer=relics(host,labels.drag,unavailable)
+   viewer.set(id)
+  }catch{if(token===epoch)unavailable()}
+ }
+ function preview(id:string){
+  pageId=id
+  if(dialog.open||!dossier.open||dossier.classList.contains('unavailable'))return
+  void present(inline,pageId)
+ }
+ get('cvTurn').onclick=()=>viewer?.spin()
+ get('cvZoom').onclick=()=>void open(pageId)
+ dossier.addEventListener('close',()=>{if(!dialog.open&&!dossier.open)release()})
  dialog.onclose=()=>{
   if(dialog.open)return
-  epoch++;viewer?.close();viewer=undefined
+  if(dossier.open)preview(pageId)
+  else release()
   resume()
  }
- return async(id:string)=>{
-  const token=++epoch
+ function open(id:string){
   pause();dialog.classList.remove('unavailable')
   if(!dialog.open)dialog.showModal()
   display(id);get('shut').focus()
-  try{
-   const {relics}=await import('./relics')
-   if(epoch!==token||!dialog.open)return
-   viewer??=relics(viewport,labels.drag,()=>dialog.classList.add('unavailable'))
-   viewer.set(active)
-  }catch{dialog.classList.add('unavailable')}
+  return present(viewport,active)
  }
+ return Object.assign(open,{preview})
 }

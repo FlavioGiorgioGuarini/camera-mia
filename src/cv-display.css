@@ -12,45 +12,94 @@ html[data-arriving] #status:before{content:'';display:inline-block;width:9px;hei
 #tags button[data-id=cv]{font-size:clamp(11px,3.2vw,14px);width:max-content;height:auto;max-width:min(156px,39vw);white-space:normal;line-height:1.16;padding-inline:12px}
 #tags button[data-id=cv]:is(:focus-visible,:hover),#readCv:hover{background:#effff5}
 #cvScreen{
- --trim:#78f3b4;--edge:#07100f;padding:0;border:6px solid var(--edge);
- border-radius:21px;box-shadow:0 0 0 1px #b5c5c6,0 0 0 3px #282d2c,0 20px 70px #000b;
- width:min(94vw,max(440px,51dvh));height:93dvh;max-height:calc(100dvh - 28px);max-width:calc(100vw - 20px);
- background:var(--edge);color:#effaf3;overflow:hidden
+ --paper:#f6f5eb;--ink:#091714;--mint:#70ffaf;--r:16px;
+ border:0;background:#132824;color:var(--ink);padding:0;overflow:hidden;
+ width:min(1130px,94vw);height:min(856px,91dvh);max-width:100%;max-height:100dvh;
+ box-shadow:0 12px 70px #0008,0 0 0 1px #98b3aa66;
+ border-radius:var(--r)
 }
 #cvScreen[open]{display:flex;flex-direction:column}
-#cvScreen::backdrop{background:#03090892;backdrop-filter:blur(8px)}
+#cvScreen::backdrop{background:#010a09a8;backdrop-filter:blur(11px)}
 @media(prefers-reduced-motion:no-preference){
  #visit[open]{animation:arrive .32s ease-out}
- #cvScreen[open]{animation:mount .38s cubic-bezier(.15,.83,.3,1)}
+ #cvScreen[open]{animation:mount .4s cubic-bezier(.15,.83,.3,1)}
  @keyframes arrive{from{opacity:0}}
- @keyframes mount{from{opacity:.08;transform:translateY(-4%) perspective(1000px) rotateY(-12deg) scale(.83)}}
+ @keyframes mount{from{opacity:.08;transform:translateY(5%) perspective(1000px) rotateX(-7deg) scale(.93)}}
 }
-.cvBar,.cvDownloads{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-shrink:0}
-.cvBar{position:relative;font:500 13px/1.4 var(--mono);letter-spacing:.045em;padding:3px 5px 5px 15px}
-.cvBar span{color:var(--trim)}
-.cvBar button{width:44px;height:44px;background:#202927;color:white;border:1px solid #b1dbd066;border-radius:100%;font-size:22px}
-.cvProgress{position:absolute;inset:auto 0 0;background:var(--trim);height:3px;transform-origin:left}
-.cvDownloads{padding:6px 5px 1px}
-.cvDownloads a{flex:1;background:#173028;color:#bbffda;font:500 13px/1.2 var(--mono);border-radius:11px;min-height:44px}
-.cvDownloads a:is(:hover,:focus-visible){background:var(--trim);color:#0a1a13}
-.cvScroll{flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-color:#238560 #e4f0e9;background:#f1f3eb;color:#101915;border-radius:5px;overflow-wrap:anywhere}
-.cvScroll:focus-visible{outline:2px solid #08ac65;outline-offset:-2px}
-.cvIntro{color:#c3ffe1;background:radial-gradient(ellipse at 92% 10%,#136345,transparent 58%),#0a1f19;padding:24px}
-.cvIntro h2{color:#f3fff2;font:600 clamp(34px,6.6vh,53px)/1.01 'Manrope Variable',sans-serif;letter-spacing:-.06em;margin:.4em 0}
-.cvIntro p{font:500 14px/1.5 var(--mono)}
-.cvScroll section{padding:28px 22px 18px}
-.cvScroll section+section{border-top:1px solid #aebfb7}
-.cvScroll h3{margin:0 0 20px;text-transform:none;font:650 clamp(25px,4vh,32px)/1.1 'Manrope Variable',sans-serif;letter-spacing:-.045em}
-.cvScroll h3 span{display:block;color:#07603c;font:550 13px/1.6 var(--mono);margin-bottom:8px}
-.cvScroll .entry{display:block;font-size:16px;padding:16px 0}
-.cvScroll .entry h4{font-size:18px;margin-bottom:7px;letter-spacing:-.02em;color:#075437}
-.cvScroll .entry p{line-height:1.57;font-size:16px}
-.cvScroll .j-more{display:flex;flex-wrap:wrap;gap:8px}
-.cvScroll .j-more button{color:#effaf5;background:#0c3529;border-radius:24px;min-height:44px;padding:9px 14px;font-size:14px}
+.cvBar,.cvFoot,.cvTabs,.cvDownloads,.cvLegend,.cvStamp{display:flex;align-items:center}
+.cvBar,.cvFoot{flex:none;color:var(--paper);background:#10231f;gap:14px}
+.cvBar{border-bottom:1px solid #bbdfce40;padding:10px 14px 0 0;min-height:64px}
+.cvBar span{align-self:stretch;display:flex;align-items:center;gap:9px;padding:0 44px 0 28px;background:var(--mint);color:var(--ink);clip-path:polygon(0 0,calc(100% - 26px) 0,100% 100%,0 100%);border-radius:0 8px 0 0;font:600 16px var(--mono);letter-spacing:.035em;text-transform:uppercase;white-space:nowrap}
+.cvBar i{font-weight:400;opacity:.65}
+.cvBar h2{flex:1;font:650 clamp(16px,1.8vw,22px)/1.07 'Manrope Variable',sans-serif;letter-spacing:-.04em;margin:0 0 8px}
+.cvBar button,.cvLegend button{font:23px/1 var(--mono);padding:0;width:44px;min-width:44px;border-radius:50%;border:1px solid #d5fff142;color:#fff;background:#142620}
+.cvBar button{margin-bottom:8px}
+.cvCode{height:25px;width:98px;background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 3px,currentColor 3px 5px,transparent 5px 7px,currentColor 7px 8px,transparent 8px 9px,currentColor 9px 13px,transparent 13px 15px);opacity:.66;margin:0 16px 8px}
+.cvBind{flex:1;min-height:0;display:grid;grid-template-columns:42% minmax(0,1fr);grid-template-rows:100%}
+.cvPlate{position:relative;overflow:hidden;isolation:isolate;color:#e3f4ea;background:radial-gradient(ellipse at 52% 42%,#305946 0%,#142e27 39%,#0b1917 69%,#071211)}
+.cvPlate::before{content:'';position:absolute;inset:0;background:linear-gradient(#c4f7bd0c 1px,transparent 1px),linear-gradient(90deg,#c4f7bd0c 1px,transparent 1px);background-size:27px 27px;background-position:center}
+.cvPlate::after{position:absolute;inset:7% 4%;content:'';background:repeating-linear-gradient(transparent 0 6px,#b0e8d766 6px 7px,transparent 7px 8px) left center / 5px 58% no-repeat,repeating-linear-gradient(transparent 0 6px,#b0e8d766 6px 7px,transparent 7px 8px) right center / 5px 58% no-repeat;pointer-events:none}
+#cvItem{position:absolute;inset:5% 0 7%}
+#cvItem canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+#cvItem canvas:active{cursor:grabbing}
+.cvStamp,.cvLegend{position:absolute;left:5%;right:5%;justify-content:space-between;font:13px/1.2 var(--mono);gap:7px;pointer-events:none}
+.cvStamp{top:24px;color:var(--mint)}
+.cvStamp span{border:1px solid #74ecac73;padding:3px 8px;border-radius:5px}
+.cvStamp output{letter-spacing:.06em}
+.cvLegend{bottom:16px;font-size:12px}
+.cvLegend span{margin-right:auto;max-width:55%}
+.cvLegend button{pointer-events:auto;background:#0e211de6;backdrop-filter:blur(5px)}
+.cvScroll{position:relative;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;scrollbar-color:#287553 #e9eee5;scrollbar-width:thin;background:linear-gradient(90deg,#0b251518,transparent 14px),var(--paper);color:#15211a;overflow-wrap:anywhere}
+.cvScroll:focus-visible{outline:2px solid #209f63;outline-offset:-2px}
+.cvScroll section{padding:clamp(23px,3vw,54px);min-height:100%}
+.cvScroll section+section{border-top:1px dashed #82948c}
+.cvScroll h3{display:flex;align-items:baseline;gap:14px;text-transform:none;font:600 clamp(28px,3vw,43px)/1.09 'Manrope Variable',sans-serif;letter-spacing:-.05em;margin:0 0 28px}
+.cvScroll h3 span{color:#006d40;font:500 .47em var(--mono);letter-spacing:-.02em;flex:none}
+.cvScroll h3 b{font-weight:640}
+.cvScroll .entry{display:block;font-size:16px;padding:20px 0}
+.cvScroll .entry h4{font-size:clamp(18px,1.48vw,22px);max-width:100%;font-weight:720;margin-bottom:8px;letter-spacing:-.032em;color:#075437}
+.cvScroll .entry p{line-height:1.55;font-size:clamp(16px,1.3vw,18px)}
+.cvScroll .j-more{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.cvScroll .j-more button{color:#effaf5;background:#0c3529;border-radius:8px;min-height:44px;padding:9px 14px;font-size:14px;letter-spacing:0}
+.cvFoot{padding:10px 16px;justify-content:space-between;border-top:1px solid #8eaa9a55}
+.cvTabs{gap:4px;flex:1;max-width:610px}
+.cvTabs button{color:#dcedde;font:15px var(--mono);border-radius:8px;flex:1;padding:0;min-width:0}
+.cvTabs button[aria-pressed=true],.cvTabs button:hover,.cvLegend button:hover,.cvBar button:hover,.cvDownloads a:hover,.cvScroll .j-more button:hover{background:var(--mint);color:var(--ink)}
+.cvDownloads{gap:8px}
+.cvDownloads a{flex:1;padding:0 1.2em;white-space:nowrap;border:1px solid #86b89e75;color:#b9ffcf;font:500 13px/1.2 var(--mono);border-radius:9px;min-height:44px}
+#cvScreen.unavailable .cvPlate,#cvScreen.unavailable .j-more{display:none}
+#cvScreen.unavailable .cvBind{grid-template-columns:100%;grid-template-rows:100%}
+@media(max-width:860px){.cvCode{display:none}.cvBar span{padding:0 28px 0 14px;font-size:13px}.cvTabs{gap:1px}.cvFoot{gap:4px;padding:6px}.cvDownloads a{padding:0 .55em}}
+@media(max-width:720px) and (orientation:portrait),(max-width:550px){
+ #cvScreen{width:100%;height:100dvh;max-height:100dvh;border-radius:0}
+ .cvBar{gap:8px;padding:5px 9px 0 0;min-height:54px;padding-top:max(6px,env(safe-area-inset-top))}
+ .cvBar span{gap:5px;padding:0 24px 0 13px;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 100%,0 100%)}
+ .cvBar button,.cvBar h2{margin-bottom:5px}
+ .cvBar h2{font-size:15px}
+ .cvBind{grid-template-columns:100%;grid-template-rows:min(33dvh,310px) minmax(0,1fr)}
+ #cvItem{inset:0 5%}
+ .cvLegend,.cvStamp{left:12px;right:12px}
+ .cvStamp{top:12px;font-size:11px}
+ .cvLegend{bottom:9px;font-size:10px;gap:4px;align-items:flex-end}
+ .cvLegend span{max-width:27%;padding-bottom:4px}
+ .cvScroll{background:var(--paper)}
+ .cvScroll section{padding:23px 20px}
+ .cvScroll h3{gap:11px;margin-bottom:19px}
+ .cvScroll .entry{padding:16px 0}
+ .cvFoot{flex-direction:column;align-items:stretch;padding:4px 8px max(5px,env(safe-area-inset-bottom))}
+ .cvDownloads a{min-height:44px}
+ .cvTabs{max-width:none;flex:none}
+ .cvTabs button{font-size:14px}
+}
 @media(max-height:500px){
- #cvScreen{width:min(720px,95vw);height:97dvh}
- .cvBar,.cvDownloads{padding-block:0}
- .cvIntro{padding:13px 22px}
+ #cvScreen{width:100vw;height:100dvh;border-radius:0}
+ .cvBar,.cvFoot{min-height:0;padding-block:0}
+ .cvBar button,.cvBar h2{margin-bottom:0}
+ .cvStamp{top:10px;font-size:11px}
+ .cvLegend{bottom:4px;font-size:10px}
+ .cvLegend span{max-width:28%}
+ .cvScroll section{padding:16px}
+ .cvScroll h3{font-size:24px;margin-bottom:13px}
 }
 #tags button[data-id=cv]::before,#tags button[data-id=cv]::after{display:none}
 #tags button[data-id=cv]{text-shadow:none;box-shadow:0 3px 14px #06191033;background:#67ffb5;color:#09241b}
@@ -58,3 +107,4 @@ html[data-arriving] #status:before{content:'';display:inline-block;width:9px;hei
 #tags button[data-id=cv]:hover{background:#e2fff0;color:#061a12}
 #tags button[data-id=cv]:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #visit #world canvas:focus{outline:none}
+#tags button[data-id=logo]:not(:focus-visible){opacity:0}

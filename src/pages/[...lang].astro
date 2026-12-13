@@ -97,12 +97,26 @@ const cover=site.cover==='leon'?'leon':'studio'
 </main>
 <dialog id="visit" aria-label={t.room}><div id="world"></div><div class="hud"><button id="leave">{t.folio} ↓</button><button id="toDomain" aria-label={t.mirror+" · Domain"}><span aria-hidden="true">◈</span> Domain</button><button id="menu">{t.gear} ☰</button></div><div id="controls"></div><div id="tags"></div></dialog>
 <dialog id="card" aria-labelledby="name"><button class="dismiss" aria-label={t.close}>×</button><h2 id="name"></h2><div id="body"></div></dialog>
-<dialog id="cvScreen" aria-label={l.cv}>
- <div class="cvBar"><span>CV &nbsp; / &nbsp; FGG</span><output aria-live="off" dir="ltr">01 / 09</output><button aria-label={t.close}>×</button><i class="cvProgress"></i></div>
- <div class="cvScroll" tabindex="0" role="region" aria-label={l.journey} lang={lang==='it'?'it':'en'} dir="ltr">
-  <div class="cvIntro"><small>BARI &nbsp; / &nbsp; IT</small><h2>Flavio Giorgio<br/>Guarini</h2><p>IT &nbsp; · &nbsp; QA &nbsp; · &nbsp; Sound design</p></div>
+<dialog id="cvScreen" aria-label={l.cv} dir="ltr">
+ <div class="cvBar">
+  <span>Dossier <i>/</i> CV</span>
+  <h2>Flavio Giorgio Guarini</h2><div class="cvCode" aria-hidden="true"></div>
+  <button aria-label={t.close}>×</button>
  </div>
- <div class="cvDownloads">{['it','en'].map(code=><a href={base+'cv-'+code+'.pdf'} download>PDF &nbsp; {code.toUpperCase()} ↓</a>)}</div>
+ <div class="cvBind">
+  <div class="cvPlate">
+   <div id="cvItem"></div>
+   <div class="cvStamp"><span>3D</span><output aria-live="off">01 / 09</output></div>
+   <div class="cvLegend"><span dir="auto">{l.drag}</span><button id="cvTurn" aria-label={l.turn} title={l.turn}>⟳</button>
+    <button id="cvZoom" aria-label={l.explore} title={l.explore}><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg></button>
+   </div>
+  </div>
+  <div class="cvScroll" tabindex="0" role="region" aria-label={l.journey} lang={lang==='it'?'it':'en'}></div>
+ </div>
+ <div class="cvFoot">
+  <nav class="cvTabs" aria-label={l.journey}></nav>
+  <div class="cvDownloads">{['it','en'].map(code=><a href={base+'cv-'+code+'.pdf'} download>PDF &nbsp; {code.toUpperCase()} ↓</a>)}</div>
+ </div>
 </dialog>
 <dialog id="showcase" aria-label={l.journey}>
  <div class="viewerHead"><span>{l.journey} &nbsp; / &nbsp; <bdi id="viewerIndex"></bdi></span><button id="shut" aria-label={t.close}>×</button></div>

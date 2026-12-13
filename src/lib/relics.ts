@@ -174,7 +174,7 @@ export function relics(host:HTMLElement,description:string,fallback:()=>void){
  light.transparent=true;light.depthWrite=false
  const shadow=new T.Mesh(new T.PlaneGeometry(3,.47),light);shadow.position.y=-1.263;s.add(shadow)
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
- let obj:ReturnType<typeof sculpture>|undefined,frame=0,last=0,clock=0,age=0
+ let obj:ReturnType<typeof sculpture>|undefined,frame=0,last=0,clock=0,age=0,lost=false,current=''
  let yaw=0,pitch=0,a=0,b=0,velX=0,velY=0,lastTouch=0,grab:number|undefined,x=0,y=0,closed=false
  const draw=(time:number)=>{
   frame=0
@@ -199,7 +199,7 @@ export function relics(host:HTMLElement,description:string,fallback:()=>void){
   r.render(s,eye)
   if(!reduced)wake()
  }
- function wake(){if(!frame&&!closed&&!document.hidden)frame=requestAnimationFrame(draw)}
+ function wake(){if(!frame&&!closed&&!lost&&!document.hidden)frame=requestAnimationFrame(draw)}
  function resize(){
   const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1)
   r.setPixelRatio(Math.min(2,devicePixelRatio,1440/Math.max(w,h)))
@@ -208,7 +208,7 @@ export function relics(host:HTMLElement,description:string,fallback:()=>void){
   eye.updateProjectionMatrix();wake()
  }
  const obs=new ResizeObserver(resize);obs.observe(host)
- canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(!closed)fallback();cancelAnimationFrame(frame)})
+ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;cancelAnimationFrame(frame);frame=0;if(!closed)fallback()})
  canvas.onpointerdown=e=>{if(grab!==undefined)return;velX=velY=0;lastTouch=e.timeStamp;grab=e.pointerId;x=e.clientX;y=e.clientY;canvas.setPointerCapture(grab)}
  canvas.onpointermove=e=>{
   if(grab!==e.pointerId)return
@@ -225,7 +225,13 @@ export function relics(host:HTMLElement,description:string,fallback:()=>void){
  document.addEventListener('visibilitychange',visible)
  host.append(canvas);resize()
  return {
+  mount(next:HTMLElement){
+   if(host===next)return
+   obs.disconnect();host=next;host.append(canvas);obs.observe(host);resize()
+  },
   set(id:string){
+   if(current===id)return
+   current=id
    velX=velY=0;grab=undefined
    if(obj){s.remove(obj.group);free(obj.group)}
    obj=sculpture(id,wake)

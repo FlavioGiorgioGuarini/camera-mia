@@ -4,6 +4,7 @@ import * as T from 'three'
 // local to the desk, so the two highlights stay attached to the two practicals.
 export function laminate(mix:T.Vector3){
  const material=new T.MeshStandardMaterial({color:0x0b0b0f,roughness:.43,metalness:.1,envMapIntensity:.22})
+ material.name='Black oak desktop'
  material.onBeforeCompile=shader=>{
   shader.uniforms.benchLight={value:mix}
   shader.vertexShader='varying vec3 bench;\n'+shader.vertexShader.replace('#include <begin_vertex>',

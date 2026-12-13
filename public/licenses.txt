@@ -442,3 +442,25 @@ Brushed steel and plastic surface detail · ambientCG · CC0 1.0
 https://ambientcg.com/view?id=Metal009
 https://ambientcg.com/view?id=Plastic011
 OpenGL normal and roughness maps converted to WebP (2048 and 768). https://docs.ambientcg.com/license/
+
+Interior materials · normal and roughness maps, diffuse colour and reflections · CC0
+Black Oak Veneer by Jenelle van Heerden · desktop grain
+https://polyhaven.com/a/black_oak_veneer
+Leather White by Rob Tuytel · ear pads
+https://polyhaven.com/a/leather_white
+Cotton Jersey by colormass and Rico Cilliers · bedding
+https://polyhaven.com/a/cotton_jersey
+Wooden Floor 01 by Charlotte Baglioni and Rico Cilliers · parquet
+https://polyhaven.com/a/wooden_floor_01
+Studio Small 08 by Sergej Majboroda · reflection environment for polished hardware
+https://polyhaven.com/a/studio_small_08
+https://polyhaven.com/license
+Metal 032 by ambientCG · smooth machined surfaces
+https://ambientcg.com/view?id=Metal032
+https://docs.ambientcg.com/license/
+Normal and roughness response adjusted, maps resized and encoded for the web.
+
+Seamless looping waves heightmaps by zookeeper · CC0 1.0
+https://opengameart.org/content/seamless-looping-waves-heightmaps
+https://creativecommons.org/publicdomain/zero/1.0/
+The balcony and prologue use a periodic normal map derived from the first height field in waves5, sampled in two moving wave trains.

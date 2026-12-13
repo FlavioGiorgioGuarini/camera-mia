@@ -305,7 +305,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  function tick(dt:number,c:T.Camera,visible:boolean){
   const now=performance.now()
   spin.animate(dt,c)
-  turnLogo(dt,visible)
+  turnLogo(dt,visible,c)
   dusk=ease(dusk,Number(night),dt)
   mix.set(ease(mix.x,levels.amber,dt),ease(mix.y,levels.blue,dt),ease(mix.z,levels.angle,dt))
   if(Math.abs(mix.z-levels.angle)<.0001)mix.z=levels.angle

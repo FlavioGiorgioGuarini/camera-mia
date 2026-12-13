@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {base} from './base'
+import {finish} from './patina'
 
 // Shared linear maps. The source colours, lettering and baked surface normals
 // stay on the original materials. Microfacets are only added to bare solids.
@@ -8,7 +9,7 @@ const grain=new Map<string,T.Texture>()
 const loader=new T.TextureLoader()
 export function surface(root:T.Object3D,kind?:Kind){
  if(typeof window==='undefined')return
- const low=Math.min(innerWidth,innerHeight)<740
+ const low=innerWidth<800
  function map(name:string){
   const key=name+(low?'-s':'')
   let tex=grain.get(key)
@@ -24,6 +25,9 @@ export function surface(root:T.Object3D,kind?:Kind){
   if(!(n instanceof T.Mesh)||!n.geometry.attributes.uv)return
   const m=n.material
   if(!(m instanceof T.MeshStandardMaterial)||m.normalMap||m.roughnessMap||m.transparent||m.emissiveMap||m.roughness>.87)return
+  if(m.name==='Black oak desktop'){finish(m,'ebony',low);return}
+  if(m.name==='Cushion leather'){finish(m,'hide',low);return}
+  if(!kind&&m.metalness>.55&&m.roughness<.36){finish(m,'alloy',low);return}
   const mat=kind||(m.metalness>.48?'steel':'grain')
   const brushed=mat==='steel'
   m.roughness=Math.min(1.7,m.roughness/(brushed?.47:.37))

@@ -650,7 +650,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   hushSea();running=false;cancelAnimationFrame(frame);stopWalk();resetSensors()
   gate?.cancel();unmask()
  }
- function resume(){if(running||lost||document.hidden||!dialog.open)return;running=true;resize();lastTime=performance.now();frame=requestAnimationFrame(draw)}
+ function resume(){if(running||lost||document.hidden||!dialog.open||document.querySelector('#cvScreen[open],#showcase[open]'))return;running=true;resize();lastTime=performance.now();frame=requestAnimationFrame(draw)}
  let closeup:ReturnType<typeof inspection>|undefined
  function inspect(id:string,label:string){
   const view=inspection(r,targets[id],label,reduced)

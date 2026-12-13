@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {windSea,windSlopes} from './sea-slope.ts'
 
 // A fictional coastline. The sea is in the same metre coordinate system as
 // the boats, so a change of viewpoint moves the waterline against the pier.
@@ -90,7 +91,7 @@ void main(){
  gl_FragColor=vec4(c,1.);
 `+output
 
-const waves=common+`
+const waves=common+windSlopes+`
 varying vec2 tilt;
 varying vec4 projected;
 uniform sampler2D reflection;
@@ -104,6 +105,8 @@ void main(){
  choppy+=.67*(texture2D(field,(p*3.15-drift*2.04+xy.x*.124)/256.).ra-.5);
  choppy+=.45*(texture2D(field,(p*7.+drift*4.3)/256.).gb-.5);
  choppy+=.26*(texture2D(field,(p*13.9-drift*9.3)/256.).ra-.5);
+ // Preserve the procedural surface behind a slow or unavailable image.
+ if(waveReady)choppy=mix(choppy,chopNormal(xy,time),.84);
  vec3 normal=normalize(vec3(tilt.x+.193*choppy.x,1.,tilt.y+.249*choppy.y));
  vec3 r=reflect(view,normal);
  float fresnel=.063+.92*pow(1.-clamp(dot(-view,normal),.0,1.),4.);
@@ -151,7 +154,7 @@ const swell=`
   swell(p,vec2(1.67,-4.16),2.87,.008);
 `+finish+'projected=gl_Position;}'
 export function horizon(root:T.Group,lite:boolean,reflection:T.Texture){
- const uniforms={reflection:{value:reflection},time:{value:0},dusk:{value:0},field:{value:grain()},origin:{value:root.getWorldPosition(new T.Vector3())}}
+ const uniforms={...windSea(lite),reflection:{value:reflection},time:{value:0},dusk:{value:0},field:{value:grain()},origin:{value:root.getWorldPosition(new T.Vector3())}}
  function surface(geometry:T.BufferGeometry,fragment:string,vertex:string){
   const material=new T.ShaderMaterial({uniforms,fragmentShader:fragment,
    vertexShader:'varying vec3 world; uniform float time;'+vertex})

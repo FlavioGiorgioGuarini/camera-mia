@@ -27,6 +27,7 @@ for(const lang of ['',...Object.keys(langs)]){
  assert(startup?.includes('#collab')&&html.indexOf(startup)<html.indexOf('<body'),lang+' pre-paint arrival')
  assert(html.includes("'sha256-"+createHash('sha256').update(startup).digest('base64')+"'"))
  assert(html.includes('id="cvScreen"')&&html.includes('id="readCv"'))
+ for(const id of ['cvItem','cvZoom','cvTurn'])assert(html.includes('id="'+id+'"'),lang+' '+id)
  const proposal=html.match(/<aside id="collab"[^>]*>(.*?)<\/aside>/s)?.[1]
  const locale=langs[lang||'it']
  assert(locale.foil&&locale.yourBrand&&locale.demoTrace&&locale.savePoster&&locale.bedInfo&&locale.fan)
@@ -161,6 +162,19 @@ for(let n=1;n<=17;n++){
  cinemaScores.add(createHash('sha256').update(track).digest('hex'))
 }
 assert.equal(cinemaScores.size,17)
+for(const suffix of ['-s','']){
+ const maps=['tide/swell'+suffix,'finish/reflection'+suffix]
+ for(const finish of ['ebony','alloy','cotton','hide']){
+  for(const kind of ['-n','-r'])maps.push('finish/'+finish+suffix+kind)
+ }
+ if(!suffix)maps.push('finish/deck','finish/deck-n','finish/deck-r')
+ for(const name of maps){
+  const image=fs.readFileSync(dist+name+'.webp')
+  assert.equal(image.toString('ascii',8,12),'WEBP',name)
+  assert.equal(image.readUInt32LE(4)+8,image.length,name)
+ }
+ console.log('Surface maps',suffix?'mobile':'detailed',maps.length)
+}
 console.log('PASS · 17 unique short-film scores')
 
 // The training marks have their own approved assets. Do not copy a source CV.

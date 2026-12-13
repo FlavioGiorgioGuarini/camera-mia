@@ -1,4 +1,5 @@
 import {casement} from './casement'
+import {finish} from './patina'
 import {paintRoom} from './plaster'
 import {studioChair} from './studio-chair'
 import {contact} from './contact'
@@ -18,7 +19,9 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  const house=new T.Group();scene.add(house)
  const loader=new T.TextureLoader()
  async function map(name:string,x:number,y:number){
-  const m=await loader.loadAsync(base+'materials/'+name+'.webp')
+  const oak=!lite&&name.startsWith('oak-')
+  const file=oak?'finish/'+({'oak-albedo':'deck','oak-normal':'deck-n','oak-roughness':'deck-r'}[name]):'materials/'+name
+  const m=await loader.loadAsync(base+file+'.webp')
   m.wrapS=m.wrapT=T.RepeatWrapping;m.repeat.set(x,y)
   m.anisotropy=lite?2:8
   if(name.endsWith('albedo'))m.colorSpace=T.SRGBColorSpace
@@ -28,12 +31,13 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
   map('oak-albedo',1.96,2.1),map('oak-normal',1.96,2.1),map('oak-roughness',1.96,2.1),
   map('weave-normal',5,5),map('weave-roughness',5,5)])
  const color=(c:number,props:T.MeshStandardMaterialParameters={})=>new T.MeshStandardMaterial({color:c,...props})
- const floor=color(0xd79c89,{map:oak,normalMap:norm,normalScale:new T.Vector2(.58,.58),roughness:1.55,roughnessMap:rough,envMapIntensity:.35})
+ const floor=color(0xd79c89,{map:oak,normalMap:norm,normalScale:new T.Vector2().setScalar(lite?.58:.42),roughness:1.55,roughnessMap:rough,envMapIntensity:.35})
  const daylight={value:1}
  const plaster=paintRoom(lite,daylight,targets.sponsor,mix)
  const cloth=(c:number)=>color(c,{normalMap:weave,normalScale:new T.Vector2(.44,.44),roughnessMap:thread,roughness:.97})
- const sheets=cloth(0xe2d6c2),linen=cloth(0xffeed9),coal=cloth(0x282938),mat=cloth(0x73999f)
- const nickel=color(0xb9c2c2,{metalness:.78,roughness:.25}),porcelain=color(0xf6ede5,{roughness:.3})
+ const cotton=(c:number)=>finish(color(c,{roughness:.83}),'cotton',lite)
+ const sheets=cotton(0xe2d6c2),linen=cotton(0xffeed9),coal=cloth(0x282938),mat=cloth(0x73999f)
+ const nickel=finish(color(0xd5d9de,{metalness:.93,roughness:.17}),'alloy',lite),porcelain=color(0xf6ede5,{roughness:.3})
  const paper=0xf2e5d1,ink=0x141519,green=0x168254,white=0xe6e1d8
  const paint=new Map<number,T.Material>()
  let seed=1057

@@ -13,6 +13,7 @@ export function headphones(root:T.Group,id:'aiaiai'|'ath',lite:boolean):void{
   new T.MeshStandardMaterial({color,roughness,metalness})
  const shell=finish(studio?0x1d1d23:0x222328,studio ? .32 : .58)
  const suede=finish(0x15151a,.86),leather=finish(studio?0x242329:0x1d1d21,studio ? .43 : .7)
+ leather.name='Cushion leather'
  const piping=finish(0x323137,.52),rubber=finish(0x09090d,.63)
  const steel=finish(studio?0xb5b0a7:0x656571,.34,.61),graphite=finish(0x444349,.29,.26)
  function place(parent:T.Group,g:T.BufferGeometry,m:T.Material,x=0,y=0,z=0){

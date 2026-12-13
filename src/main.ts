@@ -281,7 +281,7 @@ const displayCV=showcase(el<HTMLDialogElement>('showcase'),()=>{
  if(card.open)card.close()
  if(visit.open)room?.pause()
 },()=>{if(visit.open&&!screenCV.open)room?.resume()})
-const viewCV=reader(screenCV,id=>void displayCV(id),()=>{
+const viewCV=reader(screenCV,displayCV.preview,id=>void displayCV(id),()=>{
  if(visit.open){
   room?.resume()
   room?.home()
@@ -290,7 +290,7 @@ const viewCV=reader(screenCV,id=>void displayCV(id),()=>{
 function readCV(){
  if(screenCV.open)return
  if(card.open)card.close()
- if(visit.open)room?.focus('cv')
+ if(visit.open){room?.focus('cv');room?.pause()}
  viewCV()
 }
 el('readCv').hidden=false
@@ -568,7 +568,6 @@ sharedEntrance()
 el('menu').onclick=()=>{
  panel(t.gear)
  add(route.cv+'  ↗',readCV).className='cvFirst'
- add('CV · 01 — 09    ↗',()=>displayCV('1')).className='enterLab'
  add('TryHackMe · Top 3%    ↗',()=>displayCV('thm'))
  add('Boot.dev · 44 / 167    ↗',()=>displayCV('boot'))
  add(route.balcony+' · '+route.fish+' ↗',pier)

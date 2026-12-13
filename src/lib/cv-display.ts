@@ -20,17 +20,20 @@ export function cvDisplay(g:T.Group,lite:boolean){
  c.scale(scale,scale)
  c.fillStyle='#061711';c.fillRect(0,0,1080,1920)
  const mint='#63f7aa'
- c.fillStyle=mint;c.font='bold 49px monospace';c.fillText('FGG   /   01 — 09',78,130)
- const grad=c.createLinearGradient(0,450,860,1280)
- grad.addColorStop(0,'#e1fff2');grad.addColorStop(.58,mint);grad.addColorStop(1,'#137855')
- c.strokeStyle=grad;c.lineWidth=6
- c.save();c.translate(533,987)
- for(let i=0;i<62;i++){
-  c.beginPath();c.ellipse(6*i-160,0,315,185+.72*i,i*.056,0,2*Math.PI);c.stroke()
+ c.fillStyle=mint;c.font='bold 51px monospace';c.fillText('FGG    /    01 — 09',78,130)
+ // Three offset paper edges behind the tab, in the same palette as the reader.
+ for(let i=0;i<3;i++){
+  c.fillStyle=['#34735b','#8aa895','#f6f5eb'][i]
+  c.beginPath();c.roundRect(138-i*18,282+i*37,802+i*17,967,30);c.fill()
  }
- c.restore()
- c.fillStyle='#fffef5';c.font='bold 550px Arial';c.fillText('CV',52,585,940)
- c.font='bold 84px Arial';c.fillText('Flavio Giorgio',77,1505,926);c.fillText('Guarini',77,1599)
+ c.fillStyle=mint;c.beginPath();c.moveTo(72,363);c.lineTo(72,259);c.quadraticCurveTo(72,220,111,220)
+ c.lineTo(449,220);c.lineTo(548,363);c.lineTo(970,363);c.quadraticCurveTo(1008,363,1008,405)
+ c.lineTo(1008,1285);c.quadraticCurveTo(1008,1323,970,1323);c.lineTo(110,1323);c.quadraticCurveTo(72,1323,72,1285);c.fill()
+ c.fillStyle='#091e16';c.font='bold 65px monospace';c.fillText('DOSSIER',122,317)
+ c.font='bold 594px Arial';c.fillText('CV',106,948,850)
+ c.fillRect(131,1023,823,8)
+ for(let i=0;i<118;i++)c.fillRect(132+i*6.92,1107,1.9+Math.sin(i*8)*1.5+1,120)
+ c.fillStyle='#fffef5';c.font='bold 84px Arial';c.fillText('Flavio Giorgio',77,1505,926);c.fillText('Guarini',77,1599)
  c.fillStyle=mint;c.beginPath();c.roundRect(68,1680,944,164,92);c.fill()
  c.fillStyle='#062419';c.textAlign='center';c.font='bold 69px Arial'
  c.fillText(routeLabels(document.documentElement.lang).cv+'   ↗',540,1789,850)
