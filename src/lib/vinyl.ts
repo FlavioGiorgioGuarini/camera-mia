@@ -1,6 +1,6 @@
 import {inks,type Ink,type Proof} from './foil'
 import {poster} from './poster'
-import {gameContext,strike,controls} from './audio'
+import {gameContext,strike,controls,readStereo} from './audio'
 
 // A local, disposable label. No form, persistent storage, remote fonts or URLs.
 export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Proof,signal:AbortSignal)=>Promise<boolean>,initial?:Proof){
@@ -14,6 +14,37 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
  const table=copy('div',stage,'plinth')
  const disc=copy('button',table,'wax')
  disc.type='button';disc.dir='ltr';disc.setAttribute('aria-label',t.turnDisc)
+ // Cut one revolution into the disc from the four live instrument meters.
+ // The label stays upright while the visitor listens, unless turned by hand.
+ const groove=copy('canvas',disc,'cut')
+ groove.setAttribute('aria-hidden','true')
+ groove.width=groove.height=360
+ const stylus=groove.getContext('2d')
+ const cuts=new Float32Array(128)
+ let head=-1
+ function engrave(elapsed:number){
+  if(!stylus||elapsed<0)return
+  const to=Math.min(127,Math.floor(elapsed*16))
+  const [, ,kick,bass,keys,top]=readStereo()
+  const size=Math.sqrt(Math.min(1,.52*kick+.7*bass+.73*keys+.54*top))
+  if(head===to&&cuts[to]>=size)return
+  for(let i=head+1;i<to;i++)cuts[i]=size
+  cuts[to]=Math.max(cuts[to],size)
+  head=to
+  const g=stylus,tone=inks[ink]
+  g.setTransform(1,0,0,1,180,180)
+  g.clearRect(-180,-180,360,360)
+  g.lineCap='round'
+  for(let i=0;i<cuts.length;i++){
+   const height=cuts[i]*46+6
+   g.strokeStyle=i===head?'#fff':i>head?'#ffebdc69':i%4?tone.base:tone.light
+   g.lineWidth=i===head?5:3
+   g.beginPath();g.moveTo(0,-110);g.lineTo(0,-110-height);g.stroke()
+   g.rotate(Math.PI*2/cuts.length)
+  }
+  g.strokeStyle=tone.light;g.lineWidth=4
+  g.beginPath();g.arc(0,0,169,-Math.PI/2,Math.PI*2*(head+1)/cuts.length-Math.PI/2);g.stroke()
+ }
  const label=copy('span',disc,'sticker')
  const mark=copy('bdi',label,'imprint'),stamp=copy('span',label,'stamp')
  stamp.textContent='CM  •  001    /    A'
@@ -75,6 +106,7 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
   return {key,swatch}
  })
  function color(key:Ink){
+  // Repaint the same grooves in the new foil on the next audio sample.
   ink=key
   selected.textContent=t.foil+' · '+t[key]
   swatches.forEach(item=>item.swatch.setAttribute('aria-pressed',String(item.key===key)))
@@ -144,7 +176,7 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
   label.style.transform='rotate('+angle+'deg)'
  }
  function stop(){
-  if(playing)angle=0
+  head=-1;cuts.fill(0);stylus?.clearRect(-180,-180,360,360)
   playing=false;spin=0;last=0;beat=-1
   voices.forEach(v=>v.release());voices=[];clearTimeout(delay)
   cancelAnimationFrame(frame);frame=0;rotate();setPlay()
@@ -156,11 +188,12 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
   const dt=last?Math.min(.067,(now-last)/1000):0
   last=now
   if(!hand&&!reduced.matches){
-   angle+=dt*((playing?98:0)+360*spin)
+   angle+=dt*360*spin
    spin*=Math.exp(-dt*3.6)
   }else if(reduced.matches)spin=0
   rotate()
   if(playing&&audio&&!reduced.matches){
+   engrave(audio.currentTime-origin)
    const b=Math.floor((audio.currentTime-origin)*4)
    if(b!==beat){
     beat=b
@@ -215,6 +248,7 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();turn(e.key==='ArrowRight'?1:-1)}
  }
  const hide=()=>{if(document.hidden)stop()}
+ const preference=()=>{if(reduced.matches)stop()}
  const watch='IntersectionObserver' in window?new IntersectionObserver(entries=>{
   if(!entries.at(-1)?.isIntersecting)stop()
  }):undefined
@@ -222,12 +256,14 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
   shortcut?.setAttribute('aria-expanded',String(shell.open))
   if(shell.open){
    preview(true);watch?.observe(stage)
+   reduced.addEventListener('change',preference)
    document.addEventListener('visibilitychange',hide)
    if(shell.isConnected)requestAnimationFrame(()=>shell.scrollIntoView({block:'nearest',behavior:'instant'}))
   }else close()
  }
  function close(){
   pending?.abort()
+  reduced.removeEventListener('change',preference)
   stop();status.textContent='';watch?.disconnect();document.removeEventListener('visibilitychange',hide)
   preview(!!initial);input.value=original;angle=0;color(initial?.ink??'copper');title();rotate()
  }

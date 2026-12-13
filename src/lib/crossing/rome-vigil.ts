@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {legion} from './rome-legion'
-import {visage} from './rome-visage'
+import {visage,weathering} from './rome-visage'
 import {chase,ease,emergence,riseDuration} from './rome-pursuit'
 import {along,passage,rung,shards,prng,yaw,vec,type Art} from './rome-art'
 import type {World,Frame} from './api'
@@ -60,9 +60,12 @@ function portcullis(a:Art,base:T.Group,high:boolean){
  }
 }
 
-export function vigil(w:World,base:T.Group,a:Art,sound:ReturnType<typeof vaultAudio>,text:Names,
+export function* vigil(w:World,base:T.Group,a:Art,sound:ReturnType<typeof vaultAudio>,text:Names,
   lantern:T.PointLight,rim:T.PointLight){
- const {head,animate}=visage(w.high),boss=legion(base,w.high,head)
+ const map=yield* weathering(w.high)
+ const {head,animate}=visage(w.high,map)
+ yield
+ const boss=legion(base,w.high,head)
  const {rig}=boss
  const dirt=w.reduced?undefined:mortar(base,w.high),gate=portcullis(a,base,w.high)
  const shadow=new T.Group();base.add(shadow)

@@ -18,7 +18,7 @@ Aprire [l’anteprima](http://127.0.0.1:4377/camera-mia/). Per lavorare ai sorge
 
 ## Visita
 
-[Spazio sponsor](https://flaviogiorgioguarini.github.io/camera-mia/it/#collab) mostra la proposta e il budget anche senza WebGL. Trovi il collegamento accanto ai CV. Mentre personalizzi il vinile, la scheda riprende il nome e la finitura scelti. La bozza resta sul dispositivo e si azzera chiudendo il pannello nel portfolio. In **Oggetti → Spazio sponsor** si apre la stessa scheda. Chiudila per guardare l’insegna sulla parete e toccala per riaprire il contatto. Il pulsante apre l’app di posta. L’indirizzo è selezionabile e copiabile. Apri **Prova il tuo brand su vinile** e scegli la finitura. **Salva il poster** crea un PNG da 1080 × 1350 con il nome, il budget e il contatto. Il file viene generato sul dispositivo anche senza WebGL. Il sito non invia il nome e non lo salva nel browser. Per vedere lo stesso vinile sulla parete, premi **Guarda l’insegna nella stanza**.
+[Spazio sponsor](https://flaviogiorgioguarini.github.io/camera-mia/it/#collab) mostra la proposta e il budget anche senza WebGL. Trovi il collegamento accanto ai CV. Mentre personalizzi il vinile, la scheda riprende il nome e la finitura scelti. La bozza resta sul dispositivo e si azzera chiudendo il pannello nel portfolio. In **Oggetti → Spazio sponsor** si apre la stessa scheda. Chiudila per guardare l’insegna sulla parete e toccala per riaprire il contatto. Il pulsante apre l’app di posta con il titolo del progetto, la voce sponsor nella lingua della pagina e il budget nell’oggetto. L’indirizzo è selezionabile e copiabile. Apri **Prova il tuo brand su vinile** e scegli la finitura. **Salva il poster** crea un PNG da 1080 × 1350 con il nome, il budget e il contatto. Il file viene generato sul dispositivo anche senza WebGL. Il sito non invia il nome e non lo salva nel browser. Per vedere lo stesso vinile sulla parete, premi **Guarda l’insegna nella stanza**.
 
 I testi sono in `src/content.json` e `src/locales.json` alle chiavi `sponsor`, `brand3d`, `invite`, `projectBudget`, `pitch`, `badge` e `savePoster`.
 
@@ -83,6 +83,8 @@ Quando compare **Leggi**, premi **E** o tocca il pulsante. Gira il foglio premen
 
 ### La faglia
 
+Al caricamento del capitolo II viene preparata prima la zona del salvataggio. Nel negozio osserva il riflesso delle insegne sul pavimento. Scegli un prodotto e raggiungi la porta. Con intensità e movimento normali, dopo il pagamento due tocchi sul vetro annunciano una presenza. Premi **Salta** per andare alla moto. Intensità ridotta e movimento ridotto escludono questo incontro.
+
 Riponi l’ottavo foglio. La frattura si apre sotto la strada, la camera sale oltre le nuvole e i due emisferi si allontanano. Le scorie, il fronte di gas e i suoni della frattura invertono la corsa prima della discesa su Roma. Puoi usare **Pausa** o **Salta**. Il capitolo II inizia nel negozio.
 
 Solo all’ultimo tratto del bosco si caricano le [due mappe terrestri](public/orbit/credits.txt) già usate per il viaggio di ritorno. Se una delle immagini manca, il gioco disegna lo strato corrispondente. Con il profilo leggero le texture arrivano alla GPU a 1024 × 512. Il test di regressione in `scripts/rupture.mjs` controlla il riavvolgimento, l’audio e la chiusura durante il caricamento.
@@ -93,7 +95,7 @@ Con `node scripts/road.mjs` puoi controllare sterzata e frenata a quattro freque
 
 ## Partite già aperte
 
-I moduli in `public/_astro` conservano gli URL immutabili delle build dalla 3.0 alla 3.19. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
+I moduli in `public/_astro` conservano gli URL immutabili delle build dalla 3.0 alla 3.20. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
 
 Prima di sostituire una versione, confrontare i moduli JavaScript e i fogli di stile con la copia verificata di quella pubblicata. Conservare con il nome originale i file ancora necessari alle schede precedenti e registrarne lo SHA-256. Per provare l’aggiornamento lasciare aperto un capitolo, pubblicare, poi passare ai capitoli 06, 07 e 08 senza ricaricare. Se un import fallisce, il pulsante di ripresa richiede una pagina aggiornata e torna all’avviso del capitolo. Un salvataggio dello stesso capitolo viene offerto per primo. La ripresa richiede un gesto.
 
@@ -117,7 +119,7 @@ La voce **Spazio sponsor** nel menu Oggetti mostra un disco di rame e la soglia 
 
 In **Oggetti → iPhone** il telefono si solleva. Con **Schermo** accendi o spegni la veduta illustrata del porto. L’ora è quella di Bari. **Ruota** mostra il retro, mentre **Inquadra** chiude il pannello lasciando il telefono nella scena. Scegli un altro oggetto o torna alla vista iniziale per riporlo. Nel percorso HTML puoi provare l’orologio e il paesaggio anche senza grafica 3D.
 
-Apri `/camera-mia/it/#collab` per l’invito. Con JavaScript attivo apri **Prova il tuo brand su vinile**, inserisci un nome, scegli rame, azzurro o lilla e ascolta il motivo originale. Se lasci il nome vuoto, il disco porta la scritta Camera Mia. Trascina il disco o usa le frecce orizzontali sul comando di rotazione. **Guarda l’insegna nella stanza** carica la scena su richiesta e applica la tua scelta a etichetta, riflessi e insegna. Tocca il disco per riaprire la scheda e cambiare colore. La chiusura della stanza ripristina la grafica. Il nome non entra in un URL, un archivio o un messaggio. Contatto e importo sono disponibili anche senza JavaScript o WebGL.
+Apri `/camera-mia/it/#collab` per l’invito. Con JavaScript attivo apri **Prova il tuo brand su vinile**, inserisci un nome, scegli rame, azzurro o lilla e ascolta il motivo originale. I quattro canali disegnano il solco del disco durante gli otto secondi di ascolto. Il nome rimane leggibile. Il movimento ridotto disattiva il disegno animato. Se lasci il nome vuoto, il disco porta la scritta Camera Mia. Trascina il disco o usa le frecce orizzontali sul comando di rotazione. **Guarda l’insegna nella stanza** carica la scena su richiesta e applica la tua scelta a etichetta, riflessi e insegna. Tocca il disco per riaprire la scheda e cambiare colore. La chiusura della stanza ripristina la grafica. Il nome non entra in un URL, un archivio o un messaggio. Contatto e importo sono disponibili anche senza JavaScript o WebGL.
 
 Se il primo import della stanza si interrompe durante il trasferimento, il sito riprova una sola volta dopo 650 ms mentre il browser risulta online. Chiudendo l’anteprima del disco annulli l’apertura. Se la stanza resta indisponibile puoi ancora contattare Flavio e salvare il poster dal portfolio già aperto.
 

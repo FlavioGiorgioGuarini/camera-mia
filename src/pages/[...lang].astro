@@ -10,6 +10,7 @@ export function getStaticPaths(){return [undefined,...Object.keys(langs)].map(la
 const lang=Astro.params.lang||'it',t=texts(lang)
 import site from '../site.json'
 const budget=new Intl.NumberFormat(lang,{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(50000).replace(/[\u200e\u200f]/g,"")
+const sponsorEmail='mailto:'+email+'?subject='+encodeURIComponent('Camera Mia · '+t.sponsor+' · '+budget+'+')
 const links=Object.entries(site.links).filter(([,url])=>new URL(url).protocol==='https:')
 const cover=site.cover==='leon'?'leon':'studio'
 ---
@@ -62,7 +63,7 @@ const cover=site.cover==='leon'?'leon':'studio'
       <h4>{t.brand3d}</h4>
       <p>{t.invite}</p>
       <div class="budget">{t.projectBudget} <bdi dir="ltr">{budget}+</bdi></div>
-      <div class="inquiry"><a href={'mailto:'+email}>{t.pitch} <span aria-hidden="true">↗</span></a>
+      <div class="inquiry"><a href={sponsorEmail}>{t.pitch} <span aria-hidden="true">↗</span></a>
       <div><bdi dir="ltr">{email}</bdi><button type="button" class="copyEmail" aria-live="polite" hidden>{t.copy}</button></div></div>
     </div>
   </div>

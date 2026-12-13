@@ -97,6 +97,15 @@ export function counterAudio(audio:World['audio']){
   }
   part(.923,.248,.007,138,88,.045,.02)
  }
+ function tap(side:number){
+  const part=gesture('print'+side,.6)
+  if(!part)return
+  const p=.47*side
+  part(0,.141,.007,202,61,.045,p)
+  part(.008,.181,.009,906,324,.048,p,p,1.4)
+  part(.017,.562,.026,294+side*9,281,.012,p)
+  part(.14,.81,.21,860,151,.036,p,p*.61,1.67)
+ }
  function visitor(){
   const part=gesture('glass',1.28)
   if(!part)return
@@ -113,5 +122,5 @@ export function counterAudio(audio:World['audio']){
   for(const stop of playing)stop()
   last.clear()
  }
- return {take,coin,slide,visitor,dispose}
+ return {take,coin,tap,slide,visitor,dispose}
 }

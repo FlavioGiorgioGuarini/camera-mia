@@ -1,3 +1,4 @@
+import {prepare} from './staging'
 import {sampling} from './quality'
 import {reopen} from './recovery'
 import {shore} from './shore'
@@ -24,6 +25,7 @@ function release(scene:T.Scene){
   if(o instanceof T.Mesh||o instanceof T.Points||o instanceof T.Sprite||o instanceof T.Line){
    trash.add(o.geometry)
    for(const m of Array.isArray(o.material)?o.material:[o.material]){
+    if(trash.has(m))continue
     trash.add(m);for(const v of Object.values(m))if(v instanceof T.Texture)trash.add(v)
     if(m instanceof T.ShaderMaterial)for(const v of Object.values(m.uniforms))if(v.value instanceof T.Texture)trash.add(v.value)
    }
@@ -297,12 +299,17 @@ export function run(host:HTMLElement,o:Options){
    const level:Level=await module.create(w,visit.data)
    if(token!==serial||signal.aborted){level.dispose?.();release(scene);return}
    l=level
-   if(level.ready){
+   if(level.opening){
+    const context=r.getContext()
+    const active=()=>token===serial&&!signal.aborted&&!context.isContextLost()
+    if(!await prepare(level.opening,active)||!active())return
+   }
+   if(level.ready||level.opening){
     // Compile in parallel with texture loading, including the oak on the boat.
     // Leave the gameplay clock stopped until the first GPU upload.
     r.compile(scene,camera)
     level.warmup?.(r)
-    const textures=await level.ready
+    const textures=level.ready?await level.ready:[]
     if(token!==serial||signal.aborted)return
     // Include the road materials. Their first use is several minutes into
     // a normal walk. Don't block the first steering input with an upload.

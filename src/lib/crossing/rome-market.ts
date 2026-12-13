@@ -3,7 +3,7 @@ import {aisle,groceries} from './rome-basket'
 import {prng,pi,tau,sign,vec,halo,type Art} from './rome-art'
 import {printMap} from './rome-pantry'
 
-export function fixtures(a:Art,g:T.Group){
+export function* fixtures(a:Art,g:T.Group){
   const box=a.box.bind(a),rnd=prng(562)
   box(g,0x304341,0,1.9,6.2,12,4,.2)
   box(g,0x263336,0,3.8,0,12,.1,12.5,0,'stone')
@@ -21,7 +21,6 @@ export function fixtures(a:Art,g:T.Group){
     for(let j=0;j<4;j++)box(g,0x73898d,s*1.89,.434+j*.081,-4.36,.42,.028,.023)
     for(let j=0;j<3;j++)box(g,0x391317,s*(3.28+j*.49),.335,-4.93,.36,.67,.59)
   }
-  for(let i=-6;i<6;i++)for(let j=-6;j<6;j++)box(g,(i+j)%2?0x476761:0x91a59a,i+.5,-.06,j+.5,.987,.12,.987,0,'wet')
   for(const s of [-1,1]){
     box(g,0x0e2830,6*s,1.9,0,.2,4,12.5)
     for(let i=-5;i<=5;i++){
@@ -78,7 +77,9 @@ export function fixtures(a:Art,g:T.Group){
     for(let k=-4;k<=4;k++)box(g,0x132323,x+k*.21,.156,1.654,.159,.059,.022)
     halo(g,p.ink,x,.815,1.79,1.5,.6,.154)
   }
+  yield
   refrigerate(a,g)
+  yield
 }
 function aislePrint(i:number){
  const item=groceries[i]

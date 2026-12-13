@@ -136,9 +136,13 @@ function product(a:Art,shop:T.Group,i:number,high:boolean,rand:()=>number){
  instances.forEach((m,k)=>copies.setMatrixAt(k,m));copies.computeBoundingSphere();shop.add(copies)
  return {selected,center}
 }
-export function groceries3d(w:World,shop:T.Group,a:Art){
+export function* groceries3d(w:World,shop:T.Group,a:Art){
  const rand=prng(108)
- const rack=groceries.map((_,i)=>product(a,shop,i,w.high,rand))
+ const rack:ReturnType<typeof product>[]=[]
+ for(let i=0;i<groceries.length;i++){
+  rack.push(product(a,shop,i,w.high,rand))
+  yield
+ }
  const hand=mount(shop)
  const shape=foundry(w.high,false,false)
  const palm=shape(hand),rubber=0x242a34,edge=0x393e47

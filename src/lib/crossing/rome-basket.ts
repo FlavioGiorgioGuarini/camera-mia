@@ -23,8 +23,8 @@ export function ease(x:number,start=0,end=1){
  const s=Math.min(1,Math.max(0,(x-start)/(end-start)))
  return s*s*(3-2*s)
 }
-export function payout(t:number,n:number){
+export function payout(t:number,n:number,delay=0){
  const settled=Math.max(0,Math.min(n,Math.floor((t-.707)/.22)+1))
- const latch=1.07+.22*(n-1)
+ const latch=1.07+.22*(n-1)+delay
  return {settled,latch,door:ease(t,latch,latch+.77),shadow:ease(t,latch+.44,latch+1.61),walk:ease(t,latch+.91,latch+2.01),end:latch+2.01}
 }

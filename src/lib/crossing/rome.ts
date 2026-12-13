@@ -1,3 +1,4 @@
+import {portion} from './staging'
 import {vigil} from './rome-vigil'
 import {nightShop} from './rome-checkout'
 import {rigLine} from './rome-cable'
@@ -8,6 +9,7 @@ import labels from './rome-hud.json'
 import {bellsAt as gates,createRide} from './rome-street'
 import {Art,amphitheatre,city,clamp,district,group,halo,passage,pi,prng,rung,shards,street,tau,vec,yaw,along,type Track} from './rome-art'
 
+type Built<T> = T extends Generator<void,infer R> ? R : never
 type Area='store'|'street'|'vault'|'roof'
 type Save={area:Area;food:number;meters:number;count:number;bells:number;chase?:boolean}
 const angle=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -23,9 +25,12 @@ export const create:Factory=(w,raw)=>{
   let s=valid(resume?.meters,area==='street'?street.size:passage.size)
   let checkpointAt=0,flight=0,damageTimer=0,footfall=0
   const a=new Art(),main=group(scene),shop=group(main),roads=group(main),ruins=group(main)
-  const {door,route,fragment}=amphitheatre(a,ruins,high)
-  const updateCity=city(a,roads,high)
-  const till=area==='store'?nightShop(w,a,shop,text):undefined
+  ruins.visible=roads.visible=false
+  let vault:Built<ReturnType<typeof amphitheatre>>|undefined
+  let updateCity:Built<ReturnType<typeof city>>|undefined
+  let till:Built<ReturnType<typeof nightShop>>|undefined
+  let guard:Built<ReturnType<typeof vigil>>|undefined
+  let line:ReturnType<typeof rigLine>
   const exit=vec(-149,15,0)
   const sun=new T.DirectionalLight(0xffcbae,1.22),fill=new T.HemisphereLight(0x9abde4,0x684239,1.25)
   sun.position.set(1,1.95,-1.7)
@@ -50,7 +55,7 @@ export const create:Factory=(w,raw)=>{
   const dash=group(main)
   for(const side of [-1,1])a.box(dash,0xffbd63,side*.276,0,0,.68,.056,.057,0,'light',0,side*.63)
   halo(dash,0xffad31,0,0,0,1.68,.74,.34)
-  const line=rigLine(w,route),sound=vaultAudio(w.audio)
+  const sound=vaultAudio(w.audio)
   let travel:ReturnType<typeof sound.travel>,caught=false,braked=false
   const random=prng(393),drops=new Float32Array((high?920:265)*6)
   for(let i=0;i<drops.length;i+=6){
@@ -60,8 +65,54 @@ export const create:Factory=(w,raw)=>{
   const geo=new T.BufferGeometry(),rainArray=new T.BufferAttribute(drops,3)
   geo.setAttribute('position',rainArray)
   const rain=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xc2d5e0,transparent:true,opacity:.22,depthWrite:false}));scene.add(rain)
-  const guard=vigil(w,main,a,sound,text,glow,warning)
-  a.flush()
+  warning.visible=false
+  glow.visible=area!=='store'
+  // Only the area at the checkpoint is needed before the first playable frame.
+  // Build into hidden parents, then publish the controls and visuals together.
+  function* streets(){
+    const reveal=yield* city(a,roads,high)
+    yield* a.flush()
+    updateCity=reveal
+  }
+  function* arena(){
+    const model=yield* amphitheatre(a,ruins,high)
+    yield
+    line=rigLine(w,model.route)
+    yield
+    const sentinel=group(ruins)
+    guard=yield* vigil(w,sentinel,a,sound,text,glow,warning)
+    yield* a.flush()
+    // The cashier may have sent us outside while these batches were built.
+    vault=model
+    showArena()
+  }
+  function showArena(){
+    ruins.visible=!!vault&&(area==='roof'||area==='vault'||area==='street'&&street.size-s<290)
+    if(vault){
+      vault.door.visible=area==='street'
+      vault.route.visible=area==='vault'||area==='roof'
+    }
+  }
+  function* opening(){
+    if(area==='store'){
+      till=yield* nightShop(w,a,shop,text)
+      yield* a.flush()
+    }else{
+      if(area==='street')yield* streets()
+      if(area!=='street'||street.size-s<850)yield* arena()
+    }
+    enter(area,s,false)
+  }
+  function* remaining(){
+    if(area==='store'){
+      yield* till!.prepare()
+      yield* streets()
+      yield
+    }
+    if(!vault)yield* arena()
+  }
+  const backlog=remaining()
+  let complete=false
   let breath=0,chase=resume?.chase===true,parked=false
   let ride:ReturnType<typeof createRide>|undefined
   const cue=(d:number)=>area==='store'?'store':area==='street'?'rome':(area==='roof'||d>rung?'escape':'catacombs')
@@ -69,9 +120,8 @@ export const create:Factory=(w,raw)=>{
   function enter(next:Area,at=0,fresh=true){
     area=next;s=at;flight=0;w.cinematic=false;w.pitch=0;damageTimer=0;w.eye=1.64
     shop.visible=area==='store';roads.visible=area==='street'
-    ruins.visible=area==='roof'||area==='vault'||area==='street'&&street.size-s<290
-    door.visible=area==='street';route.visible=area==='vault'||area==='roof'
-    guard.reset()
+    showArena()
+    guard?.reset()
     dash.visible=false
     if(area==='store'){
       pos.set(0,0,4.92);w.yaw=0
@@ -83,7 +133,7 @@ export const create:Factory=(w,raw)=>{
     }else{
       const track=area==='street'?street:passage
       pos.copy(track.point(s));w.yaw=track.heading(s)
-      if(area==='vault'&&count)guard.start(Math.max(7.5,s-15))
+      if(area==='vault'&&count)guard!.start(Math.max(7.5,s-15))
       checkpointAt=Math.floor(s/385)*385
       if(area==='street'){
         parked=s>=Math.floor(street.size)
@@ -94,13 +144,12 @@ export const create:Factory=(w,raw)=>{
           ride.mount(s,chase)
           w.say(text.stick,6.6)
         }
-        updateCity(pos)
+        updateCity!(pos)
       }else w.say(count===12?text.climb:count?text.flee:text.vaultIntro)
     }
     w.music(cue(s))
     if(fresh){save();w.sound('rush')}
   }
-  enter(area,s,false)
   const walk=()=>3.55*((food&2)?1.28:1),sprint=()=>6.97*((food&1)?1.24:1)
   function harm(n:number,from:number){
     if(damageTimer>0)return
@@ -120,7 +169,9 @@ export const create:Factory=(w,raw)=>{
   const approach=street.heading(0)
   let shopBeam=3.4
   function storeTick(f:Frame){
-    const bill=till!.tick(f,food)
+    // On very slow hardware the cashier can be reached before the street
+    // batches finish. Keep the final interaction, including a one-frame tap.
+    const bill=till!.tick(f,food,!!updateCity)
     food=bill.food;shopBeam=bill.beam??0
     if(w.cinematic&&!bill.leave){
       if(!roads.visible){
@@ -128,7 +179,7 @@ export const create:Factory=(w,raw)=>{
         shop.rotation.y=approach
         shop.position.copy(along(p,approach,-11.85))
         shop.updateMatrixWorld(true)
-        updateCity(p);roads.visible=true
+        updateCity!(p);roads.visible=true
         ride??=createRide(w,roads,text,harm)
         ride.waiting()
       }
@@ -148,13 +199,14 @@ export const create:Factory=(w,raw)=>{
   }
   function streetTick(f:Frame){
     if(parked){
+      if(!vault){w.hud(text.colosseum+' · XII',district(street.size));return}
       w.hud(text.colosseum+' · XII',district(street.size),text.open)
       if(f.pressed){enter('vault');w.sound('impact')}
       return
     }
     const result=ride!.tick(f,s,bells)
     s=result.s;chase=result.third
-    updateCity(pos);ruins.visible=street.size-s<275
+    updateCity!(pos);ruins.visible=!!vault&&street.size-s<275
     if(s-checkpointAt>385&&street.size-s>75){
       checkpointAt+=385;save();w.sound('click')
     }
@@ -172,7 +224,8 @@ export const create:Factory=(w,raw)=>{
     }
   }
   function vaultTick(f:Frame){
-    if(guard.playing()){guard.awaken(f);return}
+    const watcher=guard!,{fragment}=vault!
+    if(watcher.playing()){watcher.awaken(f);return}
     const next=shards[count]??passage.size
     move(f,passage,1.92,Math.min(passage.size,next+1.94))
     const dist=Math.max(0,next-s)
@@ -186,7 +239,7 @@ export const create:Factory=(w,raw)=>{
       }
     })
     if(count){
-      const {strike,dist:separation}=guard.follow(f,s,count)
+      const {strike,dist:separation}=watcher.follow(f,s,count)
       if(strike){
         harm(315,.24)
       }else if(separation<17&&breath<0){
@@ -200,11 +253,11 @@ export const create:Factory=(w,raw)=>{
     if(proximity&&f.pressed){
       if(count<12){
         sound.collect(count);count++;fragment[count-1].visible=false
-        if(count===1){dash.visible=false;guard.begin();guard.awaken(f)}
+        if(count===1){dash.visible=false;watcher.begin();watcher.awaken(f)}
         if(count===12)w.say(text.climb,3)
         if(count%3===0)save()
       }else{
-        line.ready();w.cinematic=true;flight=.001;dash.visible=false;guard.reset()
+        line.ready();w.cinematic=true;flight=.001;dash.visible=false;watcher.reset()
         travel=sound.travel();w.hud(text.cable,'');w.say(text.view,1.75)
       }
     }
@@ -221,6 +274,7 @@ export const create:Factory=(w,raw)=>{
     }
   }
   function tick(f:Frame){
+    if(!complete&&f.time>.10)complete=portion(backlog,high?2.35:1.75)
     footfall+=f.dt;damageTimer-=f.dt;breath-=f.dt
     if(flight)fly(f)
     else if(area==='store')storeTick(f)
@@ -256,8 +310,8 @@ export const create:Factory=(w,raw)=>{
       glow.position.copy(w.camera.position);glow.position.y+=.36;glow.position.z+=.37
       glow.color.setHex(0xffcc98);glow.intensity=2.2
     }
-    if(guard.playing()){sun.intensity=0;fill.intensity=.205;fog.density=.056}
-    guard.lights()
+    if(guard?.playing()){sun.intensity=0;fill.intensity=.205;fog.density=.056}
+    guard?.lights()
     rain.visible=!w.reduced&&!cave&&area!=='store'
     if(rain.visible){
       rain.position.copy(w.cinematic?w.camera.position:pos)
@@ -268,5 +322,12 @@ export const create:Factory=(w,raw)=>{
       rainArray.needsUpdate=true
     }
   }
-  return {tick,beforeRender:guard.beforeRender,dispose:()=>{till?.dispose();sound.dispose();ride?.dismount()}}
+  const first=opening()
+  return {opening:first,tick,warmup(r){till?.warmup(r)},beforeRender(r){
+    if(area==='store')till?.draw(r)
+    else guard?.beforeRender()
+  },dispose(){
+    first.return();backlog.return()
+    till?.dispose();sound.dispose();ride?.dismount()
+  }}
 }

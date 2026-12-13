@@ -226,11 +226,13 @@ export class Art{
     const mid=p.clone().lerp(q,.5)
     this.put(g,'round',c,mid.x,mid.y,mid.z,d,q.distanceTo(p),d,yaw(p,q),finish,-Math.atan2(Math.hypot(p.x-q.x,p.z-q.z),q.y-p.y))
   }
-  flush(){
+  *flush(){
+    const color=new T.Color()
     for(const [g,b] of this.batches)for(const {geo,mat,transforms,colors} of b.values()){
       const mesh=new T.InstancedMesh(geo,mat,transforms.length)
-      transforms.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(colors[i]))})
+      transforms.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,color.setHex(colors[i]))})
       mesh.computeBoundingSphere();g.add(mesh)
+      yield
     }
     this.batches.clear()
   }
@@ -386,7 +388,7 @@ function frontage(a:Art,g:T.Group,p:T.Vector3,q:T.Vector3,len:number,h:number,n:
   }
 }
 
-export function city(a:Art,g:T.Group,high:boolean){
+export function* city(a:Art,g:T.Group,high:boolean){
   const rnd=prng(1421),debris=prng(72133),box=a.box.bind(a)
   const plaster=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.8})
   plaster.onBeforeCompile=shader=>{
@@ -432,6 +434,7 @@ export function city(a:Art,g:T.Group,high:boolean){
   const horizon=group(g);storm(horizon,high)
   const walls=new Map<T.Group,{vs:number[];uv:number[];rgb:number[]}>()
   for(const row of data.buildings){
+    yield
     const points=path(row,1),h=row[0]||Math.floor(rnd()*5+3)*3.25
     const base=chunk(points[0])
     if(!walls.has(base))walls.set(base,{vs:[],uv:[],rgb:[]})
@@ -465,6 +468,7 @@ export function city(a:Art,g:T.Group,high:boolean){
     for(const f of idx)for(const i of f){vs.push(points[i].x,h,points[i].z);uv.push(0,0);rgb.push(.21,.105,.068)}
   }
   for(const [ch,{vs,uv,rgb}] of walls){
+    yield
     const geo=new T.BufferGeometry()
     geo.setAttribute('position',new T.Float32BufferAttribute(vs,3));geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     geo.computeVertexNormals();ch.add(new T.Mesh(geo,plaster))
@@ -476,6 +480,7 @@ export function city(a:Art,g:T.Group,high:boolean){
     if(p.length()>235)box(ch,0x383c42,p.x,-.24,p.z,165,.32,165,0,'stone')
   }
   for(const row of data.roads){
+    yield
     const ps=path(row,1)
     ps.slice(1).forEach((q,i)=>{
       const p=ps[i],m=p.clone().lerp(q,.5),len=p.distanceTo(q)
@@ -493,7 +498,9 @@ export function city(a:Art,g:T.Group,high:boolean){
     const turn=Math.atan2(Math.sin(b-a),Math.cos(b-a))*.5
     return (offset:number)=>along(p,a+turn,0,offset/Math.max(.5,Math.cos(turn)))
   })
-  lining.slice(1).forEach((q,i)=>{
+  for(let i=0;i<lining.length-1;i++){
+    yield
+    const q=lining[i+1]
     const p=lining[i],m=p.clone().lerp(q,.5),ch=chunk(m),len=p.distanceTo(q),hd=yaw(p,q)
     box(ch,0x393e47,m.x,-.056-i*.00005,m.z,9,.108,len+4.5,hd,'wet')
     for(const side of [-1,1]){
@@ -511,8 +518,9 @@ export function city(a:Art,g:T.Group,high:boolean){
       }
       strip(4.22,.075,.002,.002,0xb19d83,'matte')
     }
-  })
+  }
   for(let d=0;d<street.size-5;d+=6){
+    yield
     const p=street.point(d),hd=street.heading(d),ch=chunk(p)
     const clear=junctions.every(c=>Math.abs(c-11-d)>5.27)
     const marker=along(p,hd,0,-.55)
@@ -629,7 +637,9 @@ export function city(a:Art,g:T.Group,high:boolean){
       }
     }
   }
+  yield
   crossroads(a,chunk,high)
+  yield
   for(const [t,name] of data.labels){
     const p=street.point(Number(t)+5),hd=street.heading(Number(t)+5),signPos=along(p,hd,0,-3.65)
     const ch=chunk(signPos)
@@ -865,15 +875,19 @@ function piazza(a:Art,g:T.Group,high:boolean){
   }
 }
 
-export function amphitheatre(a:Art,g:T.Group,high:boolean){
+export function* amphitheatre(a:Art,g:T.Group,high:boolean){
   const box=a.box.bind(a),rnd=prng(38)
   const tint=[0xedceab,0xc3a483,0xd9b69b,0xe2c197,0xe3c8b3]
   const stone=()=>tint[Math.floor(rnd()*tint.length)]
-  storm(g,high);vista(a,g,high);piazza(a,g,high)
+  storm(g,high);vista(a,g,high)
+  yield
+  piazza(a,g,high)
+  yield
   const ramp=passage.pts.slice(115)
   const intersects=(q:T.Vector3,low:number,high:number,pad:number)=>ramp.some(r=>r.y+2.35>=low&&r.y-.1<=high&&Math.hypot(r.x-q.x,r.z-q.z)<pad)
   // Roman amphitheatre. 80 bays on each of three orders. Broken south facade.
   for(let i=0;i<80;i++){
+    yield
     const t=i*tau/80,p=oval(t,94,78),prev=oval(t-pi/80,94,78),next=oval(t+pi/80,94,78)
     const hd=yaw(prev,next)+pi/2,w=prev.distanceTo(next)
     const standing=i===0||i>38||i<5
@@ -1002,6 +1016,7 @@ export function amphitheatre(a:Art,g:T.Group,high:boolean){
 
   // Local planked ramps bank through the interior of the arena.
   for(let d=0;d<passage.size;d+=1.38){
+    yield
     const p=passage.point(d),q=passage.point(d+1.38),m=p.clone().lerp(q,.5)
     const hd=yaw(p,q),slope=Math.atan2(q.y-p.y,Math.hypot(p.x-q.x,p.z-q.z))
     box(route,d>rung?0x805642:0x674a3c,m.x,m.y-.157,m.z,5.99,.3,p.distanceTo(q)+.29,hd,'wall',slope)
@@ -1030,6 +1045,7 @@ export function amphitheatre(a:Art,g:T.Group,high:boolean){
   }
   // Fallen travertine, iron tie rods and rusty clamps break the repeating tunnel rhythm.
   for(let d=19;d<rung;d+=2.07){
+    yield
     const hd=passage.heading(d),p=passage.point(d),side=rnd()<.5?1:-1
     for(let j=0;j<4;j++){
       const r=along(p,hd,rnd(),(2.12+rnd()*.54)*side)

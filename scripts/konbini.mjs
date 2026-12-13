@@ -1,3 +1,4 @@
+import './staging.mjs'
 import {strict as assert} from 'node:assert'
 import {aisle,canShop,cart,counter,groceries,payout} from '../src/lib/crossing/rome-basket.ts'
 import {counterAudio} from '../src/lib/crossing/rome-counter-sound.ts'
@@ -57,6 +58,7 @@ console.log('03:17 shop, 8 masks, 16 ordered baskets, both checkout lanes reacha
 
 for(const fps of [30,60,120])for(const units of [1,2,3]){
  const latch=1.07+.22*(units-1),end=latch+2.01
+ assert(Math.abs(payout(0,units,2.16).end-payout(0,units).end-2.16)<1e-8)
  let prev=payout(0,units)
  assert.deepEqual(prev,{settled:0,latch,door:0,shadow:0,walk:0,end})
  const strikes=[]
@@ -131,6 +133,7 @@ for(const sampleRate of [44100,48000]){
  ctx.state='running'
  for(const i of ids){fire(()=>sound.take(i,i-1));advance(.46);assert.equal(nodes.size,0)}
  for(const i of ids){fire(()=>sound.coin(i));advance(.22)}
+ for(const side of [-1,1]){fire(()=>sound.tap(side));advance(.36)}
  fire(sound.slide);advance(.44);fire(sound.visitor);advance(1.3)
  assert.equal(nodes.size,0)
  fire(sound.slide);fire(sound.visitor)

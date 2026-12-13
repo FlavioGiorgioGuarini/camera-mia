@@ -8,7 +8,7 @@ const {sin,cos,PI}=Math
 const TAU=2*PI
 // Seamless mineral staining, spalled pits and dark capillary cracks. The same
 // field modulates albedo and surface relief, also on the moving mandible.
-function weathering(high:boolean){
+export function* weathering(high:boolean){
  const n=high?512:256,pixels=new Uint8Array(4*n*n)
  let seed=81253
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -19,6 +19,7 @@ function weathering(high:boolean){
   return ((1-a)*field[r+p]+a*field[r+q])*(1-b)+((1-a)*field[t+p]+a*field[t+q])*b
  }
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  if(!x&&y%16===0)yield
   const u=x/n,v=y/n,k=(x+y*n)*4
   const grain=rand(),salt=noise(u,v,128),fleck=noise(u,v,64)
   const crust=noise(u,v,16)*.44+fleck*.31+noise(u,v,32)*.25
@@ -110,7 +111,14 @@ class Carving {
  }
 }
 
-export function visage(high:boolean){
+function fullMap(high:boolean){
+ const steps=weathering(high)
+ for(;;){
+  const step=steps.next()
+  if(step.done)return step.value
+ }
+}
+export function visage(high:boolean,map=fullMap(high)){
  const head=new T.Group(),hinge=new T.Group(),eye=new T.Group()
  const pivot:Point=[0,-.138,.018]
  hinge.position.set(...pivot);eye.position.set(-.178,.045,.36)
@@ -248,7 +256,6 @@ export function visage(high:boolean){
    [x,.038,z,w*1.65],[x*.944,-.053,z+.042,w],[x*.899,-.165,z+.029,w*.55],
    [x*.875,-.316,z+.025,w*.8]],high?6:4)
  }
- const map=weathering(high)
  const grain=new T.MeshStandardMaterial({roughness:.71,vertexColors:true,map,bumpMap:map,bumpScale:.011})
  const alloy=new T.MeshStandardMaterial({metalness:.48,roughness:.5,vertexColors:true,map,bumpMap:map,bumpScale:.005})
  bone.attach(head,grain);jaw.attach(hinge,grain,pivot)

@@ -1,3 +1,5 @@
+import {visitor} from './rome-visitor'
+import {glaze} from './rome-glaze'
 import * as T from 'three'
 import {group,halo,pi,prng,sign,tau,vec,type Art} from './rome-art'
 import {counterAudio} from './rome-counter-sound'
@@ -139,10 +141,15 @@ function gate(w:World,shop:T.Group,a:Art){
   return coin
  })
  const weather=outside(w,shop,a)
- return (food:number,time:number,dt:number)=>{
-  const bill=cart(food),p=payout(time,bill)
+ let reveal:((time:number)=>void)|undefined
+ function* prepare(){reveal=yield* visitor(w,shop,panes)}
+ function slide(food:number,time:number,dt:number,delay:number){
+  const bill=cart(food),p=payout(time,bill,delay)
+  const contact=time-p.latch+delay
+  reveal?.(delay?contact:-1)
   const open=w.reduced?Number(time>=p.latch):p.door
-  film.opacity=.94*(1-ease(time,.2,p.latch+.4))
+  film.opacity=.94*(1-ease(time,.2,p.latch-delay+.4))
+  mat.opacity=1-.71*ease(contact,0,.79)*(1-ease(contact,1.67,2.4))*Number(delay>0)
   left.position.x=-1.52*open;right.position.x=1.52*open
   let k=0
   lights.forEach((lamp,i)=>{
@@ -157,13 +164,19 @@ function gate(w:World,shop:T.Group,a:Art){
    }
   })
   weather(dt,p.shadow)
-  return p
+  return {...p,contact}
  }
+ return {slide,prepare}
 }
 
-export function nightShop(w:World,a:Art,shop:T.Group,text:typeof labels.it){
- fixtures(a,shop)
- const sound=counterAudio(w.audio),items=groceries3d(w,shop,a),slide=gate(w,shop,a)
+export function* nightShop(w:World,a:Art,shop:T.Group,text:typeof labels.it){
+ yield* fixtures(a,shop)
+ yield
+ const items=yield* groceries3d(w,shop,a)
+ yield
+ const sound=counterAudio(w.audio),{slide,prepare}=gate(w,shop,a)
+ yield
+ const lacquer=glaze(w,shop,a.stone)
  const marks=groceries.map((item,i)=>{
   const g=group(shop,aisle(i),1.534,1.485)
   for(const side of [-1,1])a.box(g,item.ink,.044*side,0,0,.114,.018,.021,0,'light',0,side*.73)
@@ -176,7 +189,9 @@ export function nightShop(w:World,a:Art,shop:T.Group,text:typeof labels.it){
   const angle=Math.atan2(x,z)-w.yaw
   return ['↑','↖','←','↙','↓','↘','→','↗'][(8+Math.round(Math.atan2(Math.sin(angle),Math.cos(angle)) * 8/tau))%8]
  }
- function tick(f:Frame,food:number){
+ let queued=false,delay=0,hits=0
+ function tick(f:Frame,food:number,streetReady:boolean){
+  lacquer.tick(f.dt)
   const {pos,camera}=w
   if(!paying){
    w.move(f,canShop,3.2,5.1)
@@ -190,13 +205,17 @@ export function nightShop(w:World,a:Art,shop:T.Group,text:typeof labels.it){
      return '\u2066'+glyph+' '+name+'\u2069'
     }).join('   '):''
    w.hud(text.shop+' '+units+'/3',detail+guide,action)
+   if(!pay)queued=false
    if(f.pressed&&item>=0){
     food|=1<<item
     sound.take(item,aisle(item)-pos.x);w.say(names[item]+' · '+boosts[item],1.39)
     items.take(item)
     w.checkpoint({area:'store',food,meters:0,count:0,bells:0})
-   }else if(f.pressed&&pay){
+   }else if((f.pressed||queued)&&pay){
+    queued=!streetReady
+    if(queued)return {food,leave:false,beam:3.4}
     items.stow()
+    delay=w.mild||w.reduced?0:2.16
     paying=w.cinematic=true
     w.say('',0)
     start.copy(pos);start.y+=w.eye
@@ -209,9 +228,11 @@ export function nightShop(w:World,a:Art,shop:T.Group,text:typeof labels.it){
    if(!w.reduced)g.position.y=1.534+Math.sin(f.time*2.39+i)*.047
   }
   if(paying)time+=f.dt
-  const p=slide(food,time,f.dt)
+  if(w.mild||w.reduced)delay=0
+  const p=slide(food,time,f.dt,delay)
   if(!paying)return {food,leave:false,beam:items.held() ? .092 : 3.4}
   if(f.skip)return {food,leave:true}
+  if(delay&&hits<2&&p.contact>=(hits?.62:.26))sound.tap(hits++?1:-1)
   if(p.settled>settled)sound.coin(settled++)
   if(!sliding&&time>=p.latch){sliding=true;sound.slide()}
   if(!seen&&p.shadow>0&&!w.mild&&!w.reduced){seen=true;sound.visitor()}
@@ -222,9 +243,10 @@ export function nightShop(w:World,a:Art,shop:T.Group,text:typeof labels.it){
   const far=1.07*Math.max(1,.48/camera.aspect)
   eye.set(.312*(1-recede),1.49+recede*.112-walk*.228,-5.73+far-.41*recede-(far-.41+.81)*walk)
   camera.position.copy(start).lerp(eye,arrive)
-  aim.setFromEuler(new T.Euler(-.136*(1-recede)-.0371*walk,0,0,'YXZ'))
+  const glance=delay?.392*ease(p.contact,.06,.82)*(1-ease(p.contact,1.67,2.13)):0
+  aim.setFromEuler(new T.Euler(glance-.136*(1-recede)-.0371*walk,0,0,'YXZ'))
   camera.quaternion.copy(q).slerp(aim,arrive)
   return {food,leave:time>=(w.reduced?p.latch+.36:p.end)}
  }
- return {tick,dispose:sound.dispose}
+ return {tick,prepare,draw:lacquer.draw,warmup:lacquer.warmup,dispose(){sound.dispose();lacquer.dispose()}}
 }
