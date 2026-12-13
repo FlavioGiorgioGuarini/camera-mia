@@ -74,9 +74,21 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    }
    syncControls();return
   }
+  if(id==='lamp'||id==='lens'){
+   // Keep the frame clear for the cable, lens and supporting gooseneck.
+   const detail=id==='lens'
+   if(detail){
+    goal.set(1.553,.229,.257);look.set(1.605,.102,.216)
+   }else{
+    const tall=c.aspect<1
+    goal.set(tall?.58:.635,.214,tall?.237:.225)
+    look.set(1.61,.045,tall?.179:.141)
+   }
+   syncControls();return
+  }
   const p=where(id);if(id==='mic')p.add(v(-.067,.515,-.247))
   if(id==='mouse'||id==='key'){revealTray();p.x=id==='mouse'?1.085:1.10}
-  if(id==='desk'||id==='lamp'){home();if(id==='desk')look.y=0;return}
+  if(id==='desk'){home();look.y=0;return}
   if(id==='mirror'){
    const tan=Math.tan(c.fov*Math.PI/360)
    goal.copy(p).add(v(0,c.aspect<1?.224:.39,Math.max(.764/tan,.417/(tan*c.aspect))))
@@ -218,7 +230,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(dialog.classList.contains('clean')){e.preventDefault();clean(false)}
  })
  dialog.addEventListener('close',()=>clean(false))
- const spots=['sponsor','mac','push','monitor','mic','tape','logo','mirror','window','bag','bed','adam','ring','chair']
+ const spots=['sponsor','mac','push','monitor','mic','tape','logo','mirror','window','bag','bed','adam','ring','chair','lamp']
  const markers=spots.map(id=>{
   const b=document.createElement('button');b.type='button';b.dataset.id=id;b.title=t[gear[id]]||gear[id];b.setAttribute('aria-label',b.title)
   if(id==='sponsor'){
@@ -226,7 +238,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    amount.dir='ltr';amount.textContent='€50K+ ↗'
    label.append(t.badge,amount);b.append(label)
    b.setAttribute('aria-label',b.title+' · €50K+')
-  }else b.textContent=id==='mirror'?'◈':id==='logo'?'↗':'+'
+  }else b.textContent=id==='mirror'?'◈':id==='logo'?'↗':id==='lamp'?'☼':'+'
   // A wide label can sit under the start of a swipe. Let the gesture
   // turn the camera, keeping native click, keyboard and AT activation.
   let swiped=false
@@ -344,7 +356,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
  window.addEventListener('blur',()=>keys.clear())
  const panel=document.getElementById('card') as HTMLDialogElement
- let paneOffset=0,zoom=1,running=false,frame=0,lastTime=0,slow=0
+ let paneOffset=0,paneRise=0,zoom=1,running=false,frame=0,lastTime=0,slow=0
  function resize(){
   const view=composition(innerWidth,innerHeight)
   c.aspect=innerWidth/innerHeight;c.fov=view.fov;c.updateProjectionMatrix()
@@ -353,8 +365,11 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   r.setPixelRatio(pixel);r.setSize(innerWidth,innerHeight,false)
   if(!lite){post??=optics(r,s,c);post.resize(pixel)}
   if(mode==='home')home()
-  else if(!crossing&&['sponsor','push','volt','mirror','ring','tape','adam','bed','window','fan','phone','sit','wires','chair'].includes(mode))focus(mode)
+  else if(!crossing&&['sponsor','push','volt','mirror','ring','tape','adam','bed','window','fan','phone','sit','wires','chair','lamp','lens'].includes(mode))focus(mode)
  }
+ const lights=[v(1.562,-.368,.076),v(1.562,-.246,.076),v(1.605,.13,.214),
+  v(1.905,.203,-.112),v(1.903,.406,.947),v(1.905,.147,-.78),
+  v(1.903,.739,1.01),v(1.904,.872,.891)]
  const pos=v(0,0,0)
  function draw(now:number){
   if(!running||document.hidden||lost)return
@@ -388,14 +403,17 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   putDown(selected)
   if(selected==='ath'||selected==='aiaiai')cans(selected)
   if(detour&&c.position.distanceToSquared(clearance)<.0025)detour=false
-  const side=(innerWidth>=1050&&panel.open&&['push','volt','sponsor','mirror','ring','tape','phone','chair','adam','window'].includes(mode))
+  const mixing=panel.open&&panel.dataset.item==='lamp'&&(mode==='lamp'||mode==='lens')
+  const docked=mixing&&innerWidth>=640&&innerWidth>innerHeight
+  const side=docked||(innerWidth>=1050&&panel.open&&['push','volt','sponsor','mirror','ring','tape','phone','chair','adam','window'].includes(mode))
   const offset=side?(panel.offsetWidth/2+innerWidth*.015)*(document.documentElement.dir==='rtl'?-1:1):0
-  const fit=side?Math.min(1,c.aspect*(mode==='sponsor'?.57:.53)):1
+  const rise=mixing&&!docked?Math.min(innerHeight*.32,panel.offsetHeight/2+6):0
+  const fit=mixing?(docked?Math.min(1,(innerWidth-panel.offsetWidth)/innerHeight):.95):side?Math.min(1,c.aspect*(mode==='sponsor'?.57:.53)):1
   const nextZoom=T.MathUtils.damp(zoom,fit,13,dt)
-  if(offset!==paneOffset||fit!==zoom){
-   paneOffset=offset
+  if(offset!==paneOffset||rise!==paneRise||fit!==zoom){
+   paneOffset=offset;paneRise=rise
    zoom=c.zoom=reduced||Math.abs(nextZoom-fit)<.001?fit:nextZoom
-   if(offset)c.setViewOffset(innerWidth,innerHeight,offset,0,innerWidth,innerHeight)
+   if(offset||rise)c.setViewOffset(innerWidth,innerHeight,offset,rise,innerWidth,innerHeight)
    else c.clearViewOffset()
   }
   if(crossing){
@@ -412,6 +430,17 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   const project=(id:string)=>{
    targets[id].getWorldPosition(pos)
    if(id==='chair')pos.y+=.82
+   if(id==='lamp'){
+    // Prefer the blue spill. If it is behind the controls, use the
+    // exposed upper edge, the small lamp or a diode on the wall.
+    for(const light of lights){
+     pos.copy(light).project(c)
+     const px=(pos.x*.5+.5)*innerWidth,py=(.5-pos.y*.5)*innerHeight
+     if(py>=85&&py<=innerHeight-106&&px>=26&&px<=innerWidth-26&&
+        !used.some(([x,y,r])=>r?Math.abs(py-y)<54&&Math.abs(px-x)<r+24:Math.hypot(px-x,py-y)<56))break
+    }
+    return pos
+   }
    if(id==='mirror')pos.y-=.406
    if(id==='sponsor'){pos.x-=.056;pos.y-=.11;pos.z-=.137}
    if(id==='mic'){pos.y+=.46;pos.z+=.1}
@@ -448,10 +477,10 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   let used:number[][]=[]
   markers.forEach((b,i)=>{
    const id=spots[i],tag=id==='sponsor'?callout(b):undefined,p=project(id)
-   const x=tag?.[0]??(p.x*.5+.5)*innerWidth,y=tag?.[1]??(.5-p.y*.5)*innerHeight
+   const x=tag?.[0]??(p.x*.5+.5)*innerWidth,y=tag?.[1]??((.5-p.y*.5)*innerHeight+(id==='logo'?34:0))
    if(id==='sponsor')b.toggleAttribute('data-far',!!tag)
-   b.hidden=((id==='push'||id==='adam'||id==='window')&&selected===id)||(mode==='guide')||p.z>1||p.z<0||x<26||x>innerWidth-26||y<85||y>innerHeight-106||used.some(([a,d,r])=>tag||r?Math.abs(y-d)<54&&Math.abs(x-a)<(tag?100:24)+(r||24):Math.hypot(x-a,y-d)<56)||(selected!==''&&selected!==id)
-   if(!b.hidden){used.push([x,y,tag?100:0]);b.style.left=x+'px';b.style.top=(id==='logo'?y+34:y)+'px'}
+   b.hidden=(id==='lamp'&&(mode!=='home'||free))||((id==='push'||id==='adam'||id==='window')&&selected===id)||(mode==='guide')||p.z>1||p.z<0||x<26||x>innerWidth-26||y<85||y>innerHeight-106||used.some(([a,d,r])=>tag||r?Math.abs(y-d)<54&&Math.abs(x-a)<(tag?100:24)+(r||24):Math.hypot(x-a,y-d)<56)||(selected!==''&&selected!==id)
+   if(!b.hidden){used.push([x,y,tag?100:0]);b.style.left=x+'px';b.style.top=y+'px'}
   })
   reflect(r,c)
   closeup?.draw(dt,s.environment)

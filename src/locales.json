@@ -138,7 +138,12 @@
     "stereo": "Estéreo",
     "mono": "Mono",
     "rightChannel": "Derecho",
-    "channels": "Inicia la reproducción y prueba cada canal por separado. Con auriculares se aprecia mejor la diferencia."
+    "channels": "Inicia la reproducción y prueba cada canal por separado. Con auriculares se aprecia mejor la diferencia.",
+    "beamAmber": "Ámbar",
+    "beamBlue": "LED azules",
+    "beamTilt": "Inclinación",
+    "beamDetail": "Detalle",
+    "beamWide": "Vista amplia"
   },
   "ja": {
     "openSash": "窓を開ける",
@@ -279,7 +284,12 @@
     "stereo": "ステレオ",
     "mono": "モノラル",
     "rightChannel": "右",
-    "channels": "再生して左右の音を聴き比べてください。ヘッドホンを使うと違いがよく分かります。"
+    "channels": "再生して左右の音を聴き比べてください。ヘッドホンを使うと違いがよく分かります。",
+    "beamAmber": "琥珀色",
+    "beamBlue": "青色LED",
+    "beamTilt": "傾き",
+    "beamDetail": "拡大",
+    "beamWide": "全体表示"
   },
   "uk": {
     "openSash": "Відчинити вікно",
@@ -420,7 +430,12 @@
     "stereo": "Стерео",
     "mono": "Моно",
     "rightChannel": "Правий",
-    "channels": "Увімкніть відтворення й послухайте кожен канал окремо. У навушниках різниця відчутніша."
+    "channels": "Увімкніть відтворення й послухайте кожен канал окремо. У навушниках різниця відчутніша.",
+    "beamAmber": "Бурштинове",
+    "beamBlue": "Сині LED",
+    "beamTilt": "Нахил",
+    "beamDetail": "Зблизька",
+    "beamWide": "Загальний план"
   },
   "ru": {
     "openSash": "Открыть окно",
@@ -561,7 +576,12 @@
     "stereo": "Стерео",
     "mono": "Моно",
     "rightChannel": "Правый",
-    "channels": "Включите воспроизведение и послушайте каждый канал отдельно. В наушниках разница заметнее."
+    "channels": "Включите воспроизведение и послушайте каждый канал отдельно. В наушниках разница заметнее.",
+    "beamAmber": "Янтарный",
+    "beamBlue": "Синие LED",
+    "beamTilt": "Наклон",
+    "beamDetail": "Крупный план",
+    "beamWide": "Общий план"
   },
   "pl": {
     "openSash": "Otwórz okno",
@@ -702,7 +722,12 @@
     "stereo": "Stereo",
     "mono": "Mono",
     "rightChannel": "Prawy",
-    "channels": "Włącz odtwarzanie i posłuchaj każdego kanału osobno. W słuchawkach łatwiej usłyszysz różnicę."
+    "channels": "Włącz odtwarzanie i posłuchaj każdego kanału osobno. W słuchawkach łatwiej usłyszysz różnicę.",
+    "beamAmber": "Bursztyn",
+    "beamBlue": "Niebieskie LED",
+    "beamTilt": "Nachylenie",
+    "beamDetail": "Zbliżenie",
+    "beamWide": "Szeroki kadr"
   },
   "pt-BR": {
     "openSash": "Abrir janela",
@@ -843,7 +868,12 @@
     "stereo": "Estéreo",
     "mono": "Mono",
     "rightChannel": "Direito",
-    "channels": "Dê o play e teste um canal de cada vez. Com fones, fica mais fácil ouvir a diferença."
+    "channels": "Dê o play e teste um canal de cada vez. Com fones, fica mais fácil ouvir a diferença.",
+    "beamAmber": "Âmbar",
+    "beamBlue": "LEDs azuis",
+    "beamTilt": "Inclinação",
+    "beamDetail": "Detalhe",
+    "beamWide": "Visão ampla"
   },
   "ar": {
     "openSash": "فتح النافذة",
@@ -984,7 +1014,12 @@
     "stereo": "ستيريو",
     "mono": "أحادي",
     "rightChannel": "اليمين",
-    "channels": "شغّل الموسيقى واستمع إلى كل قناة على حدة. ستلاحظ الفرق بوضوح أكبر مع سماعات الرأس."
+    "channels": "شغّل الموسيقى واستمع إلى كل قناة على حدة. ستلاحظ الفرق بوضوح أكبر مع سماعات الرأس.",
+    "beamAmber": "كهرماني",
+    "beamBlue": "ضوء أزرق",
+    "beamTilt": "الميل",
+    "beamDetail": "لقطة قريبة",
+    "beamWide": "لقطة واسعة"
   },
   "he": {
     "openSash": "פתיחת החלון",
@@ -1125,7 +1160,12 @@
     "stereo": "סטריאו",
     "mono": "מונו",
     "rightChannel": "ימין",
-    "channels": "אפשר להפעיל את המוזיקה ולהאזין לכל ערוץ בנפרד. באוזניות קל יותר לשמוע את ההבדל."
+    "channels": "אפשר להפעיל את המוזיקה ולהאזין לכל ערוץ בנפרד. באוזניות קל יותר לשמוע את ההבדל.",
+    "beamAmber": "ענבר",
+    "beamBlue": "אור כחול",
+    "beamTilt": "הטיה",
+    "beamDetail": "תקריב",
+    "beamWide": "מבט רחב"
   },
   "zh-Hans": {
     "openSash": "打开窗户",
@@ -1266,7 +1306,12 @@
     "stereo": "立体声",
     "mono": "单声道",
     "rightChannel": "右声道",
-    "channels": "播放音乐，分别试听左右声道。戴上耳机，更容易听出差别。"
+    "channels": "播放音乐，分别试听左右声道。戴上耳机，更容易听出差别。",
+    "beamAmber": "琥珀色",
+    "beamBlue": "蓝色 LED",
+    "beamTilt": "倾斜角度",
+    "beamDetail": "特写",
+    "beamWide": "全景"
   },
   "ko": {
     "openSash": "창문 열기",
@@ -1407,7 +1452,12 @@
     "stereo": "스테레오",
     "mono": "모노",
     "rightChannel": "오른쪽",
-    "channels": "재생을 누르고 각 채널을 따로 들어 보세요. 헤드폰을 쓰면 차이가 더 잘 들립니다."
+    "channels": "재생을 누르고 각 채널을 따로 들어 보세요. 헤드폰을 쓰면 차이가 더 잘 들립니다.",
+    "beamAmber": "호박색",
+    "beamBlue": "파란색 LED",
+    "beamTilt": "기울기",
+    "beamDetail": "확대",
+    "beamWide": "전체 보기"
   },
   "sw": {
     "openSash": "Fungua dirisha",
@@ -1548,7 +1598,12 @@
     "stereo": "Stereo",
     "mono": "Mono",
     "rightChannel": "Kulia",
-    "channels": "Cheza muziki na usikilize kila chaneli peke yake. Tofauti inasikika vizuri zaidi ukitumia vipokea sauti."
+    "channels": "Cheza muziki na usikilize kila chaneli peke yake. Tofauti inasikika vizuri zaidi ukitumia vipokea sauti.",
+    "beamAmber": "Kaharabu",
+    "beamBlue": "LED za buluu",
+    "beamTilt": "Mwinamo",
+    "beamDetail": "Sogeza karibu",
+    "beamWide": "Mwonekano mpana"
   },
   "fr": {
     "openSash": "Ouvrir la fenêtre",
@@ -1689,6 +1744,11 @@
     "stereo": "Stéréo",
     "mono": "Mono",
     "rightChannel": "Droite",
-    "channels": "Lancez l’écoute et testez chaque canal. La différence est plus nette au casque."
+    "channels": "Lancez l’écoute et testez chaque canal. La différence est plus nette au casque.",
+    "beamAmber": "Ambre",
+    "beamBlue": "LED bleues",
+    "beamTilt": "Inclinaison",
+    "beamDetail": "Gros plan",
+    "beamWide": "Plan large"
   }
 }

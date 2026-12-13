@@ -1,3 +1,4 @@
+import {mixer} from './lib/light-mix'
 import {audition} from './lib/audition'
 import {adriatic} from './lib/adriatic'
 import {keepsake} from './lib/replay'
@@ -298,7 +299,7 @@ function openObject(id:string){
   b.setAttribute('aria-pressed',String(visit.open?!!room?.engaged(id):(id==='bed'||id==='lamp')&&document.body.classList.contains('night')));return b
  }
  body.classList.remove('alternate')
- if(!visit.open&&['desk','mic','lamp','ath','aiaiai','buds'].includes(id)){
+ if(!visit.open&&['desk','mic','ath','aiaiai','buds'].includes(id)){
   const img=new Image();img.src=base+'art/studio.webp';img.alt=t.caption;img.className='device';body.append(img)
  }
  switch(id){
@@ -468,7 +469,16 @@ function openObject(id:string){
   fan.setAttribute('aria-pressed',String(!!(visit.open&&room?.engaged('fan'))))
   break
  }
- case 'lamp':action(t.change,148);break
+ case 'lamp':{
+  const studio=visit.open?room:undefined
+  const night=studio?studio.engaged('lamp'):document.body.classList.contains('night')
+  mixer(body,t,night,base,dark=>{
+   touchSound('lamp',dark,148)
+   if(studio)studio.act('lamp')
+   else document.body.classList.toggle('night',dark)
+  },studio?close=>studio.focus(close?'lens':'lamp'):undefined)
+  break
+ }
  case 'tape':case 'ring':{
   onPanelClose=keepsake(body,t,visit.open?room:undefined,id,label)
   const ring=id==='ring'
@@ -515,7 +525,7 @@ function openObject(id:string){
   audioControls();say(t.drag);add(room?.hasMotion()?t.stop:t.motion,async()=>{await room?.motion();card.close()})
   add(t.cal,()=>{room?.calibrate();card.close()});break
  }
- if(visit.open&&id!=='settings'&&id!=='sponsor'&&!computer.open)add(t.focus,()=>card.close())
+ if(visit.open&&id!=='settings'&&id!=='sponsor'&&id!=='lamp'&&!computer.open)add(t.focus,()=>card.close())
 }
 document.querySelectorAll<HTMLButtonElement>('[data-object]').forEach(b=>b.onclick=()=>openObject(b.dataset.object!))
 el('toDomain').onclick=()=>openObject('mirror')
@@ -554,6 +564,9 @@ async function enterRoom(signal?:AbortSignal){
   if(!source||signal?.aborted)return false
   room??=await source.createRoom(visit,t,openObject)
   if(signal?.aborted)return false
+  if(room.engaged('lamp')!==document.body.classList.contains('night')){
+   room.act('lamp');room.switchLabels()
+  }
   visit.showModal();room.resume();status.textContent=''
   return true
  }catch(error){
@@ -566,7 +579,12 @@ async function enterRoom(signal?:AbortSignal){
 }
 el('enter').onclick=()=>void enterRoom()
 el('leave').onclick=()=>visit.close()
-visit.onclose=()=>{if(room?.engaged('fan'))room.act('fan');room?.printSign();room?.pause()}
+visit.onclose=()=>{
+ if(!room)return
+ if(room.engaged('fan'))room.act('fan')
+ document.body.classList.toggle('night',room.engaged('lamp'))
+ room.printSign();room.pause()
+}
 document.addEventListener('keydown',e=>{
  if(!e.key.startsWith('Arrow')||e.defaultPrevented||document.querySelector('dialog[open]'))return
  const active=document.activeElement

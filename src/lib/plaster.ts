@@ -49,12 +49,13 @@ function stucco(){
  return map
 }
 
-export function paintRoom(lite:boolean,daylight:{value:number},sign:T.Object3D){
+export function paintRoom(lite:boolean,daylight:{value:number},sign:T.Object3D,mix=new T.Vector3(.84,.78,0)){
  const plaster=new T.MeshStandardMaterial({color:0xc9c0ae,roughness:.945})
  const grain=stucco(),shade=studioOcclusion(lite?256:512)
  plaster.addEventListener('dispose',()=>{grain.dispose();shade.dispose()})
  plaster.onBeforeCompile=shader=>{
   shader.uniforms.windowDay=daylight
+  shader.uniforms.practicals={value:mix}
   shader.uniforms.mount={value:sign.position}
   shader.uniforms.plasterGrain={value:grain}
   shader.uniforms.deskOcclusion={value:shade}
@@ -64,7 +65,7 @@ export function paintRoom(lite:boolean,daylight:{value:number},sign:T.Object3D){
    varying vec3 plasterPoint;
    uniform sampler2D plasterGrain, deskOcclusion;
    uniform float windowDay;
-   uniform vec3 mount;
+   uniform vec3 mount,practicals;
   `+shader.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
    vec3 q=plasterPoint;
@@ -97,14 +98,23 @@ export function paintRoom(lite:boolean,daylight:{value:number},sign:T.Object3D){
     gain*=(1.-.86*block)*soft*(1.-.7*under);
     vec2 led=(wall-vec2(.062,-.426))*vec2(2.92,4.2);
     float blue=exp(-dot(led,led))*(1.-smoothstep(-.23,-.05,wall.y));
-    vec2 bulb=wall-vec2(.268,.112);
-    float width=.022+.87*max(bulb.y,0.);
-    float cone=1.-smoothstep(width*.78,width+.028,abs(bulb.x+.15*bulb.y));
-    cone*=smoothstep(-.013,.051,bulb.y)*(1.-smoothstep(.105,.265,bulb.y));
-    vec2 glow=bulb*vec2(4.7,4.7)-vec2(-.12,.42);
-    vec3 bounce=vec3(1.,.112,.004)*(3.1*cone+.43*exp(-dot(glow,glow)))*(.17+.83*windowDay);
-    gain*=1.-.77*cone*windowDay;
-    bounce+=vec3(.001,.043,2.54)*blue*(.25+.75*windowDay);
+    // The rim cuts a fan of amber across the plaster. Rotate its cross
+    // section around the point where it emerges from behind the shelf.
+    float pan=practicals.z*radians(25.);
+    vec2 dir=vec2(sin(pan),cos(pan));
+    vec2 ray=wall-vec2(.245+.08*practicals.z,.163);
+    vec2 bulb=vec2(dot(ray,vec2(dir.y,-dir.x)),dot(ray,dir));
+    float height=max(bulb.y,0.);
+    float spread=.014+.94*height;
+    float edge=.004+height*.065;
+    float fan=1.-smoothstep(spread-edge,spread+edge,abs(bulb.x)+tooth*.002);
+    float footprint=fan*smoothstep(-.012,.025,bulb.y)*(1.-smoothstep(.085,.29,height));
+    float cone=footprint*exp(-height*6.8);
+    vec2 glow=(bulb-vec2(0.,.135))*vec2(4.19,3.8);
+    float warm=practicals.x*(.58+.42*windowDay);
+    vec3 bounce=vec3(1.,.061,.001)*(7.8*cone+.24*exp(-dot(glow,glow)))*warm;
+    gain*=1.-min(.981,footprint*warm*1.46);
+    bounce+=vec3(.0001,.008,2.38)*blue*practicals.y*(.64+.36*windowDay);
     outgoingLight=outgoingLight*gain+bounce;
    }
    #include <opaque_fragment>

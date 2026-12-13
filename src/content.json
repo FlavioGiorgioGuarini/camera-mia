@@ -138,7 +138,12 @@
     "stereo": "Stereo",
     "mono": "Mono",
     "rightChannel": "Destra",
-    "channels": "Premi Ascolta e prova un canale alla volta. In cuffia sentirai meglio la differenza."
+    "channels": "Premi Ascolta e prova un canale alla volta. In cuffia sentirai meglio la differenza.",
+    "beamAmber": "Ambra",
+    "beamBlue": "LED blu",
+    "beamTilt": "Inclinazione",
+    "beamDetail": "Dettaglio",
+    "beamWide": "Vista ampia"
   },
   "en": {
     "openSash": "Open window",
@@ -279,6 +284,11 @@
     "stereo": "Stereo",
     "mono": "Mono",
     "rightChannel": "Right",
-    "channels": "Press Listen and try one channel at a time. Headphones make the difference easier to hear."
+    "channels": "Press Listen and try one channel at a time. Headphones make the difference easier to hear.",
+    "beamAmber": "Amber",
+    "beamBlue": "Blue LEDs",
+    "beamTilt": "Tilt",
+    "beamDetail": "Close-up",
+    "beamWide": "Wide view"
   }
 }

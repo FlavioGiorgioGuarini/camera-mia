@@ -1,3 +1,4 @@
+import './practicals.mjs'
 import './harbour.mjs'
 import './nearfield.mjs'
 import './framing.mjs'

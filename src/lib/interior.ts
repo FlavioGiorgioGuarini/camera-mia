@@ -14,7 +14,7 @@ import {base} from './catalog'
 type Vec=[number,number,number]
 type M=number|T.Material
 // Calibration from the scan: room coordinates in metres, origin at desk surface.
-export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite:boolean,reduced:boolean){
+export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite:boolean,reduced:boolean,mix:T.Vector3){
  const house=new T.Group();scene.add(house)
  const loader=new T.TextureLoader()
  async function map(name:string,x:number,y:number){
@@ -30,7 +30,7 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  const color=(c:number,props:T.MeshStandardMaterialParameters={})=>new T.MeshStandardMaterial({color:c,...props})
  const floor=color(0xd79c89,{map:oak,normalMap:norm,normalScale:new T.Vector2(.58,.58),roughness:1.55,roughnessMap:rough,envMapIntensity:.35})
  const daylight={value:1}
- const plaster=paintRoom(lite,daylight,targets.sponsor)
+ const plaster=paintRoom(lite,daylight,targets.sponsor,mix)
  const cloth=(c:number)=>color(c,{normalMap:weave,normalScale:new T.Vector2(.44,.44),roughnessMap:thread,roughness:.97})
  const sheets=cloth(0xe2d6c2),linen=cloth(0xffeed9),coal=cloth(0x282938),mat=cloth(0x73999f)
  const nickel=color(0xb9c2c2,{metalness:.78,roughness:.25}),porcelain=color(0xf6ede5,{roughness:.3})

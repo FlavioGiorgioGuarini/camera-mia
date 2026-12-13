@@ -2,16 +2,15 @@ import * as T from 'three'
 
 // Light smeared along the grain of black laminate. Coordinates are in metres,
 // local to the desk, so the two highlights stay attached to the two practicals.
-export function laminate(){
- const light={value:1}
+export function laminate(mix:T.Vector3){
  const material=new T.MeshStandardMaterial({color:0x0b0b0f,roughness:.43,metalness:.1,envMapIntensity:.22})
  material.onBeforeCompile=shader=>{
-  shader.uniforms.benchLight=light
+  shader.uniforms.benchLight={value:mix}
   shader.vertexShader='varying vec3 bench;\n'+shader.vertexShader.replace('#include <begin_vertex>',
    '#include <begin_vertex>\nbench=position;')
   shader.fragmentShader=`
    varying vec3 bench;
-   uniform float benchLight;
+   uniform vec3 benchLight;
    float fleck(vec2 coord) {
     vec3 n=fract(coord.xyx*vec3(.1031,.11369,.13787));
     n+=dot(n,n.yzx+19.19);
@@ -38,16 +37,23 @@ export function laminate(){
      vec3 V=normalize(vViewPosition);
      float rake=1.-max(0.,dot(normal,V));
      float depth=smoothstep(-.17,.54,bench.z);
-     float offset=(bench.x-.269-.024*depth)/(.054+.058*depth);
-     float blue=(bench.x+.226)/(.076+.039*depth);
-     float warm=exp(-offset*offset)*(1.-depth*.74);
-     float cool=exp(-blue*blue)*(1.-depth*.38);
-     vec3 bounce=vec3(.47,.062,.003)*warm+vec3(.001,.019,.15)*cool;
-     outgoingLight*=.63+finish;
-     outgoingLight+=bounce*(.41+.84*rake+finish*2.)*benchLight;
+     // Trace against the wall in desk space. At a grazing angle the
+     // laminate stretches the reflected light along the grain.
+     vec3 eye=vec3(cameraPosition.z,cameraPosition.y,1.55-cameraPosition.x);
+     vec3 refl=reflect(normalize(bench-eye),vec3(0.,1.,0.));
+     vec2 hit=bench.xy+refl.xy*(bench.z+.39)/max(.08,-refl.z);
+     float scatter=.006*grooves+.013*fibre+.006*dust;
+     float offset=(hit.x-.258-.147*benchLight.z+scatter)/(.060+.103*depth);
+     float blue=(hit.x+.226+scatter)/(.12+.23*depth);
+     float fades=smoothstep(.03,.46,-refl.z);
+     float warm=exp(-offset*offset-.95*pow(abs(hit.y-.209),2.))*benchLight.x;
+     float cool=exp(-blue*blue-.86*hit.y*hit.y)*benchLight.y;
+     vec3 bounce=vec3(.77,.084,.001)*warm+vec3(.002,.021,.17)*cool;
+     outgoingLight*=.57+finish;
+     outgoingLight+=bounce*(.28+1.12*rake+finish*1.95)*fades;
     }
     #include <opaque_fragment>
    `)
  }
- return {material,light}
+ return {material}
 }

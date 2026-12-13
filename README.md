@@ -22,6 +22,8 @@ Aprire [l’anteprima](http://127.0.0.1:4377/camera-mia/). Per lavorare ai sorge
 
 I testi sono in `src/content.json` e `src/locales.json` alle chiavi `sponsor`, `brand3d`, `invite`, `projectBudget`, `pitch`, `badge` e `savePoster`.
 
+In **Oggetti → Luci dello studio** puoi regolare il fascio ambrato, inclinarlo fino a 25° per lato e dosare i LED blu. Dalla vista iniziale puoi anche toccare il sole sotto il piano. **Dettaglio** avvicina la camera alla lente. **Notte** cambia l’ora, **Ripristina** riporta i tre cursori ai valori iniziali. Le impostazioni restano fino al ricaricamento della pagina. Nel portfolio, senza WebGL, il pannello combina immagini renderizzate della stanza e approssima le angolazioni intermedie.
+
 In **Oggetti → Letto**, usa **Luci dello studio** per passare dal giorno alla notte. **Ventilatore** accende il motore e porta la visuale sul comodino. Tocca la base per riaprire i comandi. Con movimento ridotto resta visibile la spia. La scheda HTML usa quattro viste della scena e funziona senza WebGL.
 
 - Il portfolio, i progetti, i CV e i contatti sono HTML statico. Le lingue hanno indirizzi separati. La versione cinese usa caratteri semplificati e quella araba usa arabo standard.

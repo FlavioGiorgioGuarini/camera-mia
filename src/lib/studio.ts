@@ -1,3 +1,5 @@
+import {practicalHead} from './practical-head'
+import {levels} from './light-mix'
 import {nearfields} from './nearfield'
 import {workbench} from './workbench'
 import {deskLoom} from './desk-loom'
@@ -63,10 +65,13 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   return {ctx,map,material:new T.MeshBasicMaterial({map})}
  }
  const black=0x0d0e13,grey=0x2d2d33,red=0xc31b10,silver=new T.MeshStandardMaterial({color:0xb8b3a5,metalness:.43,roughness:.24}),blue=flat(0x608eff),green=flat(0x6fff85)
- const lamp=group('lamp',studio,.29,.12,-.33)
+ const lamp=group('lamp',studio,.214,.12,-.195)
+ // A single linear-light mix feeds the brass head, both lights and the light
+ // fields. Offsets in the shader refer to this desk, not screen coordinates.
+ const mix=new T.Vector3(levels.amber,levels.blue,levels.angle)
  group('bag',scene,-.54,-.529,-1.628)
  const desk=group('desk',studio,0,0,0)
- const finish=laminate()
+ const finish=laminate(mix)
  box(desk,finish.material,0,0,0,1.57,.04,.68,.007);box(desk,black,0,.16,-.22,1.49,.025,.21,.005)
  const keyTray=group('key',desk,0,-.086,.16)
  workbench(desk,keyTray,lite)
@@ -173,8 +178,8 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  const sponsor=group('sponsor',scene,1.87,.55,1.288);sponsor.rotation.y=-Math.PI/2
  const spin=marquee(sponsor,t,lite,reduced)
  group('bed',scene,-1.17,.08,.05);group('rack',scene,1.79,.032,1.68)
- const furnishings=await interior(scene,targets,lite,reduced)
- const orangeLight=new T.PointLight(0xff5001,.22,1.15),under=new T.PointLight(0x092dff,1.26,1.6)
+ const furnishings=await interior(scene,targets,lite,reduced,mix)
+ const orangeLight=new T.PointLight(0xff4a02,.13,.69),under=new T.PointLight(0x0822ff,.68,1.58)
  orangeLight.position.set(.29,.262,-.29);under.position.set(.12,-.32,-.23);studio.add(orangeLight,under)
  const strip=group('',desk,0,0,0);box(strip,blue,0,-.035,.12,1.26,.009,.009)
 
@@ -203,9 +208,9 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  const cord=new T.CatmullRomCurve3(ledPath.map(p=>new T.Vector3(...p)))
  for(let i=0;i<=67;i++){const p=cord.getPointAt(i/67);disc(strip,ledMat,p.x,p.y,p.z,.004,.006,true)}
  // Soft pools on the plaster, with the lamp stem and optical head distinct from the spill.
- wire(lamp,black,[[.016,-.099,.129],[.022,-.05,.139],[.011,-.014,.14],[0,.01,.139]],.0033)
- const spot=group('',lamp,0,.01,.14);spot.rotation.x=-.64
- disc(spot,black,0,0,0,.014,.025);disc(spot,flat(0xffb03f),0,.013,0,.011,.002)
+ const pointLamp=practicalHead(lamp,lite)
+ disc(lamp,black,.016,-.0967,.129,.012,.006)
+ disc(lamp,silver,.016,-.0933,.129,.006,.0014)
  function falloff(color:number,alpha:number){
   const spot=surface(128,128),c=spot.ctx
   const glow=c.createRadialGradient(64,64,0,64,64,64)
@@ -263,7 +268,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   reels[1].rotation.z=seconds*3.71
  }
  for(const [x,z,width,depth] of [[-.302,-.211,.192,.226],[-.153,-.211,.192,.226],[.015,-.132,.081,.047]])add(desk,new T.PlaneGeometry(width,depth),shadow.material,x,.17286,z).rotation.x=-Math.PI*.5
- const frozen=new Set<T.Object3D>([...Object.values(targets),...reels,...boom.moving,...casework.moving,...sets.map(s=>s.pivot),earLead.wire,laptop,mobile.glass,...monitors.moving,...preamp.moving,...deck.moving,...playable,strip])
+ const frozen=new Set<T.Object3D>([...Object.values(targets),...reels,...boom.moving,...casework.moving,...sets.map(s=>s.pivot),earLead.wire,laptop,mobile.glass,...monitors.moving,...preamp.moving,...deck.moving,...playable,strip,lamp.getObjectByName('Amber uplight')!])
  // Merge rigid parts by material within each independent pivot.
  const batches=new Map<T.Object3D,Map<T.Material,T.Mesh[]>>()
  studio.updateMatrixWorld(true)
@@ -309,12 +314,20 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   spin.animate(dt,c)
   if(!reduced&&visible)logo.rotation.y+=dt*.46
   dusk=ease(dusk,Number(night),dt)
-  strip.visible=!night;ambient.color.lerpColors(sunTint,moonTint,dusk)
+  mix.set(ease(mix.x,levels.amber,dt),ease(mix.y,levels.blue,dt),ease(mix.z,levels.angle,dt))
+  if(Math.abs(mix.z-levels.angle)<.0001)mix.z=levels.angle
+  pointLamp(mix.x,mix.z)
+  strip.visible=mix.y>.001
+  aura.opacity=.89*mix.y;ice.opacity=.87*mix.y
+  ledMat.color.setRGB(.42*mix.y,2.52*mix.y,9.3*mix.y)
+  blue.color.setRGB(.12*mix.y,.27*mix.y,mix.y)
+  ambient.color.lerpColors(sunTint,moonTint,dusk)
   const shade=furnishings(dt,c,night,running,lowered,ajar)
   ambient.intensity=(1.62-1.2*dusk)*(1-.63*shade)
   fill.intensity=(1.27-1.17*dusk)*(1-.96*shade)
-  finish.light.value=ease(finish.light.value,(night?.16:1)*(1-.68*shade),dt)
-  orangeLight.intensity=.22+.135*(1-dusk);under.intensity=.26+.36*(1-dusk)
+  orangeLight.position.set(.234+.065*mix.z,.15,-.174)
+  orangeLight.intensity=(.113-.044*dusk)*mix.x
+  under.intensity=(.59-.24*dusk)*mix.y
   playable.forEach((k,i)=>k.position.y=ease(k.position.y,i===pressed&&now<release?-.0038:0,dt))
   mouse.rotation.y=ease(mouse.rotation.y,lift==='mouse'?.74:0,dt)
   if(!reduced&&!lift&&mouse.position.y<.011)mouse.rotation.y=0
