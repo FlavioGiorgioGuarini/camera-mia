@@ -1,3 +1,4 @@
+import './rupture.mjs'
 import {strict as assert} from 'node:assert'
 import {readFileSync,readdirSync} from 'node:fs'
 import * as T from 'three'

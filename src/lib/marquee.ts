@@ -1,5 +1,6 @@
 import {inks,type Ink,type Proof} from './foil'
 import * as T from 'three'
+import {edition} from './edition'
 import {pressing3d} from './pressing3d'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
@@ -37,7 +38,7 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
    line(name,224,132,'#fff6df',832)
   }else{
    line(t.sponsor.toUpperCase(),91,70,tone.light,832)
-   line(t.brand3d,243,125,'#fff6df',842)
+   line(t.brand3d,243,125,'#fff6df',791)
   }
   ctx.direction='ltr';ctx.textAlign='left'
   ctx.fillStyle=tone.base;ctx.font='800 216px "Manrope Variable", Arial, sans-serif'
@@ -113,15 +114,28 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
  })
  const count=21,hoops=new T.InstancedMesh(new T.TorusGeometry(.098,.0049,lite?6:10,lite?48:80),copper,count)
  const spool=new T.Object3D()
- for(let i=0;i<count;i++){
-  const u=i/(count-1)-.5
-  spool.position.set(0,0,.181*u)
-  spool.rotation.set(u*.95,u*2.7,u*3)
-  spool.scale.setScalar(.91+.14*Math.cos(u*6.28));spool.updateMatrix()
-  hoops.setMatrixAt(i,spool.matrix)
-  hoops.setColorAt(i,new T.Color(i%4===0?0xfff9ea:0xffac55))
+ // The copper ribbon uncoils into a scalloped bezel around the record.
+ // Keep one draw call. Reuse the same matrices during both resting poses.
+ let lastOpening=-1
+ function shape(open:number){
+  if(open===lastOpening)return
+  for(let i=0;i<count;i++){
+   const u=i/(count-1)-.5
+   const x=T.MathUtils.smoothstep(open,.23*(u+.5),.77+.23*(u+.5))
+   const a=i*Math.PI*2/count
+   const r=.052*x
+   spool.position.set(Math.cos(a)*r,Math.sin(a)*r,.181*u*(1-x))
+   spool.rotation.set(u*.95*(1-x),u*2.7*(1-x),u*3*(1-x)+a*x)
+   spool.scale.setScalar(T.MathUtils.lerp(.91+.14*Math.cos(u*6.28),1.025,x))
+   spool.updateMatrix()
+   hoops.setMatrixAt(i,spool.matrix)
+   if(lastOpening<0)hoops.setColorAt(i,new T.Color(i%4===0?0xfff9ea:0xffac55))
+  }
+  hoops.instanceMatrix.needsUpdate=true
+  lastOpening=open
  }
- hoops.position.set(.203,0,.159);hoops.scale.setScalar(.655);root.add(hoops)
+ hoops.boundingSphere=new T.Sphere(new T.Vector3(),.235)
+ hoops.position.set(.203,0,.159);root.add(hoops)
  const centre=copper.clone();centre.defines={SOLAR_CORE:1}
  const sun=new T.Mesh(new T.SphereGeometry(.056,lite?20:36,lite?12:24),centre)
  hoops.add(sun)
@@ -134,13 +148,27 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
  halo.layers.set(1);halo.position.z=-.064;halo.raycast=()=>{};root.add(halo)
  const p=new T.Vector3()
  let pressing:ReturnType<typeof pressing3d>|undefined
- let clock=0
+ let clock=0,current:Proof|undefined
  function pose(){
   sweep.value=(clock%5.8)*780-150
-  if(!hoops.visible)pressing?.pose(clock)
-  hoops.rotation.set(.35+.38*Math.sin(clock*.91),.98+.43*Math.cos(clock*.8),-.62+clock*.34)
-  hoops.position.y=.009*Math.sin(clock*1.1)
-  halo.material.opacity=.56+.065*Math.sin(clock*1.42)
+  const {open,disc}=edition(clock,reduced,!!current?.name)
+  if(hoops.visible){
+   shape(open)
+   const loose=1-open
+   hoops.rotation.set((.35+.38*Math.sin(clock*.91))*loose,(.98+.43*Math.cos(clock*.8))*loose,-.62+clock*.34)
+   hoops.position.y=.009*Math.sin(clock*1.1)*loose
+   hoops.position.x=.203+.01*open
+   hoops.position.z=.159-.072*open
+   hoops.scale.setScalar(.655+.184*open)
+   sun.visible=disc<.92
+   sun.scale.setScalar(1-.99*disc)
+  }
+  if(disc>0&&!pressing){
+   pressing=pressing3d(root,lite)
+   pressing.print('CM','copper')
+  }
+  pressing?.pose(clock,disc,hoops.visible)
+  halo.material.opacity=.56+.065*Math.sin(clock*1.42)+.08*open
  }
  pose()
  function animate(dt:number,c:T.Camera){
@@ -149,7 +177,6 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
   if(p.z<0||p.z>1||Math.abs(p.x)>1.65||Math.abs(p.y)>1.45)return
   clock+=dt;pose()
  }
- let current:Proof|undefined
  function print(proof?:Proof){
   if(proof?.name===current?.name&&proof?.ink===current?.ink)return
   current=proof
@@ -158,7 +185,7 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
   halo.material.color.set(inks[ink].edge)
   hoops.visible=!name
   if(name)pressing??=pressing3d(root,lite)
-  pressing?.print(name,ink);pose()
+  pressing?.print(name||'CM',ink);pose()
  }
  return {animate,print,proof:()=>current}
 }

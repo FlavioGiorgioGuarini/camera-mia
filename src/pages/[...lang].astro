@@ -52,7 +52,11 @@ const cover=site.cover==='leon'?'leon':'studio'
 <details><summary>Data Sismic #01</summary><p>{t.etna}</p><a href={band} target="_blank" rel="noopener noreferrer">Bandcamp ↗</a></details>
 <aside id="collab" tabindex="-1" aria-label={t.sponsor}>
   <div class="proposal">
-    <div class="orb" aria-hidden="true"><div>{Array.from({length:21},(_,i)=><i style={'--angle:'+(i*6-60)+'deg;--step:'+(i-10)}></i>)}</div></div>
+    <div class="orb" aria-hidden="true"><div>{Array.from({length:21},(_,i)=><i style={'--angle:'+(i*6-60)+'deg;--step:'+(i-10)}></i>)}</div>
+      <span class="plinth demoPress" aria-hidden="true" dir="ltr">
+        <span class="wax"><span class="sticker"><span class="imprint">CM</span><span class="stamp">001  /  A</span></span></span>
+      </span>
+    </div>
     <div class="pitch">
       <div class="edition">{t.sponsor}</div>
       <h4>{t.brand3d}</h4>

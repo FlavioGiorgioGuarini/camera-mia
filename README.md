@@ -81,13 +81,19 @@ Il capitolo I usa le superfici elencate nei [crediti](public/licenses.txt). All�
 
 Quando compare **Leggi**, premi **E** o tocca il pulsante. Gira il foglio premendo **1**, toccando il disegno o scegliendo **Gira il foglio**. Sul retro trovi un altro disegno, un suono e una breve storia di fantasia. L’inseguimento rimane sospeso fino a quando premi **E** o **Riponi**. Il numero sul foglio identifica il disegno, il contatore in alto indica quanti ne hai raccolti.
 
+### La faglia
+
+Riponi l’ottavo foglio. La frattura si apre sotto la strada, la camera sale oltre le nuvole e i due emisferi si allontanano. Le scorie, il fronte di gas e i suoni della frattura invertono la corsa prima della discesa su Roma. Puoi usare **Pausa** o **Salta**. Il capitolo II inizia nel negozio.
+
+Solo all’ultimo tratto del bosco si caricano le [due mappe terrestri](public/orbit/credits.txt) già usate per il viaggio di ritorno. Se una delle immagini manca, il gioco disegna lo strato corrispondente. Con il profilo leggero le texture arrivano alla GPU a 1024 × 512. Il test di regressione in `scripts/rupture.mjs` controlla il riavvolgimento, l’audio e la chiusura durante il caricamento.
+
 La visuale posteriore riutilizza la scena. La camera ausiliaria renderizza su una superficie orizzontalmente invertita durante la guida. Il profilo leggero usa 288 × 96, quello dettagliato 480 × 160. Il movimento ridotto ferma i tergicristalli e disattiva lo zoom all'avvicinarsi della creatura. Il freno resta inserito dopo la conferma. La mancata frenata può costare fino a 260 HP.
 
 Con `node scripts/road.mjs` puoi controllare sterzata e frenata a quattro frequenze simulate, la geometria dei comandi e il ripristino del target grafico dopo un errore. Per provare il passaggio in WebGL, metti in pausa dopo il settimo foglio in auto, riprendi, supera le barriere e raggiungi a piedi la frana. Verifica che il retrovisore segua le manovre e che i comandi di guida scompaiano quando scendi.
 
 ## Partite già aperte
 
-I moduli in `public/_astro` conservano gli URL immutabili delle build dalla 3.0 alla 3.18. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
+I moduli in `public/_astro` conservano gli URL immutabili delle build dalla 3.0 alla 3.19. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
 
 Prima di sostituire una versione, confrontare i moduli JavaScript e i fogli di stile con la copia verificata di quella pubblicata. Conservare con il nome originale i file ancora necessari alle schede precedenti e registrarne lo SHA-256. Per provare l’aggiornamento lasciare aperto un capitolo, pubblicare, poi passare ai capitoli 06, 07 e 08 senza ricaricare. Se un import fallisce, il pulsante di ripresa richiede una pagina aggiornata e torna all’avviso del capitolo. Un salvataggio dello stesso capitolo viene offerto per primo. La ripresa richiede un gesto.
 
@@ -102,6 +108,8 @@ Da Oggetti scegli Sedia da studio, poi Siediti alla scrivania o Guarda sotto il 
 Apri [Roma](https://flaviogiorgioguarini.github.io/camera-mia/it/#domain-2) e attraversa l’arco XII. Al primo frammento la grata si chiude. Puoi saltare la sequenza con **Spazio**. Durante la fuga premi **1** o tocca **Voltati** per vedere il condottiero senza cambiare direzione. La vista ritorna automaticamente o con **Avanti**. Scatta prima che il braccio si distenda. Ogni tre frammenti viene aggiornato il salvataggio.
 
 ### Spazio sponsor e home studio
+
+Gli anelli di rame si aprono sul primo disco di Camera Mia. La scritta, il budget e il contatto restano fermi. La stessa anteprima è nella scheda HTML. Con movimento ridotto resta la scultura. Appena scegli il tuo nome il disco personalizzato prende il posto del campione.
 
 Tocca la scultura nella scheda sponsor, oppure selezionala con Tab e premi Invio, per provare il tuo marchio su un vinile. La stessa prova è disponibile dalla voce sotto il contatto. Il nome rimane nella pagina.
 

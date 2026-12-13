@@ -1,7 +1,7 @@
 import {inks,type Ink} from './foil'
 import * as T from 'three'
 
-// Wall-mounted pressing, generated only for visitors who try their own name.
+// Build the wall pressing once, on first reveal or customization.
 // Use a radial profile for the outer lip, lead-in and raised centre label.
 export function pressing3d(root:T.Group,lite:boolean){
  const record=new T.Group()
@@ -73,12 +73,15 @@ export function pressing3d(root:T.Group,lite:boolean){
   }
   map.needsUpdate=true
  }
- function pose(elapsed:number){
+ function pose(elapsed:number,reveal:number,framed=false){
+  record.visible=reveal>.001
+  if(!record.visible)return
+  record.scale.setScalar(reveal*(framed ? .77 : .86))
   // Pendulum movement keeps the lettering right side up.
   lacquer.uniforms.phase.value=elapsed*1.41
-  record.position.set(.204,.006*Math.sin(elapsed*1.3),.114)
+  record.position.set(framed ? .197 : .194,.004*Math.sin(elapsed*1.3),framed ? .138 : .114)
   record.rotation.set(.115*Math.cos(elapsed),-.16+.18*Math.sin(elapsed),.31*Math.sin(elapsed*.71)-.09)
  }
- pose(0)
+ pose(0,0)
  return {print,pose}
 }

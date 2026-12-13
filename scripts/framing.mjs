@@ -33,3 +33,21 @@ assert.equal(shade.image.data[0],255)
 assert(shade.image.data.some(x=>x<80))
 shade.dispose()
 console.log('PASS · workbench, microphone and sponsor fit '+sizes.length+' frames · wall occlusion')
+
+import {edition} from '../src/lib/edition.ts'
+for(let i=0;i<1800;i++){
+ const clock=i/60
+ for(const reduced of [true,false]){
+  assert.deepEqual(edition(clock,reduced,true),{open:0,disc:1})
+ }
+ assert.deepEqual(edition(clock,true,false),{open:0,disc:0})
+ const state=edition(clock,false,false)
+ for(const k of ['open','disc']){
+  assert(state[k]>=0&&state[k]<=1)
+  assert(Math.abs(state[k]-edition(clock+14,false,false)[k])<1e-8)
+  assert(Math.abs(state[k]-edition(clock+1/60,false,false)[k])<.025)
+ }
+ if(state.disc>.8)assert(state.open>.97)
+}
+assert.equal(edition(8,false,false).disc,1)
+console.log('PASS · stationary sponsor copy, record timing and personalized override')

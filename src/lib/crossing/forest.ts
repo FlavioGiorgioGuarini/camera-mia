@@ -17,6 +17,7 @@ import {Terrain} from './forest-land'
 import {markers,readLeaf} from './forest-leaf'
 import {fibre,stalker,receiver} from './forest-entities'
 import {localize} from './forest-text'
+import {rewindAudio} from './forest-rewind'
 import {collapse} from './forest-fall'
 
 type Stage='woods'|'drive'|'turn'|'chase'|'verge'|'rupture'
@@ -154,7 +155,8 @@ export const create:Factory=(w,resume)=>{
   const monster=fibre(root,map,w.high,w.mild)
   const jaw=monster.body
   const stranger=stalker(road,map,w.mild)
-  const quake=collapse(root,road,map)
+  const quake=collapse(root,road,map,siteBase,w.high),rewind=rewindAudio(w.audio)
+  const anchor=vec()
   const red=new T.PointLight(0xe54427,2,7)
   const ember=new T.PointLight(0xff9b54,3.8,5)
   root.add(red,ember)
@@ -165,7 +167,7 @@ export const create:Factory=(w,resume)=>{
   const brain=hunter(),overtake=roadChase(),layers=forestSound(w.audio)
   let rest=0,pulse=0,pursuit=false,warn=0
   let pathAt=-1,routeAt=-1,routeId=-1
-  let waypoint=[0,0],guide=[0,0],initial=vec(),orbital=false,scored=false
+  let waypoint=[0,0],guide=[0,0],initial=vec(),orbital=false
   const stand=markers(w,map),leaf=readLeaf(w)
   const letters=places.map(([x,z],i)=>{
     if(i<7&&(mask&(1<<i))){count++;return null}
@@ -198,6 +200,7 @@ export const create:Factory=(w,resume)=>{
     hands.root.visible=wet.rig.visible=w.driving
     if(!w.driving)rear.idle()
     if(s==='verge'){
+      quake.maps.request()
       vehicle.wheel.rotation.z=0
       w.camera.position.set(-1.59,1.64,roadEnd-1.6)
       w.camera.rotation.set(-.04,-.14,0,'YXZ')
@@ -264,7 +267,8 @@ export const create:Factory=(w,resume)=>{
     }
     if(s==='rupture'){
       w.music('rupture')
-      w.sound('impact');w.say(text.split,3)
+      w.say(text.split,3)
+      anchor.copy(jaw.position)
       initial=w.pos.clone()
       initial.y+=w.eye
       letters[7]!.base.visible=false
@@ -541,21 +545,28 @@ export const create:Factory=(w,resume)=>{
     const c=w.camera
     const t=elapsed
     w.hud(text.fault,'08 / 08')
+    rewind.update(t,w.mild)
     if(t<4.2){
       quake.split(t)
       const phase=ease(t,0,4.1)
-      const k=w.reduced?phase:phase*(.14+.86*phase**2)
-      const shake=w.reduced?0:(1-ease(t,1.35,2.7))*.066*Math.sin(39*t)
-      c.position.copy(initial).lerp(aim.set(1.4,w.reduced?57:82,-139),k)
-      if(!w.reduced){
-        c.position.x+=Math.sin(Math.PI*phase)*3.1
-        c.position.z+=Math.sin(Math.PI*phase)*4.7
-      }
+      const k=w.reduced?phase:phase*(.21+.79*phase**2)
+      const shake=w.reduced?0:(1-ease(t,1.35,2.7))*.054*Math.sin(39*t)
+      const sweep=w.reduced?0:Math.sin(Math.PI*phase)
+      c.position.copy(initial).lerp(aim.set(1.4,w.reduced?57:82,-136),k)
+      c.position.x+=sweep*3.1
+      c.position.z+=sweep*2.7
       c.position.y+=shake
-      c.lookAt(aim.set(0,.1,-145))
+      const lift=ease(t,1.28,2.69)
+      c.lookAt(aim.set(0,.1+lift*1.6,-145+lift*5.2))
       if(w.scene.fog instanceof T.FogExp2)w.scene.fog.density=.028*(1-.79*k)
-      red.position.set(0,1.5,-145);red.intensity=13
-      monster.pose(f.dt,11,true,.73)
+      red.position.set(0,1.5,-145);red.intensity=w.mild?8:13
+      // As the road tears, fibre tries to bridge the gap. Limit its reach
+      // to the last few metres of tarmac, even after a short final sprint.
+      const surge=ease(t,.14,2.28)
+      jaw.position.copy(anchor)
+      jaw.position.z-=surge*Math.min(9,Math.max(0,anchor.z+135))
+      const reach=Math.min(6.7,Math.max(.5,jaw.position.z+141))
+      monster.pose(f.dt,11,true,.73*surge,1-lift,false,false,reach,undefined,true)
     }else{
       if(!orbital){
         road.visible=chassis.visible=jaw.visible=atmosphere.visible=false
@@ -563,25 +574,25 @@ export const create:Factory=(w,resume)=>{
         if(w.scene.fog instanceof T.FogExp2)w.scene.fog.density=0
         w.scene.background=new T.Color(0x02030a)
         orbital=true
-        w.sound('rush')
       }
       const u=t-4.2
-      const dist=quake.orbit(u)
-      const wide=Math.max(1,Math.min(2.5,1.08/c.aspect))
+      const dist=quake.orbit(u,c.aspect,w.reduced||w.mild)
       const pull=ease(u,0,2.1)*(1-ease(u,7.37,8.75))
       const pan=w.reduced?0:Math.sin(Math.PI*pull)
-      c.position.set(.66*pan,.39*pan,dist*(1+(wide-1)*pull))
+      c.position.set(.66*pan,.39*pan,dist)
       c.lookAt(aim.set(0,0,0))
-      if(!scored&&u>3.1){w.sound('impact');scored=true}
     }
-    if(!transitioned&&(t>12.95||f.skip||f.pressed)){transitioned=true;w.done()}
+    if(!transitioned&&(t>12.95||f.skip||f.pressed)){transitioned=true;rewind.dispose();w.done()}
   }
   let lastMild:boolean|undefined
   return {
     ready:maps.ready.then(t=>[...t,...letters.flatMap(x=>x?[x.texture]:[])]),
     warmup(r){if(!roadStart||stage!=='verge')rear.warmup(r)},
-    beforeRender(r){if(stage==='chase')rear.draw(r)},
-    dispose(){layers?.dispose();engine?.dispose();rear.dispose();leaf.dispose()},
+    beforeRender(r){
+      if(stage==='chase')rear.draw(r)
+      else if(stage==='verge'||stage==='rupture')quake.maps.warm(r)
+    },
+    dispose(){quake.maps.close();rewind.dispose();layers?.dispose();engine?.dispose();rear.dispose();leaf.dispose()},
     tick(f){
       if(lastMild!==w.mild){
         lastMild=w.mild
@@ -590,6 +601,7 @@ export const create:Factory=(w,resume)=>{
       }
       if(transitioned)return
       elapsed+=f.dt
+      if(stage==='verge'||stage==='rupture')quake.maps.advance(f.dt)
       let close=0
       if(reading>=0){showPaper(f);return}
       if(stage==='woods'||stage==='verge')close=explore(f)

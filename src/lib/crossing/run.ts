@@ -245,7 +245,7 @@ export function run(host:HTMLElement,o:Options){
   }
   const osm=make('a',overlay,'attr','© OpenStreetMap contributors · ODbL')
   osm.href='https://www.openstreetmap.org/copyright';osm.target='_blank';osm.rel='noopener noreferrer'
-  if(chapter===6||chapter===7){
+  if(chapter===1||chapter===6||chapter===7){
    const credit=make('a',overlay,'attr','Solar System Scope · CC BY 4.0')
    credit.href='/camera-mia/orbit/credits.txt';credit.target='_blank';credit.rel='noopener noreferrer'
   }

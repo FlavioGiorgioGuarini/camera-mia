@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {rift} from './forest-rift'
+import {earthLayers,ejecta,orbitState} from './forest-orbit'
 import {vec,TAU,ceramic,seed,group,mesh,halo} from './forest-land'
 
 // Original procedural model. Cloud turbulence, coast displacement, night lights and a scattering rim.
@@ -55,9 +57,9 @@ void main(){
 `
 // Hand sketched geographic silhouettes, not a cartographic source.
 // Longitude/latitude vectors are only a mask for the procedural continental relief.
-function coastline(){
+function coastline(high:boolean){
   const c=document.createElement('canvas')
-  c.width=2048;c.height=1024
+  c.width=high?2048:1024;c.height=c.width/2
   const p=c.getContext('2d')!
   p.fillStyle='#000';p.fillRect(0,0,c.width,c.height)
   function poly(a:number[],colour='#fff'){
@@ -87,41 +89,70 @@ const frag=`
 varying vec3 point, norm, eye;
 uniform float time;
 uniform float fissure;
-uniform sampler2D continents;
+uniform sampler2D continents,day,vapour;
+uniform float useMap,useClouds,ignition;
 ${turbulence}
 void main(){
   vec3 n=normalize(norm),v=normalize(eye),p=normalize(point);
-  float ca=cos(.66),sa=sin(.66);
+  // The final descent is centred on Rome, 41.89 N 12.49 E.
+  float ca=cos(.73112),sa=sin(.73112);
   p.yz=mat2(ca,-sa,sa,ca)*p.yz;
-  float spin=.216+time*.127;
+  float spin=.218+time*.111;
   p.xz=mat2(cos(spin),-sin(spin),sin(spin),cos(spin))*p.xz;
   vec2 st=vec2(atan(p.x,p.z)*.15915494+.5,asin(clamp(p.y,-1.,1.))*.318309886+.5);
-  float relief=fractal(p*20.);
-  float dry=smoothstep(.01,.22,abs(p.y))*(1.-smoothstep(.48,.65,abs(p.y)))*(.4+.6*smoothstep(-.05,.13,p.y));
-  st+=.0105*(vec2(relief,fractal(p.zxy*30.+23.))-.5);
-  float land=texture2D(continents,st).r;
-  float shelf=texture2D(continents,st,3.8).r;
-  vec3 rock=mix(vec3(.019,.084,.048),vec3(.39,.248,.097),smoothstep(.26,.86,dry+relief*.54-.36));
-  rock=mix(rock,vec3(.29,.26,.23),smoothstep(.58,.8,relief));
-  vec3 sea=mix(vec3(.003,.024,.062),vec3(.017,.162,.188),shelf);
-  vec3 surface=mix(sea,rock*(.52+relief),land);
-  surface=mix(surface,vec3(.76,.87,.94),smoothstep(.87,.966,abs(p.y)+.23*(relief-.45)));
-  vec3 wind=p+vec3(time*.008,.06*sin(p.y*14.),time*.012);
-  float twist=fractal(wind*4.);
-  vec3 layer=wind*10.+vec3(twist*2.,twist*.6,-twist*1.6);
-  float cloud=smoothstep(.433,.715,fractal(layer)+abs(p.y)*.035);
-  vec3 sun=normalize(vec3(-.77,.44,.28));
-  float d=dot(sun,n),rim=pow(1.-clamp(dot(n,v),0.,1.),3.);
-  vec3 color=surface*(.039+max(0.,d)*1.7);
-  float shade=smoothstep(.48,.66,noise(layer+.09));
-  color*=1.-.28*shade;
-  color+=vec3(.65,.8,1.)*pow(max(0.,dot(reflect(-sun,n),v)),44.)*(1.-land);
-  float lights=smoothstep(.643,.89,noise(p*97.))*smoothstep(.76,.99,hash(floor(p*556.)));
-  color+=vec3(1.,.55,.2)*lights*land*(1.-shelf*.62)*(1.-smoothstep(-.12,.06,d))*(1.-smoothstep(.7,.87,abs(p.y)));
-  color=mix(color,vec3(.91,.97,.99)*(.021+max(0.,d+.14)),cloud*.97);
-  color+=rim*vec3(.09,.39,.86)*(.26+max(0.,d))+.058*vec3(.17,.48,.89)*max(d,.0);
-  float seam=abs(point.x-.056*sin(point.y*14.+point.z*6.)-.022*sin(53.*point.z-point.y*34.));
-  color+=vec3(1.,.28,.059)*exp(-seam*78.)*fissure;
+  vec3 sun=normalize(vec3(-.84,.32,.38));
+  float d=dot(sun,n),rim=1.-clamp(dot(n,v),0.,1.);
+  float relief=noise(p*72.)*.6+noise(p*211.)*.4;
+  vec3 surface=vec3(0.);
+  float land=0.;
+  if(useMap<1.){
+    vec2 skew=st+.009*(vec2(relief,fractal(p.zxy*30.+23.))-.5);
+    float dry=smoothstep(.04,.31,abs(p.y))*(1.-smoothstep(.5,.71,abs(p.y)));
+    land=texture2D(continents,skew).r;
+    vec3 rock=mix(vec3(.019,.084,.048),vec3(.39,.248,.097),smoothstep(.22,.91,dry+relief*.54-.36));
+    surface=mix(vec3(.003,.024,.062),rock*(.52+relief),land);
+    surface=mix(surface,vec3(.76,.87,.94),smoothstep(.87,.966,abs(p.y)+.23*(relief-.45)));
+  }
+  if(useMap>0.){
+    vec3 albedo=texture2D(day,st).rgb;
+    float water=smoothstep(.009,.051,albedo.b-albedo.r)*smoothstep(.002,.059,albedo.b-albedo.g);
+    land=mix(land,1.-water,useMap);
+    vec3 sea=mix(vec3(.001,.012,.048),vec3(.012,.148,.194),smoothstep(.045,.5,albedo.g));
+    vec3 ground=albedo*vec3(1.09,1.02,.91)*(.84+.31*relief);
+    surface=mix(surface,mix(ground,sea,water),useMap);
+  }
+  vec2 airUV=st+vec2(time*.0034+.0014*sin(p.y*26.+time),.0014*cos(p.x*23.-time*.6));
+  float cloud=0.,shadow=0.;
+  if(useClouds<1.){
+    vec3 wind=p+vec3(time*.008,.06*sin(p.y*14.),time*.012);
+    float twist=fractal(wind*4.);
+    cloud=smoothstep(.49,.69,fractal(wind*10.+vec3(twist*2.,twist*.6,-twist*1.6)));
+    shadow=cloud;
+  }
+  if(useClouds>0.){
+    float cell=texture2D(vapour,airUV).r;
+    cloud=mix(cloud,smoothstep(.084,.92,cell)*.94,useClouds);
+    shadow=mix(shadow,texture2D(vapour,airUV+vec2(-.0022,.0027)).r,useClouds);
+  }
+  vec3 color=surface*(.027+max(0.,d)*1.76)*(1.-.53*shadow);
+  float glare=pow(max(0.,dot(reflect(-sun,n),v)),72.);
+  color+=vec3(.63,.78,1.)*glare*(1.-land);
+  float twilight=1.-smoothstep(-.15,.084,d);
+  float lights=smoothstep(.56,.82,noise(p*44.))*smoothstep(.8,.975,hash(floor(p*800.)));
+  color+=vec3(1.,.51,.13)*lights*land*twilight*(1.-smoothstep(.7,.87,abs(p.y)));
+  vec3 lit=mix(vec3(1.,.56,.31),vec3(.93,.975,1.),smoothstep(-.04,.23,d));
+  color=mix(color,lit*(.014+1.04*max(0.,d+.095)),cloud);
+  // A low blue veil with a thin brighter edge towards the sun.
+  color+=vec3(.05,.24,.68)*(.048+pow(rim,2.4)*.68)*(.19+max(0.,d));
+  color+=vec3(.47,.81,1.)*pow(rim,8.)*(.09+max(0.,d));
+  float fault=point.x-.056*sin(point.y*14.+point.z*6.)-.022*sin(53.*point.z-point.y*34.);
+  float seam=abs(fault);
+  float ridge=noise(point*77.);
+  float open=smoothstep(.0,.31,ignition*1.53-abs(point.y+.24)-ridge*.14);
+  float branch=abs(fault+.18*(noise(point*12.)-.5)+.055*(ridge-.5));
+  float cracks=exp(-430.*branch)*exp(-17.*seam);
+  vec3 lava=vec3(1.,.21,.035);
+  color+=lava*open*(.84*exp(-seam*104.)+.82*cracks+.12*exp(-seam*23.))*(.36+ridge);
   gl_FragColor=vec4(color,1.);
   #include <colorspace_fragment>
 }`
@@ -142,34 +173,40 @@ function plateGeometry(s:number,inside:boolean){
   g.computeVertexNormals()
   return g
 }
-export function collapse(outer:T.Group,road:T.Group,glow:T.Texture){
+export function collapse(outer:T.Group,road:T.Group,glow:T.Texture,base:string,high:boolean){
+  const maps=earthLayers(base,high,coastline(high))
   const rand=seed(783)
   // Extruded fragments lift around a vein in the asphalt rather than revealing the scene edge.
   const ground=group(road,0,.064,-145)
   const grey=ceramic(0x484145,.06,.94)
   const fault={age:{value:0}}
+  const fracture=rift(ground,fault.age,seed(5321),turbulence,high)
   const opening=mesh(ground,new T.PlaneGeometry(13,47),new T.ShaderMaterial({
     uniforms:fault,transparent:true,depthWrite:false,
     vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`
       varying vec2 st;uniform float age;
       ${turbulence}
+      ${fracture}
       void main(){
         vec2 p=st*2.-1.;
-        float strength=smoothstep(.03,2.52,age);
-        float tip=smoothstep(.0,.32,age*.51-abs(p.y));
-        vec3 a=vec3(p.x*3.,p.y*17.,age*.34);
+        float z=-p.y*23.5;
+        float width=breadth(age,z);
+        float front=advance(age,z);
+        vec3 a=vec3(p.x*19.,p.y*59.,age*.44);
         float v=fractal(a);
-        float cut=p.x+.09*sin(p.y*18.)+.31*(fractal(vec3(p.y*18.,.2,1.))-.5);
-        float d=abs(cut)+.15*(v-.5);
-        float width=.018+.32*strength*(1.-abs(p.y));
-        float hot=1.-smoothstep(.0,width+.05,d);
-        float fork=exp(-abs(cut+.18*sin(17.*p.y+v*5.)+.18)*95.);
+        float cut=p.x*6.5-centre(z);
+        float d=abs(cut)+.24*(v-.5);
+        float hot=1.-smoothstep(.0,.025+width*front,d);
+        float fork=exp(-abs(cut+.51*sin(z*1.6+v*5.)+.96)*36.);
         float detail=fractal(a*3.+vec3(v));
-        float heat=hot*(.8+detail*.37)+.61*fork;
-        vec3 c=mix(vec3(.096,.017,.007),vec3(1.,.112,.012),smoothstep(.0,.52,heat));
-        c+=vec3(.67,.54,.117)*pow(max(.0,heat),4.)*detail;
-        gl_FragColor=vec4(c,tip*min(1.,heat*4.)*(1.-smoothstep(.68,1.,abs(p.y))));
+        float vein=abs(v+.4*detail-.64);
+        float line=exp(-34.*vein);
+        float heat=hot*(.42+.32*detail+.33*line)+.39*fork;
+        vec3 c=mix(vec3(.019,.007,.006),vec3(.96,.065,.002),smoothstep(.08,.72,heat));
+        c+=vec3(.97,.47,.045)*pow(max(.0,heat),4.)*(.7+line);
+        float a1=front*smoothstep(.04,.18,heat)*(1.-smoothstep(.62,.8,abs(p.y)));
+        gl_FragColor=vec4(c,a1);
         #include <colorspace_fragment>
       }`
   }))
@@ -177,8 +214,8 @@ export function collapse(outer:T.Group,road:T.Group,glow:T.Texture){
   const slabs=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),grey,180)
   slabs.frustumCulled=false;ground.add(slabs)
   const chunks=Array.from({length:slabs.count},(_,i)=>{
-    const z=(rand()-.5)*36,s=i%2?1:-1
-    return {s,z,x:-.58*Math.sin(z*.77)+s*rand()*.57,r:.18+rand()**2*.96,off:Math.abs(z)*.083+rand()*.5,rise:rand()*1.76,tilt:rand()*3}
+    const z=(rand()-.5)*34,s=i%2?1:-1
+    return {s,z,x:-.58*Math.sin(z*.77)+s*rand()*.57,r:.078+rand()**2*.47,off:Math.abs(z)*.083+rand()*.5,rise:rand()*1.56,tilt:rand()*3}
   })
   const smoke=Array.from({length:15},(_,j)=>{
     const s=halo(ground,glow,0xea481e,0,.21,(j-7)*2,4,0)
@@ -217,7 +254,8 @@ export function collapse(outer:T.Group,road:T.Group,glow:T.Texture){
   const stars=new Float32Array(5300*3)
   for(let i=0;i<stars.length;i++)stars[i]=(rand()-.5)*318
   space.add(new T.Points(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(stars,3)),new T.PointsMaterial({color:0xb6cbd8,size:.114,fog:false})))
-  const uniforms={time:{value:0},fissure:{value:0},continents:{value:coastline()}}
+  const uniforms={time:{value:0},fissure:{value:0},ignition:{value:0},...maps.uniforms}
+  const burst=ejecta(space,high,seed(8211),turbulence)
   const crust=new T.ShaderMaterial({vertexShader:vert,fragmentShader:frag,uniforms})
   const fire=new T.ShaderMaterial({
     uniforms,side:T.DoubleSide,fragmentShader:magma,
@@ -295,22 +333,23 @@ export function collapse(outer:T.Group,road:T.Group,glow:T.Texture){
     mist(t)
     chunks.forEach(({x,z,s,r,rise,off,tilt},i)=>{
       const k=T.MathUtils.smoothstep(t,off,off+2.01)
-      m.position.set(x+s*k*(2+r*2),k*(rise+.21),z+(tilt-1.5)*k)
+      m.position.set(x+s*k*(1.9+r*2),Math.sin(k*3.14159)*rise+.06*k,z+(tilt-1.5)*k)
       m.rotation.set(tilt*k,tilt,s*k*1.6)
       const size=r*k
       m.scale.set(size,.39*size,size*1.41)
       m.updateMatrix();slabs.setMatrixAt(i,m.matrix)
     })
     slabs.instanceMatrix.needsUpdate=true
-    smoke.forEach((v,i)=>v.material.opacity=T.MathUtils.smoothstep(t,.12*Math.abs(i-7),2.01)*.64)
+    smoke.forEach((v,i)=>v.material.opacity=T.MathUtils.smoothstep(t,.12*Math.abs(i-7),2.01)*.42)
   }
-  function orbit(t:number){
+  function orbit(t:number,aspect:number,quiet:boolean){
     space.visible=true
     mist(t+4.2)
-    const lens=T.MathUtils.smoothstep(t,0,2.2)
-    const breakage=T.MathUtils.smoothstep(t,2.1,4.46)*(1-T.MathUtils.smoothstep(t,5.23,7.23))
-    const e=breakage**2
-    uniforms.time.value=t<=4.79?t:4.79-(t-4.79)*1.21
+    const state=orbitState(t,aspect)
+    const breakage=state.split,e=breakage**2
+    burst(state,quiet)
+    uniforms.time.value=state.time
+    uniforms.ignition.value=state.ignition
     uniforms.fissure.value=Math.min(1,breakage*8)
     air.visible=uniforms.fissure.value<1
     halves.forEach((g,i)=>{
@@ -332,7 +371,7 @@ export function collapse(outer:T.Group,road:T.Group,glow:T.Texture){
       pieces.setMatrixAt(i,m.matrix)
     })
     pieces.instanceMatrix.needsUpdate=true
-    return 10.37+22.63*lens*lens+13*breakage-22.48*T.MathUtils.smoothstep(t,7.43,8.75)
+    return state.distance
   }
-  return {split,orbit}
+  return {split,orbit,maps}
 }
