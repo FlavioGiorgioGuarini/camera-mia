@@ -85,13 +85,15 @@ Con `node scripts/road.mjs` puoi controllare sterzata e frenata a quattro freque
 
 ## Partite già aperte
 
-I moduli in `public/_astro` conservano gli URL immutabili delle build dalla 3.0 alla 3.14. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
+I moduli in `public/_astro` conservano gli URL immutabili delle build dalla 3.0 alla 3.15. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
 
 Prima di sostituire una versione, confrontare i moduli JavaScript e i fogli di stile con la copia verificata di quella pubblicata. Conservare con il nome originale i file ancora necessari alle schede precedenti e registrarne lo SHA-256. Per provare l’aggiornamento lasciare aperto un capitolo, pubblicare, poi passare ai capitoli 06, 07 e 08 senza ricaricare. Se un import fallisce, il pulsante di ripresa richiede una pagina aggiornata e torna all’avviso del capitolo. Un salvataggio dello stesso capitolo viene offerto per primo. La ripresa richiede un gesto.
 
 ### Spazio sponsor e home studio
 
 Apri `/camera-mia/it/#collab` per l’invito. Con JavaScript attivo apri **Prova il tuo brand su vinile**, inserisci un nome, scegli rame, azzurro o lilla e ascolta il motivo originale. Se lasci il nome vuoto, il disco porta la scritta Camera Mia. Trascina il disco o usa le frecce orizzontali sul comando di rotazione. **Guarda l’insegna nella stanza** carica la scena su richiesta e applica la tua scelta a etichetta, riflessi e insegna. Tocca il disco per riaprire la scheda e cambiare colore. La chiusura della stanza ripristina la grafica. Il nome non entra in un URL, un archivio o un messaggio. Contatto e importo sono disponibili anche senza JavaScript o WebGL.
+
+Se il primo import della stanza si interrompe durante il trasferimento, il sito riprova una sola volta dopo 650 ms mentre il browser risulta online. Chiudendo l’anteprima del disco annulli l’apertura. Se la stanza resta indisponibile puoi ancora contattare Flavio e salvare il poster dal portfolio già aperto.
 
 Nella stanza scegli **Oggetti → Ableton Push 3**. Ogni riga corrisponde a un timbro e ogni colonna a un ottavo. Attiva Sequenza e scegli i pad, oppure premi Ascolta sulla griglia vuota per un esempio. Uscendo dalla scheda si ferma il ritmo. In primo piano puoi anche toccare i pad e trascinare i controlli in 3D. Su **Volt 476P** ogni ingresso regola due righe consecutive. Il controllo MON agisce sul mix e Prova segnale fa sentire i quattro ingressi in ordine. Il microfono del dispositivo resta inutilizzato. Le simulazioni hanno finalità illustrative. Non implicano collaborazioni con i produttori.
 

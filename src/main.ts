@@ -30,9 +30,9 @@ enableCopy(el('copy'),document.querySelector('#contact h2')!)
 function sponsorCard(proposal:HTMLElement,initial?:Proof){
  enableCopy(proposal.querySelector('.copyEmail')!,proposal.querySelector('.inquiry bdi')!)
  watch?.observe(proposal)
- return pressing(proposal.querySelector('.pitch')!,t,async proof=>{
+ return pressing(proposal.querySelector('.pitch')!,t,async (proof,signal)=>{
   if(isLoading)return false
-  if(!visit.open&&!await enterRoom())return false
+  if(!visit.open&&!await enterRoom(signal))return false
   if(card.open)card.close()
   room!.printSign(proof);room!.focus('sponsor')
   return true
@@ -437,12 +437,34 @@ function sharedEntrance(){
 window.addEventListener('hashchange',sharedEntrance)
 sharedEntrance()
 el('menu').onclick=()=>{panel(t.gear);for(const [id,k] of Object.entries(gear))add(t[k]||k,()=>openObject(id))}
-async function enterRoom(){if(isLoading)return false;isLoading=true;el('status').textContent=t.load;try{
- const {createRoom}=await import('./lib/room')
- room??=await createRoom(visit,t,openObject)
- visit.showModal();room.resume();el('status').textContent='';return true
-}catch(error){console.warn(error);el('status').textContent=t.error;return false}
-finally{isLoading=false}}
+const loadRoom=()=>import('./lib/room')
+async function enterRoom(signal?:AbortSignal){
+ if(isLoading||signal?.aborted)return false
+ isLoading=true
+ const status=el('status')
+ status.textContent=t.load
+ try{
+  // A transient Pages error can interrupt the first import. Retry only the
+  // module, once. Never create a second renderer or reset the visitor's proof.
+  const source=await loadRoom().catch(async error=>{
+   if(!(error instanceof TypeError)||signal?.aborted||!navigator.onLine)throw error
+   await new Promise(resolve=>setTimeout(resolve,650))
+   if(signal?.aborted)return
+   return loadRoom()
+  })
+  if(!source||signal?.aborted)return false
+  room??=await source.createRoom(visit,t,openObject)
+  if(signal?.aborted)return false
+  visit.showModal();room.resume();status.textContent=''
+  return true
+ }catch(error){
+  if(!signal?.aborted){console.warn(error);status.textContent=t.error}
+  return false
+ }finally{
+  if(signal?.aborted)status.textContent=''
+  isLoading=false
+ }
+}
 el('enter').onclick=()=>void enterRoom()
 el('leave').onclick=()=>visit.close()
 visit.onclose=()=>{if(room?.engaged('fan'))room.act('fan');room?.printSign();room?.pause()}

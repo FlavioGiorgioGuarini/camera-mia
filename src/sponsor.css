@@ -119,6 +119,15 @@ html:has(#collab:target){scroll-behavior:auto}
 @media(min-width:1050px){#card[data-item=push] #body .channels input[type=range]{height:80px}}
 .pressing .seeSign,#body .pressing .seeSign{width:100%;margin-top:13px;border:1px solid #e59170a6;min-height:44px;background:#ff794117;color:#ffc79f;font:650 15px/1.3 'Manrope Variable',sans-serif;padding:11px 15px;border-radius:12px}
 #portfolio .pressing .seeSign:is(:hover,:focus-visible),#body .pressing .seeSign:hover{background:#ff935a;color:#1c1219}
+.pressing .seeSign[aria-busy]{position:relative;overflow:hidden;cursor:progress}
+.pressing .seeSign[aria-busy]::after{
+ content:'';position:absolute;bottom:0;left:0;width:100%;height:3px;
+ background:linear-gradient(90deg,transparent,var(--foil-light),var(--foil-base),transparent)
+}
+@media(prefers-reduced-motion:no-preference){
+ .pressing .seeSign[aria-busy]::after{animation:pressLight 1.25s ease-in-out infinite alternate}
+ @keyframes pressLight{from{transform:translateX(-65%)}to{transform:translateX(65%)}}
+}
 .pressing .printStatus:not(:empty){display:block;font-size:14px;line-height:1.55;padding-block-start:12px}
 .finishes{display:flex;align-items:center;gap:3px;margin-top:8px;isolation:isolate}
 .finishes .chosen{color:var(--foil-light);font:500 13px/1.35 var(--mono);margin-inline-end:auto;overflow-wrap:anywhere}

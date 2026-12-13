@@ -3,7 +3,7 @@ import {poster} from './poster'
 import {gameContext,strike,controls} from './audio'
 
 // A local, disposable label. No form, persistent storage, remote fonts or URLs.
-export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Proof)=>Promise<boolean>,initial?:Proof){
+export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Proof,signal:AbortSignal)=>Promise<boolean>,initial?:Proof){
  const copy=<K extends keyof HTMLElementTagNameMap>(tag:K,parent:HTMLElement,cls:string)=>{
   const e=document.createElement(tag);e.className=cls;parent.append(e);return e
  }
@@ -82,11 +82,18 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
   }catch{status.textContent=t.error}
   finally{save.disabled=false;save.removeAttribute('aria-busy')}
  }
+ let pending:AbortController|undefined
  view.onclick=async()=>{
-  view.disabled=true;stop();status.textContent=t.load
-  const shown=await wall({name:brand(),ink})
-  status.textContent=shown?'':t.error;view.disabled=false
-  if(shown)shell.open=false
+  const request=pending=new AbortController()
+  view.disabled=true;view.setAttribute('aria-busy','true');stop();status.textContent=t.load
+  try{
+   const shown=await wall({name:brand(),ink},request.signal)
+   if(request.signal.aborted)return
+   status.textContent=shown?'':t.error
+   if(shown)shell.open=false
+  }finally{
+   view.disabled=false;view.removeAttribute('aria-busy');pending=undefined
+  }
  }
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  let angle=0,spin=0,frame=0,last=0,playing=false,origin=0,beat=-1,delay=0
@@ -192,6 +199,7 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
   }else close()
  }
  function close(){
+  pending?.abort()
   stop();status.textContent='';watch?.disconnect();document.removeEventListener('visibilitychange',hide)
   input.value=original;angle=0;color(initial?.ink??'copper');title();rotate()
  }
