@@ -1,11 +1,12 @@
+import {laneExtent} from './rome-line'
 import {transmission} from './rome-dials'
 import {roadReverse} from './rome-reverse'
 import {wakeSound} from './rome-wake-sound'
 import * as T from 'three'
 import type {World,Frame} from './api'
-import {along,clamp,district,group,pi,street,vec,yaw} from './rome-art'
+import {along,clamp,district,group,pi,street,vec,riding} from './rome-art'
 import {flightFromXII} from './rome-flock'
-import {piazzaCamera,revealAt} from './rome-entry'
+import {piazzaCamera,revealAt,stepOff} from './rome-entry'
 import {tyreWake} from './rome-water'
 import {createBike} from './rome-bike'
 import {createHorde} from './rome-horde'
@@ -20,27 +21,7 @@ export const bellsAt=[610,1540,2320]
 const encounters=[184,313,452,753,869,998,1122,1207,1634,1767,1889,2012,2114,2210,2450,2566,2677,2791,2927,3051]
   .map((at,i)=>({at,side:[-1,1,-1,-1,1,1,-1,1][i%8],slot:(i*3)%8,double:i>1&&i%3!==0}))
 
-// Limit speed by the turning angle and the braking distance available in
-// front of the rider. The distance along the surveyed polyline stays unscaled.
-const corners=street.pts.slice(1,-1).map((b,i)=>{
-  const turn=Math.abs(wrap(yaw(b,street.pts[i+2])-yaw(street.pts[i],b)))
-  const cap=clamp(265/(1+(turn/.39)**1.62),28,240)
-  return {at:street.lengths[i+1],cap}
-}).filter(c=>c.cap<240)
-function limitAt(s:number){
-  let limit=Math.min(240,3.6*Math.sqrt(2*17*Math.max(0,street.size-s)))
-  for(const {at,cap} of corners){
-    const d=at-s
-    if(d>=-4&&d<169)limit=Math.min(limit,Math.sqrt(cap*cap+2*3.6*3.6*15*Math.max(0,d-5)))
-  }
-  return limit
-}
-function heading(s:number,radius:number){
-  return yaw(street.point(s-radius),street.point(s+radius))
-}
-function offset(s:number,lane:number){
-  return along(street.point(s),heading(s,3),0,lane)
-}
+const {point:offset,heading,limitAt}=riding
 
 // Original motor harmonics, synchronized to speed through a six-ratio curve.
 // The same effect bus handles mute, pause, transitions and tab visibility.
@@ -134,7 +115,11 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
       for(let j=0;j<(e.double?2:1);j++){
         const mob=mobs[(e.slot+j)%mobs.length]
         const d=e.at+j*1.49+(distance>0?Math.min(11,distance*.15):0)
-        const x=-sideTarget*(j?1.72:.329)+(!w.reduced?.166*Math.sin(5.41*f.time+j*2.7)*threat:0)
+        // Recoil away from the open lane as the bike passes. Give a clean
+        // dodge room for the rider's lean without changing the damage gate.
+        const pass=1-T.MathUtils.smoothstep(Math.abs(distance),4,24)
+        const swing=w.reduced?0:.166*Math.sin(5.41*f.time+j*2.7)*threat*(1-pass)
+        const x=-sideTarget*T.MathUtils.lerp(j?1.72:.329,j?2.16:(w.mild?1.23:.88),pass)+swing
         mob.visible=true;mob.position.copy(offset(d,x))
         mob.rotation.y=heading(d,4)+sideTarget*(j?.24:.06)
         if(!w.reduced)mob.position.y=.054*Math.abs(Math.sin(f.time*8.6+j))
@@ -159,13 +144,9 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     let s=prev
     if(launched){
       age+=dt
-      const cruise=w.mild?116:154,cap=limitAt(s)
-      const want=Math.min(cap,(cruise+(240-cruise)*throttle)*(1-brake))
-      const gain=throttle*36+29
-      kph=clamp(kph+clamp(want-kph,-dt*(brake>.15?91:68),dt*gain),0,240)
-      // Numerical integration in metres, no hidden distance multiplier.
-      s=Math.min(street.size,s+dt*kph/3.6)
-      const corridor=1.81*clamp((street.size-s)/39,0,1)
+      const step=riding.advance(s,kph,dt,throttle,brake,w.mild)
+      kph=step.speed;s=step.metres
+      const corridor=laneExtent*clamp((street.size-s)/39,0,1)
       side=clamp(side+dt*steer*(w.mild?6.33:5.72),-corridor,corridor)
       motion=followed(motion,steer,dt,13)
       if(!mid&&s>=1344)mid=.001
@@ -179,7 +160,7 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     }
     if(airborne>=0)wings(airborne+=dt)
     const rear=!w.reduced&&launched&&((intro&&age<1.38)||(mid>0&&mid<1.42))
-    const near=heading(s,3.55),hd=heading(s,5+ratio*10)
+    const near=heading(s),hd=heading(s,3+ratio*7,side)
     const bend=wrap(heading(s+7+ratio*9,8)-hd)
     const leanTarget=launched?clamp(-motion*.301+bend*.66,-.52,.52):0
     lean=followed(lean,leanTarget,dt,7)
@@ -198,7 +179,8 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     // The rear lens overhangs the tyre. Light follows the fairing through a
     // bank and brightens under braking, including the automatic slow-downs.
     tail.position.set(0,.84,1.065).applyQuaternion(model.bike.quaternion).add(p)
-    const stop=launched?Math.max(brake,T.MathUtils.smoothstep(kph-limitAt(s),0,15)):0
+    const braking=kph-limitAt(s+kph/3.6*.28)
+    const stop=launched?Math.max(brake,T.MathUtils.smoothstep(braking,0,10)):0
     tail.intensity=followed(tail.intensity,1.35+stop*6.8,dt,16)
     spray?.(p,near,model.bike.visible?ratio:0,stop,dt)
     const eyeBob=w.reduced?0:Math.sin(f.time*18)*ratio*.007
@@ -221,6 +203,7 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
       cam.position.copy(p);cam.position.y=1.349+eyeBob
       cam.rotation.set(-.096,hd+bend*.069,w.reduced?0:lean*.33,'YXZ')
     }
+    if(launched&&!w.reduced)stepOff(cam,p,left)
     if(rear&&!inRearView)w.say("",0)
     if(inRearView&&!rear)w.say(mid>0?text.pursuit:text.streetIntro,mid>0?1.7:3.2)
     inRearView=rear

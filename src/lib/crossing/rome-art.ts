@@ -1,3 +1,4 @@
+import {rideLine} from './rome-line'
 import {forecourt} from './rome-piazza'
 import {porta} from './rome-gate'
 import {hypogeum} from './rome-hypogeum'
@@ -44,6 +45,7 @@ export class Track {
   }
 }
 export const street=new Track([...path(data.route),vec(122,0,0),vec(97.5,0,0)])
+export const riding=rideLine(street)
 export const district=(n:number)=>String(data.labels.filter(a=>Number(a[0])<=n).at(-1)?.[1]||'Roma')
 export const oval=(t:number,a:number,b:number,y=0)=>vec(Math.cos(t)*a,y,Math.sin(t)*b)
 export const passage=new Track([
@@ -608,7 +610,8 @@ export function* city(a:Art,g:T.Group,high:boolean){
       }
     }
     if(clear&&d%60&&high){
-      const car=along(p,hd,0,-side*3.44),carTint=[0x243847,0x913930,0x7d7a71][Math.floor(rnd()*3)]
+      const car=along(p,hd,0,-3.54),carTint=[0x243847,0x913930,0x7d7a71][Math.floor(rnd()*3)]
+      if(!riding.parkingSpace(d,car,hd))continue
       a.put(ch,'pool',0x050408,car.x,.015,car.z,3.7,1,7.44,hd,'shade')
       a.put(ch,'auto',carTint,car.x,0,car.z,1,1,1,hd,'iron')
       a.put(ch,'glass',0x172b33,car.x,0,car.z,1,1,1,hd,'iron')
@@ -648,7 +651,7 @@ export function* city(a:Art,g:T.Group,high:boolean){
   crossroads(a,chunk,high)
   yield
   for(const [t,name] of data.labels){
-    const p=street.point(Number(t)+5),hd=street.heading(Number(t)+5),signPos=along(p,hd,0,-3.65)
+    const p=street.point(Number(t)+5),hd=street.heading(Number(t)+5),signPos=along(p,hd,0,-3.9)
     const ch=chunk(signPos)
     box(ch,0x595955,signPos.x,3.051,signPos.z,3.613,.677,.121,hd,'iron')
     a.put(ch,'round',0x5d615b,signPos.x,1.68,signPos.z,.09,3.36,.09)

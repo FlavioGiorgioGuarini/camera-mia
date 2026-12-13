@@ -9,7 +9,7 @@ import * as T from 'three'
 import type {Factory,Frame} from './api'
 import labels from './rome-hud.json'
 import {bellsAt as gates,createRide} from './rome-street'
-import {Art,amphitheatre,city,clamp,district,group,halo,passage,pi,prng,rung,shards,street,tau,vec,yaw,along,type Track} from './rome-art'
+import {Art,amphitheatre,city,clamp,district,group,halo,passage,pi,prng,rung,shards,street,riding,tau,vec,yaw,along,type Track} from './rome-art'
 
 type Built<T> = T extends Generator<void,infer R> ? R : never
 type Area='store'|'street'|'vault'|'roof'
@@ -47,8 +47,8 @@ export const create:Factory=(w,raw)=>{
   const sky=new T.Color(0x3e5264),fog=new T.FogExp2(sky,high?.008:.013)
   scene.background=sky;scene.fog=fog
   const beacons=gates.map((d,i)=>{
-    const b=group(roads),hd=street.heading(d)
-    b.position.copy(along(street.point(d),hd,0,1.88));b.rotation.y=hd
+    const b=group(roads),hd=riding.heading(d)
+    b.position.copy(riding.point(d,1.88));b.rotation.y=hd
     // The bells hover above the right lane. A rider can pass beneath the bell.
     a.put(b,'round',0x2d2726,2.77,2.24,0,.112,4.48,.112,0,'iron')
     a.box(b,0x354039,1.35,4.41,0,2.93,.11,.115,0,'iron')
@@ -174,7 +174,7 @@ export const create:Factory=(w,raw)=>{
       pos.set(-141,15,0);w.yaw=pi/2
       w.say(text.roofIntro)
     }else{
-      const track=area==='street'?street:passage
+      const track=area==='street'?riding:passage
       pos.copy(track.point(s));w.yaw=track.heading(s)
       if(area==='vault'&&count)guard!.start(Math.max(7.5,s-15))
       checkpointAt=Math.floor(s/385)*385

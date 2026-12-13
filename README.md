@@ -123,9 +123,15 @@ La visuale posteriore riutilizza la scena. La camera ausiliaria renderizza su un
 
 Con `node scripts/road.mjs` puoi controllare sterzata e frenata a quattro frequenze simulate, la geometria dei comandi e il ripristino del target grafico dopo un errore. Per provare il passaggio in WebGL, metti in pausa dopo il settimo foglio in auto, riprendi, supera le barriere e raggiungi a piedi la frana. Verifica che il retrovisore segua le manovre e che i comandi di guida scompaiano quando scendi.
 
+### In moto a Roma
+
+Il percorso del capitolo II è lungo 3.165 m arrotondati. La moto rallenta prima delle svolte. Puoi tenere premuto **W** e concentrarti sulle frecce di schivata. Per prendere una campana spostati a destra quando arriva l'avviso azzurro. Se usi lo stick, spingilo verso l'alto e poi inclinalo nella direzione indicata. Dopo l'ultima creatura, all'arrivo in piazza, il tachimetro scompare. Premi **E** o **Apri XII**.
+
+Il tracciato di gioco deriva dai dati OSM del progetto. Le distanze dei salvataggi si riferiscono alla polilinea originale. La traiettoria raccorda gli spigoli in ingresso e in uscita, conservando i riferimenti per la posizione delle campane e degli incontri. Edifici, parcheggi e arredo urbano sono ricostruzioni sceniche. Per verificare la traiettoria esegui `node scripts/rome-line.mjs`, per il passaggio a piedi `node scripts/entry.mjs`. Entrambi sono inclusi in `npm test`.
+
 ## Partite già aperte
 
-I moduli in `public/_astro` conservano gli URL immutabili delle build dalla 3.0 alla 3.29. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
+I moduli in `public/_astro` conservano gli URL immutabili delle build fino alla 3.45. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
 
 Prima di sostituire una versione, confrontare i moduli JavaScript e i fogli di stile con la copia verificata di quella pubblicata. Conservare con il nome originale i file ancora necessari alle schede precedenti e registrarne lo SHA-256. Per provare l’aggiornamento lasciare aperto un capitolo, pubblicare, poi passare ai capitoli 06, 07 e 08 senza ricaricare. Se un import fallisce, il pulsante di ripresa richiede una pagina aggiornata e torna all’avviso del capitolo. Un salvataggio dello stesso capitolo viene offerto per primo. La ripresa richiede un gesto.
 

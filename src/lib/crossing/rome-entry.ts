@@ -2,6 +2,18 @@ import {MathUtils, PerspectiveCamera, Quaternion, Vector3} from 'three'
 
 const {smoothstep,lerp}=MathUtils
 const target=new Vector3()
+const onFoot=new Quaternion().setFromAxisAngle(new Vector3(0,1,0),Math.PI/2)
+// Lift over the saddle before settling into the same pose used by the
+// walking camera. The last four metres of the approach run along -X.
+export function stepOff(cam:PerspectiveCamera,p:Vector3,left:number){
+ if(left>=7.5)return
+ const move=1-MathUtils.smootherstep(left,0,7.5)
+ const settle=1-MathUtils.smootherstep(left,0,4)
+ cam.position.x=lerp(cam.position.x,p.x,move)
+ cam.position.z=lerp(cam.position.z,p.z,move)
+ cam.position.y=lerp(cam.position.y,1.64,settle)
+ cam.quaternion.slerp(onFoot,move)
+}
 /** Metres to go, on the clear stretch after the last threat. Bank across the
  * square, descend over the lamps, match the chase camera at the kerb. */
 export const revealAt=82

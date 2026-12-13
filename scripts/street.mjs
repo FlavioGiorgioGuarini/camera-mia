@@ -1,5 +1,6 @@
 import './road-water.mjs'
 import './entry.mjs'
+import './rome-line.mjs'
 import './vigil.mjs'
 import {strict as assert} from 'node:assert'
 import {readFileSync} from 'node:fs'

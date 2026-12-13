@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {piazzaCamera,revealAt,releaseAt,thresholdTime,crossingAt,throughXII,unlock} from '../src/lib/crossing/rome-entry.ts'
+import {piazzaCamera,stepOff,revealAt,releaseAt,thresholdTime,crossingAt,throughXII,unlock} from '../src/lib/crossing/rome-entry.ts'
 import {flightFromXII} from '../src/lib/crossing/rome-flock.ts'
 import {porta} from '../src/lib/crossing/rome-gate.ts'
 
@@ -62,6 +62,12 @@ for(const aspect of [.45,.75,1,1.6,2.4]){
   piazzaCamera(cam,new T.Vector3(97.5+left,0,0),left)
   valid()
   assert.ok(cam.position.x>97.5+left)
+  stepOff(cam,new T.Vector3(97.5+left,0,0),left)
+  valid()
+  if(left===0){
+   assert.ok(cam.position.distanceTo(new T.Vector3(97.5,1.64,0))<1e-8)
+   assert.ok(cam.getWorldDirection(new T.Vector3()).x<-.99999)
+  }
  }
 }
 for(const rate of [30,60,120]){
