@@ -64,7 +64,7 @@
 #retro #systemFolder .macFiles bdi{background:white;color:#101010;max-width:100%;padding:3px 4px}
 #retro #systemFolder .macFiles button:is(:hover,:focus-visible,[aria-pressed=true]) bdi{color:white;background:#101010}
 #retro #systemFolder .macFiles svg{width:clamp(56px,10vmin,90px);filter:none;flex:none}
-#retro #systemFolder #cameraFile[aria-pressed=true] svg{filter:invert(1);background:white}
+#retro #systemFolder #cameraFile:active svg{filter:invert(1);background:white}
 #retro #systemFolder.list .macFiles{
  display:flex;flex-direction:column;justify-content:start;align-items:stretch;padding:4px 9px
 }

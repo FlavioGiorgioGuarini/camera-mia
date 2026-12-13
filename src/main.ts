@@ -16,12 +16,12 @@ const lang=document.documentElement.lang,t=texts(lang)
 const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
 const btn=(label:string,action:()=>void)=>{const b=document.createElement('button');b.textContent=label;b.onclick=action;return b}
 const redirecting=document.documentElement.hasAttribute('data-redirecting')
-el<HTMLSelectElement>('lang').onchange=e=>{const code=(e.target as HTMLSelectElement).value;if(!(code in langs))return;try{localStorage.setItem('camera.language',code)}catch{}location.assign(base+code+'/'+(location.hash==='#collab'?'':location.hash))}
-function time(){document.querySelector('time')!.textContent=new Date().toLocaleTimeString('it-IT',{timeZone:'Europe/Rome',hour:'2-digit',minute:'2-digit'})}
-time();setInterval(time,30000)
-let slide=el('counter').textContent==='02'?1:0
-function show(delta:number){slide=(slide+delta+2)%2;el('counter').textContent='0'+(slide+1);el('label').textContent=el<HTMLImageElement>('cover').alt=slide?t.ring:t.caption;el<HTMLImageElement>('cover').src=base+'art/'+(slide?'leon':'studio')+'.webp'}
-el('prev').onclick=()=>show(-1);el('next').onclick=()=>show(1)
+el<HTMLSelectElement>('lang').onchange=e=>{
+ const code=(e.target as HTMLSelectElement).value
+ if(!Object.hasOwn(langs,code))return
+ try{localStorage.setItem('camera.language',code)}catch{}
+ location.assign(base+code+'/')
+}
 function enableCopy(button:HTMLElement,address:Element){
  button.hidden=false
  button.onclick=async()=>{
@@ -29,7 +29,6 @@ function enableCopy(button:HTMLElement,address:Element){
   catch{const range=document.createRange();range.selectNodeContents(address);getSelection()?.removeAllRanges();getSelection()?.addRange(range)}
  }
 }
-enableCopy(el('copy'),document.querySelector('#contact h2')!)
 function sponsorCard(proposal:HTMLElement,initial?:Proof){
  enableCopy(proposal.querySelector('.copyEmail')!,proposal.querySelector('.inquiry bdi')!)
  watch?.observe(proposal)
@@ -44,7 +43,6 @@ function sponsorCard(proposal:HTMLElement,initial?:Proof){
 const watch='IntersectionObserver' in window?new IntersectionObserver(entries=>{
  for(const entry of entries)entry.target.classList.toggle('onstage',entry.isIntersecting)
 }):undefined
-sponsorCard(document.querySelector('#collab .proposal')!)
 import {vision,band} from './lib/catalog'
 import {kit,sequencerClock,playPad,adjust} from './lib/performance'
 import {controls,fx,touchSound,hushSea,mix,gameContext,strike,readStereo,keyboardNote,playing,toggle,update,play} from './lib/audio'
@@ -53,11 +51,7 @@ let room:Awaited<ReturnType<typeof import('./lib/room').createRoom>>|undefined
 let booted=false,low=matchMedia('(prefers-reduced-motion: reduce)').matches,still=matchMedia('(prefers-reduced-motion: reduce)').matches,volume=.4,cleanup:(()=>void)|undefined
 let onPanelClose=()=>{},isLoading=false,speed=1
 const toggler=()=>{toggle()}
-el('sound').onclick=el('play').onclick=toggler
 function syncMusic(){
- el('sound').setAttribute('aria-pressed',String(playing()))
- el('sound').title=playing()?t.enabled:t.silence
- el('play').textContent=(playing()?t.stop:t.listen)+' · Filo di ritorno'
  document.querySelectorAll('.musicToggle').forEach(b=>b.textContent=playing()?t.stop:t.listen)
 }
 document.addEventListener('cm:music',syncMusic);syncMusic()
@@ -289,15 +283,11 @@ function readCV(){
  if(visit.open){room?.focus('cv');room?.pause()}
  viewCV()
 }
-el('readCv').hidden=false
-el('readCv').onclick=readCV
-document.querySelectorAll<HTMLButtonElement>('[data-exhibit]').forEach(b=>b.onclick=()=>void displayCV(b.dataset.exhibit!))
 async function pier(){
  if(card.open)card.close()
  if(!visit.open&&!(await enterRoom())){openObject('window');return}
  room?.balcony()
 }
-el<HTMLButtonElement>('items').querySelector<HTMLButtonElement>('[data-pier]')!.onclick=()=>void pier()
 function openObject(id:string){
  if(id==='cv'){readCV();return}
  if(id==='logo'&&visit.open&&room){
@@ -509,7 +499,7 @@ function openObject(id:string){
  }
  case 'logo':link('VISIONOIR',vision);break
  case 'sponsor':{
-  const proposal=document.querySelector('#collab .proposal')!.cloneNode(true) as HTMLElement
+  const proposal=el<HTMLTemplateElement>('sponsorCard').content.querySelector('.proposal')!.cloneNode(true) as HTMLElement
   const copy=proposal.querySelector('.copyEmail')!
   copy.textContent=t.copy
   proposal.querySelector('.pressing')?.remove()
@@ -550,9 +540,8 @@ function openObject(id:string){
  }
  if(visit.open&&id!=='settings'&&id!=='sponsor'&&id!=='lamp'&&!computer.open)add(t.focus,()=>card.close())
 }
-document.querySelectorAll<HTMLButtonElement>('[data-object]').forEach(b=>b.onclick=()=>openObject(b.dataset.object!))
 el('toDomain').onclick=()=>openObject('mirror')
-const imprint=el<HTMLDetailsElement>('imprint'),paper=el('parchment')
+const paper=el('parchment')
 const credits=el<HTMLDialogElement>('acknowledgements')
 function readCredits(){
  if(credits.open)return
@@ -560,28 +549,16 @@ function readCredits(){
  if(inRoom)room?.pause()
  const thanks=paper.querySelector('details')!
  thanks.open=game.open
- credits.append(paper)
  credits.showModal()
  paper.scrollTop=0
  credits.addEventListener('close',()=>{
-  imprint.append(paper)
   thanks.open=false
   if(inRoom&&visit.open)room?.resume()
  },{once:true})
 }
 credits.querySelector('button')!.onclick=()=>credits.close()
 credits.addEventListener('keydown',e=>e.stopPropagation())
-imprint.querySelector('summary')!.onclick=e=>{e.preventDefault();readCredits()}
 document.addEventListener('cm:credits',readCredits)
-// A shared link opens only the warning. Loading the game always takes a gesture.
-function sharedEntrance(){
- if(/^#cv-[1-9]$/.test(location.hash)){
-  const section=el<HTMLDetailsElement>(location.hash.slice(1));section.open=true;section.scrollIntoView()
- }
- if(/^#domain(?:-[1-8])?$/.test(location.hash)&&!document.querySelector('dialog[open]'))openObject('mirror')
-}
-window.addEventListener('hashchange',sharedEntrance)
-if(!redirecting)sharedEntrance()
 el('menu').onclick=()=>{
  panel(t.gear)
  add(route.cv+'  ↗',readCV).className='cvFirst'
@@ -589,6 +566,13 @@ el('menu').onclick=()=>{
  add('Boot.dev · 44 / 167    ↗',()=>displayCV('boot'))
  add(route.balcony+' · '+route.fish+' ↗',pier)
  add(t.credits,readCredits).dataset.credits=''
+ add(t.contact+' ↗',()=>{
+  panel(t.contact)
+  const address=document.createElement('a')
+  address.href='mailto:'+email;address.textContent=email;body.append(address)
+  enableCopy(add(t.copy,()=>{}),address)
+  body.append(el<HTMLTemplateElement>('profiles').content.cloneNode(true))
+ })
  for(const [id,k] of Object.entries(gear)){
   const item=add(t[k]||k,()=>openObject(id))
   if(id==='sponsor'){
@@ -602,8 +586,6 @@ const loadRoom=()=>import('./lib/room')
 async function enterRoom(signal?:AbortSignal,progress?:(percent:number)=>void){
  if(isLoading||signal?.aborted)return false
  isLoading=true
- const status=el('status')
- status.textContent=progress?'':t.load
  try{
   // A transient Pages error can interrupt the first import. Retry only the
   // module, once. Never create a second renderer or reset the visitor's proof.
@@ -621,47 +603,45 @@ async function enterRoom(signal?:AbortSignal,progress?:(percent:number)=>void){
   if(room.engaged('lamp')!==document.body.classList.contains('night')){
    room.act('lamp');room.switchLabels()
   }
-  visit.showModal();visit.focus({preventScroll:true});room.resume();status.textContent=''
+  if(!visit.open)visit.showModal()
+  visit.focus({preventScroll:true});room.resume()
   return true
  }catch(error){
-  if(!signal?.aborted){console.warn(error);status.textContent=t.error}
+  if(!signal?.aborted)console.warn(error)
   return false
  }finally{
-  if(signal?.aborted)status.textContent=''
   isLoading=false
  }
 }
-el('enter').onclick=()=>{
- if(room||isLoading)void enterRoom()
- else terminal(visit,enterRoom)
+// One shell for the entire visit. Closing the studio always returns to its Mac.
+const direct=()=>/^#domain(?:-[1-8])?$/.test(location.hash)
+let backToMac:(()=>void)|undefined
+function boot(){
+ if(backToMac||redirecting||card.open||game.open)return
+ if(location.hash)history.replaceState(history.state,'',location.pathname+location.search)
+ backToMac=terminal(visit,enterRoom,()=>{
+  room?.clean(false)
+  if(room?.engaged('fan'))room.act('fan')
+  room?.printSign()
+  room?.pause()
+ },()=>room?.resume())
 }
-el('leave').onclick=()=>{
- visit.close()
- history.replaceState(history.state,'',location.pathname+location.search+'#portfolio')
- el('portfolio').focus({preventScroll:true})
- el('portfolio').scrollIntoView({block:'start',behavior:'instant'})
-}
-visit.onclose=()=>{
- if(!room)return
- if(room.engaged('fan'))room.act('fan')
- document.body.classList.toggle('night',room.engaged('lamp'))
- room.printSign();room.pause()
-}
-document.addEventListener('keydown',e=>{
- if(!e.key.startsWith('Arrow')||e.defaultPrevented||document.querySelector('dialog[open]'))return
- const active=document.activeElement
- if(active?.matches('input,select,textarea')&&!(active.matches('.pressTools input')&&['ArrowUp','ArrowDown'].includes(e.key)))return
- if(!matchMedia('(min-width:1500px)').matches&&!/TV/i.test(navigator.userAgent))return
- const items=Array.from(document.querySelectorAll<HTMLElement>('main a, main button, main select, main summary, main .pressTools input')).filter(x=>x.offsetWidth>0)
- let n=items.indexOf(document.activeElement as HTMLElement)
- const delta=['ArrowUp','ArrowLeft'].includes(e.key)?-1:1
- if(n<0&&document.activeElement?.id==='portfolio')n=items.findIndex(i=>i.closest('#portfolio'))-(delta>0?1:0)
- n+=delta;e.preventDefault();items[(n+items.length)%items.length].focus()
+el('leave').onclick=()=>backToMac?.()
+visit.addEventListener('cancel',e=>{
+ if(e.target!==visit)return
+ e.preventDefault()
+ if(!document.documentElement.hasAttribute('data-arriving'))backToMac?.()
 })
-
-// Only the head bootstrap may request automatic entry. A slow module must
-// never take focus back from a visitor who already chose the HTML route.
-if(!redirecting&&document.documentElement.hasAttribute('data-arriving')){
- if(location.hash||document.querySelector('dialog[open]'))delete document.documentElement.dataset.arriving
- else terminal(visit,enterRoom)
+// Explicit game links retain their warning and do not allocate a spare renderer.
+if(!redirecting){
+ if(direct()){
+  delete document.documentElement.dataset.arriving
+  card.addEventListener('close',boot)
+  game.addEventListener('close',boot)
+  openObject('mirror')
+ }else boot()
 }
+window.addEventListener('hashchange',()=>{
+ if(direct())location.reload()
+ else if(location.hash)history.replaceState(history.state,'',location.pathname+location.search)
+})

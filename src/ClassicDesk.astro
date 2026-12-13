@@ -8,13 +8,15 @@ import Trash from './Trash.astro'
 import ClassicResume from './ClassicResume.astro'
 import './classic-desk.css'
 import './finder.css'
-const {lang,folio}=Astro.props
+import {langs,texts,email} from './lib/catalog'
+const {lang}=Astro.props
+const t=texts(lang)
 const m=classicCopy(lang)
 const ed=await edition(lang)
 const cv=routeLabels(lang).cv
 const dir=['ar','he'].includes(lang)?'rtl':'ltr'
 ---
-<button id="macWake" type="button" aria-label={m.wake}><span dir={dir}>{m.wake} <b aria-hidden="true">↵</b></span></button>
+<button id="macWake" type="button" aria-label="Macintosh Classic"></button>
 <div id="macWelcome" aria-hidden="true" dir={dir}>
  <div class="welcomePane">
  <svg viewBox="0 0 42 46" shape-rendering="crispEdges" aria-hidden="true">
@@ -37,7 +39,10 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
     <button data-command="about">{m.about}…</button>
     <button data-command="note">{m.note}…</button>
     <button data-command="clock">{m.clock}</button>
-    <a href="#portfolio">{folio} ↗</a>
+    <label class="systemLanguage">{t.lang}
+     <select id="lang" aria-label={t.lang}>{Object.entries(langs).map(([v,n])=><option value={v} selected={lang===v}>{n}</option>)}</select>
+    </label>
+    <a href={'mailto:'+email}>{t.contact} ↗</a>
    </div>
   </div>
   <div>
@@ -96,7 +101,7 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
    </button>
   </div>
  <div class="macFiles" dir="ltr">
- <button id="cameraFile" aria-label={m.enter} aria-describedby="openHint" aria-pressed="false">
+ <button id="cameraFile" aria-label={m.enter} aria-describedby="openHint">
   <svg viewBox="0 0 76 74" shape-rendering="crispEdges" aria-hidden="true">
    <path fill="#111" d="M6 4H57V8H61V12H65V16H69V20H73V72H6Z"/>
    <path fill="#fffffa" d="M9 7H54V23H70V69H9ZM57 10H60V14H64V18H68V20H57Z"/>
@@ -140,6 +145,10 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
    {ed.message}
   </p>
   <form method="dialog"><button value="close">{m.close}</button><button value="letter">{ed.title}</button></form>
+ </dialog>
+ <dialog id="macFault" aria-labelledby="macProblem" dir={dir}>
+  <p id="macProblem">{t.error}</p>
+  <div><button type="button" data-dismiss>{t.close}</button><button type="button" data-retry>↻ Macintosh</button></div>
  </dialog>
  <ClassicLetter lang={lang}/>
  <ClassicResume lang={lang}/>

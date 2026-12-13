@@ -1,6 +1,6 @@
 ---
 import {createHash} from 'node:crypto'
-import {base,langs,texts,vision,band,email,gear} from '../lib/catalog'
+import {base,langs,texts,email} from '../lib/catalog'
 import '@fontsource-variable/manrope'
 import '@fontsource/instrument-serif/latin-400-italic.css'
 import '@fontsource/ibm-plex-mono/latin-400.css'
@@ -8,103 +8,64 @@ import '../style.css'
 import '../terminal.css'
 import Terminal from '../Terminal.astro'
 import Credits from '../Credits.astro'
-import {edition,direction,letterName} from '../lib/cv-edition'
-import ResumeFiles from '../ResumeFiles.astro'
-import {resumeCopy} from '../lib/resume-copy'
+import {direction} from '../lib/cv-edition'
 import '../cv-display.css'
 import '../sponsor.css'
 import '../mixer.css'
 import '../lighting.css'
 export function getStaticPaths(){return [undefined,...Object.keys(langs)].map(lang=>({params:{lang}}))}
-const lang=Astro.params.lang||'it',t=texts(lang),cvInfo=await edition(lang)
+const lang=Astro.params.lang||'it',t=texts(lang)
 import Journey from '../Journey.astro'
 import {routeLabels} from '../lib/route-labels'
 const l=routeLabels(lang)
 import site from '../site.json'
 const budget=new Intl.NumberFormat(lang,{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(50000).replace(/[\u200e\u200f]/g,"")
 const sponsorEmail='mailto:'+email+'?subject='+encodeURIComponent('Camera Mia · '+t.sponsor+' · '+budget+'+')
-const links=Object.entries(site.links).filter(([,url])=>new URL(url).protocol==='https:')
-// Run before the parser discovers the invitation. Otherwise the browser
-// can focus the fragment before any deferred module gets a chance to run.
+// The Macintosh is the document's default, including slow loads and old links.
+// The only alternate entry is an explicit Domain warning, never a game launch.
 const entrance=`(()=>{
  const root=document.documentElement
- const returning=performance.getEntriesByType('navigation')[0]?.type==='back_forward'
- if(!returning&&(location.hash==='#collab'||location.hash==='#home'))history.replaceState(history.state,'',location.pathname+location.search)
+ const game=/^#domain(?:-[1-8])?$/.test(location.hash)
+ if(location.hash&&!game)try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
+ if('scrollRestoration'in history)history.scrollRestoration='manual'
  if(location.pathname===${JSON.stringify(base)}){
   let user='';try{user=localStorage.getItem('camera.language')||''}catch{}
   const langs=${JSON.stringify(Object.keys(langs))}
-  const choice=[user,...navigator.languages].map(x=>langs.find(k=>x.toLowerCase().split('-')[0]===k.split('-')[0])).find(Boolean)
+  const choice=[user,...(navigator.languages||[navigator.language||''])].map(x=>langs.find(k=>x.toLowerCase().split('-')[0]===k.split('-')[0])).find(Boolean)
   if(choice&&choice!==root.lang){
    root.dataset.redirecting=''
-   location.replace(location.pathname+choice+'/'+location.search+location.hash)
+   location.replace(location.pathname+choice+'/'+location.search+(game?location.hash:''))
+   return
   }
  }
- if(!location.hash){
-  if('scrollRestoration'in history)history.scrollRestoration='manual'
-  if('WebGL2RenderingContext'in window){
-   root.dataset.arriving=''
-   // Preserve the very first tap even while the application JS is in flight.
-   window.addEventListener('click',e=>{
-    if(root.dataset.arriving===''&&e.target.closest?.('#macWake'))root.dataset.wake=''
-   },{once:true,capture:true})
-   if(!root.hasAttribute('data-redirecting')){
-    const still=document.createElement('link')
-    still.rel='preload';still.as='image';still.href=${JSON.stringify(base+'entry/classic.webp')}
-    document.head.append(still)
-   }
-   // The escape link works even if the application bundle never arrives.
-   const release=()=>{if(root.dataset.arriving==='')delete root.dataset.arriving}
-   window.addEventListener('hashchange',()=>{
-    release()
-    if(location.hash==='#portfolio')document.getElementById('portfolio')?.scrollIntoView()
-   },{once:true})
-   setTimeout(release,25000)
-  }
+ if(!game){
+  root.dataset.arriving=''
+  const still=document.createElement('link')
+  still.rel='preload';still.as='image';still.href=${JSON.stringify(base+'entry/classic.webp')}
+  document.head.append(still)
+  window.addEventListener('click',e=>{
+   if(root.dataset.arriving!==''||!e.target.closest?.('#macWake'))return
+   if(root.hasAttribute('data-stalled'))location.reload()
+   else root.dataset.wake=''
+  },{capture:true})
+  setTimeout(()=>{if(root.dataset.arriving==='')root.dataset.stalled=''},25000)
  }
 })()`
 const digest=createHash('sha256').update(entrance).digest('base64')
-const cover=site.cover==='leon'?'leon':'studio'
 ---
 <!doctype html>
-<html lang={lang} dir={['ar','he'].includes(lang)?'rtl':'ltr'}>
+<html data-arriving="" lang={lang} dir={['ar','he'].includes(lang)?'rtl':'ltr'}>
 <head>
 <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <meta http-equiv="Content-Security-Policy" content={`default-src 'self'; script-src 'self' 'sha256-${digest}'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' blob:; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'`}/>
 <script is:inline set:html={entrance}></script>
 <style is:inline>html[data-arriving]{background:#000}</style>
-<meta name="referrer" content="no-referrer"/><meta name="description" content={t.intro}/><title>Camera mia — Flavio Giorgio Guarini · {t.field}</title>
+<meta name="referrer" content="no-referrer"/><meta name="description" content={t.intro}/><title>Camera mia — Flavio Giorgio Guarini</title>
 {Object.keys(langs).map(k=><link rel="alternate" hreflang={k} href={new URL(base+k+'/',Astro.site).href}/>)}<link rel="icon" href={base+'mark.svg'}/><link rel="canonical" href={Astro.url.href}/>
 </head>
 <body>
-<a class="skip" href="#portfolio">{t.skip}</a>
-<main>
-<section id="home">
-<div class="photo"><img id="cover" src={base+'art/'+cover+'.webp'} alt={cover==='leon'?t.ring:t.caption} loading="lazy" fetchpriority="low"/></div>
-<header><a href="#home" class="brand"><img src={base+'mark.svg'} alt=""/>Flavio Giorgio Guarini</a>
-<nav><a href="#contact">{t.contact} ↗</a>
-<button id="sound" aria-pressed="false"><span class="bars"><i></i><i></i><i></i><i></i><i></i></span>{t.sound}</button>
-<label class="lang"><span>{lang.split("-")[0].toUpperCase()} ⌄</span><select id="lang" aria-label={t.lang}>{Object.entries(langs).map(([v,n])=><option value={v} selected={lang===v}>{n}</option>)}</select></label></nav></header>
-<div class="title"><div class="overline"><b></b>{t.field} &nbsp; / &nbsp; 2026</div>
-<h1 dir="ltr">Camera <em>mia</em></h1>
-<div class="actions"><button id="enter" class="primary">{t.enter}<span>↗</span></button><a href="#portfolio">{t.folio} <span>↓</span></a></div>
-<p role="status" id="status"></p></div>
-<footer class="frame"><div class="location"><span class="cross">✳</span> Bari, IT &nbsp; <time>—</time></div>
-<div class="slides"><button id="prev" aria-label={t.prev}>←</button><span id="counter">{cover==="leon"?"02":"01"}</span><span class="rule"></span><span id="label">{cover==="leon"?t.ring:t.caption}</span><button id="next" aria-label={t.next}>→</button></div></footer>
-</section>
-<section id="portfolio" tabindex="-1">
-<div class="foliohead"><div class="overline"><b></b>{t.bio} / Bari</div><a href="#home">Camera mia ↑</a></div>
-<h2>Flavio Giorgio <em>Guarini</em></h2>
-<div class="bio"><p>{t.intro}</p><div class="links"><button hidden id="readCv">{l.cv} ↗</button><a href="#cv">{l.journey} ↓</a><a href="#contact">{t.contact} ↘</a><a class="sponsorLink" href="#collab">{t.sponsor} <span aria-hidden="true">↓</span></a></div>
-<p class="remoteOnly">{cvInfo.remote}</p>
-<a class="txtLink" href={base+'letters/'+lang+'.txt'} download={letterName+'.txt'}>{cvInfo.title} · TXT ↓</a>
-<details id="cvFiles"><summary>{resumeCopy(lang).download} · PDF / ATS ↓</summary><ResumeFiles lang={lang}/></details></div>
 <Journey lang={lang}/>
-<h3>{t.works}</h3>
-{[['VISIONOIR',t.work1],['NOCTURNE',t.work2],['170 BPM',t.work3]].map(([name,body],i)=><article><small>0{i+1}</small><h4>{name}</h4><div>{body}<br/>{i===0&&<a href={vision} target="_blank" rel="noopener noreferrer">VISIONOIR ↗</a>}{i===2&&<button id="play">{t.listen} · Filo di ritorno ▷</button>}</div></article>)}
-<h3 id="objects">{t.gear}</h3>
-<div id="items"><button data-pier>{l.balcony} ↗</button>{Object.entries(gear).map(([k,v])=><button data-object={k}>{t[v]||v} ↗</button>)}</div>
-<details><summary>Data Sismic #01</summary><p>{t.etna}</p><a href={band} target="_blank" rel="noopener noreferrer">Bandcamp ↗</a></details>
-<aside id="collab" tabindex="-1" aria-label={t.sponsor}>
+<template id="sponsorCard">
   <div class="proposal">
     <div class="orb" aria-hidden="true"><div>{Array.from({length:21},(_,i)=><i style={'--angle:'+(i*6-60)+'deg;--step:'+(i-10)}></i>)}</div>
       <span class="plinth demoPress" aria-hidden="true" dir="ltr">
@@ -120,21 +81,16 @@ const cover=site.cover==='leon'?'leon':'studio'
       <div><bdi dir="ltr">{email}</bdi><button type="button" class="copyEmail" aria-live="polite" hidden>{t.copy}</button></div></div>
     </div>
   </div>
-</aside>
-</section>
-<section id="contact"><div class="overline"><b></b>{t.contact}</div>
-<h2><a href={'mailto:'+email}>{email}</a></h2><button id="copy">{t.copy}</button>
-<div class="links">{links.map(([name,url])=><a href={url} target="_blank" rel="noopener noreferrer">{name} ↗</a>)}</div>
-<Credits t={t} base={base}/>
-<div class="foliohead"><span>{t.signature}</span><a href="#home">Camera mia ↑</a></div></section>
-</main>
+</template>
+<template id="profiles">{Object.entries(site.links).filter(([,url])=>new URL(url).protocol==='https:').map(([name,url])=><a href={url} target="_blank" rel="noopener noreferrer">{name} ↗</a>)}</template>
 <dialog id="acknowledgements" aria-label={t.credits}>
  <button class="dismiss" aria-label={t.close}>×</button>
+ <Credits t={t} base={base}/>
 </dialog>
 <dialog id="visit" aria-label={t.room}>
- <Terminal room={t.room} folio={t.folio} base={base} lang={lang}/>
+ <Terminal room={t.room} base={base} lang={lang}/>
  <div id="world"></div>
- <div class="hud"><button id="leave">{t.folio} ↓</button><button id="toDomain" aria-label={t.mirror+" · Domain"}><span aria-hidden="true">◈</span> Domain</button><button id="menu">{t.gear} ☰</button></div>
+ <div class="hud"><button id="leave">← Macintosh</button><button id="toDomain" aria-label={t.mirror+" · Domain"}><span aria-hidden="true">◈</span> Domain</button><button id="menu">{t.gear} ☰</button></div>
  <div id="controls"></div><div id="tags"></div>
 </dialog>
 <dialog id="card" aria-labelledby="name"><button class="dismiss" aria-label={t.close}>×</button><h2 id="name"></h2><div id="body"></div></dialog>

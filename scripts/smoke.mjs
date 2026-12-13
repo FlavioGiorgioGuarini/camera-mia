@@ -25,16 +25,18 @@ for(const lang of ['',...Object.keys(langs)]){
  const html=fs.readFileSync(dist+(lang?lang+'/':'')+'index.html','utf8')
  assert(!/href="[^"]*_astro[^"]*\/(?:desktop|domain|run|forest|cinema|rome|sea|mars|flight|ether|return|bari)\./.test(html),'early game or desktop dependency')
  const startup=html.match(/<script>([\s\S]*?)<\/script>/)?.[1]
- assert(startup?.includes('#collab')&&html.indexOf(startup)<html.indexOf('<body'),lang+' pre-paint arrival')
+ assert(startup?.includes('#domain')&&html.indexOf(startup)<html.indexOf('<body'),lang+' pre-paint arrival')
  assert(html.includes("'sha256-"+createHash('sha256').update(startup).digest('base64')+"'"))
- assert(html.includes('id="cvScreen"')&&html.includes('id="readCv"'))
+ assert(html.includes('id="cvScreen"')&&html.includes('<template id="cvData"'))
+ assert(!/<main\b|(?:href="#|id=")(?:home|portfolio|collab|contact|cover|enter|bootExit|items|readCv)"|class="(?:slides|photo|foliohead)"/.test(html),lang+' removed landing page')
+ assert(!startup.includes('WebGL2RenderingContext')&&/<html[^>]*data-arriving/.test(html),lang+' Mac is the default even before GL')
  const loader=html.slice(html.indexOf('id="terminal"'),html.indexOf('id="world"'))
  assert(startup.includes('dataset.arriving')&&loader.includes('role="progressbar"')&&loader.includes('aria-valuenow="0"'),lang+' pre-rendered room loader')
  assert.equal((loader.match(/class="asciiLine"/g)||[]).length,3,lang+' ASCII signature')
  assert(loader.includes('class="bootGlass"')&&loader.includes('/camera-mia/entry/classic.webp')&&startup.includes('entry/classic.webp'),lang+' Macintosh first frame')
  assert(fs.statSync(dist+'entry/classic.webp').size<65536)
  const intro=classicCopy(lang||'it')
- assert.equal(Object.keys(intro).length,20)
+ assert.equal(Object.keys(intro).length,19)
  assert(Object.values(intro).every(s=>s.trim()))
  if(lang&&lang!=='en')assert.notEqual(intro.hint,classicCopy('en').hint)
  for(const key of ['macWake','macWelcome','systemFolder','cameraFile','resumeFile','letterFile','macLetter','macTrash','macLuck','specialCommands','macCV','macSave','openHint','retro','systemCommands','fileCommands','viewCommands']){
@@ -42,14 +44,15 @@ for(const lang of ['',...Object.keys(langs)]){
  }
  assert(loader.includes(json('cv/'+(lang||'it')).welcome)&&loader.includes('Camera mia</bdi>'))
  assert(html.includes('id="parchment"')&&html.includes('id="acknowledgements"')&&html.includes('https://www.openstreetmap.org/copyright')&&html.includes('licenses.txt'),lang+' credit sheet')
- assert(loader.includes('id="bootExit"')&&loader.includes('href="#portfolio"'),lang+' HTML escape during startup')
+ assert(/<button[^>]*id="macWake"[^>]*>\s*<\/button>/.test(loader),lang+' unlabelled glass with accessible name')
+ assert(loader.includes('id="macFault"')&&loader.includes('id="lang"'),lang+' Mac recovery and language picker')
  for(const id of ['cvItem','cvZoom','cvTurn'])assert(html.includes('id="'+id+'"'),lang+' '+id)
- const proposal=html.match(/<aside id="collab"[^>]*>(.*?)<\/aside>/s)?.[1]
+ const proposal=html.match(/<template id="sponsorCard"[^>]*>(.*?)<\/template>/s)?.[1]
  const locale=langs[lang||'it']
  assert(locale.foil&&locale.yourBrand&&locale.demoTrace&&locale.savePoster&&locale.bedInfo&&locale.fan)
  for(const key of Object.keys(inks))assert(locale[key]?.trim(),lang+' '+key)
  assert.equal(new Set(Object.keys(inks).map(k=>locale[k])).size,Object.keys(inks).length)
- assert(html.includes('class="sponsorLink" href="#collab"')&&html.includes('id="collab" tabindex="-1"'),lang+' sponsor shortcut')
+ assert(!html.includes('class="sponsorLink"')&&proposal,lang+' sponsor only inside the room')
  assert(proposal?.includes(locale.sponsor)&&proposal.includes(locale.pitch)&&proposal.includes(locale.invite))
  assert(proposal.includes('mailto:guariniflavio@gmail.com')&&proposal.includes('class="copyEmail"'))
  const contact=new URL(proposal.match(/href="(mailto:[^"]+)"/)[1])
@@ -213,9 +216,8 @@ for(const lang of ['',...Object.keys(langs)]){
  for(const name of [...Object.keys(langs).map(k=>'cv-'+k),'ats-it','ats-en','ats-us']){
   const file=fs.readFileSync(dist+name+'.pdf')
   assert(file.toString('ascii',0,5)==='%PDF-'&&file.length<(['cv-ja','cv-zh-Hans'].includes(name)?1400000:1000000))
-  for(const block of ['cvFiles','macSave']){
-   assert(html.split('id="'+block+'"')[1].split('</details>')[0].includes('/camera-mia/'+name+'.pdf'),lang+' '+block+' '+name)
-  }
+  assert(!html.includes('id="cvFiles"'))
+  assert(html.split('id="macSave"')[1].split('</details>')[0].includes('/camera-mia/'+name+'.pdf'),lang+' macSave '+name)
  }
  for(const id of ['boot','thm'])assert(html.includes('data-exhibit="'+id+'"'))
  assert(html.includes('Top 3%')&&html.includes('44 / 167'))

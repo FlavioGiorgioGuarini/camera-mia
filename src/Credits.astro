@@ -1,8 +1,6 @@
 ---
 const {t,base}=Astro.props
 ---
-<details id="imprint">
- <summary>{t.credits}</summary>
  <div id="parchment">
   <svg class="grain" width="100%" height="100%" aria-hidden="true">
    <filter id="fibres"><feTurbulence type="fractalNoise" baseFrequency=".67 .34" numOctaves="3" stitchTiles="stitch"/></filter>
@@ -35,7 +33,6 @@ const {t,base}=Astro.props
    </div>
   </details>
  </div>
-</details>
 <style is:global>
  #acknowledgements{background:transparent;max-height:96dvh;width:min(528px,94vw);max-width:94vw;overscroll-behavior:contain}
  #acknowledgements[open]{display:flex;flex-direction:column;align-items:end;gap:7px;overflow:hidden}

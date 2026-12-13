@@ -24,7 +24,7 @@ export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void
  const volume=desk.querySelector<HTMLElement>('[data-command=sound] span')!
  const lang=document.documentElement.lang,m=classicCopy(lang)
  const key='camera.notebook.1'
- let lastTap=0,audio=true
+ let audio=true
  try{notes.value=localStorage.getItem(key)||''}catch{notes.value=''}
  trash(desk,notes,signal)
  const clock=()=>{
@@ -35,7 +35,7 @@ export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void
  }
  const sound=()=>volume.textContent=audio?m.on:m.off
  sound();clock()
- const timer=setInterval(()=>{if(!document.hidden)clock()},1000)
+ const timer=setInterval(()=>{if(!desk.hidden&&!document.hidden)clock()},1000)
  const menu=(which?:HTMLButtonElement)=>{
   for(const heading of heads){
    const el=document.getElementById(heading.getAttribute('aria-controls')!)!
@@ -43,7 +43,6 @@ export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void
    heading.setAttribute('aria-expanded',String(!el.hidden))
   }
  }
- const select=(yes:boolean)=>app.setAttribute('aria-pressed',String(yes))
  const centre=()=>{panel.style.removeProperty('left');panel.style.removeProperty('top')}
  function close(){panel.hidden=true;centre();app.focus({preventScroll:true})}
  function show(name:'about'|'info'|'note'|'clock'){
@@ -54,25 +53,21 @@ export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void
  }
  function launch(){
   if(audio)try{fx(494,0,.24)}catch{}
-  select(true);menu();panel.hidden=true
+  menu();panel.hidden=true
   enter()
  }
  desk.addEventListener('click',e=>{
+  if((e.target as Element).closest('.systemLanguage'))return
   const button=(e.target as Element).closest('button')
   if(button?.hasAttribute('aria-controls')){menu(button);return}
   menu()
-  if(button===app){
-   const now=performance.now()
-   if(!e.detail||e.detail===2||(lastTap>0&&now-lastTap<600)){launch();return}
-   lastTap=now;select(true);return
-  }
-  lastTap=0
+  if(button===app){launch();return}
   switch(button?.dataset.command){
    case 'disk':case 'zoomDisk':case 'hideDisk':case 'list':case 'icons':
-    select(false);panel.hidden=true;disk(button);break
+    panel.hidden=true;disk(button);break
    case 'fortune':luck.returnValue='';luck.showModal();break
-   case 'letter':select(false);letter();break
-   case 'resume':select(false);resume();break
+   case 'letter':letter();break
+   case 'resume':resume();break
    case 'close':close();break
    case 'open':launch();break
    case 'paper':desk.dataset.pattern=String(((Number(desk.dataset.pattern)||0)+1)%3);break
@@ -85,12 +80,11 @@ export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void
     }catch{status.textContent='⚠ '+m.local}
     break
    case 'info':case 'note':case 'clock':case 'about':show(button.dataset.command);break
-   default:select(false)
   }
  },{signal})
  notes.addEventListener('input',()=>{status.textContent=m.local},{signal})
  window.addEventListener('keydown',e=>{
-  if(desk.querySelector('dialog[open]'))return
+  if(desk.hidden||desk.querySelector('dialog[open]'))return
   if(e.key==='Escape'){
    const active=heads.find(el=>el.getAttribute('aria-expanded')==='true')
    if(active||!panel.hidden){e.preventDefault();e.stopPropagation();if(active){menu();active.focus()}else close()}
@@ -111,7 +105,7 @@ export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void
  header.addEventListener('lostpointercapture',()=>{drag=undefined},{signal})
  window.addEventListener('resize',centre,{signal})
  signal.addEventListener('abort',()=>{
-  clearInterval(timer);menu();panel.hidden=true;desk.hidden=true;notes.value='';select(false)
+  clearInterval(timer);menu();panel.hidden=true;desk.hidden=true;notes.value=''
  },{once:true})
  desk.hidden=false
  app.focus({preventScroll:true})

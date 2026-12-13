@@ -8,7 +8,7 @@
  padding:0;gap:7px;max-width:100%;font-size:clamp(17px,3vmin,25px);white-space:nowrap
 }
 #retro .macFiles svg{width:clamp(72px,14vmin,124px);height:auto;filter:drop-shadow(3px 3px #111)}
-#retro .macFiles button:hover bdi,#retro #cameraFile[aria-pressed=true] bdi{background:var(--ink);color:var(--paper)}
+#retro .macFiles button:hover bdi,#retro #cameraFile:active bdi{background:var(--ink);color:var(--paper)}
 #openHint span{display:block;font-size:.95em}
 #macCV{
  width:min(1050px,96vw);height:min(870px,94dvh);max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 14px);

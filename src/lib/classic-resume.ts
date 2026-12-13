@@ -10,13 +10,13 @@ export function resumeWindow(desk:HTMLElement,signal:AbortSignal){
  const prev=win.querySelector<HTMLButtonElement>('.prevSheet')!
  const next=win.querySelector<HTMLButtonElement>('.nextSheet')!
  const status=win.querySelector('output')!
- // Reuse the static, readable portfolio for the initial edition, even on a lost connection.
+ // The first edition is embedded in the Mac, independent of the network.
  let edition=document.documentElement.lang
- let sections=Array.from(document.querySelectorAll('#cv .chapter'),chapter=>({
+ let sections=Array.from(document.querySelector<HTMLTemplateElement>('#cvData')!.content.querySelectorAll('.chapter'),chapter=>({
   title:chapter.querySelector('summary b')!.textContent!,
   entries:Array.from(chapter.querySelectorAll('.entry'),row=>[row.querySelector('h4')!.textContent!,row.querySelector('p')!.textContent!])
  }))
- let privacy=document.querySelector('#cv .regulation')!.textContent!
+ let privacy=document.querySelector<HTMLTemplateElement>('#cvData')!.content.querySelector('.regulation')!.textContent!
  let page=0
  function read(i:number){
   if(!sections[i])return

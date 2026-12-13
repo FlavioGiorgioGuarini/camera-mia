@@ -3,64 +3,68 @@ import {fx} from './audio'
 
 type Start=(signal:AbortSignal,progress:(percent:number)=>void)=>Promise<boolean>
 
-// Percentages measure completed studio stages. The two user gestures are
-// independent of network timing, including a screen tap while still loading.
-export function terminal(visit:HTMLDialogElement,start:Start){
+// The Mac and the studio share a modal and one renderer for the whole session.
+// A missing graphics context must never hide the files on the Mac.
+export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resume:()=>void){
  const root=document.documentElement
  const meter=visit.querySelector<HTMLElement>('.bootMeter')!
  const number=meter.querySelector<HTMLElement>('#bootCount')!
  const bar=meter.querySelector<HTMLElement>('#bootFill')!
  const power=visit.querySelector<HTMLButtonElement>('#macWake')!
- const exit=visit.querySelector<HTMLAnchorElement>('#bootExit')!
  const world=visit.querySelector<HTMLElement>('#world')!
- const lifecycle=new AbortController(),{signal}=lifecycle
+ const desk=visit.querySelector<HTMLElement>('#retro')!
+ const fault=visit.querySelector<HTMLDialogElement>('#macFault')!
+ const loading=new AbortController()
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  let watchdog=0,frame=0,shown=0,target=0,queued=root.hasAttribute('data-wake')
+ let available=false,started=false
  delete root.dataset.wake
+ delete root.dataset.stalled
  root.dataset.arriving='active'
+ if(!visit.open)visit.showModal()
+ visit.focus({preventScroll:true})
+ fault.querySelector<HTMLButtonElement>('[data-dismiss]')!.onclick=()=>fault.close()
+ fault.querySelector<HTMLButtonElement>('[data-retry]')!.onclick=()=>location.reload()
  function phase(name:string){
   clearTimeout(watchdog)
   root.dataset.arriving=name
  }
- function release(){
+ function finish(){
+  if(root.dataset.arriving!=='enter')return
+  clearTimeout(watchdog)
+  desk.hidden=true
+  delete root.dataset.arriving
+  visit.focus({preventScroll:true})
+ }
+ function enter(){
+  if(root.dataset.arriving!=='desktop')return
+  if(!available){if(!fault.open)fault.showModal();return}
+  phase('enter')
+  resume()
+  if(reduced)finish()
+  else watchdog=window.setTimeout(finish,1300)
+ }
+ world.addEventListener('animationend',e=>{if(e.animationName==='launchStudio')finish()})
+ function desktop(){
+  if(root.dataset.arriving!=='boot')return
+  phase('desktop')
   visit.dispatchEvent(new Event('classic-release'))
   delete visit.dataset.dive
   delete visit.dataset.ready
- }
- function finish(success=false){
-  if(signal.aborted)return
-  lifecycle.abort();release()
-  clearTimeout(watchdog)
-  cancelAnimationFrame(frame)
-  if(!success&&visit.open)visit.close()
-  delete root.dataset.arriving
-  if(success&&visit.open)visit.focus({preventScroll:true})
- }
- function guard(){
-  if(root.dataset.arriving!=='active')return
-  clearTimeout(watchdog)
-  if(!document.hidden)watchdog=window.setTimeout(()=>{
-   finish()
-   document.getElementById('enter')?.focus({preventScroll:true})
-  },25000)
- }
- function enter(){
-  if(signal.aborted||root.dataset.arriving!=='desktop')return
-  phase('enter')
-  if(reduced){finish(true);return}
-  world.addEventListener('animationend',e=>{if(e.animationName==='launchStudio')finish(true)},{signal})
-  watchdog=window.setTimeout(()=>finish(true),1300)
- }
- function desktop(){
-  if(signal.aborted||root.dataset.arriving!=='boot')return
-  phase('desktop');release()
-  finder(visit,signal,enter)
+  pause()
+  if(!started){
+   started=true
+   finder(visit,new AbortController().signal,enter)
+  }
  }
  function zoom(){
-  if(signal.aborted||root.dataset.arriving!=='ready')return
+  if(root.dataset.arriving!=='ready')return
   phase('boot')
-  if(reduced||!visit.hasAttribute('data-classic')){desktop();return}
-  visit.addEventListener('classic-end',desktop,{once:true,signal})
+  if(reduced){desktop();return}
+  if(!visit.hasAttribute('data-classic')){
+   watchdog=window.setTimeout(desktop,750);return
+  }
+  visit.addEventListener('classic-end',desktop,{once:true})
   visit.dataset.dive=String(performance.now())
   watchdog=window.setTimeout(desktop,2450)
  }
@@ -68,17 +72,14 @@ export function terminal(visit:HTMLDialogElement,start:Start){
   if(queued)return
   queued=true
   try{fx(196,-.08,.88);fx(293.66,.08,.72);fx(392,0,.6)}catch{}
-  if(shown===100&&root.dataset.arriving==='ready')zoom()
- },{signal})
- function display(value:number){
-  shown=value
-  meter.setAttribute('aria-valuenow',String(value))
-  number.textContent=value+'%'
-  bar.style.transform='scaleX('+value/100+')'
- }
+  if(shown===100)zoom()
+ })
  function advance(){
   frame=0
-  display(reduced?target:shown+Math.ceil((target-shown)*.54))
+  shown=reduced?target:shown+Math.ceil((target-shown)*.54)
+  meter.setAttribute('aria-valuenow',String(shown))
+  number.textContent=shown+'%'
+  bar.style.transform='scaleX('+shown/100+')'
   if(shown<target)frame=requestAnimationFrame(advance)
   else if(shown===100){
    visit.dataset.ready=''
@@ -86,27 +87,38 @@ export function terminal(visit:HTMLDialogElement,start:Start){
    if(queued)watchdog=window.setTimeout(zoom,260)
   }
  }
+ function unavailable(){
+  if(root.dataset.arriving!=='active'||target===100)return
+  loading.abort()
+  visit.dispatchEvent(new Event('classic-release'))
+  target=100
+  if(!frame)frame=requestAnimationFrame(advance)
+ }
+ function guard(){
+  if(root.dataset.arriving!=='active')return
+  clearTimeout(watchdog)
+  if(!document.hidden)watchdog=window.setTimeout(unavailable,25000)
+ }
  function progress(value:number){
-  if(signal.aborted||value<=target)return
+  if(loading.signal.aborted||value<=target)return
+  if(value===100)available=true
   guard()
   target=value
   if(!frame)frame=requestAnimationFrame(advance)
  }
- const cancel=()=>finish()
- window.addEventListener('hashchange',cancel,{signal})
- document.addEventListener('visibilitychange',guard,{signal})
- visit.addEventListener('close',cancel,{signal})
- exit.addEventListener('click',cancel,{signal})
- visit.querySelector('#retro a')!.addEventListener('click',cancel,{signal})
+ document.addEventListener('visibilitychange',guard)
  visit.addEventListener('keydown',e=>{
-  if(e.defaultPrevented)return
   if(e.key==='Enter'&&e.target===visit&&root.dataset.arriving==='ready'){
    e.preventDefault();power.click()
-  }else if(e.key==='Escape'){
-   e.preventDefault();finish()
-   document.getElementById('enter')?.focus({preventScroll:true})
   }
- },{signal})
- display(0);progress(8)
- void start(signal,progress).then(opened=>{if(!opened)finish()})
+ })
+ progress(8)
+ void start(loading.signal,progress).then(opened=>{if(!opened)unavailable()})
+ return ()=>{
+  if(root.hasAttribute('data-arriving')||!started)return
+  pause()
+  phase('desktop')
+  desk.hidden=false
+  visit.querySelector<HTMLButtonElement>('#cameraFile')!.focus({preventScroll:true})
+ }
 }

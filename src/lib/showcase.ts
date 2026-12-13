@@ -2,6 +2,8 @@ import {routeLabels} from './route-labels'
 export function showcase(dialog:HTMLDialogElement,pause:()=>void,resume:()=>void){
  const labels=routeLabels(document.documentElement.lang)
  const get=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
+ const sheets=get<HTMLTemplateElement>('cvData').content
+ const sheet=(id:string)=>sheets.getElementById(id)!
  const viewport=get('showroom'),story=get('story'),main=get('storyMain')
  const bt=(s:string)=>dialog.querySelectorAll<HTMLButtonElement>(s)
  const lab=(s:string)=>s==='thm'||s==='boot'
@@ -9,19 +11,19 @@ export function showcase(dialog:HTMLDialogElement,pause:()=>void,resume:()=>void
  let active='1',epoch=0
  function display(id:string){
   active=id==='2'?'thm':id
-  const n=lab(active)?2:Number(active),page=get('cv-'+n)
+  const n=lab(active)?2:Number(active),page=sheet('cv-'+n)
   get('viewerIndex').textContent='0'+n+' / 09'
   const title=document.createElement('h2')
   title.setAttribute('aria-live','polite')
   title.textContent=lab(active)?(active==='thm'?'TryHackMe':'Boot.dev'):page.querySelector('summary b')!.textContent
   main.replaceChildren(title)
-  const panel=lab(active)?get(active):null
+  const panel=lab(active)?sheet(active):null
   if(panel){
    const image=panel.querySelector('img')!.cloneNode(true) as HTMLImageElement
    image.loading='eager'
    main.prepend(image)
    const stamp=document.createElement('small');stamp.textContent='CV · 13.12.2026'
-   main.append(stamp)
+   main.append(panel.querySelector('strong')!.cloneNode(true),stamp)
   }
   page.querySelectorAll<HTMLElement>('.entry').forEach(e=>{
    if(!panel||e.dataset.group===active)main.append(e.cloneNode(true))
@@ -31,7 +33,7 @@ export function showcase(dialog:HTMLDialogElement,pause:()=>void,resume:()=>void
    const request=panel.querySelector('details')!.cloneNode(true) as HTMLDetailsElement
    request.open=true;main.append(request)
   }
-  if(n===4)main.append(document.querySelector('article a')!.cloneNode(true))
+  if(n===4)main.append(sheets.querySelector('[data-vision]')!.cloneNode(true))
   story.scrollTop=0
   for(const b of bt('[data-station]'))b.setAttribute('aria-pressed',String(b.dataset.station===active))
   for(const b of bt('[data-no]')){
@@ -41,7 +43,7 @@ export function showcase(dialog:HTMLDialogElement,pause:()=>void,resume:()=>void
   viewer?.set(active)
  }
  for(const b of bt('[data-no]')){
-  b.setAttribute('aria-label',get('cv-'+b.dataset.no).querySelector('b')!.textContent!)
+  b.setAttribute('aria-label',sheet('cv-'+b.dataset.no).querySelector('b')!.textContent!)
   b.onclick=()=>display(b.dataset.no!)
  }
  for(const b of bt('[data-station]'))b.onclick=()=>display(b.dataset.station!)

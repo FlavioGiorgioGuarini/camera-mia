@@ -1,43 +1,26 @@
 ---
 import {edition,direction} from './lib/cv-edition'
 import site from './site.json'
-import {base,email} from './lib/catalog'
+import {base,email,vision} from './lib/catalog'
 import {routeLabels} from './lib/route-labels'
 import './journey.css'
 const {lang}=Astro.props, cv=await edition(lang),list=cv.sections, l=routeLabels(lang)
-// Keep prerendered SVG coordinates stable across JS engines and CPU architectures.
-const waveform=Array.from({length:62},(_,k)=>{
-  const peak=Math.abs(14*Math.sin(k*.35)*Math.sin(k*1.9))
-  return {x:k*5, y:(18-peak).toFixed(3), height:(2+2*peak).toFixed(3), delay:-k*69}
-})
 const labs=[
- {key:'thm',title:'TryHackMe',figure:'Top 3%',detail:'0xA Wizard · Platinum',url:site.links.TryHackMe,stats:cv.labs[0],skills:list[1].entries[1][1],invite:cv.labs[2]},
- {key:'boot',title:'Boot.dev',figure:'44 / 167',detail:list[1].entries[3][0],url:site.links['Boot.dev'],stats:cv.labs[1],skills:list[1].entries[3][1],invite:cv.labs[3]}
+ {key:'thm',title:'TryHackMe',figure:'Top 3%',url:site.links.TryHackMe,invite:cv.labs[2]},
+ {key:'boot',title:'Boot.dev',figure:'44 / 167',url:site.links['Boot.dev'],invite:cv.labs[3]}
 ]
 ---
-<section class="journey" id="cv" aria-label={l.journey}>
- <div class="j-head"><h3>{l.journey} &nbsp; / &nbsp; 01–09</h3><span dir="ltr">CV &nbsp; 13.12.2026</span></div>
- <div class="labs">
- {labs.map((lab,i)=><section id={lab.key} class="lab" aria-label={lab.title}>
+<template id="cvData">
+ <a data-vision href={vision} target="_blank" rel="noopener noreferrer">VISIONOIR ↗</a>
+ {labs.map(lab=><section id={lab.key} class="lab" aria-label={lab.title}>
+   <strong dir="ltr">{lab.figure}</strong>
    <div class="lab-head"><img width="206" height="99" loading="lazy" src={base+'marks/'+lab.key+'.webp'} alt={lab.title}/><a href={lab.url} target="_blank" rel="noopener noreferrer">{l.profile} ↗</a></div>
-   <div class="j-data" lang={lang} dir={direction(lang)}>
-    <strong dir="ltr">{lab.figure}</strong>
-    <div>{lab.detail}</div>
-    <svg viewBox="0 0 310 36" aria-hidden="true" focusable="false" preserveAspectRatio="none">
-     {waveform.map(({x,y,height,delay},k)=><rect x={x} y={i?8:y} width="2.7" height={i?20:height} fill={i&&k>=16?'#33574c':'currentColor'} style={'--delay:'+delay+'ms'}/>)}
-    </svg>
-    <span>{lab.stats}</span>
-    <p>{lab.skills}</p>
-   </div>
-   <button data-exhibit={lab.key}>{l.explore}<span aria-hidden="true">↗</span></button>
    <details class="request"><summary>{l.sponsor}</summary><div>
      <p lang={lang} dir={direction(lang)}>{lab.invite}</p>
      <a href={'mailto:'+email+'?subject='+encodeURIComponent(lab.title+' · Camera Mia')}>{email} ↗</a>
      <p>{l.notice}</p>
    </div></details>
  </section>)}
- </div>
- <div class="j-head"><h3>{l.cv} &nbsp; / &nbsp; {lang.toUpperCase()}</h3><button data-exhibit="1">{l.explore} ↗</button></div>
  <div class="chapters" lang={lang} dir={direction(lang)}>
  {list.map(({title,entries},i)=><details class="chapter" id={'cv-'+(i+1)}>
   <summary><span>0{i+1}</span><b>{title}</b></summary>
@@ -48,4 +31,4 @@ const labs=[
   </div>
  </details>)}
  </div>
-</section>
+</template>

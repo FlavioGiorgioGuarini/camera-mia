@@ -2,7 +2,7 @@
 /* Hand-cut 7 × 9 capitals. Render the glyphs in the initial document so
    the signature works before fonts, the application and WebGL arrive. */
 import ClassicDesk from './ClassicDesk.astro'
-const {room,folio,base,lang}=Astro.props
+const {room,base,lang}=Astro.props
 const alphabet:Record<string,number[]>={
  A:[28,62,99,99,99,127,127,99,99],
  F:[127,127,96,96,126,126,96,96,96],
@@ -56,6 +56,5 @@ const lines=['FLAVIO','GIORGIO','GUARINI'].map((word,i)=>{
  </div>
  </div>
  </div>
- <ClassicDesk lang={lang} folio={folio}/>
- <a href="#portfolio" id="bootExit"><bdi>{folio}</bdi> <span aria-hidden="true">↗</span></a>
+ <ClassicDesk lang={lang}/>
 </div>

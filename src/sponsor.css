@@ -30,9 +30,6 @@
  @keyframes cue-disc{to{transform:rotate(1turn)}}
 }
 /* Avoid animating through the whole portfolio on a direct sponsor link. */
-html:has(#collab:target){scroll-behavior:auto}
-#collab{margin-block:2.4rem 0;scroll-margin:1rem;border-radius:22px}
-#collab:focus-visible{outline:3px solid #00693f;outline-offset:4px}
 .proposal{container-type:inline-size;position:relative;isolation:isolate;width:100%;overflow:hidden;border-radius:22px;background:#0b1915;color:#effbf2;text-align:start}
 .pitch{padding:clamp(22px,5cqi,64px);position:relative;overflow-wrap:anywhere}
 .edition,#card[data-item=sponsor] #name{color:#63f5a9;font:500 clamp(12px,1.3cqi,16px)/1.4 var(--mono);letter-spacing:.09em;text-transform:uppercase}
@@ -93,17 +90,10 @@ html:has(#collab:target){scroll-behavior:auto}
 @keyframes breathePrint{to{opacity:.73;transform:scale(.92)}}
 /* Keep the offer and the contact button together on landscape phones. */
 @media(max-height:540px) and (min-width:480px){
- #collab .pitch{padding:16px clamp(18px,4cqi,32px)}
- #collab .orb{width:min(24%,166px);top:22px;inset-inline-end:2.5%;transform:none}
- #collab .orb::before{inset:-14%}
- #collab .edition{max-width:72%}
- #collab .pitch h4{max-width:72%;font-size:clamp(25px,4.7cqi,36px);min-height:0;margin:7px 0}
- #collab .pitch p{max-width:72%;font-size:15px;line-height:1.36;margin:8px 0}
- #collab .budget{max-width:72%;gap:3px 12px}
- :is(#collab,#body) .inquiry{max-width:none;gap:4px 16px;margin-block-start:9px}
- :is(#collab,#body) .inquiry a,:is(#collab,#body) .inquiry div{width:auto}
- :is(#collab,#body) .inquiry a{padding:9px 16px;min-height:44px}
- :is(#collab,#body) .inquiry div{font-size:14px;gap:0 6px}
+ #body  .inquiry{max-width:none;gap:4px 16px;margin-block-start:9px}
+ #body  .inquiry a,#body  .inquiry div{width:auto}
+ #body  .inquiry a{padding:9px 16px;min-height:44px}
+ #body  .inquiry div{font-size:14px;gap:0 6px}
 
  body:has(#visit[open]):not(:has(#computer[open])) #card[data-item=sponsor]:not([data-item=""]),#card[data-item=sponsor]{width:min(600px,94%);margin:auto}
  #card[data-item=sponsor] #name{padding-block-start:13px;font-size:12px}
@@ -181,12 +171,9 @@ html:has(#collab:target){scroll-behavior:auto}
 @container(min-width:731px){.proposal .pressing{width:56%}}
 @media(prefers-reduced-motion:reduce){.plinth:before{transition:none}}
 
-#portfolio .pressing summary:is(:hover,:focus-visible),#portfolio .pressing .audition:is(:hover,:focus-visible){color:#ebffef;background-color:#1b4733}
-#portfolio .proposal .inquiry a:is(:hover,:focus-visible){color:#0e1613}
-#portfolio .proposal .copyEmail:is(:hover,:focus-visible){color:white}
 @media(min-width:1050px){#card[data-item=push] #body .channels input[type=range]{height:80px}}
 .pressing .seeSign,#body .pressing .seeSign{width:100%;margin-top:13px;border:1px solid #6fd69ea6;min-height:44px;background:#3aed8d17;color:#adffd3;font:650 15px/1.3 'Manrope Variable',sans-serif;padding:11px 15px;border-radius:12px}
-#portfolio .pressing .seeSign:is(:hover,:focus-visible),#body .pressing .seeSign:hover{background:#5af4aa;color:#0d1d16}
+#body .pressing .seeSign:hover{background:#5af4aa;color:#0d1d16}
 .pressing .seeSign[aria-busy]{position:relative;overflow:hidden;cursor:progress}
 .pressing .seeSign[aria-busy]::after{
  content:'';position:absolute;bottom:0;left:0;width:100%;height:3px;
@@ -213,24 +200,13 @@ html:has(#collab:target){scroll-behavior:auto}
 .printed .orb::before{background:radial-gradient(circle,var(--foil-light),var(--foil-edge) 22%,transparent 67%)}
 .printed .orb i{border-color:var(--foil-base);border-block-end-color:var(--foil-edge);border-inline-start-color:var(--foil-light);box-shadow:none}
 .printed .proofCover{display:block;position:absolute;inset:15%;width:70%;transform:rotate(-9deg)}
-#portfolio .links .sponsorLink{
- display:inline-flex;align-items:center;gap:.56em;max-width:100%;
- padding:8px 15px 8px 10px;min-height:44px;background:#0e1e17;color:#d5ffdf;
- border:0;border-radius:22px;font-size:max(15px,.91em);line-height:1.28
-}
-#portfolio .sponsorLink::before{
- content:"";height:24px;width:24px;flex-shrink:0;border-radius:50%;
- background:radial-gradient(circle,#0c2419 7%,#78fdb3 8% 30%,transparent 31%),conic-gradient(#254a3b,#bafede,#236a51 39%,#5cf4a7 58%,#184031 83%,#254a3b)
-}
-#portfolio .sponsorLink:is(:hover,:focus-visible){background:#164836}
 @media (prefers-reduced-motion:no-preference){
  .printed.onstage .proofCover>.wax{animation:issue .61s cubic-bezier(.15,.83,.3,1)}
- #portfolio .sponsorLink:is(:hover,:focus-visible)::before{transform:rotate(320deg);transition:transform .78s ease-out}
  @keyframes issue{from{transform:rotateX(58deg) rotateZ(-84deg) scale(.5);opacity:0}}
 }
 .printed .budget bdi{color:var(--foil-base)}
-#collab .printed .inquiry a,#body .printed .inquiry a{background:var(--foil-base)}
-#collab .printed .inquiry a:is(:hover,:focus-visible),#body .printed .inquiry a:is(:hover,:focus-visible){background:var(--foil-light)}
+#body .printed .inquiry a{background:var(--foil-base)}
+#body .printed .inquiry a:is(:hover,:focus-visible){background:var(--foil-light)}
 @media(prefers-reduced-motion:no-preference){
  .printed.onstage .proofCover{animation:labelRock 5s ease-in-out infinite alternate}
  @keyframes labelRock{to{transform:rotate(8deg) translateY(-4%)}}
@@ -240,7 +216,7 @@ html:has(#collab:target){scroll-behavior:auto}
  color:var(--foil-light);font:500 14px/1.35 'Manrope Variable',sans-serif;
  border:1px solid transparent;border-radius:12px;overflow-wrap:anywhere
 }
-#portfolio .pressing .savePoster:is(:hover,:focus-visible),#body .pressing .savePoster:is(:hover,:focus-visible){
+#body .pressing .savePoster:is(:hover,:focus-visible){
  border-color:var(--foil-base);background:#fff1
 }
 
@@ -282,7 +258,7 @@ html:has(#collab:target){scroll-behavior:auto}
 }
 /* The sculpture opens the brand preview on touch, keyboard and mouse. */
 .orb:has(.tryRecord){z-index:1}
-#collab .orb .tryRecord,#body .orb .tryRecord{
+#body .orb .tryRecord{
  position:absolute;inset:5%;width:90%;height:90%;pointer-events:auto;
  background:none;padding:0;min-height:44px;border:none;border-radius:50%;
  color:#08291b;z-index:1;cursor:pointer;outline-offset:3px
@@ -295,7 +271,7 @@ html:has(#collab:target){scroll-behavior:auto}
  box-shadow:0 3px 14px #06231899
 }
 .tryRecord[aria-expanded=true]::after{background-size:43% 2px,0 0,auto}
-#collab .orb .tryRecord:focus-visible,#body .orb .tryRecord:focus-visible{outline:2px solid #ebffef}
+#body .orb .tryRecord:focus-visible{outline:2px solid #ebffef}
 @media (prefers-reduced-motion:no-preference){
  .tryRecord::after,.orb>div{transition:scale .36s ease}
  .orb:has(.tryRecord:is(:hover,:focus-visible))>div{scale:1.13}

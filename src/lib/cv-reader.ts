@@ -47,7 +47,7 @@ export function reader(dialog:HTMLDialogElement,preview:(id:string)=>void,exhibi
  }
  return ()=>{
   if(!sections.length){
-   for(const chapter of document.querySelectorAll('#cv .chapter')){
+   for(const chapter of document.querySelector<HTMLTemplateElement>('#cvData')!.content.querySelectorAll('.chapter')){
     const section=document.createElement('section'),title=document.createElement('h3')
     const no=sections.length,tab=document.createElement('button')
     const name=chapter.querySelector('summary b')!

@@ -4,20 +4,10 @@
  font:500 clamp(12px,2.4vmin,16px)/1.25 var(--mono);color:#89ffc0;cursor:progress
 }
 #macWake:active{transform:none}
-#macWake span{
- display:none;align-items:center;gap:12px;justify-content:center;position:absolute;left:50%;transform:translateX(-50%);
- bottom:max(6px,env(safe-area-inset-bottom));min-height:44px;background:#07170e;color:inherit;
- border:1px solid #78ffa290;border-radius:32px;padding:7px 19px;max-width:90%;width:max-content
-}
-#macWake b{font-size:1.35em}
+#macWake:focus-visible{outline:2px solid #85ffc0;outline-offset:-5px}
 html[data-arriving="ready"] #macWake{cursor:pointer}
-html[data-arriving="ready"] #macWake span{display:flex}
-#macWake:focus-visible span,#macWake:hover span{background:#96ffc1;color:#041609}
-#macWake:focus-visible{outline-offset:-5px}
-html[data-arriving="ready"] #bootExit{
- top:max(6px,env(safe-area-inset-top));bottom:auto;right:max(8px,env(safe-area-inset-right))
-}
-html[data-arriving="boot"] :is(#macWake,#bootExit),
+html[data-stalled] #macWake::before{content:'↻';color:#55ff98;font:40px monospace;background:black;padding:.1em}
+html[data-arriving="boot"] #macWake,
 html:is([data-arriving="desktop"],[data-arriving="enter"]) #terminal>:not(#retro){display:none}
 #macWelcome{
  display:none;position:absolute;inset:0;align-items:center;justify-content:center;flex-direction:column;
@@ -64,8 +54,8 @@ html[data-arriving="boot"] #macWelcome{display:flex}
 #retro bdi{line-height:1.23;background:var(--paper);color:var(--ink);padding:3px 6px;overflow-wrap:anywhere}
 #cameraFile{position:absolute;left:50%;top:50%;translate:-50% -50%;font-size:clamp(18px,3vmin,25px)}
 #cameraFile svg{width:clamp(76px,15vmin,132px);height:auto;filter:drop-shadow(3px 3px #111)}
-#retro .shortcuts button:hover bdi,#cameraFile:is(:hover,[aria-pressed=true]) bdi{background:var(--ink);color:var(--paper)}
-#cameraFile[aria-pressed=true] svg{filter:invert(1) drop-shadow(3px 3px #111)}
+#retro .shortcuts button:hover bdi,#cameraFile:is(:hover,:active) bdi{background:var(--ink);color:var(--paper)}
+#cameraFile:active svg{filter:invert(1) drop-shadow(3px 3px #111)}
 #openHint{
  position:absolute;left:50%;transform:translateX(-50%);bottom:max(5.2%,calc(12px + env(safe-area-inset-bottom)));
  padding:11px 18px;font-size:.94em;line-height:1.42;text-align:center;width:max-content;max-width:90%;
@@ -95,7 +85,6 @@ html[data-arriving="boot"] #macWelcome{display:flex}
  #cameraFile{top:46%}
  #cameraFile svg{width:54px}
  #openHint{padding:5px 9px;bottom:max(8px,env(safe-area-inset-bottom));max-width:69%}
- #macWake span{min-height:38px;bottom:2px}
 }
 @media(max-width:520px) and (max-height:655px){
  #retro .shortcuts{display:flex;align-items:end;justify-content:space-evenly;inset-inline:0;width:100%}
@@ -113,3 +102,10 @@ html[data-arriving="enter"] #retro{pointer-events:none}
  }
  @keyframes launchDesk{to{transform:scale(2.4)}}
 }
+
+#retro .systemLanguage{padding:5px 14px;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#retro .systemLanguage select{max-width:100%;min-height:36px;font-size:16px;background:white;color:#101010;border:1px solid;padding:2px 6px}
+#macFault{width:min(90vw,410px);border:2px solid #111;box-shadow:4px 4px #111;padding:20px;background:#fff;color:#111;line-height:1.55}
+#macFault div{display:flex;gap:14px;flex-wrap:wrap;margin-top:1.2em;justify-content:end}
+#macFault button{border:2px solid currentColor;border-radius:6px;min-height:44px;padding:4px 14px}
+#macFault button:hover{color:white;background:#111}

@@ -698,7 +698,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(!running)preview=requestAnimationFrame(render)
   return {...view,close:()=>{cancelAnimationFrame(preview);if(closeup===view)closeup=undefined}}
  }
- const state=()=>{if(document.hidden||document.querySelector('#computer[open],#game[open]:not(.diving,.surfacing)'))pause();else resume()}
+ const state=()=>{if(document.hidden||document.documentElement.dataset.arriving==='desktop'||document.querySelector('#computer[open],#game[open]:not(.diving,.surfacing)'))pause();else resume()}
  document.addEventListener('visibilitychange',state)
  el.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;clean(false);pause();note(t.lost)})
  el.addEventListener('webglcontextrestored',()=>{lightRoom();reflect.invalidate();lost=false;status.textContent='';state()})
