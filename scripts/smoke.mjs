@@ -1,3 +1,4 @@
+import {inks} from '../src/lib/foil.ts'
 import './groove.mjs'
 import './grove.mjs'
 import './street.mjs'
@@ -19,6 +20,9 @@ for(const lang of ['',...Object.keys(langs)]){
  assert(!/href="[^"]*_astro[^"]*\/(?:desktop|domain|run|forest|cinema|rome|sea|mars|flight|ether|return|bari)\./.test(html),'early game or desktop dependency')
  const proposal=html.match(/<aside id="collab"[^>]*>(.*?)<\/aside>/s)?.[1]
  const locale=langs[lang||'it']
+ assert(locale.foil)
+ for(const key of Object.keys(inks))assert(locale[key]?.trim(),lang+' '+key)
+ assert.equal(new Set(Object.keys(inks).map(k=>locale[k])).size,Object.keys(inks).length)
  assert(proposal?.includes(locale.sponsor)&&proposal.includes(locale.pitch)&&proposal.includes(locale.invite))
  assert(proposal.includes('mailto:guariniflavio@gmail.com')&&proposal.includes('class="copyEmail"'))
  assert(proposal.replace(/\D/g,'').includes('50000')&&!proposal.includes('<form'))

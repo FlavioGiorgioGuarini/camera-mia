@@ -1,3 +1,4 @@
+import type {Proof} from './lib/foil'
 import {pressing} from './lib/vinyl'
 import {consumeRetry,reopen} from './lib/crossing/recovery'
 import {labels} from './lib/crossing/messages'
@@ -25,14 +26,14 @@ function enableCopy(button:HTMLElement,address:Element){
  }
 }
 enableCopy(el('copy'),document.querySelector('#contact h2')!)
-function sponsorCard(proposal:HTMLElement,initial=''){
+function sponsorCard(proposal:HTMLElement,initial?:Proof){
  enableCopy(proposal.querySelector('.copyEmail')!,proposal.querySelector('.inquiry bdi')!)
  watch?.observe(proposal)
- return pressing(proposal.querySelector('.pitch')!,t,async name=>{
+ return pressing(proposal.querySelector('.pitch')!,t,async proof=>{
   if(isLoading)return false
   if(!visit.open&&!await enterRoom())return false
   if(card.open)card.close()
-  room!.printSign(name);room!.focus('sponsor')
+  room!.printSign(proof);room!.focus('sponsor')
   return true
  },initial)
 }
@@ -429,7 +430,7 @@ async function enterRoom(){if(isLoading)return false;isLoading=true;el('status')
 finally{isLoading=false}}
 el('enter').onclick=()=>void enterRoom()
 el('leave').onclick=()=>visit.close()
-visit.onclose=()=>{room?.printSign('');room?.pause()}
+visit.onclose=()=>{room?.printSign();room?.pause()}
 document.addEventListener('keydown',e=>{
  if(!e.key.startsWith('Arrow')||e.defaultPrevented||document.querySelector('dialog[open]')||document.activeElement?.matches('input,select,textarea'))return
  if(!matchMedia('(min-width:1500px)').matches&&!/TV/i.test(navigator.userAgent))return

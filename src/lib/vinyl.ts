@@ -1,7 +1,8 @@
+import {inks,type Ink,type Proof} from './foil'
 import {gameContext,strike,controls} from './audio'
 
 // A local, disposable label. No form, persistent storage, remote fonts or URLs.
-export function pressing(host:HTMLElement,t:Record<string,string>,wall:(name:string)=>Promise<boolean>,initial=''){
+export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Proof)=>Promise<boolean>,initial?:Proof){
  const copy=<K extends keyof HTMLElementTagNameMap>(tag:K,parent:HTMLElement,cls:string)=>{
   const e=document.createElement(tag);e.className=cls;parent.append(e);return e
  }
@@ -19,16 +20,35 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(name:str
  const caption=copy('label',tools,'')
  caption.append(t.labelName)
  const input=copy('input',caption,'')
- input.type='text';input.dir='auto';input.autocomplete='off';input.spellcheck=false;input.maxLength=18;input.placeholder='Camera Mia';input.value=initial
+ input.type='text';input.dir='auto';input.autocomplete='off';input.spellcheck=false;input.maxLength=18;input.placeholder='Camera Mia';input.value=initial?.name??''
  const play=copy('button',tools,'audition')
  play.type='button'
+ const colors=copy('div',shell,'finishes')
+ colors.role='group';colors.setAttribute('aria-label',t.foil)
+ const selected=copy('span',colors,'chosen')
+ let ink:Ink=initial?.ink??'copper'
+ const swatches=(Object.keys(inks) as Ink[]).map(key=>{
+  const swatch=copy('button',colors,'finish')
+  swatch.type='button';swatch.title=t[key];swatch.setAttribute('aria-label',t[key])
+  swatch.style.setProperty('--swatch',inks[key].base)
+  swatch.onclick=()=>color(key)
+  return {key,swatch}
+ })
+ function color(key:Ink){
+  ink=key
+  selected.textContent=t.foil+' · '+t[key]
+  swatches.forEach(item=>item.swatch.setAttribute('aria-pressed',String(item.key===key)))
+  const foil=inks[key]
+  for(const k of ['light','base','edge'] as const)shell.style.setProperty('--foil-'+k,foil[k])
+ }
+ color(ink)
  const view=copy('button',shell,'seeSign')
  view.type='button';view.textContent=t.seeSign+'  ↗'
  const status=copy('span',shell,'printStatus');status.role='status'
  view.onclick=async()=>{
   view.disabled=true;stop();status.textContent=t.load
   const name=input.value.trim().replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,'').slice(0,18)
-  const shown=await wall(name)
+  const shown=await wall({name:name||'Camera Mia',ink})
   status.textContent=shown?'':t.error;view.disabled=false
   if(shown)shell.open=false
  }
@@ -131,7 +151,7 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(name:str
  }
  function close(){
   stop();status.textContent='';watch?.disconnect();document.removeEventListener('visibilitychange',hide)
-  input.value='';angle=0;title();rotate()
+  input.value='';angle=0;color('copper');title();rotate()
  }
  return ()=>{shell.ontoggle=null;close();shell.remove()}
 }

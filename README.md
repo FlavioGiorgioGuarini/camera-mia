@@ -72,17 +72,19 @@ Il prologo calcola il moto dello scafo a partire dalle stesse onde disegnate dal
 
 Il capitolo I usa le superfici elencate nei [crediti](public/licenses.txt). All’ingresso nel bosco prepara nove mappe WebP della qualità selezionata e le condivide con la strada. Durante la lettura di un foglio e il passaggio in auto, le luci restano nella scena con intensità regolata. La camera, le ruote, il volante, le lancette e i fanali reagiscono alla fase dell’inseguimento. Il test `node scripts/grove.mjs`, da avviare dopo la build, verifica entrambi i gruppi di mappe in `dist/grove`.
 
+Quando compare **Leggi**, premi **E** o tocca il pulsante. Gira il foglio premendo **1**, toccando il disegno o scegliendo **Gira il foglio**. Sul retro trovi un altro disegno, un suono e una breve storia di fantasia. L’inseguimento rimane sospeso fino a quando premi **E** o **Riponi**. Il numero sul foglio identifica il disegno, il contatore in alto indica quanti ne hai raccolti.
+
 Per provare il capitolo, segui le luci e le distanze fino al settimo foglio, raggiungi la coupé e usa **A** e **D** o lo stick sinistro per passare dalla parte libera delle barriere. Al termine dell’inseguimento, prosegui a piedi verso la frana.
 
 ## Partite già aperte
 
-I moduli in `public/_astro` conservano gli URL immutabili delle build 3.0–3.7. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
+I moduli in `public/_astro` conservano gli URL immutabili delle build 3.0–3.9. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
 
 Prima di sostituire una versione, confrontare i moduli JavaScript e i fogli di stile con la copia verificata di quella pubblicata. Conservare con il nome originale i file ancora necessari alle schede precedenti e registrarne lo SHA-256. Per provare l’aggiornamento lasciare aperto un capitolo, pubblicare, poi passare ai capitoli 06, 07 e 08 senza ricaricare. Se un import fallisce, il pulsante di ripresa richiede una pagina aggiornata e torna all’avviso del capitolo. Un salvataggio dello stesso capitolo viene offerto per primo. La ripresa richiede un gesto.
 
 ### Spazio sponsor e home studio
 
-Apri `/camera-mia/it/#collab` per l’invito. Con JavaScript attivo puoi personalizzare l’etichetta del vinile e ascoltare il motivo originale. Trascina il disco o usa le frecce orizzontali sul comando di rotazione. **Guarda l’insegna nella stanza** carica la scena su richiesta e stampa il nome sull’insegna come anteprima. La chiusura della stanza ripristina la grafica. Il nome non entra in un URL, un archivio o un messaggio. Contatto e importo sono disponibili anche senza JavaScript o WebGL.
+Apri `/camera-mia/it/#collab` per l’invito. Con JavaScript attivo apri **Prova il tuo brand su vinile**, inserisci un nome, scegli rame, azzurro o lilla e ascolta il motivo originale. Se lasci il nome vuoto, il disco porta la scritta Camera Mia. Trascina il disco o usa le frecce orizzontali sul comando di rotazione. **Guarda l’insegna nella stanza** carica la scena su richiesta e applica la tua scelta a etichetta, riflessi e insegna. Tocca il disco per riaprire la scheda e cambiare colore. La chiusura della stanza ripristina la grafica. Il nome non entra in un URL, un archivio o un messaggio. Contatto e importo sono disponibili anche senza JavaScript o WebGL.
 
 Nella stanza scegli **Oggetti → Ableton Push 3**. Ogni riga corrisponde a un timbro e ogni colonna a un ottavo. Attiva Sequenza e scegli i pad, oppure premi Ascolta sulla griglia vuota per un esempio. Uscendo dalla scheda si ferma il ritmo. In primo piano puoi anche toccare i pad e trascinare i controlli in 3D. Su **Volt 476P** ogni ingresso regola due righe consecutive. Il controllo MON agisce sul mix e Prova segnale fa sentire i quattro ingressi in ordine. Il microfono del dispositivo resta inutilizzato. Le simulazioni hanno finalità illustrative. Non implicano collaborazioni con i produttori.
 

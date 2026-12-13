@@ -1,3 +1,4 @@
+import {inks,type Ink} from './foil'
 import * as T from 'three'
 
 // Wall-mounted pressing, generated only for visitors who try their own name.
@@ -10,7 +11,7 @@ export function pressing3d(root:T.Group,lite:boolean){
  const groove=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),lite?64:112)
  groove.rotateX(Math.PI/2)
  const lacquer=new T.ShaderMaterial({
-  uniforms:{phase:{value:0}},
+  uniforms:{phase:{value:0},sheen:{value:new T.Color()}},
   vertexShader:`
    varying vec2 uvDisc;
    varying vec3 eye;
@@ -23,6 +24,7 @@ export function pressing3d(root:T.Group,lite:boolean){
    varying vec2 uvDisc;
    varying vec3 eye;
    uniform float phase;
+   uniform vec3 sheen;
    void main(){
     float r=length(uvDisc);
     vec2 p=normalize(uvDisc);
@@ -38,10 +40,10 @@ export function pressing3d(root:T.Group,lite:boolean){
      float gap=abs(r-(.491+float(i)*.138));
      cut*=.5+.5*smoothstep(.002,.011+width,gap);
     }
-    vec3 tint=mix(vec3(.48,.23,.18),vec3(.96,.57,.33),.5+.5*d);
+    vec3 tint=mix(.38*sheen+.09,.76*sheen+.21,.5+.5*d);
     vec3 body=vec3(.014,.007,.024)+(.046+.89*shine)*cut*tint;
     body+=vec3(.13,.15,.23)*pow(max(0.,1.-abs(d)),5.);
-    body+=vec3(1.,.51,.22)*(1.-smoothstep(.003,.012+width,abs(r-.987)));
+    body+=sheen*(1.-smoothstep(.003,.012+width,abs(r-.987)));
     gl_FragColor=vec4(body,1.);
     #include <colorspace_fragment>
    }`,toneMapped:false
@@ -54,14 +56,16 @@ export function pressing3d(root:T.Group,lite:boolean){
  label.position.z=.0029;record.add(label)
  const bolt=new T.Mesh(new T.SphereGeometry(.0053,16,10),new T.MeshStandardMaterial({color:0xffbc76,metalness:.8,roughness:.26}))
  bolt.position.z=.003;record.add(bolt)
- function print(name:string){
+ function print(name:string,ink:Ink){
   record.visible=!!name
   ctx.clearRect(0,0,512,512)
   if(name){
+   const tone=inks[ink]
+   lacquer.uniforms.sheen.value.set(tone.base)
    const foil=ctx.createLinearGradient(51,64,412,501)
-   foil.addColorStop(0,'#ffd296');foil.addColorStop(.4,'#ff934d');foil.addColorStop(1,'#f75129')
+   foil.addColorStop(0,tone.light);foil.addColorStop(.4,tone.base);foil.addColorStop(1,tone.edge)
    ctx.fillStyle=foil;ctx.fillRect(0,0,512,512)
-   ctx.strokeStyle='#7d361b';ctx.lineWidth=3
+   ctx.strokeStyle=tone.line;ctx.lineWidth=3
    for(const radius of [241,234,50]){ctx.beginPath();ctx.arc(256,256,radius,0,Math.PI*2);ctx.stroke()}
    ctx.fillStyle='#24111a';ctx.textAlign='center';ctx.direction='inherit'
    ctx.font='800 79px "Manrope Variable", Arial, sans-serif';ctx.fillText(name,256,178,382)
@@ -72,7 +76,7 @@ export function pressing3d(root:T.Group,lite:boolean){
  function pose(elapsed:number){
   // Pendulum movement keeps the lettering right side up.
   lacquer.uniforms.phase.value=elapsed*1.41
-  record.position.set(.212,.006*Math.sin(elapsed*1.3),.132)
+  record.position.set(.204,.006*Math.sin(elapsed*1.3),.114)
   record.rotation.set(.115*Math.cos(elapsed),-.16+.18*Math.sin(elapsed),.31*Math.sin(elapsed*.71)-.09)
  }
  pose(0)

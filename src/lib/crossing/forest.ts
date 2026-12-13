@@ -8,7 +8,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {surfaces} from './forest-surfaces'
 import {coupe} from './forest-car'
 import {Terrain} from './forest-land'
-import {paper,fibre,stalker,receiver} from './forest-entities'
+import {markers,readLeaf} from './forest-leaf'
+import {fibre,stalker,receiver} from './forest-entities'
 import {localize} from './forest-text'
 import {collapse} from './forest-fall'
 
@@ -157,27 +158,25 @@ export const create:Factory=(w,resume)=>{
   root.add(red,ember)
   let signal=Number(resume?.signal)&3,charge=0,tuning=-1,prompted=0
   const save=(data:Record<string,unknown>)=>w.checkpoint(signal?{...data,signal,mask}:{...data,mask})
-  let stage:Stage='woods',elapsed=0,reading=-1,bookTime=0
+  let stage:Stage='woods',elapsed=0,reading=-1
   let transitioned=false,count=0
   const brain=hunter(),overtake=roadChase(),layers=forestSound(w.audio)
   let rest=0,pulse=0,pursuit=false,warn=0
   let steer=0,brake=0,lastBarrier=-1,pathAt=-1,routeAt=-1,routeId=-1
   let waypoint=[0,0],guide=[0,0],initial=vec(),orbital=false,scored=false
-  const written=new T.MeshBasicMaterial({color:0xff9d49})
+  const stand=markers(w,map),leaf=readLeaf(w)
   const letters=places.map(([x,z],i)=>{
     if(i<7&&(mask&(1<<i))){count++;return null}
-    const base=group(i===7?road:woods,x,0,z)
-    const sheet=paper(i,it)
-    sheet.position.set(0,1.34,.04)
-    base.add(sheet)
-    mesh(base,new T.CylinderGeometry(.036,.049,1.88,7),ceramic(0x694839),0,.92,-.081)
-    mesh(base,new T.BoxGeometry(.61,.74,.05),ceramic(0x865f3a),0,1.34,-.03)
-    mesh(base,new T.BoxGeometry(.31,.065,.11),written,0,1.87,.01)
-    const flame=halo(base,map,0xff963a,0,1.91,.083,3,.84)
-    const veil=halo(base,map,0xffcf78,0,2.4,.05,1,.41)
-    veil.scale.set(.55,4,1)
-    return {base,sheet,flame}
+    return stand(i===7?road:woods,i,x,z)
   })
+  function canWalk(x:number,z:number){
+    if(stage==='verge' ? Math.abs(x)>=4.35||z< -156||z>roadEnd-1 : !field.open(x,z))return false
+    for(let i=0;i<letters.length;i++){
+      const sign=letters[i]?.base
+      if(sign?.visible&&(x-sign.position.x)**2+(z-sign.position.z)**2<.47**2)return false
+    }
+    return true
+  }
   const barriers:T.Group[]=[]
   function prepareRoad(){
     woodland(road,w.high,map,maps,true)
@@ -289,41 +288,29 @@ export const create:Factory=(w,resume)=>{
   function collect(i:number){
     const entry=letters[i]!
     layers?.silence()
-    reading=i;bookTime=0
+    reading=i
     w.cinematic=true
     entry.base.visible=false
-    root.add(entry.sheet)
-    entry.sheet.material.fog=false
-    entry.sheet.material.depthTest=false
-    entry.sheet.renderOrder=999
-    entry.sheet.material.needsUpdate=true
+    leaf.open(i,entry.texture)
     count++
     if(i<7){
       mask|=1<<i
       save({last:i})
       rest=Math.max(1.7,rest)
       brain.signal(w.pos.x,w.pos.z)
-      if(count===1)w.say(text.beam,3)
     }
-    w.sound('chime')
   }
   function showPaper(f:Frame){
-    const item=letters[reading]!.sheet
-    bookTime+=f.dt
     const c=w.camera
     c.position.copy(w.pos);c.position.y+=w.eye
     c.rotation.set(w.pitch,w.yaw,0,'YXZ')
-    const half=Math.tan(c.fov*Math.PI/360)
-    const scale=Math.min(.57*half/.345,.8*half*c.aspect/.265)
-    item.scale.setScalar(scale*(w.reduced?1:.1+.9*ease(bookTime,0,.27)))
-    item.quaternion.copy(c.quaternion)
-    item.rotateZ(.03)
-    item.position.set(0,0,-1).applyQuaternion(c.quaternion).add(c.position)
+    const {caption,canClose}=leaf.tick(f.dt,f.light)
     w.hud(text.memory+' 0'+count+' / 08',text.paused,text.away)
-    if(bookTime>.35&&(f.pressed||f.skip||bookTime>11)){
-      item.visible=false
+    w.say(caption,1)
+    if(canClose&&(f.pressed||f.skip)){
       const final=reading===7
-      reading=-1;w.cinematic=false
+      leaf.close();reading=-1;w.cinematic=false
+      w.say(count===1?text.beam:'',count===1?3:0)
       if(final)stageTo('rupture')
     }
   }
@@ -427,7 +414,7 @@ export const create:Factory=(w,resume)=>{
   }
   function explore(f:Frame){
     const end=stage==='verge',p=w.pos
-    const walking=w.move(f,end?(x,z)=>Math.abs(x)<4.35&&z>=-156&&z<=roadEnd-1:field.open,3.55,7.15)
+    const walking=w.move(f,canWalk,3.55,7.15)
     p.y=end?.045:field.floor(p.x,p.z)
     const hit=hunt(f,walking)
     if(w.hp<=0)return hit.near
@@ -449,7 +436,6 @@ export const create:Factory=(w,resume)=>{
     const clue=can?target:arrow(guide[0],guide[1])+'  '+target+' · '+Math.ceil(d)+' '+text.metre
     if(i>=0){
       const o=letters[i]!
-      o.base.rotation.y=Math.atan2(p.x-x,p.z-z)
       o.flame.material.opacity=.74+.08*Math.sin(f.time*3)
     }
     ember.position.set(x,2,z+.34)
@@ -464,7 +450,7 @@ export const create:Factory=(w,resume)=>{
     w.hud(text.pages+' 0'+count+' / 08'+danger,clue+extra,prompt)
     if(can&&f.pressed){
       if(i===-1)stageTo('drive')
-      else collect(i)
+      else {collect(i);showPaper(f)}
     }
     return hit.near
   }
@@ -580,8 +566,8 @@ export const create:Factory=(w,resume)=>{
   }
   let lastMild:boolean|undefined
   return {
-    ready:maps.ready,
-    dispose:()=>layers?.dispose(),
+    ready:maps.ready.then(t=>[...t,...letters.flatMap(x=>x?[x.texture]:[])]),
+    dispose(){layers?.dispose();leaf.dispose()},
     tick(f){
       if(lastMild!==w.mild){
         lastMild=w.mild

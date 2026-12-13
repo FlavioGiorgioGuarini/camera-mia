@@ -123,6 +123,9 @@ export function run(host:HTMLElement,o:Options){
    steer(e.clientX-finger.x,e.clientY-finger.y);finger.x=e.clientX;finger.y=e.clientY
   }else if(e.pointerType==='mouse'&&!e.buttons&&Math.hypot(e.movementX,e.movementY)<150)steer(e.movementX,e.movementY)
  }
+ canvas.onpointerup=e=>{
+  if(state==='play'&&chapter===1&&finger?.id===e.pointerId)w.actions?.[0]?.run()
+ }
  canvas.onlostpointercapture=()=>finger=undefined
  document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas)steer(e.movementX,e.movementY)},{signal})
  canvas.ondblclick=()=>{if(!touch&&state==='play'&&!w.cinematic&&canvas.requestPointerLock)Promise.resolve(canvas.requestPointerLock()).catch(()=>{})}
@@ -167,7 +170,8 @@ export function run(host:HTMLElement,o:Options){
   use.classList.toggle('cr-live',!!c);root.classList.toggle('cr-beacon',!!c)
  }
  function say(line:string,secs=4){
-  text.textContent=line;speech=elapsed+secs
+  if(text.textContent!==line)text.textContent=line
+  speech=elapsed+secs
   if(chapter===0&&line)sound.sayLocal(line.replace('CODEX  /  ',''))
  }
  function line(key:string,secs=4){say(sound.line(key),secs)}
@@ -355,8 +359,10 @@ export function run(host:HTMLElement,o:Options){
    torch.visible=chapter===1||lit
    torch.intensity=lit?(w.beam??115):0
    if(chapter===1){torch.shadow.autoUpdate=lit;torch.shadow.needsUpdate=lit}
+   const reading=chapter===1&&!!w.actions
+   root.classList.toggle('cr-reading',reading)
    root.classList.toggle('cr-film',w.cinematic)
-   root.classList.toggle('cr-driving',!!w.driving);jump.hidden=!w.cinematic||!!w.driving;tip.hidden=touch||elapsed>7||w.cinematic
+   root.classList.toggle('cr-driving',!!w.driving);jump.hidden=!w.cinematic||!!w.driving||reading;tip.hidden=touch||elapsed>7||w.cinematic
    light.setAttribute('aria-pressed',String(lantern));sprint.setAttribute('aria-pressed',String(f.run))
    bar.style.transform='scaleX('+clamp(w.hp/1200,0,1)+')'
    count.textContent=Math.round(w.hp)+' HP'

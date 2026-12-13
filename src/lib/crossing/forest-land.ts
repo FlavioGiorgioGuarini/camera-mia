@@ -1,4 +1,5 @@
 // The drowned grove. Distances in metres, Y up. Geometry is generated locally. See public/licenses.txt for surface maps.
+import {masonry} from './forest-masonry'
 import type {Surfaces} from './forest-surfaces'
 import * as T from 'three'
 
@@ -329,10 +330,6 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
       wood.line(vec(.17+Math.sin(a),8.35-a*2.7,38+a),vec(.17+Math.sin(a+.17),8.35-(a+.17)*2.7,38+a+.17),.025,0x1d1b1b)
     }
   }
-  function wall(x:number,y:number,z:number,w:number,h:number,d:number,t:number){
-    boxes.put(x,y,z,w,h,d,t)
-    if(y-h*.5<1.85)field.rect(x,z,w,d)
-  }
   function beacon(x:number,y:number,z:number,c=0xff9947){
     markers.put(x,y,z,.32,.13,.19,c)
     halo(root,glow,c,x,y,z,2.4,.62)
@@ -359,55 +356,37 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
       }
     }
   }else{
-    // Barn with a collapsed ridge, ribbed iron roof and a clear threshing aisle.
-    const red=0x9c553e,grey=0x999a8b,rust=0xaa6647
-    for(const i of [-1,1]){
-      wall(30+i*5,2.6,18,.28,5.35,12,red)
-      wall(30+i*3.48,2.57,24,3.2,5.34,.27,red)
-      boxes.put(30+i*2.53,6.32,18,6.1,.19,13.3,0x636b68,0,0,-.418*i)
-      for(let j=0;j<20;j++){
-        boxes.put(30+i*2.53,6.44,12+j*.64,6.15,.095,.1,rust,0,0,-.418*i)
-        boxes.put(30+i*5,2.6,12+j*.64,.43,5.3,.07,0x713826)
-      }
-      for(let j=0;j<7;j++)boxes.put(30+i*3.55,.29+j*.72,24.14,3.26,.04,.05,0x4f3026)
-      for(let j=0;j<4;j++)boxes.put(30+i*4.77,2.7,12+j*4,.45,5.4,.4,0x683728)
-      for(let j=0;j<3;j++)wall(30+i*3.6,.6,15+j*2.9,1.8,1.23,1.87,0x99805b)
-      wood.line(vec(30+i*5,4.9,24.2),vec(30,7.32,24.2),.12,0x655449)
+    const buildings=masonry(root,high)
+    function wall(x:number,y:number,z:number,w:number,h:number,d:number,t:number,finish:'concrete'|'timber'|'straw'='concrete'){
+      buildings.wall(x,y,z,w,h,d,t,finish)
+      if(y-h*.5<1.85)field.rect(x,z,w,d)
     }
-    boxes.put(30,3.71,24.24,10.36,.41,.38,0x6a483d)
-    wall(30,2.5,12,10,5.45,.31,red)
+    const red=0xc26c51,grey=0x999a8b,rust=0xaa6647
+    for(const i of [-1,1]){
+      wall(30+i*5,2.6,18,.28,5.35,12,red,'timber')
+      wall(30+i*3.48,2.57,24,3.2,5.34,.27,red,'timber')
+      for(let j=0;j<3;j++)wall(30+i*3.6,.6,15+j*2.9,1.8,1.23,1.87,0xecd6ac,'straw')
+    }
+    wall(30,2.5,12,10,5.45,.31,red,'timber')
+    buildings.barn()
     beacon(30,3.63,24.48)
-    pipes.put(37,4.4,17,1.85,9,1.85,grey)
     field.rect(37,17,3.7,3.7,1.85)
-    for(let j=0;j<11;j++)pipes.put(37,.5+j*.8,17,1.88,.085,1.88,rust)
-    // Concrete shelter. Breaks interrupt the long wet slab, the door faces south.
-    wall(-34,1.45,-9.6,14.4,3.25,.84,grey)
-    wall(-34,3.56,-4,15,.9,12.5,grey)
-    wall(-34,2.85,1.46,14,.62,1.2,grey)
+    wall(-34,1.45,-9.6,14.4,3.25,.84,0xcacbbc)
+    wall(-34,3.56,-4,15,.9,12.5,0xb0b1a3)
+    wall(-34,2.85,1.46,14,.62,1.2,0xc3c4b8)
     for(const i of [-1,1]){
-      wall(-34+i*6.71,1.5,-4,1.02,3.25,11,grey)
-      wall(-34+i*4.14,1.5,1.49,5.84,3.27,1.1,grey)
-      for(let j=0;j<10;j++)boxes.put(-34+i*(1.9+j*.48),1.72,2.06,.07,3.37,.024,0x606357)
-      for(let j=0;j<2;j++)boxes.put(-34+i*4.52,2.01+j*.3,2.08,2.5,.2,.05,0x201e1c)
-      pipes.put(-34+i*5.7,4.3,-4,.23,2.35,.23,0x71624e)
-      for(let j=0;j<4;j++)wall(-34+i*4.88,.73,-7+j*2.05,1.32,1.46,1.8,0x60513b)
+      wall(-34+i*6.71,1.5,-4,1.02,3.25,11,0xcacbbc)
+      wall(-34+i*4.14,1.5,1.49,5.84,3.27,1.1,0xcacbbc)
+      for(let j=0;j<4;j++)wall(-34+i*4.88,.73,-7+j*2.05,1.32,1.46,1.8,0x947758,'timber')
     }
+    buildings.bunker()
     beacon(-34,2.9,2.13)
-    // Crumbling cement works with paired kilns, flues, overhead gantry, ladder.
     for(const i of [-1,1]){
       const x=20+i*4.2
-      pipes.put(x,7.4,-35,2.45,14.9,2.45,0xb3b3a5)
       field.rect(x,-35,4.9,4.9,2.45)
-      for(let j=0;j<11;j++)pipes.put(x,1.3*j,-35,2.5,.13,2.5,0x63493e)
-      for(let j=0;j<20;j++)boxes.put(x,.5+j*.69,-32.43,.72,.055,.07,rust)
-      for(const s of [-1,1])boxes.put(x+s*.36,7.35,-32.43,.06,14.72,.085,rust)
-      pipes.put(x,9.3,-40,.69,18.64,.69,0x965e50)
       field.rect(x,-40,1.38,1.38,.69)
-      for(let j=0;j<4;j++)pipes.put(x,13+j*1.32,-40,.702,.68,.702,0xe2d6c6)
     }
-    boxes.put(20,6,-34,13,.42,1.8,rust)
-    for(let j=0;j<=13;j++)boxes.put(13.5+j,6.54,-33.16,.057,1,.078,rust)
-    boxes.put(20,7.05,-33.16,13.3,.06,.08,rust)
+    buildings.works()
     beacon(20,5.77,-33.22,0xff4841)
     // Dead aerial, forked elm, hand pump, ruined pylon.
     for(const [x,z,height,span] of [[-1.6,38,9,1],[-20,-36,23,2.93]]){
@@ -428,13 +407,8 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
       const a=i/8*TAU
       wood.line(vec(-26,3.5,31),vec(-26+Math.sin(a)*3,5+rand()*4,31+Math.cos(a)*3),.4,0x4f4438)
     }
-    for(let j=0;j<18;j++){
-      const a=TAU*j/18
-      boxes.put(3+Math.sin(a)*1.39,.38,-1.85+Math.cos(a)*1.39,.46,.78,.28,grey,0,a)
-    }
+    buildings.well()
     field.rect(3,-1.85,2.9,2.9,1.45)
-    for(const i of [-1,1])boxes.put(3+1.35*i,1.35,-1.4,.18,2.7,.2,rust)
-    boxes.put(3,2.62,-1.4,3.3,.21,.26,rust)
     field.rect(car[0],car[1],1.9,4.16)
   }
   for(const b of [boxes,markers,wood,pipes,stones,leaves,grasses,trees]){

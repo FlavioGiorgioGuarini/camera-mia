@@ -82,3 +82,17 @@ for (const fps of [30,60,120]){
  }
  console.log('Hunt, cover, flare, contact, gait and overtake OK at simulated',fps,'Hz')
 }
+
+import {memories,imprints} from '../src/lib/crossing/forest-memories.ts'
+import gameText from '../src/domain-text.json' with {type:'json'}
+assert.equal(imprints.length,8)
+assert.deepEqual(Object.keys(memories).sort(),Object.keys(gameText).sort())
+for(const [locale,notes] of Object.entries(memories)){
+ assert(notes.turn.trim(),locale)
+ const words=[...notes.front,...notes.back]
+ assert.equal(notes.front.length,8,locale)
+ assert.equal(notes.back.length,8,locale)
+ assert.equal(new Set(words).size,16,locale)
+ assert(words.every(s=>s.trim().length>0),locale)
+}
+console.log('Eight illustrated sheets and reverse captions in',Object.keys(memories).length,'locales')
