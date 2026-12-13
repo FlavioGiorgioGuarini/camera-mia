@@ -2,6 +2,7 @@ import {prepare} from './staging'
 import {sampling} from './quality'
 import {reopen} from './recovery'
 import {shore} from './shore'
+import {landfallSound} from './shore-audio'
 import {liquidView} from './liquid-view'
 import {cluster} from './instrument'
 import {parasite} from './wound'
@@ -60,6 +61,32 @@ export function run(host:HTMLElement,o:Options){
   const e=document.createElement(tag);e.className='cr-'+cls;e.textContent=s;p.append(e);return e
  }
  const root=make('div',host,'shell');root.dir='ltr';make('style',root,'rules',gameStyle)
+ let supplies:ReturnType<typeof import('./forest').prime>|undefined,requested=false
+ function prepareTrees(){
+  requested=true
+  const token=serial,connection=(navigator as Navigator&{connection?:{saveData?:boolean}}).connection
+  if(connection?.saveData)return
+  void import('./forest').then(mod=>{
+   if(token!==serial||signal.aborted||document.hidden||state!=='play')return
+   supplies=mod.prime(!o.lite)
+  }).catch(()=>{/* Optional. The ordinary chapter loader owns error recovery. */})
+ }
+ let ashore:ReturnType<typeof landfallSound>|undefined
+ let drift:HTMLElement|undefined
+ function mist(color:NonNullable<World['beacon']>){
+  if(drift)return
+  drift=make('div',root,'mist')
+  drift.setAttribute('aria-hidden','true')
+  drift.classList.toggle('cr-jade',color==='jade')
+  if(o.reduced)drift.classList.add('cr-still')
+  for(let i=0;i<16;i++){
+   const mote=make('i',drift,'mote')
+   mote.style.cssText='--x:'+(16+(41*i)%70)+'%;--y:'+(19+(17*i)%65)+'%;--r:'+(1+(11*i)%5)+'px;--delay:-'+i*.59+'s'
+  }
+ }
+ function closeShore(){
+  drift?.remove();drift=undefined;ashore?.dispose();ashore=undefined
+ }
  const canvas=r.domElement;canvas.tabIndex=0;canvas.setAttribute('aria-label','Domain');root.append(canvas)
  const cover=make('div',root,'shade'),ui=make('div',root,'ui'),head=make('div',ui,'header')
  const mark=make('div',head,'mark','DOMAIN'),hp=make('div',head,'life'),bar=make('div',hp,'bar'),count=make('span',head,'hp')
@@ -159,7 +186,10 @@ export function run(host:HTMLElement,o:Options){
  },{signal,capture:true})
  window.addEventListener('keyup',e=>keys.delete(e.code),{signal})
  host.addEventListener('cancel',e=>{e.preventDefault();if(state==='play')menu('pause');else if(state==='pause')resume();else o.onExit()},{signal})
- const suspend=()=>{if(state==='play')menu('pause')}
+ const suspend=()=>{
+  if(state==='play')menu('pause')
+  else if(state==='loading'&&ashore){ashore.pause();sound.pause()}
+ }
  window.addEventListener('blur',suspend,{signal});document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()},{signal})
  function resize(){
   ratio=resolution.resize(innerWidth,innerHeight,devicePixelRatio);r.setPixelRatio(ratio);r.setSize(innerWidth,innerHeight,false)
@@ -219,6 +249,8 @@ export function run(host:HTMLElement,o:Options){
  function levels(){sound.levels(volume,music,mute)}
  function menu(next:'pause'|'end'|'dead'|'lost'|'loading'|'fail'){
   if(next!=='loading')visible()
+  if(next==='pause'){ashore?.pause();if(drift)drift.hidden=true}
+  else if(next!=='loading'){closeShore();supplies?.discard();supplies=undefined}
   overlay.classList.remove('cr-surfacing')
   state=next;cancelAnimationFrame(frame);l?.pause?.();sound.pause();reset()
   pause.hidden=true;ui.hidden=true;overlay.hidden=false;overlay.replaceChildren()
@@ -258,16 +290,28 @@ export function run(host:HTMLElement,o:Options){
   if(!l||signal.aborted||document.hidden)return
   state='play';overlay.hidden=true;pause.hidden=false;ui.hidden=false;last=performance.now()
   canvas.focus({preventScroll:true});sound.resume();clock=sound.now()-elapsed
+  if(drift)drift.hidden=false
+  ashore?.wake();ashore?.resume()
   if(chapter===0)sound.speak(elapsed)
   frame=requestAnimationFrame(draw)
  }
  let land:ReturnType<typeof shore>|undefined
  async function start(visit:Visit,washedAshore=false){
   const token=++serial
+  const beacon=washedAshore?w.beacon:undefined
+  requested=false
+  if(!beacon)closeShore()
+  if(visit.chapter!==1){supplies?.discard();supplies=undefined}
   importFailed=false
   chapter=visit.chapter;root.classList.toggle('cr-rome',chapter===2);finished=false;save=visit;attribution.hidden=![2,7,8].includes(chapter)
   dial();menu('loading');sound.clear()
-  if(washedAshore)overlay.classList.add('cr-surfacing')
+  if(beacon){
+   mist(beacon)
+   overlay.classList.add('cr-surfacing')
+   if(!document.hidden)sound.resume()
+   ashore=landfallSound(sound.audio.ctx,sound.audio.fx,beacon==='jade')
+   if(document.hidden)ashore.pause()
+  }
   if(l){l.dispose?.();l=undefined}
   if(w)release(w.scene)
   r.renderLists.dispose();speech=elapsed=injury=step=fatal=0;ambush=-18;text.textContent='';lantern=true
@@ -290,6 +334,7 @@ export function run(host:HTMLElement,o:Options){
   camera.add(torch,torch.target)
   w={scene,camera,touch,lang:o.lang,high:!o.lite,reduced:o.reduced,mild:o.low,it,pos:new T.Vector3(),yaw:0,pitch:0,eye:1.64,cinematic:false,speed:1,hp:1200,
     move,hurt,hud,say,line,audio:sound.audio,sound:sound.sound,music:sound.music,project:sound.project,checkpoint,done:()=>{finished=true}}
+  w.beacon=beacon
   resize();levels()
   try{
    const code=chapters[chapter]().catch(error=>{
@@ -298,7 +343,9 @@ export function run(host:HTMLElement,o:Options){
    })
    const [module]=await Promise.all([code,sound.narration(chapter)])
    if(token!==serial||signal.aborted)return
-   const level:Level=await module.create(w,visit.data)
+   const factory=chapter===1&&supplies?supplies:module
+   const level:Level=await factory.create(w,visit.data)
+   if(factory===supplies)supplies=undefined
    if(token!==serial||signal.aborted){level.dispose?.();release(scene);return}
    l=level
    if(level.opening){
@@ -340,7 +387,7 @@ export function run(host:HTMLElement,o:Options){
     if(token!==serial||signal.aborted)return
     o.hold=undefined
    }
-   if(!visit.data&&chapter>0&&save===visit)checkpoint(undefined)
+   if(!visit.data&&chapter>0&&save===visit)checkpoint(beacon?{beacon}:undefined)
    if(document.hidden)menu('pause');else resume()
   }catch(e){if(token===serial&&!signal.aborted){console.error(e);menu('fail')}}
  }
@@ -356,6 +403,16 @@ export function run(host:HTMLElement,o:Options){
   if(elapsed>speech)text.textContent=''
   try{
    if(fatal===0)l.tick(f)
+   if(chapter===0){
+    if(!requested&&!finished&&elapsed>=54)prepareTrees()
+    if(w.beacon)mist(w.beacon)
+   }else if(chapter===1&&ashore){
+    if(drift){
+     drift.style.opacity=String(1-T.MathUtils.smoothstep(elapsed,.13,.91))
+     if(elapsed>=.91){drift.remove();drift=undefined}
+    }
+    if(elapsed>=3.65)closeShore()
+   }
    if(w.hp<=0){
     fatal+=dt
     if(w.mild||fatal>=1.05||f.skip){menu('dead');return}
@@ -367,7 +424,7 @@ export function run(host:HTMLElement,o:Options){
     w.camera.position.copy(w.pos);w.camera.position.y+=w.eye
     w.camera.rotation.set(w.pitch,w.yaw,0,'YXZ')
    }
-   if(land&&!land(elapsed,w.reduced))land=undefined
+   if(land&&!land(elapsed,w.reduced,!!(f.forward||f.right),dt))land=undefined
    // Keeping the two spots attached avoids recompiling all lit materials
    // every time the torch is lowered to read a sheet or enter the car.
    const lit=lantern&&!w.cinematic&&chapter!==6
@@ -391,5 +448,5 @@ export function run(host:HTMLElement,o:Options){
   frame=requestAnimationFrame(draw)
  }
  void start(save)
- return ()=>{++serial;cancelAnimationFrame(frame);ac.abort();reset();sound.dispose();l?.dispose?.();if(w)release(w.scene);glass.dispose();r.dispose();r.forceContextLoss();root.remove()}
+ return ()=>{++serial;cancelAnimationFrame(frame);ac.abort();reset();closeShore();supplies?.discard();sound.dispose();l?.dispose?.();if(w)release(w.scene);glass.dispose();r.dispose();r.forceContextLoss();root.remove()}
 }

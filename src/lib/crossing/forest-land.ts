@@ -126,7 +126,9 @@ function terrain(x:number,z:number){
   let flatten=1
   for(const [a,b] of places)flatten=Math.min(flatten,T.MathUtils.smoothstep(Math.hypot(x-a,z-b),8,13))
   flatten=Math.min(flatten,T.MathUtils.smoothstep(Math.hypot(x-car[0],z-car[1]),4,10))
-  return (.26*Math.sin(x*.32+z*.17)+.18*Math.cos(z*.44)+.31*Math.sin(.11*x-.22*z))*flatten
+  const y=(.26*Math.sin(x*.32+z*.17)+.18*Math.cos(z*.44)+.31*Math.sin(.11*x-.22*z))*flatten
+  // Keep the shallow pool horizontal across the surrounding ground triangles.
+  return z>46?T.MathUtils.lerp(.32,y,T.MathUtils.smoothstep(Math.hypot(x+.48,z-49.43),1.68,3.35)):y
 }
 
 // Loose grid of buckets shared by sight checks, player collisions and monster pathfinding.
@@ -175,21 +177,67 @@ function tuft(high:boolean){
   // Root-darkened bent reeds, each a tapered strip. No billboard rotation in the foreground.
   const rand=seed(4392)
   const geo=new T.BufferGeometry(),pts:number[]=[],tint:number[]=[],ids:number[]=[]
-  for(let j=0;j<(high?13:7);j++){
-    const u=rand()*TAU,x=Math.cos(u),z=Math.sin(u),b=rand()*.047+.018
-    const h=.43+.79*rand(),base=.47*rand(),bend=rand()*.58
+  for(let j=0;j<(high?17:9);j++){
+    const u=rand()*TAU,x=Math.cos(u),z=Math.sin(u),b=rand()*.014+.006
+    const h=.37+.78*rand(),base=.39*rand(),bend=rand()*.67
+    const dry=rand(),curl=.16*(rand()-.5)
     const vertex=(d:number,y:number,width:number,v:number)=>{
-      pts.push(x*d-z*width,y,z*d+x*width);tint.push(v,v,v)
+      pts.push(x*d-z*width,y,z*d+x*width);tint.push(v*(.68+dry*.6),v*(.62+dry*.23),v*(.73+dry*.09))
     }
     const a=pts.length/3
     for(const i of [-1,1])vertex(base,-.11,b*i,.12)
-    for(const i of [-1,1])vertex(base+.21*bend,h*.53,b*i*.66,.57)
-    vertex(base+bend,h,0,1.08)
+    for(const i of [-1,1])vertex(base+.19*bend+b*.23*i,h*.59,b*i*.77+curl*.18,.41+i*.14)
+    vertex(base+bend,h-bend*.22,curl,1.02)
     ids.push(a,a+1,a+2,a+1,a+3,a+2,a+2,a+3,a+4)
   }
   geo.setAttribute('position',new T.Float32BufferAttribute(pts,3))
   geo.setAttribute('color',new T.Float32BufferAttribute(tint,3))
   geo.setIndex(ids);geo.computeVertexNormals()
+  return geo
+}
+
+// Paired pinnae on a bowed central stem. Each leaflet has a raised midrib
+// and catches the torch at a different angle from its neighbour.
+function bracken(high:boolean){
+  const pts:number[]=[],colors:number[]=[],indices:number[]=[]
+  const rand=seed(638)
+  function vertex(x:number,y:number,z:number,shade:number){
+    pts.push(x,y,z);colors.push(shade*.94,shade,shade*.82)
+    return pts.length/3-1
+  }
+  const segments=high?13:9
+  for(let j=0;j<(high?5:4);j++){
+    const a=TAU*(j+.26*rand())/(high?5:4),x=Math.cos(a),z=Math.sin(a)
+    const height=.63+rand()*.42,length=.34+rand()*.49
+    const center=(s:number)=>[s*s*.61*length+s*.54*length,height*(1.63*s-1.11*s*s)-.055]
+    let stem=0
+    for(let i=0;i<=segments;i++){
+      const s=i/segments,[d,y]=center(s),val=.13+.87*s
+      const r=.005*(1.1-.73*s)
+      const u=vertex(d*x-z*r,y,d*z+x*r,val)
+      vertex(d*x+z*r,y,d*z-x*r,val*.6)
+      if(i)indices.push(stem,stem+1,u,u,u+1,stem+1)
+      stem=u
+      if(i<2)continue
+      for(const side of [-1,1]){
+        const w=(.022+.128*Math.sin(s*Math.PI))*(.82+.31*rand())
+        const [D,Y]=center(s+.066),rise=.04+rand()*.078
+        const blade=(v:number,along:number,k:number,tone:number)=>{
+          const reach=d+(D-d)*along,t=v*side*w
+          return vertex(x*reach-z*t,y+(Y-y)*along+k+rise*v*(1.1-v),z*reach+x*t,tone)
+        }
+        const b=blade(.45,.02,0,val*.48)
+        blade(.48,.43,.015,val*.88)
+        blade(.45,.86,0,val*.66)
+        blade(1,1.18,-.014,val*1.07)
+        indices.push(u,b,b+1,u,b+1,b+2,b,b+3,b+1,b+1,b+3,b+2)
+      }
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(pts,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  geo.setIndex(indices);geo.computeVertexNormals()
   return geo
 }
 
@@ -299,8 +347,17 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
   }
   if(!road){
     const sprig=seed(9214)
+    const fern=new Batch(bracken(high),grasses.material),bank=seed(822)
     for(const [x,z,X,Z] of routes){
       const theta=Math.atan2(Z-z,X-x),dx=Math.sin(theta),dz=-Math.cos(theta)
+      const stands=Math.ceil(Math.hypot(X-x,Z-z)/(high?2.45:3.85))
+      for(let j=0;j<stands;j++){
+        const k=(j+.26*bank())/stands,lateral=(j%2?1:-1)*(.89+bank()*1.63)
+        const u=x+(X-x)*k+lateral*dx,v=z+(Z-z)*k+lateral*dz
+        if(distanceToTrail(u,v)<.87||places.some(([a,b])=>Math.hypot(a-u,b-v)<2.6))continue
+        const r=.38+.61*bank()
+        fern.put(u,terrain(u,v),v,r,r*.79,r,j%3?0x698446:0x899049,0,bank()*TAU,.085)
+      }
       const steps=Math.ceil(Math.hypot(X-x,Z-z)*(high?5:2))
       for(let j=0;j<steps;j++){
         const s=j/steps,lateral=(j%2?1:-1)*(.99+sprig()*2.2)
@@ -316,6 +373,7 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
         if(j%4===0)stones.put(u,terrain(u,v),v,.066,.028,.096,0x736359,.06,sprig()*TAU,.04)
       }
     }
+    for(const patch of fern.cells(root,false))patch.receiveShadow=true
     // A fallen crossarm and wire snagged on a live high line.
     for(const sign of [-1,1]){
       const sag=(a:number)=>{

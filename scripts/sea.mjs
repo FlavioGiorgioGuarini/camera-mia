@@ -29,6 +29,8 @@ console.log('75s simulated, reduced-motion roll and pitch zero')
 
 import { lantern } from '../src/lib/crossing/lantern.ts'
 import { shore } from '../src/lib/crossing/shore.ts'
+import { recoveredLamp } from '../src/lib/crossing/forest-tide.ts'
+import { Texture } from 'three'
 import { PerspectiveCamera } from 'three'
 for(const rate of [30,60,120]){
   const vessel=new Group(), step=flotation()
@@ -53,10 +55,43 @@ for(const reduced of [true,false]){
   const land=shore(camera)
   assert.equal(land(0,reduced),!reduced)
   assert.equal(camera.children.length,reduced?0:1)
-  if(!reduced){assert(camera.position.y<-.9);assert.equal(land(2.53,false),false)}
+  if(!reduced){assert(camera.position.y<-1.1);assert.equal(land(3.33,false),false)}
   assert.equal(camera.children.length,0)
 }
 
+// The signal lamp makes it from the boat to the ground without its bracket.
+// Reduced motion leaves the same bearing with the particles held in place.
+for(const high of [true,false])for(const beacon of ['jade','amber']){
+ const woods=new Group(),map=new Texture()
+ const world={pos:new Vector3(0,.32,51),high,reduced:false}
+ const tick=recoveredLamp(woods,map,world,beacon)
+ const body=woods.getObjectByName('Washed ashore')
+ assert(body)
+ let light,swarm
+ body.traverse(o=>{
+  if(o.isPointLight)light=o
+  if(o.geometry?.isInstancedBufferGeometry)swarm=o
+ })
+ assert.equal(swarm.geometry.instanceCount,high?57:29)
+ tick(2,false)
+ assert.equal(light.color.getHex(),beacon==='jade'?0x62eade:0xff9947)
+ assert.equal(swarm.material.uniforms.clock.value,2)
+ world.reduced=true
+ tick(8,false)
+ const held=swarm.material.uniforms.clock.value
+ tick(12,false)
+ assert.equal(swarm.material.uniforms.clock.value,held)
+ assert.equal(swarm.visible,true)
+ tick(13,true)
+ assert.equal(swarm.visible,false)
+}
+for(const rate of [20,30,60,120]){
+ const c=new PerspectiveCamera(),land=shore(c)
+ let t=0
+ while(t<5&&land(t,false,t>=.35,1/rate))t+=1/rate
+ assert(t<1.2&&t>.95)
+ assert.equal(c.children.length,0)
+}
 import { Scene, Vector3 } from 'three'
 import { oarWake } from '../src/lib/crossing/scull.ts'
 
@@ -180,3 +215,42 @@ const bright=cue(true)
 assert.deepEqual(bright,cue(true))
 assert.notDeepEqual(bright,cue(false))
 console.log('Submerged stereo: deterministic variants, pause, seek, release and peak')
+
+import {landfallSound} from '../src/lib/crossing/shore-audio.ts'
+// A fast pause after opening the eyes must silence both sides of the fade.
+function beach(jade){
+ const samples=[],starts=[],stops=[]
+ const ctx={currentTime:0,
+  createBuffer(channels,n,rate){
+   assert.equal(channels,2)
+   const data=[new Float32Array(n),new Float32Array(n)]
+   samples.push(data)
+   return {duration:n/rate,getChannelData:i=>data[i]}
+  },
+  createBufferSource(){
+   return {connect(){},disconnect(){},stop(t){stops.push(t)},start(t,at){starts.push([this.buffer.duration,at])}}
+  },
+  createGain(){return {connect(){},disconnect(){},gain:{cancelScheduledValues(){},setTargetAtTime(){}}}}
+ }
+ const cue=landfallSound(ctx,{},jade)
+ ctx.currentTime=.5;cue.wake();cue.wake()
+ ctx.currentTime=.508;cue.pause()
+ assert.equal(stops.length,3)
+ assert(stops[1]<=.527&&stops[2]<=.527)
+ ctx.currentTime=2;cue.resume();cue.resume()
+ assert.deepEqual(starts.slice(0,2),[[6.4,0],[3.2,0]])
+ assert(Math.abs(starts[2][1]-.008)<1e-6)
+ cue.dispose();cue.resume();cue.wake()
+ assert.equal(starts.length,3)
+ for(const pair of samples)for(const channel of pair){
+  let peak=0
+  for(const sample of channel)peak=Math.max(peak,Math.abs(sample))
+  assert(peak>.04&&peak<.16)
+ }
+ return samples
+}
+const jade=beach(true)
+assert.deepEqual(jade,beach(true))
+const amber=beach(false)
+for(const i of [0,1])assert.notDeepEqual(amber[i],jade[i])
+console.log('Landfall: both colours, steering, quiet mode, beam, cue volume and interrupted fades')

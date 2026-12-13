@@ -3,7 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Brass signal lamp, attached to the port gunwale. The hook is the origin of
 // the moving parts. Distances are in metres, including the pendulum length.
-export function lantern(boat:T.Group,high:boolean){
+export function lantern(boat:T.Group,high:boolean,detached=false){
  const V=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
  const brass=new T.MeshStandardMaterial({color:0xac6c31,metalness:.71,roughness:.31})
  const steel=new T.MeshStandardMaterial({color:0x393435,metalness:.61,roughness:.39})
@@ -26,10 +26,12 @@ export function lantern(boat:T.Group,high:boolean){
   append(body,new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),high?48:24),m)
  }
  // Cantilever with a strap over the rail, an eye, and a suspended bail.
+ if(!detached){
  tube(still,steel,.016,V(-.999,.654,.14),V(-1.014,.96,.14),V(-.932,1.109,.14),V(-.657,1.127,.14),V(-.56,1.084,.14))
  tube(still,copper,.009,V(-1.012,.847,.14),V(-.973,1.037,.14),V(-.884,1.09,.14),V(-.698,1.127,.14))
  for(let i=0;i<5;i++)append(still,new T.TorusGeometry(.051,.006,6,20).translate(-1.012,.712,.11+i*.015),i%2?steel:brass)
  append(still,new T.TorusGeometry(.021,.005,7,24).translate(-.56,1.067,.14),brass)
+ }
  append(body,new T.TorusGeometry(.015,.004,7,20).rotateY(1.57).translate(0,.281,0),brass)
  tube(body,steel,.0045,V(-.089,.117,0),V(-.091,.192,0),V(-.06,.241,0),V(0,.268,0),V(.06,.241,0),V(.091,.192,0),V(.089,.117,0))
  lathe(steel,[.001,.187],[.035,.187],[.041,.175],[.046,.164],[.048,.147],[.097,.12],[.098,.114],[.077,.109],[.001,.109])

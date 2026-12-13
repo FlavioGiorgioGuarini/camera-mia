@@ -8,6 +8,8 @@ export interface Frame {
   forward:number; right:number; run:boolean; use:boolean; pressed:boolean; light:boolean; skip:boolean
 }
 export interface World {
+  /** Recovered only after the sea crossing. A skipped crossing leaves no trace. */
+  beacon?:'amber'|'jade'
   mach?:number; kph?:number; trip?:number; focus?:number; beam?:number; actions?:{label:string;run:()=>void}[]
   audio?:{immersion?:(depth:number)=>void;ctx:AudioContext;fx:GainNode;noise:AudioBuffer;raveTime?:()=>number|undefined;stare?:(amount:number)=>void;aperture?:(open:number)=>void}
   scene:Scene; lang?:string; touch:boolean; camera:PerspectiveCamera; high:boolean; reduced:boolean; mild:boolean; it:boolean

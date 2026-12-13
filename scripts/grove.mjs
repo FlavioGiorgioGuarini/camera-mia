@@ -3,6 +3,12 @@ import {strict as assert} from 'node:assert'
 import {readFileSync,readdirSync} from 'node:fs'
 import * as T from 'three'
 import {surfaces} from '../src/lib/crossing/forest-surfaces.ts'
+import {localize} from '../src/lib/crossing/forest-text.ts'
+const languages=Object.keys(Object.assign({},...['content','locales'].map(name=>JSON.parse(readFileSync('src/'+name+'.json')))))
+const guidance=languages.map(lang=>localize(lang,false).guidance)
+assert.equal(guidance.length,14)
+assert(guidance.every(s=>s.trim().length>0))
+assert.equal(new Set(guidance).size,14)
 const expected=new Set()
 function check(src){
  const file=src.slice('/camera-mia/'.length)
@@ -53,6 +59,10 @@ try{
   maps.road.onBeforeCompile(shader)
   assert.match(shader.vertexShader,/lanePos = position/)
   assert.match(shader.fragmentShader,/totalEmissiveRadiance .*glimmer/)
+  let disposed=0
+  for(const {texture} of requests)texture.addEventListener('dispose',()=>disposed++)
+  maps.discard()
+  assert.equal(disposed,9)
   console.log('Grove',high?'fine':'lite',total,'bytes, 9 maps OK')
  }
  assert.deepEqual(readdirSync('dist/grove').sort(),[...expected].sort())

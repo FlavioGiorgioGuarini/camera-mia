@@ -41,7 +41,9 @@ Nel cinema, guarda ogni film per otto secondi. Dopo il timbro puoi premere **1**
 
 Si va dal mare al bosco, poi a Roma e attraverso un club fino a diciassette sale cinematografiche. Quattro incontri facoltativi si possono ignorare. I checkpoint restano nel browser di questo dispositivo. Il menu conserva anche la prima esperienza nell’archivio di rete. I film di finzione usano simboli e personaggi inventati. Ogni sala ha una partitura originale di otto secondi. Finché non ottieni il timbro, distogliere lo sguardo sospende la proiezione e la musica. Usa Centra per riprendere. Nel corridoio, spostati di lato appena il controllore alza il cesto. Poi si vola tra i grattacieli, si attraversano le copie della stanza e si scende su Marte. La fuga termina a Bari, davanti al Teatro Petruzzelli. Le mappe di gioco sono ricostruzioni artistiche inadatte alla navigazione stradale.
 
-Per una partita mirata, i collegamenti dal [bosco](https://flaviogiorgioguarini.github.io/camera-mia/it/#domain-1) a [Bari](https://flaviogiorgioguarini.github.io/camera-mia/it/#domain-8) aprono l’avviso del capitolo scelto. Entrare in un capitolo sostituisce il checkpoint locale.
+Completa la traversata per ritrovare la lanterna della barca in una pozza fra gli alberi. Con tre risposte ai segnali, la luce diventa turchese. Se rimani in ascolto resta ambra. Segui le lucciole verso l’antenna. Al primo risveglio puoi camminare subito, anche mentre la visuale si alza. Il colore resta nel salvataggio del bosco.
+
+Per una partita mirata, i collegamenti dal [bosco](https://flaviogiorgioguarini.github.io/camera-mia/it/#domain-1) a [Bari](https://flaviogiorgioguarini.github.io/camera-mia/it/#domain-8) aprono l’avviso del capitolo scelto. Entrare in un capitolo sostituisce il checkpoint locale. Saltando il prologo si arriva direttamente in piedi, senza la lanterna.
 
 - Sulla **Strada del Sale**, dopo il settimo foglio, segui le frecce. Sterza con **A** e **D**, con **←** e **→** o con lo stick sinistro. Dopo l’ultima barriera tocca **Frena alla frana** o premi una volta **E**, **Spazio**, **S** o **↓**. Il segno **✓** conferma la frenata. A intensità ridotta l’auto frena da sola. Cerca l’ottavo foglio sotto la lampada.
 - A [Roma](https://flaviogiorgioguarini.github.io/camera-mia/it/#domain-2) fai la spesa, poi premi **E** per partire. Accelera con **W**, frena con **S**, cambia corsia con **A** e **D**, cambia visuale con **E**. Con lo stick sinistro puoi sia accelerare sia sterzare. Le campane azzurre danno protezione.
@@ -107,7 +109,7 @@ Con `node scripts/road.mjs` puoi controllare sterzata e frenata a quattro freque
 
 ## Partite già aperte
 
-I moduli in `public/_astro` conservano gli URL immutabili delle build dalla 3.0 alla 3.23. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
+I moduli in `public/_astro` conservano gli URL immutabili delle build dalla 3.0 alla 3.29. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
 
 Prima di sostituire una versione, confrontare i moduli JavaScript e i fogli di stile con la copia verificata di quella pubblicata. Conservare con il nome originale i file ancora necessari alle schede precedenti e registrarne lo SHA-256. Per provare l’aggiornamento lasciare aperto un capitolo, pubblicare, poi passare ai capitoli 06, 07 e 08 senza ricaricare. Se un import fallisce, il pulsante di ripresa richiede una pagina aggiornata e torna all’avviso del capitolo. Un salvataggio dello stesso capitolo viene offerto per primo. La ripresa richiede un gesto.
 

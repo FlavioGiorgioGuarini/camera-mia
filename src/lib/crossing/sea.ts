@@ -164,6 +164,7 @@ export const create:Factory=w=>{
    blue.intensity=0;moon.intensity=1.36;moon.color.setHex(0x85e2ff)
    fill.intensity=.89;fill.color.setHex(0x579baa);fill.groundColor.setHex(0x112a36)
    dive(under,received===3,w.reduced,w.mild)
+   if(t>=endAt-.95)w.beacon=received===3?'jade':'amber'
    lampGlow.scale.setScalar(.43);lampGlow.material.color.copy(light.color)
    if(t>=endAt)w.done()
    return

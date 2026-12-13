@@ -75,13 +75,29 @@ const packs:Record<string,Entry>={
     actions:['Kumbukumbu','Msako umesitishwa','Hifadhi','Gari','Washa','Soma','Kurasa','Ruka','Barabara ya Chumvi','Hana kivuli','Punguza mwendo kwenye maporomoko','Geuza usukani','Mpasuko','m']
   }
 }
+const beacon:Record<string,string>={
+ it:'Ho dato tre segnali. Ora le lucciole mi fanno strada.',
+ en:'I sent three signals. Now the fireflies are leading me.',
+ fr:'J’ai envoyé trois signaux. Les lucioles me guident à présent.',
+ es:'Envié tres señales. Ahora me guían las luciérnagas.',
+ ja:'合図を三回送った。今度は蛍が道を教えてくれる。',
+ uk:'Три сигнали з мого човна. Тепер світлячки ведуть мене.',
+ ru:'Три сигнала с моей лодки. Теперь меня ведут светлячки.',
+ pl:'Trzy sygnały z mojej łodzi. Teraz prowadzą mnie świetliki.',
+ 'pt-BR':'Enviei três sinais. Agora os vaga-lumes me guiam.',
+ ar:'أرسلت ثلاث إشارات. والآن تدلّني اليراعات على الطريق.',
+ he:'שלחתי שלושה אותות. עכשיו הגחליליות מראות לי את הדרך.',
+ 'zh-Hans':'我发了三次信号。现在，萤火虫在为我引路。',
+ ko:'신호를 세 번 보냈다. 이제 반딧불이가 길을 안내한다.',
+ sw:'Nilituma ishara tatu. Sasa vimulimuli vinanionyesha njia.'
+}
 export function localize(lang:string|undefined,it:boolean){
   const locale=lang&&Object.hasOwn(packs,lang)?lang:it?'it':'en'
   const book=packs[locale]
   const [frequency,mission,hold,find,heard]=signal[locale]
   const [wake,nav,run,last,split,beam]=book.lines
   const [memory,paused,away,carLabel,start,read,pages,skip,salt,shadow,brakes,steer,fault,metre]=book.actions
-  return {warnings:warnings[locale],sites:book.sites,frequency,mission,hold,find,heard,wake,nav,run,last,split,beam,memory,paused,away,carLabel,start,read,pages,skip,salt,shadow,brakes,steer,fault,metre}
+  return {guidance:beacon[locale],warnings:warnings[locale],sites:book.sites,frequency,mission,hold,find,heard,wake,nav,run,last,split,beam,memory,paused,away,carLabel,start,read,pages,skip,salt,shadow,brakes,steer,fault,metre}
 }
 
 // Short label, optional clue, hold action, second location hint, recovered transmission.

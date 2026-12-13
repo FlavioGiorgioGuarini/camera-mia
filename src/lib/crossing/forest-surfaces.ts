@@ -4,7 +4,7 @@ import * as T from 'three'
 // objects and metres-based UVs, so entering the car needs no second upload.
 export function surfaces(high:boolean,base:string){
   const loader=new T.TextureLoader()
-  const pending:Promise<T.Texture>[]=[]
+  const pending:Promise<T.Texture>[]=[],owned:T.Texture[]=[]
   function texture(tile:string,layer:string){
     const src=base+'grove/'+tile+'-'+layer+(high?'':'-s')+'.webp'
     let resolve!:(t:T.Texture)=>void,reject!:(err:Error)=>void
@@ -13,7 +13,7 @@ export function surfaces(high:boolean,base:string){
     let closed=false
     const tex=loader.load(src,async (loaded:T.Texture<HTMLImageElement|ImageBitmap>)=>{
       const image=loaded.image
-      if(image&&typeof createImageBitmap==='function'){
+      if(!closed&&image&&typeof createImageBitmap==='function'){
         try{
           const bitmap=await createImageBitmap(image,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'})
           if(closed)bitmap.close()
@@ -26,6 +26,7 @@ export function surfaces(high:boolean,base:string){
       }
       resolve(loaded)
     },undefined,failed)
+    owned.push(tex)
     tex.addEventListener('dispose',()=>{
       closed=true
       if(typeof ImageBitmap!=='undefined'&&tex.image instanceof ImageBitmap)tex.image.close()
@@ -76,6 +77,11 @@ export function surfaces(high:boolean,base:string){
         totalEmissiveRadiance += vec3(.014,.029,.035)*pow(1.-clamp(eye.y,0.,1.),4.)*(.25+.75*puddle);
       `)
   }
-  return {pine,earth,road,ready:Promise.all(pending)}
+  // Only for cancelled or failed preparations. After adoption the scene
+  // owns all maps, including the bitmap close handlers above.
+  return {pine,earth,road,ready:Promise.all(pending),discard(){
+    for(const tex of owned)tex.dispose()
+    pine.dispose();earth.dispose();road.dispose()
+  }}
 }
 export type Surfaces=ReturnType<typeof surfaces>

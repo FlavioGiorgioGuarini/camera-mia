@@ -19,6 +19,7 @@ import {fibre,stalker,receiver} from './forest-entities'
 import {localize} from './forest-text'
 import {rewindAudio} from './forest-rewind'
 import {collapse} from './forest-fall'
+import {recoveredLamp} from './forest-tide'
 
 type Stage='woods'|'drive'|'turn'|'chase'|'verge'|'rupture'
 const ease=T.MathUtils.smoothstep,clamp=T.MathUtils.clamp
@@ -134,14 +135,31 @@ function navigator(field:Terrain){
   }
 }
 
-export const create:Factory=(w,resume)=>{
+// Prepare just the images during quiet water. There is no second renderer,
+// scene, music or forest clock until the boat has been released.
+export function prime(high:boolean){
+  let stock:ReturnType<typeof surfaces>|undefined=surfaces(high,siteBase)
+  function discard(){stock?.discard();stock=undefined}
+  void stock.ready.catch(discard)
+  const create:Factory=(w,resume)=>{
+    const accepted=stock
+    stock=undefined
+    return assemble(w,resume,accepted)
+  }
+  return {create,discard}
+}
+export const create:Factory=(w,resume)=>assemble(w,resume)
+function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):ReturnType<Factory>{
   const it=w.it,text=localize(w.lang,it)
   const root=group(w.scene),woods=group(root),road=group(root),atmosphere=group(root)
   const map=glowMap(),weather=haze(w,atmosphere,map)
   let mask=Number(resume?.mask)&127
   const roadStart=mask===127&&['drive','chase','verge'].includes(resume?.stage)
-  const maps=surfaces(w.high,siteBase)
+  const maps=prepared??surfaces(w.high,siteBase)
   const field=roadStart?new Terrain():woodland(woods,w.high,map,maps)
+  const beacon=w.beacon??(resume?.beacon==='jade'||resume?.beacon==='amber'?resume.beacon:undefined)
+  const drift=!roadStart&&beacon?recoveredLamp(woods,map,w,beacon):undefined
+  if(drift)field.rect(-.48,49.43,.30,.30,.15)
   const relays=(roadStart?[]:[
     {x:4.25,z:39.66,angle:-1.08,site:0},
     {x:33.7,z:25.7,angle:-.98,site:2}
@@ -161,7 +179,7 @@ export const create:Factory=(w,resume)=>{
   const ember=new T.PointLight(0xff9b54,3.8,5)
   root.add(red,ember)
   let signal=Number(resume?.signal)&3,charge=0,tuning=-1,prompted=0
-  const save=(data:Record<string,unknown>)=>w.checkpoint(signal?{...data,signal,mask}:{...data,mask})
+  const save=(data:Record<string,unknown>)=>w.checkpoint({...data,mask,...(signal?{signal}:{}),...(beacon?{beacon}:{})})
   let stage:Stage='woods',elapsed=0,reading=-1
   let transitioned=false,count=0
   const brain=hunter(),overtake=roadChase(),layers=forestSound(w.audio)
@@ -236,7 +254,8 @@ export const create:Factory=(w,resume)=>{
       jaw.position.set(count?-3:8,0,count?14:22)
       if(jaw.position.distanceTo(w.pos)<13)jaw.position.set(9,0,-12)
       if(count)brain.signal(w.pos.x,w.pos.z)
-      w.say(signal===3?text.frequency+' ✓':signal?nextSignal():text.wake,4)
+      const greeting=count?text.beam:beacon==='jade'?text.guidance:text.wake
+      w.say(signal===3?text.frequency+' ✓':signal?nextSignal():greeting,4)
     }
     if(s==='drive'){
       w.music('drive')
@@ -609,6 +628,7 @@ export const create:Factory=(w,resume)=>{
       }
       if(transitioned)return
       elapsed+=f.dt
+      if(stage==='woods')drift?.(f.time,!!(mask&1))
       if(stage==='verge'||stage==='rupture')quake.maps.advance(f.dt)
       let close=0
       if(reading>=0){showPaper(f);return}
