@@ -74,19 +74,28 @@ html:has(#collab:target){scroll-behavior:auto}
 }
 @keyframes rollPrint{to{transform:rotate(112deg) scale(.91)}}
 @keyframes breathePrint{to{opacity:.73;transform:scale(.92)}}
-/* Keep both contact options visible above the fold on a landscape phone. */
-@media(max-height:540px) and (min-width:560px){
+/* Keep the offer and the contact button together on landscape phones. */
+@media(max-height:540px) and (min-width:480px){
+ #collab .pitch{padding:16px clamp(18px,4cqi,32px)}
+ #collab .orb{width:min(24%,166px);top:22px;inset-inline-end:2.5%;transform:none}
+ #collab .orb::before{inset:-14%}
+ #collab .edition{max-width:72%}
+ #collab .pitch h4{max-width:72%;font-size:clamp(25px,4.7cqi,36px);min-height:0;margin:7px 0}
+ #collab .pitch p{max-width:72%;font-size:15px;line-height:1.36;margin:8px 0}
+ #collab .budget{max-width:72%;gap:3px 12px}
+ :is(#collab,#body) .inquiry{max-width:none;gap:4px 16px;margin-block-start:9px}
+ :is(#collab,#body) .inquiry a,:is(#collab,#body) .inquiry div{width:auto}
+ :is(#collab,#body) .inquiry a{padding:9px 16px;min-height:44px}
+ :is(#collab,#body) .inquiry div{font-size:14px;gap:0 6px}
+
  body:has(#visit[open]):not(:has(#computer[open])) #card[data-item=sponsor]:not([data-item=""]),#card[data-item=sponsor]{width:min(600px,94%);margin:auto}
  #card[data-item=sponsor] #name{padding-block-start:13px;font-size:12px}
  #card[data-item=sponsor] .pitch{padding:0 22px 12px}
- #body .orb{width:76px;top:-9px;inset-inline-end:11%}
+ #body .orb{width:76px;top:-9px;inset-inline-end:max(60px,11%)}
  #body .pitch h4{font-size:27px;min-height:65px;margin-bottom:0}
  #body .pitch p{font-size:14px;line-height:1.42;margin:6px 0}
  #body .pitch .budget bdi{font-size:22px}
- #body .inquiry{margin-top:8px;gap:4px 17px}
- #body .inquiry div{font-size:14px;gap:0 6px}
- #body .inquiry a,#body .inquiry div{width:auto}
- #body .inquiry a{padding:9px 16px;font-size:15px}
+ #body .inquiry a{font-size:15px}
 }
 /* A miniature pressing, available with or without WebGL. */
 .proposal .pressing,#body .proposal .pressing{border:0;border-top:1px solid #ffc69c3d;margin:12px 0 0;padding:0;width:100%;max-width:570px}
