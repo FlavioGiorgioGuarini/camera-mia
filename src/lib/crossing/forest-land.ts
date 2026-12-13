@@ -1,3 +1,4 @@
+import {elmSite} from './forest-elm-wood.ts'
 // The drowned grove. Distances in metres, Y up. Geometry is generated locally. See public/licenses.txt for surface maps.
 import {masonry} from './forest-masonry'
 import type {Surfaces} from './forest-surfaces'
@@ -459,12 +460,9 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
       boxes.put(x,height-.9,z,span*4,.21,.23,grey)
       beacon(x,height+.1,z,0xf64e39)
     }
-    pipes.put(-26.6,2,31,1,4,1,0x58473b)
-    field.rect(-26.6,31,2,2,1)
-    for(let i=0;i<8;i++){
-      const a=i/8*TAU
-      wood.line(vec(-26,3.5,31),vec(-26+Math.sin(a)*3,5+rand()*4,31+Math.cos(a)*3),.4,0x4f4438)
-    }
+    const {x:ex,z:ez,radius}=elmSite
+    field.rect(ex,ez,radius*2,radius*2,radius)
+    shade.put(ex,.027,ez,6,6,1,0x000000,-Math.PI/2)
     buildings.well()
     field.rect(3,-1.85,2.9,2.9,1.45)
     field.rect(car[0],car[1],1.9,4.16)

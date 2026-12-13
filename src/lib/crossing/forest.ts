@@ -1,3 +1,4 @@
+import {hollow} from './forest-elm'
 import {hunter,pursuit as roadChase} from './forest-hunt'
 import {forestSound} from './forest-sound'
 import * as T from 'three'
@@ -157,6 +158,7 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
   const roadStart=mask===127&&['drive','chase','verge'].includes(resume?.stage)
   const maps=prepared??surfaces(w.high,siteBase)
   const field=roadStart?new Terrain():woodland(woods,w.high,map,maps)
+  const elm=roadStart?undefined:hollow(woods,maps.pine,w,!!(mask&2))
   const beacon=w.beacon??(resume?.beacon==='jade'||resume?.beacon==='amber'?resume.beacon:undefined)
   const drift=!roadStart&&beacon?recoveredLamp(woods,map,w,beacon):undefined
   if(drift)field.rect(-.48,49.43,.30,.30,.15)
@@ -313,7 +315,7 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
   }
   function collect(i:number){
     const entry=letters[i]!
-    layers?.silence()
+    elm?.pause();layers?.silence()
     reading=i
     w.cinematic=true
     entry.base.visible=false
@@ -334,6 +336,7 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
     w.hud(text.memory+' 0'+count+' / 08',text.paused,text.away)
     w.say(caption,1)
     if(canClose&&(f.pressed||f.skip)){
+      if(reading===1)elm?.reveal()
       const final=reading===7
       leaf.close();reading=-1;w.cinematic=false
       w.say(count===1?text.beam:'',count===1?3:0)
@@ -619,7 +622,8 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
       if(stage==='chase')rear.draw(r)
       else if(stage==='verge'||stage==='rupture')quake.maps.warm(r)
     },
-    dispose(){quake.maps.close();rewind.dispose();layers?.dispose();engine?.dispose();rear.dispose();leaf.dispose()},
+    pause(){elm?.pause()},
+    dispose(){elm?.dispose();quake.maps.close();rewind.dispose();layers?.dispose();engine?.dispose();rear.dispose();leaf.dispose()},
     tick(f){
       if(lastMild!==w.mild){
         lastMild=w.mild
@@ -632,7 +636,10 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
       if(stage==='verge'||stage==='rupture')quake.maps.advance(f.dt)
       let close=0
       if(reading>=0){showPaper(f);return}
-      if(stage==='woods'||stage==='verge')close=explore(f)
+      if(stage==='woods'||stage==='verge'){
+        close=explore(f)
+        if(stage==='woods'&&reading<0)elm?.tick(f)
+      }
       else if(stage==='rupture')breakWorld(f)
       else drive(f)
       if(road.visible)landslide(chassis.position.z,f.time,w.reduced)
