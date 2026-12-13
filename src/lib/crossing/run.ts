@@ -297,6 +297,7 @@ export function run(host:HTMLElement,o:Options){
     // Compile in parallel with texture loading, including the oak on the boat.
     // Leave the gameplay clock stopped until the first GPU upload.
     r.compile(scene,camera)
+    level.warmup?.(r)
     const textures=await level.ready
     if(token!==serial||signal.aborted)return
     // Include the road materials. Their first use is several minutes into
@@ -315,6 +316,7 @@ export function run(host:HTMLElement,o:Options){
      camera.rotation.set(w.pitch,w.yaw,0,'YXZ')
     }
     if(chapter!==0&&!document.hidden){
+     level.beforeRender?.(r)
      glass.render(scene,camera,0,0,w.reduced)
      await breathe()
      if(!valid())return
@@ -367,6 +369,7 @@ export function run(host:HTMLElement,o:Options){
    bar.style.transform='scaleX('+clamp(w.hp/1200,0,1)+')'
    count.textContent=Math.round(w.hp)+' HP'
    injury=Math.max(0,injury-dt*.72);cover.style.opacity=String(injury*(w.mild?.34:.88))
+   l.beforeRender?.(r)
    glass.render(w.scene,w.camera,w.trip??0,elapsed,w.reduced,w.focus)
    visible()
   }catch(e){console.error(e);menu('fail');return}

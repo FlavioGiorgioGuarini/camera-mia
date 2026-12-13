@@ -1,3 +1,4 @@
+import './road.mjs'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {hunter,pursuit} from '../src/lib/crossing/forest-hunt.ts'

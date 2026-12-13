@@ -2,9 +2,15 @@ import {hunter,pursuit as roadChase} from './forest-hunt'
 import {forestSound} from './forest-sound'
 import * as T from 'three'
 import type {World,Frame,Factory} from './api'
-import {glowMap,vec,seed,places,car,woodland,group,mesh,halo,ceramic,TAU} from './forest-land'
+import {glowMap,vec,seed,places,car,woodland,group,mesh,halo,TAU} from './forest-land'
 import {base as siteBase} from '../catalog'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {detours} from './forest-detour'
+import {driver} from './forest-driver'
+import {motor} from './forest-motor'
+import {detour,lanes,roadEnd,gearbox} from './forest-road'
+import {washout} from './forest-washout'
+import {windscreen} from './forest-wind'
+import {rearView} from './forest-rear'
 import {surfaces} from './forest-surfaces'
 import {coupe} from './forest-car'
 import {Terrain} from './forest-land'
@@ -16,10 +22,6 @@ import {collapse} from './forest-fall'
 type Stage='woods'|'drive'|'turn'|'chase'|'verge'|'rupture'
 const ease=T.MathUtils.smoothstep,clamp=T.MathUtils.clamp
 const hypot=Math.hypot
-const detour=[69,38,7,-24,-55,-86,-116]
-const roadEnd=-132
-const lanes=[1,-1,1,-1,-1,1,-1]
-
 function haze(w:World,root:T.Group,map:T.Texture){
   const rand=seed(100)
   const sky=new T.ShaderMaterial({
@@ -162,7 +164,7 @@ export const create:Factory=(w,resume)=>{
   let transitioned=false,count=0
   const brain=hunter(),overtake=roadChase(),layers=forestSound(w.audio)
   let rest=0,pulse=0,pursuit=false,warn=0
-  let steer=0,brake=0,lastBarrier=-1,pathAt=-1,routeAt=-1,routeId=-1
+  let pathAt=-1,routeAt=-1,routeId=-1
   let waypoint=[0,0],guide=[0,0],initial=vec(),orbital=false,scored=false
   const stand=markers(w,map),leaf=readLeaf(w)
   const letters=places.map(([x,z],i)=>{
@@ -177,31 +179,12 @@ export const create:Factory=(w,resume)=>{
     }
     return true
   }
-  const barriers:T.Group[]=[]
-  function prepareRoad(){
-    woodland(road,w.high,map,maps,true)
-    function join(parts:T.BufferGeometry[]){
-      const geo=mergeGeometries(parts)
-      parts.forEach(p=>p.dispose())
-      return geo
-    }
-    const legs=join([-1,1].map(s=>new T.BoxGeometry(.25,1.3,.28).translate(s*1.97,.65,0)))
-    const board=new T.BoxGeometry(4.74,.81,.19)
-    const bands=[-1,1].map(side=>join(Array.from({length:9},(_,k)=>
-      new T.BoxGeometry(.23,.9,.03).rotateZ(-.42*side).translate(.5*(k-4),.81,.119))))
-    const worn=ceramic(0xbb8357),stripe=new T.MeshBasicMaterial({color:0xe7763f}),grey=ceramic(0x545353)
-    detour.forEach((z,i)=>{
-      const sign=group(road,-2*lanes[i],.09,z)
-      barriers.push(sign)
-      mesh(sign,legs,grey)
-      for(const s of [-1,1]){
-        halo(sign,map,0xf76228,s*1.97,1.31,0,1.34,.82)
-      }
-      mesh(sign,board,worn,0,.81)
-      mesh(sign,bands[lanes[i]>0?1:0],stripe)
-    })
-  }
-  prepareRoad()
+  woodland(road,w.high,map,maps,true)
+  const landslide=washout(road,maps.earth,map,w.high)
+  const gates=detours(road,map,detour,lanes,w.high)
+  const rear=rearView(w,chassis),advance=gearbox()
+  const hands=driver(vehicle.wheel,w.high),wet=windscreen(chassis,w.high)
+  let engine:ReturnType<typeof motor>,startled=false
   function followCar(close:number){
     const c=w.camera,b=chassis.position
     const narrow=1-ease(c.aspect,.5,1.22)
@@ -212,6 +195,15 @@ export const create:Factory=(w,resume)=>{
   function stageTo(s:Stage){
     if(s!=='woods'&&s!=='verge')layers?.silence()
     stage=s;elapsed=0;w.driving=s==='chase'
+    hands.root.visible=wet.rig.visible=w.driving
+    if(!w.driving)rear.idle()
+    if(s==='verge'){
+      vehicle.wheel.rotation.z=0
+      w.camera.position.set(-1.59,1.64,roadEnd-1.6)
+      w.camera.rotation.set(-.04,-.14,0,'YXZ')
+    }
+    if(s==='drive'||s==='turn'||s==='chase')engine??=motor(w.audio)
+    else {engine?.dispose();engine=undefined}
     road.visible=s!=='woods'
     woods.visible=s==='woods'
     stranger.body.visible=s==='turn'||s==='chase'
@@ -252,6 +244,10 @@ export const create:Factory=(w,resume)=>{
       w.music('chase')
       save({stage:'chase'})
       chassis.position.set(0,.05,94)
+      w.camera.position.set(-.382,1.315,93.926)
+      w.camera.lookAt(-.382,1.57,76)
+      stranger.body.position.set(-1.51,0,97.2);stranger.body.rotation.y=Math.PI
+      rear.update(0,0,-1.51,3.2,false)
       w.say(text.run,3)
     }
     if(s==='verge'){
@@ -461,7 +457,9 @@ export const create:Factory=(w,resume)=>{
       const u=ease(elapsed,0,9.5)
       b.z=185-u*91
       const t=Math.min(1,elapsed/9.5)
-      vehicle.update(185-b.z,6*91/9.5*t*(1-t),elapsed>6.8)
+      const speed=6*91/9.5*t*(1-t)
+      vehicle.update(185-b.z,speed,elapsed>6.8)
+      engine?.update(speed,0,elapsed>6.8,0,100,0,f.time,w.mild)
       b.x=.53*Math.sin(Math.PI*u*2)
       followCar(ease(elapsed,.5,5.7))
       w.hud(text.salt,'07 / 08')
@@ -475,6 +473,7 @@ export const create:Factory=(w,resume)=>{
       stalker.rotation.y=Math.PI
       const stare=ease(elapsed,2.4,4.24)
       stranger.pose(elapsed*1.46,stare,-.045)
+      engine?.update(0,0,true,-1.51,stalker.position.z-b.z,stare,f.time,w.mild)
       ember.color.setHex(0x9bd9dd)
       ember.position.set(-2.51,5.63,stalker.position.z+.61)
       ember.intensity=7.8*stare
@@ -486,44 +485,57 @@ export const create:Factory=(w,resume)=>{
       w.hud(text.shadow)
       if(elapsed>=4.77||f.skip||f.pressed)stageTo('chase')
     }else if(stage==='chase'){
-      const input=clamp(f.right,-1,1)
-      steer=T.MathUtils.damp(steer,input,11,f.dt)
-      b.x=clamp(b.x+steer*f.dt*6.66,-3.39,3.39)
-      brake=Math.max(0,brake-f.dt)
-      const speed=(w.mild?10.7:14.1)+(f.forward>.4?1.64:0)
-      const rolling=speed*(brake>0?.59:1)
-      b.z-=f.dt*rolling
-      vehicle.update(185-b.z,rolling,brake>0)
+      const state=advance(f.dt,f.right,f.forward,f.use||f.skip,w.mild)
+      const {steer,brake,rolling,next,hit,pass,stopping,damage}=state
+      b.x=state.x;b.z=state.z
+      vehicle.update(185-b.z,rolling,brake>0||stopping)
       w.pos.copy(b)
       chassis.rotation.y=-steer*.083
       vehicle.wheel.rotation.z=-steer*.71
+      hands.update(steer,brake,f.time,w.reduced)
+      wet.update(elapsed,b.z,w.reduced)
+      // Warm spill from successive lamps on the driver's fingers and glass.
+      ember.color.setHex(0xffcc98)
+      ember.position.set(b.x-.44,1.36,b.z+.014)
+      ember.intensity=.12+(w.reduced?.04:.24*(.5+.5*Math.cos(b.z*.1*Math.PI))**4)
       // It overtakes the driver on the shoulder and falls back when the next barrier approaches.
-      const {x,z,rush,turn}=overtake(elapsed,f.dt,brake>0)
+      const runner=overtake(elapsed,f.dt,brake>0)
+      const reach=ease(runner.z,5.25,8.48)
+      const x=runner.x*(1-.82*reach)+b.x*.77*reach
+      const z=runner.z-(w.mild?2.36:4.34)*reach
+      const rush=Math.max(runner.rush,reach)
+      const turn=runner.turn*(1-reach)+(Math.PI+Math.atan2(x-b.x,z))*reach
+      if(reach>.85&&!startled){
+        startled=true;w.sound(w.mild?'rush':'growl',clamp((x-b.x)*.34,-1,1))
+      }else if(reach<.1)startled=false
       stalker.position.set(x,0,b.z+z)
       stalker.rotation.y=turn
-      red.position.set(x*.78,3.8,stalker.position.z+.7)
-      red.intensity=(w.mild?1.5:6.7)*rush
+      red.position.set(x*.78,3.8,stalker.position.z+.7-2.85*reach)
+      red.intensity=(w.mild?1.5:6.7)*rush*(1+.78*reach)
       stranger.pose(4.77*1.46+elapsed*2.17,rush,-x*.072)
-      const index=lastBarrier+1
-      if(index<detour.length){
-        if(b.z-detour[index]<=1.5){
-          if(b.x*lanes[index]<1.24){
-            w.hurt(w.mild?114:263)
-            brake=.83
-            w.sound('impact',-lanes[index])
-            barriers[index].visible=false
-          }else w.sound('rush',-lanes[index])
-          lastBarrier=index
-        }
+      if(hit>=0){
+        gates.hit(hit,lanes[hit],w.reduced)
+        w.sound('impact',-lanes[hit])
+      }else if(pass>=0)w.sound('rush',-lanes[pass])
+      if(damage){
+        w.hurt(damage)
+        if(state.done)w.sound('impact')
       }
-      const next=lastBarrier+1
-      const info=next<detour.length?(lanes[next]===1?'→ ':'← ')+Math.max(1,Math.ceil(b.z-detour[next]))+' '+text.metre:text.brakes
-      w.hud(text.steer+(w.touch?'  ⇆':'  ·  A / D  ⇆'),info)
-      const shake=w.reduced?0:brake*.047*Math.sin(48*f.time)
+      const straight=next===detour.length
+      const metres=Math.max(1,Math.ceil(b.z-(straight?roadEnd:detour[next])))
+      const cue=straight?(stopping?'✓ ':'↓ '):(lanes[next]===1?'→ ':'← ')
+      w.hud(straight?text.brakes:text.steer+(w.touch?'  ⇆':'  ·  A / D  ⇆'),cue+metres+' '+text.metre,straight&&!stopping?text.brakes:'')
+      const shake=w.reduced?0:brake*.026*Math.sin(32*f.time)
       c.position.set(b.x-.382,1.315+shake,b.z-.074)
-      c.lookAt(aim.set(b.x+input*.69,1.57,b.z-18))
-      if(b.z<=roadEnd)stageTo('verge')
+      c.lookAt(aim.set(b.x+steer*.69,1.57,b.z-18))
+      rear.update(f.time,f.dt,x-b.x,z,brake>0||stopping,reach)
+      engine?.update(rolling,steer,brake>0||stopping,x-b.x,z,rush,f.time,w.mild)
+      if(state.done&&w.hp>0){
+        if(!damage)w.sound('click',-.55)
+        stageTo('verge')
+      }
     }
+    gates.update(f.time,f.dt,b.z,w.reduced)
   }
   function breakWorld(f:Frame){
     const c=w.camera
@@ -567,7 +579,9 @@ export const create:Factory=(w,resume)=>{
   let lastMild:boolean|undefined
   return {
     ready:maps.ready.then(t=>[...t,...letters.flatMap(x=>x?[x.texture]:[])]),
-    dispose(){layers?.dispose();leaf.dispose()},
+    warmup(r){if(!roadStart||stage!=='verge')rear.warmup(r)},
+    beforeRender(r){if(stage==='chase')rear.draw(r)},
+    dispose(){layers?.dispose();engine?.dispose();rear.dispose();leaf.dispose()},
     tick(f){
       if(lastMild!==w.mild){
         lastMild=w.mild
@@ -581,6 +595,7 @@ export const create:Factory=(w,resume)=>{
       if(stage==='woods'||stage==='verge')close=explore(f)
       else if(stage==='rupture')breakWorld(f)
       else drive(f)
+      if(road.visible)landslide(chassis.position.z,f.time,w.reduced)
       if(!orbital&&stage!=='rupture')weather(f,road.visible,close)
     }
   }

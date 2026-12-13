@@ -37,6 +37,7 @@ Si va dal mare al bosco, poi a Roma e attraverso un club fino a diciassette sale
 
 Per una partita mirata, i collegamenti dal [bosco](https://flaviogiorgioguarini.github.io/camera-mia/it/#domain-1) a [Bari](https://flaviogiorgioguarini.github.io/camera-mia/it/#domain-8) aprono l’avviso del capitolo scelto. Entrare in un capitolo sostituisce il checkpoint locale.
 
+- Sulla **Strada del Sale**, dopo il settimo foglio, segui le frecce. Sterza con **A** e **D**, con **←** e **→** o con lo stick sinistro. Dopo l’ultima barriera tocca **Frena alla frana** o premi una volta **E**, **Spazio**, **S** o **↓**. Il segno **✓** conferma la frenata. A intensità ridotta l’auto frena da sola. Cerca l’ottavo foglio sotto la lampada.
 - A [Roma](https://flaviogiorgioguarini.github.io/camera-mia/it/#domain-2) fai la spesa, poi premi **E** per partire. Accelera con **W**, frena con **S**, cambia corsia con **A** e **D**, cambia visuale con **E**. Con lo stick sinistro puoi sia accelerare sia sterzare. Le campane azzurre danno protezione.
 - Nel volo segui le frecce e passa negli anelli. Nelle stanze sospese avvicinati ai fogli o usa **Guida**, leggi e continua fino al varco.
 - Su [Marte](https://flaviogiorgioguarini.github.io/camera-mia/it/#domain-6) il primo contatto segue l’impatto. Avanza nel tempio. Al concerto puoi usare i quattro tasti numerici o i pulsanti. Con **2** o **Visione** incontri Nacre. Con **3** o **Spinello** incontri Vesper. Puoi accettare con **1**, rifiutare con **2** o saltare la sequenza. Sono incontri di finzione facoltativi. Con **4** lasci il concerto. Schiva i raggi, sali in sella e segui le frecce. Gli annunci da Mach 1 a Mach 10 usano una scala narrativa di 864 km/h per unità.
@@ -78,11 +79,13 @@ Il capitolo I usa le superfici elencate nei [crediti](public/licenses.txt). All�
 
 Quando compare **Leggi**, premi **E** o tocca il pulsante. Gira il foglio premendo **1**, toccando il disegno o scegliendo **Gira il foglio**. Sul retro trovi un altro disegno, un suono e una breve storia di fantasia. L’inseguimento rimane sospeso fino a quando premi **E** o **Riponi**. Il numero sul foglio identifica il disegno, il contatore in alto indica quanti ne hai raccolti.
 
-Per provare il capitolo, segui le luci e le distanze fino al settimo foglio, raggiungi la coupé e usa **A** e **D** o lo stick sinistro per passare dalla parte libera delle barriere. Al termine dell’inseguimento, prosegui a piedi verso la frana.
+La visuale posteriore riutilizza la scena. La camera ausiliaria renderizza su una superficie orizzontalmente invertita durante la guida. Il profilo leggero usa 288 × 96, quello dettagliato 480 × 160. Il movimento ridotto ferma i tergicristalli e disattiva lo zoom all'avvicinarsi della creatura. Il freno resta inserito dopo la conferma. La mancata frenata può costare fino a 260 HP.
+
+Con `node scripts/road.mjs` puoi controllare sterzata e frenata a quattro frequenze simulate, la geometria dei comandi e il ripristino del target grafico dopo un errore. Per provare il passaggio in WebGL, metti in pausa dopo il settimo foglio in auto, riprendi, supera le barriere e raggiungi a piedi la frana. Verifica che il retrovisore segua le manovre e che i comandi di guida scompaiano quando scendi.
 
 ## Partite già aperte
 
-I moduli in `public/_astro` conservano gli URL immutabili delle build 3.0–3.9. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
+I moduli in `public/_astro` conservano gli URL immutabili delle build dalla 3.0 alla 3.14. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
 
 Prima di sostituire una versione, confrontare i moduli JavaScript e i fogli di stile con la copia verificata di quella pubblicata. Conservare con il nome originale i file ancora necessari alle schede precedenti e registrarne lo SHA-256. Per provare l’aggiornamento lasciare aperto un capitolo, pubblicare, poi passare ai capitoli 06, 07 e 08 senza ricaricare. Se un import fallisce, il pulsante di ripresa richiede una pagina aggiornata e torna all’avviso del capitolo. Un salvataggio dello stesso capitolo viene offerto per primo. La ripresa richiede un gesto.
 

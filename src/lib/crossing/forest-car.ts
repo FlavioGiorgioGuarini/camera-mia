@@ -197,9 +197,6 @@ export function coupe(scene:T.Group,glow:T.Texture,high:boolean){
   shell.slab(leather,s*.811,.768,0,.076,.294,1.56,.027,matte)
   shell.slab(ink,s*.791,.867,.11,.079,.049,.65,.021,matte)
  }
- shell.slab(ink,0,1.366,-.789,.241,.077,.029,.012,matte)
- shell.slab(0x334a5a,0,1.366,-.773,.221,.062,.007,.003)
- shell.bar(ink,[[0,1.388,-.805],[0,1.465,-.466]],.008,matte)
  shell.slab(carbon,0,.928,-.873,1.657,.216,.494,.059,matte)
  shell.slab(ink,0,1.014,-.87,1.616,.068,.431,.031,matte)
  shell.slab(0x463329,0,.94,-.616,1.57,.108,.028,.012,matte)
