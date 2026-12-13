@@ -83,6 +83,10 @@ Il capitolo I usa le superfici elencate nei [crediti](public/licenses.txt). All�
 
 Quando compare **Leggi**, premi **E** o tocca il pulsante. Gira il foglio premendo **1**, toccando il disegno o scegliendo **Gira il foglio**. Sul retro trovi un altro disegno, un suono e una breve storia di fantasia. L’inseguimento rimane sospeso fino a quando premi **E** o **Riponi**. Il numero sul foglio identifica il disegno, il contatore in alto indica quanti ne hai raccolti.
 
+Ogni foglio allunga la creatura di un metro. Punta la torcia sul cuore o sul volto mentre la creatura si tende per interrompere lo scatto. Quando il fascio la rallenta, il nucleo diventa azzurro e una nota sale di tono. L’effetto dura pochi secondi. Spegni la torcia e cerca riparo prima che la creatura si adatti. Puoi disattivare la sequenza ravvicinata scegliendo **Intensità ridotta** anche in pausa.
+
+`node scripts/hunt.mjs` controlla, fra l’altro, l’effetto del fascio in pendenza. `node scripts/fibre.mjs` verifica la continuità dei cavi e delle pulsazioni ai cambi di andatura e il comportamento dell’effetto di contatto nei due profili.
+
 ### La faglia
 
 Al caricamento del capitolo II viene preparata prima la zona del salvataggio. Nel negozio osserva il riflesso delle insegne sul pavimento. Scegli un prodotto e raggiungi la porta. Con intensità e movimento normali, dopo il pagamento due tocchi sul vetro annunciano una presenza. Premi **Salta** per andare alla moto. Intensità ridotta e movimento ridotto escludono questo incontro.

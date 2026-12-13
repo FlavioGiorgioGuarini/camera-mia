@@ -1,4 +1,5 @@
 import './booth.mjs'
+import './fibre.mjs'
 import './road.mjs'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -52,6 +53,23 @@ for (const fps of [30,60,120]){
   }
   assert.equal(hits,1)
   assert(Math.abs(first-(mild?.91:.64))<dt*1.1)
+ }
+ // A late-game heart and its sensor rise far above the lower cable bundle.
+ // Reproduce the 9 m creature on sloping terrain and interrupt a burst.
+ for(const rise of [-.7,0,1.3]){
+  const tall=hunter()
+  const pos={distance:5,pages:6,baseY:rise-1.64,x:0,z:5}
+  tall.signal(0,5)
+  assert.equal(run(tall,1.95,pos).phase,'coil')
+  const core={...pos,lit:true,pitch:Math.atan2(pos.baseY+9*.623,5)}
+  const stopped=run(tall,.08,core)
+  assert(stopped.beam,'The torch must reach the visible heart on page 6')
+  assert.equal(stopped.phase,'track')
+  assert(run(tall,.15,{...core,pitch:Math.atan2(pos.baseY+9*.81,5)}).beam)
+  for(const off of [{pitch:1.35},{pitch:-.65},{clear:false},{angle:.52},{lit:false}]){
+   assert(!run(tall,.08,{...core,...off}).beam)
+  }
+  assert(run(tall,3,core).spent)
  }
  const pace=(pages,mild)=>{
   const e=hunter()

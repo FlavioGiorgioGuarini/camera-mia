@@ -1,3 +1,5 @@
+import {terminations,insulation} from './forest-plug'
+import {thorax} from './forest-pulse'
 import {roots,sheaths} from './forest-grip'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import * as T from 'three'
@@ -9,35 +11,24 @@ export function fibre(root:T.Group,glow:T.Texture,high:boolean,mild:boolean){
   const black=ceramic(0x151619,.41,.42),flesh=ceramic(mild?0x604836:0x69190f,.18,.35)
   const ivory=ceramic(0xc0ad8e,.21,.36)
   const light=new T.MeshBasicMaterial({color:mild?0xf8d277:0xff4a29})
+  const stunned=new T.Color(0x66eeff)
   const globe=new T.SphereGeometry(1,16,12)
   const torso=mesh(body,globe,black,0,.6)
   torso.scale.set(.122,.251,.105)
-  const heart=mesh(body,globe,flesh,0,.623,.069)
-  const slit=mesh(body,globe,light,0,.618,.13)
-  slit.scale.set(.014,.093,.027)
   const skull=mesh(head,globe,black)
   skull.scale.set(.081,.109,.074)
-  const ring=new T.TorusGeometry(.081,.009,5,21)
-  for(let j=0;j<8;j++){
-    const rib=mesh(body,ring,j%2?black:flesh,0,.481+j*.033,.024)
-    rib.rotation.x=1.28+j*.028;rib.rotation.z=.35*Math.sin(j)
-    rib.scale.set(1.34+.3*Math.sin(j*.5),1.34,1)
-  }
-  for(let j=0;j<7;j++){
-    const u=j/7*TAU
-    const spine=mesh(head,new T.ConeGeometry(.013,.126,5),black,.051*Math.cos(u),.102,.021*Math.sin(u))
-    spine.rotation.z=.65*Math.cos(u)
-    spine.rotation.x=.37*Math.sin(u)
-  }
+  const heartbeat=thorax(body,head,glow,high)
   const lamp=halo(head,glow,0xff452e,0,0,.079,.36,.63)
   const count=high?28:17,segments=high?14:10
   const bundle=sheaths(count,segments,high?10:6)
   const jacket=new T.MeshStandardMaterial({vertexColors:true,metalness:.21,roughness:.49})
   const cables=mesh(body,bundle.geo,jacket)
   cables.frustumCulled=false
-  const tips=new T.InstancedMesh(new T.BoxGeometry(.018,.014,.028),flesh,count)
-  tips.frustumCulled=false
-  body.add(tips)
+  const plug=terminations(body,count,high)
+  const shadows=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({transparent:true,map:glow,depthWrite:false,color:0x040209,opacity:.95}),8)
+  shadows.frustumCulled=false
+  body.add(shadows)
   // The cut fibre ends send a returning pulse along different cables in sequence.
   // A forked ganglion hangs off one shoulder and opens when the bundle reaches.
   const ganglion=group(body,-.066,.678,.004)
@@ -48,6 +39,7 @@ export function fibre(root:T.Group,glow:T.Texture,high:boolean,mild:boolean){
   const feelers=new T.InstancedMesh(new T.ConeGeometry(.006,.078,5),black,13)
   const capillaries=new T.InstancedMesh(new T.SphereGeometry(.0057,6,5),glass,13)
   ganglion.add(feelers,capillaries)
+  const tines:T.BufferGeometry[]=[]
   const spindle=new T.Object3D()
   for(let i=0;i<13;i++){
     const u=i/12
@@ -63,8 +55,9 @@ export function fibre(root:T.Group,glow:T.Texture,high:boolean,mild:boolean){
       vec(0,-.045,.012),vec(-.073,-.018+.046*u,.051*Math.cos(u*3.4)),
       vec(-.104,.092+.109*u,.046*Math.cos(u*2.8)),spindle.position.clone()
     ])
-    mesh(ganglion,new T.TubeGeometry(thread,12,.0037,5),i%4?black:flesh)
+    tines.push(new T.TubeGeometry(thread,12,.0037,5))
   }
+  mesh(ganglion,mergeGeometries(tines),black);tines.forEach(g=>g.dispose())
   // Wet insulating sheaths, a fibrous collar and a diaphragm made of severed
   // filaments. One draw call per rigid material, one rotating group for the iris.
   const coating=paint(256,c=>{
@@ -77,7 +70,7 @@ export function fibre(root:T.Group,glow:T.Texture,high:boolean,mild:boolean){
     }
   })
   coating.wrapT=T.RepeatWrapping
-  jacket.bumpMap=coating;jacket.bumpScale=.0018
+  jacket.map=jacket.roughnessMap=jacket.bumpMap=insulation();jacket.bumpScale=.0027
   black.bumpMap=flesh.bumpMap=coating;black.bumpScale=.002;flesh.bumpScale=.003
   const iris=group(head,0,-.013,.071)
   const pupil=mesh(iris,globe,light,0,0,.011)
@@ -97,10 +90,10 @@ export function fibre(root:T.Group,glow:T.Texture,high:boolean,mild:boolean){
   for(let j=0;j<(high?40:19);j++){
     const s=j%2?1:-1,a=j*.142,off=(j%7)*.006
     const path=new T.CatmullRomCurve3([
-      vec(.014*s,.84+off,-.015),
+      vec(.034*s,.79+off,-.035),
       vec((.085+off)*s,.782,.046*Math.sin(a)),
       vec((.101+.068*Math.cos(a))*s,.718-off,.092*Math.sin(a)+.045),
-      vec(.082*s,.615-off,.094),
+      vec(.114*s,.615-off,.086),
       vec(.047*s,.495-off,.085*Math.cos(a)),
       vec(.15*s,.41-off,.074*Math.sin(a))
     ])
@@ -110,14 +103,15 @@ export function fibre(root:T.Group,glow:T.Texture,high:boolean,mild:boolean){
   const stepRoots=roots()
   const lead=new T.Vector3(),trailVelocity=new T.Vector3(),lastPosition=new T.Vector3()
   let velocityReady=false,flex=0,stretched=0
-  const jawSlots=new T.InstancedMesh(new T.BoxGeometry(.012,.008,.004),black,count)
-  const ports=new T.InstancedMesh(new T.BoxGeometry(.008,.015,.003),ivory,count)
-  jawSlots.frustumCulled=ports.frustumCulled=false;body.add(jawSlots,ports)
+  cables.name='Living bundle';fibreTips.name='Optical pulses'
   const prev=vec(),next=vec(),mid=vec(),dir=vec(),size=vec(),up=vec(0,1,0)
   const q=new T.Quaternion(),m=new T.Matrix4()
-  let clock=0
-  function pose(dt:number,h:number,moving:boolean,attack:number,tension=0,surge=false,listen=false,distance=30,floor=(x:number,z:number)=>0,road=false,eye?:T.Vector3){
-    clock+=dt*(surge?2.84:moving?1.64:listen?.12:.71)
+  let clock=0,gait=0,rayPhase=0
+  function pose(dt:number,h:number,moving:boolean,attack:number,tension=0,surge=false,listen=false,distance=30,floor=(x:number,z:number)=>0,road=false,eye?:T.Vector3,beam=false,spent=false){
+    gait=T.MathUtils.damp(gait,Number(moving),10,dt)
+    const advance=dt*(surge?2.84:moving?1.64:listen?0:.71)
+    clock+=advance
+    rayPhase=(rayPhase+advance*(.45+.67*gait))%1
     const pins=stepRoots(body,dt,h,moving,floor,road)
     if(!velocityReady||lastPosition.distanceTo(body.position)>h){
       lastPosition.copy(body.position);velocityReady=true;trailVelocity.set(0,0,0)
@@ -133,11 +127,16 @@ export function fibre(root:T.Group,glow:T.Texture,high:boolean,mild:boolean){
     stretched=T.MathUtils.damp(stretched,tension,9,dt)
     body.scale.setScalar(h)
     const pulse=.5+.5*Math.sin(clock*4.6)
-    const tilt=.12+.33*stretched+Math.min(.73,h*.6/distance)*.66
+    const dazzle=heartbeat(dt,beam,spent,stretched,flex,mild,attack)
+    const tilt=.12-.28*dazzle+.33*stretched+Math.min(.73,h*.6/distance)*.66
     head.rotation.set(tilt+.098*Math.sin(clock),.21*Math.sin(clock*.64),.18+.19*Math.sin(clock*.48)-.57*stretched)
     head.position.set(.017*Math.sin(clock*1.35),.81-.089*stretched,.04+.122*stretched+.041*flex)
     iris.rotation.z=.19*Math.sin(clock)+.56*stretched
-    pupil.scale.set(.008+.012*pulse,.017+.024*stretched,.014)
+    pupil.scale.set(.008+.012*pulse-.005*dazzle,.017+.024*stretched,.014)
+    lamp.material.opacity=.56+.17*pulse-.22*dazzle
+    lamp.material.color.setHex(mild?0xf4ba64:0xff452e).lerp(stunned,dazzle)
+    light.color.setHex(mild?0xf8d277:0xff4a29).lerp(stunned,dazzle)
+    glass.color.setHex(mild?0xa9d0ce:0xff784d).lerp(stunned,dazzle)
     for(let i=0;i<bladeCount;i++){
       const a=i*TAU/bladeCount,r=.028+.011*stretched+.003*Math.sin(clock*3+i*1.77)
       temp.position.set(r*Math.cos(a),r*Math.sin(a)*1.34,.009+(i%3)*.003)
@@ -146,30 +145,31 @@ export function fibre(root:T.Group,glow:T.Texture,high:boolean,mild:boolean){
       temp.updateMatrix();teeth.setMatrixAt(i,temp.matrix)
     }
     teeth.instanceMatrix.needsUpdate=true
-    heart.scale.set(.085+.01*pulse,.12+.03*pulse,.074)
-    slit.scale.x=.009+.022*pulse
     ganglion.rotation.z=.27*pulse-.46*attack
     ganglion.rotation.y=-.17*Math.sin(clock*.84)+.52*attack
-    lamp.material.opacity=.52+.4*pulse
     for(let j=0;j<count;j++){
       const leg=j<8,phase=TAU*(j%8)/8+.01*j
-      const u=clock*2.2+j*3.01,bend=phase+.15*Math.sin(clock+j)*Number(moving)
+      const u=clock*2.2+j*3.01,bend=phase+.15*Math.sin(clock+j)*gait
+      // The leading bundle recoils sideways under the torch. Its eight
+      // planted ends remain pinned, even when the beam is interrupted.
+      const forward=Math.max(0,Math.sin(phase))
+      const avoid=(j%8===1||j%8===2&&j%16<8?1:-1)*forward**3*(.052+.155*dazzle)
       const reach=(.22+.039*(j%5))*(1+attack*.24)
       const x=leg?pins[j].x:Math.cos(bend)*reach
       const z=leg?pins[j].z:Math.sin(bend)*reach
       const y=leg?pins[j].y:.33+.23*Math.cos(.8*clock+j)
       const startY=leg?.51:.71+.039*Math.sin(j)
-      const ray=Math.floor((clock*(moving?1.12:.45)+j*.371)%1*segments)
+      const ray=Math.floor((rayPhase+j*.371)%1*segments)
       const grip=leg?0:T.MathUtils.smoothstep(attack,.024*(j%6),.84+.025*(j%6))
       prev.set(x*.17,startY,z*.14);bundle.points[0].copy(prev)
       for(let i=1;i<=segments;i++){
         const s=i/segments,b=Math.sin(s*Math.PI),a=2*Math.PI*s+clock*.95+j
         next.set(x*s+.12*Math.cos(bend)*b+.025*Math.sin(a)*s,
           (1-s)*startY+y*s+b*(leg?.12:.17*Math.cos(j))+.028*Math.sin(a)*b,
-          z*s+.13*Math.sin(bend)*b+.03*Math.cos(a)*s+(leg&&moving?.072*Math.cos(u)*s:0))
+          z*s+.13*Math.sin(bend)*b+.03*Math.cos(a)*s+(leg?.072*gait*Math.cos(u)*s:0))
         if(leg){
           next.x-=.025*Math.sin(a)*s*s
-          next.z-=(.03*Math.cos(a)+(moving?.072*Math.cos(u):0))*s*s
+          next.z-=(.03*Math.cos(a)+.072*gait*Math.cos(u))*s*s
         }else{
           const lag=s*s*(.059+.052*Math.sin(clock*.8+j)**2)
           next.x+=lag*lagX;next.z+=lag*lagZ
@@ -178,6 +178,7 @@ export function fibre(root:T.Group,glow:T.Texture,high:boolean,mild:boolean){
           next.y+=tuck*.19+flex*.06*Math.sin(a-2.2*s)
           next.z-=tuck*.23
         }
+        next.x+=avoid*(leg?b:Math.sin(1.86*s))*(1-grip)
         if(grip>0){
           const catchAt=grip*s*s
           next.x=T.MathUtils.lerp(next.x,x*.53,catchAt)
@@ -200,18 +201,24 @@ export function fibre(root:T.Group,glow:T.Texture,high:boolean,mild:boolean){
       }
       bundle.sweep(j)
       temp.position.copy(prev);temp.quaternion.copy(q);temp.scale.setScalar(leg?.76:1)
-      temp.rotateX(Math.PI*.5);temp.updateMatrix();tips.setMatrixAt(j,temp.matrix)
-      temp.translateZ(-.015);temp.updateMatrix();jawSlots.setMatrixAt(j,temp.matrix)
-      temp.translateZ(.019);temp.translateY(.004);temp.updateMatrix();ports.setMatrixAt(j,temp.matrix)
+      temp.rotateX(Math.PI*.5);temp.updateMatrix();plug(j,temp.matrix)
+      if(leg){
+        const lift=road?0:floor(body.position.x+h*(co*x+si*z),body.position.z+h*(co*z-si*x))
+        const riseAboveGround=body.position.y+h*y-lift
+        const shade=.19*(1-T.MathUtils.smoothstep(riseAboveGround,.032,.37))
+        temp.position.set(x,(lift+.018-body.position.y)/h,z)
+        temp.quaternion.identity();temp.scale.setScalar(shade)
+        temp.updateMatrix();shadows.setMatrixAt(j,temp.matrix)
+      }
     }
-    jawSlots.instanceMatrix.needsUpdate=ports.instanceMatrix.needsUpdate=true
-    tips.instanceMatrix.needsUpdate=fibreTips.instanceMatrix.needsUpdate=true
+    shadows.instanceMatrix.needsUpdate=fibreTips.instanceMatrix.needsUpdate=true
   }
   cables.castShadow=skull.castShadow=torso.castShadow=true
   body.traverse(child=>{
     if(child instanceof T.Mesh&&child.material instanceof T.MeshStandardMaterial)child.receiveShadow=true
   })
   return {body,pose,comfort:(low:boolean)=>{
+    mild=low
     flesh.color.setHex(low?0x604836:0x69190f)
     glass.color.setHex(low?0xa9d0ce:0xff784d)
     light.color.setHex(low?0xf8d277:0xff4a29)

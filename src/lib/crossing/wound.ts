@@ -1,48 +1,82 @@
 import * as T from 'three'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {opticalEye} from './forest-eye'
+import {membrane,strands} from './filaments'
 
-// A damaged lens carries the parasite for a few seconds. Everything in the
-// attack, including the translucent membranes and fibres, moves with the eye.
-export function parasite(camera:T.PerspectiveCamera){
+// The parasite is lodged on the lens. Opposed rings of tapered barbs close
+// around a separately articulated eye. No new meshes are built on impact.
+export function parasite(camera:T.PerspectiveCamera,high:boolean){
  const root=new T.Group();camera.add(root);root.visible=false
- const wet=new T.MeshStandardMaterial({color:0x4a0510,roughness:.19,metalness:.22,emissive:0x310008,fog:false})
- const gum=new T.MeshStandardMaterial({color:0x70221d,roughness:.25,emissive:0x340607,fog:false})
- const bone=new T.MeshStandardMaterial({color:0xe1bda0,roughness:.41,emissive:0x38221a,fog:false})
- const black=new T.MeshBasicMaterial({color:0x050006,fog:false}),pupil=new T.MeshBasicMaterial({color:0xff9b54,fog:false})
- const white=new T.MeshBasicMaterial({color:0xfff8d6,fog:false})
+ const grain=membrane(772)
+ const material=(emissive:number,roughness:number,bumpScale:number)=>{
+  const surface=new T.MeshStandardMaterial({
+   map:grain,vertexColors:true,bumpMap:grain,bumpScale,roughness,metalness:.14,emissive,emissiveMap:grain,fog:false
+  })
+  // The lens can be a few cm from the flashlight. Compress its radiance
+  // locally, retaining colour ratios instead of clipping the closest folds.
+  surface.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+    float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+    outgoingLight/=1.+1.45*peak;
+    #include <opaque_fragment>
+   `)
+  }
+  return surface
+ }
+ const wet=material(0x220008,.235,.011),gum=material(0x260505,.29,.02),bone=material(0x472510,.39,.005)
  let seed=21
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  function put(p:T.Group,g:T.BufferGeometry,m:T.Material,x=0,y=0,z=0){
   const b=new T.Mesh(g,m);p.add(b);b.position.set(x,y,z);b.renderOrder=502;return b
  }
- function ball(p:T.Group,m:T.Material,x:number,y:number,z:number,r:number){
-  return put(p,new T.SphereGeometry(r,20,16),m,x,y,z)
- }
  const jaw=new T.Group();root.add(jaw)
  const eye=new T.Group();jaw.add(eye)
- ball(jaw,black,0,0,-.31,.86).scale.set(.64,.99,.42)
- ball(eye,gum,0,.03,.046,.277).scale.y=.86
- ball(eye,pupil,0,.02,.232,.145)
- ball(eye,black,0,.014,.3,.108).scale.x=.6
- ball(eye,white,-.039,.07,.387,.019)
+ const black=new T.MeshBasicMaterial({color:0x060108,fog:false})
+ put(jaw,new T.SphereGeometry(.86,24,16),black,0,0,-.32).scale.set(.72,1.02,.43)
+ const lens=opticalEye(eye,high)
  const tau=Math.PI*2
- const shells:T.BufferGeometry[]=[],roots:T.BufferGeometry[]=[],teeth:T.BufferGeometry[]=[]
- for(let i=0;i<62;i++){
-  const a=tau*i/62,ca=Math.cos(a),sa=Math.sin(a)
-  const tooth=new T.ConeGeometry(.028+rand()*.019,.17+rand()*.23,7)
-  tooth.rotateX(.48);tooth.rotateZ(a+Math.PI*.5);tooth.translate(ca*.46,sa*.71,.171+rand()*.088)
-  teeth.push(tooth)
-  for(let k=0;k<2;k++){
-   const path=new T.CatmullRomCurve3(Array.from({length:7},(_,j)=>{
-    const u=j/6,b=a+.21*Math.sin(u*11+i*3.1)
-    return new T.Vector3((.47+.96*u)*Math.cos(b),(.79+u*.88)*Math.sin(b),.14+.15*Math.cos(4*u+a*7)-u*.64)
-   }))
-   ;(k?roots:shells).push(new T.TubeGeometry(path,15,k?.018+rand()*.046:.078+rand()*.035,5))
+ const shells=strands(),veins=strands(),tendons=strands(),teeth=strands()
+ const count=high?74:49
+ const rim=(a:number,r:number,z:number)=>new T.Vector3((.438+r)*Math.cos(a),(.607+.93*r)*Math.sin(a),z)
+ for(let row=0;row<3;row++){
+  const path=Array.from({length:53},(_,i)=>{
+   const a=tau*i/52
+   return rim(a,.069+row*.085+.027*Math.sin(5*a+row),.165-.027*row+.042*Math.cos(4*a+row))
+  })
+  shells.add(path,high?132:80,high?11:7,u=>.076+.016*Math.cos(u*23*tau),row===0?0x91342f:0x622128,.079)
+ }
+ for(let i=0;i<count;i++){
+  const a=tau*(i+.33*rand())/count,z=.22+.038*Math.cos(4*a)+rand()*.026
+  const depth=.094+.18*rand(),width=.011+.022*rand()
+  // The far end hooks inward. A second recessed row is visible through the gaps.
+  teeth.add([rim(a,.09,z-.077),rim(a,.018,z+.027),rim(a+.018,-depth*.47,z+.062),rim(a+.036,-depth,z-.025)],
+   high?9:6,high?7:5,t=>width*(1-.989*t**1.54),i%4?0xf9cf94:0xcca073,.035)
+  if(i%2===0)teeth.add([rim(a,-.009,z-.16),rim(a-.023,-.117,z-.085),rim(a-.05,-depth*.88,z-.09)],
+   6,5,t=>.015*(1-.97*t),0xb57852,.058)
+  const sweep=rand()-.5,r=.047+rand()*.062
+  const path=Array.from({length:8},(_,j)=>{
+   const t=j/7,b=a+t*sweep+.078*Math.sin(t*7+a*2.7)
+   return rim(b,.07+t*.94,z-.07+.093*Math.sin(8*t+a*5)-.66*t*t)
+  })
+  shells.add(path,high?21:14,high?7:5,u=>r*(.58+.59*Math.sin(u*3.1)),i%3?0x590e1c:0x87302c,.115)
+  const v=path.map((pt,n)=>pt.clone().add(new T.Vector3(.025*Math.cos(n+a),.023*Math.sin(n+a),r*.86)))
+  veins.add(v,high?15:12,5,t=>.008+.015*Math.sin(t*4+.15)**2,i%5?0x9d2930:0xc6503e)
+  if(i%4===0){
+   const b=a+.52+rand()*.74
+   tendons.add([rim(a,.07,z),rim(a+.16,-.04,.253),rim(b-.14,-.041,.206),rim(b,.056,z)],
+    12,4,t=>.0019+.011*(1-Math.sin(t*Math.PI))**3,0xffd099)
   }
  }
- for(const [gs,m] of [[teeth,bone],[roots,wet],[shells,gum]] as const){
-  put(jaw,mergeGeometries(gs),m);gs.forEach(g=>g.dispose())
+ // Suspensory strands disappear behind the globe when the pupil contracts.
+ for(let i=0;i<34;i++){
+  const a=tau*(i+.22*rand())/34
+  const p=new T.Vector3(.175*Math.cos(a+.46),.15*Math.sin(a+.46),.028)
+  veins.add([rim(a,.06,.042),rim(a+.24,-.078,.024),p],8,5,u=>(.008+Math.cos(u*6)*.003)*(1+.57*Math.sin(a)),0x893329,.11)
  }
+ put(jaw,shells.build(),gum)
+ put(jaw,veins.build(),wet)
+ const bite=put(jaw,teeth.build(),bone)
+ const saliva=put(jaw,tendons.build(),material(0x482621,.14,.003))
+
  const light=new T.PointLight(0xffbc8d,.3,.84,1.4);light.position.set(-.19,.13,-.055);camera.add(light);light.intensity=0
  const image=document.createElement('canvas');image.width=1280;image.height=800
  const q=image.getContext('2d')!
@@ -93,13 +127,21 @@ export function parasite(camera:T.PerspectiveCamera){
   root.visible=!mild&&age<flash
   light.intensity=0
   if(root.visible){
-   const f=Math.sin(Math.PI*age/flash),progress=reduced?.52:f**.48
+   const phase=age/flash
+   const progress=reduced?.75:T.MathUtils.smootherstep(phase,0,.32)*(1-T.MathUtils.smoothstep(phase,.72,1))
    const z=.55-progress*.162
-   root.position.set(hand*((1-progress)*1.61+(fatal?0:.32))*h*camera.aspect*z,.005,-z)
+   root.position.set(hand*((1-progress)*1.61+(fatal?0:.24))*h*camera.aspect*z,.005,-z)
    root.scale.setScalar(z*h*(fatal?1.25:.83)*Math.min(1,camera.aspect+.19))
-   root.rotation.z=hand*(.28+progress*.27)
+   root.rotation.z=hand*(.22+progress*.174)
    jaw.scale.y=.72+.3*progress
-   eye.rotation.y=-hand*.3+.16*Math.sin(age*12)
+   const instant=reduced?.22:age
+   eye.rotation.y=-hand*.17+.131*Math.sin(instant*12)
+   eye.rotation.x=.077*Math.cos(instant*10)
+   lens.update(instant,progress)
+   bite.rotation.z=.049*Math.sin(instant*9)
+   bite.scale.y=1.13-.21*progress
+   bite.scale.x=1.07-.14*progress
+   saliva.scale.copy(bite.scale)
    light.intensity=progress*.245
   }
   film.visible=!mild&&age<6

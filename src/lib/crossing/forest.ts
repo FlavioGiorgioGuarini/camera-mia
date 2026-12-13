@@ -173,6 +173,12 @@ export const create:Factory=(w,resume)=>{
     if(i<7&&(mask&(1<<i))){count++;return null}
     return stand(i===7?road:woods,i,x,z)
   })
+  let stature=3+count
+  function rise(dt:number){
+    // After putting the page away the trunk extends before the next pursuit.
+    stature=Math.min(3+count,stature+dt*1.25)
+    return 3+count-ease(3+count-stature,0,1)
+  }
   function canWalk(x:number,z:number){
     if(stage==='verge' ? Math.abs(x)>=4.35||z< -156||z>roadEnd-1 : !field.open(x,z))return false
     for(let i=0;i<letters.length;i++){
@@ -200,6 +206,7 @@ export const create:Factory=(w,resume)=>{
     hands.root.visible=wet.rig.visible=w.driving
     if(!w.driving)rear.idle()
     if(s==='verge'){
+      stature=3+count
       quake.maps.request()
       vehicle.wheel.rotation.z=0
       w.camera.position.set(-1.59,1.64,roadEnd-1.6)
@@ -316,13 +323,14 @@ export const create:Factory=(w,resume)=>{
   }
   function hunt(f:Frame,walking:boolean){
     const j=jaw.position,p=w.pos
-    const d=hypot(p.x-j.x,p.z-j.z),h=3+count
+    const d=hypot(p.x-j.x,p.z-j.z),h=rise(f.dt)
     const end=stage==='verge',clear=end||field.clear(j.x,j.z,p.x,p.z)
     const targetAngle=facing(j.x,j.z),pan=-Math.sin(targetAngle)
     const active=rest<=0&&elapsed>(end?.45:1.75)
     const r=1.08+.121*h,trail=brain.trail()
     const result=brain.step({
       dt:active?f.dt:0,distance:d,clear,walking,running:f.run,lit:f.light,angle:targetAngle,pitch:w.pitch,
+      baseY:(end?0:field.floor(j.x,j.z))-p.y-w.eye,stature:h,
       pages:count,mild:w.mild,road:end,x:p.x,z:p.z,atTrail:hypot(trail.x-j.x,trail.z-j.z)<.79,contact:d<r+1.08
     })
     const {phase,x,z,entry,speed,beam,spent,blind}=result
@@ -352,11 +360,11 @@ export const create:Factory=(w,resume)=>{
       w.hurt(damage);w.sound('impact',pan)
     }
     rest-=f.dt
-    monster.pose(f.dt,h,moving,attack,tension,phase==='surge',phase==='listen'||phase==='still',d,field.floor,end,p)
+    monster.pose(f.dt,h,moving,attack,tension,phase==='surge',phase==='listen'||phase==='still',d,field.floor,end,p,beam,spent)
     red.position.copy(j);red.position.y+=Math.min(h*.49,3.5)
-    red.intensity=(1.03+result.breath+attack*11+tension*6)*(w.mild?.54:1)
+    red.intensity=(.74+.61*result.breath+attack*5+tension*2.7)*(w.mild?.54:1)
     const near=clamp(1-d/26,0,1)
-    layers?.update(f.time,phase,targetAngle,result.breath,clear,tension,w.mild)
+    layers?.update(f.time,phase,targetAngle,result.breath,clear,tension,w.mild,beam,spent,result.charge)
     if(near>.26&&f.time>pulse){
       pulse=f.time+1.7-near*1.08;w.sound('pulse',pan)
     }
@@ -566,7 +574,7 @@ export const create:Factory=(w,resume)=>{
       jaw.position.copy(anchor)
       jaw.position.z-=surge*Math.min(9,Math.max(0,anchor.z+135))
       const reach=Math.min(6.7,Math.max(.5,jaw.position.z+141))
-      monster.pose(f.dt,11,true,.73*surge,1-lift,false,false,reach,undefined,true)
+      monster.pose(f.dt,rise(f.dt),true,.73*surge,1-lift,false,false,reach,undefined,true)
     }else{
       if(!orbital){
         road.visible=chassis.visible=jaw.visible=atmosphere.visible=false

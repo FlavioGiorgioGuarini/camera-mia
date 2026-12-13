@@ -36,19 +36,37 @@ export function forestSound(audio:World['audio']){
  const shell=store(ctx.createGain());shell.connect(plink);shell.gain.value=0
  loop(shell,.69)
  const slide=(p:AudioParam,v:number,d=.08)=>p.setTargetAtTime(v,ctx.currentTime,d)
- let last=-1,previous:Phase='still',on=true
+ // Tension in the illuminated fibres rises in pitch just before they adapt.
+ // The release falls away on the same side as the creature.
+ const whine=store(ctx.createOscillator()),ring=store(ctx.createGain())
+ whine.type='sine';whine.frequency.value=245;ring.gain.value=0
+ whine.connect(ring);ring.connect(pan);whine.start();sources.push(whine)
+ let last=-1,previous:Phase='still',on=true,wasSpent=false,wasLit=false
  function silence(){
   if(!on)return
   on=false;slide(output.gain,0,.085)
  }
- function update(t:number,phase:Phase,angle:number,near:number,clear:boolean,tension:number,mild:boolean){
-  if(phase===previous&&t-last<.035&&t>=last&&on)return
+ function update(t:number,phase:Phase,angle:number,near:number,clear:boolean,tension:number,mild:boolean,lit:boolean,spent:boolean,charge:number){
+  if(lit===wasLit&&spent===wasSpent&&phase===previous&&t-last<.035&&t>=last&&on)return
   on=true;last=t
   const side=-Math.sin(angle),behind=Math.max(0,-Math.cos(angle))
   const strain=phase==='coil'||phase==='surge'||phase==='strike'
   const effort=(.5+.5*Math.sin(t*2.7+.3*Math.sin(t*3)))**3
   const rasping=phase==='listen'?.1:phase==='search'?.28:strain?1:.54
   const vol=(.18+.82*near**1.5)*(clear?1:.39)
+  const loss=spent&&!wasSpent&&wasLit
+  if(loss){
+   const start=ctx.currentTime
+   whine.frequency.cancelScheduledValues(start);whine.frequency.setValueAtTime(887,start)
+   whine.frequency.exponentialRampToValueAtTime(84,start+.34)
+   ring.gain.cancelScheduledValues(start);ring.gain.setTargetAtTime(0,start,.113)
+  }
+  if(lit){
+   if(!wasLit)whine.frequency.cancelScheduledValues(ctx.currentTime)
+   slide(whine.frequency,245+635*charge*charge+.9*Math.sin(37*t),.038)
+   slide(ring.gain,(.014+.019*charge)*vol)
+  }else if(!spent&&wasLit)slide(ring.gain,0,.048)
+  wasSpent=spent;wasLit=lit
   slide(output.gain,mild?.36:.68);slide(pan.pan,side*.89,.042)
   slide(under.gain,.026+.007*Math.cos(t*.98)-.021*tension)
   slide(distance.frequency,(clear?2630:388)*(1-.52*behind)+330*near)

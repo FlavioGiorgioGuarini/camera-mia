@@ -3,7 +3,7 @@
 export type Phase='still'|'listen'|'track'|'search'|'coil'|'surge'|'strike'|'recoil'
 type Sense={
  dt:number;distance:number;clear:boolean;walking:boolean;running:boolean;lit:boolean
- angle:number;pitch:number;pages:number;mild:boolean;road:boolean
+ angle:number;pitch:number;baseY?:number;stature?:number;pages:number;mild:boolean;road:boolean
  x:number;z:number;atTrail:boolean;contact:boolean
 }
 export function hunter(){
@@ -24,7 +24,12 @@ export function hunter(){
  function step(f:Sense){
   const dt=f.dt,n=f.pages,d=f.distance
   age+=dt;blind+=dt;cooldown=Math.max(0,cooldown-dt);memory=Math.max(0,memory-dt)
-  const lit=f.clear&&f.lit&&d<16&&Math.abs(f.angle)<.24&&Math.abs(f.pitch-Math.atan2(Math.min(2.5,(3+n)*.55)-1.64,d))<.46
+  // Resolve the vertical cone against the living bundle, from the leading
+  // roots to the sensor. Use the same height and ground datum as the mesh.
+  const h=f.stature??3+n,y=f.baseY??-1.64
+  const bottom=Math.atan2(y+Math.min(2.5,h*.55),d)
+  const top=Math.atan2(y+h*.84,d)
+  const lit=f.clear&&f.lit&&d<16&&Math.abs(f.angle)<.24&&f.pitch>bottom-.4&&f.pitch<top+.235
   heat=Math.max(0,heat+(lit&&!burnt?1:lit?-.46:-1.35)*dt)
   if(heat>=2.8)burnt=true
   if(heat<.13)burnt=false
@@ -81,7 +86,7 @@ export function hunter(){
   const strike=phase==='strike'?Math.min(1,age/(f.mild?.91:.64)):phase==='recoil'?Math.max(0,1-age*3.1):0
   breath+=(Math.max(0,1-d/27)-breath)*(1-Math.exp(-dt*3.5))
   const speed=(f.road?7.2:1.63+n*.51)*scale*(f.mild?.73:1)*(beam?.28:1)
-  const result={phase,x,z,entry,hit,beam,spent:lit&&burnt,speed,wind,strike,breath,blind,tracks}
+  const result={phase,x,z,entry,hit,beam,spent:lit&&burnt,charge:Math.min(1,heat/2.8),speed,wind,strike,breath,blind,tracks}
   entry=false
   return result
  }

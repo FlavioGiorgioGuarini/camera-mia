@@ -272,7 +272,7 @@ export function run(host:HTMLElement,o:Options){
   mark.textContent='DOMAIN   /   0'+chapter;hud('');cover.style.opacity='0'
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(innerWidth<660?79:68,innerWidth/innerHeight,.04,350)
   land=washedAshore&&!o.reduced?shore(camera):undefined
-  injuryView=chapter?parasite(camera):undefined
+  injuryView=chapter?parasite(camera,!o.lite):undefined
   scene.add(camera);scene.background=new T.Color(0x040608)
   torch=new T.SpotLight(0xffefd7,115,35,.44,.68,1.62);torch.position.set(.13,-.1,-.06);torch.target.position.set(.02,-.1,-7)
   r.shadowMap.enabled=chapter===1
