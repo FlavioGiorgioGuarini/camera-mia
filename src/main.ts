@@ -64,7 +64,7 @@ if(location.hash==='#collab'){
 }
 import {vision,band} from './lib/catalog'
 import {kit,sequencerClock,playPad,adjust} from './lib/performance'
-import {controls,fx,touchSound,mix,gameContext,strike,readStereo,keyboardNote,playing,toggle,update,play} from './lib/audio'
+import {controls,fx,touchSound,hushSea,mix,gameContext,strike,readStereo,keyboardNote,playing,toggle,update,play} from './lib/audio'
 const visit=el<HTMLDialogElement>('visit'),card=el<HTMLDialogElement>('card'),body=el('body'),computer=el<HTMLDialogElement>('computer'),game=el<HTMLDialogElement>('game')
 let room:Awaited<ReturnType<typeof import('./lib/room').createRoom>>|undefined
 let booted=false,low=matchMedia('(prefers-reduced-motion: reduce)').matches,still=matchMedia('(prefers-reduced-motion: reduce)').matches,volume=.4,cleanup:(()=>void)|undefined
@@ -414,6 +414,34 @@ function openObject(id:string){
   break
  }
  case 'desk':action(t.tray,140);break
+ case 'window':{
+  const pic=!visit.open?new Image():null
+  let night=visit.open?room!.engaged('lamp'):document.body.classList.contains('night')
+  let lowered=visit.open&&room!.engaged('window')
+  let ajar=visit.open&&room!.engaged('sash')
+  if(pic){
+   onPanelClose=hushSea
+   pic.className='device';pic.width=1200;pic.height=750;pic.alt=t.harbour
+   body.append(pic)
+  }
+  say(t.harbourInfo)
+  const sash=add('',()=>{ajar=!ajar;toggleVista('sash',ajar)})
+  const shade=add('',()=>{lowered=!lowered;toggleVista('window',lowered)})
+  const hour=add('',()=>{night=!night;toggleVista('lamp',night)})
+  function toggleVista(key:string,state:boolean){
+   touchSound(key,state,148)
+   if(visit.open){room!.act(key);room!.switchLabels();card.close()}
+   else {document.body.classList.toggle('night',night);refresh()}
+  }
+  function refresh(){
+   sash.textContent=ajar?t.closeSash:t.openSash
+   shade.textContent=lowered?t.liftBlind:t.lowerBlind
+   hour.textContent=night?t.morning:t.evening
+   if(pic)pic.src=base+'art/harbour-'+(night?'night':'day')+(lowered?'-down':'')+(ajar?'-open':'')+'.webp'
+  }
+  refresh()
+  break
+ }
  case 'bed':{
   const pic=!visit.open?new Image():null
   function stillLife(breeze=false){

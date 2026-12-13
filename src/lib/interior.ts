@@ -1,3 +1,4 @@
+import {casement} from './casement'
 import {paintRoom} from './plaster'
 import {studioChair} from './studio-chair'
 import {contact} from './contact'
@@ -49,8 +50,7 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  const tube=(p:T.Object3D,m:M,r:number,...v:Vec[])=>attach(p,new T.TubeGeometry(new T.CatmullRomCurve3(v.map(q=>new T.Vector3(...q))),lite?13:24,r,8),m,0,0,0)
  const cyl=(p:T.Object3D,m:M,x:number,y:number,z:number,r:number,h:number,b=r)=>attach(p,new T.CylinderGeometry(r,b,h,24),m,x,y,z)
  const group=(x:number,y:number,z:number,ry=0)=>{const a=new T.Group();house.add(a);a.position.set(x,y,z);a.rotation.y=ry;return a}
- const flat=(col:number)=>new T.MeshBasicMaterial({color:col})
- // Recesses have jambs, sills, an actual void and a separate daylight diffuser.
+ // Recesses have jambs, sills and an actual void onto a separate exterior.
  const F=-.745,H=2.86,mid=F+H/2
  const ground=attach(house,new T.PlaneGeometry(4.23,4.14),floor,-.05,F,0)
  ground.rotation.x=-Math.PI*.5;ground.castShadow=false
@@ -65,16 +65,14 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  rear(-2.11,-.115,F,2.11);rear(1.184,1.965,F,2.11);rear(-.115,1.184,F,.115);rear(-.115,1.184,1.584,2.11)
  box(house,white,-.07,F+.046,-1.944,4.05,.095,.027,.005)
  const windowFrame=group(.535,.86,-1.997)
- const pane=flat(0xe0f3ff),skyDawn=new T.Color(0xe0f3ff),skyDusk=new T.Color(0x0d1b3e)
- box(windowFrame,pane,0,0,-.061,1.305,1.47,.012).castShadow=false
- for(const x of [-.61,0,.61]){
+ windowFrame.userData.id='window';targets.window=windowFrame
+ const shutter=casement(windowFrame,lite,reduced)
+ for(const x of [-.61,.61]){
   box(windowFrame,white,x,0,.018,.072,1.47,.085,.006)
   box(windowFrame,porcelain,x,0,.072,.036,1.46,.036,.005)
  }
  for(const y of [-.699,.68])box(windowFrame,white,0,y,.031,1.31,.102,.107,.009)
  box(windowFrame,porcelain,0,-.754,.08,1.39,.047,.259,.006)
- for(let i=0;i<8;i++)box(windowFrame,0xa99e8d,0,.636-i*.031,.03,1.29,.032,.016,.004).rotation.x=.12
- for(const x of [-.056,.056])box(windowFrame,nickel,x,-.036,.138,.021,.132,.031,.009)
  const outside=new T.PointLight(0xcce7ff,2.93,4.2,1.7);outside.position.set(.66,.83,-1.76);scene.add(outside)
  const door=group(1.337,.316,1.92,Math.PI)
  box(door,white,0,0,0,.984,2.13,.066,.008)
@@ -149,7 +147,7 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  ])
  contact(holder,0,.0195,0,.388,.239,[[.061,0,.087,.08,.84]],128)
  contact(seat,0,.001,0,.84,.83,[[0,0,.365,.36,.53]],128)
- const fixed=[house,seat,bed,stand,fan.base,fan.head]
+ const fixed=[house,windowFrame,...shutter.moving,seat,bed,stand,fan.base,fan.head]
  for(const root of fixed){
   root.updateWorldMatrix(true,true)
   const sets=new Map<T.Material,T.Mesh[]>()
@@ -174,18 +172,18 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  const reading=new T.PointLight(0xff7734,0,2.1,1.8)
  reading.position.set(-1.667,.105,1.59);house.add(reading)
  let initial=true,dusk=0,phase=0,spin=0
- return (dt:number,c:T.Camera,dark:boolean,running:boolean)=>{
+ function update(dt:number,c:T.Camera,dark:boolean,running:boolean,lowered:boolean,ajar:boolean){
   const toward=(a:number,b:number)=>reduced?b:T.MathUtils.damp(a,b,4,dt)
   spin=toward(spin,Number(running))
   if(!reduced&&spin>.003)phase=(phase+dt*spin)%(2*Math.PI/1.67)
   dusk=toward(dusk,Number(dark))
-  daylight.value=1-dusk
+  const shade=shutter.tick(dt,c,dusk,lowered,ajar)
+  daylight.value=(1-dusk)*(1-.72*shade)
   fan.update(dusk,running,phase)
-  pane.color.lerpColors(skyDawn,skyDusk,dusk)
   outside.color.lerpColors(day,blue,dusk)
-  outside.intensity=3.88-2.85*dusk
+  outside.intensity=(3.88-2.85*dusk)*(1-.92*shade)
   reading.intensity=.575*dusk
-  scene.environmentIntensity=.34-.287*dusk
+  scene.environmentIntensity=(.34-.287*dusk)*(1-.63*shade)
   // Roll the chair clear of the line of sight from the foot of the bed.
   // Settle before the first frame so it does not slide at the opening.
   const back=1-T.MathUtils.smoothstep(c.position.x,-1.03,-.31)
@@ -194,5 +192,7 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
   seat.rotation.y=initial?angle:toward(seat.rotation.y,angle)
   seat.position.z=initial?rail:toward(seat.position.z,rail)
   initial=false
+  return shade
  }
+ return Object.assign(update,{reflect:shutter.reflect})
 }

@@ -1,5 +1,13 @@
 {
   "es": {
+    "openSash": "Abrir ventana",
+    "closeSash": "Cerrar ventana",
+    "harbour": "Ventana al puerto",
+    "harbourInfo": "El puerto dibujado en el móvil cobra vida al otro lado del cristal. Es un lugar imaginario.",
+    "lowerBlind": "Bajar persiana",
+    "liftBlind": "Subir persiana",
+    "morning": "Día",
+    "evening": "Noche",
     "chair": "Silla de estudio",
     "sit": "Siéntate al escritorio",
     "wires": "Mira bajo el escritorio",
@@ -133,6 +141,14 @@
     "channels": "Inicia la reproducción y prueba cada canal por separado. Con auriculares se aprecia mejor la diferencia."
   },
   "ja": {
+    "openSash": "窓を開ける",
+    "closeSash": "窓を閉じる",
+    "harbour": "港の見える窓",
+    "harbourInfo": "スマホに描かれた架空の港が、窓の向こうで動き出します。",
+    "lowerBlind": "シャッターを下げる",
+    "liftBlind": "シャッターを上げる",
+    "morning": "昼",
+    "evening": "夜",
     "chair": "スタジオの椅子",
     "sit": "机の前に座る",
     "wires": "机の下を見る",
@@ -266,6 +282,14 @@
     "channels": "再生して左右の音を聴き比べてください。ヘッドホンを使うと違いがよく分かります。"
   },
   "uk": {
+    "openSash": "Відчинити вікно",
+    "closeSash": "Зачинити вікно",
+    "harbour": "Вікно на гавань",
+    "harbourInfo": "За склом оживає вигадана гавань із малюнка на телефоні.",
+    "lowerBlind": "Опустити ролети",
+    "liftBlind": "Підняти ролети",
+    "morning": "День",
+    "evening": "Ніч",
     "chair": "Студійне крісло",
     "sit": "Сісти за стіл",
     "wires": "Зазирнути під стіл",
@@ -399,6 +423,14 @@
     "channels": "Увімкніть відтворення й послухайте кожен канал окремо. У навушниках різниця відчутніша."
   },
   "ru": {
+    "openSash": "Открыть окно",
+    "closeSash": "Закрыть окно",
+    "harbour": "Окно в гавань",
+    "harbourInfo": "За стеклом оживает вымышленная гавань с рисунка на телефоне.",
+    "lowerBlind": "Опустить ставни",
+    "liftBlind": "Поднять ставни",
+    "morning": "День",
+    "evening": "Ночь",
     "chair": "Студийное кресло",
     "sit": "Сесть за стол",
     "wires": "Заглянуть под стол",
@@ -532,6 +564,14 @@
     "channels": "Включите воспроизведение и послушайте каждый канал отдельно. В наушниках разница заметнее."
   },
   "pl": {
+    "openSash": "Otwórz okno",
+    "closeSash": "Zamknij okno",
+    "harbour": "Okno na port",
+    "harbourInfo": "Za szybą ożywa fikcyjny port z rysunku na ekranie telefonu.",
+    "lowerBlind": "Opuść roletę",
+    "liftBlind": "Podnieś roletę",
+    "morning": "Dzień",
+    "evening": "Noc",
     "chair": "Fotel studyjny",
     "sit": "Usiądź przy biurku",
     "wires": "Zajrzyj pod biurko",
@@ -665,6 +705,14 @@
     "channels": "Włącz odtwarzanie i posłuchaj każdego kanału osobno. W słuchawkach łatwiej usłyszysz różnicę."
   },
   "pt-BR": {
+    "openSash": "Abrir janela",
+    "closeSash": "Fechar janela",
+    "harbour": "Janela para o porto",
+    "harbourInfo": "O porto fictício desenhado no celular ganha vida do outro lado da janela.",
+    "lowerBlind": "Baixar persiana",
+    "liftBlind": "Subir persiana",
+    "morning": "Dia",
+    "evening": "Noite",
     "chair": "Cadeira do estúdio",
     "sit": "Sente-se à mesa",
     "wires": "Olhe embaixo da mesa",
@@ -798,6 +846,14 @@
     "channels": "Dê o play e teste um canal de cada vez. Com fones, fica mais fácil ouvir a diferença."
   },
   "ar": {
+    "openSash": "فتح النافذة",
+    "closeSash": "إغلاق النافذة",
+    "harbour": "نافذة على الميناء",
+    "harbourInfo": "خلف الزجاج تدبّ الحياة في الميناء الخيالي المرسوم على شاشة الهاتف.",
+    "lowerBlind": "إنزال الستارة",
+    "liftBlind": "رفع الستارة",
+    "morning": "نهار",
+    "evening": "ليل",
     "chair": "كرسي الاستوديو",
     "sit": "اجلس إلى المكتب",
     "wires": "انظر تحت المكتب",
@@ -931,6 +987,14 @@
     "channels": "شغّل الموسيقى واستمع إلى كل قناة على حدة. ستلاحظ الفرق بوضوح أكبر مع سماعات الرأس."
   },
   "he": {
+    "openSash": "פתיחת החלון",
+    "closeSash": "סגירת החלון",
+    "harbour": "חלון לנמל",
+    "harbourInfo": "הנמל הדמיוני שמצויר על מסך הטלפון מתעורר לחיים מעבר לחלון.",
+    "lowerBlind": "הורדת התריס",
+    "liftBlind": "הרמת התריס",
+    "morning": "יום",
+    "evening": "לילה",
     "chair": "כיסא האולפן",
     "sit": "לשבת ליד השולחן",
     "wires": "להציץ מתחת לשולחן",
@@ -1064,6 +1128,14 @@
     "channels": "אפשר להפעיל את המוזיקה ולהאזין לכל ערוץ בנפרד. באוזניות קל יותר לשמוע את ההבדל."
   },
   "zh-Hans": {
+    "openSash": "打开窗户",
+    "closeSash": "关上窗户",
+    "harbour": "港湾之窗",
+    "harbourInfo": "手机画面中虚构的港湾，在窗外鲜活起来。",
+    "lowerBlind": "放下卷帘",
+    "liftBlind": "升起卷帘",
+    "morning": "白天",
+    "evening": "夜晚",
     "chair": "录音室座椅",
     "sit": "坐到桌前",
     "wires": "看看桌子下面",
@@ -1197,6 +1269,14 @@
     "channels": "播放音乐，分别试听左右声道。戴上耳机，更容易听出差别。"
   },
   "ko": {
+    "openSash": "창문 열기",
+    "closeSash": "창문 닫기",
+    "harbour": "항구가 보이는 창",
+    "harbourInfo": "휴대폰에 그려진 상상 속 항구가 창밖에서 살아 움직입니다.",
+    "lowerBlind": "블라인드 내리기",
+    "liftBlind": "블라인드 올리기",
+    "morning": "낮",
+    "evening": "밤",
     "chair": "스튜디오 의자",
     "sit": "책상 앞에 앉기",
     "wires": "책상 아래 보기",
@@ -1330,6 +1410,14 @@
     "channels": "재생을 누르고 각 채널을 따로 들어 보세요. 헤드폰을 쓰면 차이가 더 잘 들립니다."
   },
   "sw": {
+    "openSash": "Fungua dirisha",
+    "closeSash": "Funga dirisha",
+    "harbour": "Dirisha la bandarini",
+    "harbourInfo": "Bandari ya kubuni iliyochorwa kwenye simu inapata uhai nje ya dirisha.",
+    "lowerBlind": "Shusha pazia",
+    "liftBlind": "Pandisha pazia",
+    "morning": "Mchana",
+    "evening": "Usiku",
     "chair": "Kiti cha studio",
     "sit": "Keti mezani",
     "wires": "Angalia chini ya meza",
@@ -1463,6 +1551,14 @@
     "channels": "Cheza muziki na usikilize kila chaneli peke yake. Tofauti inasikika vizuri zaidi ukitumia vipokea sauti."
   },
   "fr": {
+    "openSash": "Ouvrir la fenêtre",
+    "closeSash": "Fermer la fenêtre",
+    "harbour": "Fenêtre sur le port",
+    "harbourInfo": "Le port dessiné sur le téléphone prend vie derrière la vitre. C’est un lieu imaginaire.",
+    "lowerBlind": "Baisser le volet",
+    "liftBlind": "Lever le volet",
+    "morning": "Jour",
+    "evening": "Nuit",
     "chair": "Chaise de studio",
     "sit": "S’asseoir au bureau",
     "wires": "Regarder sous le bureau",

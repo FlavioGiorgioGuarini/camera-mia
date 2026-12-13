@@ -107,3 +107,8 @@ body:has(#visit[open]):not(:has(#computer[open])) #card[data-item]:not([data-ite
 .airControl::before{content:"";display:inline-block;width:.68em;height:.68em;margin-inline-end:.8em;border-radius:50%;border:1px solid currentColor;vertical-align:baseline}
 .airControl[aria-pressed=true]::before{background:currentColor;box-shadow:0 0 0 3px #fff5}
 @media (prefers-reduced-motion:no-preference){.airControl.breeze::before{animation:puff 1.4s ease-in-out 2 alternate}@keyframes puff{to{transform:translateX(.32rem) scale(.8)}}}
+#sill{position:absolute;inset-inline:12px;bottom:max(86px,calc(env(safe-area-inset-bottom) + 74px));display:flex;justify-content:center;gap:6px;pointer-events:none}
+#sill button{pointer-events:auto;background:#111119e8;border:1px solid #fff5;color:#fff4e4;font:650 13px/1.26 'Manrope Variable',sans-serif;min-height:44px;padding:8px 17px;border-radius:26px;overflow-wrap:anywhere}
+#sill button:hover,#sill button:focus-visible{background:var(--accent);color:var(--ink)}
+body:has(#card[open]) #sill,#visit.through #sill{display:none}
+@media(max-width:500px){#sill{bottom:max(102px,calc(env(safe-area-inset-bottom) + 90px))}#sill button{padding-inline:11px;font-size:12px}}

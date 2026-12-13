@@ -97,7 +97,7 @@ Con `node scripts/road.mjs` puoi controllare sterzata e frenata a quattro freque
 
 ## Partite già aperte
 
-I moduli in `public/_astro` conservano gli URL immutabili delle build dalla 3.0 alla 3.22. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
+I moduli in `public/_astro` conservano gli URL immutabili delle build dalla 3.0 alla 3.23. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
 
 Prima di sostituire una versione, confrontare i moduli JavaScript e i fogli di stile con la copia verificata di quella pubblicata. Conservare con il nome originale i file ancora necessari alle schede precedenti e registrarne lo SHA-256. Per provare l’aggiornamento lasciare aperto un capitolo, pubblicare, poi passare ai capitoli 06, 07 e 08 senza ricaricare. Se un import fallisce, il pulsante di ripresa richiede una pagina aggiornata e torna all’avviso del capitolo. Un salvataggio dello stesso capitolo viene offerto per primo. La ripresa richiede un gesto.
 
@@ -110,6 +110,12 @@ Da Oggetti scegli Sedia da studio, poi Siediti alla scrivania o Guarda sotto il 
 ### Il primo osso
 
 Apri [Roma](https://flaviogiorgioguarini.github.io/camera-mia/it/#domain-2) e attraversa l’arco XII. Al primo frammento la grata si chiude. Puoi saltare la sequenza con **Spazio**. Durante la fuga premi **1** o tocca **Voltati** per vedere il condottiero senza cambiare direzione. La vista ritorna automaticamente o con **Avanti**. Scatta prima che il braccio si distenda. Ogni tre frammenti viene aggiornato il salvataggio.
+
+### Finestra sul porto
+
+Scegli **Oggetti → Finestra sul porto** per aprire le due ante, abbassare la tapparella e cambiare l’ora. Il vano è accanto al portale. Sul vetro torna il paesaggio del telefono, un porto immaginario senza riferimenti alla vista di casa. Dopo il gesto di apertura si sente la risacca per undici secondi. Il volume segue gli effetti. Il movimento ridotto ferma le animazioni.
+
+Le geometrie originali in `casement.ts`, `breakwater.ts` e `roadstead.ts` condividono la linea di galleggiamento con `horizon.ts`. Un secondo passaggio limitato al porto riflette le barche e la banchina. La stanza resta fuori da questa ripresa. Le otto immagini WebP del portfolio sono fotogrammi della stessa scena per chi naviga senza WebGL.
 
 ### Spazio sponsor e home studio
 

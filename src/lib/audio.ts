@@ -1,6 +1,6 @@
 import {handling,passage} from './objects-foley'
 import {pitches as scale,voice,panFor} from './groove'
-import {movement} from './tactile'
+import {surf,movement} from './tactile'
 import {base} from './catalog'
 type Cue='home'|'mirror'|'threat'
 let ctx:AudioContext,main:GainNode,fxBus:GainNode,music:GainNode,filter:BiquadFilterNode,level:GainNode
@@ -120,10 +120,31 @@ export function memorySound(kind:'ring'|'tape',side?:0|1){
   }
  }
 }
+let coast: {source:AudioBufferSourceNode,gain:GainNode}|undefined
+export function hushSea(){
+ if(!coast)return
+ coast.gain.gain.setTargetAtTime(0,ctx.currentTime,.054)
+ coast.source.stop(ctx.currentTime+.31);coast=undefined
+}
+function tide(){
+ const rate=24000,duration=11
+ const clip=ctx.createBuffer(2,rate*duration,rate)
+ for(const side of [0,1] as const)surf(clip.getChannelData(side),rate,side)
+ const source=ctx.createBufferSource(),gain=ctx.createGain()
+ source.buffer=clip;source.connect(gain).connect(fxBus)
+ source.onended=()=>{
+  source.disconnect();gain.disconnect()
+  if(coast?.source===source)coast=undefined
+ }
+ source.start(ctx.currentTime+.19)
+ coast={source,gain}
+}
 export function touchSound(id:string,opening:boolean,hz:number){
- if(id!=='chair'&&id!=='phone'&&id!=='fan'&&id!=='mic'&&id!=='buds'&&id!=='ath'&&id!=='aiaiai'&&id!=='desk'){fx(hz);return}
+ if(id==='sash')hushSea()
+ if(id!=='sash'&&id!=='window'&&id!=='chair'&&id!=='phone'&&id!=='fan'&&id!=='mic'&&id!=='buds'&&id!=='ath'&&id!=='aiaiai'&&id!=='desk'){fx(hz);return}
  if(!controls.fx||document.hidden)return
  init()
+ if(id==='sash'&&opening)tide()
  const samples=movement(id,opening,ctx.sampleRate)
  const sound=ctx.createBuffer(1,samples.length,ctx.sampleRate)
  sound.copyToChannel(samples,0)

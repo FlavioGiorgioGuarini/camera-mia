@@ -1,5 +1,13 @@
 {
   "it": {
+    "openSash": "Apri le ante",
+    "closeSash": "Chiudi le ante",
+    "harbour": "Finestra sul porto",
+    "harbourInfo": "Il porto disegnato sul telefono prende vita oltre il vetro. È un luogo immaginario.",
+    "lowerBlind": "Abbassa la tapparella",
+    "liftBlind": "Alza la tapparella",
+    "morning": "Giorno",
+    "evening": "Notte",
     "chair": "Sedia da studio",
     "sit": "Siediti alla scrivania",
     "wires": "Guarda sotto il banco",
@@ -133,6 +141,14 @@
     "channels": "Premi Ascolta e prova un canale alla volta. In cuffia sentirai meglio la differenza."
   },
   "en": {
+    "openSash": "Open window",
+    "closeSash": "Close window",
+    "harbour": "Harbour window",
+    "harbourInfo": "The harbour drawn on the phone comes to life beyond the glass. It’s an imaginary place.",
+    "lowerBlind": "Lower blind",
+    "liftBlind": "Raise blind",
+    "morning": "Day",
+    "evening": "Night",
     "chair": "Studio chair",
     "sit": "Take a seat",
     "wires": "Look under the desk",

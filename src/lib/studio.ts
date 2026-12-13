@@ -284,12 +284,14 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   for(const o of meshes){o.removeFromParent();o.geometry.dispose()}geo.forEach(g=>g.dispose())
  }))
  studio.traverse(o=>{if(o instanceof T.Mesh&&!o.material.transparent){o.castShadow=true;o.receiveShadow=true}})
- let night=false,running=false,tray=false,tilt=0,arm=0,openAngle=0,lift='',opened=false
+ let night=false,ajar=false,lowered=false,running=false,tray=false,tilt=0,arm=0,openAngle=0,lift='',opened=false
  function act(id:string,value?:number){
   if(id==='note'&&value!==undefined){pressed=value;release=performance.now()+165}
   if(id==='desk'||id==='key'){tray=!tray;if(!tray&&lift==='mouse')lift=''}
   if(id==='mouse')tray=true
   if(id==='lamp'||id==='bed')night=!night
+  if(id==='window')lowered=!lowered
+  if(id==='sash')ajar=!ajar
   if(id==='fan')running=!running
   if(id==='mic')tilt=value===undefined?(tilt>.5?0:1):T.MathUtils.clamp(value,0,1)
   if(id==='phone')mobile.act(value===1)
@@ -308,8 +310,10 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   if(!reduced&&visible)logo.rotation.y+=dt*.46
   dusk=ease(dusk,Number(night),dt)
   strip.visible=!night;ambient.color.lerpColors(sunTint,moonTint,dusk)
-  ambient.intensity=1.62-1.2*dusk;fill.intensity=1.27-1.17*dusk
-  finish.light.value=ease(finish.light.value,night?.16:1,dt)
+  const shade=furnishings(dt,c,night,running,lowered,ajar)
+  ambient.intensity=(1.62-1.2*dusk)*(1-.63*shade)
+  fill.intensity=(1.27-1.17*dusk)*(1-.96*shade)
+  finish.light.value=ease(finish.light.value,(night?.16:1)*(1-.68*shade),dt)
   orangeLight.intensity=.22+.135*(1-dusk);under.intensity=.26+.36*(1-dusk)
   playable.forEach((k,i)=>k.position.y=ease(k.position.y,i===pressed&&now<release?-.0038:0,dt))
   mouse.rotation.y=ease(mouse.rotation.y,lift==='mouse'?.74:0,dt)
@@ -347,10 +351,10 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   decay(dt)
   lcdBounds.setFromProjectionMatrix(viewProjection.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse))
   if(lcdBounds.intersectsObject(builtIn)||lcdBounds.intersectsObject(external))updateLCD()
-  ripple.tick(dt,c);furnishings(dt,c,night,running)
+  ripple.tick(dt,c)
  }
- return {ripple,spool,wound:()=>wound,proof:spin.proof,printSign:spin.print,targets,tick,act,armPosition:()=>tilt,
-  engaged:(id:string)=>id==='phone'?mobile.awake():id==='phone-back'?mobile.back():id==='fan'?running:id==='bed'||id==='lamp'?night:id==='buds'?opened:id==='mic'?tilt>.5:id==='desk'?tray:lift===id,
+ return {reflect:furnishings.reflect,ripple,spool,wound:()=>wound,proof:spin.proof,printSign:spin.print,targets,tick,act,armPosition:()=>tilt,
+  engaged:(id:string)=>id==='sash'?ajar:id==='window'?lowered:id==='phone'?mobile.awake():id==='phone-back'?mobile.back():id==='fan'?running:id==='bed'||id==='lamp'?night:id==='buds'?opened:id==='mic'?tilt>.5:id==='desk'?tray:lift===id,
   putDown:(id:string)=>{mobile.focus(id==='phone');if((lift==='aiaiai'||lift==='ath')&&lift!==id)lift=''},
   revealTray:()=>{tray=true}}
 }
