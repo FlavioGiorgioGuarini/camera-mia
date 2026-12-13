@@ -13,10 +13,10 @@ dialog{background:#12141a;color:var(--cream);border:none;margin:auto;padding:0}d
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}a,button{transition:background .2s,color .2s,border-color .2s}}
 @media(prefers-reduced-motion:reduce){*,*::after,*::before{animation:none!important;transition:none!important}}
 @media(min-width:761px){.photo img{mask-image:linear-gradient(90deg,transparent 0%,black 22%)}}
-#tags button{display:grid;place-items:center;min-width:44px;width:44px;height:44px;padding:0;border:1px solid #fff9;font-size:23px;background:#0b0c1180;backdrop-filter:blur(4px);color:white;box-shadow:0 0 0 5px #fff1}#tags button:hover,#tags button:focus-visible,#controls [aria-pressed=true]{color:#111;background:var(--accent)}
+#tags button{touch-action:none;user-select:none;display:grid;place-items:center;min-width:44px;width:44px;height:44px;padding:0;border:1px solid #fff9;font-size:23px;background:#0b0c1180;backdrop-filter:blur(4px);color:white;box-shadow:0 0 0 5px #fff1}#tags button:hover,#tags button:focus-visible,#controls [aria-pressed=true]{color:#111;background:var(--accent)}
 [hidden],#tags button[hidden]{display:none!important}
 #controls{inset-inline:8px}#controls button{padding:7px 14px;min-width:44px}
-#tip{position:absolute;top:15%;left:50%;transform:translateX(-50%);background:#101010cf;font-size:14px;padding:.6em 1em;text-align:center;border-radius:20px;pointer-events:none}#tip:empty{display:none}
+#tip{position:absolute;width:max-content;max-width:min(48ch,calc(100% - 28px));line-height:1.32;top:clamp(74px,15% - 13px,150px);left:50%;transform:translateX(-50%);background:#101010cf;font-size:14px;padding:.6em 1em;text-align:center;border-radius:20px;pointer-events:none}#tip:empty{display:none}
 #scroll{position:absolute;inset:auto 0 23% auto;width:min(256px,80vw);height:150px;overflow:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;border-radius:22px 0 0 22px;background:#0e1016cc}#scroll button{display:flex;height:100%;width:100%;scroll-snap-align:start;flex-direction:column}#scroll button:before{content:'↑';color:var(--accent)}#scroll button:after{content:'↓';color:var(--accent)}
 #dpad{position:absolute;left:18px;bottom:140px;display:grid;grid-template-columns:repeat(3,46px);gap:4px}#dpad button{background:#101218d9;touch-action:none;border-radius:12px}#dpad button:first-child{grid-column:2}#dpad button:nth-child(2){grid-column:1}
 #computer,#game{width:100%;height:100%;max-width:none;max-height:none;overflow:hidden}

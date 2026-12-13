@@ -33,6 +33,8 @@ In **Oggetti → Letto**, usa **Luci dello studio** per passare dal giorno alla 
 
 Premere **Attraversa lo specchio** per il prologo oppure selezionare **Capitoli e archivio**. Sul computer il mouse orienta lo sguardo, anche trascinando. Il doppio clic blocca il puntatore. WASD muove, Shift fa correre, F accende la torcia, E interagisce, Spazio salta le sequenze disponibili. In auto usare A e D. P mette in pausa. Esc libera il puntatore o apre la pausa. Su touch usare gli stick, trascinare per guardarsi attorno e toccare i comandi sullo schermo. Per alcune interazioni bisogna mantenerli premuti. La croce in alto torna alla visita.
 
+Nel capitolo III la serranda lascia passare la musica mentre si avvolge. Segui la passerella fino alla porta rossa e premi **E** o tocca **Apri**. Puoi saltare le riprese e riprendere dalla stessa posizione. Il movimento ridotto evita le carrellate. Durante un film puoi ruotare il telefono senza perdere il timbro o il punto di osservazione.
+
 Nel cinema, guarda ogni film per otto secondi. Dopo il timbro puoi premere **1** o toccare **Proiezionista** per vedere la marionetta e la sua macchina da vicino. **Schermo** ti riporta allo stesso posto. Quando un proiezionista alza la mano, premi **E** o tocca **Rispondi**. Il fischio e i cerchi azzurri segnalano il momento giusto.
 
 Si va dal mare al bosco, poi a Roma e attraverso un club fino a diciassette sale cinematografiche. Quattro incontri facoltativi si possono ignorare. I checkpoint restano nel browser di questo dispositivo. Il menu conserva anche la prima esperienza nell’archivio di rete. I film di finzione usano simboli e personaggi inventati. Ogni sala ha una partitura originale di otto secondi. Finché non ottieni il timbro, distogliere lo sguardo sospende la proiezione e la musica. Usa Centra per riprendere. Nel corridoio, spostati di lato appena il controllore alza il cesto. Poi si vola tra i grattacieli, si attraversano le copie della stanza e si scende su Marte. La fuga termina a Bari, davanti al Teatro Petruzzelli. Le mappe di gioco sono ricostruzioni artistiche inadatte alla navigazione stradale.
@@ -95,7 +97,7 @@ Con `node scripts/road.mjs` puoi controllare sterzata e frenata a quattro freque
 
 ## Partite già aperte
 
-I moduli in `public/_astro` conservano gli URL immutabili delle build dalla 3.0 alla 3.21. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
+I moduli in `public/_astro` conservano gli URL immutabili delle build dalla 3.0 alla 3.22. Si tratta di file pubblici già distribuiti e verificati. Le nuove pagine caricano solo i propri moduli. Le schede aperte prima del deploy possono continuare a richiedere quelli della loro versione. Il controllo `npm test` confronta queste risorse con `scripts/compat.json`.
 
 Prima di sostituire una versione, confrontare i moduli JavaScript e i fogli di stile con la copia verificata di quella pubblicata. Conservare con il nome originale i file ancora necessari alle schede precedenti e registrarne lo SHA-256. Per provare l’aggiornamento lasciare aperto un capitolo, pubblicare, poi passare ai capitoli 06, 07 e 08 senza ricaricare. Se un import fallisce, il pulsante di ripresa richiede una pagina aggiornata e torna all’avviso del capitolo. Un salvataggio dello stesso capitolo viene offerto per primo. La ripresa richiede un gesto.
 

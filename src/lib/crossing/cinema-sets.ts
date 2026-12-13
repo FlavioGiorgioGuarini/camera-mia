@@ -1,3 +1,5 @@
+import {shutter} from './club-passage'
+import {gateZ,thresholdZ,lobbyExit} from './cinema-camera'
 import {puppet} from './cinema-puppet'
 import {dance} from './club-dance'
 import * as T from 'three'
@@ -72,15 +74,32 @@ function panel(p:T.Group,x:number,y:number,z:number,width:number,height:number,t
   plane.position.set(x,y,z);plane.rotation.y=ry;p.add(plane)
   return plane
 }
-function doubleDoor(p:T.Group,z:number,w:number,h:number,trim:number){
-  return [-1,1].map(s=>{
-    const door=group(p,s*w/2,0,z),b=new Batch(door,16)
-    b.put(0,black,-s*w/4,h/2,0,w/2,h,.11)
-    b.put(0,wine,-s*w/4,h/2,.055,w*.43,h-.18,.04)
-    b.put(1,trim,-s*.935*w/2,h/2,.084,.016,h-.25,.015)
-    b.put(1,trim,-s*w/4,1.12,.1,w*.37,.036,.08)
-    b.end();return door
-  })
+// Telescoping brass panels stow in the jambs. All three leaves move
+// on parallel tracks and remain on the far side of the player's capsule.
+export function pocketGate(p:T.Group,z:number,w:number,h:number,trim:number){
+  const n=3,width=w/(2*n)
+  const leaves=[-1,1].flatMap(s=>Array.from({length:n},(_,i)=>{
+    const leaf=group(p,0,0,z-i*.047),b=new Batch(leaf,40)
+    b.put(0,black,0,h/2,0,width+.014,h,.04)
+    b.put(0,wine,0,h/2,.021,width-.021,h-.09,.012)
+    b.put(1,trim,-s*(width/2-.022),h/2,.03,.013,h-.25,.005)
+    b.put(1,0xc4835c,s*width*.38,h/2,.03,.009,h-.44,.005)
+    for(const dir of [-1,1]){
+      const y=h/2+dir*(.94-i*.18)
+      b.put(0,black,0,y,.031,width*.66,.23,.012,0,0,-dir*s*.37)
+      b.put(1,trim,0,y,.039,width*.66,.035,.005,0,0,-dir*s*.37)
+      for(let j=0;j<3;j++)b.put(1,0xd66a40,0,h/2+dir*(.26+.064*j),.034,width*.31,.018,.01)
+    }
+    b.put(0,black,0,h/2,.03,width*.64,.21,.01)
+    b.put(1,trim,0,h/2,.04,width*.47,.041,.005)
+    b.end()
+    return {leaf,s,i}
+  }))
+  function slide(open:number){
+    for(const {leaf,s,i} of leaves)leaf.position.x=s*width*(.5+i+open*(n-i))
+  }
+  slide(0)
+  return slide
 }
 function beams(p:T.Group,x:number,y:number,z:number,target:T.Vector3,w:number,h:number,color:number,opacity=.04){
   const geometry=new T.CylinderGeometry(.02,1,1,24,1,true)
@@ -135,8 +154,8 @@ function ravePoster(parent:T.Group,high:boolean){
   type('N U L L    H O U R      /      E N D    O F    S I G N A L',768,721,33,ice)
   g.fillStyle=warm;g.fillRect(31,35,1474,8)
   const mat=new T.MeshBasicMaterial({map})
-  const backdrop=new T.Mesh(new T.PlaneGeometry(14.36,7.18),mat)
-  backdrop.position.set(-7.45,1.08,-25.5);parent.add(backdrop)
+  const backdrop=new T.Mesh(new T.PlaneGeometry(13.18,6.59),mat)
+  backdrop.position.set(-10.31,1.08,-25.5);parent.add(backdrop)
   for(let i=0;i<4;i++){
     const flyer=new T.Mesh(new T.PlaneGeometry(4.31,2.155),mat)
     flyer.rotation.y=-PI/2;flyer.position.set(1.784,1.85,.88-i*5.52);parent.add(flyer)
@@ -147,8 +166,9 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
   b.put(0,black,-6,-3.68,-10,24,.25,35)
   b.put(0,dark,-6,6,-10,24,.12,35)
   b.put(0,black,-17,1,-10,.3,13,35)
-  b.put(0,purple,1.94,1,-10,.26,11,35)
-  b.put(0,dark,-6,1,-26,24,12,.24)
+  b.put(0,purple,1.94,1,-5.75,.26,11,26.5)
+  b.put(0,dark,-10.65,1,-26,14.2,12,.24)
+  b.put(0,dark,-3.62,1,-22.55,.14,11,7.1)
   b.put(0,black,-6,1,7,24,12,.24)
   b.put(0,black,0,-.18,-7,3.8,.36,28)
   ravePoster(p,high)
@@ -182,10 +202,20 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
   b.put(1,cyan,-1.69,1.074,-6.5,.04,.017,26)
   for(const x of [-1.46,1.46])b.put(1,pink,x,1.72,-19,.09,3.44,.14)
   b.put(1,pink,0,3.45,-19,3.04,.08,.14)
-  b.put(0,black,0,2,-20,4,7,.2)
+  // A real opening onto the lobby, with opaque side returns.
+  for(const s of [-1,1]){
+    b.put(0,black,s*2.6,1.39,gateZ-.32,2.36,8.8,.31)
+    b.put(0,0x714055,s*1.485,1.7,gateZ-.12,.13,3.4,.34)
+    b.put(0,black,s*1.78,1.98,thresholdZ,.106,3.96,.21)
+    b.put(1,s===1?pink:cyan,s*1.746,1.82,thresholdZ+.11,.022,3.59,.04)
+    b.put(4,black,s*1.74,3.84,thresholdZ+.704,.753,.139,.753,0,0,PI/2)
+  }
+  b.put(0,black,0,4.59,gateZ-.32,7.15,2.3,.24)
+  b.put(0,black,0,.015,gateZ-.041,3.61,.03,.17)
+  b.put(4,0x251225,0,3.84,thresholdZ+.704,.631,3.48,.631,0,0,PI/2)
   panel(p,0,3.83,-18.88,2.16,.47,'C I N E   XVII','#170f1e','#fff4cf')
-  const doors=doubleDoor(p,-19,2.84,3.45,gold)
-  const entrance=doubleDoor(p,2,3.63,4,pink)
+  const doors=pocketGate(p,gateZ,2.84,3.45,gold)
+  const entrance=shutter(p,high)
   for(const s of [-1,1]){
     for(let i=0;i<4;i++){
       const z=-9+s*(5.6+i%2*1.63),y=-2.46+Math.floor(i/2)*1.95
@@ -204,7 +234,7 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
     b.put(1,purple,-9,-3.54,-23+i*1.47,15,.034,.036)
   }
   for(let i=0;i<7;i++){
-    const x=-2.2-i*1.96
+    const x=-4.6-i*1.6
     b.put(0,0x2a1325,x,-2.36,-23.53,1.88,2.25,1.33)
     b.put(7,i%2?gold:pink,x,-2.16,-22.79,.596,.596,.18)
     b.put(2,black,x,-2.16,-22.81,.49,.49,.11)
@@ -215,7 +245,7 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
   const sky=new T.PointLight(0x60fff8,28,20);sky.position.set(-9,.7,-3);p.add(sky)
   const lights=Array.from({length:high?10:5},(_,i)=>beams(p,-15,4.7,2-i*2.7,new T.Vector3(-3,-3.34,-10),1.6,.65,i%2?pink:cyan,.098))
   const footlights=Array.from({length:high?7:4},(_,i)=>
-    beams(p,-2.2-i*(high?1.96:3.88),-1.23,-22.77,new T.Vector3(-3+i*.55,5.45,-13),.7,1.5,i%2?gold:pink,.072))
+    beams(p,-4.6-i*(high?1.6:3.2),-1.23,-22.77,new T.Vector3(-3+i*.55,5.45,-13),.7,1.5,i%2?gold:pink,.072))
   // Fade the stage artwork along with the practical lights. Keep the
   // animated optical plates on their own exposure for the close-up.
   const stage=new Map<T.MeshBasicMaterial|T.MeshToonMaterial,T.Color>()
@@ -232,8 +262,8 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
     }
     footlights.forEach((v,i)=>{v.rotation.y=PI+phaseShift(i,seconds)})
     function phaseShift(i:number,t:number){return prefs.reduced?0:.56*(1-turn)*sin(i*.28+t*.6)}
-    entrance.forEach((d,i)=>d.rotation.y=(i?1:-1)*enter*1.58)
-    doors.forEach((d,i)=>d.rotation.y=(i?1:-1)*leave*1.57)
+    entrance(enter)
+    doors(leave)
     const beat=((prefs.audio?.raveTime?.()??seconds)-.04)*2.5*PI,phase=prefs.reduced?0:1-turn
     sky.intensity=28-24*turn
     wash.color.setRGB(1,.019+.108*turn,.209-.17*turn)
@@ -254,7 +284,9 @@ export function lobby(parent:T.Scene,copy:CinemaText){
   b.put(0,0x140e19,0,-.12,-44,7,.22,97)
   b.put(0,0x3f1123,0,.001,-44,3.54,.02,97)
   b.put(0,dark,0,5.75,-44,7,.16,97)
-  for(const z of [-91.7,3.5])b.put(0,dark,0,2.7,z,7,6,.22)
+  b.put(0,dark,0,2.7,-91.7,7,6,.22)
+  const back=new T.Mesh(new T.BoxGeometry(7,6,.22),new T.MeshToonMaterial({color:dark}))
+  back.position.set(0,2.7,3.5);p.add(back)
   for(const s of [-1,1]){
     b.put(0,wine,3.26*s,2.68,-44,.16,6,97)
     b.put(0,dark,3.11*s,.78,-44,.15,1.56,97)
@@ -288,10 +320,10 @@ export function lobby(parent:T.Scene,copy:CinemaText){
     return [flag,mark]
   })
   b.end()
-  const gate=doubleDoor(p,-91.38,3.2,3.7,cyan)
+  const gate=pocketGate(p,lobbyExit,3.2,3.7,cyan)
   panel(p,0,3.97,-91.21,3.33,.75,['it','en'].includes(copy.locale)?'F I N E   /   E X I T':copy.exit.toLocaleUpperCase(copy.locale),'#10101b','#50ffff')
   const lamp=new T.PointLight(0xffcc89,13,13);lamp.position.set(0,4,0);p.add(lamp)
-  return {p,lamp,gate,update:(ids:Set<number>)=>{
+  return {p,lamp,gate,back,update:(ids:Set<number>)=>{
     numbers.forEach((els,i)=>els.forEach(el=>el.material.color.setHex(ids.has(i)?0x48ffac:0xffffff)))
   }}
 }

@@ -35,6 +35,11 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const status=document.createElement('span');status.id='tip';status.role='status';dialog.append(status)
  let timer=0
  function note(text:string){clearTimeout(timer);status.textContent=text;timer=window.setTimeout(()=>status.textContent='',4500)}
+ // Clear only the free-camera prompt. Leave sensor and WebGL alerts intact.
+ function dismissWalkTip(){
+  if(status.textContent!==t.drag)return
+  clearTimeout(timer);status.textContent=''
+ }
  const v=(x:number,y:number,z:number)=>new T.Vector3(x,y,z),goal=v(.2,.52,0),look=v(1.63,.24,0),aim=look.clone()
  let crossing=false,free=false,mode='home',yaw=0,pitch=0,selected='',speed=1
  const keys=new Set<string>(),ray=new T.Raycaster()
@@ -56,6 +61,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   detour=!reduced&&(chairView||mode==='wires'||seat.userData.seated||
    (free&&c.position.z>.4&&['ring','mouse','tape'].includes(id)))
   seat.userData.seated=id==='sit'
+  dismissWalkTip()
   selected=id;putDown(id);free=false;mode=id;resetSensors()
   if(chairView||id==='chair'){
    if(id==='sit'){
@@ -125,12 +131,14 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  function home(){
   detour=!reduced&&(mode==='wires'||!!targets.chair.userData.seated)
   targets.chair.userData.seated=false
+  dismissWalkTip()
   free=false;selected='';mode='home';resetSensors()
   const {back,eye,aim,offset}=composition(innerWidth,innerHeight)
   goal.set(back,eye,-.022)
   look.set(1.6,aim,offset);syncControls()
  }
  function setFree(){
+  dismissWalkTip()
   detour=false
   if(!free){let dir=c.getWorldDirection(v(0,0,0));yaw=Math.atan2(dir.z,dir.x);pitch=Math.asin(dir.y);goal.copy(c.position);free=true;mode='free';selected='';syncControls()}
  }
@@ -153,7 +161,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const settings=button('⚙',()=>open('settings'));settings.setAttribute('aria-label',t.settings)
  const dpad=document.createElement('div');dpad.id='dpad';dialog.append(dpad)
  for(const [k,l] of [['w','↑'],['a','←'],['s','↓'],['d','→']]){
-  const b=document.createElement('button');b.textContent=l;b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(k)};b.onlostpointercapture=()=>keys.delete(k);dpad.append(b)
+  const b=document.createElement('button');b.textContent=l;b.onpointerdown=e=>{dismissWalkTip();b.setPointerCapture(e.pointerId);keys.add(k)};b.onlostpointercapture=()=>keys.delete(k);dpad.append(b)
  }
  function syncControls(){scroll.hidden=mode!=='guide';dpad.hidden=!free;walk.setAttribute('aria-pressed',String(free));tour.setAttribute('aria-pressed',String(mode==='guide'))}
  let sensor=false,last:number[]|null=null
@@ -196,7 +204,29 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    label.append(t.badge,amount);b.append(label)
    b.setAttribute('aria-label',b.title+' · €50K+')
   }else b.textContent=id==='mirror'?'◈':id==='logo'?'↗':'+'
-  b.onclick=()=>{if(id==='mirror')ripple.touch(new T.Vector2(.5,.15));choose(id)};tags.append(b);return b
+  // A wide label can sit under the start of a swipe. Let the gesture
+  // turn the camera, keeping native click, keyboard and AT activation.
+  let swiped=false
+  b.onpointerdown=e=>{
+   if(e.button!==0||touch)return
+   swiped=false
+   b.setPointerCapture(e.pointerId)
+   beginLook(e)
+  }
+  b.onpointermove=e=>{
+   if(touch?.id!==e.pointerId)return
+   dragView(e)
+   swiped=touch.drag
+  }
+  b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{
+   if(touch?.id===e.pointerId)touch=undefined
+  }
+  b.onclick=e=>{
+   if(swiped&&e.detail)return
+   if(id==='mirror')ripple.touch(new T.Vector2(.5,.15))
+   choose(id)
+  }
+  tags.append(b);return b
  })
  function choose(id:string){if(id==='logo')window.open(vision,'_blank','noopener,noreferrer');else open(id)}
  function pick(e:PointerEvent){
@@ -213,6 +243,9 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  let touch:{id:number,x:number,y:number,px:number,py:number,drag:boolean,water?:boolean}|undefined
  const hands=new Map<number,{n:number}|{input:boolean,index:number,x:number,y:number,v:number}>()
+ function beginLook(e:PointerEvent){
+  touch={id:e.pointerId,x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,drag:false}
+ }
  el.onpointerdown=e=>{
   el.setPointerCapture(e.pointerId)
   if(!dialog.classList.contains('clean')){
@@ -234,7 +267,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
     return
    }
   }
-  if(!touch)touch={id:e.pointerId,x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,drag:false}
+  if(!touch)beginLook(e)
  }
  el.onpointermove=e=>{
   const hand=hands.get(e.pointerId)
@@ -250,6 +283,9 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    }
    return
   }
+  dragView(e)
+ }
+ function dragView(e:PointerEvent){
   if(!touch||touch.id!==e.pointerId)return
   if(Math.hypot(e.clientX-touch.x,e.clientY-touch.y)>5)touch.drag=true
   if(touch.drag&&touch.water){

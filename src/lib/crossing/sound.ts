@@ -15,7 +15,8 @@ export function orchestra(lang:string){
  let last='',id=0,stopped=true,silent=false,enabled=true,offset=0,start=0,vol=0
  let dialogue:AudioBuffer|undefined,voice:AudioBufferSourceNode|undefined,cue:AudioBuffer|undefined
  let corridor:AudioBuffer|undefined
- let raveGain=1
+ let raveGain=1,open=0
+ let shutter:BiquadFilterNode|undefined
  let projection=false,holding=false,head=0
  let track:{node:AudioBufferSourceNode,channel:GainNode}|undefined
  const ramp=(param:AudioParam,target:number,s=.045)=>param.setTargetAtTime(target,ctx.currentTime,s)
@@ -42,6 +43,14 @@ export function orchestra(lang:string){
  function raveTime(){
   if(last==='rave'&&cue)return offset+(stopped?0:ctx.currentTime-start)
  }
+ function cutoff(){
+  return Math.min(ctx.sampleRate*.48,245*Math.pow(86,open))
+ }
+ function aperture(amount:number){
+  if(last!=='rave'||amount===open)return
+  open=amount
+  if(shutter)ramp(shutter.frequency,cutoff(),.037)
+ }
  function stare(amount:number){
   if(last!=='rave')return
   const level=1-.81*Math.max(0,Math.min(1,amount))
@@ -52,7 +61,14 @@ export function orchestra(lang:string){
  function begin(){
   if(stopped||holding||!cue)return
   fade(projection?.035:.2)
-  const channel=ctx.createGain();channel.gain.value=0;channel.connect(amb)
+  const channel=ctx.createGain();channel.gain.value=0
+  if(last==='rave'){
+   // Muffle the music behind the closed slats. A slow decode or a resumed
+   // AudioContext starts at the actual position of the moving curtain.
+   shutter=ctx.createBiquadFilter();shutter.type='lowpass'
+   shutter.frequency.value=cutoff();shutter.Q.value=-3
+   channel.connect(shutter);shutter.connect(amb)
+  }else channel.connect(amb)
   if(projection){offset=head;start=ctx.currentTime}
   if(last==='rave')start=ctx.currentTime
   track={node:source(cue,channel,true,offset),channel}
@@ -64,7 +80,7 @@ export function orchestra(lang:string){
   // Do not let the previous score leak into a slow-loading projection.
   if(projection||film)fade(.035)
   projection=film;holding=false;head=0
-  raveGain=1;last=name;cue=undefined;offset=0;start=ctx.currentTime
+  shutter=undefined;open=0;raveGain=1;last=name;cue=undefined;offset=0;start=ctx.currentTime
   const key=++id
   levels(vol,enabled,silent)
   if(name==='cinema'&&corridor){cue=corridor;begin();return}
@@ -188,5 +204,5 @@ export function orchestra(lang:string){
   o.start();o.stop(now+length)
  }
  function dispose(){clear();abort.abort();active.forEach(n=>n.stop());limiter.disconnect();bus.disconnect()}
- return {audio:{ctx,fx,noise,stare,raveTime},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
+ return {audio:{ctx,fx,noise,stare,raveTime,aperture},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
 }

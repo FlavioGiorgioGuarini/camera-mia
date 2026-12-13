@@ -1,3 +1,5 @@
+import {drumSound} from './club-motor'
+import {entrance,approach,screenSeat,hallShift,gateZ} from './cinema-camera'
 import {waltz} from './cinema-waltz'
 import {clubSound} from './club-sound'
 import {foley} from './cinema-foley'
@@ -33,7 +35,7 @@ export const create:Factory=(w,resume)=>{
   const next=(p:Phase)=>{phase=p;since=0}
   const night=club(scene,w.high,w),hall=lobby(scene,copy),roomSet=theatre(scene,w.high,it,w,copy)
   foyer(hall.p,w.high)
-  const mechanisms=clubSound(w)
+  const mechanisms=clubSound(w),motor=drumSound(w)
   const theatreSound=foley(w.audio),reel=waltz(w.audio)
   const [booth,screen,respond]=cameraViews(copy)
   let close=false,angleAge=0
@@ -66,6 +68,8 @@ export const create:Factory=(w,resume)=>{
   function local(which:'club'|'lobby'|'film'){
     theatreSound?.silence();reel?.silence()
     close=false;w.actions=undefined
+    hall.p.position.z=0;hall.back.visible=true
+    if(camera.zoom!==1){camera.zoom=1;camera.updateProjectionMatrix()}
     w.beam=which==='lobby'?40:undefined
     night.p.visible=which==='club';hall.p.visible=which==='lobby';roomSet.p.visible=which==='film'
     fog.density=which==='club'?.031:which==='lobby'?.047:.018
@@ -97,8 +101,22 @@ export const create:Factory=(w,resume)=>{
     flight=0;hunter.animate(0,0,0,13,0,1.6)
     save(z)
   }
-  function seatDistance(){
-    return Math.min(15,Math.max(7.5,4.87/(Math.tan(camera.fov*PI/360)*camera.aspect)))
+  let seated=false,aspect=0
+  function seat(reprise=false){
+    aspect=camera.aspect
+    const {distance,pitch,zoom}=screenSeat(aspect,camera.fov,w.eye)
+    if(camera.zoom!==zoom){camera.zoom=zoom;camera.updateProjectionMatrix()}
+    if(reprise)shot(0,w.eye,distance-5.11,0,pitch)
+    else{
+      // Do not steal a deliberate look or move when the phone turns.
+      if(!seated)place(distance-5.11,0,pitch)
+      else{
+        const offset=w.pitch-atan2(3.19-w.eye,pos.z+5.11)
+        pos.z=distance-5.11
+        w.pitch=T.MathUtils.clamp(pitch+offset,-1.35,1.35)
+      }
+      seated=true
+    }
   }
   function enterFilm(i:number){
     gesture=0;bowAge=2
@@ -106,8 +124,7 @@ export const create:Factory=(w,resume)=>{
     local('film');next('film');roomSet.enter(i)
     w.music('reel-'+number(i))
     // Keep the entire 2:1 image visible in portrait as well as landscape.
-    const distance=seatDistance()
-    place(distance-5.11,0,atan2(3.19-w.eye,distance))
+    seated=false;seat()
     w.sound('click',side(i)*.7);roomSet.animate(i,0)
     w.say(number(i)+'   /   '+roomName(i),2.1)
   }
@@ -196,14 +213,16 @@ export const create:Factory=(w,resume)=>{
     w.hud(copy.stamps+'   '+ltr(seen.size+' / 17'),detail,finish?copy.exit:ready?
       (seen.has(nearby)?copy.replay:copy.enter):'')
     if(f.pressed&&finish){
+      targetYaw=w.yaw;targetPitch=w.pitch
       next('leave');w.music('credits');w.sound('chime')
-      w.say(copy.finale,3.6)
+      w.hud('XVII / XVII',copy.end);w.say(copy.finale,3.6)
       w.cinematic=true;wolf.visible=false;eye.visible=false
     }else if(f.pressed&&ready)enterFilm(nearby)
   }
   function auditorium(f:Frame){
+    if(seated&&aspect!==camera.aspect)seat()
     if(close){angleAge+=f.dt;stageShot();if(f.skip)reverse()}
-    else w.move(f,(x,z)=>abs(x)<5.86&&z> -2.96&&z<10.98&&(abs(x)<.66||z<-.91||z>9.14||abs(x)>5.39),2.24,4.2)
+    else if(w.move(f,(x,z)=>abs(x)<5.86&&z> -2.96&&z<10.98&&(abs(x)<.66||z<-.91||z>9.14||abs(x)>5.39),2.24,4.2))seated=false
     const ax=-pos.x,az=5.11+pos.z
     const facing=(cos(w.yaw)*az-sin(w.yaw)*ax)/hypot(ax,az)>.89&&abs(w.pitch-atan2(3.19-w.eye,hypot(ax,az)))<.49
     const filmDt=f.mediaDt??f.dt
@@ -263,23 +282,22 @@ export const create:Factory=(w,resume)=>{
     arrive(resume.z,true)
   }else{
     local('club');w.music('rave');place(5.2);w.cinematic=true
-    shot(0,1.67,4.52,0,-.18)
+    shot(0,w.eye,4.52,0,.042)
     night.animate(0,0,0,0)
   }
-  return {ready:Promise.resolve([]),dispose(){theatreSound?.silence();reel?.silence();mechanisms.dispose()},tick(f:Frame){
+  return {ready:Promise.resolve([]),dispose(){theatreSound?.silence();reel?.silence();mechanisms.dispose();motor.dispose()},tick(f:Frame){
     since+=f.dt
     const skip=f.skip||w.reduced
     switch(phase){
       case 'threshold':{
         const t=skip?1:clamp(since/3.76)
-        const a=ease(t*2.9)
-        night.animate(f.time,0,a,0)
-        const sweep=Math.sin(ease(t)*PI)
-        const glimpse=ease((t-.18)*3.63)*(1-ease((t-.62)*2.94))
-        shot(.96*ease(t)-1.77*glimpse,1.67+.55*glimpse,4.52-ease(t)*5.54,
-          .99*sweep+.11*ease(t)+.18*glimpse,-.18-.27*sweep-.234*glimpse)
+        const view=entrance(t,w.eye)
+        if(!skip)motor.lift(view.open)
+        w.audio?.aperture?.(view.open)
+        night.animate(f.time,0,view.open,0)
+        shot(view.x,view.y,view.z,view.yaw,view.pitch)
         w.hud('III   /   NULL HOUR',copy.overhead)
-        if(t===1){place(-1.02,.11,-.18);pos.x=.96;next('rave')}
+        if(t===1){place(view.z,view.yaw,view.pitch);pos.x=view.x;next('rave')}
         break
       }
       case 'rave':
@@ -303,13 +321,13 @@ export const create:Factory=(w,resume)=>{
         const x=pos.x*(1-hold)+(-.984+margin)*hold-(.37+margin)*wide-.237*near
         const z=pos.z*(1-hold)-15.53*hold
         const face=atan2(x+2.18,z+15.835)
-        shot(x,1.67+.65*wide+.056*near,z,targetYaw*(1-pull)+hold*face+wide*.67,
+        shot(x,w.eye+.65*wide+.056*near,z,targetYaw*(1-pull)+hold*face+wide*.67,
           targetPitch*(1-pull)+.044*hold-.74*wide)
         night.animate(f.time,turn,1,0,t)
         w.audio?.stare?.(turn*(1-.37*release))
         mechanisms.tick(skip?4.55:since,turn)
         w.hud('CINE   XVII',copy.quiet)
-        if(t>=1){place(pos.z);next('gate')}
+        if(t>=1){w.cinematic=false;next('gate')}
         break
       }
       case 'gate':
@@ -318,36 +336,52 @@ export const create:Factory=(w,resume)=>{
         w.hud('CINE   XVII',copy.beyond,pos.z<-15?copy.open:'')
         if(f.pressed&&pos.z<-15){
           targetYaw=Math.atan2(sin(w.yaw),cos(w.yaw));targetPitch=w.pitch
+          // Position the real auditorium foyer behind the jamb. The same
+          // corridor remains in frame as its origin changes after the walk.
+          hall.p.position.z=hallShift;hall.back.visible=false
+          hall.p.visible=true;hall.lamp.position.z=.1
+          wolf.visible=true;wolf.position.set(-.82,0,-12.9);wolf.rotation.y=.063
+          hunter.animate(f.time,0,0,13,0,1.6)
+          w.hud('CINE   XVII',copy.beyond)
           next('through');w.cinematic=true;w.sound('rush')
         }
         break
       case 'through':{
         const t=skip?1:clamp(since/1.43)
-        night.animate(f.time,1,1,ease(t*2))
+        const view=approach(t,pos.x,pos.z,targetYaw,targetPitch)
+        night.animate(f.time,1,1,view.open)
         w.audio?.stare?.(.63+.37*t)
-        shot(pos.x*(1-ease(t)),1.66,pos.z+(-19.42-pos.z)*ease(t),targetYaw*(1-ease(t*2)),targetPitch*(1-ease(t*2)))
-        if(t>=1)arrive(.1,true)
+        w.audio?.aperture?.(1-ease((t-.36)/.64))
+        hunter.animate(f.time,f.dt,0,13,0,1.6)
+        fog.density=.031+.016*ease(t)
+        night.p.visible=view.z>gateZ-.25
+        shot(view.x,w.eye,view.z,view.yaw,view.pitch)
+        if(t>=1){
+          arrive(.1,true)
+          hunter.animate(f.time,0,0,13,0,1.6)
+        }
         break
       }
       case 'lobby':corridor(f);break
       case 'film':auditorium(f);break
       case 'leave':{
         const t=skip?1:clamp(since/5.38)
-        hall.gate.forEach((g,i)=>g.rotation.y=(i?1:-1)*ease(t*2.4)*1.57)
-        shot(pos.x*(1-ease(t*1.6)),1.64,pos.z+(-91.48-pos.z)*ease(t),0,0)
+        const view=approach(t,pos.x,pos.z,targetYaw,targetPitch,true)
+        hall.gate(view.open)
+        shot(view.x,w.eye,view.z,view.yaw,view.pitch)
         w.hud('XVII / XVII',copy.end)
         if(t>=1){
           if(found.size===missing.length){
             local('film');next('recovered');w.sound('chime')
             w.say(story.caption,4.8)
-            const distance=seatDistance()
-            shot(0,w.eye,distance-5.11,0,atan2(3.19-w.eye,distance))
+            seat(true)
             roomSet.restore(0,story)
           }else{next('end');w.done()}
         }
         break
       }
       case 'recovered':{
+        if(aspect!==camera.aspect)seat(true)
         roomSet.restore(since,story)
         w.hud(story.frame,story.name+'   '+ltr('3 / 3'))
         if(f.skip||since>=5.6){next('end');w.done()}
