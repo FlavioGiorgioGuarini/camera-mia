@@ -7,7 +7,7 @@ import {ferryman} from './ferryman'
 import {ferry} from './ferry'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import type {Factory} from './api'
+import type {Factory,Level,World} from './api'
 import dialogue from './dialogue.json'
 import {base} from '../catalog'
 
@@ -24,7 +24,20 @@ void main(){
  c+=vec3(1.,.81,.51)*smoothstep(.99979,.99985,l)*(1.-smoothstep(.33,.51,f)*.95);
  c*=.93+.064*n(gl_FragCoord.xy);c*=1.-.69*smoothstep(65.,74.,tm);gl_FragColor=vec4(c,1.);
 }`
+// The mercury is still being drawn during loading. Allow a paint and
+// cancellation between independent parts of the scene. The rig and all
+// audio nodes are attached only after the last possible interruption.
 export const create:Factory=w=>{
+ let active:Level|undefined
+ return {
+  opening:assemble(w,level=>active=level),
+  get ready(){return active?.ready},
+  pause(){active?.pause?.()},
+  dispose(){active?.dispose?.()},
+  tick(f){active?.tick(f)}
+ }
+}
+function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
  const s=w.scene,c=w.camera,copy=ferry(w.lang??(w.it?"it":"en"))
  w.cinematic=true;w.music('sea')
  const tm={value:0},uniforms={tm}
@@ -36,6 +49,7 @@ export const create:Factory=w=>{
  function mesh(p:T.Object3D,g:T.BufferGeometry,m:T.Material,x=0,y=0,z=0){
   const a=new T.Mesh(g,m);a.position.set(x,y,z);p.add(a);return a
  }
+ yield
  const {body:lamp,light,tick:swing}=lantern(boat,w.high)
  const blue=new T.PointLight(0x66e9e9,1.9,4.1)
  blue.position.set(0,1.32,-1.04);boat.add(blue)
@@ -47,8 +61,10 @@ export const create:Factory=w=>{
  const silver=new T.MeshStandardMaterial({color:0x476367,metalness:.6,roughness:.3,emissive:0x09292e})
  const halo=new T.MeshBasicMaterial({color:0x71edeb,transparent:true,opacity:.6,blending:T.AdditiveBlending,depthWrite:false})
  const crown=new T.Group();g.add(crown)
- const wake=oarWake(w),blade=new T.Vector3(),heel=new T.Vector3()
+ yield
+ const blade=new T.Vector3(),heel=new T.Vector3()
  const pose=ferryman(rower,g,crown,wood,bronze,silver,w.high)
+ yield
  const orbits=Array.from({length:5},(_,i)=>mesh(crown,new T.TorusGeometry(.25+i*.041,i===4?.008:.003,8,96),i%2?bronze:halo))
  for(let i=0;i<9;i++)mesh(g,new T.TorusGeometry(.07+i*.016,.013,6,36),i%3?silver:halo,0,-.214-i*.035,0).rotation.x=1.57
  const filaments:T.BufferGeometry[]=[]
@@ -61,8 +77,12 @@ export const create:Factory=w=>{
  }
  const veil=halo.clone();veil.opacity=.089;veil.color.setHex(0x7bbec5)
  mesh(g,mergeGeometries(filaments),veil);filaments.forEach(x=>x.dispose())
+ yield
  const waves=openWater(s,boat,w.high,tm)
+ yield
  const dive=undertow(s,c,boat,lamp,light,w.high)
+ yield
+ const wake=oarWake(w)
  const foam=w.audio&&breakerSound(w.audio.ctx,w.audio.fx)
  const echo=w.audio&&undertowSound(w.audio.ctx,w.audio.fx)
  // A second skiff signals across the swells. Answer the lantern before it fades.
@@ -143,7 +163,7 @@ export const create:Factory=w=>{
   c.fov=T.MathUtils.lerp(55,83,portrait)
   c.updateProjectionMatrix()
  }
- return {ready,
+ accept({ready,
  pause(){foam?.pause();echo?.pause()},
  dispose(){wake.dispose();foam?.dispose();echo?.dispose()},
  tick(f){
@@ -186,5 +206,5 @@ export const create:Factory=w=>{
   destination.set(0,1.12+.25*push*sw+rise*2.54,-1.15);boat.localToWorld(destination)
   c.lookAt(destination);c.rotateZ(sw*(.39*boat.rotation.z+crash*1.35))
   wake.tick(t,f.dt,blade,heel)
- }}
+ }})
 }

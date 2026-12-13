@@ -1,0 +1,92 @@
+import { strict as assert } from 'node:assert'
+import { Group, PerspectiveCamera, Vector2 } from 'three'
+import { gateClock, opening, rendezvous } from '../src/lib/sluice.ts'
+import { impulses } from '../src/lib/mercury.ts'
+import { pool } from '../src/lib/portal.ts'
+
+// A long task must never skip the approach. Release the game only after
+// the last aligned frame has been rendered, including at a low refresh rate.
+for (const fps of [20, 30, 60, 120]) {
+  const gate = gateClock()
+  let released = false
+  gate.ready.then(() => released = true)
+  assert.equal(gate.advance(-1), 0)
+  assert(gate.advance(2) < .04)
+  gate.painted()
+  for (let i=0; i<fps*2 && !gate.canOpen; i++) gate.advance(1/fps)
+  await Promise.resolve()
+  assert(!released && gate.canOpen)
+  gate.painted()
+  await gate.ready
+  assert(released)
+  assert(gate.peel(2,.89) < .06)
+  for (let i=0; i<fps*2; i++) gate.peel(1/fps,.89)
+  assert.equal(gate.peel(0,.89), 1)
+  gate.cancel()
+  assert(!gate.canOpen)
+}
+const cancelled = gateClock()
+cancelled.advance(.04)
+cancelled.cancel()
+await cancelled.ready
+assert(!cancelled.canOpen)
+
+// The last polygon edge, including the straight chords, clears the corners.
+for (const aspect of [320/700,393/675,1,16/9,844/390,3.1]) {
+  const vertices = opening(1,aspect).slice(8,-1).split(',').map(p => {
+    const [x,y] = p.split(' ').map(parseFloat)
+    return [(x/50-1)*aspect,y/50-1]
+  })
+  assert.equal(vertices.length,112)
+  for (const [i,[x,y]] of vertices.entries()) {
+    const [a,b] = vertices[(i+1)%vertices.length]
+    const dx = a-x, dy = b-y
+    const u = Math.max(0, Math.min(1,-(x*dx+y*dy)/(dx*dx+dy*dy)))
+    assert(Math.hypot(x+u*dx,y+u*dy) > Math.hypot(aspect,1))
+  }
+  for(const fov of [46,58,72]) {
+    const half = (rendezvous(aspect,fov)+.018)*Math.tan(fov*Math.PI/360)
+    assert(half<.56 && half*aspect<.306)
+  }
+}
+const wake = impulses()
+assert(wake.tap(0,0))
+wake.tick(.05)
+assert(!wake.tap(.02,0))
+for (let i=1;i<=4;i++) {
+  wake.tick(.07)
+  assert(wake.tap(.21*i,0))
+}
+assert(wake.points.every(v => v.x > 0 && v.z <= .211))
+for (const still of [false,true]) {
+  const frame = new Group(), camera = new PerspectiveCamera(60,.56,.01,200)
+  const panel = pool(frame,true,still)
+  const film = frame.children.find(m => m.userData.liquid)
+  const drops = frame.children.find(m => m.isInstancedMesh)
+  const fields = film.material.uniforms
+  camera.position.z = .8
+  camera.updateMatrixWorld()
+  frame.updateMatrixWorld()
+  panel.touch(new Vector2(.35,.8))
+  panel.tick(.1,camera)
+  assert.equal(fields.time.value,still ? .5 : .6)
+  assert.equal(fields.wake.value[0].z,still?9:.1)
+  assert.equal(drops.count,20)
+  panel.quality(false)
+  assert.equal(drops.count,42)
+  assert.equal(film.geometry.parameters.widthSegments,96)
+  panel.dive(1,.31,camera.aspect)
+  panel.tick(.033,camera)
+  assert(drops.visible && drops.instanceMatrix.array.every(Number.isFinite))
+  panel.quality(true)
+  assert.equal(film.geometry.parameters.widthSegments,48)
+  panel.dive(1,1,camera.aspect)
+  panel.tick(.1,camera)
+  assert(!drops.visible)
+  const before = fields.time.value
+  camera.rotation.y=Math.PI
+  camera.updateMatrixWorld()
+  panel.tick(.1,camera)
+  assert.equal(fields.time.value,before)
+}
+console.log('PASS · liquid gate timing, aperture, impulses, tier switch and culling')

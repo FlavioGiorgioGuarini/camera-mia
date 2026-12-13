@@ -3,17 +3,31 @@
 #tags button[data-id=sponsor]:is(:focus-visible,:hover){outline:2px solid #fff;outline-offset:1px}
 #tags button[data-id=sponsor]:not([data-far]) span{display:none}
 #tags button[data-id=sponsor][data-far]{
- width:auto;max-width:192px;padding:0 12px;border:1px solid #ffab7b;
- background:linear-gradient(112deg,#341921,#140f1b 65%);color:#fff4e3;
+ --disc:#ff985b;--glint:#ffd79a;--vinyl:#592037;
+ width:auto;max-width:192px;padding:0 10px;border:1px solid var(--disc);
+ background:linear-gradient(112deg,var(--vinyl),#140f1b 65%);color:#fff4e3;
  box-shadow:0 3px 13px #20061360,inset 0 0 12px #fb744125;
  font:750 13px/1.2 'Manrope Variable',sans-serif;text-shadow:none
 }
-#tags button[data-far] span{display:flex;align-items:center;gap:10px}
-#tags button[data-far] bdi{color:#ffa675;letter-spacing:.015em}
-#tags button[data-far]:is(:focus-visible,:hover){border-color:#fff1d2;box-shadow:0 1px 14px #ff784490}
+#tags button[data-far] span{display:flex;align-items:center;gap:7px;white-space:nowrap}
+#tags button[data-far] bdi{color:var(--disc);letter-spacing:.015em}
+#tags button[data-far] span::before{
+ content:"";flex:none;width:24px;height:24px;border-radius:50%;box-shadow:0 0 0 1px var(--disc),0 0 9px var(--vinyl);
+ background:
+  radial-gradient(circle,#1e101e 7%,var(--glint) 9%,var(--disc) 30%,#100d17 32%,transparent 38%),
+  repeating-radial-gradient(circle,#110c1777 0 1px,transparent 1px 2px),
+  repeating-conic-gradient(from 25deg,#150d1a 0deg,var(--disc) 35deg,#fff 45deg,#462538 66deg,#110d19 102deg 180deg)
+}
+#tags button[data-id=sponsor][data-far]:is(:focus-visible,:hover){
+ color:white;border-color:var(--glint);box-shadow:0 1px 14px var(--vinyl)
+}
 @media (prefers-reduced-motion:no-preference){
  #tags button[data-far] span{animation:invite-in .28s ease-out both}
+ #tags button[data-far] span::before{animation:spin-in 3.2s cubic-bezier(.2,.52,.28,1) both}
+ #tags button[data-far]:is(:focus-visible,:hover) span::before{animation:cue-disc 1.8s linear infinite}
  @keyframes invite-in{from{opacity:.42;transform:translateY(-3px)}}
+ @keyframes spin-in{from{transform:rotate(-1.5turn)}}
+ @keyframes cue-disc{to{transform:rotate(1turn)}}
 }
 /* Avoid animating through the whole portfolio on a direct sponsor link. */
 html:has(#collab:target){scroll-behavior:auto}

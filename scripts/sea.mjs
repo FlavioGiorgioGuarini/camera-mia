@@ -1,3 +1,4 @@
+import './sluice.mjs'
 import { strict as assert } from 'node:assert'
 import { Group } from 'three'
 import { flotation, level } from '../src/lib/crossing/ocean.ts'

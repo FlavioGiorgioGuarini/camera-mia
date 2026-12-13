@@ -6,11 +6,28 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 // material so individual planks, seams and fasteners don't cost a draw each.
 export function hull(boat:T.Group,base:string,high:boolean){
  const V=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
- const loader=new T.TextureLoader(),pending:Promise<T.Texture|null>[]=[]
+ const pending:Promise<T.Texture|null>[]=[]
  function oak(layer:string){
-  let map!:T.Texture
+  const map=new T.Texture(),image=new Image()
+  let released=false,bitmap:ImageBitmap|undefined
+  map.addEventListener('dispose',()=>{released=true;bitmap?.close()})
   pending.push(new Promise(resolve=>{
-   map=loader.load(base+'materials/oak-'+layer+'.webp',resolve,undefined,()=>resolve(null))
+   image.onerror=()=>resolve(null)
+   image.onload=async()=>{
+    if(released)return resolve(null)
+    // Decode off the upload path. ImageBitmap ignores Texture.flipY,
+    // so the inversion belongs in the decode options, exactly once.
+    try{
+     if(typeof createImageBitmap==='function'){
+      bitmap=await createImageBitmap(image,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'})
+     }else await image.decode()
+    }catch{ /* Keep the browser's regular image path on older WebKit. */ }
+    if(released){bitmap?.close();return resolve(null)}
+    map.image=bitmap??image
+    map.flipY=!bitmap;map.needsUpdate=true
+    resolve(map)
+   }
+   image.src=base+'materials/oak-'+layer+'.webp'
   }))
   if(layer==='albedo')map.colorSpace=T.SRGBColorSpace
   map.wrapS=map.wrapT=T.RepeatWrapping

@@ -148,7 +148,8 @@ async function cross(music:boolean,visitData?:Visit){
  const ticket=++trip
  const current=()=>ticket===trip&&game.open
  card.close()
- const hold=visit.open&&!still&&visitData?room?.cross():undefined
+ const gate=visit.open&&!still&&visitData?room?.cross():undefined
+ const hold=gate?.ready
  setVolume(volume);fx(78,-.2,1.4);void play('mirror',music&&(!visitData||!!hold))
  const close=btn('×',quit);close.className='cancel-load';close.setAttribute('aria-label',t.back)
  const destination=visitData?'Domain  /  '+labels(lang).names[visitData.chapter]+' …':t.load
@@ -163,8 +164,13 @@ async function cross(music:boolean,visitData?:Visit){
   if(!hold||!current())return
   void play('mirror',false)
   game.classList.replace('diving','surfacing');game.setAttribute('aria-label','Domain')
-  room?.pause()
-  setTimeout(()=>{if(current())game.classList.remove('surfacing')},580)
+  const done=()=>{
+   if(!current())return
+   game.classList.remove('surfacing');room?.pause()
+  }
+  const canvas=game.querySelector<HTMLCanvasElement>('.cr-shell>canvas')
+  if(!gate||!canvas||!game.querySelector('.cr-ui:not([hidden])'))done()
+  else gate.reveal(canvas,visitData?.chapter===0?.89:.42,done)
  }
  try{
   if(visitData){

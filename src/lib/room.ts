@@ -1,3 +1,5 @@
+import {gateClock,opening,rendezvous} from './sluice'
+import {inks,type Proof} from './foil'
 import {composition} from './framing'
 import {inspection} from './inspection'
 import {optics} from './optics'
@@ -30,7 +32,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  lightRoom()
  r.shadowMap.enabled=!lite;r.shadowMap.type=T.PCFShadowMap
- const {reflect,ripple,spool,wound,proof,printSign,targets,act,tick,revealTray,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced,t)
+ const {reflect,ripple,spool,wound,proof,printSign:printWall,targets,act,tick,revealTray,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced,t)
  host.append(el);s.background=new T.Color(0x282534)
  const status=document.createElement('span');status.id='tip';status.role='status';dialog.append(status)
  let timer=0
@@ -170,7 +172,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const tour=button(t.guide,()=>{if(mode==='guide')home();else{tourStep(0);scroll.scrollTop=0;scroll.focus();note(t.guideStart+' ↓')}})
  const level=button(lite?t.light:t.fine,async()=>{
   if(busy)return;busy=true;level.disabled=true
-  try{lite=!lite;r.shadowMap.enabled=!lite;r.shadowMap.needsUpdate=true
+  try{lite=!lite;ripple.quality(lite);r.shadowMap.enabled=!lite;r.shadowMap.needsUpdate=true
    s.traverse(o=>{if(o instanceof T.Mesh)o.material.needsUpdate=true})
    level.textContent=lite?t.light:t.fine;resize()
   }catch{note(t.error)}finally{busy=false;level.disabled=false}
@@ -263,6 +265,16 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   }
   tags.append(b);return b
  })
+ // Carry the same foil onto the distant invitation. Only a fixed palette
+ // crosses into CSS. The visitor's draft stays on the record itself.
+ function printSign(draft?:Proof){
+  printWall(draft)
+  const tone=inks[draft?.ink??'copper']
+  const badge=markers[spots.indexOf('sponsor')]
+  badge.style.setProperty('--disc',tone.base)
+  badge.style.setProperty('--glint',tone.light)
+  badge.style.setProperty('--vinyl',tone.wash)
+ }
  function choose(id:string){if(id==='logo')window.open(vision,'_blank','noopener,noreferrer');else open(id)}
  function pick(e:PointerEvent){
   const bounds=el.getBoundingClientRect()
@@ -406,7 +418,9 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   const mixing=panel.open&&panel.dataset.item==='lamp'&&(mode==='lamp'||mode==='lens')
   const docked=mixing&&innerWidth>=640&&innerWidth>innerHeight
   const side=docked||(innerWidth>=1050&&panel.open&&['push','volt','sponsor','mirror','ring','tape','phone','chair','adam','window'].includes(mode))
-  const offset=side?(panel.offsetWidth/2+innerWidth*.015)*(document.documentElement.dir==='rtl'?-1:1):0
+  const travel=gate?.advance(dt)??0
+  const settle=T.MathUtils.smoothstep(travel,0,.49)
+  const offset=gate?gate.offset*(1-settle):side?(panel.offsetWidth/2+innerWidth*.015)*(document.documentElement.dir==='rtl'?-1:1):0
   const rise=mixing&&!docked?Math.min(innerHeight*.32,panel.offsetHeight/2+6):0
   const fit=mixing?(docked?Math.min(1,(innerWidth-panel.offsetWidth)/innerHeight):.95):side?Math.min(1,c.aspect*(mode==='sponsor'?.57:.53)):1
   const nextZoom=T.MathUtils.damp(zoom,fit,13,dt)
@@ -416,17 +430,28 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    if(offset||rise)c.setViewOffset(innerWidth,innerHeight,offset,rise,innerWidth,innerHeight)
    else c.clearViewOffset()
   }
-  if(crossing){
-   // Move down the surface normal. Hold on the horizon during network stalls.
-   const u=T.MathUtils.clamp((now-started)/1700,0,1)
-   const d=T.MathUtils.lerp(1.05,Math.min(.102,.24/c.aspect),T.MathUtils.smoothstep(u,.13,.98))
-   goal.copy(targets.mirror.localToWorld(pos.set(0,0,d)))
-   look.copy(targets.mirror.position)
-   ripple.dive(T.MathUtils.smoothstep(u,.23,.96))
+  let aperture=0
+  if(gate){
+   // Move onto the surface normal first. The exact same camera pose is
+   // held until the other renderer has drawn, even on a slow connection.
+   const glide=T.MathUtils.smoothstep(travel,.18,1)
+   const distance=T.MathUtils.lerp(1.09,rendezvous(c.aspect,c.fov),glide)
+   const m=targets.mirror
+   goal.copy(m.localToWorld(pos.set(0,0,distance)))
+   look.copy(m.position)
+   if(peeling){
+    aperture=gate.peel(dt,peeling.duration)
+    peeling.canvas.style.clipPath=opening(aperture,c.aspect)
+   }
+   ripple.dive(glide,aperture,c.aspect)
+   c.position.lerpVectors(gate.start,goal,settle)
+   aim.lerpVectors(gate.aim,look,settle)
+  }else{
+   const alpha=reduced?1:1-Math.exp(-dt*(free?24:detour?11:6))
+   c.position.lerp(detour?clearance:goal,alpha)
+   aim.lerp(look,free?1:alpha)
   }
-  const alpha=reduced?1:1-Math.exp(-dt*(free?24:crossing?12:detour?11:6))
-  c.position.lerp(detour?clearance:goal,alpha)
-  aim.lerp(look,free?1:alpha);c.lookAt(aim);c.updateMatrixWorld()
+  c.lookAt(aim);c.updateMatrixWorld()
   const project=(id:string)=>{
    targets[id].getWorldPosition(pos)
    if(id==='chair')pos.y+=.82
@@ -484,21 +509,46 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   })
   reflect(r,c)
   closeup?.draw(dt,s.environment)
-  if(!lite&&post)post.render();else r.render(s,c);frame=requestAnimationFrame(draw)
+  if(!lite&&post)post.render();else r.render(s,c)
+  gate?.painted()
+  if(aperture>=1)unmask()
+  if(running)frame=requestAnimationFrame(draw)
  }
- let started=0
+ let gate:(ReturnType<typeof gateClock>&{start:T.Vector3,aim:T.Vector3,offset:number})|undefined
+ let peeling:{canvas:HTMLCanvasElement,duration:number,done:()=>void}|undefined
+ function unmask(){
+  if(!peeling)return
+  const {canvas,done}=peeling
+  peeling=undefined
+  canvas.style.removeProperty('clip-path')
+  done()
+ }
  function cross(){
-  if(!dialog.open||lost||reduced)return
-  focus('mirror');detour=false;crossing=true;started=performance.now()
+  if(!dialog.open||lost||reduced||!running||document.hidden)return
+  focus('mirror');detour=false;crossing=true
   touch=undefined;hands.clear();keys.clear();dialog.classList.add('through')
-  return new Promise<void>(resolve=>setTimeout(resolve,1770))
+  const ticket=gate=Object.assign(gateClock(),{start:c.position.clone(),aim:aim.clone(),offset:paneOffset})
+  return {
+   ready:ticket.ready,
+   reveal(canvas:HTMLCanvasElement,duration:number,done:()=>void){
+    if(ticket!==gate||!ticket.canOpen||lost||!running||document.hidden||!CSS.supports('clip-path','polygon(0 0,100% 0,100% 100%)')){
+     done();return
+    }
+    canvas.style.clipPath=opening(0,c.aspect)
+    peeling={canvas,duration,done}
+   }
+  }
  }
  function leaveWater(){
   if(!crossing)return
+  gate?.cancel();gate=undefined;unmask()
   crossing=false;ripple.dive(0);dialog.classList.remove('through')
   focus('mirror');c.position.copy(goal);aim.copy(look)
  }
- function pause(){hushSea();running=false;cancelAnimationFrame(frame);keys.clear();resetSensors()}
+ function pause(){
+  hushSea();running=false;cancelAnimationFrame(frame);keys.clear();resetSensors()
+  gate?.cancel();unmask()
+ }
  function resume(){if(running||lost||document.hidden||!dialog.open)return;running=true;resize();lastTime=performance.now();frame=requestAnimationFrame(draw)}
  let closeup:ReturnType<typeof inspection>|undefined
  function inspect(id:string,label:string){
@@ -515,7 +565,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(!running)preview=requestAnimationFrame(render)
   return {...view,close:()=>{cancelAnimationFrame(preview);if(closeup===view)closeup=undefined}}
  }
- const state=()=>{if(document.hidden||document.querySelector('#computer[open],#game[open]:not(.diving)'))pause();else resume()}
+ const state=()=>{if(document.hidden||document.querySelector('#computer[open],#game[open]:not(.diving,.surfacing)'))pause();else resume()}
  document.addEventListener('visibilitychange',state)
  el.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;clean(false);pause();note(t.lost)})
  el.addEventListener('webglcontextrestored',()=>{lightRoom();reflect.invalidate();lost=false;status.textContent='';state()})
