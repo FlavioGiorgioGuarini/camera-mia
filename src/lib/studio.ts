@@ -1,3 +1,6 @@
+import {portalFrame} from './portal-frame'
+import {surface as finishSurface} from './finish'
+import {trayAccessories,drawerMotion,trayShade} from './tray-accessories'
 import {practicalHead} from './practical-head'
 import {levels} from './light-mix'
 import {nearfields} from './nearfield'
@@ -79,13 +82,13 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  box(keyTray,black,0,.001,0,.446,.024,.15,.009)
  box(keyTray,red,0,.001,.076,.435,.009,.002)
  // Items on the sliding shelf follow its pivot.
- const remote=group('',keyTray,-.547,-.011,.036);remote.rotation.y=-.23
- box(remote,black,0,0,0,.043,.012,.091,.005)
- for(let i=0;i<15;i++)disc(remote,i===0?red:i%2?grey:0xbdb7b7,(i%3-1)*.012,.006,Math.floor(i/3)*.016-.032,.0037,.002)
- for(let i=0;i<2;i++){
-  const carton=group('',keyTray,.499+i*.08,.001,.079-i*.031);carton.rotation.y=i?.017:-.17
-  box(carton,i?0xe2dacb:0x958f65,0,0,0,.076,.026,.13,.002)
-  box(carton,0xf5ebdf,0,-.003,.002,.077,.016,.131)
+ const {remote,power,cartons}=trayAccessories(keyTray,lite)
+ trayShade(keyTray,remote,cartons,lite)
+ const slide=drawerMotion()
+ let releasePower=0
+ // Rubber feet span the 4 mm between the keyboard shell and the shelf.
+ for(const x of [-.182,.182])for(const z of [-.054,.054]){
+  box(keyTray,0x15151c,x,-.013,z,.028,.004,.014,.0013)
  }
  const mouse=group('mouse',keyTray,.357,.01,.015)
  ergonomic(mouse,lite)
@@ -163,17 +166,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   add(logo,g,new T.MeshStandardMaterial({color:0xf5cba1,emissive:0x91634a,metalness:.25,roughness:.27}),0,0,0)
  }
  const mir=group('mirror',scene,-1.03,-.1491,-1.778);mir.rotation.x=-.105
- const ivory=new T.MeshStandardMaterial({color:0xe1c494,metalness:.18,roughness:.43})
- const inlay=new T.MeshStandardMaterial({color:0x452a24,metalness:.7,roughness:.29})
- box(mir,0x211c22,0,0,-.048,.689,1.188,.05,.016)
- for(const d of [-1,1]){
-  box(mir,ivory,d*.324,0,0,.039,1.192,.04,.008)
-  box(mir,ivory,0,d*.578,0,.68,.039,.041,.008)
-  box(mir,inlay,d*.312,0,.019,.016,1.128,.01,.002)
-  box(mir,inlay,0,d*.564,.634,.014,.01,.002)
-  box(mir,silver,d*.309,0,.022,.005,1.119,.005)
-  box(mir,silver,0,d*.559,.022,.619,.005,.005)
- }
+ finishSurface(portalFrame(mir,lite),'steel')
  const ripple=pool(mir,lite,reduced)
  const sponsor=group('sponsor',scene,1.87,.55,1.288);sponsor.rotation.y=-Math.PI/2
  const spin=marquee(sponsor,t,lite,reduced)
@@ -268,7 +261,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   reels[1].rotation.z=seconds*3.71
  }
  for(const [x,z,width,depth] of [[-.302,-.211,.192,.226],[-.153,-.211,.192,.226],[.015,-.132,.081,.047]])add(desk,new T.PlaneGeometry(width,depth),shadow.material,x,.17286,z).rotation.x=-Math.PI*.5
- const frozen=new Set<T.Object3D>([...Object.values(targets),...reels,...boom.moving,...casework.moving,...sets.map(s=>s.pivot),earLead.wire,laptop,mobile.glass,...monitors.moving,...preamp.moving,...deck.moving,...playable,strip,lamp.getObjectByName('Amber uplight')!])
+ const frozen=new Set<T.Object3D>([...Object.values(targets),remote,power,...reels,...boom.moving,...casework.moving,...sets.map(s=>s.pivot),earLead.wire,laptop,mobile.glass,...monitors.moving,...preamp.moving,...deck.moving,...playable,strip,lamp.getObjectByName('Amber uplight')!])
  // Merge rigid parts by material within each independent pivot.
  const batches=new Map<T.Object3D,Map<T.Material,T.Mesh[]>>()
  studio.updateMatrixWorld(true)
@@ -294,6 +287,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   if(id==='note'&&value!==undefined){pressed=value;release=performance.now()+165}
   if(id==='desk'||id==='key'){tray=!tray;if(!tray&&lift==='mouse')lift=''}
   if(id==='mouse')tray=true
+  if(id==='lamp')releasePower=performance.now()+98
   if(id==='lamp'||id==='bed')night=!night
   if(id==='window')lowered=!lowered
   if(id==='sash')ajar=!ajar
@@ -333,7 +327,8 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   if(!reduced&&!lift&&mouse.position.y<.011)mouse.rotation.y=0
   const raise=lift==='mouse'&&(reduced||keyTray.position.z>.433)
   mouse.position.y=ease(mouse.position.y,raise?.072:.01,dt)
-  keyTray.position.z=ease(keyTray.position.z,tray||mouse.position.y>.016?.45:.16,dt)
+  keyTray.position.z=slide(tray||mouse.position.y>.016,dt,reduced)
+  power.position.y=reduced?0:T.MathUtils.damp(power.position.y,now<releasePower?-.86:0,49,dt)
   arm=ease(arm,tilt,dt);if(Math.abs(arm-tilt)<.0001)arm=tilt
   boom.pose(arm)
   openAngle=ease(openAngle,opened?1:0,dt)

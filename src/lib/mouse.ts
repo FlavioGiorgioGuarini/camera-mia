@@ -51,6 +51,11 @@ export function ergonomic(parent:T.Group,lite:boolean) {
  }
  patch(inset,(t,u)=>{const a=profile(t,1-u*2);a.y=1.98;a.x-=u*relief.getPoint(t).y;return a})
  for(const end of [0,1])patch(grip,(_,u)=>{const p=profile(end,(end?1-2*u:2*u-1));p.y=2+_*(p.y-2);return p})
+ // PTFE glides meet the underside at 1.98 mm. The neutral pivot
+ // lies exactly 25 mm above the shelf in the assembled workstation.
+ for(const z of [-39,36])for(const x of [-16,13]){
+  add(new RoundedBoxGeometry(11,1.98,14,1,.95),grip,x,.99,z)
+ }
  function roller(x:number,y:number,z:number,r:number,d:number,side=false){
   const assembly=new T.Group();shell.add(assembly);assembly.position.set(x,y,z)
   if(side)assembly.rotation.y=Math.PI/2

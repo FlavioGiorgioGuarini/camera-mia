@@ -1,3 +1,5 @@
+import {roomMotion} from './room-motion'
+import {clipRay,sightLines,visibleHit} from './sight'
 import {surface} from './finish'
 import {gallery} from './awards'
 import {gateClock,opening,rendezvous} from './sluice'
@@ -50,7 +52,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const keys=new Set<string>(),ray=new T.Raycaster()
  function where(id:string){return targets[id].getWorldPosition(new T.Vector3())}
  const dist:Record<string,number>={ring:.085,tape:.26,mac:.65,monitor:.89,mouse:.29,key:.64,logo:.57}
- const clearance=v(.58,.68,0)
+ const motionPath=roomMotion()
  let detour=false
  function cans(id:string){
   const p=where(id),left=id==='aiaiai',u=targets[id].userData.progress||0
@@ -183,7 +185,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const settings=button('⚙',()=>open('settings'));settings.setAttribute('aria-label',t.settings)
  const dpad=document.createElement('div');dpad.id='dpad';dialog.append(dpad)
  for(const [k,l] of [['w','↑'],['a','←'],['s','↓'],['d','→']]){
-  const b=document.createElement('button');b.textContent=l;b.onpointerdown=e=>{dismissWalkTip();b.setPointerCapture(e.pointerId);keys.add(k)};b.onlostpointercapture=()=>keys.delete(k);dpad.append(b)
+  const b=document.createElement('button');b.textContent=l;b.onpointerdown=e=>{if(e.button!==0)return;dismissWalkTip();b.setPointerCapture(e.pointerId);keys.add(k)};b.onlostpointercapture=()=>keys.delete(k);dpad.append(b)
  }
  const sill=document.createElement('div')
  sill.id='sill';sill.setAttribute('role','group');sill.setAttribute('aria-label',t.harbour)
@@ -214,6 +216,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  function syncControls(){
   if(mode!=='balcony')trip.stop()
+  if(!free&&!reduced&&mode!=='balcony')motionPath.begin(c.position,aim,goal,look,detour)
   sill.hidden=mode!=='window'
   if(!sill.hidden)switchLabels()
   scroll.hidden=mode!=='guide';dpad.hidden=!free;walk.setAttribute('aria-pressed',String(free));tour.setAttribute('aria-pressed',String(mode==='guide'))}
@@ -253,6 +256,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  for(const id of ['desk','mouse','mic','aiaiai','ath','mac','volt','push','key','boot','thm','ring','monitor','adam','chair','tape']){
   if(targets[id])surface(targets[id])
  }
+ const occluded=sightLines(s,c),anchor=new T.Vector3()
  const spots=['sponsor','thm','boot','mac','push','monitor','mic','tape','logo','mirror','window','bag','bed','adam','ring','chair','lamp']
  const markers=spots.map(id=>{
   const b=document.createElement('button');b.type='button';b.dataset.id=id;b.title=id==='thm'?'TryHackMe':id==='boot'?'Boot.dev':t[gear[id]]||gear[id];b.setAttribute('aria-label',b.title)
@@ -300,7 +304,8 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  function pick(e:PointerEvent){
   const bounds=el.getBoundingClientRect()
   ray.setFromCamera(new T.Vector2((e.clientX-bounds.left)/bounds.width*2-1,1-(e.clientY-bounds.top)/bounds.height*2),c)
-  return ray.intersectObjects(s.children,true)[0]
+  clipRay(ray,c)
+  return ray.intersectObjects(s.children,true).find(visibleHit)
  }
  function padAt(hit:T.Intersection|undefined){
   if(!hit)return 0
@@ -315,6 +320,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   touch={id:e.pointerId,x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,drag:false}
  }
  el.onpointerdown=e=>{
+  if(e.button!==0||crossing)return
   el.setPointerCapture(e.pointerId)
   if(mode==='balcony'){beginLook(e);return}
   if(!dialog.classList.contains('clean')){
@@ -329,7 +335,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    if(n){
     hands.set(e.pointerId,{n});playPad(n);return
    }
-   for(let node:T.Object3D|null=hit?.object;node;node=node.parent){
+   for(let node:T.Object3D|null=hit?.object??null;node;node=node.parent){
     const input=typeof node.userData.input==='number',index=input?node.userData.input:node.userData.encoder
     if(typeof index!=='number')continue
     hands.set(e.pointerId,{input,index,x:e.clientX,y:e.clientY,v:(input?kit.levels:kit.rows)[index]})
@@ -447,7 +453,6 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   }
   putDown(selected)
   if(selected==='ath'||selected==='aiaiai')cans(selected)
-  if(detour&&c.position.distanceToSquared(clearance)<.0025)detour=false
   const mixing=panel.open&&panel.dataset.item==='lamp'&&(mode==='lamp'||mode==='lens')
   const docked=mixing&&innerWidth>=640&&innerWidth>innerHeight
   const side=docked||(innerWidth>=1050&&panel.open&&['push','volt','sponsor','mirror','ring','tape','phone','chair','adam','window'].includes(mode))
@@ -481,10 +486,11 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    aim.lerpVectors(gate.aim,look,settle)
   }else if(mode==='balcony'){
    trip.advance(dt,keys,aim)
+  }else if(free||reduced){
+   c.position.lerp(goal,reduced?1:1-Math.exp(-dt*24))
+   aim.copy(look)
   }else{
-   const alpha=reduced?1:1-Math.exp(-dt*(free?24:detour?11:6))
-   c.position.lerp(detour?clearance:goal,alpha)
-   aim.lerp(look,free?1:alpha)
+   motionPath.update(dt,c.position,aim,goal,look)
   }
   c.lookAt(aim);c.updateMatrixWorld()
   const project=(id:string)=>{
@@ -505,10 +511,12 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    if(id==='thm'||id==='boot'){pos.z-=.055;pos.y-=.348}
    if(id==='sponsor'){pos.x-=.056;pos.y-=.11;pos.z-=.137}
    if(id==='mic'){pos.y+=.46;pos.z+=.1}
+   anchor.copy(pos)
    return pos.project(c)
   }
   wallGallery(reduced?0:performance.now()*.001)
   let logo=project('logo');tick(dt,c,logo.z<1&&Math.abs(logo.x)<1&&Math.abs(logo.y)<1)
+  s.updateMatrixWorld()
   // At a distance the printed button is only a few pixels high. Anchor a
   // touch target below the lightbox until the print is big enough to read.
   const callout=(b:HTMLButtonElement)=>{
@@ -547,6 +555,11 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    const blocked=obstacles.some(rect=>x+radius+2>rect.left&&x-radius-2<rect.right&&y+25>rect.top&&y-25<rect.bottom)
    if(id==='sponsor')b.toggleAttribute('data-far',!!tag)
    b.hidden=blocked||(id==='lamp'&&(mode!=='home'||free))||((id==='push'||id==='adam'||id==='window')&&selected===id)||(mode==='guide')||p.z>1||p.z<0||x<26||x>innerWidth-26||y<85||y>innerHeight-106||used.some(([a,d,r])=>Math.abs(y-d)<53&&Math.abs(x-a)<radius+(r||24)+4)||(selected!==''&&selected!==id)
+   if(!b.hidden&&id!=='lamp'){
+    // A shifted badge must still refer to the real sign or display.
+    if(id==='sponsor'||id==='thm'||id==='boot')targets[id].getWorldPosition(anchor)
+    b.hidden=occluded(targets[id],anchor,now)
+   }
    if(!b.hidden){used.push([x,y,tag?100:0]);b.style.left=x+'px';b.style.top=y+'px'}
   })
   reflect(r,c)
@@ -585,7 +598,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(!crossing)return
   gate?.cancel();gate=undefined;unmask()
   crossing=false;ripple.dive(0);dialog.classList.remove('through')
-  focus('mirror');c.position.copy(goal);aim.copy(look)
+  focus('mirror');motionPath.update(2,c.position,aim,goal,look)
  }
  function pause(){
   hushSea();running=false;cancelAnimationFrame(frame);keys.clear();resetSensors()
@@ -611,6 +624,6 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  document.addEventListener('visibilitychange',state)
  el.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;clean(false);pause();note(t.lost)})
  el.addEventListener('webglcontextrestored',()=>{lightRoom();reflect.invalidate();lost=false;status.textContent='';state()})
- window.addEventListener('resize',resize);resize();home();c.position.copy(goal);aim.copy(look)
+ window.addEventListener('resize',resize);resize();home();motionPath.update(2,c.position,aim,goal,look)
  return {balcony,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
 }

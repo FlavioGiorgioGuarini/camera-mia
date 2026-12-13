@@ -1,3 +1,6 @@
+import './room-motion.mjs'
+import './portal-frame.mjs'
+import './tray-accessories.mjs'
 import './practicals.mjs'
 import './harbour.mjs'
 import './nearfield.mjs'
@@ -21,7 +24,7 @@ for(const lite of [true,false]){
  assert.equal(keycaps(computer,true,lite).length,0)
  assert.deepEqual(active.map(k=>k.userData.note),[0,1,2,3,4,5,6,7])
  const limits=new Box3().setFromObject(mouse,true)
- assert(Math.abs(limits.min.y+.023)<.002)
+ assert(Math.abs(limits.min.y+.025)<1e-7,'Mouse feet off surface')
  assert(limits.max.y<.055,'Mouse must fit under the desktop')
  for(const obj of [board,mouse,computer])obj.traverse(child=>{
   if(!child.isMesh)return
