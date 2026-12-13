@@ -1,3 +1,6 @@
+import {cassette} from './cassette'
+import {signet} from './leon'
+import {pickup,stride,type MemoryObject} from './lift'
 import {marquee} from './marquee'
 import {microphone} from './boom'
 import {charging} from './charging'
@@ -204,45 +207,10 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  const glass=box(phone,black,0,.008,0,.071,.002,.148,.002)
  box(phone,black,0,.0092,-.064,.023,.001,.006,.001)
  disc(phone,0x1f2332,.008,.01,-.064,.0017,.0007)
- const tape=group('tape',desk,-.087,.0566,.242);box(tape,0x9998a3,0,0,0,.111,.073,.018,.005)
- box(tape,0x17171a,0,.003,0,.103,.057,.02)
- for(let i of [-1,1]){disc(tape,silver,i*.024,0,.011,.014,.002,true);disc(tape,black,i*.024,0,.012,.007,.002,true)}
- box(tape,orange,0,-.02,.011,.09,.003,.002)
- const ring=group('ring',desk,.225,.1828,-.157)
- // A continuous tapered shank. Thickness and side ornament are inferred from the front photograph.
- const pewter=new T.MeshStandardMaterial({color:0xb5b3aa,roughness:.27,metalness:.82})
- const recessMetal=new T.MeshStandardMaterial({color:0x222328,roughness:.38,metalness:.63})
- const shank=new T.PlaneGeometry(1,1,lite?48:100,8),points=shank.attributes.position
- const side=(a:number)=>.0036+.006*Math.pow((1+Math.cos(a))*.5,2)
- const profile=[[.0095,-.87],[.0098,-1],[.0113,-1],[.0116,-.9],[.0116,.9],[.0113,1],[.0098,1],[.0095,.87],[.0095,-.87]]
- for(let j=0;j<points.count;j++){
-  const a=points.getX(j)*Math.PI*2,[r,h]=profile[Math.round((points.getY(j)+.5)*8)]
-  points.setXYZ(j,Math.sin(a)*r,h*side(a),Math.cos(a)*r)
- }
- shank.computeVertexNormals()
- const burnished=pewter.clone();burnished.side=T.DoubleSide
- add(ring,shank,burnished,0,0,0)
- box(ring,recessMetal,0,0,.0101,.0189,.019,.005,.0024)
- for(const d of [-1,1]){
-  const arch=(th:number,dy:number,r:number):V=>[d*Math.sin(th)*r,side(th)*dy,r*Math.cos(th)]
-  for(const sign of [-1,1]){
-   wire(ring,pewter,Array.from({length:14},(_,j)=>arch(.64+j*.159,sign*.84,.01161)),.00045)
-   wire(ring,recessMetal,Array.from({length:13},(_,j)=>arch(.68+j*.136,sign*Math.sin(j*.83)*.57,.01169)),.00066)
-   wire(ring,pewter,Array.from({length:13},(_,j)=>arch(.68+j*.136,sign*Math.sin(j*.83)*.57,.01219)),.00027)
-  }
-  for(let i=0;i<3;i++){const p=arch(.93+.51*i,0,.0117);add(ring,new T.OctahedronGeometry(.00139),pewter,...p)}
- }
- const tex=await new T.TextureLoader().loadAsync(base+'art/leon.webp');tex.colorSpace=T.SRGBColorSpace
- tex.repeat.set(.434,.485);tex.offset.set(.208,.198);tex.anisotropy=4
- const seal=new T.MeshStandardMaterial({map:tex,color:0xfff9ea,bumpMap:tex,bumpScale:.0011,roughness:.38,metalness:.24,displacementMap:tex,displacementScale:.00066})
- const face=new T.PlaneGeometry(.0176,.0176,lite?36:96,lite?36:96)
- const xy=face.attributes.position
- for(let i=0;i<xy.count;i++){
-  const x=xy.getX(i),y=xy.getY(i),f=Math.min(1,.0088/Math.hypot(x,y))
-  xy.setXY(i,x*f,y*f);face.attributes.uv.setXY(i,.5+x*f/.0176,.5+y*f/.0176)
- }
- add(ring,face,seal,0,0,.01264)
- add(ring,new T.TorusGeometry(.00884,.00049,9,72),pewter,0,0,.0128)
+ const tape=group('tape',desk,-.087,.05515,.242)
+ const reels=cassette(tape,lite)
+ const ring=group('ring',desk,.225,.18275,-.157)
+ signet(ring,lite)
  const logo=group('logo',studio,-.405,.68,-.14)
  const svg=await new SVGLoader().loadAsync(base+'art/visionoir.svg')
  for(const path of svg.paths)for(const shape of SVGLoader.createShapes(path)){
@@ -340,46 +308,41 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   const underSpeaker=group('',desk,x,.178,-.219)
   box(underSpeaker,0x202129,0,0,0,.234,.022,.205,.004)
  }
- const tapeLabel=surface(1000,470),lc=tapeLabel.ctx
- lc.fillStyle='#beb8a8';lc.fillRect(0,0,1000,470);lc.fillStyle='#232329';lc.fillRect(0,326,1000,148)
- lc.font='bold 57px monospace';lc.fillText('ETNA SONICA',42,82);lc.font='38px monospace';lc.fillText('DATA SISMIC   #01',533,84)
- lc.fillStyle='#ece4d3';lc.font='32px monospace';lc.fillText('A     /     MATTEO NASINI',33,404)
- box(tape,new T.MeshStandardMaterial({map:tapeLabel.map,roughness:.37}),0,.0001,.0104,.102,.056,.0006)
- for(let d of [-1,1]){
-  add(tape,new T.TorusGeometry(.013,.0013,6,40),black,.024*d,0,.0127)
-  for(let j=0;j<8;j++)box(tape,grey,.024*d+Math.cos(j*.785)*.009,Math.sin(j*.785)*.009,.013,.003,.003,.0009)
-  for(const x of [-.046,.046])disc(tape,black,x,.026*d,.011,.002,.002,true)
- }
- // The back is readable after a physical half turn, including by keyboard.
- const backLabel=surface(1000,470),bc=backLabel.ctx
- bc.fillStyle='#25242a';bc.fillRect(0,0,1000,470)
- bc.fillStyle='#d5cec2';bc.fillRect(18,16,964,296);bc.fillStyle='#17181d'
- bc.font='600 55px monospace';bc.fillText('B',46,80);bc.textAlign='center'
- bc.fillText('3   1   4   2',500,82)
- bc.fillStyle='#efe8d4';bc.font='36px monospace';bc.fillText('ETNA SONICA   /   01',500,412)
- const B=new T.MeshStandardMaterial({map:backLabel.map,roughness:.42})
- add(tape,new T.PlaneGeometry(.102,.056),B,0,0,-.0103).rotation.y=Math.PI
- for(let d of [-1,1]){
-  const x=d*.024
-  disc(tape,black,x,0,-.011,.0135,.001,true)
-  disc(tape,silver,x,0,-.012,.007,.001,true)
-  disc(tape,black,x,0,-.013,.0035,.001,true)
-  for(let j=0;j<6;j++){
-   const a=j*Math.PI/3
-   box(tape,0xeee9dd,x+.005*Math.cos(a),.005*Math.sin(a),-.013,.0016,.0016,.001).rotation.z=a
-  }
-  add(tape,new T.TorusGeometry(.013,.0007,6,36),grey,x,0,-.012)
-  for(const y of [-.03,.03])disc(tape,grey,x*1.97,y,-.009,.0018,.002,true)
- }
- box(tape,black,0,0,-.011,.016,.009,.002,.001)
- for(let i=-2;i<=2;i++)box(tape,0xdbd6c6,i*.003,0,-.0121,.00038,.004,.0002)
  const shadow=surface(128,128);let shade=shadow.ctx.createRadialGradient(64,64,1,64,64,64);shade.addColorStop(0,'#000e');shade.addColorStop(1,'#0000');shadow.ctx.fillStyle=shade;shadow.ctx.fillRect(0,0,128,128);shadow.material.transparent=true;shadow.material.depthWrite=false;shadow.material.userData.spill=true
- for(let [x,z,w,h] of [[-.43,.09,.55,.37],[.02,.063,.48,.29],[.43,.04,.6,.51],[-.09,.24,.21,.08]])add(desk,new T.PlaneGeometry(w,h),shadow.material,x,.021,z).rotation.x=-1.57
+ for(let [x,z,w,h] of [[-.43,.09,.55,.37],[.02,.063,.48,.29],[.43,.04,.6,.51]])add(desk,new T.PlaneGeometry(w,h),shadow.material,x,.021,z).rotation.x=-1.57
  for(const [x,z] of [[-.131,-.165],[.105,-.191]])add(desk,new T.PlaneGeometry(.505,.181),shadow.material,x,-.744,z).rotation.x=-Math.PI*.5
- const contact=add(desk,new T.PlaneGeometry(.048,.04),shadow.material,.225,.1728,-.157)
- contact.rotation.x=-Math.PI*.5
+ function souvenir(id:MemoryObject,item:T.Group,w:number,d:number,floor:number){
+  const contact=add(desk,new T.PlaneGeometry(w,d),shadow.material.clone(),item.position.x,floor,item.position.z)
+  contact.rotation.x=-Math.PI*.5
+  const rest=item.position.clone()
+  let from=0,to=0,start=-Infinity
+  function pose(now:number){
+   const q=pickup(id,from,to,reduced?1:(now-start)/1000)
+   item.rotation.set(q.x,q.yaw,q.tilt,'YXZ')
+   item.position.set(rest.x,rest.y+q.y,rest.z+q.z)
+   contact.rotation.z=q.yaw;contact.material.opacity=q.opacity
+   contact.position.z=rest.z+q.z
+   if(reduced||now-start>=756)start=-Infinity
+  }
+  return {
+   turn(count:number){
+    start=performance.now();from=item.rotation.y;to=count*stride(id)
+    item.userData.turn=count
+    if(reduced)pose(start)
+   },
+   tick(now:number){if(start!==-Infinity)pose(now)}
+  }
+ }
+ const memories={ring:souvenir('ring',ring,.048,.04,.1728),tape:souvenir('tape',tape,.19,.064,.0206)}
+ let wound=0
+ const spool=(seconds:number)=>{
+  if(reduced)return
+  wound=seconds
+  reels[0].rotation.z=seconds*2.88
+  reels[1].rotation.z=seconds*3.71
+ }
  for(const [x,z,width,depth] of [[-.302,-.211,.192,.226],[-.153,-.211,.192,.226],[.015,-.132,.081,.047]])add(desk,new T.PlaneGeometry(width,depth),shadow.material,x,.17286,z).rotation.x=-Math.PI*.5
- const frozen=new Set<T.Object3D>([...Object.values(targets),...boom.moving,...casework.moving,...sets.map(s=>s.pivot),earLead.wire,laptop,glass,...cones,...preamp.moving,...deck.moving,...playable,strip])
+ const frozen=new Set<T.Object3D>([...Object.values(targets),...reels,...boom.moving,...casework.moving,...sets.map(s=>s.pivot),earLead.wire,laptop,glass,...cones,...preamp.moving,...deck.moving,...playable,strip])
  // Merge rigid parts by material within each independent pivot.
  const batches=new Map<T.Object3D,Map<T.Material,T.Mesh[]>>()
  studio.updateMatrixWorld(true)
@@ -400,7 +363,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   for(const o of meshes){o.removeFromParent();o.geometry.dispose()}geo.forEach(g=>g.dispose())
  }))
  studio.traverse(o=>{if(o instanceof T.Mesh&&!o.material.transparent){o.castShadow=true;o.receiveShadow=true}})
- let night=false,tray=false,lit=false,tilt=0,arm=0,openAngle=0,lift='',opened=false,turned=0,spun=0
+ let night=false,tray=false,lit=false,tilt=0,arm=0,openAngle=0,lift='',opened=false
  function act(id:string,value?:number){
   if(id==='note'&&value!==undefined){pressed=value;release=performance.now()+165}
   if(id==='desk'||id==='key'){tray=!tray;if(!tray&&lift==='mouse')lift=''}
@@ -409,8 +372,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   if(id==='mic')tilt=value===undefined?(tilt>.5?0:1):T.MathUtils.clamp(value,0,1)
   if(id==='phone'){lit=!lit;glass.material=mat(lit?blue:black)}
   if(id==='buds')opened=!opened
-  if(id==='tape')turned+=Math.PI
-  if(id==='ring')spun+=Math.PI/3
+  if(id==='tape'||id==='ring')memories[id].turn(value??((targets[id].userData.turn??0)+1))
   if(['ath','aiaiai','mouse'].includes(id))lift=lift===id?'':id
   if(id==='mac'||id==='monitor'){left.emissiveIntensity=1.22;right.emissiveIntensity=1.22}
  }
@@ -434,7 +396,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   boom.pose(arm)
   openAngle=ease(openAngle,opened?1:0,dt)
   casework.pose(openAngle)
-  tape.rotation.y=ease(tape.rotation.y,turned,dt);ring.rotation.y=ease(ring.rotation.y,spun,dt)
+  memories.tape.tick(now);memories.ring.tick(now)
   // The left pair first slides through the gap between the speaker and the
   // screen. The other pair fits under the display and comes straight forward.
   for(const set of sets){
@@ -459,7 +421,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   if(lcdBounds.intersectsObject(builtIn)||lcdBounds.intersectsObject(external))updateLCD()
   ripple.tick(dt,c);furnishings(dt,c,night)
  }
- return {ripple,proof:spin.proof,printSign:spin.print,targets,tick,act,armPosition:()=>tilt,
+ return {ripple,spool,wound:()=>wound,proof:spin.proof,printSign:spin.print,targets,tick,act,armPosition:()=>tilt,
   engaged:(id:string)=>id==='buds'?opened:id==='mic'?tilt>.5:id==='desk'?tray:lift===id,
   putDown:(id:string)=>{if((lift==='aiaiai'||lift==='ath')&&lift!==id)lift=''},
   revealTray:()=>{tray=true}}

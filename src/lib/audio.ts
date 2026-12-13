@@ -1,3 +1,4 @@
+import {handling,passage} from './objects-foley'
 import {pitches as scale,voice,panFor} from './groove'
 import {movement} from './tactile'
 import {base} from './catalog'
@@ -68,6 +69,31 @@ export function fx(hz:number,pan=0,duration=.19){
  osc.connect(amp).connect(stereo).connect(fxBus);osc.start();osc.stop(time+duration+.05)
 }
 let mechanical:AudioBufferSourceNode|undefined
+// Shared FX bus keeps the level, mute and tab lifecycle identical to
+// the studio. Preserve separate stop envelopes when a turn interrupts play.
+export function memorySound(kind:'ring'|'tape',side?:0|1){
+ if(document.hidden||!controls.fx)return
+ init()
+ const pcm=side===undefined?handling(kind,ctx.sampleRate):passage(side,ctx.sampleRate)
+ const buffer=ctx.createBuffer(1,pcm.length,ctx.sampleRate)
+ buffer.copyToChannel(pcm,0)
+ const source=ctx.createBufferSource(),trim=ctx.createGain(),pan=ctx.createStereoPanner()
+ source.buffer=buffer;pan.pan.value=kind==='ring'?.17:-.07
+ source.connect(trim).connect(pan).connect(fxBus)
+ const start=ctx.currentTime
+ let stopped=false
+ source.onended=()=>{source.disconnect();trim.disconnect();pan.disconnect();stopped=true}
+ source.start(start)
+ return {
+  seconds:()=>Math.min(buffer.duration,ctx.currentTime-start),
+  stop(){
+   if(stopped)return
+   stopped=true
+   trim.gain.setTargetAtTime(0,ctx.currentTime,.007)
+   source.stop(ctx.currentTime+.046)
+  }
+ }
+}
 export function touchSound(id:string,opening:boolean,hz:number){
  if(id!=='mic'&&id!=='buds'&&id!=='ath'&&id!=='aiaiai'&&id!=='desk'){fx(hz);return}
  if(!controls.fx||document.hidden)return

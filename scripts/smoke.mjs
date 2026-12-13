@@ -3,6 +3,7 @@ import './groove.mjs'
 import './grove.mjs'
 import './street.mjs'
 import './club.mjs'
+import './keepsakes.mjs'
 import fs from 'node:fs'
 import {strict as assert} from 'node:assert'
 const json=name=>JSON.parse(fs.readFileSync('src/'+name+'.json'))
@@ -21,7 +22,7 @@ for(const lang of ['',...Object.keys(langs)]){
  assert(!/href="[^"]*_astro[^"]*\/(?:desktop|domain|run|forest|cinema|rome|sea|mars|flight|ether|return|bari)\./.test(html),'early game or desktop dependency')
  const proposal=html.match(/<aside id="collab"[^>]*>(.*?)<\/aside>/s)?.[1]
  const locale=langs[lang||'it']
- assert(locale.foil)
+ assert(locale.foil&&locale.yourBrand&&locale.demoTrace)
  for(const key of Object.keys(inks))assert(locale[key]?.trim(),lang+' '+key)
  assert.equal(new Set(Object.keys(inks).map(k=>locale[k])).size,Object.keys(inks).length)
  assert(proposal?.includes(locale.sponsor)&&proposal.includes(locale.pitch)&&proposal.includes(locale.invite))

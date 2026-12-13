@@ -20,7 +20,23 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
  const caption=copy('label',tools,'')
  caption.append(t.labelName)
  const input=copy('input',caption,'')
- input.type='text';input.dir='auto';input.autocomplete='off';input.spellcheck=false;input.maxLength=18;input.placeholder='Camera Mia';input.value=initial?.name??''
+ input.type='text';input.dir='auto';input.autocomplete='off';input.spellcheck=false;input.maxLength=18;input.placeholder=t.yourBrand
+ const original=initial?.name===t.yourBrand?'':initial?.name??''
+ input.value=original
+ // A visitor returning from the lightbox sees the same pressing on the invitation.
+ // Keep it decorative so only the real turntable enters the tab order.
+ const proof=initial?host.closest<HTMLElement>('.proposal'):null
+ const art=proof?.querySelector<HTMLElement>('.orb')
+ let echo:HTMLElement|undefined
+ if(proof&&art){
+  proof.classList.add('printed')
+  const cover=copy('span',art,'plinth proofCover')
+  const record=copy('span',cover,'wax')
+  record.dir='ltr'
+  const tag=label.cloneNode(true) as HTMLElement
+  record.append(tag)
+  echo=tag.querySelector<HTMLElement>('.imprint')!
+ }
  const play=copy('button',tools,'audition')
  play.type='button'
  const colors=copy('div',shell,'finishes')
@@ -39,16 +55,19 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
   selected.textContent=t.foil+' · '+t[key]
   swatches.forEach(item=>item.swatch.setAttribute('aria-pressed',String(item.key===key)))
   const foil=inks[key]
-  for(const k of ['light','base','edge'] as const)shell.style.setProperty('--foil-'+k,foil[k])
+  for(const k of ['light','base','edge'] as const){
+   shell.style.setProperty('--foil-'+k,foil[k])
+   proof?.style.setProperty('--foil-'+k,foil[k])
+  }
  }
  color(ink)
  const view=copy('button',shell,'seeSign')
  view.type='button';view.textContent=t.seeSign+'  ↗'
  const status=copy('span',shell,'printStatus');status.role='status'
+ const brand=()=>Array.from(input.value.replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,'').trim()).slice(0,18).join('')||t.yourBrand
  view.onclick=async()=>{
   view.disabled=true;stop();status.textContent=t.load
-  const name=input.value.trim().replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,'').slice(0,18)
-  const shown=await wall({name:name||'Camera Mia',ink})
+  const shown=await wall({name:brand(),ink})
   status.textContent=shown?'':t.error;view.disabled=false
   if(shown)shell.open=false
  }
@@ -63,8 +82,9 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
  }
  setPlay()
  function title(){
-  const name=Array.from(input.value.trim()).slice(0,18).join('')||'Camera Mia'
+  const name=brand()
   mark.textContent=name;mark.style.fontSize=Math.min(8.7,51/(Array.from(name).length*.74))+'cqi'
+  if(echo){echo.textContent=name;echo.style.fontSize=mark.style.fontSize}
  }
  input.oninput=title;title()
  function rotate(){
@@ -151,7 +171,7 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
  }
  function close(){
   stop();status.textContent='';watch?.disconnect();document.removeEventListener('visibilitychange',hide)
-  input.value='';angle=0;color('copper');title();rotate()
+  input.value=original;angle=0;color(initial?.ink??'copper');title();rotate()
  }
  return ()=>{shell.ontoggle=null;close();shell.remove()}
 }

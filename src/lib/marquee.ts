@@ -28,13 +28,17 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
   const tone=inks[ink]
   rim.color.set(tone.edge)
   const wash=ctx.createRadialGradient(1275,388,10,1275,388,742)
-  wash.addColorStop(0,tone.light);wash.addColorStop(.24,tone.edge);wash.addColorStop(.59,tone.wash);wash.addColorStop(1,'#140e15')
+  wash.addColorStop(0,name?tone.light:'#ed4914');wash.addColorStop(.24,name?tone.edge:'#7b2027')
+  wash.addColorStop(.59,name?tone.wash:'#360f22');wash.addColorStop(1,'#140e15')
   ctx.fillStyle=wash;ctx.fillRect(0,0,1536,768)
   ctx.direction=rtl?'rtl':'ltr';ctx.textAlign=rtl?'right':'left'
   if(name){
    line(t.badge.toUpperCase()+'   /   '+t.proof.toUpperCase(),78,47,tone.light,832)
    line(name,224,132,'#fff6df',832)
-  }else line(t.badge.toUpperCase(),220,179,'#fff6df',832)
+  }else{
+   line(t.sponsor.toUpperCase(),91,70,tone.light,832)
+   line(t.yourBrand,240,143,'#fff6df',832)
+  }
   ctx.direction='ltr';ctx.textAlign='left'
   ctx.fillStyle=tone.base;ctx.font='800 216px "Manrope Variable", Arial, sans-serif'
   ctx.fillText('€50K+',70,467,822)
@@ -48,7 +52,52 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
  const map=new T.CanvasTexture(paper);map.colorSpace=T.SRGBColorSpace;map.anisotropy=lite?2:6
  const sign=new T.Mesh(new T.PlaneGeometry(.732,.366),new T.MeshBasicMaterial({map,toneMapped:false}))
  sign.position.z=.052;root.add(sign)
- const copper=new T.MeshStandardMaterial({color:0xff863b,metalness:.7,roughness:.22,emissive:0xe93b0c,emissiveIntensity:.33,envMapIntensity:3.1})
+ // A small light inside the sculpture. The filaments catch a broad warm key
+ // and a narrow rim as they turn. No extra light or post-processing pass.
+ const copper=new T.ShaderMaterial({
+  toneMapped:false,
+  vertexShader:`
+   varying vec3 axis;
+   varying vec3 surface;
+   varying vec3 tint;
+   void main(){
+    vec4 pos=vec4(position,1.);
+    vec3 n=normal;
+    tint=vec3(1.);
+    #ifdef USE_INSTANCING
+     pos=instanceMatrix*pos;
+     n=mat3(instanceMatrix)*normal;
+    #endif
+    #ifdef USE_INSTANCING_COLOR
+     tint=instanceColor;
+    #endif
+    axis=normalize(normalMatrix*n);
+    vec4 eye=modelViewMatrix*pos;
+    surface=-eye.xyz;
+    gl_Position=projectionMatrix*eye;
+   }`,
+  fragmentShader:`
+   varying vec3 axis;
+   varying vec3 surface;
+   varying vec3 tint;
+   void main(){
+    vec3 n=normalize(axis);
+    vec3 v=normalize(surface);
+    vec3 key=normalize(vec3(-.6,.81,.39));
+    float diffuse=clamp(.5+.5*dot(key,n),0.,1.);
+    float edge=pow(1.-clamp(dot(n,v),0.,1.),2.);
+    float gleam=pow(max(0.,dot(n,normalize(key+v))),10.);
+    #ifndef SOLAR_CORE
+     vec3 metal=mix(vec3(.4,.014,.006),vec3(1.,.51,.17),diffuse)*tint;
+     vec3 c=metal+vec3(1.,.64,.36)*(1.55*gleam+.62*edge);
+    #else
+     vec3 c=mix(vec3(.96,.034,.002),vec3(1.,.66,.08),diffuse*diffuse);
+     c+=vec3(1.,.72,.35)*(edge+.5*gleam);
+    #endif
+    gl_FragColor=vec4(c,1.);
+    #include <colorspace_fragment>
+   }`
+ })
  const count=21,hoops=new T.InstancedMesh(new T.TorusGeometry(.098,.0049,lite?6:10,lite?48:80),copper,count)
  const spool=new T.Object3D()
  for(let i=0;i<count;i++){
@@ -59,7 +108,10 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
   hoops.setMatrixAt(i,spool.matrix)
   hoops.setColorAt(i,new T.Color(i%4===0?0xfff9ea:0xffac55))
  }
- hoops.position.set(.199,0,.181);hoops.scale.setScalar(.85);root.add(hoops)
+ hoops.position.set(.184,0,.196);hoops.scale.setScalar(.76);root.add(hoops)
+ const centre=copper.clone();centre.defines={SOLAR_CORE:1}
+ const sun=new T.Mesh(new T.SphereGeometry(.056,lite?20:36,lite?12:24),centre)
+ hoops.add(sun)
  // Wall spill is a single transparent quad, excluded from pointer picking.
  const spill=document.createElement('canvas');spill.width=320;spill.height=220
  const s=spill.getContext('2d')!;s.shadowColor='#fff';s.shadowBlur=28;s.fillStyle='#fff'

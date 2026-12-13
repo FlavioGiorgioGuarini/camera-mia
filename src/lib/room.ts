@@ -29,7 +29,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  lightRoom()
  r.shadowMap.enabled=!lite;r.shadowMap.type=T.PCFShadowMap
- const {ripple,proof,printSign,targets,act,tick,revealTray,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced,t)
+ const {ripple,spool,wound,proof,printSign,targets,act,tick,revealTray,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced,t)
  host.append(el);s.background=new T.Color(0x282534)
  const status=document.createElement('span');status.id='tip';status.role='status';dialog.append(status)
  let timer=0
@@ -71,6 +71,12 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    const d=Math.max((pad?.234:.165)/tan,(pad?.245:.189)/(tan*c.aspect))
    if(!pad)p.x-=.03
    goal.copy(p).add(v(-d*.557,d*.83,pad?-.041:0))
+  }
+  else if(id==='tape'||id==='ring'){
+   const tape=id==='tape',tan=Math.tan(c.fov*Math.PI/360)
+   const d=Math.max(tape?.189:.061,(tape?.082:.022)/(tan*c.aspect))
+   p.y+=tape?.015:.008
+   goal.copy(p).add(v(-d,d*.245,-d*.13))
   }
   else if(id==='sponsor')goal.copy(p).add(v(-Math.max(.82,.49/(c.aspect*Math.tan(c.fov*Math.PI/360))),.025,0))
   else if(id==='rack')goal.set(.73,.56,1.23)
@@ -246,7 +252,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   c.aspect=innerWidth/innerHeight;c.fov=c.aspect<1?74:55;c.updateProjectionMatrix();pixel=Math.min(lite?1:1.55,devicePixelRatio);r.setPixelRatio(pixel);r.setSize(innerWidth,innerHeight,false)
   if(!lite){post??=optics(r,s,c);post.resize(pixel)}
   if(mode==='home')home()
-  else if(!crossing&&['sponsor','push','volt','mirror'].includes(mode))focus(mode)
+  else if(!crossing&&['sponsor','push','volt','mirror','ring','tape'].includes(mode))focus(mode)
  }
  const pos=v(0,0,0)
  function draw(now:number){
@@ -274,7 +280,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   putDown(selected)
   if(selected==='ath'||selected==='aiaiai')cans(selected)
   if(detour&&c.position.distanceToSquared(clearance)<.0025)detour=false
-  const side=(innerWidth>=1050&&panel.open&&['push','volt','sponsor','mirror'].includes(mode))
+  const side=(innerWidth>=1050&&panel.open&&['push','volt','sponsor','mirror','ring','tape'].includes(mode))
   const offset=side?(panel.offsetWidth/2+innerWidth*.015)*(document.documentElement.dir==='rtl'?-1:1):0
   const fit=side?Math.min(1,c.aspect*(mode==='sponsor'?.57:.53)):1
   const nextZoom=T.MathUtils.damp(zoom,fit,13,dt)
@@ -352,12 +358,21 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  function inspect(id:string,label:string){
   const view=inspection(r,targets[id],label,reduced)
   closeup=view
-  return {...view,close:()=>{if(closeup===view)closeup=undefined}}
+  // A file opened from the computer can present the same object while
+  // the room is paused. Draw only the inspector on that shared context.
+  let preview=0,last=performance.now()
+  function render(now:number){
+   if(closeup!==view||running)return
+   if(!lost&&!document.hidden)view.draw(Math.min(.06,(now-last)/1000),s.environment)
+   last=now;preview=requestAnimationFrame(render)
+  }
+  if(!running)preview=requestAnimationFrame(render)
+  return {...view,close:()=>{cancelAnimationFrame(preview);if(closeup===view)closeup=undefined}}
  }
  const state=()=>{if(document.hidden||document.querySelector('#computer[open],#game[open]:not(.diving)'))pause();else resume()}
  document.addEventListener('visibilitychange',state)
  el.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;clean(false);pause();note(t.lost)})
  el.addEventListener('webglcontextrestored',()=>{lightRoom();lost=false;status.textContent='';state()})
  window.addEventListener('resize',resize);resize();home();c.position.copy(goal);aim.copy(look)
- return {printSign,proof,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
+ return {turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
 }

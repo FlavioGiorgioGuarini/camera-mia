@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {stride} from './lift'
 
 // Render the same object and materials as the desk. A small viewport on the existing
 // context avoids keeping another WebGL renderer alive when the card is dismissed.
@@ -14,6 +15,9 @@ export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:strin
  // The boom cable shares a live vertex buffer. Match its moving joints
  // to the source before rendering the inspector, including while sliding.
  const joints:[T.Object3D,T.Object3D][]=[]
+ if(id==='tape'){
+  for(const name of ['supply','takeup'])joints.push([source.getObjectByName(name)!,shell.getObjectByName(name)!])
+ }
  if(arm){
   const pair=(a:T.Object3D,b:T.Object3D)=>{
    if(a!==source&&a instanceof T.Group)joints.push([a,b])
@@ -25,12 +29,12 @@ export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:strin
  key.position.set(-1,1,1.5);rim.position.set(2,.5,-1)
  stage.add(copy,key,rim,new T.HemisphereLight(0xfaf4f0,0x535f83,1.06))
  stage.background=new T.Color(0x0d1017)
- camera.position.z=arm?1.84:ring?.062:caseOnly?.127:headset?.397:.182
+ camera.position.z=arm?1.84:ring?.059:caseOnly?.127:headset?.397:.174
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:false})!
  canvas.width=790;canvas.height=500;canvas.className='inspect3d'
  canvas.setAttribute('aria-label',label);canvas.setAttribute('role','img')
- const initial=headset?1.19:caseOnly?.39:.129
- let pitch=initial,yaw=headset?-.72:0,dirty=true
+ const initial=headset?1.19:caseOnly?.39:ring?.189:.107
+ let pitch=initial,yaw=headset?-.72:(source.userData.turn??0)*stride(id),dirty=true
  copy.rotation.order='YXZ';copy.rotation.x=pitch;copy.rotation.y=yaw
  let held:number|undefined,x=0,y=0
  canvas.onpointerdown=e=>{
@@ -43,6 +47,16 @@ export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:strin
   x=e.clientX;y=e.clientY;dirty=true
  }
  canvas.onlostpointercapture=canvas.onpointercancel=e=>{if(held===e.pointerId)held=undefined}
+ if(id==='tape'||ring){
+  canvas.tabIndex=0
+  canvas.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight ArrowDown ArrowUp')
+  canvas.onkeydown=e=>{
+   if(e.key==='ArrowLeft'||e.key==='ArrowRight')yaw+=e.key==='ArrowLeft'?-.21:.21
+   else if(e.key==='ArrowDown'||e.key==='ArrowUp')pitch=T.MathUtils.clamp(pitch+(e.key==='ArrowDown'?.15:-.15),-1.47,1.47)
+   else return
+   e.stopPropagation();e.preventDefault();dirty=true
+  }
+ }
  const viewport=new T.Vector4()
  function draw(dt:number,env:T.Texture|null){
   for(const [a,b] of joints){
@@ -69,8 +83,8 @@ export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:strin
  return {canvas,draw,rotate:(count:number)=>{
   // Keep the text answer, physical side and puzzle progress in sync even after a drag.
   if(headset||caseOnly||arm){yaw+=Math.PI/3;pitch=initial;dirty=true;return}
-  const goal=count*(ring?Math.PI/3:Math.PI)
+  const goal=count*stride(id)
   const turns=Math.round((yaw-goal)/(2*Math.PI))
-  yaw=goal+turns*2*Math.PI;pitch=ring?.18:.104;dirty=true
+  yaw=goal+turns*2*Math.PI;pitch=initial;dirty=true
  }}
 }

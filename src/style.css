@@ -83,3 +83,14 @@ body:has(#visit[open]):not(:has(#computer[open])) #card[data-item]:not([data-ite
 #body .piano button{display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:10px 0;min-width:0;gap:7px;box-shadow:inset 0 -4px 0 #16171d40}
 #body .piano button.sounding{background:#ff744e;color:#101015;box-shadow:inset 0 3px 4px #27122361}
 #body .piano kbd{font:11px var(--mono);pointer-events:none}
+
+/* Souvenirs share the same controls with and without WebGL. */
+#body .keepsake{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;width:100%;min-width:0}
+#body .keepsake img{width:100%;aspect-ratio:1.58;max-height:43svh;object-fit:contain;background:#0d1017}
+#body .memoryControls{display:flex;flex-wrap:wrap;gap:8px}
+#body .memoryControls button{flex:1 1 auto;padding-inline:14px;min-height:44px}
+#body .memoryControls .playTrace{border-color:transparent;background:#ff895c;color:#191316;font-weight:650}
+#body .memoryControls [aria-pressed=true]{background:#98dce0;color:#101619}
+#body .keepsake .sideCode{font-size:14px;letter-spacing:.075em;line-height:1.45}
+#body .keepsake .trace{display:block;width:100%;height:34px;background:#0d1017;border-radius:4px;padding:3px}
+#body .keepsake small{font:400 14px/1.5 "Manrope Variable",sans-serif;text-transform:none;letter-spacing:normal;color:#d4d0c8}

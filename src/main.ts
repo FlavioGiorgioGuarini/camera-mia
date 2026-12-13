@@ -1,3 +1,4 @@
+import {keepsake} from './lib/replay'
 import type {Proof} from './lib/foil'
 import {pressing} from './lib/vinyl'
 import {consumeRetry,reopen} from './lib/crossing/recovery'
@@ -355,20 +356,9 @@ function openObject(id:string){
  case 'bed':say(t.bedInfo);action(t.lamp,124);break
  case 'lamp':action(t.change,148);break
  case 'tape':case 'ring':{
-  const ring=id==='ring';let object:HTMLElement
-  const model=visit.open?room?.inspect(id,label+' · '+t.rotate):undefined
-  if(model){object=model.canvas;onPanelClose=model.close}
-  else if(ring){const img=new Image();img.src=base+'art/leon.webp';img.alt=t.ring;object=img}
-  else {object=document.createElement('div');object.className='tape';object.textContent='A   /   DATA SISMIC   #01'}
-  body.append(object);const line=document.createElement('output');line.dir='ltr';line.setAttribute('aria-live','polite')
-  let angle=0;add(t.rotate,()=>{
-   angle++;move();fx(ring?726:176,0,.2)
-   if(model)model.rotate(angle)
-   else object.style.transform='perspective(500px) rotateY('+(ring?Math.sin(angle)*38:angle*180)+'deg)'
-   line.textContent=ring?'':angle%2?'B · 3 1 4 2':'A · DATA SISMIC #01'
-   window.dispatchEvent(new CustomEvent('cm:inspect',{detail:id}))
-  })
-  body.append(line);say(ring?t.trip:t.etna);if(!ring)link('Bandcamp',band);break
+  onPanelClose=keepsake(body,t,visit.open?room:undefined,id,label)
+  const ring=id==='ring'
+  say(ring?t.trip:t.etna);if(!ring)link('Bandcamp',band);break
  }
  case 'logo':link('VISIONOIR',vision);break
  case 'sponsor':{
