@@ -369,7 +369,9 @@ export function run(host:HTMLElement,o:Options){
    // Keeping the two spots attached avoids recompiling all lit materials
    // every time the torch is lowered to read a sheet or enter the car.
    const lit=lantern&&!w.cinematic&&chapter!==6
-   torch.visible=chapter===1||lit
+   // During a riding shot the bike provides the spot. Keep a zero-power
+   // slot on foot so that turning the torch off at XII doesn't relink the city.
+   torch.visible=chapter===1||lit||(chapter===2&&!w.driving)
    torch.intensity=lit?(w.beam??115):0
    if(chapter===1){torch.shadow.autoUpdate=lit;torch.shadow.needsUpdate=lit}
    const reading=chapter===1&&!!w.actions

@@ -1,3 +1,5 @@
+import {forecourt} from './rome-piazza'
+import {porta} from './rome-gate'
 import {hypogeum} from './rome-hypogeum'
 import {relics} from './rome-relics'
 import * as T from 'three'
@@ -565,7 +567,7 @@ export function* city(a:Art,g:T.Group,high:boolean){
         box(ch,0x292d2f,line.x,.034,line.z,.531-.017*(k-3.5)**2,.007,.031,hd)
       }
     }
-    if(d%30!==0)continue
+    if(d%30!==0||d>street.size-75)continue
     const side=(d%60?1:-1),post=along(p,hd,0,side*4.64)
     const lamp=along(p,hd,0,side*3.47)
     a.put(ch,'round',0x272d2c,post.x,3.4,post.z,.16,6.8,.16)
@@ -882,6 +884,7 @@ export function* amphitheatre(a:Art,g:T.Group,high:boolean){
   storm(g,high);vista(a,g,high)
   yield
   piazza(a,g,high)
+  forecourt(a,g,high)
   yield
   const ramp=passage.pts.slice(115)
   const intersects=(q:T.Vector3,low:number,high:number,pad:number)=>ramp.some(r=>r.y+2.35>=low&&r.y-.1<=high&&Math.hypot(r.x-q.x,r.z-q.z)<pad)
@@ -1000,18 +1003,7 @@ export function* amphitheatre(a:Art,g:T.Group,high:boolean){
   }
   box(g,0x735844,-75,-.22,0,249,.4,7.2,0,'wall')
   box(g,0x6d6055,161,-.22,0,135,.4,7.22,0,'wall')
-  const door=group(g)
-  for(const side of [-1,1]){
-    for(let i=0;i<6;i++)box(door,0x121314,92.01,2.67,side*(.139+i*.293),.258,5.15,.048,0,'iron')
-    for(let j=0;j<4;j++)box(door,0x342628,92.06,.35+1.39*j,side*.88,.09,.111,1.73,0,'iron')
-    box(door,0xaf794a,92.09,1.88,side*.244,.16,.68,.069,0,'iron')
-  }
-  box(door,0x271612,91.75,2.65,0,.4,5.3,6.9)
-  sign(door,'XII   •   SUB ARENA',92.18,2.78,0,3.74,.56,'#ffb990','#2c0807',pi/2)
-  for(const side of [-1,1]){
-    box(door,0xff6532,92.01,2.16,side*1.78,.09,4.3,.063,0,'light')
-    halo(door,0xff5d24,92.1,2.2,side*1.77,3,7)
-  }
+  const {door,open}=porta(a,g,high)
   const route=group(g)
 
   // Local planked ramps bank through the interior of the arena.
@@ -1098,5 +1090,5 @@ export function* amphitheatre(a:Art,g:T.Group,high:boolean){
   box(exit,0x081419,-2.16,1.51,0,.28,3.02,2.56)
   box(exit,0x82ffdb,-1.99,3.12,0,.09,.13,2.65,0,'light')
   sign(exit,'USCITA   ↗',-1.97,3.63,0,2.09,.46,'#bbffe9','#072e2a',pi/2)
-  return {route,fragment,door}
+  return {route,fragment,door,open}
 }

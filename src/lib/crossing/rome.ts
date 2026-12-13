@@ -1,3 +1,4 @@
+import {crossingAt,releaseAt,throughXII,thresholdTime,unlock} from './rome-entry'
 import {portion} from './staging'
 import {vigil} from './rome-vigil'
 import {nightShop} from './rome-checkout'
@@ -26,6 +27,8 @@ export const create:Factory=(w,raw)=>{
   let checkpointAt=0,flight=0,damageTimer=0,footfall=0
   const a=new Art(),main=group(scene),shop=group(main),roads=group(main),ruins=group(main)
   ruins.visible=roads.visible=false
+  let threshold=-1,closeTime=0
+  const glance=new T.Quaternion()
   let vault:Built<ReturnType<typeof amphitheatre>>|undefined
   let updateCity:Built<ReturnType<typeof city>>|undefined
   let till:Built<ReturnType<typeof nightShop>>|undefined
@@ -36,6 +39,7 @@ export const create:Factory=(w,raw)=>{
   sun.position.set(1,1.95,-1.7)
   const glow=new T.PointLight(0xff6318,24,18,1.72),warning=new T.PointLight(0xff1504,8,11,1.8)
   scene.add(sun,fill,glow,warning)
+  const vaultSky=new T.Color(0x160f11)
   const sky=new T.Color(0x3e5264),fog=new T.FogExp2(sky,high?.008:.013)
   scene.background=sky;scene.fog=fog
   const beacons=gates.map((d,i)=>{
@@ -89,8 +93,9 @@ export const create:Factory=(w,raw)=>{
   function showArena(){
     ruins.visible=!!vault&&(area==='roof'||area==='vault'||area==='street'&&street.size-s<290)
     if(vault){
-      vault.door.visible=area==='street'
-      vault.route.visible=area==='vault'||area==='roof'
+      vault.door.visible=area==='street'||area==='vault'
+      vault.route.visible=area==='vault'||area==='roof'||(area==='street'&&street.size-s<150)
+      vault.open(area==='vault'&&s<9?1:0)
     }
   }
   function* opening(){
@@ -119,6 +124,7 @@ export const create:Factory=(w,raw)=>{
   const save=()=>w.checkpoint({area,food,meters:Math.floor(s),count,bells,...(area==='street'?{chase}:{})} satisfies Save)
   function enter(next:Area,at=0,fresh=true){
     area=next;s=at;flight=0;w.cinematic=false;w.pitch=0;damageTimer=0;w.eye=1.64
+    threshold=-1;closeTime=0
     shop.visible=area==='store';roads.visible=area==='street'
     showArena()
     guard?.reset()
@@ -142,7 +148,7 @@ export const create:Factory=(w,raw)=>{
         }else{
           ride??=createRide(w,roads,text,harm)
           ride.mount(s,chase)
-          w.say(text.stick,6.6)
+          if(street.size-s>260)w.say(text.stick,6.6)
         }
         updateCity!(pos)
       }else w.say(count===12?text.climb:count?text.flee:text.vaultIntro)
@@ -159,6 +165,8 @@ export const create:Factory=(w,raw)=>{
   function move(f:Frame,track:Track,radius:number,cap=track.size){
     w.move(f,(x,z)=>{
       const h=track.nearest(x,z,s)
+      // A 3.2 m clear passage between the open leaves. Old saves can start outside it.
+      if(track===passage&&h.s<8.9&&(closeTime>0||s>=8.9||h.d>1.24))return false
       return h.d<=radius&&h.s<=cap&&(!count||h.s>=6.82)&&Math.abs(h.s-s)<8
     },walk(),sprint())
     s=track.nearest(pos.x,pos.z,s).s
@@ -201,11 +209,17 @@ export const create:Factory=(w,raw)=>{
     if(parked){
       if(!vault){w.hud(text.colosseum+' · XII',district(street.size));return}
       w.hud(text.colosseum+' · XII',district(street.size),text.open)
-      if(f.pressed){enter('vault');w.sound('impact')}
+      if(f.pressed){
+        glance.copy(w.camera.quaternion)
+        w.cinematic=true;threshold=0
+        w.hud(text.colosseum+' · XII')
+        cross(f)
+      }
       return
     }
     const result=ride!.tick(f,s,bells)
     s=result.s;chase=result.third
+    if(vault&&street.size-s<150)vault.route.visible=true
     updateCity!(pos);ruins.visible=!!vault&&street.size-s<275
     if(s-checkpointAt>385&&street.size-s>75){
       checkpointAt+=385;save();w.sound('click')
@@ -223,7 +237,28 @@ export const create:Factory=(w,raw)=>{
       save()
     }
   }
+  function cross(f:Frame){
+    const was=threshold
+    threshold+=f.dt
+    if(!f.skip&&!w.reduced){
+      const d=crossingAt(threshold)
+      throughXII(w.camera,glance,threshold,d,passage.point(d).y)
+      vault!.open(unlock(threshold))
+      sound.threshold(was,threshold)
+      if(threshold<thresholdTime)return
+    }
+    // A skip, a reduced-motion visit and the full scene share the same save.
+    enter('vault',releaseAt)
+    w.pitch=-.13
+    if(!f.skip&&!w.reduced){vault!.open(1);closeTime=1.65}
+    else sound.latch(0,true)
+  }
   function vaultTick(f:Frame){
+    if(closeTime>0){
+      closeTime=Math.max(0,closeTime-f.dt)
+      vault!.open(closeTime/1.65)
+      if(closeTime===0)sound.latch(.35,true)
+    }
     const watcher=guard!,{fragment}=vault!
     if(watcher.playing()){watcher.awaken(f);return}
     const next=shards[count]??passage.size
@@ -276,7 +311,8 @@ export const create:Factory=(w,raw)=>{
   function tick(f:Frame){
     if(!complete&&f.time>.10)complete=portion(backlog,high?2.35:1.75)
     footfall+=f.dt;damageTimer-=f.dt;breath-=f.dt
-    if(flight)fly(f)
+    if(threshold>=0)cross(f)
+    else if(flight)fly(f)
     else if(area==='store')storeTick(f)
     else if(area==='street')streetTick(f)
     else if(area==='vault')vaultTick(f)
@@ -287,7 +323,7 @@ export const create:Factory=(w,raw)=>{
       if(d<2.66&&f.pressed){w.sound('click');w.done()}
     }
     const cave=area==='vault'&&pos.y< -.5
-    w.beam=area==='store'?shopBeam:area==='vault'?42:undefined
+    w.beam=area==='store'?shopBeam:area==='vault'?42:parked&&area==='street'?12:undefined
     sun.intensity=area==='store'&&!roads.visible||cave?0:1.28
     fill.intensity=area==='store'?1.41:cave?.46:1.13
     sky.setHex(cave?0x160f11:area==='store'?0x0e2224:0x263244)
@@ -301,10 +337,27 @@ export const create:Factory=(w,raw)=>{
       glow.position.copy(along(lamp,path.heading(at),0,at%60===0?-3.47:3.47))
       glow.position.y=6.17
       glow.intensity=63*Math.cos((s-at)*pi/spacing)**2
+      if(parked){glow.intensity=24;glow.position.set(94.6,3.54,-1.69)}
       glow.color.setHex(0xff9a51)
     }else{
       glow.color.setHex(0xff6318)
       glow.position.copy(area==='roof'?exit:lamp);glow.position.y+=cave?2.22:4.12
+    }
+    if(threshold>=0){
+      const outside=1-T.MathUtils.smoothstep(threshold,2.8,thresholdTime)
+      fill.intensity=.46+outside*.67;sun.intensity=outside*1.28
+      sky.lerp(vaultSky,1-outside);fog.color.copy(sky)
+      fog.density=.038-.03*outside
+      glow.position.copy(w.camera.position);glow.position.y+=.86
+      glow.position.z-=.78*outside
+      glow.color.setHex(0xffa354)
+      glow.intensity=14+outside*3.1
+      if(threshold>4.24){
+        const fade=T.MathUtils.smoothstep(threshold,4.24,thresholdTime)
+        const end=passage.point(releaseAt);end.y+=2.22
+        glow.position.lerp(end,fade)
+        glow.color.setRGB(1,.37-.245*fade,.093*(1-fade))
+      }
     }
     if(flight){
       glow.position.copy(w.camera.position);glow.position.y+=.36;glow.position.z+=.37
@@ -313,6 +366,7 @@ export const create:Factory=(w,raw)=>{
     if(guard?.playing()){sun.intensity=0;fill.intensity=.205;fog.density=.056}
     guard?.lights()
     rain.visible=!w.reduced&&!cave&&area!=='store'
+    if(threshold>=0||parked&&area==='street')rain.visible=false
     if(rain.visible){
       rain.position.copy(w.cinematic?w.camera.position:pos)
       for(let i=1;i<drops.length;i+=6){

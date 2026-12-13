@@ -1,6 +1,8 @@
 import * as T from 'three'
 import type {World,Frame} from './api'
 import {along,clamp,district,group,pi,street,vec,yaw} from './rome-art'
+import {flightFromXII} from './rome-flock'
+import {piazzaCamera,revealAt} from './rome-entry'
 import {createBike} from './rome-bike'
 import {createHorde} from './rome-horde'
 import type labels from './rome-hud.json'
@@ -68,6 +70,8 @@ function motor(audio:World['audio']){
 
 export function createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,pan:number)=>void){
   const rig=group(roads),model=createBike(rig,w.high),crowd=createHorde(rig,w.high)
+  const wings=flightFromXII(rig,w.high)
+  let airborne=-1
   const {giant,mobs}=crowd,cam=w.camera,far=cam.far,zoom=cam.zoom
   w.camera.add(model.cockpit)
   model.cockpit.visible=rig.visible=false
@@ -78,10 +82,11 @@ export function createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,p
   rig.add(contact)
   let launched=false,third=false,age=0,side=0,lean=0,kph=0,motion=0
   let engine:ReturnType<typeof motor>,warned=-1,mid=0,intro=false,active=false
-  let inRearView=false
+  let inRearView=false,keepView=false
   function mount(s:number,chase:boolean){
     active=rig.visible=w.cinematic=w.driving=true
-    third=chase;launched=false;side=lean=kph=age=motion=0
+    airborne=-1;wings(-1)
+    keepView=s>street.size-revealAt+2;third=chase;launched=false;side=lean=kph=age=motion=0
     intro=s<1;mid=s>1280?2:0
     w.kph=0
     cam.far=Math.max(1050,far);cam.updateProjectionMatrix()
@@ -126,9 +131,10 @@ export function createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,p
     const dt=f.dt,steer=clamp(f.right,-1,1),throttle=clamp(f.forward,0,1),brake=clamp(-f.forward,0,1)
     if(!launched&&f.pressed){
       launched=true;age=0;engine=motor(w.audio);w.sound('rush')
-      w.say(text.streetIntro,3.5)
+      if(prev<street.size-revealAt-154)w.say(text.streetIntro,3.5)
     }else if(launched&&f.pressed){
       if(inRearView){mid=2;intro=false}
+      else if(!keepView&&!w.reduced&&street.size-prev<revealAt){keepView=true;third=false}
       else third=!third
     }
     let s=prev
@@ -148,6 +154,11 @@ export function createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,p
     }
     const left=street.size-s,ratio=kph/240
     const {target,danger}=obstacles(f,prev,s)
+    if(airborne<0&&launched&&left<revealAt&&!w.reduced){
+      airborne=0
+      w.sound('rush',-.53)
+    }
+    if(airborne>=0)wings(airborne+=dt)
     const rear=!w.reduced&&launched&&((intro&&age<1.38)||(mid>0&&mid<1.42))
     const near=heading(s,3.55),hd=heading(s,5+ratio*10)
     const bend=wrap(heading(s+7+ratio*9,8)-hd)
@@ -155,11 +166,14 @@ export function createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,p
     lean=followed(lean,leanTarget,dt,7)
     w.pos.copy(offset(s,side));w.yaw=hd
     const p=w.pos
-    model.bike.visible=rear||!launched||third
+    const reveal=launched&&!keepView&&!w.reduced&&left<revealAt
+    model.bike.visible=reveal||rear||!launched||third
     model.cockpit.visible=!model.bike.visible
     model.bike.position.copy(p);model.bike.rotation.set(0,near,lean,'YXZ')
     contact.position.copy(p);contact.position.y=.048;contact.rotation.y=near
     light.position.copy(p);light.position.y=.94
+    // Dip the headlamp on the approach so the bronze hub keeps its relief.
+    light.intensity=(w.high?246:166)*(.025+.975*T.MathUtils.smoothstep(left,1,39))
     light.target.position.copy(offset(Math.min(s+19,street.size),side*.37))
     light.target.position.y=.053
     const eyeBob=w.reduced?0:Math.sin(f.time*18)*ratio*.007
@@ -167,6 +181,8 @@ export function createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,p
       cam.position.copy(offset(s+8.86,side*.16));cam.position.y=1.174
       cam.rotation.set(.311,hd+pi,0,'YXZ')
       if(!inRearView)w.sound('pulse',.15)
+    }else if(reveal){
+      piazzaCamera(cam,p,left)
     }else if(model.bike.visible){
       // Follow the centreline through hairpins rather than putting the
       // external camera inside a parked car or on the opposite sidewalk.

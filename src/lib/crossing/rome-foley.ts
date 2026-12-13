@@ -94,5 +94,26 @@ export function vaultAudio(audio:World['audio']){
   knock(left?515:658,492,.43,.021*v,pan,.05)
   knock(221,76,.47,.057*v,-.68*pan,.151,true)
  }
- return {latch,collect,travel,wake,tread,dispose(){for(const src of sources)src.stop();sources.clear()}}
+ // Cross each physical stop once even when the frame step changes.
+ function threshold(from:number,to:number){
+  const hit=(at:number)=>from<at&&at<=to
+  for(const pan of [-.7,.7]){
+   const later=pan>0?.14:0
+   if(hit(1.29+later))latch(pan)
+   if(hit(1.596+later)){
+    knock(127,48,.84,.062,pan)
+    knock(523,162,1.08,.104,pan,0,true)
+    knock(287,248,.82,.014,pan,.09)
+   }
+   if(hit(2.866+later)){
+    latch(pan,true);knock(93,39,.63,.057,pan)
+    knock(278,71,.52,.094,-pan,.092,true)
+   }
+  }
+  for(const [i,t] of [.37,.86,1.36,3.27,3.74,4.2,4.67].entries())if(hit(t)){
+   knock(206,65,.19,.037,i%2?.13:-.13)
+   knock(860,104,.28,.044,i%2?.15:-.15,.016,true)
+  }
+ }
+ return {threshold,latch,collect,travel,wake,tread,dispose(){for(const src of sources)src.stop();sources.clear()}}
 }
