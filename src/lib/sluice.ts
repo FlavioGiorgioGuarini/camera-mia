@@ -1,6 +1,7 @@
 // A radius of one reaches the top of the screen. The front travels over
 // the actual game canvas, using the same polar curve as the mercury rim.
 // This avoids copying frames between two WebGL contexts on mobile.
+export const liquidLayer=2
 export function reach(t:number,aspect:number){
  return (t*t*(3-2*t)*1.17*Math.hypot(aspect,1))-.012
 }

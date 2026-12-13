@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {beads,impulses,silver,waveVertex} from './mercury.ts'
-import {reach} from './sluice.ts'
+import {reach,liquidLayer} from './sluice.ts'
 
 // A view through the mercury, authored entirely in this material. Nothing from
 // the campaign (including its audio and sky shaders) is needed in the studio.
@@ -127,6 +127,7 @@ export function pool(parent:T.Group,lite:boolean,reduced:boolean){
  })
  const grid=(low:boolean)=>new T.PlaneGeometry(.612,1.12,low?48:96,low?88:176)
  const film=new T.Mesh(grid(lite),surface)
+ film.layers.enable(liquidLayer)
  film.position.z=.006;film.userData.liquid=true;parent.add(film)
  const spray=beads(parent,lite,time)
  const glow=new T.PointLight(0x71deff,.34,1.7)

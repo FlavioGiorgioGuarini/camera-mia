@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {flank} from './sluice.ts'
+import {flank,liquidLayer} from './sluice.ts'
 
 // Time lives on the surface, and does not advance when the mirror is culled.
 // Keep four separate impacts so that dragging produces a spreading wake.
@@ -115,6 +115,7 @@ export function beads(parent:T.Group,lite:boolean,time:{value:number}){
  })
  const drops=new T.InstancedMesh(new T.SphereGeometry(1,12,8),mat,42)
  drops.frustumCulled=false;drops.raycast=()=>{};drops.name='Mercury · spray'
+ drops.layers.enable(liquidLayer)
  parent.add(drops)
  const q=new T.Object3D()
  const eye=new T.Vector3(),axis=new T.Vector3(0,0,1)

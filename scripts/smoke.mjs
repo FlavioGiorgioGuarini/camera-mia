@@ -77,12 +77,12 @@ for(const name of 'sea wave forest drive chase rupture store rome catacombs esca
  const f=dist+'crossing/'+name+'.mp3'
  assert(fs.statSync(f).size>50000,f)
 }
-for (const name of ['oak','lime','weave'])for(const kind of ['normal','roughness','albedo']){
+for (const name of ['oak','lime','weave','flax'])for(const kind of ['normal','roughness','albedo']){
  if(name==='weave'&&kind==='albedo')continue
  const file=dist+'materials/'+name+'-'+kind+'.webp'
  assert.equal(fs.readFileSync(file).toString('ascii',8,12),'WEBP',file)
 }
-console.log('PASS · 14 audio files, 8 material maps, ODbL database')
+console.log('PASS · 14 audio files, 11 material maps, ODbL database')
 const orbit=dist+'orbit/'
 const visitor=fs.readFileSync(orbit+'grey.glb')
 assert.equal(visitor.readUInt32LE(8),visitor.length)

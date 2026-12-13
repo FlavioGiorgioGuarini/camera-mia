@@ -32,7 +32,12 @@ function combine(p:T.Group){
  }
  buckets.forEach((items,m)=>{
   if(items.length<2)return
-  const parts=items.map(o=>{o.updateMatrix();return (o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).applyMatrix4(o.matrix)})
+  const indexed=items.every(o=>o.geometry.index)
+  const parts=items.map(o=>{
+   o.updateMatrix()
+   const copy=!indexed&&o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()
+   return copy.applyMatrix4(o.matrix)
+  })
   const merged=mergeGeometries(parts)
   if(merged){part(p,merged,m);for(const child of items){p.remove(child);child.geometry.dispose()}}
   parts.forEach(g=>g.dispose())
@@ -93,10 +98,10 @@ export function ferryman(boat:T.Group,body:T.Group,head:T.Group,wood:T.Material,
  combine(truss)
  // An oar pivots inside a fixed bronze rowlock. The right hand is a child
  // of the handle, and an analytic two-link chain solves its elbow each tick.
- const pivot=group(boat,.925,.749,-.85),scull=group(pivot)
+ const pivot=group(boat,.967,.873,-.64),scull=group(pivot)
  const clamp=group(pivot)
  const eye=loop(clamp,brassDark,.072,.012,0);eye.rotation.y=pi/2
- rod(clamp,V(0,-.19,0),V(0,-.065,0),.021,brass)
+ rod(clamp,V(0,-.135,0),V(0,-.065,0),.021,brass)
  rod(scull,V(-.837,0,0),V(1.48,0,0),.023,wood,.032)
  for(let i=0;i<12;i++){
   const x=i<10?-.076+i*.014:i===10?-.819:1.26
@@ -168,7 +173,7 @@ export function ferryman(boat:T.Group,body:T.Group,head:T.Group,wood:T.Material,
  return (t:number,speaking:boolean,motion:number,tip:T.Vector3,heel:T.Vector3)=>{
   const hush=beat(t,65,68),sweep=t*1.16
   const action=(1-hush)*(.46+.54*motion)
-  scull.rotation.set(.21*Math.cos(sweep)*action,.43*Math.sin(sweep)*action,-.42+.171*Math.cos(sweep)*action,'YZX')
+  scull.rotation.set(.21*Math.cos(sweep)*action,.43*Math.sin(sweep)*action,-.486+.175*Math.cos(sweep)*action,'YZX')
   scull.localToWorld(tip.set(2.035,0,0))
   scull.localToWorld(heel.set(1.21,0,0))
   const ask=(beat(t,31.9,33)-beat(t,35,36))+(beat(t,59,61)-beat(t,65,66.7))

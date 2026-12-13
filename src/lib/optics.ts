@@ -37,8 +37,10 @@ export function optics(r:T.WebGLRenderer,s:T.Scene,c:T.Camera){
  return {resize:(ratio:number)=>{
   composer.setPixelRatio(ratio);composer.setSize(innerWidth,innerHeight)
   fxaa.uniforms.resolution.value.set(1/(innerWidth*ratio),1/(innerHeight*ratio))
- },render:()=>{
-  geometryCamera.copy(c,false);geometryCamera.layers.set(0)
+ },render:(covered=false)=>{
+  // There are no studio contact shadows on the opaque mercury.
+  ao.enabled=!covered
+  if(ao.enabled){geometryCamera.copy(c,false);geometryCamera.layers.set(0)}
   composer.render()
  }}
 }

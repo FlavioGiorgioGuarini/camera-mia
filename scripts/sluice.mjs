@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { Group, PerspectiveCamera, Vector2 } from 'three'
-import { gateClock, opening, rendezvous } from '../src/lib/sluice.ts'
+import { liquidLayer, gateClock, opening, rendezvous } from '../src/lib/sluice.ts'
 import { impulses } from '../src/lib/mercury.ts'
 import { pool } from '../src/lib/portal.ts'
 
@@ -63,6 +63,11 @@ for (const still of [false,true]) {
   const panel = pool(frame,true,still)
   const film = frame.children.find(m => m.userData.liquid)
   const drops = frame.children.find(m => m.isInstancedMesh)
+  assert(film.layers.test(camera.layers)&&drops.layers.test(camera.layers))
+  camera.layers.set(liquidLayer)
+  assert(film.layers.test(camera.layers)&&drops.layers.test(camera.layers))
+  assert(!frame.layers.test(camera.layers))
+  camera.layers.set(0)
   const fields = film.material.uniforms
   camera.position.z = .8
   camera.updateMatrixWorld()

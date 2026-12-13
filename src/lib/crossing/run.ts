@@ -295,6 +295,14 @@ export function run(host:HTMLElement,o:Options){
   if(chapter===0)sound.speak(elapsed)
   frame=requestAnimationFrame(draw)
  }
+ function illuminate(){
+  // Compile and draw with the same light inventory. The forest keeps
+  // a zero-power slot while reading and the bike supplies Rome's spot.
+  const lit=lantern&&!w.cinematic&&chapter!==6
+  torch.visible=chapter===1||lit||(chapter===2&&!w.headlight)
+  torch.intensity=lit?(w.beam??115):0
+  if(chapter===1){torch.shadow.autoUpdate=lit;torch.shadow.needsUpdate=lit}
+ }
  let land:ReturnType<typeof shore>|undefined
  async function start(visit:Visit,washedAshore=false){
   const token=++serial
@@ -341,7 +349,10 @@ export function run(host:HTMLElement,o:Options){
     if(token===serial&&!signal.aborted)importFailed=true
     throw error
    })
-   const [module]=await Promise.all([code,sound.narration(chapter)])
+   // Start the wood and rigging while the guide's voice is decoding.
+   // A missing recording still leaves subtitles and local speech available.
+   const voice=sound.narration(chapter).catch(()=>{})
+   const module=chapter===0?await code:(await Promise.all([code,voice]))[0]
    if(token!==serial||signal.aborted)return
    const factory=chapter===1&&supplies?supplies:module
    const level:Level=await factory.create(w,visit.data)
@@ -356,7 +367,7 @@ export function run(host:HTMLElement,o:Options){
    if(level.ready||level.opening){
     // Compile in parallel with texture loading, including the oak on the boat.
     // Leave the gameplay clock stopped until the first GPU upload.
-    if(w.headlight)torch.visible=false
+    illuminate()
     r.compile(scene,camera)
     level.warmup?.(r)
     const textures=level.ready?await level.ready:[]
@@ -371,17 +382,27 @@ export function run(host:HTMLElement,o:Options){
      p.program&&!gl.getProgramParameter(p.program as WebGLProgram,ext.COMPLETION_STATUS_KHR)
     ))await breathe()
     if(!valid())return
-    for(const tex of textures)r.initTexture(tex)
+    for(let i=0;i<textures.length;i++){
+     r.initTexture(textures[i])
+     if(chapter===0){
+      await breathe()
+      if(!valid())return
+     }
+    }
     if(!w.cinematic){
      camera.position.copy(w.pos);camera.position.y+=w.eye
      camera.rotation.set(w.pitch,w.yaw,0,'YXZ')
     }
-    if(chapter!==0&&!document.hidden){
+    if(!document.hidden){
      level.beforeRender?.(r)
      glass.render(scene,camera,0,0,w.reduced)
      await breathe()
      if(!valid())return
     }
+   }
+   if(chapter===0){
+    await voice
+    if(token!==serial||signal.aborted||r.getContext().isContextLost())return
    }
    if(o.hold){
     await o.hold
@@ -426,14 +447,7 @@ export function run(host:HTMLElement,o:Options){
     w.camera.rotation.set(w.pitch,w.yaw,0,'YXZ')
    }
    if(land&&!land(elapsed,w.reduced,!!(f.forward||f.right),dt))land=undefined
-   // Keeping the two spots attached avoids recompiling all lit materials
-   // every time the torch is lowered to read a sheet or enter the car.
-   const lit=lantern&&!w.cinematic&&chapter!==6
-   // The parked bike also provides the spot during checkout. Keep a zero-power
-   // slot on foot so that turning the torch off at XII doesn't relink the city.
-   torch.visible=chapter===1||lit||(chapter===2&&!w.headlight)
-   torch.intensity=lit?(w.beam??115):0
-   if(chapter===1){torch.shadow.autoUpdate=lit;torch.shadow.needsUpdate=lit}
+   illuminate()
    const reading=chapter===1&&!!w.actions
    root.classList.toggle('cr-reading',reading)
    root.classList.toggle('cr-film',w.cinematic)

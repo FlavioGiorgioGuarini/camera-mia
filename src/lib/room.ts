@@ -2,7 +2,7 @@ import {roomMotion} from './room-motion'
 import {clipRay,sightLines,visibleHit} from './sight'
 import {surface} from './finish'
 import {gallery} from './awards'
-import {gateClock,opening,rendezvous} from './sluice'
+import {gateClock,opening,rendezvous,liquidLayer} from './sluice'
 import {inks,type Proof} from './foil'
 import {fishing} from './balcony'
 import {composition} from './framing'
@@ -493,6 +493,20 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    motionPath.update(dt,c.position,aim,goal,look)
   }
   c.lookAt(aim);c.updateMatrixWorld()
+  // The dialog already removes the HUD. Don't project or raycast hidden
+  // buttons. Once aligned, even the widest frustum fits inside the liquid.
+  if(gate&&travel===1){
+   ripple.tick(dt,c)
+   const mask=c.layers.mask
+   c.layers.set(liquidLayer)
+   try{if(!lite&&post)post.render(true);else r.render(s,c)}
+   finally{c.layers.mask=mask}
+   gate.painted()
+   if(aperture>=1)unmask()
+   if(running)frame=requestAnimationFrame(draw)
+   return
+  }
+  const used:number[][]=[]
   const project=(id:string)=>{
    targets[id].getWorldPosition(pos)
    if(id==='chair')pos.y+=.82
@@ -516,58 +530,59 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   }
   wallGallery(reduced?0:performance.now()*.001)
   let logo=project('logo');tick(dt,c,logo.z<1&&Math.abs(logo.x)<1&&Math.abs(logo.y)<1)
-  s.updateMatrixWorld()
-  // At a distance the printed button is only a few pixels high. Anchor a
-  // touch target below the lightbox until the print is big enough to read.
-  const callout=(b:HTMLButtonElement)=>{
-   if(!free&&mode!=='home')return
-   const center=targets.sponsor.getWorldPosition(pos)
-   const {x,y,z}=center
-   if(x-c.position.x<.18)return
-   pos.x-=.056;pos.project(c)
-   if(pos.z<0||pos.z>1||Math.abs(pos.x)>.92||Math.abs(pos.y)>.9)return
-   const cx=(pos.x*.5+.5)*innerWidth
-   const left=pos.set(x-.056,y,z-.366).project(c).x
-   const right=pos.set(x-.056,y,z+.366).project(c).x
-   const width=Math.abs(right-left)*innerWidth*.5
-   const threshold=Math.max(203,.225*innerHeight)+(b.hasAttribute('data-far')?20:0)
-   if(width>threshold)return
-   const px=T.MathUtils.clamp(cx,104,innerWidth-104)
-   // Prefer below the sign. When the thumb pad or the footer would
-   // cover the label, attach it to the top edge instead.
-   const pad=dpad.getBoundingClientRect()
-   // Keep the invitation clear of the mic below the portrait mount.
-   for(const edge of !free&&c.aspect<1?[1,-1]:[-1,1]){
-    const cy=(.5-pos.set(x-.056,y+edge*.207,z).project(c).y*.5)*innerHeight-edge*32
-    if(cy<104||cy>innerHeight-106)continue
-    if(px<pad.right+102&&cy>pad.top-30&&cy<pad.bottom+30)continue
-    return [px,cy]
-   }
-  }
-  // Reserve actual control footprints, including wrapped rows after a rotation.
-  const obstacles=[buttons,dpad,sill,dialog.querySelector('.hud')!]
-    .map(el=>el.getBoundingClientRect()).filter(b=>b.height>0&&b.width>0)
-  const used:number[][]=[]
-  markers.forEach((b,i)=>{
-   const id=spots[i],tag=id==='sponsor'?callout(b):undefined,p=project(id)
-   const x=tag?.[0]??(p.x*.5+.5)*innerWidth,y=tag?.[1]??((.5-p.y*.5)*innerHeight+(id==='logo'?34:0))
-   const radius=tag?100:23
-   const blocked=obstacles.some(rect=>x+radius+2>rect.left&&x-radius-2<rect.right&&y+25>rect.top&&y-25<rect.bottom)
-   if(id==='sponsor')b.toggleAttribute('data-far',!!tag)
-   b.hidden=blocked||(id==='lamp'&&(mode!=='home'||free))||((id==='push'||id==='adam'||id==='window')&&selected===id)||(mode==='guide')||p.z>1||p.z<0||x<26||x>innerWidth-26||y<85||y>innerHeight-106||used.some(([a,d,r])=>Math.abs(y-d)<53&&Math.abs(x-a)<radius+(r||24)+4)||(selected!==''&&selected!==id)
-   if(!b.hidden&&id!=='lamp'){
-    // A shifted badge must still refer to the real sign or display.
-    if(id==='sponsor'||id==='thm'||id==='boot')targets[id].getWorldPosition(anchor)
-    b.hidden=occluded(targets[id],anchor,now)
-   }
-   if(!b.hidden){used.push([x,y,tag?100:0]);b.style.left=x+'px';b.style.top=y+'px'}
-  })
+  if(!gate)placeMarkers()
   reflect(r,c)
   closeup?.draw(dt,s.environment)
   if(!lite&&post)post.render();else r.render(s,c)
-  gate?.painted()
-  if(aperture>=1)unmask()
   if(running)frame=requestAnimationFrame(draw)
+
+  function placeMarkers(){
+   s.updateMatrixWorld()
+   // At a distance the printed button is only a few pixels high. Anchor a
+   // touch target below the lightbox until the print is big enough to read.
+   const callout=(b:HTMLButtonElement)=>{
+    if(!free&&mode!=='home')return
+    const center=targets.sponsor.getWorldPosition(pos)
+    const {x,y,z}=center
+    if(x-c.position.x<.18)return
+    pos.x-=.056;pos.project(c)
+    if(pos.z<0||pos.z>1||Math.abs(pos.x)>.92||Math.abs(pos.y)>.9)return
+    const cx=(pos.x*.5+.5)*innerWidth
+    const left=pos.set(x-.056,y,z-.366).project(c).x
+    const right=pos.set(x-.056,y,z+.366).project(c).x
+    const width=Math.abs(right-left)*innerWidth*.5
+    const threshold=Math.max(203,.225*innerHeight)+(b.hasAttribute('data-far')?20:0)
+    if(width>threshold)return
+    const px=T.MathUtils.clamp(cx,104,innerWidth-104)
+    // Prefer below the sign. When the thumb pad or the footer would
+    // cover the label, attach it to the top edge instead.
+    const pad=dpad.getBoundingClientRect()
+    // Keep the invitation clear of the mic below the portrait mount.
+    for(const edge of !free&&c.aspect<1?[1,-1]:[-1,1]){
+     const cy=(.5-pos.set(x-.056,y+edge*.207,z).project(c).y*.5)*innerHeight-edge*32
+     if(cy<104||cy>innerHeight-106)continue
+     if(px<pad.right+102&&cy>pad.top-30&&cy<pad.bottom+30)continue
+     return [px,cy]
+    }
+   }
+   // Reserve actual control footprints, including wrapped rows after a rotation.
+   const obstacles=[buttons,dpad,sill,dialog.querySelector('.hud')!]
+     .map(el=>el.getBoundingClientRect()).filter(b=>b.height>0&&b.width>0)
+   markers.forEach((b,i)=>{
+    const id=spots[i],tag=id==='sponsor'?callout(b):undefined,p=project(id)
+    const x=tag?.[0]??(p.x*.5+.5)*innerWidth,y=tag?.[1]??((.5-p.y*.5)*innerHeight+(id==='logo'?34:0))
+    const radius=tag?100:23
+    const blocked=obstacles.some(rect=>x+radius+2>rect.left&&x-radius-2<rect.right&&y+25>rect.top&&y-25<rect.bottom)
+    if(id==='sponsor')b.toggleAttribute('data-far',!!tag)
+    b.hidden=blocked||(id==='lamp'&&(mode!=='home'||free))||((id==='push'||id==='adam'||id==='window')&&selected===id)||(mode==='guide')||p.z>1||p.z<0||x<26||x>innerWidth-26||y<85||y>innerHeight-106||used.some(([a,d,r])=>Math.abs(y-d)<53&&Math.abs(x-a)<radius+(r||24)+4)||(selected!==''&&selected!==id)
+    if(!b.hidden&&id!=='lamp'){
+     // A shifted badge must still refer to the real sign or display.
+     if(id==='sponsor'||id==='thm'||id==='boot')targets[id].getWorldPosition(anchor)
+     b.hidden=occluded(targets[id],anchor,now)
+    }
+    if(!b.hidden){used.push([x,y,tag?100:0]);b.style.left=x+'px';b.style.top=y+'px'}
+   })
+  }
  }
  let gate:(ReturnType<typeof gateClock>&{start:T.Vector3,aim:T.Vector3,offset:number})|undefined
  let peeling:{canvas:HTMLCanvasElement,duration:number,done:()=>void}|undefined

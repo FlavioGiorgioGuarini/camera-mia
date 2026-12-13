@@ -7,7 +7,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 export function hull(boat:T.Group,base:string,high:boolean){
  const V=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
  const pending:Promise<T.Texture|null>[]=[]
- function oak(layer:string){
+ function texture(layer:string,material='oak'){
   const map=new T.Texture(),image=new Image()
   let released=false,bitmap:ImageBitmap|undefined
   map.addEventListener('dispose',()=>{released=true;bitmap?.close()})
@@ -18,25 +18,30 @@ export function hull(boat:T.Group,base:string,high:boolean){
     // Decode off the upload path. ImageBitmap ignores Texture.flipY,
     // so the inversion belongs in the decode options, exactly once.
     try{
+     await image.decode()
+     if(released)return resolve(null)
      if(typeof createImageBitmap==='function'){
       bitmap=await createImageBitmap(image,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'})
-     }else await image.decode()
+     }
     }catch{ /* Keep the browser's regular image path on older WebKit. */ }
     if(released){bitmap?.close();return resolve(null)}
     map.image=bitmap??image
     map.flipY=!bitmap;map.needsUpdate=true
     resolve(map)
    }
-   image.src=base+'materials/oak-'+layer+'.webp'
+   image.src=base+'materials/'+material+'-'+layer+'.webp'
   }))
   if(layer==='albedo')map.colorSpace=T.SRGBColorSpace
   map.wrapS=map.wrapT=T.RepeatWrapping
   map.anisotropy=high?8:2
   return map
  }
- const wood=new T.MeshStandardMaterial({map:oak('albedo'),normalMap:oak('normal'),
-  roughnessMap:oak('roughness'),normalScale:new T.Vector2(.54,.54),roughness:.64,
+ const wood=new T.MeshStandardMaterial({map:texture('albedo'),normalMap:texture('normal'),
+  roughnessMap:texture('roughness'),normalScale:new T.Vector2(.54,.54),roughness:.64,
   color:0xaf8066,side:T.DoubleSide})
+ const linen=new T.MeshStandardMaterial({map:texture('albedo','flax'),normalMap:texture('normal','flax'),
+  roughnessMap:texture('roughness','flax'),normalScale:new T.Vector2(2.4,2.4),
+  color:0xe9f3da,roughness:.98,side:T.DoubleSide})
  const tar=new T.MeshStandardMaterial({color:0x201916,roughness:.76,side:T.DoubleSide})
  const bronze=new T.MeshStandardMaterial({color:0xa96a38,metalness:.48,roughness:.37})
  const seams=new T.MeshStandardMaterial({color:0x100e0b,roughness:.77,side:T.DoubleSide})
@@ -44,8 +49,7 @@ export function hull(boat:T.Group,base:string,high:boolean){
  const layers=new Map<T.Material,T.BufferGeometry[]>()
  function add(m:T.Material,g:T.BufferGeometry){
   const group=layers.get(m)??[]
-  group.push(g.index?g.toNonIndexed():g)
-  if(g.index)g.dispose()
+  group.push(g)
   layers.set(m,group)
  }
  const breadth=(z:number)=>.96*(1-.89*(z/2.63)**2)
@@ -104,9 +108,17 @@ export function hull(boat:T.Group,base:string,high:boolean){
  points.push(V(.35,.117,.37),V(.23,.117,.61),V(.33,.117,.91),V(.24,.117,1.23))
  rail(yarn,.012,points,high?460:242)
  for(const [m,gs] of layers){
-  boat.add(new T.Mesh(mergeGeometries(gs),m))
-  gs.forEach(g=>g.dispose())
+  // Rounded planks are unindexed. Keep the shared vertices of the rope,
+  // fittings and other fully indexed batches.
+  const parts=gs.every(g=>g.index)?gs:gs.map(g=>{
+   if(!g.index)return g
+   const copy=g.toNonIndexed()
+   g.dispose()
+   return copy
+  })
+  boat.add(new T.Mesh(mergeGeometries(parts),m))
+  parts.forEach(g=>g.dispose())
  }
  const ready=Promise.all(pending).then(maps=>maps.filter((map):map is T.Texture=>!!map))
- return {wood,tar,bronze,ready}
+ return {wood,tar,bronze,linen,ready}
 }

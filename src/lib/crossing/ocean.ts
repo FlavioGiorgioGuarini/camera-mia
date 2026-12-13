@@ -101,10 +101,20 @@ const oceanFragment=common+sky+`
 varying vec3 surface,normalWater,keel;
 varying vec4 breaker;
 uniform float immersion;
+uniform mat4 toSkiff;
 void main(){
  float hull=.96*(1.-.89*sq(keel.z/2.63))*clamp(.716+.495*(keel.y-.022*keel.z*keel.z),.59,1.07);
  float border=abs(keel.x)-hull;
  if(abs(keel.z)<2.663&&border<.009&&keel.y<.696+.022*sq(keel.z))discard;
+ // Match the second hull's flared sides in its moving local frame. The
+ // white fringe follows the waterline even while the mast rolls.
+ vec3 boat=(toSkiff*vec4(surface,1.)).xyz;
+ float u=clamp((boat.y+.49-.22*sq(boat.x/1.71))/.71,0.,1.);
+ float alongHull=abs(boat.x)/(1.71*(.84+.16*u));
+ float gap=abs(boat.z)-(.04+(.23+.35*u)*(1.-sq(alongHull)));
+ if(alongHull<1.&&gap<0.&&boat.y<.22+.22*sq(alongHull))discard;
+ float contact=(1.-smoothstep(.0,.32,abs(gap)))*(1.-smoothstep(.92,1.08,alongHull));
+ contact*=1.-smoothstep(.21,.56,abs(boat.y+.11));
  vec3 eye=normalize(cameraPosition-surface);
  float dist=length(surface-cameraPosition);
  float storm=powerUp(),rise=breaker.x;
@@ -139,7 +149,7 @@ void main(){
  C=mix(C,front,smoothstep(.016,.54,rise));
  float white=clamp(tongue*lace*.86+veil*(.18+.45*spray)+breaker.y*.16,0.,1.);
  float wake=(1.-smoothstep(0.,.42,abs(border)))*(1.-smoothstep(2.31,2.88,abs(keel.z)));
- white+=smoothstep(.61,.8,froth+.095*shore)*.54+smoothstep(.28,.65,froth)*wake*.64;
+ white+=smoothstep(.61,.8,froth+.095*shore)*.54+smoothstep(.28,.65,froth)*(wake*.64+contact*.76);
  C=mix(C,vec3(.64,.79,.84)*(.51+.42*q.y+.13*capillary.x),min(1.,white));
  C=mix(C,sky(-eye)*(1.-storm*.63),smoothstep(19.,116.,dist)*.87);
  C=mix(C,vec3(.007,.062,.081),immersion);
@@ -211,11 +221,32 @@ void main(){
  vec3 col=mix(foam,deep+shafts,smoothstep(.24,1.08,t+b*.37));
  gl_FragColor=vec4(col*(1.-smoothstep(1.34,2.,t))*(1.-.24*dot(p,p)),opacity*veil);
 }`
-export function openWater(scene:T.Scene,boat:T.Group,high:boolean,tm:{value:number}){
+// Build directly in the XZ plane. Position alone drives the swell, including
+// the analytic normals. Preserve the old diagonals, spacing and winding.
+export function waterGrid(high:boolean){
+ const res=high?450:242,row=res+1,step=90/res
+ const xyz=new Float32Array(row*row*3)
+ const faces=high?new Uint32Array(6*res*res):new Uint16Array(6*res*res)
+ for(let y=0,k=0;y<row;y++){
+  for(let x=0;x<row;x++){
+   const a=y*row+x,b=a+row
+   xyz[a*3]=x*step-45
+   xyz[a*3+2]=y*step-45
+   if(x===res||y===res)continue
+   faces[k++]=a;faces[k++]=b;faces[k++]=a+1
+   faces[k++]=b;faces[k++]=b+1;faces[k++]=a+1
+  }
+ }
+ const grid=new T.BufferGeometry()
+ grid.setAttribute('position',new T.BufferAttribute(xyz,3))
+ grid.setIndex(new T.BufferAttribute(faces,1))
+ grid.boundingSphere=new T.Sphere(new T.Vector3(),45*Math.SQRT2)
+ return grid
+}
+export function openWater(scene:T.Scene,boat:T.Group,toSkiff:T.Matrix4,high:boolean,tm:{value:number}){
  const wall={value:-120},toKeel={value:new T.Matrix4()},immersion={value:0},pixels={value:0}
- const veil={value:1},uniforms={tm,veil,wall,toKeel,immersion,pixels}
- const res=high?450:242
- const sea=new T.Mesh(new T.PlaneGeometry(90,90,res,res).rotateX(-Math.PI/2),new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:oceanVertex,fragmentShader:oceanFragment}))
+ const veil={value:1},uniforms={tm,veil,wall,toKeel,toSkiff:{value:toSkiff},immersion,pixels}
+ const sea=new T.Mesh(waterGrid(high),new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:oceanVertex,fragmentShader:oceanFragment}))
  sea.frustumCulled=false;scene.add(sea)
  const spray=new T.BufferGeometry(),pts=new Float32Array((high?17200:5900)*3)
  let seed=68;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)

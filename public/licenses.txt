@@ -400,6 +400,9 @@ Surface textures adapted from Poly Haven, CC0
 https://polyhaven.com/a/wooden_floor_01
 https://polyhaven.com/a/plastered_wall_02
 https://polyhaven.com/a/fabric_pattern_05
+Rough Linen · colormass (photography), Rico Cilliers (processing)
+https://polyhaven.com/a/rough_linen
+Sailcloth · 2K diffuse, OpenGL normal and roughness adapted for WebP.
 https://polyhaven.com/license
 Roma map data © OpenStreetMap contributors, ODbL 1.0.
 https://www.openstreetmap.org/copyright

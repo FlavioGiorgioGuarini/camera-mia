@@ -11,7 +11,8 @@ import type {Factory,Level,World} from './api'
 import dialogue from './dialogue.json'
 import {base} from '../catalog'
 
-import {noise,sky,openWater,level as height} from './ocean'
+import {noise,sky,openWater} from './ocean'
+import {canvasSail,spareSail,trimSkiff} from './rigging'
 const skyFragment=noise+sky+`
 varying vec3 v;uniform float tm;
 void main(){
@@ -32,6 +33,7 @@ export const create:Factory=w=>{
  return {
   opening:assemble(w,level=>active=level),
   get ready(){return active?.ready},
+  warmup(r){active?.warmup?.(r)},
   pause(){active?.pause?.()},
   dispose(){active?.dispose?.()},
   tick(f){active?.tick(f)}
@@ -45,7 +47,8 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
  s.add(skybox)
  const v=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
  const boat=new T.Group();s.add(boat)
- const {wood,tar,bronze,ready}=hull(boat,base,w.high)
+ const {wood,tar,bronze,linen,ready}=hull(boat,base,w.high)
+ boat.add(spareSail(linen,tar,bronze,w.high))
  function mesh(p:T.Object3D,g:T.BufferGeometry,m:T.Material,x=0,y=0,z=0){
   const a=new T.Mesh(g,m);a.position.set(x,y,z);p.add(a);return a
  }
@@ -65,20 +68,21 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
  const blade=new T.Vector3(),heel=new T.Vector3()
  const pose=ferryman(rower,g,crown,wood,bronze,silver,w.high)
  yield
- const orbits=Array.from({length:5},(_,i)=>mesh(crown,new T.TorusGeometry(.25+i*.041,i===4?.008:.003,8,96),i%2?bronze:halo))
+ const orbits=Array.from({length:5},(_,i)=>mesh(crown,new T.TorusGeometry(.248+i*.018,i===4?.008:.003,8,96),i%2?bronze:halo))
  for(let i=0;i<9;i++)mesh(g,new T.TorusGeometry(.07+i*.016,.013,6,36),i%3?silver:halo,0,-.214-i*.035,0).rotation.x=1.57
  const filaments:T.BufferGeometry[]=[]
  for(let i=0;i<84;i++){
   const a=i/84*2*Math.PI
   filaments.push(new T.TubeGeometry(new T.CatmullRomCurve3(Array.from({length:9},(_,j)=>{
    const rad=.104+j*.039
-   return v(rad*Math.cos(a+.15*j),-.34-j*.133+Math.sin(a*7+j)*.024,rad*.66*Math.sin(a+.08*j))
+   return v(rad*Math.cos(a+.15*j),-.34-j*.096+Math.sin(a*7+j)*.024,rad*.24*Math.sin(a+.08*j))
   })),22,.004,4))
  }
  const veil=halo.clone();veil.opacity=.089;veil.color.setHex(0x7bbec5)
  mesh(g,mergeGeometries(filaments),veil);filaments.forEach(x=>x.dispose())
  yield
- const waves=openWater(s,boat,w.high,tm)
+ const skiff=new T.Group(),trim=trimSkiff(),toSkiff=new T.Matrix4()
+ const waves=openWater(s,boat,toSkiff,w.high,tm)
  yield
  const dive=undertow(s,c,boat,lamp,light,w.high)
  yield
@@ -86,7 +90,7 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
  const foam=w.audio&&breakerSound(w.audio.ctx,w.audio.fx)
  const echo=w.audio&&undertowSound(w.audio.ctx,w.audio.fx)
  // A second skiff signals across the swells. Answer the lantern before it fades.
- const skiff=new T.Group();s.add(skiff)
+ s.add(skiff)
  // Tapered hull, stays, a reefed sail and an old cage lantern on the other boat.
  const framing:T.BufferGeometry[]=[]
  const stay=(p:T.Vector3[],r:number)=>framing.push(new T.TubeGeometry(new T.CatmullRomCurve3(p),20,r,5))
@@ -103,20 +107,11 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
  }
  for(const y of [2.209,2.554])framing.push(new T.CylinderGeometry(.152,.163,.053,10).translate(0,y,0))
  framing.push(new T.ConeGeometry(.186,.13,10).translate(0,2.635,0))
+ for(const y of [.64,1.35,2.053])stay([v(0,y,-.035),v(.042,y,0),v(0,y,.051),v(-.054,y,.073)],.009)
  mesh(skiff,mergeGeometries(framing),tar);framing.forEach(g=>g.dispose())
  mesh(skiff,new T.CylinderGeometry(.026,.05,2.4,8),wood,0,1.05,0)
- const canvas=new T.PlaneGeometry(1,1,16,10),cloth=canvas.attributes.position
- const sail=new T.MeshStandardMaterial({color:0x9e7756,roughness:.89,side:T.DoubleSide})
- mesh(skiff,canvas,sail)
- const billow=(t:number)=>{
-  for(let i=0;i<cloth.count;i++){
-   const a=i%17/16,b=Math.floor(i/17)/10,crease=Math.sin(a*18+t*1.6-b*4)
-   const edge=(.08+.063*Math.sin(71*a)+.14*(a>.75?1:0))*b**9
-   cloth.setXYZ(i,-.04-1.08*a*b,2.097-1.46*b+.22*a*b+edge,.042+.32*b*Math.sin(a*Math.PI)+.053*crease*a*b)
-  }
-  cloth.needsUpdate=true;canvas.computeVertexNormals()
- }
- billow(0)
+ const {sail,billow}=canvasSail(w.high)
+ mesh(skiff,sail,linen)
  const flare=new T.MeshBasicMaterial({color:0xffe6a8})
  const bulb=mesh(skiff,new T.SphereGeometry(.14,16,8),flare,0,2.4,0)
  const bitmap=document.createElement('canvas');bitmap.width=bitmap.height=128
@@ -134,12 +129,13 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
   const ready=window>=0&&answer!==window&&received<3
   const returning=received===3?T.MathUtils.smoothstep(t,lastResponse,lastResponse+10):0
   skiff.position.set(6.7+returning*16,0,-18-returning*23)
-  skiff.position.x*=1-.43*portrait
-  const {x,z}=skiff.position,port=height(x-1.24,z,t),starboard=height(x+1.24,z,t)
-  skiff.position.y=.17+(port+starboard+2*height(x,z,t))*.25
-  skiff.rotation.z=Math.atan2(starboard-port,2.48)
-  skiff.rotation.y=.27+.14*Math.sin(t*.41)
-  billow(t)
+  // Leave daylight between the signal mast and the ferryman in portrait.
+  skiff.position.x*=1-.272*portrait
+  const motion=w.reduced?.14:1
+  trim(skiff,t,dt,motion)
+  skiff.updateMatrixWorld()
+  toSkiff.copy(skiff.matrixWorld).invert()
+  billow(t,motion)
   bulb.visible=ready||received===3
   flareSprite.material.opacity=ready?.79+.17*Math.sin(5.6*t):.45
   if(ready&&heard!==window){w.sound('pulse',.66);heard=window}
@@ -164,6 +160,17 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
   c.updateProjectionMatrix()
  }
  accept({ready,
+ warmup(){
+  // Pose the opening frame behind the mercury, without starting dialogue,
+  // sound effects, timers or interaction. The wave wall is still hidden.
+  frameSea()
+  const motion=w.reduced?.14:1
+  waves(0,0,motion,-underAt)
+  signals(0,0,false)
+  pose(0,false,motion,blade,heel)
+  wake.tick(0,0,blade,heel)
+  view(0,motion,77.6)
+ },
  pause(){foam?.pause();echo?.pause()},
  dispose(){wake.dispose();foam?.dispose();echo?.dispose()},
  tick(f){
@@ -195,16 +202,19 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
   pose(t,idx>=0&&dialogue[idx][2]==='guide',sw,blade,heel)
   orbits.forEach((m,i)=>{m.rotation.x=Math.sin(t*.3+i*8)*.89;m.rotation.y=Math.cos(t*.5+i*2)*.75;m.rotation.z=t*.24*sw})
   blue.intensity=idx>=0&&dialogue[idx][2]==='guide'?.29+Math.sin(16*t)*.056:.17
+  if(t>impact-1.6&&!hit){hit=true;w.sound('rush',.21);w.sound('impact')}
+  view(t,sw,impact)
+  wake.tick(t,f.dt,blade,heel)
+ }})
+ function view(t:number,sw:number,impact:number){
   const push=T.MathUtils.smoothstep(t,3,44)-T.MathUtils.smoothstep(t,61,71)
   const rise=T.MathUtils.smoothstep(t,70.5,76.8)
   const crash=T.MathUtils.smoothstep(t,impact-.69,impact+.63)
-  if(t>impact-1.6&&!hit){hit=true;w.sound('rush',.21);w.sound('impact')}
   const travel=push*sw
   c.position.set(.16-.39*travel+portrait*(-.39+.32*travel),
     1.24+.16*travel,1.51-.74*travel+portrait*(.37+.39*travel))
   boat.localToWorld(c.position);c.position.y-=crash*4
   destination.set(0,1.12+.25*push*sw+rise*2.54,-1.15);boat.localToWorld(destination)
   c.lookAt(destination);c.rotateZ(sw*(.39*boat.rotation.z+crash*1.35))
-  wake.tick(t,f.dt,blade,heel)
- }})
+ }
 }
