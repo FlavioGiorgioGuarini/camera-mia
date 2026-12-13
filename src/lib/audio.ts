@@ -7,6 +7,24 @@ let ctx:AudioContext,main:GainNode,fxBus:GainNode,music:GainNode,filter:BiquadFi
 const input:GainNode[]=[],meters:AnalyserNode[]=[]
 export const levels=[.74,.72,.68,.78,.62]
 const samples=new Float32Array(1024)
+export const monitorFrames=[new Float32Array(1024),new Float32Array(1024)]
+export type MonitorMode='stereo'|'mono'|'left'|'right'
+const matrix:GainNode[]=[]
+let audition:MonitorMode|undefined
+export function monitorMode(){
+ return audition??(controls.mono?'mono':'stereo')
+}
+// Gains are ordered by output. A mono sum uses half of each input.
+function route(){
+ if(!ctx)return
+ const mode=monitorMode()
+ const targets=mode==='mono'?[.5,.5,.5,.5]:[Number(mode!=='right'),0,0,Number(mode!=='left')]
+ matrix.forEach((g,i)=>g.gain.setTargetAtTime(targets[i],ctx.currentTime,.009))
+}
+export function solo(mode?:MonitorMode){
+ audition=mode
+ route()
+}
 export const peaks=[0,0,0,0,0,0]
 let instrument:GainNode,lastRead=0
 export function readStereo(){
@@ -15,9 +33,10 @@ export function readStereo(){
  const tail=Math.exp(-(now-lastRead)/125)
  lastRead=now
  for(let ch=0;ch<meters.length;ch++){
-  meters[ch].getFloatTimeDomainData(samples)
+  const data=monitorFrames[ch]??samples
+  meters[ch].getFloatTimeDomainData(data)
   let v=peaks[ch]*tail
-  for(let i=0;i<samples.length;i++)v=Math.max(v,Math.abs(samples[i])*4)
+  for(let i=0;i<samples.length;i++)v=Math.max(v,Math.abs(data[i])*4)
   peaks[ch]=Math.min(1,v)
  }
  return peaks
@@ -31,16 +50,23 @@ function init(){
  ctx=new AudioContext()
  main=ctx.createGain();main.gain.value=.82;main.connect(ctx.destination)
  fxBus=ctx.createGain();fxBus.connect(main);music=ctx.createGain();filter=ctx.createBiquadFilter()
- level=ctx.createGain();music.connect(filter).connect(level).connect(main)
+ level=ctx.createGain();music.connect(filter).connect(level)
  instrument=ctx.createGain();instrument.connect(filter)
  for(let i=0;i<4;i++){const fader=ctx.createGain();fader.connect(instrument);input.push(fader)}
- const pair=ctx.createChannelSplitter(2),stereo=ctx.createGain()
- stereo.channelCount=2;stereo.channelCountMode='explicit'
- level.connect(stereo).connect(pair)
+ // Monitor controls stay after the music/instrument mix. UI sounds and
+ // the independent game bus must remain unaffected by an A/B comparison.
+ const pair=ctx.createChannelSplitter(2),stereo=ctx.createChannelMerger(2)
+ level.channelCountMode='explicit';level.channelCount=2
+ level.connect(pair)
  for(let i=0;i<2;i++){
   const meter=ctx.createAnalyser();meter.fftSize=samples.length
-  pair.connect(meter,i);meters.push(meter)
+  for(let ch=0;ch<2;ch++){
+   const gate=ctx.createGain();gate.gain.value=0
+   pair.connect(gate,ch);gate.connect(meter);matrix.push(gate)
+  }
+  meter.connect(stereo,0,i);meters.push(meter)
  }
+ stereo.connect(main)
  for(const channel of input){
   const meter=ctx.createAnalyser();meter.fftSize=samples.length
   channel.connect(meter);meters.push(meter)
@@ -56,7 +82,7 @@ export function update(){
  input.forEach((g,i)=>ramp(g.gain,levels[i]))
  ramp(instrument.gain,controls.fx*.72)
  ramp(music.gain,controls.music);ramp(fxBus.gain,controls.fx);ramp(level.gain,controls.gain*1.35);ramp(filter.frequency,controls.cutoff)
- level.channelCountMode='explicit';level.channelCount=controls.mono?1:2
+ route()
 }
 export function fx(hz:number,pan=0,duration=.19){
  if(!controls.fx||document.hidden)return

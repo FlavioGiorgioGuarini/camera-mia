@@ -178,14 +178,14 @@ export function marquee(root:T.Group,t:Record<string,string>,lite:boolean,reduce
   clock+=dt;pose()
  }
  function print(proof?:Proof){
-  if(proof?.name===current?.name&&proof?.ink===current?.ink)return
+  if(proof?.name===current?.name&&proof?.ink===current?.ink&&proof?.cut===current?.cut)return
   current=proof
   const {name,ink}=proof??{name:'',ink:'copper'}
   paint(name,ink);map.needsUpdate=true
   halo.material.color.set(inks[ink].edge)
   hoops.visible=!name
   if(name)pressing??=pressing3d(root,lite)
-  pressing?.print(name||'CM',ink);pose()
+  pressing?.print(name||'CM',ink,proof?.cut);pose()
  }
  return {animate,print,proof:()=>current}
 }

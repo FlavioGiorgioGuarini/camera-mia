@@ -1,4 +1,4 @@
-import {inks,type Ink} from './foil'
+import {inks,drawCut,type Ink} from './foil'
 import * as T from 'three'
 
 // Build the wall pressing once, on first reveal or customization.
@@ -56,7 +56,24 @@ export function pressing3d(root:T.Group,lite:boolean){
  label.position.z=.0029;record.add(label)
  const bolt=new T.Mesh(new T.SphereGeometry(.0053,16,10),new T.MeshStandardMaterial({color:0xffbc76,metalness:.8,roughness:.26}))
  bolt.position.z=.003;record.add(bolt)
- function print(name:string,ink:Ink){
+ // One reusable overlay. Only allocate and upload on a recorded take.
+ let etching:T.Mesh<T.RingGeometry,T.MeshBasicMaterial>|undefined
+ function print(name:string,ink:Ink,cut?:Float32Array){
+  if(etching)etching.visible=!!cut
+  if(cut){
+   if(!etching){
+    const sheet=document.createElement('canvas')
+    sheet.width=sheet.height=512
+    const map=new T.CanvasTexture(sheet);map.colorSpace=T.SRGBColorSpace
+    etching=new T.Mesh(new T.RingGeometry(.068,.131,80),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false}))
+    etching.position.z=.0022;record.add(etching)
+   }
+   const map=etching.material.map!
+   const g=(map.image as HTMLCanvasElement).getContext('2d')!
+   g.setTransform(1.42,0,0,1.42,256,256);g.clearRect(-181,-181,362,362)
+   drawCut(g,ink,cut)
+   map.needsUpdate=true
+  }
   record.visible=!!name
   ctx.clearRect(0,0,512,512)
   if(name){

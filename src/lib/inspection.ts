@@ -4,14 +4,26 @@ import {stride} from './lift'
 // Render the same object and materials as the desk. A small viewport on the existing
 // context avoids keeping another WebGL renderer alive when the card is dismissed.
 export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:string, reduced:boolean) {
- const id=source.userData.id,arm=id==='mic',phone=id==='phone',ring=id==='ring',caseOnly=id==='buds',headset=id==='ath'||id==='aiaiai'
- const stage=new T.Scene(), copy=new T.Group(), camera=new T.PerspectiveCamera(33,1.58,.003,arm?4:1)
+ const id=source.userData.id,pair=id==='adam',arm=id==='mic',phone=id==='phone',ring=id==='ring',caseOnly=id==='buds',headset=id==='ath'||id==='aiaiai'
+ const stage=new T.Scene(), copy=new T.Group(), camera=new T.PerspectiveCamera(33,1.58,.003,arm?4:pair?2:1)
  // Keep the pivot centred on the physical part, without bringing along
  // the desk cable or copying the position of a headset in mid-lift.
  const shell=(source.getObjectByName('headset')??source).clone()
  shell.position.set(arm?.18:0,arm?-.264:caseOnly?-.009:headset?-.004:0,headset?.037:0)
  shell.rotation.set(phone?Math.PI/2:0,0,0);copy.add(shell)
 
+ // Centre the two cabinets independently. Their geometry and materials
+ // stay shared with the room. Keep every moving driver on its own pivot.
+ const boxes:T.Object3D[]=[],drivers:{unit:T.Object3D,woofer:T.Object3D,roll:T.Mesh,copy:T.Mesh}[]=[]
+ if(pair){
+  for(const name of ['monitor-L','monitor-R']){
+   const monitor=source.getObjectByName(name)!,speaker=shell.getObjectByName(name)!
+   speaker.position.set(boxes.length?.19:-.19,0,0)
+   boxes.push(speaker)
+   drivers.push({unit:monitor.getObjectByName('diaphragm')!,woofer:speaker.getObjectByName('diaphragm')!,
+    roll:monitor.getObjectByName('surround') as T.Mesh,copy:speaker.getObjectByName('surround') as T.Mesh})
+  }
+ }
  // The boom cable shares a live vertex buffer. Match its moving joints
  // to the source before rendering the inspector, including while sliding.
  const joints:[T.Object3D,T.Object3D][]=[]
@@ -29,11 +41,18 @@ export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:strin
  key.position.set(-1,1,1.5);rim.position.set(2,.5,-1)
  stage.add(copy,key,rim,new T.HemisphereLight(0xfaf4f0,0x535f83,1.06))
  stage.background=new T.Color(0x0d1017)
- camera.position.z=arm?1.84:phone?.318:ring?.059:caseOnly?.127:headset?.397:.174
+ if(pair){
+  stage.environmentIntensity=.19
+  key.intensity=1.18;key.position.set(-2,1.3,1)
+  rim.color.setHex(0x65bdff);rim.intensity=3.1
+  const edge=new T.DirectionalLight(0xff7541,3.8)
+  edge.position.set(-1.6,.37,-1);stage.add(edge)
+ }
+ camera.position.z=pair?.83:arm?1.84:phone?.318:ring?.059:caseOnly?.127:headset?.397:.174
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:false})!
  canvas.width=790;canvas.height=500;canvas.className='inspect3d'
  canvas.setAttribute('aria-label',label);canvas.setAttribute('role','img')
- const initial=phone?-.073:headset?1.19:caseOnly?.39:ring?.189:.107
+ const initial=pair?.078:phone?-.073:headset?1.19:caseOnly?.39:ring?.189:.107
  let pitch=initial,yaw=phone?(source.userData.phoneBack?Math.PI+.11:.11):headset?-.72:(source.userData.turn??0)*stride(id),dirty=true
  copy.rotation.order='YXZ';copy.rotation.x=pitch;copy.rotation.y=yaw
  let held:number|undefined,x=0,y=0
@@ -47,7 +66,7 @@ export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:strin
   x=e.clientX;y=e.clientY;dirty=true
  }
  canvas.onlostpointercapture=canvas.onpointercancel=e=>{if(held===e.pointerId)held=undefined}
- if(id==='tape'||ring||phone){
+ if(id==='tape'||ring||phone||pair){
   canvas.tabIndex=0
   canvas.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight ArrowDown ArrowUp')
   canvas.onkeydown=e=>{
@@ -57,11 +76,19 @@ export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:strin
    e.stopPropagation();e.preventDefault();dirty=true
   }
  }
- let lastDisplay=-1
+ let lastDisplay=-1,lastSolo=-1
  const viewport=new T.Vector4()
  function draw(dt:number,env:T.Texture|null){
   for(const [a,b] of joints){
    if(!a.quaternion.equals(b.quaternion)){b.quaternion.copy(a.quaternion);dirty=true}
+  }
+  if(pair&&source.userData.solo!==lastSolo){lastSolo=source.userData.solo;dirty=true}
+  for(const {unit,woofer,roll,copy:elastic} of drivers){
+   if(unit.position.z!==woofer.position.z){
+    woofer.position.z=unit.position.z
+    elastic.morphTargetInfluences![0]=roll.morphTargetInfluences![0]
+    dirty=true
+   }
   }
   if(phone&&lastDisplay!==source.userData.displayTick){lastDisplay=source.userData.displayTick;dirty=true}
   if(!dirty&&stage.environment===env)return
@@ -70,6 +97,19 @@ export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:strin
   copy.rotation.y+=(yaw-copy.rotation.y)*factor
   copy.rotation.x+=(pitch-copy.rotation.x)*factor
   dirty=Math.abs(yaw-copy.rotation.y)+Math.abs(pitch-copy.rotation.x)>.0005
+  if(pair){
+   // The effective bounding depth increases as the pair turns, so pull
+   // back to keep even the lower rear corners in frame in portrait.
+   const ax=copy.rotation.x,ay=copy.rotation.y
+   const gap=.154+.039*Math.abs(Math.sin(ay))+.045*Math.abs(Math.sin(ax))
+   boxes.forEach((box,i)=>{
+    const side=i?1:-1
+    box.position.x=gap*side
+    box.rotation.set(ax,ay-side*.13,0,'YXZ')
+   })
+   camera.position.z=.83+.096*Math.abs(Math.sin(ay))+.158*Math.abs(Math.sin(ax))
+   shell.quaternion.copy(copy.quaternion).invert()
+  }
   const gl=renderer.domElement,ratio=renderer.getPixelRatio()
   const w=Math.min(gl.width,Math.floor(gl.height*1.58),790),h=Math.floor(w/1.58)
   renderer.getViewport(viewport)
@@ -84,7 +124,7 @@ export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:strin
  }
  return {canvas,draw,rotate:(count:number)=>{
   // Keep the text answer, physical side and puzzle progress in sync even after a drag.
-  if(headset||caseOnly||arm){yaw+=Math.PI/3;pitch=initial;dirty=true;return}
+  if(pair||headset||caseOnly||arm){yaw+=Math.PI/3;pitch=initial;dirty=true;return}
   const goal=phone?count*Math.PI+.11:count*stride(id)
   const turns=Math.round((yaw-goal)/(2*Math.PI))
   yaw=goal+turns*2*Math.PI;pitch=initial;dirty=true

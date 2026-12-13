@@ -1,3 +1,4 @@
+import './nearfield.mjs'
 import './framing.mjs'
 import './linen.mjs'
 import {strict as assert} from 'node:assert'

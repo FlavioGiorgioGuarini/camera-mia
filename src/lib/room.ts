@@ -39,7 +39,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  let crossing=false,free=false,mode='home',yaw=0,pitch=0,selected='',speed=1
  const keys=new Set<string>(),ray=new T.Raycaster()
  function where(id:string){return targets[id].getWorldPosition(new T.Vector3())}
- const dist:Record<string,number>={ring:.085,tape:.26,mac:.65,monitor:.89,mouse:.29,key:.64,adam:.67,logo:.57}
+ const dist:Record<string,number>={ring:.085,tape:.26,mac:.65,monitor:.89,mouse:.29,key:.64,logo:.57}
  const clearance=v(.58,.68,0)
  let detour=false
  function cans(id:string){
@@ -109,6 +109,10 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    const d=Math.max(tape?.189:.061,(tape?.082:.022)/(tan*c.aspect))
    p.y+=tape?.015:.008
    goal.copy(p).add(v(-d,d*.245,-d*.13))
+  }
+  else if(id==='adam'){
+   const distance=.14+Math.max(.404,.165/(c.aspect*Math.tan(c.fov*Math.PI/360)))
+   goal.copy(p).add(v(-distance*.98,.036,-distance*.1987))
   }
   else if(id==='sponsor')goal.copy(p).add(v(-Math.max(.82,.49/(c.aspect*Math.tan(c.fov*Math.PI/360))),.025,0))
   else if(id==='rack')goal.set(.73,.56,1.23)
@@ -290,7 +294,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   r.setPixelRatio(pixel);r.setSize(innerWidth,innerHeight,false)
   if(!lite){post??=optics(r,s,c);post.resize(pixel)}
   if(mode==='home')home()
-  else if(!crossing&&['sponsor','push','volt','mirror','ring','tape','bed','fan','phone','sit','wires','chair'].includes(mode))focus(mode)
+  else if(!crossing&&['sponsor','push','volt','mirror','ring','tape','adam','bed','fan','phone','sit','wires','chair'].includes(mode))focus(mode)
  }
  const pos=v(0,0,0)
  function draw(now:number){
@@ -319,7 +323,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   putDown(selected)
   if(selected==='ath'||selected==='aiaiai')cans(selected)
   if(detour&&c.position.distanceToSquared(clearance)<.0025)detour=false
-  const side=(innerWidth>=1050&&panel.open&&['push','volt','sponsor','mirror','ring','tape','phone','chair'].includes(mode))
+  const side=(innerWidth>=1050&&panel.open&&['push','volt','sponsor','mirror','ring','tape','phone','chair','adam'].includes(mode))
   const offset=side?(panel.offsetWidth/2+innerWidth*.015)*(document.documentElement.dir==='rtl'?-1:1):0
   const fit=side?Math.min(1,c.aspect*(mode==='sponsor'?.57:.53)):1
   const nextZoom=T.MathUtils.damp(zoom,fit,13,dt)
@@ -381,7 +385,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    const id=spots[i],tag=id==='sponsor'?callout(b):undefined,p=project(id)
    const x=tag?.[0]??(p.x*.5+.5)*innerWidth,y=tag?.[1]??(.5-p.y*.5)*innerHeight
    if(id==='sponsor')b.toggleAttribute('data-far',!!tag)
-   b.hidden=(id==='push'&&selected==='push')||(mode==='guide')||p.z>1||p.z<0||x<26||x>innerWidth-26||y<85||y>innerHeight-106||used.some(([a,d,r])=>tag||r?Math.abs(y-d)<54&&Math.abs(x-a)<(tag?100:24)+(r||24):Math.hypot(x-a,y-d)<56)||(selected!==''&&selected!==id)
+   b.hidden=((id==='push'||id==='adam')&&selected===id)||(mode==='guide')||p.z>1||p.z<0||x<26||x>innerWidth-26||y<85||y>innerHeight-106||used.some(([a,d,r])=>tag||r?Math.abs(y-d)<54&&Math.abs(x-a)<(tag?100:24)+(r||24):Math.hypot(x-a,y-d)<56)||(selected!==''&&selected!==id)
    if(!b.hidden){used.push([x,y,tag?100:0]);b.style.left=x+'px';b.style.top=(id==='logo'?y+34:y)+'px'}
   })
   closeup?.draw(dt,s.environment)

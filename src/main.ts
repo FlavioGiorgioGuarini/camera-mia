@@ -1,3 +1,4 @@
+import {audition} from './lib/audition'
 import {adriatic} from './lib/adriatic'
 import {keepsake} from './lib/replay'
 import type {Proof} from './lib/foil'
@@ -101,7 +102,7 @@ function check(label:string,value:boolean,fn:(v:boolean)=>void){
  let l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.checked=value;i.onchange=()=>fn(i.checked)
  l.append(i,label);body.append(l)
 }
-function listen(){const b=add(playing()?t.stop:t.listen,toggler);b.className='musicToggle'}
+function listen(){const b=add(playing()?t.stop:t.listen,toggler);b.className='musicToggle';return b}
 function audioControls(){
  listen();slider(t.music,controls.music,v=>{controls.music=v;update()});slider(t.effects,controls.fx,v=>{controls.fx=v;update()})
 }
@@ -304,7 +305,15 @@ function openObject(id:string){
  case 'mac':case 'monitor':add(t.browser,desktop).className='primary';break
  case 'push':sequencer();break
  case 'volt':voltPanel();break
- case 'adam':say('Filo di ritorno · 80 BPM · 00:48');audioControls();break
+ case 'adam':{
+  const model=visit.open?room?.inspect(id,label+' · '+t.rotate):undefined
+  if(model)body.append(model.canvas)
+  const stop=audition(body,t,listen(),model?()=>model.rotate(0):undefined)
+  slider(t.music,controls.music,v=>{controls.music=v;update()})
+  slider(t.effects,controls.fx,v=>{controls.fx=v;update()})
+  onPanelClose=()=>{stop();model?.close()}
+  break
+ }
  case 'mic':{
   const model=visit.open?room?.inspect(id,label+' · '+t.rotate):undefined
   if(model){body.append(model.canvas);onPanelClose=model.close}

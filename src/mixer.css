@@ -28,3 +28,25 @@
  #controls button{padding-inline:6px}
  #body .channels label,#body .channels span{font-size:10px}
 }
+
+/* The meters and selectors follow physical loudspeaker order even in RTL. */
+#card[data-item=adam] #body{gap:9px}
+#card[data-item=adam] #body label{min-height:36px}
+.audition{width:100%;min-width:0}
+.trackName,.auditionActions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.trackName{margin:4px 0 10px;font-weight:650;font-size:17px}
+.timecode{font:12px var(--mono);letter-spacing:.01em;color:#e3ddcf}
+.scope{display:block;width:100%;height:auto;background:linear-gradient(125deg,#151b24,#080a10);border:1px solid #363b45;border-radius:10px 10px 0 0}
+.bus{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));direction:ltr;gap:1px;background:#3a3f47;border:1px solid #3a3f47;border-top:0;border-radius:0 0 10px 10px}
+#body .bus button{border:0;border-radius:0;background:#222633;font-size:13px;font-weight:650;color:#ede9e2;padding:6px 2px;min-height:45px;overflow-wrap:anywhere}
+#body .bus button:first-child{border-bottom-left-radius:9px;color:#ffa277}
+#body .bus button:last-child{border-bottom-right-radius:9px;color:#86e5e3}
+#body .bus button[aria-pressed=true]{background:#e8e2d4;color:#16161a}
+#body .bus button:first-child[aria-pressed=true]{background:#ffa277}
+#body .bus button:last-child[aria-pressed=true]{background:#86e5e3}
+#body .bus button:focus-visible{z-index:1;outline:2px solid #ff916b;outline-offset:2px}
+.auditionActions{margin:12px 0 7px}
+#body .auditionActions button{min-height:44px;flex:1 1 92px;padding:8px 10px}
+#body .auditionActions .musicToggle{background:#ff7447;color:#130e0e;border:none;font-weight:750}
+.guideBus{font:400 13px/1.53 'Manrope Variable',sans-serif;letter-spacing:normal;text-transform:none;color:#cccbd1;display:block;padding:4px 0}
+@media(max-height:520px){#card[data-item=adam] .inspect3d{max-height:34svh}}

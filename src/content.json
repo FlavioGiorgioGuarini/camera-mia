@@ -37,7 +37,7 @@
     "yourBrand": "Il tuo brand",
     "demoTrace": "Simulazione con dati inventati. La registrazione originale è su Bandcamp.",
     "etna": "Ho comprato questa cassetta al Rhizome di Roma dopo il live del 27 novembre 2026. Per Data Sismic #01 Matteo Nasini ha trasformato in suono i dati dell’Etna forniti dall’Osservatorio Etneo INGV. Pubblicato da Etnasonica, etichetta di Opera Festival.",
-    "invite": "Porta il tuo prodotto nel mio studio. Chi entra potrà prenderlo, girarlo e ascoltarlo. Non vedo l’ora di sentire la tua idea.",
+    "invite": "Creiamo uno spazio per il tuo brand sulla mia scrivania. Chi visita lo studio potrà prendere il tuo prodotto, girarlo e ascoltarlo. Non vedo l’ora di sentire la tua idea.",
     "credits": "Crediti e licenze",
     "credit": "Direzione creativa, fotografie e scansione di Flavio Giorgio Guarini. Sviluppo, ricostruzione e musica originale con assistenza di Codex. Marchi dei rispettivi titolari.",
     "room": "Stanza",
@@ -125,7 +125,12 @@
     "guideStart": "Scorri qui",
     "mouse": "Velocità del puntatore",
     "silence": "Audio disattivato",
-    "enabled": "Audio attivo"
+    "enabled": "Audio attivo",
+    "leftChannel": "Sinistra",
+    "stereo": "Stereo",
+    "mono": "Mono",
+    "rightChannel": "Destra",
+    "channels": "Premi Ascolta e prova un canale alla volta. In cuffia sentirai meglio la differenza."
   },
   "en": {
     "chair": "Studio chair",
@@ -165,7 +170,7 @@
     "yourBrand": "Your brand",
     "demoTrace": "A simulation using fictional data. Hear the original recording on Bandcamp.",
     "etna": "I bought this tape at Rhizome in Rome after the live show on 27 November 2026. On Data Sismic #01 Matteo Nasini turned seismic readings from INGV’s Osservatorio Etneo into sound. Released by Etnasonica, Opera Festival’s label.",
-    "invite": "Let’s put your product on my desk. Visitors can pick it up, turn it around and hear it. I can’t wait to see what you have in mind.",
+    "invite": "Let’s give your brand a spot on my studio desk. Visitors can pick up your product, turn it around and hear it. I can’t wait to see what you have in mind.",
     "credits": "Credits and licences",
     "credit": "Creative direction, photos and scan by Flavio Giorgio Guarini. Development, reconstruction and original score with assistance from Codex. Trademarks belong to their owners.",
     "room": "Room",
@@ -253,6 +258,11 @@
     "guideStart": "Scroll here",
     "mouse": "Pointer speed",
     "silence": "Audio off",
-    "enabled": "Audio on"
+    "enabled": "Audio on",
+    "leftChannel": "Left",
+    "stereo": "Stereo",
+    "mono": "Mono",
+    "rightChannel": "Right",
+    "channels": "Press Listen and try one channel at a time. Headphones make the difference easier to hear."
   }
 }

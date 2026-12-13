@@ -125,7 +125,12 @@
     "guideStart": "Desplázate aquí",
     "mouse": "Velocidad del puntero",
     "silence": "Audio desactivado",
-    "enabled": "Audio activado"
+    "enabled": "Audio activado",
+    "leftChannel": "Izquierdo",
+    "stereo": "Estéreo",
+    "mono": "Mono",
+    "rightChannel": "Derecho",
+    "channels": "Inicia la reproducción y prueba cada canal por separado. Con auriculares se aprecia mejor la diferencia."
   },
   "ja": {
     "chair": "スタジオの椅子",
@@ -253,7 +258,12 @@
     "guideStart": "ここでスクロール",
     "mouse": "ポインターの速度",
     "silence": "音声オフ",
-    "enabled": "音声オン"
+    "enabled": "音声オン",
+    "leftChannel": "左",
+    "stereo": "ステレオ",
+    "mono": "モノラル",
+    "rightChannel": "右",
+    "channels": "再生して左右の音を聴き比べてください。ヘッドホンを使うと違いがよく分かります。"
   },
   "uk": {
     "chair": "Студійне крісло",
@@ -381,7 +391,12 @@
     "guideStart": "Прокручуй тут",
     "mouse": "Швидкість вказівника",
     "silence": "Звук вимкнено",
-    "enabled": "Звук увімкнено"
+    "enabled": "Звук увімкнено",
+    "leftChannel": "Лівий",
+    "stereo": "Стерео",
+    "mono": "Моно",
+    "rightChannel": "Правий",
+    "channels": "Увімкніть відтворення й послухайте кожен канал окремо. У навушниках різниця відчутніша."
   },
   "ru": {
     "chair": "Студийное кресло",
@@ -509,7 +524,12 @@
     "guideStart": "Прокручивай здесь",
     "mouse": "Скорость указателя",
     "silence": "Звук выключен",
-    "enabled": "Звук включён"
+    "enabled": "Звук включён",
+    "leftChannel": "Левый",
+    "stereo": "Стерео",
+    "mono": "Моно",
+    "rightChannel": "Правый",
+    "channels": "Включите воспроизведение и послушайте каждый канал отдельно. В наушниках разница заметнее."
   },
   "pl": {
     "chair": "Fotel studyjny",
@@ -637,7 +657,12 @@
     "guideStart": "Przewiń tutaj",
     "mouse": "Szybkość wskaźnika",
     "silence": "Dźwięk wyłączony",
-    "enabled": "Dźwięk włączony"
+    "enabled": "Dźwięk włączony",
+    "leftChannel": "Lewy",
+    "stereo": "Stereo",
+    "mono": "Mono",
+    "rightChannel": "Prawy",
+    "channels": "Włącz odtwarzanie i posłuchaj każdego kanału osobno. W słuchawkach łatwiej usłyszysz różnicę."
   },
   "pt-BR": {
     "chair": "Cadeira do estúdio",
@@ -765,7 +790,12 @@
     "guideStart": "Role aqui",
     "mouse": "Velocidade do ponteiro",
     "silence": "Áudio desligado",
-    "enabled": "Áudio ligado"
+    "enabled": "Áudio ligado",
+    "leftChannel": "Esquerdo",
+    "stereo": "Estéreo",
+    "mono": "Mono",
+    "rightChannel": "Direito",
+    "channels": "Dê o play e teste um canal de cada vez. Com fones, fica mais fácil ouvir a diferença."
   },
   "ar": {
     "chair": "كرسي الاستوديو",
@@ -893,7 +923,12 @@
     "guideStart": "مرّر هنا",
     "mouse": "سرعة المؤشر",
     "silence": "الصوت متوقّف",
-    "enabled": "الصوت مفعّل"
+    "enabled": "الصوت مفعّل",
+    "leftChannel": "اليسار",
+    "stereo": "ستيريو",
+    "mono": "أحادي",
+    "rightChannel": "اليمين",
+    "channels": "شغّل الموسيقى واستمع إلى كل قناة على حدة. ستلاحظ الفرق بوضوح أكبر مع سماعات الرأس."
   },
   "he": {
     "chair": "כיסא האולפן",
@@ -1021,7 +1056,12 @@
     "guideStart": "גלילה כאן",
     "mouse": "מהירות הסמן",
     "silence": "השמע כבוי",
-    "enabled": "השמע פועל"
+    "enabled": "השמע פועל",
+    "leftChannel": "שמאל",
+    "stereo": "סטריאו",
+    "mono": "מונו",
+    "rightChannel": "ימין",
+    "channels": "אפשר להפעיל את המוזיקה ולהאזין לכל ערוץ בנפרד. באוזניות קל יותר לשמוע את ההבדל."
   },
   "zh-Hans": {
     "chair": "录音室座椅",
@@ -1149,7 +1189,12 @@
     "guideStart": "在此滚动",
     "mouse": "指针速度",
     "silence": "声音已关闭",
-    "enabled": "声音已开启"
+    "enabled": "声音已开启",
+    "leftChannel": "左声道",
+    "stereo": "立体声",
+    "mono": "单声道",
+    "rightChannel": "右声道",
+    "channels": "播放音乐，分别试听左右声道。戴上耳机，更容易听出差别。"
   },
   "ko": {
     "chair": "스튜디오 의자",
@@ -1277,7 +1322,12 @@
     "guideStart": "여기서 스크롤",
     "mouse": "포인터 속도",
     "silence": "오디오 꺼짐",
-    "enabled": "오디오 켜짐"
+    "enabled": "오디오 켜짐",
+    "leftChannel": "왼쪽",
+    "stereo": "스테레오",
+    "mono": "모노",
+    "rightChannel": "오른쪽",
+    "channels": "재생을 누르고 각 채널을 따로 들어 보세요. 헤드폰을 쓰면 차이가 더 잘 들립니다."
   },
   "sw": {
     "chair": "Kiti cha studio",
@@ -1405,7 +1455,12 @@
     "guideStart": "Sogeza hapa",
     "mouse": "Kasi ya kishale",
     "silence": "Sauti imezimwa",
-    "enabled": "Sauti imewashwa"
+    "enabled": "Sauti imewashwa",
+    "leftChannel": "Kushoto",
+    "stereo": "Stereo",
+    "mono": "Mono",
+    "rightChannel": "Kulia",
+    "channels": "Cheza muziki na usikilize kila chaneli peke yake. Tofauti inasikika vizuri zaidi ukitumia vipokea sauti."
   },
   "fr": {
     "chair": "Chaise de studio",
@@ -1533,6 +1588,11 @@
     "guideStart": "Faire défiler ici",
     "mouse": "Vitesse du pointeur",
     "silence": "Son coupé",
-    "enabled": "Son activé"
+    "enabled": "Son activé",
+    "leftChannel": "Gauche",
+    "stereo": "Stéréo",
+    "mono": "Mono",
+    "rightChannel": "Droite",
+    "channels": "Lancez l’écoute et testez chaque canal. La différence est plus nette au casque."
   }
 }

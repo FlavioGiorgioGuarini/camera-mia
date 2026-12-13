@@ -94,10 +94,12 @@ export function deskLoom(desk:T.Group,lite:boolean){
   const band=side<0?0xc2bdb2:0xb02923
   const x=side<0?-73:108
   jack(x,48,19,back,band)
-  jack(side*567,265,-329,[side*.2,0,-1],band)
+  const px=side*588-46*Math.cos(.2)+side*140*Math.sin(.2)
+  const pz=-190-140*Math.cos(.2)-side*46*Math.sin(.2)
+  jack(px,327.5,pz,[side*Math.sin(.2),0,-Math.cos(.2)],band)
   lead([[x,48,-5],[x,46,-46],[side*141,34,-91],[side*228,27,-132],
    [side*249,29,-233],[side*309,31,-324],[side*358,48,-347],
-   [side*463,108,-356],[side*549,204,-362],[side*572,245,-360],[side*572,265,-353]],3.4)
+   [side*463,108,-356],[side*549,195,-364],[px+side*9,281,-365],[px+side*5,327.5,pz-24]],3.4)
  }
  // Low-voltage lead behind the controller. A small standing brick is
  // visible against the skirting, to the right of the two distribution strips.

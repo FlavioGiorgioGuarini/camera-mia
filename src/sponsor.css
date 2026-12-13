@@ -236,5 +236,4 @@ html:has(#collab:target){scroll-behavior:auto}
  .onstage .orb:has(.tryRecord:active)>div{scale:.95}
 }
 
-.pressing .wax .cut{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-@media(prefers-reduced-motion:reduce){.pressing .wax .cut{display:none}}
+.proposal .wax .cut{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}

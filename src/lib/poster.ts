@@ -1,9 +1,9 @@
-import {inks,type Proof} from './foil'
+import {inks,drawCut,type Proof} from './foil'
 import {email} from './catalog'
 
 // A 4:5 print rendered entirely on the visitor's device. No user text in the
 // filename, a request, or an SVG. Keep the price identical to the invitation.
-export function poster({name,ink}:Proof,t:Record<string,string>,budget:string){
+export function poster({name,ink,cut}:Proof,t:Record<string,string>,budget:string){
  const canvas=document.createElement('canvas')
  canvas.width=1080;canvas.height=1350
  const c=canvas.getContext('2d',{alpha:false})
@@ -47,6 +47,9 @@ export function poster({name,ink}:Proof,t:Record<string,string>,budget:string){
   const gap=r%58<4
   c.lineWidth=gap?2:1.55
   c.strokeStyle=gap?'#070410d4':r%8<3?'#050512a8':'#05051270';c.stroke()
+ }
+ if(cut){
+  c.save();c.scale(2.18,2.18);drawCut(c,ink,cut);c.restore()
  }
  disk(148,'#0a0811');disk(143,tone.light);disk(141,dark)
  const label=c.createLinearGradient(-96,-126,94,116)

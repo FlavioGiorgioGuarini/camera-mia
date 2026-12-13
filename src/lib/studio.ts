@@ -1,3 +1,4 @@
+import {nearfields} from './nearfield'
 import {workbench} from './workbench'
 import {deskLoom} from './desk-loom'
 import {cassette} from './cassette'
@@ -19,7 +20,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {SVGLoader} from 'three/addons/loaders/SVGLoader.js'
 import {base} from './catalog'
-import {readStereo} from './audio'
+import {readStereo,monitorMode} from './audio'
 import {kit,decay} from './performance'
 import {interface476} from './volt'
 import {controller} from './push'
@@ -107,56 +108,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  const {left,right,update:updateLCD}=displays(lite,reduced)
  const builtIn=box(laptop,left,0,.107,.005,.311,.189,.002)
  const external=add(monitor,bow(new T.PlaneGeometry(.608,.336,48,1)),right,0,.002,.0139)
- const adam=group('adam',desk,.588,.359,-.219),cones:T.Mesh[]=[]
- const carbon=new T.MeshStandardMaterial({color:0x202126,roughness:.72,side:T.DoubleSide})
- const surround=new T.MeshStandardMaterial({color:0x141418,roughness:.44,side:T.DoubleSide})
- const foil=new T.MeshStandardMaterial({color:0xc89650,roughness:.39,metalness:.51})
- const voids=flat(0x020204)
- const vents=surface(512,64)
- vents.ctx.textAlign='center';vents.ctx.fillStyle='#cecabb';vents.ctx.font='600 42px sans-serif'
- vents.ctx.fillText('ADAM AUDIO',256,46);vents.material.alphaTest=.4
- for(const dir of [-1,1]){
-  const a=group('',adam,.588*(dir-1),0,0);a.rotation.y=-dir*.2
-  // The faceplate has actual cut-outs. The cone can travel without crossing the baffle.
-  box(a,black,0,0,-.021,.207,.344,.165,.006)
-  const outline=new T.Shape()
-  outline.moveTo(-.103,-.169);outline.lineTo(.103,-.169);outline.lineTo(.103,.14)
-  outline.lineTo(.074,.17);outline.lineTo(-.074,.17);outline.lineTo(-.103,.14);outline.closePath()
-  const aperture=new T.Path()
-  aperture.absarc(0,-.036,.084,0,Math.PI*2);outline.holes.push(aperture)
-  function recess(x:number,y:number,w:number,h:number){
-   const path=new T.Path()
-   path.moveTo(x-w,y-h);path.lineTo(x+w,y-h);path.lineTo(x+w,y+h);path.lineTo(x-w,y+h);path.closePath();outline.holes.push(path)
-   box(a,voids,x,y,.063,2*w,2*h,.002)
-  }
-  recess(0,.098,.053,.031)
-  for(const d of [-1,1])recess(.049*d,-.145,.037,.011)
-  add(a,new T.ExtrudeGeometry(outline,{depth:.038,curveSegments:lite?10:17,bevelSegments:2,bevelSize:.003,bevelThickness:.003}),0x15161a,0,0,.063)
-  function profile(points:number[][],color:Mat,z:number){
-   const g=new T.LatheGeometry(points.map(([r,h])=>new T.Vector2(r,h)),lite?40:76).rotateX(Math.PI/2)
-   return add(a,g,color,0,-.036,z)
-  }
-  cones.push(profile([[0,.018],[.012,.017],[.02,.014],[.027,.007],[.031,.003],[.035,.004],[.045,.012],[.057,.022],[.067,.029],[.069,.03]],carbon,.073))
-  profile([[.066,-.002],[.068,.003],[.071,.006],[.074,.0065],[.077,.004],[.079,.001],[.082,0],[.085,.002],[.089,0]],surround,.104)
-  add(a,new T.TorusGeometry(.09,.0014,6,56),black,0,-.036,.104)
-  for(let j=0;j<8;j++){
-   const q=j*Math.PI/4+.195
-   disc(a,grey,Math.sin(q)*.087,-.036+.087*Math.cos(q),.105,.0017,.001,true)
-  }
-  // Folded foil and short waveguide.
-  for(let i=0;i<7;i++){
-   const y=.078+i*.0066
-   box(a,foil,0,y,.089,.036,.0043,.002).rotation.x=.74
-   box(a,0x644320,0,y+.002,.087,.036,.0025,.001).rotation.x=-.65
-  }
-  for(const d of [-1,1]){
-   box(a,0x0b0b0f,.038*d,.098,.091,.004,.061,.041).rotation.y=-d*1.04
-   box(a,0x12131a,0,.098+.027*d,.091,.098,.003,.022).rotation.x=d*.42
-   box(a,0x030304,.049*d,-.154,.088,.072,.002,.033).rotation.x=-.14
-  }
-  add(a,new T.PlaneGeometry(.087,.011),vents.material,0,.054,.1045)
-  disc(a,green,0,.145,.105,.0025,.005,true)
- }
+ const adam=group('adam',desk,.588,.3575,-.19),monitors=nearfields(adam,lite)
  const volt=group('volt',desk,.015,.052,.054),preamp=interface476(volt,lite)
  const push=group('push',desk,.435,.048,.045);push.rotation.y=-.08
  const deck=controller(push,lite)
@@ -171,8 +123,8 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   add(desk,new T.TubeGeometry(new T.CatmullRomCurve3(knots),count,radius,lite?5:8),m,0,0,0)
  }
  harness(red,[[.341,.212,-.062],[.293,.163,-.059],[.294,.124,-.082],[.32,.08,-.28],[.28,.032,-.354],[.28,-.04,-.36],[.25,-.32,-.32],[.26,-.59,-.19],[.325,-.727,-.12],[.48,-.738,-.1],[.51,-.738,.08],[.439,-.738,.189],[.28,-.738,.12],[.39,-.726,-.1],[.52,-.72,-.16],[.441,-.735,-.285],[.242,-.738,-.306],[.118,-.738,-.261],[.025,-.738,-.26],[-.018,-.68,-.263],[-.064,-.38,-.333],[-.061,-.076,-.355],[-.136,.012,-.359],[-.155,.054,-.281],[-.141,.037,-.162],[-.118,.052,-.057],[-.118,.052,.025]],.0042)
- harness(black,[[-.58,.29,-.315],[-.534,.18,-.34],[-.485,.073,-.357],[-.451,-.095,-.36],[-.427,-.448,-.287],[-.367,-.703,-.21],[-.302,-.738,-.135],[-.204,-.701,-.099],[-.093,-.584,-.179],[-.047,-.63,-.173],[-.047,-.656,-.165]],.004)
- harness(black,[[.588,.29,-.314],[.61,.12,-.362],[.55,.006,-.36],[.58,-.275,-.32],[.537,-.604,-.18],[.468,-.708,-.105],[.318,-.696,-.106],[.243,-.578,-.146],[.193,-.625,-.18],[.189,-.656,-.191]],.0041)
+ harness(black,[[-.655,.2705,-.318],[-.662,.268,-.347],[-.629,.211,-.36],[-.534,.18,-.35],[-.485,.073,-.357],[-.451,-.095,-.36],[-.427,-.448,-.287],[-.367,-.703,-.21],[-.302,-.738,-.135],[-.204,-.701,-.099],[-.093,-.584,-.179],[-.047,-.63,-.173],[-.047,-.656,-.165]],.004)
+ harness(black,[[.577,.2705,-.334],[.583,.269,-.361],[.61,.212,-.364],[.61,.12,-.362],[.55,.006,-.36],[.58,-.275,-.32],[.537,-.604,-.18],[.468,-.708,-.105],[.318,-.696,-.106],[.243,-.578,-.146],[.193,-.625,-.18],[.189,-.656,-.191]],.0041)
  harness(black,[[0,.384,-.25],[.03,.22,-.336],[-.009,.12,-.361],[.017,-.02,-.358],[.014,-.35,-.34],[-.03,-.713,-.284],[-.167,-.729,-.254],[-.335,-.686,-.232],[-.332,-.677,-.079],[-.273,-.674,-.128],[-.263,-.695,-.233],[-.25,-.635,-.216],[-.214,-.623,-.165],[-.159,-.656,-.165]])
  harness(0xd0cec5,[[-.515,.037,-.003],[-.656,.032,.016],[-.79,.031,.201],[-.8,-.032,.22],[-.808,-.665,.235],[-.724,-.73,.385],[-.439,-.727,.315],[-.413,-.715,.218],[-.254,-.729,.238],[-.177,-.736,.08],[-.066,-.667,.06],[.01,-.527,-.061],[.084,-.605,-.168],[.077,-.656,-.191]],.0033)
  harness(black,[[.231,-.724,-.191],[.295,-.739,-.215],[.322,-.715,-.335],[.481,-.727,-.356],[.705,-.735,-.315],[.897,-.738,-.268],[1.015,-.723,-.341],[1.03,-.53,-.393]],.005)
@@ -272,8 +224,8 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  }
  add(strip,mergeGeometries(diodes),aura,0,0,0);diodes.forEach(g=>g.dispose())
  for(const x of [-.588,.588]){
-  const underSpeaker=group('',desk,x,.178,-.219)
-  box(underSpeaker,0x202129,0,0,0,.234,.022,.205,.004)
+  const underSpeaker=group('',desk,x,.18075,-.219)
+  box(underSpeaker,0x202129,0,0,0,.234,.0165,.205,.004)
  }
  const shadow=surface(128,128);let shade=shadow.ctx.createRadialGradient(64,64,1,64,64,64);shade.addColorStop(0,'#000e');shade.addColorStop(1,'#0000');shadow.ctx.fillStyle=shade;shadow.ctx.fillRect(0,0,128,128);shadow.material.transparent=true;shadow.material.depthWrite=false;shadow.material.userData.spill=true
  for(let [x,z,w,h] of [[-.43,.09,.55,.37],[.02,.063,.48,.29],[.43,.04,.6,.51]])add(desk,new T.PlaneGeometry(w,h),shadow.material,x,.021,z).rotation.x=-1.57
@@ -311,7 +263,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   reels[1].rotation.z=seconds*3.71
  }
  for(const [x,z,width,depth] of [[-.302,-.211,.192,.226],[-.153,-.211,.192,.226],[.015,-.132,.081,.047]])add(desk,new T.PlaneGeometry(width,depth),shadow.material,x,.17286,z).rotation.x=-Math.PI*.5
- const frozen=new Set<T.Object3D>([...Object.values(targets),...reels,...boom.moving,...casework.moving,...sets.map(s=>s.pivot),earLead.wire,laptop,mobile.glass,...cones,...preamp.moving,...deck.moving,...playable,strip])
+ const frozen=new Set<T.Object3D>([...Object.values(targets),...reels,...boom.moving,...casework.moving,...sets.map(s=>s.pivot),earLead.wire,laptop,mobile.glass,...monitors.moving,...preamp.moving,...deck.moving,...playable,strip])
  // Merge rigid parts by material within each independent pivot.
  const batches=new Map<T.Object3D,Map<T.Material,T.Mesh[]>>()
  studio.updateMatrixWorld(true)
@@ -389,7 +341,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
    if(left)earLead.update()
   }
   const stereo=readStereo()
-  cones.forEach((cone,i)=>cone.scale.z=reduced?1:1+stereo[i]*.095)
+  monitors.update(dt,stereo,reduced,monitorMode())
   preamp.update(dt,kit.levels,stereo[0],stereo[1],reduced,stereo)
   deck.update(dt,kit.rows,kit.steps,kit.column,kit.velocity,kit.tempo,reduced)
   decay(dt)

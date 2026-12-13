@@ -1,4 +1,4 @@
-import {inks,type Ink,type Proof} from './foil'
+import {inks,segments,drawCut,type Ink,type Proof} from './foil'
 import {poster} from './poster'
 import {gameContext,strike,controls,readStereo} from './audio'
 
@@ -20,30 +20,35 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
  groove.setAttribute('aria-hidden','true')
  groove.width=groove.height=360
  const stylus=groove.getContext('2d')
- const cuts=new Float32Array(128)
+ let jacket:CanvasRenderingContext2D|null=null
+ const cuts=new Float32Array(segments)
  let head=-1
  function engrave(elapsed:number){
   if(!stylus||elapsed<0)return
-  const to=Math.min(127,Math.floor(elapsed*16))
+  const to=Math.min(segments-1,Math.floor(elapsed*segments/8))
   const [, ,kick,bass,keys,top]=readStereo()
   const size=Math.sqrt(Math.min(1,.52*kick+.7*bass+.73*keys+.54*top))
   if(head===to&&cuts[to]>=size)return
   for(let i=head+1;i<to;i++)cuts[i]=size
   cuts[to]=Math.max(cuts[to],size)
   head=to
-  const g=stylus,tone=inks[ink]
-  g.setTransform(1,0,0,1,180,180)
-  g.clearRect(-180,-180,360,360)
-  g.lineCap='round'
-  for(let i=0;i<cuts.length;i++){
-   const height=cuts[i]*46+6
-   g.strokeStyle=i===head?'#fff':i>head?'#ffebdc69':i%4?tone.base:tone.light
-   g.lineWidth=i===head?5:3
-   g.beginPath();g.moveTo(0,-110);g.lineTo(0,-110-height);g.stroke()
-   g.rotate(Math.PI*2/cuts.length)
+  if(!reduced.matches)paint()
+ }
+ function paint(){
+  if(!stylus)return
+  stylus.setTransform(1,0,0,1,180,180)
+  stylus.clearRect(-180,-180,360,360)
+  if(!(playing&&reduced.matches))drawCut(stylus,ink,cuts,head+1)
+  if(jacket){
+   jacket.clearRect(0,0,240,240)
+   jacket.drawImage(groove,0,0,240,240)
   }
-  g.strokeStyle=tone.light;g.lineWidth=4
-  g.beginPath();g.arc(0,0,169,-Math.PI/2,Math.PI*2*(head+1)/cuts.length-Math.PI/2);g.stroke()
+ }
+ function resetCut(cut?:Float32Array){
+  head=(cut?.length??0)-1
+  cuts.fill(0)
+  if(cut)cuts.set(cut)
+  paint()
  }
  const label=copy('span',disc,'sticker')
  const mark=copy('bdi',label,'imprint'),stamp=copy('span',label,'stamp')
@@ -81,6 +86,9 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
   cover.setAttribute('aria-hidden','true')
   const record=copy('span',cover,'wax')
   record.dir='ltr'
+  const imprint=copy('canvas',record,'cut')
+  imprint.width=imprint.height=240
+  jacket=imprint.getContext('2d')
   const tag=label.cloneNode(true) as HTMLElement
   record.append(tag)
   echo=tag.querySelector<HTMLElement>('.imprint')!
@@ -97,6 +105,8 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
  const colors=copy('div',shell,'finishes')
  colors.role='group';colors.setAttribute('aria-label',t.foil)
  const selected=copy('span',colors,'chosen')
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ let playing=false,sampler=0
  let ink:Ink=initial?.ink??'copper'
  const swatches=(Object.keys(inks) as Ink[]).map(key=>{
   const swatch=copy('button',colors,'finish')
@@ -106,8 +116,7 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
   return {key,swatch}
  })
  function color(key:Ink){
-  // Repaint the same grooves in the new foil on the next audio sample.
-  ink=key
+  ink=key;paint()
   selected.textContent=t.foil+' · '+t[key]
   swatches.forEach(item=>item.swatch.setAttribute('aria-pressed',String(item.key===key)))
   const foil=inks[key]
@@ -116,16 +125,18 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
    proof?.style.setProperty('--foil-'+k,foil[k])
   }
  }
- color(ink)
+ color(ink);resetCut(initial?.cut)
  const view=copy('button',shell,'seeSign')
  view.type='button';view.textContent=t.seeSign+'  ↗'
  const save=copy('button',shell,'savePoster')
  save.type='button';save.textContent='↓   '+t.savePoster+'  ·  PNG'
  const status=copy('span',shell,'printStatus');status.role='status'
  const brand=()=>Array.from(input.value.replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,'').trim()).slice(0,18).join('')||t.yourBrand
+ // Snapshot before opening the room or waiting for the web fonts.
+ const snapshot=():Proof=>({name:brand(),ink,cut:head<0?undefined:cuts.slice(0,head+1)})
  save.onclick=async()=>{
   save.disabled=true;status.textContent='';save.setAttribute('aria-busy','true')
-  const proof={name:brand(),ink}
+  const proof=snapshot()
   try{
    await document.fonts.ready
    const blob=await poster(proof,t,host.querySelector('.budget bdi')!.textContent!)
@@ -142,7 +153,7 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
   const request=pending=new AbortController()
   view.disabled=true;view.setAttribute('aria-busy','true');stop();status.textContent=t.load
   try{
-   const shown=await wall({name:brand(),ink},request.signal)
+   const shown=await wall(snapshot(),request.signal)
    if(request.signal.aborted)return
    status.textContent=shown?'':t.error
    if(shown)shell.open=false
@@ -150,8 +161,7 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
    view.disabled=false;view.removeAttribute('aria-busy');pending=undefined
   }
  }
- const reduced=matchMedia('(prefers-reduced-motion: reduce)')
- let angle=0,spin=0,frame=0,last=0,playing=false,origin=0,beat=-1,delay=0
+ let angle=0,spin=0,frame=0,last=0,origin=0,beat=-1,delay=0
  let hand:{x:number,y:number,angle:number,drag:boolean}|undefined
  let voices:NonNullable<ReturnType<typeof strike>>[]=[]
  let audio:AudioContext|undefined
@@ -176,8 +186,9 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
   label.style.transform='rotate('+angle+'deg)'
  }
  function stop(){
-  head=-1;cuts.fill(0);stylus?.clearRect(-180,-180,360,360)
-  playing=false;spin=0;last=0;beat=-1
+  // Leave the last take on display for export until the visitor closes it.
+  playing=false;clearInterval(sampler);sampler=0;paint()
+  spin=0;last=0;beat=-1
   voices.forEach(v=>v.release());voices=[];clearTimeout(delay)
   cancelAnimationFrame(frame);frame=0;rotate();setPlay()
   table.style.removeProperty('--pulse');cover?.style.removeProperty('--pulse')
@@ -210,6 +221,7 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
   if(!controls.fx||!controls.gain){status.textContent=(!controls.fx?t.effects:t.gain)+' · 0%';return}
   status.textContent=''
   const ctx=audio=gameContext()
+  resetCut()
   playing=true;origin=ctx.currentTime+.06
   for(let i=0;i<32;i++){
    const notes=pattern[i%8]
@@ -218,6 +230,8 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
     if(source)voices.push(source)
    }
   }
+  // A motion-sensitive listener gets one still print when the audio stops.
+  if(reduced.matches)sampler=window.setInterval(()=>engrave(ctx.currentTime-origin),1000*8/segments)
   setPlay();animate();delay=window.setTimeout(stop,8750)
  }
  play.onclick=listen
@@ -265,7 +279,7 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
   pending?.abort()
   reduced.removeEventListener('change',preference)
   stop();status.textContent='';watch?.disconnect();document.removeEventListener('visibilitychange',hide)
-  preview(!!initial);input.value=original;angle=0;color(initial?.ink??'copper');title();rotate()
+  preview(!!initial);input.value=original;angle=0;resetCut(initial?.cut);color(initial?.ink??'copper');title();rotate()
  }
  return ()=>{shell.ontoggle=null;close();shell.remove()}
 }
