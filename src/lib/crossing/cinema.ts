@@ -1,3 +1,4 @@
+import {clubSound} from './club-sound'
 import {foley} from './cinema-foley'
 import {foyer} from './cinema-foyer'
 import {usher} from './cinema-usher'
@@ -26,11 +27,12 @@ export const create:Factory=(w,resume)=>{
   let gesture=0
   const roomName=(i:number)=>copy.films[i][0]
   let phase:Phase='threshold',since=0,room=0,elapsed=0,watched=0,stamp=0,warning=false
-  let flight=0,attack=0,alarm=0,blow=0,cooldown=0,closing=0
+  let flight=0,attack=0,alarm=0,blow=0,cooldown=0
   let targetYaw=0,targetPitch=0,stalker=false
   const next=(p:Phase)=>{phase=p;since=0}
   const night=club(scene,w.high,w),hall=lobby(scene,copy),roomSet=theatre(scene,w.high,it,w,copy)
   foyer(hall.p,w.high)
+  const mechanisms=clubSound(w)
   const theatreSound=foley(w.audio)
   const hunter=usher(hall.p,w.high,w)
   const wolf=hunter.body,eye=hunter.eye
@@ -233,9 +235,10 @@ export const create:Factory=(w,resume)=>{
     arrive(resume.z,true)
   }else{
     local('club');w.music('rave');place(5.2);w.cinematic=true
+    shot(0,1.67,4.52,0,-.18)
     night.animate(0,0,0,0)
   }
-  return {dispose:()=>theatreSound?.silence(),tick(f:Frame){
+  return {ready:Promise.resolve([]),dispose(){theatreSound?.silence();mechanisms.dispose()},tick(f:Frame){
     since+=f.dt
     const skip=f.skip||w.reduced
     switch(phase){
@@ -244,7 +247,9 @@ export const create:Factory=(w,resume)=>{
         const a=ease(t*2.9)
         night.animate(f.time,0,a,0)
         const sweep=Math.sin(ease(t)*PI)
-        shot(.96*ease(t),1.67,4.52-ease(t)*5.54,.96*sweep+.11*ease(t),-.18-.27*sweep)
+        const glimpse=ease((t-.18)*3.63)*(1-ease((t-.62)*2.94))
+        shot(.96*ease(t)-1.77*glimpse,1.67+.55*glimpse,4.52-ease(t)*5.54,
+          .99*sweep+.11*ease(t)+.18*glimpse,-.18-.27*sweep-.234*glimpse)
         w.hud('III   /   NULL HOUR',copy.overhead)
         if(t===1){place(-1.02,.11,-.18);pos.x=.96;next('rave')}
         break
@@ -261,14 +266,20 @@ export const create:Factory=(w,resume)=>{
       case 'stare':{
         const t=skip?1:clamp(since/4.55)
         const turn=ease((t-.21)*3.66)
-        const hold=ease(t*4.1)-ease((t-.75)*4)
-        const wide=hold*(1-ease((t-.43)*4.8))
-        const x=pos.x*(1-ease(t*4.1))-.67*hold-.78*wide
+        const pull=ease(t/.223),release=ease((t-.802)/.198)
+        const hold=pull-release
+        const wide=hold*(1-ease((t-.41)/.205))
+        const near=hold*ease((t-.578)/.171)
+        // The narrow screen needs breathing room around the cheek plates.
+        const margin=.25*clamp((.88-camera.aspect)/.46)
+        const x=pos.x*(1-hold)+(-.984+margin)*hold-(.37+margin)*wide-.237*near
         const z=pos.z*(1-hold)-15.53*hold
-        const face=atan2(x+2.12,z+15.9)
-        night.animate(f.time,turn,1,0)
-        shot(x,1.67,z,targetYaw*(1-ease(t*4.1))+hold*face,targetPitch*(1-ease(t*4.1))+.118*hold-.684*wide)
-        if(t>.38&&closing===0){closing=1;w.sound('growl',-.65)}
+        const face=atan2(x+2.18,z+15.835)
+        shot(x,1.67+.65*wide+.056*near,z,targetYaw*(1-pull)+hold*face+wide*.67,
+          targetPitch*(1-pull)+.044*hold-.74*wide)
+        night.animate(f.time,turn,1,0,t)
+        w.audio?.stare?.(turn*(1-.37*release))
+        mechanisms.tick(skip?4.55:since,turn)
         w.hud('CINE   XVII',copy.quiet)
         if(t>=1){place(pos.z);next('gate')}
         break
@@ -285,6 +296,7 @@ export const create:Factory=(w,resume)=>{
       case 'through':{
         const t=skip?1:clamp(since/1.43)
         night.animate(f.time,1,1,ease(t*2))
+        w.audio?.stare?.(.63+.37*t)
         shot(pos.x*(1-ease(t)),1.66,pos.z+(-19.42-pos.z)*ease(t),targetYaw*(1-ease(t*2)),targetPitch*(1-ease(t*2)))
         if(t>=1)arrive(.1,true)
         break

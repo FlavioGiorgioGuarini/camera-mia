@@ -146,7 +146,12 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const spots=['mac','push','monitor','mic','tape','logo','mirror','sponsor','bag','bed','adam','ring']
  const markers=spots.map(id=>{
   const b=document.createElement('button');b.type='button';b.dataset.id=id;b.title=t[gear[id]]||gear[id];b.setAttribute('aria-label',b.title)
-  b.textContent=id==='sponsor'?'':id==='mirror'?'◈':id==='logo'?'↗':'+'
+  if(id==='sponsor'){
+   const label=document.createElement('span'),amount=document.createElement('bdi')
+   amount.dir='ltr';amount.textContent='€50K+ ↗'
+   label.append(t.badge,amount);b.append(label)
+   b.setAttribute('aria-label',b.title+' · €50K+')
+  }else b.textContent=id==='mirror'?'◈':id==='logo'?'↗':'+'
   b.onclick=()=>{if(id==='mirror')ripple.touch(new T.Vector2(.5,.15));choose(id)};tags.append(b);return b
  })
  function choose(id:string){if(id==='logo')window.open(vision,'_blank','noopener,noreferrer');else open(id)}
@@ -298,11 +303,33 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    return pos.project(c)
   }
   let logo=project('logo');tick(dt,c,logo.z<1&&Math.abs(logo.x)<1&&Math.abs(logo.y)<1)
+  // At a distance the printed button is only a few pixels high. Anchor a
+  // touch target below the lightbox until the print is big enough to read.
+  const callout=(b:HTMLButtonElement)=>{
+   if(!free)return
+   const center=targets.sponsor.getWorldPosition(pos)
+   const {x,y,z}=center
+   if(x-c.position.x<.18)return
+   pos.x-=.056;pos.project(c)
+   if(pos.z<0||pos.z>1||Math.abs(pos.x)>.92||Math.abs(pos.y)>.9)return
+   const cx=(pos.x*.5+.5)*innerWidth
+   const left=pos.set(x-.056,y,z-.366).project(c).x
+   const right=pos.set(x-.056,y,z+.366).project(c).x
+   const width=Math.abs(right-left)*innerWidth*.5
+   const threshold=Math.max(203,.225*innerHeight)+(b.hasAttribute('data-far')?20:0)
+   if(width>threshold)return
+   const cy=(.5-pos.set(x-.056,y-.207,z).project(c).y*.5)*innerHeight+32
+   const px=T.MathUtils.clamp(cx,104,innerWidth-104)
+   if(cy<104||cy>innerHeight-106||(px<275&&cy>innerHeight-(innerHeight<515?204:267)))return
+   return [px,cy]
+  }
   let used:number[][]=[]
   markers.forEach((b,i)=>{
-   const id=spots[i],p=project(id),x=(p.x*.5+.5)*innerWidth,y=(.5-p.y*.5)*innerHeight
-   b.hidden=(id==='push'&&selected==='push')||(mode==='guide')||p.z>1||p.z<0||x<26||x>innerWidth-26||y<85||y>innerHeight-106||used.some(([a,d])=>Math.hypot(x-a,y-d)<56)||(selected!==''&&selected!==id)
-   if(!b.hidden){used.push([x,y]);b.style.left=x+'px';b.style.top=(id==='logo'?y+34:y)+'px'}
+   const id=spots[i],tag=id==='sponsor'?callout(b):undefined,p=project(id)
+   const x=tag?.[0]??(p.x*.5+.5)*innerWidth,y=tag?.[1]??(.5-p.y*.5)*innerHeight
+   if(id==='sponsor')b.toggleAttribute('data-far',!!tag)
+   b.hidden=(id==='push'&&selected==='push')||(mode==='guide')||p.z>1||p.z<0||x<26||x>innerWidth-26||y<85||y>innerHeight-106||used.some(([a,d,r])=>tag||r?Math.abs(y-d)<54&&Math.abs(x-a)<(tag?100:24)+(r||24):Math.hypot(x-a,y-d)<56)||(selected!==''&&selected!==id)
+   if(!b.hidden){used.push([x,y,tag?100:0]);b.style.left=x+'px';b.style.top=(id==='logo'?y+34:y)+'px'}
   })
   closeup?.draw(dt,s.environment)
   if(!lite&&post)post.render();else r.render(s,c);frame=requestAnimationFrame(draw)

@@ -1,6 +1,20 @@
 /* The button sits on the printed invitation. The remaining lightbox takes ray hits. */
 #tags button[data-id=sponsor]::before,#tags button[data-id=sponsor]::after{display:none}
 #tags button[data-id=sponsor]:is(:focus-visible,:hover){outline:2px solid #fff;outline-offset:1px}
+#tags button[data-id=sponsor]:not([data-far]) span{display:none}
+#tags button[data-id=sponsor][data-far]{
+ width:auto;max-width:192px;padding:0 12px;border:1px solid #ffab7b;
+ background:linear-gradient(112deg,#341921,#140f1b 65%);color:#fff4e3;
+ box-shadow:0 3px 13px #20061360,inset 0 0 12px #fb744125;
+ font:750 13px/1.2 'Manrope Variable',sans-serif;text-shadow:none
+}
+#tags button[data-far] span{display:flex;align-items:center;gap:10px}
+#tags button[data-far] bdi{color:#ffa675;letter-spacing:.015em}
+#tags button[data-far]:is(:focus-visible,:hover){border-color:#fff1d2;box-shadow:0 1px 14px #ff784490}
+@media (prefers-reduced-motion:no-preference){
+ #tags button[data-far] span{animation:invite-in .28s ease-out both}
+ @keyframes invite-in{from{opacity:.42;transform:translateY(-3px)}}
+}
 /* Avoid animating through the whole portfolio on a direct sponsor link. */
 html:has(#collab:target){scroll-behavior:auto}
 #collab{margin-block:2.4rem 0;scroll-margin:1rem}

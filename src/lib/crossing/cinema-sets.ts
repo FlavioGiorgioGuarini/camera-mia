@@ -1,3 +1,4 @@
+import {dance} from './club-dance'
 import * as T from 'three'
 import {festival,number,paint} from './cinema-films'
 import type {World} from './api'
@@ -140,8 +141,8 @@ function ravePoster(parent:T.Group,high:boolean){
     flyer.rotation.y=-PI/2;flyer.position.set(1.784,1.85,.88-i*5.52);parent.add(flyer)
   }
 }
-export function club(parent:T.Scene,high:boolean,prefs:Preferences){
-  const p=group(parent),b=new Batch(p,1100),crowd=new Batch(p,high?1500:700)
+export function club(parent:T.Scene,high:boolean,prefs:World){
+  const p=group(parent),b=new Batch(p,1100),crowd=dance(p,high,prefs)
   b.put(0,black,-6,-3.68,-10,24,.25,35)
   b.put(0,dark,-6,6,-10,24,.12,35)
   b.put(0,black,-17,1,-10,.3,13,35)
@@ -214,55 +215,34 @@ export function club(parent:T.Scene,high:boolean,prefs:Preferences){
   const lights=Array.from({length:high?10:5},(_,i)=>beams(p,-15,4.7,2-i*2.7,new T.Vector3(-3,-3.34,-10),1.6,.65,i%2?pink:cyan,.098))
   const footlights=Array.from({length:high?7:4},(_,i)=>
     beams(p,-2.2-i*(high?1.96:3.88),-1.23,-22.77,new T.Vector3(-3+i*.55,5.45,-13),.7,1.5,i%2?gold:pink,.072))
-  function animate(seconds:number,turn:number,enter:number,leave:number){
+  // Fade the stage artwork along with the practical lights. Keep the
+  // animated optical plates on their own exposure for the close-up.
+  const stage=new Map<T.MeshBasicMaterial|T.MeshToonMaterial,T.Color>()
+  p.traverse(o=>{
+    if(o instanceof T.Mesh&&(o.material instanceof T.MeshBasicMaterial||o.material instanceof T.MeshToonMaterial))
+      stage.set(o.material,o.material.color.clone())
+  })
+  let last=1
+  function animate(seconds:number,turn:number,enter:number,leave:number,shot=turn){
+    const gain=1-T.MathUtils.smoothstep(turn,.18,.96)*(.952-.69*T.MathUtils.smoothstep(shot,.8,1))
+    if(gain!==last){
+      for(const [mat,c] of stage)mat.color.copy(c).multiplyScalar(gain)
+      last=gain
+    }
     footlights.forEach((v,i)=>{v.rotation.y=PI+phaseShift(i,seconds)})
-    function phaseShift(i:number,t:number){return (prefs.reduced?.12:.56)*sin(i*.28+t*.6)}
+    function phaseShift(i:number,t:number){return prefs.reduced?0:.56*(1-turn)*sin(i*.28+t*.6)}
     entrance.forEach((d,i)=>d.rotation.y=(i?1:-1)*enter*1.58)
     doors.forEach((d,i)=>d.rotation.y=(i?1:-1)*leave*1.57)
-    const beat=seconds*2.5*PI,phase=prefs.reduced?.28:1
+    const beat=((prefs.audio?.raveTime?.()??seconds)-.04)*2.5*PI,phase=prefs.reduced?0:1-turn
+    sky.intensity=28-24*turn
+    wash.color.setRGB(1,.019+.108*turn,.209-.17*turn)
     wash.intensity=28+10*phase*sin(beat*.5)
     lights.forEach((light,i)=>{
       light.rotation.y=-PI/2+phase*.6*sin(i*.88+seconds*.74)
       light.rotation.x=-.58+phase*.12*cos(i*.6+seconds)
       light.rotation.order='YXZ'
     })
-    crowd.begin()
-    const n=high?88:40
-    for(let i=0;i<=n;i++){
-      const witness=i===n,row=i%(high?8:5),col=Math.floor(i/(high?8:5))
-      const x=witness?-2.12:-3-row*(high?1.32:2.17)-.18*sin(i)
-      const z=witness?-15.9:1-col*(high?2.16:2.93)-.41*cos(2*i)
-      const pulse=beat+.7*sin(i*7)+i%3*PI
-      const k=phase*(1-turn)
-      const y=witness?-1.42+turn*1.75:-3.51+.105*k*(.5+.5*cos(pulse*2))
-      const angle=Math.atan2(-15.53-z,-.84-x)
-      const ry=-1.52+.28*sin(i+seconds*.5)*k+turn*(PI-angle)
-      const C=cos(ry),S=sin(ry)
-      const tint=[cyan,pink,0xecc439,0xb6abff,0xdfeed8][i%5]
-      const sway=sin(pulse)*.17*k,hip=y+.86+.1*cos(2*pulse)*k
-      const top=hip+.53+(i%4)*.042
-      const X=x+sway*C,Z=z-sway*S
-      for(const s of [-1,1]){
-        const u=.13*s,q=.23*s
-        crowd.bar(dark,.073,X+C*u,hip,Z-S*u,x+C*q,y+.11,z-S*q)
-        crowd.put(0,tint,x+C*q+S*.07,y+.066,z-S*q+C*.07,.156,.121,.34,ry)
-        const lift=.48*sin(pulse+s)*k+.13*k
-        const reach=.26*turn+.14
-        const ax=X+C*s*.4+S*reach,az=Z-S*s*.4+C*reach
-        crowd.bar(black,.064,X+C*q,top-.12,Z-S*q,ax,top+lift-.23,az)
-        crowd.bar(tint,.067,ax,top+lift-.23,az,ax+S*.23,top+lift,az+C*.23)
-        crowd.put(2,cream,ax+S*.23,top+lift,az+C*.23,.088,.096,.088)
-      }
-      crowd.put(0,tint,X,(top+hip)*.5,Z,.44,top-hip,.28,ry,0,.11*sin(pulse)*k)
-      const cy=top+.23
-      crowd.put(0,black,X,cy,Z,.53,.42,.45,ry,.1*sin(pulse)*k)
-      crowd.put(1,tint,X,cy+.189,Z,.57,.032,.47,ry)
-      for(const d of [-.118,.118]){
-        crowd.put(3,turn>.6?pink:cyan,X+C*d+S*.226,cy+.057,Z-S*d+C*.226,.044,.058,.022,ry)
-      }
-      if(turn>.31)crowd.put(6,cream,X+S*.236,cy-.153,Z+C*.236,.15,.077,.055,ry)
-    }
-    crowd.end()
+    crowd(seconds,turn,shot)
   }
   return {p,animate}
 }

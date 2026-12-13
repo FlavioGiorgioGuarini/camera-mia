@@ -15,6 +15,7 @@ export function orchestra(lang:string){
  let last='',id=0,stopped=true,silent=false,enabled=true,offset=0,start=0,vol=0
  let dialogue:AudioBuffer|undefined,voice:AudioBufferSourceNode|undefined,cue:AudioBuffer|undefined
  let corridor:AudioBuffer|undefined
+ let raveGain=1
  let projection=false,holding=false,head=0
  let track:{node:AudioBufferSourceNode,channel:GainNode}|undefined
  const ramp=(param:AudioParam,target:number,s=.045)=>param.setTargetAtTime(target,ctx.currentTime,s)
@@ -38,13 +39,24 @@ export function orchestra(lang:string){
   if(!track)return
   const {channel,node}=track;ramp(channel.gain,0,duration);node.stop(ctx.currentTime+duration*5.5);track=undefined
  }
+ function raveTime(){
+  if(last==='rave'&&cue)return offset+(stopped?0:ctx.currentTime-start)
+ }
+ function stare(amount:number){
+  if(last!=='rave')return
+  const level=1-.81*Math.max(0,Math.min(1,amount))
+  if(raveGain===level)return
+  raveGain=level
+  if(track&&cue&&track.node.buffer===cue)ramp(track.channel.gain,level,.064)
+ }
  function begin(){
   if(stopped||holding||!cue)return
   fade(projection?.035:.2)
   const channel=ctx.createGain();channel.gain.value=0;channel.connect(amb)
   if(projection){offset=head;start=ctx.currentTime}
+  if(last==='rave')start=ctx.currentTime
   track={node:source(cue,channel,true,offset),channel}
-  ramp(channel.gain,1,projection?.038:.28)
+  ramp(channel.gain,last==='rave'?raveGain:1,projection?.038:last==='rave'?.63:.28)
  }
  function music(name:string){
   if(last===name)return
@@ -52,7 +64,7 @@ export function orchestra(lang:string){
   // Do not let the previous score leak into a slow-loading projection.
   if(projection||film)fade(.035)
   projection=film;holding=false;head=0
-  last=name;cue=undefined;offset=0;start=ctx.currentTime
+  raveGain=1;last=name;cue=undefined;offset=0;start=ctx.currentTime
   const key=++id
   levels(vol,enabled,silent)
   if(name==='cinema'&&corridor){cue=corridor;begin();return}
@@ -176,5 +188,5 @@ export function orchestra(lang:string){
   o.start();o.stop(now+length)
  }
  function dispose(){clear();abort.abort();active.forEach(n=>n.stop());limiter.disconnect();bus.disconnect()}
- return {audio:{ctx,fx,noise},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
+ return {audio:{ctx,fx,noise,stare,raveTime},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
 }

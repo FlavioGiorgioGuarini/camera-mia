@@ -9,7 +9,7 @@ export interface Frame {
 }
 export interface World {
   mach?:number; kph?:number; trip?:number; focus?:number; beam?:number; actions?:{label:string;run:()=>void}[]
-  audio?:{ctx:AudioContext;fx:GainNode;noise:AudioBuffer}
+  audio?:{ctx:AudioContext;fx:GainNode;noise:AudioBuffer;raveTime?:()=>number|undefined;stare?:(amount:number)=>void}
   scene:Scene; lang?:string; touch:boolean; camera:PerspectiveCamera; high:boolean; reduced:boolean; mild:boolean; it:boolean
   /** navigation state in meters. Engine sets camera using pos + eye at end unless cinematic=true */
   pos:Vector3; driving?:boolean; yaw:number; pitch:number; eye:number; cinematic:boolean; speed:number; hp:number

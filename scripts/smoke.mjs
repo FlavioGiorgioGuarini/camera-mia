@@ -2,6 +2,7 @@ import {inks} from '../src/lib/foil.ts'
 import './groove.mjs'
 import './grove.mjs'
 import './street.mjs'
+import './club.mjs'
 import fs from 'node:fs'
 import {strict as assert} from 'node:assert'
 const json=name=>JSON.parse(fs.readFileSync('src/'+name+'.json'))
