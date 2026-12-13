@@ -1,3 +1,9 @@
+import {contact} from './contact'
+import {luggage} from './luggage'
+import {bedside} from './bedside'
+import {bedding} from './duvet'
+import {reverseChair} from './reverse-chair'
+import {footwear} from './footwear'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -21,8 +27,25 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  const color=(c:number,props:T.MeshStandardMaterialParameters={})=>new T.MeshStandardMaterial({color:c,...props})
  const floor=color(0xe4b098,{map:oak,normalMap:norm,normalScale:new T.Vector2(.58,.58),roughness:.72,roughnessMap:rough})
  const plaster=color(0xfffaf0,{map:lime,normalMap:grain,normalScale:new T.Vector2(.12,.12),roughness:.95,roughnessMap:limestone})
+ // Sky light from the window falls on the side wall.
+ // Tint in world space so the falloff remains continuous across plaster seams.
+ const daylight={value:1}
+ plaster.onBeforeCompile=shader=>{
+  shader.uniforms.windowDay=daylight
+  shader.vertexShader='varying vec3 plasterPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+   '#include <begin_vertex>\nplasterPoint=(modelMatrix*vec4(transformed,1.)).xyz;')
+  shader.fragmentShader='varying vec3 plasterPoint; uniform float windowDay;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   vec2 wall=plasterPoint.zy;
+   float reach=1.-smoothstep(-2.,-1.6,plasterPoint.x);
+   float hood=smoothstep(-.50,.17,wall.y);
+   vec2 poolUV=(wall-vec2(-.45+.73*wall.y,.75))*vec2(.74,1.08);
+   float spill=exp(-dot(poolUV,poolUV))*windowDay;
+   diffuseColor.rgb*=mix(vec3(1.),vec3(.83+.17*hood)+vec3(.34,.45,.6)*spill,reach);
+  `)
+ }
  const cloth=(c:number)=>color(c,{normalMap:weave,normalScale:new T.Vector2(.44,.44),roughnessMap:thread,roughness:.97})
- const sheets=cloth(0xe2d6c2),linen=cloth(0xffeed9),coal=cloth(0x282938),towel=cloth(0x947d6c),mat=cloth(0x73999f)
+ const sheets=cloth(0xe2d6c2),linen=cloth(0xffeed9),coal=cloth(0x282938),mat=cloth(0x73999f)
  const nickel=color(0xb9c2c2,{metalness:.78,roughness:.25}),porcelain=color(0xf6ede5,{roughness:.3})
  const paper=0xf2e5d1,ink=0x141519,red=0xbb513b,white=0xe6e1d8
  const paint=new Map<number,T.Material>()
@@ -56,7 +79,8 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  rear(-2.11,-.115,F,2.11);rear(1.184,1.965,F,2.11);rear(-.115,1.184,F,.115);rear(-.115,1.184,1.584,2.11)
  box(house,white,-.07,F+.046,-1.944,4.05,.095,.027,.005)
  const windowFrame=group(.535,.86,-1.997)
- box(windowFrame,flat(0xe0f3ff),0,0,-.061,1.305,1.47,.012).castShadow=false
+ const pane=flat(0xe0f3ff),skyDawn=new T.Color(0xe0f3ff),skyDusk=new T.Color(0x0d1b3e)
+ box(windowFrame,pane,0,0,-.061,1.305,1.47,.012).castShadow=false
  for(const x of [-.61,0,.61]){
   box(windowFrame,white,x,0,.018,.072,1.47,.085,.006)
   box(windowFrame,porcelain,x,0,.072,.036,1.46,.036,.005)
@@ -96,68 +120,26 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  box(bed,coal,-.015,-.298,0,1.935,.321,1.44,.05)
  for(const x of [-.82,.82])for(const z of [-.59,.59])box(bed,coal,x,-.484,z,.088,.06,.088,.008)
  box(bed,sheets,0,-.124,0,1.957,.238,1.475,.093)
- const comforter=new T.PlaneGeometry(1.89,1.875,lite?74:184,lite?68:168).rotateX(-Math.PI/2)
- const p=comforter.attributes.position
- for(let i=0;i<p.count;i++){
-  const u=p.getX(i),v=p.getZ(i),k=Math.abs(v)
-  const crease=Math.sin(6*u+Math.sin(7*v)*1.2)
-  const mound=.127*Math.exp(-((u+.32)**2*3.1+(v+.14)**2*6))
-  const fold=.038*crease*Math.sin(10*v+u*5)+.018*Math.cos(v*20+u*12+Math.sin(u*19))+.013*Math.sin(31*v-15*u+2*crease)
-  const over=Math.max(0,k-.714),foot=Math.max(0,u-.802)
-  const wrinkle=.006*Math.sin(81*v+13*u+Math.sin(u*39))+.0035*Math.sin(88*u-26*v)
-  p.setXYZ(i,.113+u-foot*.72,.112+mound+fold+wrinkle-1.42*(over+foot),v-Math.sign(v)*over*.84)
- }
- comforter.computeVertexNormals();linen.side=T.DoubleSide
- attach(bed,comforter,linen,0,0,0)
- function pillow(parent:T.Group,x:number,y:number,z:number,a:number,b:number,d:number,angle:number,m:M){
-  const geo=new T.SphereGeometry(1,lite?26:52,lite?18:32),p=geo.attributes.position
-  const soft=(n:number)=>Math.sign(n)*Math.abs(n)**.52
-  for(let i=0;i<p.count;i++){
-   const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
-   p.setXYZ(i,a*soft(x),b*soft(y)*(1-.11*Math.sin(17*x+12*z)*Math.cos(14*z)),d*soft(z))
-  }
-  geo.computeVertexNormals();const obj=attach(parent,geo,m,x,y,z);obj.rotation.z=angle;return obj
- }
- for(const d of [-1,1])pillow(bed,-.736,.203,.342*d,.239,.094,.316,-.42,linen).rotation.x=.07*d
- pillow(bed,-.631,.343,.066,.19,.082,.304,-.72,sheets)
+ bedding(bed,lite,linen,sheets)
  const night=group(-1.691,-.517,1.32)
  box(night,white,0,0,0,.69,.434,.995,.012)
  for(const z of [-.24,.24]){box(night,porcelain,.354,0,z,.016,.4,.466,.006);box(night,nickel,.371,.12,z,.035,.021,.13,.006)}
- const bottle=(p:T.Group,x:number,y:number,z:number,c:M)=>{
-  const glass=attach(p,new T.LatheGeometry([[0,0],[.041,.001],[.043,.056],[.038,.106],[.044,.182],[.043,.227],[.021,.27],[.016,.299],[0,.3]].map(([x,y])=>new T.Vector2(x,y)),22),c,x,y,z)
-  cyl(p,paper,x,y+.147,z,.044,.065);cyl(p,0x273b4d,x,y+.3,z,.018,.018);return glass
- }
- for(let i=0;i<7;i++)box(night,[0x382f2a,paper,0x42625d][i%3],.099,.226+.016*i,.134,.218,.015,.141,.003).rotation.y=i*.081
- for(let i=0;i<3;i++)bottle(night,-.12+i*.11,.217,-.328+i*.016,[0x185859,0x558793,0x295a39][i])
- cyl(night,porcelain,-.04,.272,.325,.075,.106)
- const fan=attach(night,new T.TorusGeometry(.124,.026,16,56),porcelain,-.044,.503,.32);fan.rotation.y=1.33;fan.scale.y=1.46
  const holder=group(-1.78,-.31,-.85)
  box(holder,paper,0,0,0,.395,.039,.249,.012)
  for(const d of [-1,1])box(holder,nickel,d*.161,-.211,0,.021,.416,.197)
- bottle(holder,.065,.019,0,0x3e7561)
+ const fan=bedside(night,holder,lite,reduced)
+ targets.fan=fan.base
  // Cantilever chairs, garments, shoes and cases visible in the reverse angles.
  for(const d of [-1,1]){
   const chair=d<0?group(-1.759,-.301,-1.467,1.45):group(.534,-.304,1.652,Math.PI)
-  for(const k of [-.197,.197])tube(chair,nickel,.013,[k,.326,-.19],[k,.028,-.176],[k,-.022,.19],[k,-.389,.218],[k,-.42,-.19])
-  box(chair,0x60564e,0,0,0,.441,.049,.427,.02)
-  box(chair,white,0,.201,-.21,.43,.331,.049,.023).rotation.x=-.09
-  pillow(chair,0,.1,.049,.212,.1,.158,-.14,coal)
-  if(d<0)for(let k=0;k<8;k++)tube(chair,towel,.027,[-.161+k*.043,.051,-.098],[-.16+k*.043,.385,-.17],[-.16+k*.043,.392,-.248],[-.14+k*.043,.04,-.29])
+  reverseChair(chair,lite,d<0)
  }
  const cases=group(.51,F+.138,-1.715)
- for(const [x,y,z,a,b,d] of [[0,0,0,1.18,.26,.409],[.071,.34,-.075,.91,.135,.264],[.56,.095,.134,.226,.459,.246]]){
-  box(cases,coal,x,y,z,a,b,d,.05);box(cases,0xa75233,x,y+.012,z+d/2,a*.84,.014,.006)
-  tube(cases,ink,.012,[x-.09,y+.09,z+.08],[x-.06,y+.161,z+.08],[x+.06,y+.161,z+.08],[x+.09,y+.09,z+.08])
- }
+ luggage(targets.bag,cases,lite,coal)
  const shoes=group(1.751,F,-1.346,-Math.PI/2)
  for(let i=0;i<4;i++)box(shoes,white,0,i*.155+.025,0,.596,.018,.283,.009)
  for(const k of [-1,1])for(const d of [-1,1])cyl(shoes,nickel,.281*k,.255,.123*d,.01,.51)
- for(let i=0;i<14;i++){
-  const z=i>=12?.34:0,x=i>=12?.325+(i-12)*.115:(i%4-1.51)*.136,y=i>=12?.023:.05+Math.floor(i/4)*.155
-  box(shoes,i>=12?ink:white,x,y,z,.114,.028,.24,.013)
-  pillow(shoes,x,y+.041,z,.053,.047,.117,.02,i>=12?0x2b2b3c:[ink,0x736558,0x4c5563][i%3])
- }
- box(shoes,0xd3cbc0,0,.565,0,.4,.139,.24,.016)
+ footwear(shoes,lite)
  const stand=targets.rack;stand.position.set(1.67,-.3879,1.642)
  for(const k of [-1,1]){box(stand,ink,0,k*.34,0,.091,.032,.485,.01);box(stand,ink,.022*k,0,0,.024,.72,.027).rotation.x=.17*k}
  cyl(house,0x827d7b,1.611,F+.136,.962,.109,.266,.085)
@@ -176,12 +158,29 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  for(let i=0;i<6;i++)box(seat,coal,0,.585+i*.075,-.157-i*.006,.432,.008,.01,.004)
  for(const d of [-1,1])tube(seat,ink,.022,[.235*d,.441,.127],[.26*d,.654,.12],[.265*d,.665,-.11],[.228*d,.492,-.171])
  // Batch only static meshes within the same movable parent. Preserve pivots for motion.
- const fixed=[house,seat,bed,stand]
+ contact(house,0,F,0,4.16,4.08,[
+  [-1.12,-.015,1.39,1.049,.77],[-1.761,1.301,.658,.724,.78],[-.542,-1.62,.231,.179,.86],
+  [.48,-1.71,.89,.395,.87],[1,-1.422,.24,.137,.74],[1.776,-1.39,.32,.49,.59],
+  [1.435,-.953,.227,.177,.67],[-1.722,-1.481,.397,.38,.38],[.53,1.67,.37,.31,.37],
+  [1.639,.98,.18,.18,.78],[1.65,1.626,.13,.346,.68],[1.55,0,.66,1.17,.54],
+  [1.56,.74,.53,.091,.87],[1.56,-.74,.53,.091,.87],[-1.063,-1.869,.563,.174,.53],
+  [0,2,3.8,.088,.56],[0,-2,3.8,.088,.56],[1.986,0,.112,3.8,.59],[-2.13,0,.114,3.8,.54]
+ ],512)
+ contact(night,0,.217,0,.683,.985,[
+  [-.102,.286,.169,.142,.86],[-.137,.295,.176,.198,.39],[.11,.107,.173,.124,.74,-.21],
+  [-.239,-.363,.083,.073,.74],[-.079,-.403,.064,.071,.73],[-.20,-.23,.061,.057,.69]
+ ])
+ contact(holder,0,.0195,0,.388,.239,[[.061,0,.087,.08,.84]],128)
+ contact(seat,0,.001,0,.84,.83,[[0,0,.365,.36,.53]],128)
+ const fixed=[house,seat,bed,stand,fan.base,fan.head]
  for(const root of fixed){
   root.updateWorldMatrix(true,true)
   const sets=new Map<T.Material,T.Mesh[]>()
   root.traverse(m=>{
-   if(!(m instanceof T.Mesh)||Array.isArray(m.material)||!m.castShadow||root===house&&m.parent===seat)return
+   if(!(m instanceof T.Mesh)||Array.isArray(m.material)||m.name==='folded ecru duvet'||!m.castShadow)return
+   // Preserve the pivot of every articulated subassembly, even if its
+   // materials are shared with an ancestor or the stationary housing.
+   for(let p=m.parent;p&&p!==root;p=p.parent)if(fixed.some(o=>o===p))return
    if(!sets.has(m.material))sets.set(m.material,[])
    sets.get(m.material)!.push(m)
   })
@@ -194,10 +193,22 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
    gs.forEach(g=>g.dispose())
   }
  }
- let initial=true
- return (dt:number,c:T.Camera,dark:boolean)=>{
+ const blue=new T.Color(0x6199ff),day=new T.Color(0xcce7ff)
+ const reading=new T.PointLight(0xff7734,0,2.1,1.8)
+ reading.position.set(-1.667,.105,1.59);house.add(reading)
+ let initial=true,dusk=0,phase=0,spin=0
+ return (dt:number,c:T.Camera,dark:boolean,running:boolean)=>{
   const toward=(a:number,b:number)=>reduced?b:T.MathUtils.damp(a,b,4,dt)
-  outside.intensity=toward(outside.intensity,dark?.25:3.88)
+  spin=toward(spin,Number(running))
+  if(!reduced&&spin>.003)phase=(phase+dt*spin)%(2*Math.PI/1.67)
+  dusk=toward(dusk,Number(dark))
+  daylight.value=1-dusk
+  fan.update(dusk,running,phase)
+  pane.color.lerpColors(skyDawn,skyDusk,dusk)
+  outside.color.lerpColors(day,blue,dusk)
+  outside.intensity=3.88-2.85*dusk
+  reading.intensity=.575*dusk
+  scene.environmentIntensity=.34-.287*dusk
   // Roll the chair clear of the line of sight from the foot of the bed.
   // Settle before the first frame so it does not slide at the opening.
   const back=1-T.MathUtils.smoothstep(c.position.x,-1.03,-.31)

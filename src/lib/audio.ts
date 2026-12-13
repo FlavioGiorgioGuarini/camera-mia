@@ -95,14 +95,14 @@ export function memorySound(kind:'ring'|'tape',side?:0|1){
  }
 }
 export function touchSound(id:string,opening:boolean,hz:number){
- if(id!=='mic'&&id!=='buds'&&id!=='ath'&&id!=='aiaiai'&&id!=='desk'){fx(hz);return}
+ if(id!=='fan'&&id!=='mic'&&id!=='buds'&&id!=='ath'&&id!=='aiaiai'&&id!=='desk'){fx(hz);return}
  if(!controls.fx||document.hidden)return
  init()
  const samples=movement(id,opening,ctx.sampleRate)
  const sound=ctx.createBuffer(1,samples.length,ctx.sampleRate)
  sound.copyToChannel(samples,0)
  const source=ctx.createBufferSource(),stereo=ctx.createStereoPanner()
- source.buffer=sound;stereo.pan.value=id==='mic'?.14:id==='ath'?-.16:id==='aiaiai'?-.28:0
+ source.buffer=sound;stereo.pan.value=id==='fan'?-.37:id==='mic'?.14:id==='ath'?-.16:id==='aiaiai'?-.28:0
  source.connect(stereo).connect(fxBus)
  if(mechanical)mechanical.stop()
  mechanical=source

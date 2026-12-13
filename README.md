@@ -18,7 +18,11 @@ Aprire [l’anteprima](http://127.0.0.1:4377/camera-mia/). Per lavorare ai sorge
 
 ## Visita
 
-[Spazio sponsor](https://flaviogiorgioguarini.github.io/camera-mia/it/#collab) mostra la proposta e il budget anche senza WebGL. In **Oggetti → Spazio sponsor** si apre la stessa scheda. Chiudila per guardare l’insegna sulla parete e toccala per riaprire il contatto. Il pulsante apre l’app di posta. L’indirizzo è selezionabile e copiabile. Testi in `src/content.json` e `src/locales.json` alle chiavi `sponsor`, `brand3d`, `invite`, `projectBudget`, `pitch` e `badge`.
+[Spazio sponsor](https://flaviogiorgioguarini.github.io/camera-mia/it/#collab) mostra la proposta e il budget anche senza WebGL. In **Oggetti → Spazio sponsor** si apre la stessa scheda. Chiudila per guardare l’insegna sulla parete e toccala per riaprire il contatto. Il pulsante apre l’app di posta. L’indirizzo è selezionabile e copiabile. Apri **Prova il tuo brand su vinile** e scegli la finitura. **Salva il poster** crea un PNG da 1080 × 1350 con il nome, il budget e il contatto. Il file viene generato sul dispositivo anche senza WebGL. Il sito non invia il nome e non lo salva nel browser. Per vedere lo stesso vinile sulla parete, premi **Guarda l’insegna nella stanza**.
+
+I testi sono in `src/content.json` e `src/locales.json` alle chiavi `sponsor`, `brand3d`, `invite`, `projectBudget`, `pitch`, `badge` e `savePoster`.
+
+In **Oggetti → Letto**, usa **Luci dello studio** per passare dal giorno alla notte. **Ventilatore** accende il motore e porta la visuale sul comodino. Tocca la base per riaprire i comandi. Con movimento ridotto resta visibile la spia. La scheda HTML usa quattro viste della scena e funziona senza WebGL.
 
 - Il portfolio, i progetti, i CV e i contatti sono HTML statico. Le lingue hanno indirizzi separati. La versione cinese usa caratteri semplificati e quella araba usa arabo standard.
 - Nella stanza si può trascinare la visuale. In camera libera W e S avanzano e arretrano, A e D spostano di lato, le frecce ruotano o muovono, Q ed E inclinano lo sguardo. Il percorso guidato usa lo scorrimento nel pannello. Il menu Oggetti include i dettagli piccoli. Esc chiude le finestre.

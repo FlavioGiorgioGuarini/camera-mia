@@ -143,3 +143,11 @@ html:has(#collab:target){scroll-behavior:auto}
  .printed.onstage .proofCover{animation:labelRock 5s ease-in-out infinite alternate}
  @keyframes labelRock{to{transform:rotate(8deg) translateY(-4%)}}
 }
+.pressing .savePoster,#body .pressing .savePoster{
+ width:100%;margin:4px 0 0;padding:9px 10px;min-height:44px;background:transparent;
+ color:var(--foil-light);font:500 14px/1.35 'Manrope Variable',sans-serif;
+ border:1px solid transparent;border-radius:12px;overflow-wrap:anywhere
+}
+#portfolio .pressing .savePoster:is(:hover,:focus-visible),#body .pressing .savePoster:is(:hover,:focus-visible){
+ border-color:var(--foil-base);background:#fff1
+}

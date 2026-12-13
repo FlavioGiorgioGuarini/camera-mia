@@ -94,3 +94,7 @@ body:has(#visit[open]):not(:has(#computer[open])) #card[data-item]:not([data-ite
 #body .keepsake .sideCode{font-size:14px;letter-spacing:.075em;line-height:1.45}
 #body .keepsake .trace{display:block;width:100%;height:34px;background:#0d1017;border-radius:4px;padding:3px}
 #body .keepsake small{font:400 14px/1.5 "Manrope Variable",sans-serif;text-transform:none;letter-spacing:normal;color:#d4d0c8}
+#card[data-item=bed] #body .device{aspect-ratio:16/9;height:auto;object-position:center;filter:none}
+.airControl::before{content:"";display:inline-block;width:.68em;height:.68em;margin-inline-end:.8em;border-radius:50%;border:1px solid currentColor;vertical-align:baseline}
+.airControl[aria-pressed=true]::before{background:currentColor;box-shadow:0 0 0 3px #fff5}
+@media (prefers-reduced-motion:no-preference){.airControl.breeze::before{animation:puff 1.4s ease-in-out 2 alternate}@keyframes puff{to{transform:translateX(.32rem) scale(.8)}}}

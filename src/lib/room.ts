@@ -65,7 +65,15 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   }
   else if(id==='ath'||id==='aiaiai')cans(id)
   else if(id==='bag')goal.set(-.29,.19,-.99)
-  else if(id==='bed')goal.set(.37,.71,.31)
+  else if(id==='fan'){
+   p.y+=.31
+   goal.copy(p).add(v(c.aspect<1?.73:.84,.078,c.aspect<1?-.135:-.227))
+  }
+  else if(id==='bed'){
+   p.y+=.19
+   if(c.aspect<1)goal.set(.88,1.075,.008)
+   else goal.set(.64,.655,.038)
+  }
   else if(id==='push'||id==='volt'){
    const pad=id==='push',tan=Math.tan(c.fov*Math.PI/360)
    const d=Math.max((pad?.234:.165)/tan,(pad?.245:.189)/(tan*c.aspect))
@@ -252,7 +260,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   c.aspect=innerWidth/innerHeight;c.fov=c.aspect<1?74:55;c.updateProjectionMatrix();pixel=Math.min(lite?1:1.55,devicePixelRatio);r.setPixelRatio(pixel);r.setSize(innerWidth,innerHeight,false)
   if(!lite){post??=optics(r,s,c);post.resize(pixel)}
   if(mode==='home')home()
-  else if(!crossing&&['sponsor','push','volt','mirror','ring','tape'].includes(mode))focus(mode)
+  else if(!crossing&&['sponsor','push','volt','mirror','ring','tape','bed','fan'].includes(mode))focus(mode)
  }
  const pos=v(0,0,0)
  function draw(now:number){

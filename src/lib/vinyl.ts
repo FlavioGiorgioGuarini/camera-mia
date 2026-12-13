@@ -1,4 +1,5 @@
 import {inks,type Ink,type Proof} from './foil'
+import {poster} from './poster'
 import {gameContext,strike,controls} from './audio'
 
 // A local, disposable label. No form, persistent storage, remote fonts or URLs.
@@ -63,8 +64,24 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
  color(ink)
  const view=copy('button',shell,'seeSign')
  view.type='button';view.textContent=t.seeSign+'  ↗'
+ const save=copy('button',shell,'savePoster')
+ save.type='button';save.textContent='↓   '+t.savePoster+'  ·  PNG'
  const status=copy('span',shell,'printStatus');status.role='status'
  const brand=()=>Array.from(input.value.replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,'').trim()).slice(0,18).join('')||t.yourBrand
+ save.onclick=async()=>{
+  save.disabled=true;status.textContent='';save.setAttribute('aria-busy','true')
+  const proof={name:brand(),ink}
+  try{
+   await document.fonts.ready
+   const blob=await poster(proof,t,host.querySelector('.budget bdi')!.textContent!)
+   if(!shell.open||!shell.isConnected)return
+   const link=document.createElement('a')
+   link.href=URL.createObjectURL(blob);link.download='Camera-Mia-'+proof.ink+'.png'
+   try{shell.append(link);link.click();status.textContent=''}
+   finally{link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),30000)}
+  }catch{status.textContent=t.error}
+  finally{save.disabled=false;save.removeAttribute('aria-busy')}
+ }
  view.onclick=async()=>{
   view.disabled=true;stop();status.textContent=t.load
   const shown=await wall({name:brand(),ink})
@@ -81,12 +98,17 @@ export function pressing(host:HTMLElement,t:Record<string,string>,wall:(proof:Pr
   play.setAttribute('aria-pressed',String(playing))
  }
  setPlay()
+ const measure=document.createElement('canvas').getContext('2d')
+ if(measure)measure.font='850 100px "Manrope Variable", Arial, sans-serif'
  function title(){
   const name=brand()
-  mark.textContent=name;mark.style.fontSize=Math.min(8.7,51/(Array.from(name).length*.74))+'cqi'
+  // Fit the actual glyphs within the circular label, including wide scripts.
+  const width=measure?.measureText(name).width??100*Array.from(name).length
+  mark.textContent=name;mark.style.fontSize=Math.min(8.7,4400/Math.max(1,width))+'cqi'
   if(echo){echo.textContent=name;echo.style.fontSize=mark.style.fontSize}
  }
  input.oninput=title;title()
+ document.fonts.ready.then(()=>{if(shell.isConnected)title()})
  function rotate(){
   disc.style.setProperty('--tilt',String(spin*.42)+'deg')
   label.style.transform='rotate('+angle+'deg)'

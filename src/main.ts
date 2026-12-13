@@ -293,10 +293,10 @@ function openObject(id:string){
    if(visit.open)card.close()
    else {body.classList.toggle('alternate',state);if(id==='lamp'||id==='bed')document.body.classList.toggle('night',state)}
   })
-  b.setAttribute('aria-pressed',String(!!(visit.open&&room?.engaged(id))));return b
+  b.setAttribute('aria-pressed',String(visit.open?!!room?.engaged(id):(id==='bed'||id==='lamp')&&document.body.classList.contains('night')));return b
  }
  body.classList.remove('alternate')
- if(!visit.open&&['desk','mic','lamp','ath','aiaiai','buds','bed'].includes(id)){
+ if(!visit.open&&['desk','mic','lamp','ath','aiaiai','buds'].includes(id)){
   const img=new Image();img.src=base+'art/studio.webp';img.alt=t.caption;img.className='device';body.append(img)
  }
  switch(id){
@@ -353,7 +353,32 @@ function openObject(id:string){
   if(id==='key')action(t.tray,152);break
  }
  case 'desk':action(t.tray,140);break
- case 'bed':say(t.bedInfo);action(t.lamp,124);break
+ case 'bed':{
+  const pic=!visit.open?new Image():null
+  function stillLife(breeze=false){
+   if(!pic)return
+   const night=document.body.classList.contains('night')
+   pic.src=base+'art/'+(breeze?'fan':'bed')+(night?'-night':'-day')+'.webp'
+   pic.alt=breeze?t.fan:t.bed
+  }
+  if(pic){
+   pic.className='device';pic.width=1280;pic.height=720
+   stillLife();body.append(pic)
+  }
+  say(t.bedInfo)
+  const lights=action(t.lamp,124)
+  const fan=add(t.fan,()=>{
+   const power=fan.getAttribute('aria-pressed')!=='true'
+   fan.setAttribute('aria-pressed',String(power))
+   touchSound('fan',power,90)
+   if(visit.open){room!.act('fan');room!.focus('fan');card.close()}
+   else {fan.classList.toggle('breeze',power);stillLife(power)}
+  })
+  if(pic)lights.addEventListener('click',()=>stillLife(fan.getAttribute('aria-pressed')==='true'))
+  fan.className='airControl'
+  fan.setAttribute('aria-pressed',String(!!(visit.open&&room?.engaged('fan'))))
+  break
+ }
  case 'lamp':action(t.change,148);break
  case 'tape':case 'ring':{
   onPanelClose=keepsake(body,t,visit.open?room:undefined,id,label)
@@ -420,11 +445,13 @@ async function enterRoom(){if(isLoading)return false;isLoading=true;el('status')
 finally{isLoading=false}}
 el('enter').onclick=()=>void enterRoom()
 el('leave').onclick=()=>visit.close()
-visit.onclose=()=>{room?.printSign();room?.pause()}
+visit.onclose=()=>{if(room?.engaged('fan'))room.act('fan');room?.printSign();room?.pause()}
 document.addEventListener('keydown',e=>{
- if(!e.key.startsWith('Arrow')||e.defaultPrevented||document.querySelector('dialog[open]')||document.activeElement?.matches('input,select,textarea'))return
+ if(!e.key.startsWith('Arrow')||e.defaultPrevented||document.querySelector('dialog[open]'))return
+ const active=document.activeElement
+ if(active?.matches('input,select,textarea')&&!(active.matches('.pressTools input')&&['ArrowUp','ArrowDown'].includes(e.key)))return
  if(!matchMedia('(min-width:1500px)').matches&&!/TV/i.test(navigator.userAgent))return
- const items=Array.from(document.querySelectorAll<HTMLElement>('main a, main button, main select, main summary')).filter(x=>x.offsetWidth>0)
+ const items=Array.from(document.querySelectorAll<HTMLElement>('main a, main button, main select, main summary, main .pressTools input')).filter(x=>x.offsetWidth>0)
  let n=items.indexOf(document.activeElement as HTMLElement)
  const delta=['ArrowUp','ArrowLeft'].includes(e.key)?-1:1
  if(n<0&&document.activeElement?.id==='portfolio')n=items.findIndex(i=>i.closest('#portfolio'))-(delta>0?1:0)

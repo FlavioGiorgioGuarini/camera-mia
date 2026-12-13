@@ -23,7 +23,7 @@ for(const lang of ['',...Object.keys(langs)]){
  assert(!/href="[^"]*_astro[^"]*\/(?:desktop|domain|run|forest|cinema|rome|sea|mars|flight|ether|return|bari)\./.test(html),'early game or desktop dependency')
  const proposal=html.match(/<aside id="collab"[^>]*>(.*?)<\/aside>/s)?.[1]
  const locale=langs[lang||'it']
- assert(locale.foil&&locale.yourBrand&&locale.demoTrace)
+ assert(locale.foil&&locale.yourBrand&&locale.demoTrace&&locale.savePoster&&locale.bedInfo&&locale.fan)
  for(const key of Object.keys(inks))assert(locale[key]?.trim(),lang+' '+key)
  assert.equal(new Set(Object.keys(inks).map(k=>locale[k])).size,Object.keys(inks).length)
  assert(proposal?.includes(locale.sponsor)&&proposal.includes(locale.pitch)&&proposal.includes(locale.invite))
@@ -42,6 +42,15 @@ for(const file of fs.readdirSync(dist,{recursive:true})){
   const s=fs.readFileSync(dist+file,'utf8')
   assert(!/(?:\/Users\/|[0-9]{2}_PRIVATE|[a-z]+-obsidian|BEGIN (?:RSA |EC )?PRIVATE KEY|github_pat_|ghp_[a-z\d]{36})/i.test(s),file)
  }
+}
+// The four bedside views must be simple VP8 stills, without metadata chunks.
+for(const view of ['fan','bed'])for(const light of ['day','night']){
+ const img=fs.readFileSync(dist+'art/'+view+'-'+light+'.webp')
+ assert.equal(img.toString('ascii',8,16),'WEBPVP8 ')
+ const size=img.readUInt32LE(16)
+ assert.equal(img.length,20+size+(size%2))
+ assert.equal(img.readUInt16LE(26),1280)
+ assert.equal(img.readUInt16LE(28),720)
 }
 for(const lod of ['room','fine']){
  const glb=fs.readFileSync(dist+'models/'+lod+'.glb')

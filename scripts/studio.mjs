@@ -1,3 +1,4 @@
+import './linen.mjs'
 import {strict as assert} from 'node:assert'
 import {Box3, Group, Raycaster, Vector3} from 'three'
 import {ergonomic} from '../src/lib/mouse.ts'
@@ -77,7 +78,7 @@ for(const lite of [true,false]){
  }
  console.log(lite?'Light':'Detailed','· headphones, case and both ends of XLR at 41 poses')
 }
-for(const rate of [44100,48000])for(const id of ['mic','buds','aiaiai','ath','desk']){
+for(const rate of [44100,48000])for(const id of ['mic','buds','aiaiai','ath','desk','fan']){
  const versions=[true,false].map(open=>movement(id,open,rate))
  assert.notDeepEqual(versions[0],versions[1])
  for(const wave of versions){
@@ -86,4 +87,4 @@ for(const rate of [44100,48000])for(const id of ['mic','buds','aiaiai','ath','de
   assert(Math.abs(wave[0])<.001&&Math.abs(wave.at(-1))<.003)
  }
 }
-console.log('PASS · ten mechanical cues at two sample rates')
+console.log('PASS · twelve mechanical cues at two sample rates')

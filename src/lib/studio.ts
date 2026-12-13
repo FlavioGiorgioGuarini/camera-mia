@@ -58,11 +58,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  }
  const black=0x0d0e13,grey=0x2d2d33,red=0xc31b10,silver=new T.MeshStandardMaterial({color:0xb8b3a5,metalness:.43,roughness:.24}),orange=flat(0xff673a),blue=flat(0x608eff),green=flat(0x6fff85)
  const lamp=group('lamp',studio,.29,.12,-.33)
- const backpack=group('bag',scene,-.54,-.529,-1.628)
- box(backpack,0x1e202b,0,0,0,.265,.432,.197,.069)
- box(backpack,0x2a2a34,0,-.066,.099,.216,.177,.084,.036)
- wire(backpack,0x13121a,[[-.067,.181,0],[-.049,.267,0],[.05,.267,0],[.067,.18,0]],.012)
- box(backpack,0x9a6e42,0,-.013,.142,.066,.028,.01)
+ group('bag',scene,-.54,-.529,-1.628)
  const desk=group('desk',studio,0,0,0)
  const finish=laminate()
  box(desk,finish.material,0,0,0,1.57,.04,.68,.007);box(desk,black,0,.16,-.22,1.49,.025,.21,.005)
@@ -363,12 +359,13 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   for(const o of meshes){o.removeFromParent();o.geometry.dispose()}geo.forEach(g=>g.dispose())
  }))
  studio.traverse(o=>{if(o instanceof T.Mesh&&!o.material.transparent){o.castShadow=true;o.receiveShadow=true}})
- let night=false,tray=false,lit=false,tilt=0,arm=0,openAngle=0,lift='',opened=false
+ let night=false,running=false,tray=false,lit=false,tilt=0,arm=0,openAngle=0,lift='',opened=false
  function act(id:string,value?:number){
   if(id==='note'&&value!==undefined){pressed=value;release=performance.now()+165}
   if(id==='desk'||id==='key'){tray=!tray;if(!tray&&lift==='mouse')lift=''}
   if(id==='mouse')tray=true
   if(id==='lamp'||id==='bed')night=!night
+  if(id==='fan')running=!running
   if(id==='mic')tilt=value===undefined?(tilt>.5?0:1):T.MathUtils.clamp(value,0,1)
   if(id==='phone'){lit=!lit;glass.material=mat(lit?blue:black)}
   if(id==='buds')opened=!opened
@@ -376,13 +373,17 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   if(['ath','aiaiai','mouse'].includes(id))lift=lift===id?'':id
   if(id==='mac'||id==='monitor'){left.emissiveIntensity=1.22;right.emissiveIntensity=1.22}
  }
+ const sunTint=ambient.color.clone(),moonTint=new T.Color(0x8097fc)
+ let dusk=0
  const lcdBounds=new T.Frustum(),viewProjection=new T.Matrix4()
  const ease=(a:number,b:number,dt:number)=>reduced?b:T.MathUtils.damp(a,b,9,dt)
  function tick(dt:number,c:T.Camera,visible:boolean){
   const now=performance.now()
   spin.animate(dt,c)
   if(!reduced&&visible)logo.rotation.y+=dt*.46
-  strip.visible=!night;ambient.intensity=ease(ambient.intensity,night?.56:1.86,dt);fill.intensity=night?.28:1.27
+  dusk=ease(dusk,Number(night),dt)
+  strip.visible=!night;ambient.color.lerpColors(sunTint,moonTint,dusk)
+  ambient.intensity=1.86-1.42*dusk;fill.intensity=1.27-1.17*dusk
   finish.light.value=ease(finish.light.value,night?.16:1,dt)
   beam.material.opacity=.88*finish.light.value
   amber.opacity=night?.37:.89;orangeLight.intensity=night?.22:.51;under.intensity=night?.35:2.52
@@ -419,10 +420,10 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   decay(dt)
   lcdBounds.setFromProjectionMatrix(viewProjection.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse))
   if(lcdBounds.intersectsObject(builtIn)||lcdBounds.intersectsObject(external))updateLCD()
-  ripple.tick(dt,c);furnishings(dt,c,night)
+  ripple.tick(dt,c);furnishings(dt,c,night,running)
  }
  return {ripple,spool,wound:()=>wound,proof:spin.proof,printSign:spin.print,targets,tick,act,armPosition:()=>tilt,
-  engaged:(id:string)=>id==='buds'?opened:id==='mic'?tilt>.5:id==='desk'?tray:lift===id,
+  engaged:(id:string)=>id==='fan'?running:id==='bed'||id==='lamp'?night:id==='buds'?opened:id==='mic'?tilt>.5:id==='desk'?tray:lift===id,
   putDown:(id:string)=>{if((lift==='aiaiai'||lift==='ath')&&lift!==id)lift=''},
   revealTray:()=>{tray=true}}
 }
