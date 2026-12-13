@@ -1,4 +1,5 @@
 import {reader} from './lib/cv-reader'
+import {terminal} from './lib/terminal'
 import {routeLabels} from './lib/route-labels'
 import {showcase} from './lib/showcase'
 import {mixer} from './lib/light-mix'
@@ -14,12 +15,7 @@ import {base,langs,texts,gear,email} from './lib/catalog'
 const lang=document.documentElement.lang,t=texts(lang)
 const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
 const btn=(label:string,action:()=>void)=>{const b=document.createElement('button');b.textContent=label;b.onclick=action;return b}
-let redirecting=false
-if(location.pathname===base){
- let user='';try{user=localStorage.getItem('camera.language')||''}catch{}
- const choice=[user,...navigator.languages].map(x=>Object.keys(langs).find(k=>x.toLowerCase().split('-')[0]===k.split('-')[0])).find(Boolean)
- if(choice&&choice!==lang){redirecting=true;location.replace(base+choice+'/'+location.search+location.hash)}
-}
+const redirecting=document.documentElement.hasAttribute('data-redirecting')
 el<HTMLSelectElement>('lang').onchange=e=>{const code=(e.target as HTMLSelectElement).value;if(!(code in langs))return;try{localStorage.setItem('camera.language',code)}catch{}location.assign(base+code+'/'+(location.hash==='#collab'?'':location.hash))}
 function time(){document.querySelector('time')!.textContent=new Date().toLocaleTimeString('it-IT',{timeZone:'Europe/Rome',hour:'2-digit',minute:'2-digit'})}
 time();setInterval(time,30000)
@@ -564,7 +560,7 @@ function sharedEntrance(){
  if(/^#domain(?:-[1-8])?$/.test(location.hash)&&!document.querySelector('dialog[open]'))openObject('mirror')
 }
 window.addEventListener('hashchange',sharedEntrance)
-sharedEntrance()
+if(!redirecting)sharedEntrance()
 el('menu').onclick=()=>{
  panel(t.gear)
  add(route.cv+'  ↗',readCV).className='cvFirst'
@@ -581,11 +577,11 @@ el('menu').onclick=()=>{
  }
 }
 const loadRoom=()=>import('./lib/room')
-async function enterRoom(signal?:AbortSignal){
+async function enterRoom(signal?:AbortSignal,progress?:(percent:number)=>void){
  if(isLoading||signal?.aborted)return false
  isLoading=true
  const status=el('status')
- status.textContent=t.load
+ status.textContent=progress?'':t.load
  try{
   // A transient Pages error can interrupt the first import. Retry only the
   // module, once. Never create a second renderer or reset the visitor's proof.
@@ -596,8 +592,10 @@ async function enterRoom(signal?:AbortSignal){
    return loadRoom()
   })
   if(!source||signal?.aborted)return false
-  room??=await source.createRoom(visit,t,openObject)
+  progress?.(20)
+  room??=await source.createRoom(visit,t,openObject,progress)
   if(signal?.aborted)return false
+  progress?.(93)
   if(room.engaged('lamp')!==document.body.classList.contains('night')){
    room.act('lamp');room.switchLabels()
   }
@@ -611,7 +609,10 @@ async function enterRoom(signal?:AbortSignal){
   isLoading=false
  }
 }
-el('enter').onclick=()=>void enterRoom()
+el('enter').onclick=()=>{
+ if(room||isLoading)void enterRoom()
+ else terminal(visit,enterRoom)
+}
 el('leave').onclick=()=>{
  visit.close()
  history.replaceState(history.state,'',location.pathname+location.search+'#portfolio')
@@ -636,18 +637,9 @@ document.addEventListener('keydown',e=>{
  n+=delta;e.preventDefault();items[(n+items.length)%items.length].focus()
 })
 
-// A direct CV, chapter or portfolio link already has its own destination.
-// Do not steal focus if the visitor followed the HTML route during startup.
-if(!redirecting&&!location.hash&&!document.querySelector('dialog[open]')){
- const arrival=new AbortController()
- const cancel=()=>{
-  delete document.documentElement.dataset.arriving
-  arrival.abort()
- }
- window.addEventListener('hashchange',cancel,{once:true,signal:arrival.signal})
- window.addEventListener('pagehide',cancel,{once:true,signal:arrival.signal})
- document.querySelectorAll('main a, main button:not(#enter), main select').forEach(n=>{
-  n.addEventListener('click',cancel,{once:true,signal:arrival.signal})
- })
- void enterRoom(arrival.signal).finally(cancel)
+// Only the head bootstrap may request automatic entry. A slow module must
+// never take focus back from a visitor who already chose the HTML route.
+if(!redirecting&&document.documentElement.hasAttribute('data-arriving')){
+ if(location.hash||document.querySelector('dialog[open]'))delete document.documentElement.dataset.arriving
+ else terminal(visit,enterRoom)
 }

@@ -1,10 +1,3 @@
-/* The room is the entry point. Keep the HTML escape route usable right
-   from the first paint, even on a slow connection. */
-html[data-arriving] #home :is(.overline,h1,.frame,#enter,#sound){display:none}
-html[data-arriving] #home .title{align-self:end;margin-bottom:8svh}
-html[data-arriving] #home .actions a{padding:.75em 1.15em;border-radius:48px;color:#0b1c15;background:#70f8b5}
-html[data-arriving] #status{font:13px/1.5 var(--mono);margin-top:16px}
-html[data-arriving] #status:before{content:'';display:inline-block;width:9px;height:9px;border-radius:100%;margin-inline-end:10px;background:#68efac}
 #tags button[data-id=cv],#portfolio button#readCv,#body button.cvFirst{
  background:#6bffb5;color:#061a12;font-weight:800;border:1px solid #d5ffe8;border-radius:24px;
  min-height:44px;padding:8px 17px;box-shadow:0 3px 14px #06191033

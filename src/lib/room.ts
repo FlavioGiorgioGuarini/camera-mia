@@ -18,12 +18,13 @@ import {makeStudio} from './studio'
 import {hushSea,keyboardNote,touchSound} from './audio'
 import {nearestPad} from './push'
 import {adjust,kit,playPad} from './performance'
-export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string>,open:(id:string)=>void){
+export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string>,open:(id:string)=>void,progress?:(percent:number)=>void){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  let lite=innerWidth<800,pixel=1,busy=false,lost=false
  const element=document.createElement('canvas')
  const context=element.getContext('webgl2',{antialias:!lite,powerPreference:'high-performance'})
  if(!context)throw new Error(t.error)
+ progress?.(25)
  const r=new T.WebGLRenderer({canvas:element,context}),s=new T.Scene(),c=new T.PerspectiveCamera(56,1,.012,245)
  c.layers.enable(1)
  r.toneMapping=T.AgXToneMapping;r.toneMappingExposure=.97
@@ -39,7 +40,8 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  lightRoom()
  r.shadowMap.enabled=!lite;r.shadowMap.type=T.PCFShadowMap
- const {reflect,ripple,spool,wound,proof,printSign:printWall,targets,act,tick,revealTray,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced,t)
+ progress?.(31)
+ const {reflect,ripple,spool,wound,proof,printSign:printWall,targets,act,tick,revealTray,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced,t,progress)
  host.append(el);s.background=new T.Color(0x282534)
  const status=document.createElement('span');status.id='tip';status.role='status';dialog.append(status)
  let timer=0
@@ -411,7 +413,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  const movingKeys=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e']
  dialog.onkeydown=e=>{
-  if(crossing)return
+  if(crossing||document.documentElement.hasAttribute('data-arriving'))return
   const k=e.key.toLowerCase(),hidden=dialog.classList.contains('clean')
   if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.code==='KeyH'||(hidden&&(e.code==='Enter'||e.code==='Space')))){
    e.preventDefault();if(!e.repeat)clean(!hidden);return
@@ -558,6 +560,10 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   reflect(r,c)
   closeup?.draw(dt,s.environment)
   if(!lite&&post)post.render();else r.render(s,c)
+  if(progress&&!context!.isContextLost()){
+   progress(100)
+   progress=undefined
+  }
   if(running)frame=requestAnimationFrame(draw)
 
   function placeMarkers(){

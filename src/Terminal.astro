@@ -1,0 +1,56 @@
+---
+/* Hand-cut 7 × 9 capitals. Render the glyphs in the initial document so
+   the signature works before fonts, the application and WebGL arrive. */
+const {room,folio}=Astro.props
+const alphabet:Record<string,number[]>={
+ A:[28,62,99,99,99,127,127,99,99],
+ F:[127,127,96,96,126,126,96,96,96],
+ G:[62,127,99,96,111,103,99,127,62],
+ I:[63,63,12,12,12,12,12,63,63],
+ L:[96,96,96,96,96,96,96,127,127],
+ N:[99,115,115,123,107,111,103,103,99],
+ O:[62,127,99,99,99,99,99,127,62],
+ R:[126,127,99,99,127,124,110,103,99],
+ U:[99,99,99,99,99,99,99,127,62],
+ V:[99,99,99,99,99,54,54,28,8],
+}
+const lines=['FLAVIO','GIORGIO','GUARINI'].map((word,i)=>{
+ const rows=Array.from({length:9},(_,y)=>[...word].map((c,k)=>
+  Array.from({length:7},(_,x)=>{
+   if(!(alphabet[c][y]&(64>>x)))return '\u00a0'
+   const texture=(x*3+k*13+y*7+i*2)%10
+   return (y===0?'#@##%#@#@%':y===8?'*+*==+**%+':'%@#&8#@#%$')[texture]
+  }).join('')).join('\u00a0'))
+ return {rows,width:rows[0].length*8}
+})
+---
+<div id="terminal" dir="ltr">
+ <div class="crt" aria-hidden="true"></div>
+ <div class="bootMain">
+  <div class="signature" role="img" aria-label="Flavio Giorgio Guarini">
+   {lines.map(({rows,width},i)=>
+    <div class="asciiLine" style={'--delay:'+i*95+'ms'} aria-hidden="true">
+     <div class="reel">
+     <svg viewBox="0 0 448 110" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+       <linearGradient id={'phosphor'+i} x1="0" x2="0" y1="0" y2="1">
+        <stop stop-color="#c1ffce"/><stop offset=".29" stop-color="#65ff9a"/><stop offset="1" stop-color="#26ec77"/>
+       </linearGradient>
+       <g id={'row'+i}>
+        {rows.map((row,j)=><text x={(448-width)/2} y={12+j*11.3} textLength={width} lengthAdjust="spacingAndGlyphs">{row}</text>)}
+       </g>
+      </defs>
+      <use href={'#row'+i} y="6" fill="#115533"/>
+      <use href={'#row'+i} y="3" fill="#14834b"/>
+      <use href={'#row'+i} fill={'url(#phosphor'+i+')'}/>
+     </svg>
+     </div>
+    </div>)}
+  </div>
+  <div class="bootMeter" role="progressbar" aria-label={room} aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+   <div class="bootCaption"><span><b>&gt;</b> ./camera-mia<i></i></span><span id="bootCount">0%</span></div>
+   <div class="bootTrack"><div id="bootFill"></div></div>
+  </div>
+ </div>
+ <a href="#portfolio" id="bootExit"><bdi>{folio}</bdi> <span aria-hidden="true">↗</span></a>
+</div>

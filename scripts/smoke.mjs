@@ -27,6 +27,10 @@ for(const lang of ['',...Object.keys(langs)]){
  assert(startup?.includes('#collab')&&html.indexOf(startup)<html.indexOf('<body'),lang+' pre-paint arrival')
  assert(html.includes("'sha256-"+createHash('sha256').update(startup).digest('base64')+"'"))
  assert(html.includes('id="cvScreen"')&&html.includes('id="readCv"'))
+ const loader=html.slice(html.indexOf('id="terminal"'),html.indexOf('id="world"'))
+ assert(startup.includes('dataset.arriving')&&loader.includes('role="progressbar"')&&loader.includes('aria-valuenow="0"'),lang+' pre-rendered room loader')
+ assert.equal((loader.match(/class="asciiLine"/g)||[]).length,3,lang+' ASCII signature')
+ assert(loader.includes('id="bootExit"')&&loader.includes('href="#portfolio"'),lang+' HTML escape during startup')
  for(const id of ['cvItem','cvZoom','cvTurn'])assert(html.includes('id="'+id+'"'),lang+' '+id)
  const proposal=html.match(/<aside id="collab"[^>]*>(.*?)<\/aside>/s)?.[1]
  const locale=langs[lang||'it']

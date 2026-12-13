@@ -5,6 +5,8 @@ import '@fontsource-variable/manrope'
 import '@fontsource/instrument-serif/latin-400-italic.css'
 import '@fontsource/ibm-plex-mono/latin-400.css'
 import '../style.css'
+import '../terminal.css'
+import Terminal from '../Terminal.astro'
 import '../cv-display.css'
 import '../sponsor.css'
 import '../mixer.css'
@@ -21,15 +23,29 @@ const links=Object.entries(site.links).filter(([,url])=>new URL(url).protocol===
 // Run before the parser discovers the invitation. Otherwise the browser
 // can focus the fragment before any deferred module gets a chance to run.
 const entrance=`(()=>{
+ const root=document.documentElement
  const returning=performance.getEntriesByType('navigation')[0]?.type==='back_forward'
- if(returning)return
- if(location.hash==='#collab'||location.hash==='#home')history.replaceState(history.state,'',location.pathname+location.search)
+ if(!returning&&(location.hash==='#collab'||location.hash==='#home'))history.replaceState(history.state,'',location.pathname+location.search)
+ if(location.pathname===${JSON.stringify(base)}){
+  let user='';try{user=localStorage.getItem('camera.language')||''}catch{}
+  const langs=${JSON.stringify(Object.keys(langs))}
+  const choice=[user,...navigator.languages].map(x=>langs.find(k=>x.toLowerCase().split('-')[0]===k.split('-')[0])).find(Boolean)
+  if(choice&&choice!==root.lang){
+   root.dataset.redirecting=''
+   location.replace(location.pathname+choice+'/'+location.search+location.hash)
+  }
+ }
  if(!location.hash){
   if('scrollRestoration'in history)history.scrollRestoration='manual'
   if('WebGL2RenderingContext'in window){
-   const root=document.documentElement
    root.dataset.arriving=''
-   setTimeout(()=>delete root.dataset.arriving,12000)
+   // The escape link works even if the application bundle never arrives.
+   const release=()=>{if(root.dataset.arriving==='')delete root.dataset.arriving}
+   window.addEventListener('hashchange',()=>{
+    release()
+    if(location.hash==='#portfolio')document.getElementById('portfolio')?.scrollIntoView()
+   },{once:true})
+   setTimeout(release,25000)
   }
  }
 })()`
@@ -42,6 +58,7 @@ const cover=site.cover==='leon'?'leon':'studio'
 <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <meta http-equiv="Content-Security-Policy" content={`default-src 'self'; script-src 'self' 'sha256-${digest}'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' blob:; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'`}/>
 <script is:inline set:html={entrance}></script>
+<style is:inline>html[data-arriving]{background:#000}</style>
 <meta name="referrer" content="no-referrer"/><meta name="description" content={t.intro}/><title>Camera mia — Flavio Giorgio Guarini · {t.field}</title>
 {Object.keys(langs).map(k=><link rel="alternate" hreflang={k} href={new URL(base+k+'/',Astro.site).href}/>)}<link rel="icon" href={base+'mark.svg'}/><link rel="canonical" href={Astro.url.href}/>
 </head>
@@ -49,7 +66,7 @@ const cover=site.cover==='leon'?'leon':'studio'
 <a class="skip" href="#portfolio">{t.skip}</a>
 <main>
 <section id="home">
-<div class="photo"><img id="cover" src={base+'art/'+cover+'.webp'} alt={cover==='leon'?t.ring:t.caption} fetchpriority="high"/></div>
+<div class="photo"><img id="cover" src={base+'art/'+cover+'.webp'} alt={cover==='leon'?t.ring:t.caption} loading="lazy" fetchpriority="low"/></div>
 <header><a href="#home" class="brand"><img src={base+'mark.svg'} alt=""/>Flavio Giorgio Guarini</a>
 <nav><a href="#contact">{t.contact} ↗</a>
 <button id="sound" aria-pressed="false"><span class="bars"><i></i><i></i><i></i><i></i><i></i></span>{t.sound}</button>
@@ -95,7 +112,12 @@ const cover=site.cover==='leon'?'leon':'studio'
 <details><summary>{t.credits}</summary><p>{t.credit}</p><a href={base+'licenses.txt'}>© 2026 Flavio Giorgio Guarini · {t.credits} ↗</a><p><a href={base+'rome/credits.txt'}>Roma · © OpenStreetMap contributors · ODbL 1.0 ↗</a> · <a href={base+'rome/roma.json'}>JSON</a></p><p><a href={base+'bari/credits.txt'}>Bari · © OpenStreetMap contributors · ODbL 1.0 ↗</a> · <a href={base+'bari/bari.json'}>JSON</a></p><a href={base+'orbit/credits.txt'}>Solar System Scope · CC BY 4.0 / Mint · CC0 ↗</a></details>
 <div class="foliohead"><span>{t.signature}</span><a href="#home">Camera mia ↑</a></div></section>
 </main>
-<dialog id="visit" aria-label={t.room}><div id="world"></div><div class="hud"><button id="leave">{t.folio} ↓</button><button id="toDomain" aria-label={t.mirror+" · Domain"}><span aria-hidden="true">◈</span> Domain</button><button id="menu">{t.gear} ☰</button></div><div id="controls"></div><div id="tags"></div></dialog>
+<dialog id="visit" aria-label={t.room}>
+ <Terminal room={t.room} folio={t.folio}/>
+ <div id="world"></div>
+ <div class="hud"><button id="leave">{t.folio} ↓</button><button id="toDomain" aria-label={t.mirror+" · Domain"}><span aria-hidden="true">◈</span> Domain</button><button id="menu">{t.gear} ☰</button></div>
+ <div id="controls"></div><div id="tags"></div>
+</dialog>
 <dialog id="card" aria-labelledby="name"><button class="dismiss" aria-label={t.close}>×</button><h2 id="name"></h2><div id="body"></div></dialog>
 <dialog id="cvScreen" aria-label={l.cv} dir="ltr">
  <div class="cvBar">

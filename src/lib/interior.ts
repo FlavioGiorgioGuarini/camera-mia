@@ -15,13 +15,15 @@ import {base} from './catalog'
 type Vec=[number,number,number]
 type M=number|T.Material
 // Calibration from the scan: room coordinates in metres, origin at desk surface.
-export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite:boolean,reduced:boolean,mix:T.Vector3){
+export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite:boolean,reduced:boolean,mix:T.Vector3,progress?:(percent:number)=>void){
  const house=new T.Group();scene.add(house)
  const loader=new T.TextureLoader()
+ let loaded=0
  async function map(name:string,x:number,y:number){
   const oak=!lite&&name.startsWith('oak-')
   const file=oak?'finish/'+({'oak-albedo':'deck','oak-normal':'deck-n','oak-roughness':'deck-r'}[name]):'materials/'+name
   const m=await loader.loadAsync(base+file+'.webp')
+  progress?.(48+6*++loaded)
   m.wrapS=m.wrapT=T.RepeatWrapping;m.repeat.set(x,y)
   m.anisotropy=lite?2:8
   if(name.endsWith('albedo'))m.colorSpace=T.SRGBColorSpace

@@ -18,6 +18,8 @@ Aprire [l’anteprima](http://127.0.0.1:4377/camera-mia/). Per lavorare ai sorge
 
 ## Visita
 
+Durante l’avvio il nome ruota in caratteri ASCII. La barra avanza per fasi di preparazione della stanza e raggiunge il 100% con il primo fotogramma WebGL. Con il movimento ridotto la firma resta ferma. Puoi scegliere **Portfolio** già dal terminale per leggere il sito mentre la connessione è lenta.
+
 Il link principale apre direttamente lo studio 3D. Scegli **Portfolio** per passare alla versione HTML. [Apri direttamente il portfolio](https://flaviogiorgioguarini.github.io/camera-mia/it/#portfolio) anche senza WebGL.
 
 Scegli **Visualizza CV** sul display verticale a sinistra della scrivania o nel menu **Oggetti**. Nel dossier scorri il testo o scegli una linguetta da 01 a 09. Il modello 3D cambia con la sezione. Trascinalo per ruotarlo o usa il comando di ingrandimento per ispezionarlo. Alla chiusura ritrovi la stessa riga. Nella sezione 08 trovi lo stesso anello di León della scrivania. In basso puoi scaricare i PDF in italiano e inglese.

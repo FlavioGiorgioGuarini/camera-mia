@@ -34,7 +34,7 @@ import {aluminium} from './aluminium'
 import {adapters} from './adapter'
 type V=[number,number,number]
 type Mat=T.Material|number
-export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Record<string,string>){
+export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Record<string,string>,progress?:(percent:number)=>void){
  const studio=new T.Group();studio.rotation.y=-Math.PI/2;studio.position.set(1.55,0,0);scene.add(studio)
  const targets:Record<string,T.Group>={},materials=new Map<number,T.Material>()
  function mat(color:Mat){
@@ -163,14 +163,17 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  cv.rotation.y=-Math.PI/2;cvDisplay(cv,lite)
  const logo=group('logo',scene,1.923,.806,-1.388)
  logo.rotation.y=-Math.PI/2
+ progress?.(39)
  const turnLogo=await edition(logo,lite,reduced)
+ progress?.(48)
  const mir=group('mirror',scene,-1.03,-.1491,-1.778);mir.rotation.x=-.105
  finishSurface(portalFrame(mir,lite),'steel')
  const ripple=pool(mir,lite,reduced)
  const sponsor=group('sponsor',scene,1.87,.55,1.288);sponsor.rotation.y=-Math.PI/2
  const spin=marquee(sponsor,t,lite,reduced)
  group('bed',scene,-1.17,.08,.05);group('rack',scene,1.79,.032,1.68)
- const furnishings=await interior(scene,targets,lite,reduced,mix)
+ const furnishings=await interior(scene,targets,lite,reduced,mix,progress)
+ progress?.(85)
  const orangeLight=new T.PointLight(0xff4a02,.13,.69),under=new T.PointLight(0x0822ff,.68,1.58)
  orangeLight.position.set(.29,.262,-.29);under.position.set(.12,-.32,-.23);studio.add(orangeLight,under)
  const strip=group('',desk,0,0,0);box(strip,blue,0,-.035,.12,1.26,.009,.009)
