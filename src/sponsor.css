@@ -40,9 +40,12 @@ html:has(#collab:target){scroll-behavior:auto}
 .orb div{position:absolute;inset:0;transform:rotate(-18deg)}
 .orb i{position:absolute;inset:12% 21%;transform:translateX(calc(var(--step)*2.3%)) rotate(var(--angle)) scaleX(.68);border-radius:50%;border:clamp(2px,.39cqi,6px) solid #ff7b32;border-inline-start-color:#fff1b7;border-block-end-color:#fc4d0d;box-shadow:0 2px 6px #640d0570,inset 0 2px 5px #430c0544}
 .orb i:nth-child(5n){border-block-start-color:#ffe8bd}
-#card[data-item=sponsor]{background:#161018;padding:0;overflow:auto}
-#card[data-item=sponsor] #name{margin:0;padding:24px 23px 0;padding-inline-end:64px;font-size:13px}
-#card[data-item=sponsor] .dismiss{right:auto;inset-inline-end:10px;z-index:2}
+#card[data-item=sponsor]{background:#161018;padding:0;overflow:hidden}
+/* Keep the dialog controls above the scrollable sleeve even with a short viewport. */
+#card[data-item=sponsor][open]{display:flex;flex-direction:column}
+#card[data-item=sponsor] #body{overflow-y:auto;overscroll-behavior:contain}
+#card[data-item=sponsor] #name{flex:none;margin:0;padding:24px 23px 0;padding-inline-end:64px;font-size:13px}
+#card[data-item=sponsor] .dismiss{right:auto;inset-inline-end:10px;z-index:2;border-radius:50%;min-height:44px;background:#1a1018ec}
 #card[data-item=sponsor] .edition{display:none}
 #card[data-item=sponsor] .pitch{padding-block-start:12px}
 #card[data-item=sponsor] .pitch h4{margin-top:0}
@@ -96,6 +99,47 @@ html:has(#collab:target){scroll-behavior:auto}
  #body .pitch p{font-size:14px;line-height:1.42;margin:6px 0}
  #body .pitch .budget bdi{font-size:22px}
  #body .inquiry a{font-size:15px}
+}
+/* In the small dialog, make room for the instrument when the sleeve opens.
+   The summary remains the keyboard route back to the full pitch. */
+#card[data-item=sponsor]:has(.pressing[open]) #name{
+ padding-block:19px 15px;min-height:54px;border-block-end:1px solid #ffc69c26
+}
+#card[data-item=sponsor]:has(.pressing[open]) .dismiss{top:5px}
+#card[data-item=sponsor] .proposal:has(.pressing[open]) :is(.orb,.pitch>h4,.pitch>p){display:none}
+#card[data-item=sponsor] .pitch:has(.pressing[open]){padding-block:14px}
+#card[data-item=sponsor] .pitch:has(.pressing[open]) .inquiry{margin-block-start:10px;row-gap:2px}
+#card[data-item=sponsor] .pressing[open]{margin-block-start:4px}
+@media(max-height:650px){
+ #card[data-item=sponsor]:has(.pressing[open]){max-height:calc(100dvh - 20px)}
+ #card[data-item=sponsor] .pitch:has(.pressing[open]){padding:6px 16px}
+ #card[data-item=sponsor] .pitch:has(.pressing[open]) .inquiry{margin-block-start:5px}
+ #body .pressing[open] .jacket{padding:8px 0 0}
+ #body .pressing[open] .finishes{margin-top:3px}
+ #body .pressing[open] summary{padding-top:2px}
+}
+/* In landscape the contact column can stay visible while the tools scroll. */
+@media(max-height:540px) and (min-width:480px){
+ #card[data-item=sponsor]:has(.pressing[open]){width:min(94%,728px)}
+ #card[data-item=sponsor] .pitch:has(.pressing[open]){
+  display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);
+  grid-template-rows:auto 1fr;column-gap:clamp(10px,2vw,18px);padding:8px 12px
+ }
+ #card[data-item=sponsor] .pitch:has(.pressing[open]) :is(.budget,.inquiry){
+  align-content:start;max-width:none;gap:4px 8px
+ }
+ #card[data-item=sponsor] .pitch:has(.pressing[open]) .inquiry :is(a,div){width:100%;justify-content:center}
+ #card[data-item=sponsor] .pressing[open]{
+  grid-area:1 / 2 / span 2;overflow-y:auto;max-height:calc(100dvh - 94px);
+  margin:0;padding:0 6px 4px;padding-inline-start:10px;border:0;border-inline-start:1px solid #ffc69c3d
+ }
+ #card[data-item=sponsor] .pressing[open] .jacket{grid-template-columns:40% minmax(0,1fr)}
+}
+@media(max-height:540px) and (min-width:480px) and (max-width:559px){
+ #card[data-item=sponsor] .pitch:has(.pressing[open]) .inquiry div{font-size:13px}
+ #body .pressing[open] .audition{padding-inline:3px}
+ #body .pressing[open] .finishes{flex-wrap:wrap;justify-content:center}
+ #body .pressing[open] .chosen{width:100%;text-align:center}
 }
 /* A miniature pressing, available with or without WebGL. */
 .proposal .pressing,#body .proposal .pressing{border:0;border-top:1px solid #ffc69c3d;margin:12px 0 0;padding:0;width:100%;max-width:570px}
