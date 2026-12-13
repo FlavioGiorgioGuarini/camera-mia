@@ -1,5 +1,6 @@
 import {shutter} from './club-passage'
-import {gateZ,thresholdZ,lobbyExit} from './cinema-camera'
+import {doors} from './cinema-doors'
+import {gateZ,thresholdZ,lobbyExit,side,doorZ,hinge,spans,backZ} from './cinema-camera'
 import {puppet} from './cinema-puppet'
 import {dance} from './club-dance'
 import * as T from 'three'
@@ -277,9 +278,8 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
   }
   return {p,animate}
 }
-export const doorZ=(id:number)=>-4-id*5
-export const side=(id:number)=>id%2?1:-1
-export function lobby(parent:T.Scene,copy:CinemaText){
+export {doorZ,side}
+export function lobby(parent:T.Scene,copy:CinemaText,high:boolean){
   const p=group(parent),b=new Batch(p,1250)
   b.put(0,0x140e19,0,-.12,-44,7,.22,97)
   b.put(0,0x3f1123,0,.001,-44,3.54,.02,97)
@@ -288,13 +288,17 @@ export function lobby(parent:T.Scene,copy:CinemaText){
   const back=new T.Mesh(new T.BoxGeometry(7,6,.22),new T.MeshToonMaterial({color:dark}))
   back.position.set(0,2.7,3.5);p.add(back)
   for(const s of [-1,1]){
-    b.put(0,wine,3.26*s,2.68,-44,.16,6,97)
-    b.put(0,dark,3.11*s,.78,-44,.15,1.56,97)
-    for(const y of [.23,1.61,4.96])b.put(1,gold,3*s,y,-44,.07,.032,97)
+    b.put(0,wine,3.26*s,4.41,-44,.16,2.52,97)
+    b.put(1,gold,3*s,4.96,-44,.07,.032,97)
+    for(const {middle,length} of spans(s)){
+      b.put(0,wine,3.26*s,1.57,middle,.16,3.16,length)
+      b.put(0,dark,3.11*s,.78,middle,.15,1.56,length)
+      for(const y of [.23,1.61])b.put(1,gold,3*s,y,middle,.07,.032,length)
+    }
     for(const x of [1.62,1.69])b.put(1,0x996543,x*s,.016,-44,.027,.02,97)
   }
   for(let i=0;i<38;i++){
-    const z=2-i*2.5
+    const z=2.25-i*2.5
     b.put(0,black,0,5.24,z,6.6,.47,.23)
     b.put(1,0xffdb9c,0,4.989,z,1.84,.045,.36)
     for(const s of [-1,1]){
@@ -307,24 +311,29 @@ export function lobby(parent:T.Scene,copy:CinemaText){
   }
   const numbers=festival.map((_,i)=>{
     const z=doorZ(i),s=side(i)
-    b.put(0,black,2.99*s,1.63,z,.14,3.26,2.19)
+    const trim=i%2?cyan:pink
     for(const d of [-1,1]){
-      b.put(0,0x992943,2.884*s,1.54,z+d*.52,.14,3.04,.94)
-      b.put(1,gold,2.79*s,1.26,z+d*.52,.044,.058,.81)
-      b.put(1,i%2?cyan:pink,2.76*s,1.64,z+d*1.12,.06,3.28,.046)
+      const pillar=z+d*(hinge+.055)
+      b.put(0,black,3.02*s,1.61,pillar,.54,3.22,.11)
+      b.put(1,gold,2.736*s,1.61,pillar,.032,3.22,.019)
+      b.put(1,trim,2.76*s,1.61,pillar+d*.049,.05,3.22,.025)
+      for(const y of [.18,3.09])b.put(0,0x84462c,2.99*s,y,pillar,.58,.21,.157)
     }
-    b.put(1,cream,2.77*s,3.28,z,.05,.06,2.32)
-    b.put(0,black,2.48*s,2.98,z+1.1,.95,1.22,.13)
-    const flag=panel(p,2.48*s,2.98,z+1.184,.88,.97,number(i),'#fbdda6','#2b1220')
-    const mark=panel(p,2.75*s,2.11,z,1.58,.85,number(i),'#220e1a','#fff2c8',-s*PI/2)
-    return [flag,mark]
+    b.put(0,black,3*s,3.233,z,.55,.204,2.36)
+    b.put(1,cream,2.719*s,3.197,z,.037,.039,2.28)
+    b.put(1,trim,2.723*s,3.287,z,.03,.021,2.14)
+    b.put(0,black,2.43*s,2.98,z+1.23,.99,1.15,.1)
+    b.put(1,gold,2.43*s,2.42,z+1.23,1.01,.028,.14)
+    return panel(p,2.43*s,2.98,z+1.285,.88,.97,number(i),'#fbdda6','#2b1220')
   })
+  const leaves=doors(p,high)
   b.end()
   const gate=pocketGate(p,lobbyExit,3.2,3.7,cyan)
   panel(p,0,3.97,-91.21,3.33,.75,['it','en'].includes(copy.locale)?'F I N E   /   E X I T':copy.exit.toLocaleUpperCase(copy.locale),'#10101b','#50ffff')
   const lamp=new T.PointLight(0xffcc89,13,13);lamp.position.set(0,4,0);p.add(lamp)
-  return {p,lamp,gate,back,update:(ids:Set<number>)=>{
-    numbers.forEach((els,i)=>els.forEach(el=>el.material.color.setHex(ids.has(i)?0x48ffac:0xffffff)))
+  return {p,lamp,gate,back,swing:leaves.swing,update:(ids:Set<number>)=>{
+    leaves.stamp(ids)
+    numbers.forEach((el,i)=>el.material.color.setHex(ids.has(i)?0x48ffac:0xffffff))
   }}
 }
 export function theatre(parent:T.Scene,high:boolean,it:boolean,prefs:Preferences,copy:CinemaText){
@@ -359,7 +368,13 @@ export function theatre(parent:T.Scene,high:boolean,it:boolean,prefs:Preferences
     const round=(x:number,y:number,z:number,r:number,c=trim)=>b.put(7,c,x,y,z,r,r,.1)
     box(black,0,-.12,2,14,.2,20)
     box(walls,0,7.53,2,14,.24,20)
-    for(const z of [-7.3,11.86])box(black,0,3.48,z,14,8,.35)
+    box(black,0,3.48,-7.3,14,8,.35)
+    box(black,0,5.4,backZ,14,4.5,.35)
+    for(const s of [-1,1]){
+      box(black,s*(7+hinge)*.5,1.55,backZ,7-hinge,3.2,.35)
+      neon((hinge+.074)*s,1.53,backZ-.187,.031,3.06,.023)
+    }
+    neon(0,3.18,backZ-.188,2.26,.044,.026)
     // Reflected floor stripes, ribs and aisle markers.
     for(let i=0;i<9;i++){
       const z=-5.7+i*2.03
@@ -693,5 +708,15 @@ export function theatre(parent:T.Scene,high:boolean,it:boolean,prefs:Preferences
       map.needsUpdate=true;frame=tick
     }
   }
-  return {p,enter,animate,restore,performer:actor.position}
+  // Once inside, seal the rear portal with the auditorium-side door.
+  const rear=group(p,0,0,backZ),inner=new Batch(rear,20)
+  for(const s of [-1,1]){
+    inner.put(0,wine,s*.51,1.56,0,1.019,3.17,.169)
+    inner.put(0,black,s*.51,1.06,-.09,.92,.16,.039)
+    inner.put(1,gold,s*.51,1.06,-.17,.86,.036,.042)
+    inner.put(1,cream,s*.51,2.223,-.09,.25,.49,.038)
+    inner.put(1,black,s*.51,2.223,-.114,.219,.46,.017)
+  }
+  inner.end()
+  return {p,rear,enter,animate,restore,performer:actor.position}
 }

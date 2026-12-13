@@ -1,7 +1,7 @@
 import {strict as assert} from 'node:assert'
 import {registerHooks} from 'node:module'
-import {Group,PerspectiveCamera,Raycaster,Vector3,Box3} from 'three'
-import {entrance,approach,screenSeat,thresholdZ,gateZ,lobbyExit,hallShift} from '../src/lib/crossing/cinema-camera.ts'
+import {Group,PerspectiveCamera,Raycaster,Vector3,Box3,Matrix4} from 'three'
+import {entrance,approach,screenSeat,walkIn,walkOut,side,spans,doorZ,theatreMount,wallX,hinge,thresholdZ,gateZ,lobbyExit,hallShift} from '../src/lib/crossing/cinema-camera.ts'
 import {drumSound} from '../src/lib/crossing/club-motor.ts'
 
 const scope=new URL('../src/lib/crossing/',import.meta.url)
@@ -9,8 +9,9 @@ const hooks=registerHooks({resolve(name,context,next){
  if(context.parentURL?.startsWith(scope.href)&&/^\.\/[a-z-]+$/.test(name))name+='.ts'
  return next(name,context)
 }})
-const [{pocketGate},{shutter}]=await Promise.all([
- import('../src/lib/crossing/cinema-sets.ts'),import('../src/lib/crossing/club-passage.ts')
+const [{pocketGate},{shutter},{doors,iris}]=await Promise.all([
+ import('../src/lib/crossing/cinema-sets.ts'),import('../src/lib/crossing/club-passage.ts'),
+ import('../src/lib/crossing/cinema-doors.ts')
 ]).finally(()=>hooks.deregister())
 
 const close=(a,b)=>assert(Math.abs(a-b)<.00001,`${a} vs ${b}`)
@@ -25,13 +26,15 @@ const view=(q,y=eye)=>{
 // Paint is tested in the browser. Here we trace through the actual dynamic
 // vertex positions, including the frame that previously looked into a door.
 const original=globalThis.document
-const ctx=new Proxy({}, {get:()=>()=>{}})
+const ctx=new Proxy({}, {get:(_,key)=>key==='createRadialGradient'?()=>({addColorStop(){}}):()=>{}})
 globalThis.document={createElement(type){
  assert.equal(type,'canvas')
  return {getContext:()=>ctx}
 }}
 const opening=new Group()
 const lift=shutter(opening,false)
+const foyer=new Group()
+const leaves=doors(foyer,false)
 if(original)globalThis.document=original
 else delete globalThis.document
 const mesh=opening.getObjectByName('NULL HOUR · curtain')
@@ -108,3 +111,68 @@ for(const reduced of [true,false]){
  assert.equal(played,reduced?0:32);assert.equal(ended,played)
 }
 console.log('Club roll, 2 gate paths, 12 cinema framings and 32 mechanical stops OK')
+
+// Trace the actual doors, on both sides, from the corridor and through
+// their opened centres. Check that the hinge pins remain fixed in space.
+for(const s of [-1,1]){
+ const walls=spans(s)
+ const count=s===1?8:9
+ assert.equal(walls.length,count+1)
+ assert(walls.every(w=>w.length>0))
+ close(walls.reduce((n,w)=>n+w.length,0)+count*2*hinge,97)
+}
+const [solid,print,spill]=foyer.children
+const swingMatrix=new Matrix4()
+const paintMatrix=new Matrix4()
+for(let i=0;i<17;i++){
+ const s=side(i),z=doorZ(i),mount=theatreMount(i)
+ for(const w of spans(s))assert(Math.abs(w.middle-z)+.0001>=w.length/2+hinge)
+ for(let k=0;k<=20;k++){
+  leaves.swing(i,k/20)
+  for(const h of [-1,1]){
+   const j=i*2+(h>0?1:0)
+   solid.getMatrixAt(j,swingMatrix);print.getMatrixAt(j,paintMatrix)
+   assert(swingMatrix.equals(paintMatrix))
+   const pin=new Vector3(h*hinge/2,0,0).applyMatrix4(swingMatrix)
+   close(pin.x,s*wallX);close(pin.z,z+s*h*hinge)
+  }
+  if(k===0||k===20){
+   assert.equal(spill.visible,k>0)
+   for(const shift of [-.36,.36]){
+    ray.set(new Vector3(0,eye,z+shift),new Vector3(s,0,0))
+    assert.equal(ray.intersectObject(solid).length>0,k===0)
+    assert.equal(ray.intersectObject(print).length>0,k===0)
+   }
+  }
+ }
+ leaves.swing(i,0)
+ for(const [aspect,fov] of [[320/812,79],[393/774,79],[1440/900,68],[21/9,68]]){
+  const seat=screenSeat(aspect,fov,eye)
+  for(const sign of [-1,1]){
+   const from={x:sign*2.35,z:z-1.95*sign,yaw:6.25*sign,pitch:1.32*sign}
+   const start=walkIn(i,0,from,eye,aspect,fov)
+   close(start.x,from.x);close(start.z,from.z)
+   close(Math.cos(start.yaw-from.yaw),1);close(start.pitch,from.pitch)
+   let crossings=0
+   for(let j=0;j<=120;j++){
+    const q=walkIn(i,j/120,from,eye,aspect,fov)
+    if(s*q.x>=wallX-.26&&s*q.x<wallX+hinge){
+     close(q.z,z);close(q.yaw,mount.yaw)
+     assert(q.open>.45,'Blocked path '+i+' at '+j)
+     crossings++
+    }
+   }
+   assert(crossings>0)
+   const end=walkIn(i,1,from,eye,aspect,fov)
+   close(end.x,mount.x-s*(seat.distance-5.11))
+   close(end.z,z);close(end.y,eye);close(end.pitch,seat.pitch)
+   close(end.yaw,mount.yaw);close(end.zoom,seat.zoom)
+  }
+ }
+ const out=walkOut(i,1,eye)
+ close(out.open,0);close(out.yaw,0);close(out.x,0);close(out.z,z)
+}
+const cover=iris(camera),mask=camera.children.at(-1)
+cover(1);assert(mask.visible);assert(mask.material.uniforms.radius.value<0)
+cover(0);assert(!mask.visible)
+console.log('17 screening rooms, 34 working leaves and 136 camera paths OK')

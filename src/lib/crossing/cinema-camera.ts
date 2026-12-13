@@ -39,3 +39,45 @@ export function screenSeat(aspect:number,fov:number,eye:number){
  const distance=Math.min(15,Math.max(7.5,.87+4.59/width))
  return {distance,pitch:atan2(3.19-eye,distance),zoom:Math.min(1,width*(distance-.87)/4.59)}
 }
+
+// An auditorium is placed behind the selected opening. Its screen faces the
+// viewer on both sides of the foyer. Only one auditorium is resident at a time.
+export const doorZ=(id:number)=>-4-id*5
+export const side=(id:number)=>id%2?1:-1
+export const hinge=1.02,wallX=2.89,backZ=11.86
+export function spans(s:number){
+ const result:{middle:number,length:number}[]=[]
+ let edge=4.5
+ for(let i=0;i<17;i++)if(side(i)===s){
+  const next=doorZ(i)+hinge
+  result.push({middle:(edge+next)/2,length:edge-next})
+  edge=doorZ(i)-hinge
+ }
+ result.push({middle:(edge-92.5)/2,length:edge+92.5})
+ return result
+}
+export function theatreMount(id:number){
+ const s=side(id)
+ return {x:s*(wallX+backZ),z:doorZ(id),yaw:-s*PI/2}
+}
+export type Start={x:number,z:number,yaw:number,pitch:number}
+export function walkIn(id:number,t:number,from:Start,eye:number,aspect:number,fov:number){
+ const s=side(id),theatre=theatreMount(id),seat=screenSeat(aspect,fov,eye)
+ const face=step(t/.397),align=step(t/.448)
+ const yaw=theatre.yaw+atan2(sin(from.yaw-theatre.yaw),cos(from.yaw-theatre.yaw))*(1-face)
+ const glide=step((t-.377)/.623)
+ const push=step((t-.335)/.41)
+ // Allow a viewer beside a hinge to step back into the sightline first.
+ // The camera is on the centreline well before it can touch either leaf.
+ const x=from.x*(1-align)+s*align*(1.12+(wallX-1.12)*push+(backZ+5.11-seat.distance)*glide)
+ const z=from.z+(theatre.z-from.z)*align
+ const pitch=from.pitch*(1-face)+seat.pitch*step((t-.45)/.55)
+ const open=step((t-.232)/.396)
+ const bob=.024*sin(4*PI*t)*sin(t*PI)**2
+ return {x,y:eye+bob,z,yaw,pitch,open,zoom:1+(seat.zoom-1)*glide}
+}
+export function walkOut(id:number,t:number,eye:number){
+ const s=side(id),pan=step((t-.29)/.71)
+ return {x:s*(1.12*(1-pan)),y:eye,z:doorZ(id),yaw:-s*PI/2*(1-pan),
+  pitch:0,open:1-step(t/.536),zoom:1}
+}

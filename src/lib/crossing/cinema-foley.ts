@@ -54,6 +54,28 @@ export function foley(audio:World['audio']){
    note(false,now+.047,.22,.62*loud,343,94,1.46,bearing)
   }
  }
+ // The latch, two unequal hinges and the padded stop all have separate
+ // transients. Schedule from the animation so a skipped shot cannot ring later.
+ function door(event:'bolt'|'swing'|'close',pan:number,soft:boolean){
+  const at=ctx.currentTime,gain=soft?.5:.84
+  if(event==='bolt'){
+   note(false,at,.102,.41*gain,2200,910,3,pan)
+   note(false,at+.049,.19,.39*gain,506,126,1.54,pan)
+   note(false,at+.053,.144,.075*gain,944,742,4.7,pan,true)
+  }else if(event==='swing'){
+   for(const s of [-1,1]){
+    const t=at+(s+1)*.025,hz=s<0?283:331
+    note(true,t,.534,.043*gain,hz,hz*.57,6.8,s*.58,true)
+    note(true,t,.43,.183*gain,hz*2,hz*1.19,7,s*.52)
+    note(false,t,.24,.093*gain,hz*5,hz*2,8,s*.58)
+   }
+  }else{
+   note(false,at,.291,.505*gain,228,70,1.3,-.25)
+   note(false,at+.037,.15,.29*gain,994,283,2,.28)
+   note(false,at+.041,.31,.095*gain,112,63,1.33,.25,true)
+   note(false,at+.084,.142,.126*gain,1740,1180,5.1,pan)
+  }
+ }
  function silence(){for(const src of playing)src.stop();playing.clear()}
- return {sound,silence}
+ return {sound,door,silence}
 }

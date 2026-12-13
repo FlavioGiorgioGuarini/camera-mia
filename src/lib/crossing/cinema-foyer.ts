@@ -1,3 +1,4 @@
+import {spans} from './cinema-camera'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -54,10 +55,23 @@ export function foyer(parent:T.Group,high:boolean){
  const runner=new T.Mesh(new T.PlaneGeometry(3.55,97),new T.MeshStandardMaterial({map:fabric(high?768:384),roughness:.959}))
  runner.rotation.x=-PI/2;runner.position.set(0,.026,-44);parent.add(runner)
  const paper=new T.MeshStandardMaterial({map:fabric(high?768:384,true),roughness:.77})
+ const panels:T.BufferGeometry[]=[]
  for(const s of [-1,1]){
-  const m=new T.Mesh(new T.PlaneGeometry(97,5.48),paper)
-  m.position.set(s*3.165,2.73,-44);m.rotation.y=-s*PI/2;parent.add(m)
+  function piece(at:number,width:number,y:number,height:number){
+   const geo=new T.PlaneGeometry(width,height)
+   const uv=geo.attributes.uv
+   for(let j=0;j<uv.count;j++){
+    const u=.5+((uv.getX(j)-.5)*width+s*(at+44))/97
+    const v=(y+(uv.getY(j)-.5)*height+.01)/5.48
+    uv.setXY(j,u,v)
+   }
+   panels.push(geo.rotateY(-s*PI/2).translate(s*3.165,y,at))
+  }
+  piece(-44,97,4.31,2.32)
+  for(const bay of spans(s))piece(bay.middle,bay.length,1.57,3.16)
  }
+ parent.add(new T.Mesh(mergeGeometries(panels),paper))
+ panels.forEach(panel=>panel.dispose())
  const bronze=0x9d6138,gilt=0xcc9254,dark=0x361b29,black=0x140e1d
  const parts:T.BufferGeometry[]=[],lit:T.BufferGeometry[]=[]
  const color=new T.Color()
@@ -110,7 +124,7 @@ export function foyer(parent:T.Group,high:boolean){
   group.forEach(geo=>geo.dispose())
   const painted=group===lit?new T.MeshBasicMaterial({vertexColors:true}):new T.MeshStandardMaterial({vertexColors:true,metalness:.28,roughness:.54})
   const m=new T.InstancedMesh(base,painted,19),mat=new T.Matrix4()
-  for(let i=0;i<19;i++)m.setMatrixAt(i,mat.makeTranslation(0,0,2-i*5))
+  for(let i=0;i<19;i++)m.setMatrixAt(i,mat.makeTranslation(0,0,2.25-i*5))
   parent.add(m)
  }
  // Localised diffusion and the edge of a cone of dust, additive with depth testing.
@@ -125,10 +139,10 @@ export function foyer(parent:T.Group,high:boolean){
    gl_FragColor=vec4(1.,.51,.21,fall*.147+scatter*.064);
   }`})
  const glow=new T.InstancedMesh(new T.PlaneGeometry(5.96,4.97),pool,19)
- for(let j=0;j<19;j++)glow.setMatrixAt(j,new T.Matrix4().makeTranslation(0,2.63,2.21-j*5))
+ for(let j=0;j<19;j++)glow.setMatrixAt(j,new T.Matrix4().makeTranslation(0,2.63,2.46-j*5))
  parent.add(glow)
  const shade=new T.MeshBasicMaterial({color:0x100710,transparent:true,opacity:.27,depthWrite:false})
  const smear=new T.InstancedMesh(new T.PlaneGeometry(5.9,.42).rotateX(-PI/2),shade,38)
- for(let i=0;i<38;i++)smear.setMatrixAt(i,new T.Matrix4().makeTranslation(0,.031,2-i*2.5))
+ for(let i=0;i<38;i++)smear.setMatrixAt(i,new T.Matrix4().makeTranslation(0,.031,2.25-i*2.5))
  parent.add(smear)
 }

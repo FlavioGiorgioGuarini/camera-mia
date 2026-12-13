@@ -1,3 +1,5 @@
+import {iris} from './cinema-doors'
+import {walkIn,walkOut,theatreMount} from './cinema-camera'
 import {drumSound} from './club-motor'
 import {entrance,approach,screenSeat,hallShift,gateZ} from './cinema-camera'
 import {waltz} from './cinema-waltz'
@@ -11,7 +13,7 @@ import {festival,filmLength,number} from './cinema-films'
 import {club,doorZ,lobby,side,theatre} from './cinema-sets'
 import {cinemaText,dialogue,cameraViews} from './cinema-i18n'
 
-type Phase='threshold'|'rave'|'stare'|'gate'|'through'|'lobby'|'film'|'leave'|'recovered'|'end'
+type Phase='threshold'|'rave'|'stare'|'gate'|'through'|'lobby'|'admit'|'film'|'return'|'leave'|'recovered'|'end'
 const cleanId=(n:unknown):n is number=>typeof n==='number'&&Number.isInteger(n)&&n>=0&&n<festival.length
 const clamp=(t:number)=>Math.min(1,Math.max(0,t))
 function ease(t:number){const p=clamp(t);return p*p*(3-2*p)}
@@ -33,7 +35,7 @@ export const create:Factory=(w,resume)=>{
   let flight=0,attack=0,alarm=0,blow=0,cooldown=0
   let targetYaw=0,targetPitch=0,stalker=false
   const next=(p:Phase)=>{phase=p;since=0}
-  const night=club(scene,w.high,w),hall=lobby(scene,copy),roomSet=theatre(scene,w.high,it,w,copy)
+  const night=club(scene,w.high,w),hall=lobby(scene,copy,w.high),roomSet=theatre(scene,w.high,it,w,copy)
   foyer(hall.p,w.high)
   const mechanisms=clubSound(w),motor=drumSound(w)
   const theatreSound=foley(w.audio),reel=waltz(w.audio)
@@ -55,6 +57,7 @@ export const create:Factory=(w,resume)=>{
     shot(actor.x+distance*sin(yaw)+offset*cos(yaw),actor.y+1.328+pan*.25,
       actor.z+distance*cos(yaw)-offset*sin(yaw),yaw,-.028)
   }
+  const shutter=iris(camera)
   const hunter=usher(hall.p,w.high,w)
   const wolf=hunter.body,eye=hunter.eye
   const ballistic=new T.Vector3(),victim=new T.Vector3()
@@ -68,6 +71,8 @@ export const create:Factory=(w,resume)=>{
   function local(which:'club'|'lobby'|'film'){
     theatreSound?.silence();reel?.silence()
     close=false;w.actions=undefined
+    shutter(0);hall.swing(room,0)
+    roomSet.p.position.set(0,0,0);roomSet.p.rotation.y=0;roomSet.rear.visible=true
     hall.p.position.z=0;hall.back.visible=true
     if(camera.zoom!==1){camera.zoom=1;camera.updateProjectionMatrix()}
     w.beam=which==='lobby'?40:undefined
@@ -118,15 +123,63 @@ export const create:Factory=(w,resume)=>{
       seated=true
     }
   }
+  let start={x:0,z:0,pitch:0,yaw:0},hinges=false,latched=false,unmasked=false
+  function join(){
+    const anchor=theatreMount(room)
+    roomSet.p.rotation.y=anchor.yaw;roomSet.p.position.set(anchor.x,0,anchor.z)
+    roomSet.p.visible=true;roomSet.rear.visible=false
+    hall.p.visible=true;hall.lamp.position.z=doorZ(room)
+  }
+  function sit(){
+    local('film');next('film');seated=false;seat()
+    w.music('reel-'+number(room));w.say(number(room)+'   /   '+roomName(room),2.1)
+    w.hud(number(room)+'   '+roomName(room),copy.watch)
+  }
   function enterFilm(i:number){
     gesture=0;bowAge=2
     room=i;watched=0;elapsed=0;stamp=seen.has(i)?1:0;warning=false;stalker=false
-    local('film');next('film');roomSet.enter(i)
-    w.music('reel-'+number(i))
-    // Keep the entire 2:1 image visible in portrait as well as landscape.
-    seated=false;seat()
-    w.sound('click',side(i)*.7);roomSet.animate(i,0)
-    w.say(number(i)+'   /   '+roomName(i),2.1)
+    theatreSound?.silence();wolf.visible=eye.visible=false
+    roomSet.enter(i);roomSet.animate(i,0)
+    if(w.reduced){sit();return}
+    start={x:pos.x,z:pos.z,yaw:w.yaw,pitch:w.pitch}
+    next('admit');join();hinges=false;w.cinematic=true
+    shot(pos.x,w.eye,pos.z,w.yaw,w.pitch)
+    theatreSound?.door('bolt',side(i)*.68,w.mild)
+    w.hud(number(room)+'   /   '+roomName(room))
+  }
+  function crossDoor(f:Frame,skip:boolean){
+    const t=skip?1:clamp(since/(stamp?1.14:missing.includes(room)?1.94:1.55))
+    if(t>=1){sit();return}
+    const view=walkIn(room,t,start,w.eye,camera.aspect,camera.fov)
+    hall.swing(room,view.open)
+    if(!hinges&&view.open>0){hinges=true;theatreSound?.door('swing',0,w.mild)}
+    fog.density=.047-.029*ease((t-.18)/.48)
+    if(camera.zoom!==view.zoom){camera.zoom=view.zoom;camera.updateProjectionMatrix()}
+    shot(view.x,view.y,view.z,view.yaw,view.pitch)
+  }
+  function goBack(){
+    if(w.reduced){arrive(doorZ(room));return}
+    next('return');w.cinematic=true;w.actions=undefined
+    unmasked=latched=false
+    w.project?.(elapsed,false)
+    w.hud('✓   '+number(room)+'   ·   '+seen.size+' / 17',copy.toLobby)
+  }
+  function crossBack(skip:boolean){
+    if(skip||since>=.99){arrive(doorZ(room));return}
+    const t=clamp((since-.145)/.845)
+    const cover=ease(since/.123)*(1-ease((since-.17)/.152))
+    shutter(cover)
+    if(since<.145)return
+    if(!unmasked){
+      unmasked=true;join();hall.update(seen);reel?.silence()
+      camera.zoom=1;camera.updateProjectionMatrix()
+      w.music('cinema')
+    }
+    const view=walkOut(room,t,w.eye)
+    hall.swing(room,view.open)
+    if(!latched&&view.open<.052){latched=true;theatreSound?.door('close',side(room)*.42,w.mild)}
+    fog.density=.018+.029*ease(t/.45)
+    shot(view.x,view.y,view.z,view.yaw,view.pitch)
   }
   function fight(f:Frame){
     const dx=pos.x-wolf.position.x,dz=pos.z-wolf.position.z
@@ -275,7 +328,7 @@ export const create:Factory=(w,resume)=>{
         seen.size===17?copy.unlocked:copy.toLobby
       w.hud('✓   '+number(room)+'   ·   '+seen.size+' / 17'+(clue?'   ·   '+progress:''),detail,copy.back)
       if(!warning&&since>13){warning=true;w.sound('growl',-side(room)*.6)}
-      if(f.pressed){w.sound('click');arrive(doorZ(room))}
+      if(f.pressed)goBack()
     }
   }
   if(resume?.cinema===1&&Number.isFinite(resume.z)&&resume.z>=-90.79&&resume.z<=2.8){
@@ -363,7 +416,9 @@ export const create:Factory=(w,resume)=>{
         break
       }
       case 'lobby':corridor(f);break
+      case 'admit':crossDoor(f,skip);break
       case 'film':auditorium(f);break
+      case 'return':crossBack(skip);break
       case 'leave':{
         const t=skip?1:clamp(since/5.38)
         const view=approach(t,pos.x,pos.z,targetYaw,targetPitch,true)
