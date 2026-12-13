@@ -198,10 +198,20 @@ export function createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,p
     const bell=bellsAt.findIndex((d,i)=>!(bells&(1<<i))&&prev<d&&s>=d&&side>.52)
     const next=bellsAt.find((d,i)=>!(bells&(1<<i))&&s<d&&d-s<Math.max(58,kph/3.6*1.76))
     const hint=target||(next?text.bellRide+'  '+Math.ceil(next-s)+' '+text.meter:'')
-    const instructions=text.steer+' · '+text.pedals
+    const instructions=w.touch?text.touchRide:text.steer+' · '+text.pedals
     w.hud(text.colosseum+' · '+Math.ceil(left)+' '+text.meter+'  /  '+district(s),
-      !launched?instructions:hint||text.pedals,launched?text.camera:text.mount)
+      !launched?instructions:hint||(w.touch?text.touchRide:text.pedals),launched?text.camera:text.mount)
     return {s,bell,stop:s>=street.size,third}
   }
-  return {mount,dismount,tick}
+  // The actual bike stays parked in its launch pose as the shutters slide.
+  function waiting(){
+    rig.visible=model.bike.visible=true
+    for(const entity of [...mobs,giant])entity.visible=false
+    const p=street.point(0),hd=heading(0,5)
+    model.bike.position.copy(p);model.bike.rotation.y=hd
+    contact.position.copy(p);contact.position.y=.048;contact.rotation.y=hd
+    light.position.copy(p);light.position.y=.94
+    light.target.position.copy(offset(19,0));light.target.position.y=.053
+  }
+  return {mount,dismount,tick,waiting}
 }

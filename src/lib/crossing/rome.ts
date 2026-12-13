@@ -1,10 +1,11 @@
+import {nightShop} from './rome-checkout'
 import {rigLine} from './rome-cable'
 import {vaultAudio} from './rome-foley'
 import * as T from 'three'
 import type {Factory,Frame} from './api'
 import labels from './rome-hud.json'
 import {bellsAt as gates,createRide} from './rome-street'
-import {Art,amphitheatre,city,clamp,district,group,halo,haunt,passage,pi,prng,products,rung,shards,store,street,tau,vec,yaw,along,type Track} from './rome-art'
+import {Art,amphitheatre,city,clamp,district,group,halo,haunt,passage,pi,prng,rung,shards,street,tau,vec,yaw,along,type Track} from './rome-art'
 
 type Area='store'|'street'|'vault'|'roof'
 type Save={area:Area;food:number;meters:number;count:number;bells:number;chase?:boolean}
@@ -14,7 +15,6 @@ export const create:Factory=(w,raw)=>{
   const {scene,pos,high}=w
   const key=w.lang as keyof typeof labels
   const text=Object.hasOwn(labels,key)?labels[key]:(w.it?labels.it:labels.en)
-  const names=[text.soda,text.tea,text.rice],boosts=[text.sprint,text.walk,text.guard]
   const resume=raw as Partial<Save>|undefined
   const valid=(n:unknown,max:number)=>Number.isFinite(n)?clamp(Math.trunc(n as number),0,max):0
   let area:Area=resume?.area&&['street','vault','roof'].includes(resume.area)?resume.area:'store'
@@ -24,20 +24,15 @@ export const create:Factory=(w,raw)=>{
   const a=new Art(),main=group(scene),shop=group(main),roads=group(main),ruins=group(main)
   const {door,route,fragment}=amphitheatre(a,ruins,high)
   const updateCity=city(a,roads,high)
-  store(a,shop)
+  const till=area==='store'?nightShop(w,a,shop,text):undefined
   const boss=haunt(a,main,'legion')
-  const exit=vec(-149,15,0),shopExit=vec(0,0,-5.84)
+  const exit=vec(-149,15,0)
   const sun=new T.DirectionalLight(0xffcbae,1.22),fill=new T.HemisphereLight(0x9abde4,0x684239,1.25)
   sun.position.set(1,1.95,-1.7)
   const glow=new T.PointLight(0xff6318,24,18,1.72),warning=new T.PointLight(0xff1504,8,11,1.8)
   scene.add(sun,fill,glow,warning)
   const sky=new T.Color(0x3e5264),fog=new T.FogExp2(sky,high?.008:.013)
   scene.background=sky;scene.fog=fog
-  const marks=products.map((p,i)=>{
-    const g=group(shop,(i-1)*3.25,1.57,1.4)
-    for(const side of [-1,1])a.box(g,0xffdb96,.071*side,0,0,.172,.03,.03,0,'light',0,side*.73)
-    return g
-  })
   const beacons=gates.map((d,i)=>{
     const b=group(roads),hd=street.heading(d)
     b.position.copy(along(street.point(d),hd,0,1.88));b.rotation.y=hd
@@ -79,7 +74,8 @@ export const create:Factory=(w,raw)=>{
     dash.visible=false
     if(area==='store'){
       pos.set(0,0,4.92);w.yaw=0
-      w.say(text.intro,4)
+      const packed=[text.soda,text.tea,text.rice].filter((_,i)=>food&(1<<i))
+      w.say(food?'✓ '+packed.join('  ·  '):text.intro,food?2.3:4)
     }else if(area==='roof'){
       pos.set(-141,15,0);w.yaw=pi/2
       w.say(text.roofIntro)
@@ -118,24 +114,27 @@ export const create:Factory=(w,raw)=>{
     s=track.nearest(pos.x,pos.z,s).s
     pos.y=track.point(s).y
   }
+  // Shop coordinates remain local for walking. Align the set at payment so
+  // its departing camera and the chase camera share an exact end pose.
+  const approach=street.heading(0)
+  let shopBeam=3.4
   function storeTick(f:Frame){
-    const free=(x:number,z:number)=>Math.abs(x)<4.71&&Math.abs(z)<5.33&&
-      (Math.abs(z)>1.95||products.every((_,i)=>Math.abs(x-(i-1)*3.25)>1.19))
-    w.move(f,free,3.2,5.1)
-    let available=-1
-    marks.forEach((g,i)=>{
-      g.visible=!(food&(1<<i));g.position.y=1.57+(w.reduced?0:Math.sin(f.time*2.7)*.09)
-      if(g.visible&&Math.abs(pos.x-(i-1)*3.25)<1.569&&Math.abs(pos.z)<2.97)available=i
-    })
-    const near=pos.distanceTo(shopExit)<2.6
-    const subtotal=Number(!!(food&1))+Number(!!(food&2))+Number(!!(food&4))
-    const choose=available>=0?products[available]:null
-    const action=choose?text.take:near&&food?text.pay:''
-    w.hud(text.shop+' '+subtotal+'/3',
-      choose?names[available]+' · '+boosts[available]:!food?text.choose:ar(yaw(pos,shopExit)-w.yaw)+' '+text.checkout,action)
-    if(f.pressed&&choose){
-      food|=1<<available;w.sound('chime');w.say(boosts[available],1.7)
-    }else if(f.pressed&&near&&food){
+    const bill=till!.tick(f,food)
+    food=bill.food;shopBeam=bill.beam??0
+    if(w.cinematic&&!bill.leave){
+      if(!roads.visible){
+        const p=street.point(0)
+        shop.rotation.y=approach
+        shop.position.copy(along(p,approach,-11.85))
+        shop.updateMatrixWorld(true)
+        updateCity(p);roads.visible=true
+        ride??=createRide(w,roads,text,harm)
+        ride.waiting()
+      }
+      w.camera.position.applyMatrix4(shop.matrixWorld)
+      w.camera.quaternion.premultiply(shop.quaternion)
+    }
+    if(bill.leave){
       enter('street')
       streetTick({...f,dt:0,pressed:false})
     }
@@ -242,8 +241,8 @@ export const create:Factory=(w,raw)=>{
       if(d<2.66&&f.pressed){w.sound('click');w.done()}
     }
     const cave=area==='vault'&&pos.y< -.5
-    w.beam=area==='vault'?42:undefined
-    sun.intensity=area==='store'||cave?0:1.28
+    w.beam=area==='store'?shopBeam:area==='vault'?42:undefined
+    sun.intensity=area==='store'&&!roads.visible||cave?0:1.28
     fill.intensity=area==='store'?1.41:cave?.46:1.13
     sky.setHex(cave?0x160f11:area==='store'?0x0e2224:0x263244)
     fog.color.copy(sky);fog.density=cave?.038:high?.0072:.011
@@ -276,5 +275,5 @@ export const create:Factory=(w,raw)=>{
       rainArray.needsUpdate=true
     }
   }
-  return {tick,dispose:()=>{sound.dispose();ride?.dismount()}}
+  return {tick,dispose:()=>{till?.dispose();sound.dispose();ride?.dismount()}}
 }

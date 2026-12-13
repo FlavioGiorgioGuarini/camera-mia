@@ -4,6 +4,7 @@ import './grove.mjs'
 import './street.mjs'
 import './club.mjs'
 import './keepsakes.mjs'
+import './konbini.mjs'
 import fs from 'node:fs'
 import {strict as assert} from 'node:assert'
 const json=name=>JSON.parse(fs.readFileSync('src/'+name+'.json'))

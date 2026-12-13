@@ -42,6 +42,7 @@
     "camera": "Visuale",
     "steer": "A/D o ← → · schiva",
     "pedals": "W ↑ accelera · S ↓ frena",
+    "touchRide": "↔ Schiva   ↑ Accelera   ↓ Frena",
     "stick": "Sterza anche con lo stick. Curve automatiche.",
     "bellRide": "→ Campana azzurra · tieni la destra",
     "pursuit": "Resta sulla corsia libera. Ti segue."
@@ -89,6 +90,7 @@
     "camera": "View",
     "steer": "A/D or ← → · dodge",
     "pedals": "W ↑ boost · S ↓ brake",
+    "touchRide": "↔ Dodge   ↑ Accelerate   ↓ Brake",
     "stick": "Steer with the stick too. Turns are automatic.",
     "bellRide": "→ Blue bell · keep right",
     "pursuit": "Stay in the clear lane. It follows."
@@ -136,6 +138,7 @@
     "camera": "Vista",
     "steer": "A/D o ← → · esquiva",
     "pedals": "W ↑ acelera · S ↓ frena",
+    "touchRide": "↔ Esquiva   ↑ Acelera   ↓ Frena",
     "stick": "Usa también el joystick. Curvas automáticas.",
     "bellRide": "→ Campana azul · ve por la derecha",
     "pursuit": "Mantente en el carril libre. Te sigue."
@@ -183,6 +186,7 @@
     "camera": "視点",
     "steer": "A/D・← → で回避",
     "pedals": "W ↑ 加速・S ↓ ブレーキ",
+    "touchRide": "↔ 回避   ↑ 加速   ↓ ブレーキ",
     "stick": "スティックでも左右に移動。カーブは自動。",
     "bellRide": "→ 青い鐘・右側を走れ",
     "pursuit": "空いた車線へ。やつが追ってくる。"
@@ -230,6 +234,7 @@
     "camera": "Камера",
     "steer": "A/D або ← → · ухилення",
     "pedals": "W ↑ газ · S ↓ гальма",
+    "touchRide": "↔ Ухилення   ↑ Газ   ↓ Гальма",
     "stick": "Можна керувати стіком. Повороти автоматичні.",
     "bellRide": "→ Синій дзвін · тримайся праворуч",
     "pursuit": "Тримайся вільної смуги. Він женеться за тобою."
@@ -277,6 +282,7 @@
     "camera": "Камера",
     "steer": "A/D или ← → · уклонение",
     "pedals": "W ↑ газ · S ↓ тормоз",
+    "touchRide": "↔ Уклонение   ↑ Газ   ↓ Тормоз",
     "stick": "Можно управлять стиком. Повороты автоматические.",
     "bellRide": "→ Синий колокол · держись справа",
     "pursuit": "Держись свободной полосы. Он тебя преследует."
@@ -324,6 +330,7 @@
     "camera": "Widok",
     "steer": "A/D lub ← → · unik",
     "pedals": "W ↑ przyspiesz · S ↓ hamuj",
+    "touchRide": "↔ Unik   ↑ Gaz   ↓ Hamulec",
     "stick": "Możesz też użyć drążka. Zakręty są automatyczne.",
     "bellRide": "→ Niebieski dzwon · trzymaj się prawej",
     "pursuit": "Trzymaj się wolnego pasa. On cię ściga."
@@ -371,6 +378,7 @@
     "camera": "Câmera",
     "steer": "A/D ou ← → · desvie",
     "pedals": "W ↑ acelere · S ↓ freie",
+    "touchRide": "↔ Desvie   ↑ Acelere   ↓ Freie",
     "stick": "Você pode usar o direcional. Curvas automáticas.",
     "bellRide": "→ Sino azul · mantenha a direita",
     "pursuit": "Fique na pista livre. Ele está te seguindo."
@@ -418,6 +426,7 @@
     "camera": "المنظور",
     "steer": "تفادَ العوائق باستخدام A/D أو ← →",
     "pedals": "W ↑ تسارع · S ↓ فرامل",
+    "touchRide": "↔ تَفادَ   ↑ تسارع   ↓ فرامل",
     "stick": "يمكنك استخدام عصا التحكم أيضًا. المنعطفات تلقائية.",
     "bellRide": "الجرس الأزرق · الزم اليمين →",
     "pursuit": "الزم المسار الخالي. إنه يلاحقك."
@@ -465,6 +474,7 @@
     "camera": "מבט",
     "steer": "התחמקות עם A/D או ← →",
     "pedals": "W ↑ האצה · S ↓ בלימה",
+    "touchRide": "↔ התחמקות   ↑ האצה   ↓ בלימה",
     "stick": "אפשר להשתמש גם במוט ההיגוי. הפניות אוטומטיות.",
     "bellRide": "פעמון כחול · להיצמד לימין →",
     "pursuit": "יש להישאר בנתיב הפנוי. הוא רודף אחריך."
@@ -512,6 +522,7 @@
     "camera": "视角",
     "steer": "A/D 或 ← → 躲避",
     "pedals": "W ↑ 加速 · S ↓ 刹车",
+    "touchRide": "↔ 躲避   ↑ 加速   ↓ 刹车",
     "stick": "也可用摇杆左右移动，自动过弯。",
     "bellRide": "→ 蓝色钟 · 靠右行驶",
     "pursuit": "走空车道。它在追你。"
@@ -559,6 +570,7 @@
     "camera": "시점",
     "steer": "A/D 또는 ← → 회피",
     "pedals": "W ↑ 가속 · S ↓ 브레이크",
+    "touchRide": "↔ 회피   ↑ 가속   ↓ 제동",
     "stick": "스틱으로도 이동 가능. 커브는 자동입니다.",
     "bellRide": "→ 파란 종 · 오른쪽 유지",
     "pursuit": "빈 차선을 따라가세요. 놈이 쫓아옵니다."
@@ -606,6 +618,7 @@
     "camera": "Mwonekano",
     "steer": "A/D au ← → · kwepa",
     "pedals": "W ↑ ongeza kasi · S ↓ funga breki",
+    "touchRide": "↔ Kwepa   ↑ Ongeza kasi   ↓ Funga breki",
     "stick": "Unaweza pia kutumia kijiti. Pikipiki inakata kona yenyewe.",
     "bellRide": "→ Kengele ya buluu · kaa kulia",
     "pursuit": "Fuata njia iliyo wazi. Anakufuata."
@@ -653,6 +666,7 @@
     "camera": "Vue",
     "steer": "A/D ou ← → · esquiver",
     "pedals": "W ↑ accélérer · S ↓ freiner",
+    "touchRide": "↔ Esquiver   ↑ Accélérer   ↓ Freiner",
     "stick": "Le stick permet aussi de se décaler. Virages automatiques.",
     "bellRide": "→ Cloche bleue · reste à droite",
     "pursuit": "Reste sur la voie libre. Il te suit."
