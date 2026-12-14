@@ -26,10 +26,13 @@ export function letterWindow(desk:HTMLElement,signal:AbortSignal){
  const win=desk.querySelector<HTMLDialogElement>('#macLetter')!
  const article=win.querySelector('article')!
  const file=win.querySelector('a')!
+ const name=win.querySelector('header strong')!
  chooseLanguage(win,signal,(code,copy)=>{
   article.lang=code;article.dir=direction(code)
   win.setAttribute('aria-label',copy.title)
-  article.querySelector('h2')!.textContent=copy.title
+  name.textContent=copy.letterName+'.txt'
+  file.download=copy.letterName+'.txt'
+  article.querySelector('h2')!.textContent=copy.letterName
   article.querySelector('div')!.replaceChildren(...copy.body.map(text=>{
    const p=document.createElement('p');p.textContent=text;return p
   }))

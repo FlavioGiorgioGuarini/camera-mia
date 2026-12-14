@@ -291,7 +291,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  })
  dialog.addEventListener('close',()=>{if(mode==='balcony')home();clean(false)})
  const wallGallery=gallery(s,targets)
- const letter=signedPaper(t.credits)
+ const letter=signedPaper(t.credits,t.myRoom)
  letter.position.set(-2.082,.68,1.31)
  letter.rotation.set(0,Math.PI/2,-.048,'YXZ')
  letter.userData.id='credits'

@@ -23,6 +23,9 @@ for(const obj of [langs,json('desktop-text'),json('domain-text')]){
 }
 for(const lang of ['',...Object.keys(langs)]){
  const html=fs.readFileSync(dist+(lang?lang+'/':'')+'index.html','utf8')
+ const locale=langs[lang||'it']
+ assert(locale.myRoom&&html.includes('<title>'+locale.myRoom+' — Flavio Giorgio Guarini</title>'),lang+' localized room title')
+ if((lang||'it')!=='it')assert(!/Camera\s+mia/i.test(html),lang+' no untranslated room name in page or CV')
  assert(!/href="[^"]*_astro[^"]*\/(?:desktop|domain|run|forest|cinema|rome|sea|mars|flight|ether|return|bari)\./.test(html),'early game or desktop dependency')
  const startup=html.match(/<script>([\s\S]*?)<\/script>/)?.[1]
  assert(startup?.includes('#domain')&&html.indexOf(startup)<html.indexOf('<body'),lang+' pre-paint arrival')
@@ -35,20 +38,21 @@ for(const lang of ['',...Object.keys(langs)]){
  assert.equal((loader.match(/class="asciiLine"/g)||[]).length,3,lang+' ASCII signature')
  assert(loader.includes('class="bootGlass"')&&loader.includes('/camera-mia/entry/classic.webp')&&startup.includes('entry/classic.webp'),lang+' Macintosh first frame')
  assert(fs.statSync(dist+'entry/classic.webp').size<65536)
- const intro=classicCopy(lang||'it')
+ const intro=classicCopy(lang||'it',locale.myRoom)
  assert.equal(Object.keys(intro).length,19)
  assert(Object.values(intro).every(s=>s.trim()))
- if(lang&&lang!=='en')assert.notEqual(intro.hint,classicCopy('en').hint)
+ assert(intro.hint.includes(locale.myRoom)&&intro.enter.includes(locale.myRoom),lang+' localized desktop instructions')
+ if(lang&&lang!=='en')assert.notEqual(intro.hint,classicCopy('en',langs.en.myRoom).hint)
  for(const key of ['macWake','macWelcome','systemFolder','cameraFile','resumeFile','letterFile','macLetter','macTrash','macLuck','specialCommands','macCV','macSave','openHint','retro','systemCommands','fileCommands','viewCommands']){
   assert(loader.includes('id="'+key+'"'),lang+' Macintosh '+key)
  }
- assert(loader.includes(json('cv/'+(lang||'it')).welcome)&&loader.includes('Camera mia</bdi>'))
+ const cameraFile=loader.match(/<button id="cameraFile"[\s\S]*?<\/button>/)?.[0]
+ assert(loader.includes(json('cv/'+(lang||'it')).welcome)&&cameraFile?.includes('<bdi>'+locale.myRoom+'</bdi>'),lang+' localized Camera mia file')
  assert(html.includes('id="parchment"')&&html.includes('id="acknowledgements"')&&html.includes('https://www.openstreetmap.org/copyright')&&html.includes('licenses.txt'),lang+' credit sheet')
  assert(/<button[^>]*id="macWake"[^>]*>\s*<\/button>/.test(loader),lang+' unlabelled glass with accessible name')
  assert(loader.includes('id="macFault"')&&loader.includes('id="lang"'),lang+' Mac recovery and language picker')
  for(const id of ['cvItem','cvZoom','cvTurn'])assert(html.includes('id="'+id+'"'),lang+' '+id)
  const proposal=html.match(/<template id="sponsorCard"[^>]*>(.*?)<\/template>/s)?.[1]
- const locale=langs[lang||'it']
  assert(locale.foil&&locale.yourBrand&&locale.demoTrace&&locale.savePoster&&locale.bedInfo&&locale.fan)
  for(const key of Object.keys(inks))assert(locale[key]?.trim(),lang+' '+key)
  assert.equal(new Set(Object.keys(inks).map(k=>locale[k])).size,Object.keys(inks).length)
@@ -59,7 +63,7 @@ for(const lang of ['',...Object.keys(langs)]){
  assert.equal(contact.pathname,'guariniflavio@gmail.com')
  assert.deepEqual([...contact.searchParams.keys()],['subject'])
  const subject=contact.searchParams.get('subject')
- assert(subject.startsWith('Camera Mia · '+locale.sponsor+' · ')&&subject.endsWith('+'))
+ assert(subject.startsWith(locale.myRoom+' · '+locale.sponsor+' · ')&&subject.endsWith('+'))
  assert(proposal.replace(/\D/g,'').includes('50000')&&!proposal.includes('<form'))
  assert(html.includes('lang="'+(lang||'it')+'"'))
  assert(html.includes('Content-Security-Policy')&&!html.includes('unsafe-eval'))
@@ -200,15 +204,17 @@ console.log('PASS · 17 unique short-film scores')
 for(const lang of Object.keys(langs)){
  const localized=json('cv/'+lang)
  const profile=json('journey')[lang]||localized.sections
+ const locale=langs[lang]
  const txt=fs.readFileSync(dist+'letters/'+lang+'.txt','utf8')
  assert.equal(txt,localized.body.join('\n\n')+'\n')
- assert(txt.includes('guariniflavio@gmail.com')&&txt.includes('Camera mia'))
+ assert(txt.includes('guariniflavio@gmail.com')&&txt.includes(locale.myRoom),lang+' localized project name in cover letter')
  assert(localized.privacy.includes('2016/679')&&localized.remote.length>6)
  assert.equal(profile.length,9)
  assert.equal(profile[4].entries.length,6)
  assert.equal(profile.flatMap(c=>c.entries).length,37)
  const projects=JSON.stringify(profile[3].entries)
- for(const word of ['Camera mia','TypeScript','Playwright','GitHub Pages','Domain'])assert(projects.includes(word),lang+' '+word)
+ assert(projects.includes(locale.myRoom),lang+' localized project name in CV')
+ for(const word of ['TypeScript','Playwright','GitHub Pages','Domain'])assert(projects.includes(word),lang+' '+word)
 }
 for(const lang of ['',...Object.keys(langs)]){
  const html=fs.readFileSync(dist+(lang?lang+'/':'')+'index.html','utf8')

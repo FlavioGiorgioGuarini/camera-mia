@@ -1,5 +1,6 @@
 {
   "title": "Carta de apresentação",
+  "letterName": "Carta de apresentação motivacional: por favor, por favor, me contratem!",
   "remote": "Somente trabalho 100% remoto · Mundo todo",
   "download": "Baixar texto",
   "items": "3 itens",
@@ -11,7 +12,7 @@
     "Olá, equipe de recrutamento!",
     "Sou Flavio Giorgio Guarini. Na hora de pedir uma indicação, recorri ao meu contato mais influente, o log de erros. A gente se conhece há anos. Ele diz que sei ouvir, principalmente quando todo mundo jura que não mexeu em nada.",
     "Busco uma vaga júnior em QA, suporte a aplicações ou segurança defensiva. Moro em Bari, na Itália, e só considero vagas 100% remotas em empresas de qualquer lugar do mundo. Trabalho em italiano, inglês e espanhol.",
-    "No Camera mia, às vezes a pessoa tirava o dedo da tela do iPhone e continuava andando. Ótimo para uma esteira, péssimo para um quarto. Documentei o bug. Gosto de fazer isso nos produtos de outras equipes também. Refaço os passos, comparo o resultado obtido com o esperado e explico como verificar a correção.",
+    "No Meu quarto, às vezes a pessoa tirava o dedo da tela do iPhone e continuava andando. Ótimo para uma esteira, péssimo para um quarto. Documentei o bug. Gosto de fazer isso nos produtos de outras equipes também. Refaço os passos, comparo o resultado obtido com o esperado e explico como verificar a correção.",
     "Já dei suporte a usuários de um sistema de gestão e conferi a qualidade dos dados. Nos laboratórios de segurança, pratico a triagem de alertas. Para quem trabalha a três fusos horários de distância, um relato que dá para entender de primeira é um presente.",
     "Por favor, eu imploro, me deem uma entrevista! Vou levar um bug reproduzível. Se, como manda a tradição, tudo funcionar perfeitamente bem na hora, terei as capturas de tela.",
     "Obrigado pelo seu tempo,\nFlavio Giorgio Guarini\nguariniflavio@gmail.com\nhttps://flaviogiorgioguarini.github.io/camera-mia/pt-BR/"
@@ -91,7 +92,7 @@
       "title": "Projetos técnicos",
       "entries": [
         [
-          "Camera mia · Dezembro de 2026",
+          "Meu quarto · Dezembro de 2026",
           "Idealizei e dirigi um portfólio interativo a partir de fotos e de uma digitalização 3D do meu estúdio. Ele reúne um desktop Macintosh clássico, uma estação com duas telas, instrumentos musicais, um enigma e os oito capítulos de Domain. O portfólio HTML também é acessível sem WebGL."
         ],
         [

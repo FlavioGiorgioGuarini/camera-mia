@@ -1,10 +1,10 @@
 ---
 import {edition,direction} from './lib/cv-edition'
 import site from './site.json'
-import {base,email,vision} from './lib/catalog'
+import {base,email,texts,vision} from './lib/catalog'
 import {routeLabels} from './lib/route-labels'
 import './journey.css'
-const {lang}=Astro.props, cv=await edition(lang),list=cv.sections, l=routeLabels(lang)
+const {lang}=Astro.props, cv=await edition(lang),list=cv.sections, l=routeLabels(lang), t=texts(lang)
 const labs=[
  {key:'thm',title:'TryHackMe',figure:'Top 3%',url:site.links.TryHackMe,invite:cv.labs[2]},
  {key:'boot',title:'Boot.dev',figure:'44 / 167',url:site.links['Boot.dev'],invite:cv.labs[3]}
@@ -17,7 +17,7 @@ const labs=[
    <div class="lab-head"><img width="206" height="99" loading="lazy" src={base+'marks/'+lab.key+'.webp'} alt={lab.title}/><a href={lab.url} target="_blank" rel="noopener noreferrer">{l.profile} ↗</a></div>
    <details class="request"><summary>{l.sponsor}</summary><div>
      <p lang={lang} dir={direction(lang)}>{lab.invite}</p>
-     <a href={'mailto:'+email+'?subject='+encodeURIComponent(lab.title+' · Camera Mia')}>{email} ↗</a>
+     <a href={'mailto:'+email+'?subject='+encodeURIComponent(lab.title+' · '+t.myRoom)}>{email} ↗</a>
      <p>{l.notice}</p>
    </div></details>
  </section>)}

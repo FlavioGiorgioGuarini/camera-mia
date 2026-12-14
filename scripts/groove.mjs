@@ -27,7 +27,7 @@ globalThis.document={createElement(type){
  return {getContext:()=>context}
 }}
 for(const lite of [true,false]){
- const root=new Group(),board=controller(root,lite)
+ const root=new Group(),board=controller(root,lite,'Camera mia')
  const extents=new Box3().setFromObject(root,true)
  assert(Math.abs(extents.min.y+.028)<.001)
  const top=(x,z)=>new Raycaster(new Vector3(x,.3,z),new Vector3(0,-1,0)).intersectObject(root)[0]

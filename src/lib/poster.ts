@@ -66,7 +66,7 @@ export function poster({name,ink,cut}:Proof,t:Record<string,string>,budget:strin
  vignette.addColorStop(.845,dark+'da');vignette.addColorStop(1,dark)
  fill(vignette,0,0,1080,1350)
  fill(tone.base,62,51,17,17)
- type('CAMERA MIA    /    001',96,70,26,438,cream,'left',true)
+ type(t.myRoom.toLocaleUpperCase()+'    /    001',96,70,26,438,cream,'left',true)
  type(t.sponsor+'   /   '+t.proof,1018,70,26,490,tone.light,'right',true)
  type(name,54,213,122,963,cream)
  fill(tone.light,62,1140,956,2)

@@ -20,7 +20,7 @@ import {routeLabels} from '../lib/route-labels'
 const l=routeLabels(lang)
 import site from '../site.json'
 const budget=new Intl.NumberFormat(lang,{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(50000).replace(/[\u200e\u200f]/g,"")
-const sponsorEmail='mailto:'+email+'?subject='+encodeURIComponent('Camera Mia · '+t.sponsor+' · '+budget+'+')
+const sponsorEmail='mailto:'+email+'?subject='+encodeURIComponent(t.myRoom+' · '+t.sponsor+' · '+budget+'+')
 // The Macintosh is the document's default, including slow loads and old links.
 // The only alternate entry is an explicit Domain warning, never a game launch.
 const entrance=`(()=>{
@@ -60,7 +60,7 @@ const digest=createHash('sha256').update(entrance).digest('base64')
 <meta http-equiv="Content-Security-Policy" content={`default-src 'self'; script-src 'self' 'sha256-${digest}'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' blob:; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'`}/>
 <script is:inline set:html={entrance}></script>
 <style is:inline>html[data-arriving]{background:#000}</style>
-<meta name="referrer" content="no-referrer"/><meta name="description" content={t.intro}/><title>Camera mia — Flavio Giorgio Guarini</title>
+<meta name="referrer" content="no-referrer"/><meta name="description" content={t.intro}/><title>{t.myRoom} — Flavio Giorgio Guarini</title>
 {Object.keys(langs).map(k=><link rel="alternate" hreflang={k} href={new URL(base+k+'/',Astro.site).href}/>)}<link rel="icon" href={base+'mark.svg'}/><link rel="canonical" href={Astro.url.href}/>
 </head>
 <body>
@@ -88,7 +88,7 @@ const digest=createHash('sha256').update(entrance).digest('base64')
  <Credits t={t} base={base}/>
 </dialog>
 <dialog id="visit" aria-label={t.room}>
- <Terminal room={t.room} base={base} lang={lang}/>
+ <Terminal room={t.myRoom} base={base} lang={lang}/>
  <div id="world"></div>
  <div class="hud"><button id="leave">← Macintosh</button><button id="toDomain" aria-label={t.mirror+" · Domain"}><span aria-hidden="true">◈</span> Domain</button><button id="menu">{t.gear} ☰</button></div>
  <div id="controls"></div><div id="tags"></div>

@@ -3,7 +3,7 @@ import {classicCopy} from './lib/classic-copy'
 import {resumeCopy} from './lib/resume-copy'
 import {routeLabels} from './lib/route-labels'
 import ClassicLetter from './ClassicLetter.astro'
-import {edition,letterName} from './lib/cv-edition'
+import {edition} from './lib/cv-edition'
 import Trash from './Trash.astro'
 import ClassicResume from './ClassicResume.astro'
 import './classic-desk.css'
@@ -11,7 +11,7 @@ import './finder.css'
 import {langs,texts,email} from './lib/catalog'
 const {lang}=Astro.props
 const t=texts(lang)
-const m=classicCopy(lang)
+const m=classicCopy(lang,t.myRoom)
 const ed=await edition(lang)
 const cv=routeLabels(lang).cv
 const dir=['ar','he'].includes(lang)?'rtl':'ltr'
@@ -50,7 +50,7 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
    <div id="fileCommands" class="retroMenu" hidden>
     <button data-command="open">{m.open}<small dir="ltr">↵</small></button>
     <button data-command="resume">{cv}…</button>
-    <button data-command="letter">{ed.title}…</button>
+    <button data-command="letter">{ed.letterName}…</button>
     <button data-command="disk">Macintosh HD</button>
     <button data-command="info">{m.info}…</button>
     <button data-command="close">{m.close}</button>
@@ -111,7 +111,7 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
    <path fill="none" stroke="#111" stroke-width="2" d="M62 31L52 17H36V22H42"/>
    <path d="M37 20H44V25H37Z"/>
   </svg>
-  <bdi>Camera mia</bdi>
+  <bdi>{t.myRoom}</bdi>
  </button>
  <button id="resumeFile" data-command="resume" aria-label={cv} aria-haspopup="dialog" aria-describedby="openHint">
   <svg viewBox="0 0 76 74" shape-rendering="crispEdges" aria-hidden="true">
@@ -123,7 +123,7 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
   </svg>
   <bdi>CV</bdi>
  </button>
- <button id="letterFile" data-command="letter" aria-label={ed.title+' · '+letterName} aria-haspopup="dialog">
+ <button id="letterFile" data-command="letter" aria-label={ed.letterName} aria-haspopup="dialog">
   <svg viewBox="0 0 76 74" shape-rendering="crispEdges" aria-hidden="true">
    <path fill="#111" d="M15 5H53V9H57V13H61V17H65V47H73V70H3V47H15Z"/>
    <path fill="#fff" d="M18 8H50V21H62V48H18ZM53 11H56V15H59V18H53Z"/>
@@ -131,7 +131,7 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
    <path fill="#fff" d="M6 51L22 59L6 66ZM70 51L54 59L70 66ZM13 67L27 60H49L63 67ZM11 50H65L41 61H35Z"/>
    <path d="M30 54H36V57H39V54H46V61H43V64H40V67H36V64H33V61H30Z"/>
   </svg>
-  <bdi>{letterName}</bdi>
+  <bdi>{ed.letterName}</bdi>
  </button>
  </div>
  <div id="openHint">{m.hint}<span>{resumeCopy(lang).read}</span></div>
@@ -155,10 +155,10 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
  <div class="retroWindow" hidden role="region">
   <header><button aria-label={m.close} data-command="close"></button><strong></strong></header>
   <div class="retroPage" data-app="about" hidden>
-   <bdi>Macintosh Classic</bdi><p>Camera mia · © 2026<br/>Flavio Giorgio Guarini</p>
+   <bdi>Macintosh Classic</bdi><p>{t.myRoom} · © 2026<br/>Flavio Giorgio Guarini</p>
    <button data-command="open">{m.enter}</button>
   </div>
-  <div class="retroPage" data-app="info" hidden><bdi>Camera mia</bdi><p>{m.hint}</p><button data-command="open">{m.open}</button></div>
+  <div class="retroPage" data-app="info" hidden><bdi>{t.myRoom}</bdi><p>{m.hint}</p><button data-command="open">{m.enter}</button></div>
   <div class="retroPage" data-app="clock" hidden><time dir="ltr"></time><p></p></div>
   <div class="retroPage" data-app="note" hidden>
    <textarea aria-label={m.note} placeholder={m.empty} maxlength="2500" dir="auto" spellcheck="false"></textarea>

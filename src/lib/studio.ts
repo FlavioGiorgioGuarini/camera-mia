@@ -114,13 +114,13 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  disc(monitor,green,.29,-.174,.041,.00085,.0015,true)
  box(monitor,black,0,-.185,-.028,.036,.195,.037)
  for(const dir of [-1,1])box(monitor,grey,(dir<0?.045:.072)*dir,-.281,-.013,dir<0?.103:.17,.008,.029).rotation.y=-.23*dir
- const {left,right,update:updateLCD}=displays(lite,reduced)
+ const {left,right,update:updateLCD}=displays(lite,reduced,t.myRoom)
  const builtIn=box(laptop,left,0,.107,.005,.311,.189,.002)
  const external=add(monitor,bow(new T.PlaneGeometry(.608,.336,48,1)),right,0,.002,.0139)
  const adam=group('adam',desk,.588,.3575,-.19),monitors=nearfields(adam,lite)
  const volt=group('volt',desk,.015,.052,.054),preamp=interface476(volt,lite)
  const push=group('push',desk,.435,.048,.045);push.rotation.y=-.08
- const deck=controller(push,lite)
+ const deck=controller(push,lite,t.myRoom)
  const mic=group('mic',desk,.338,.202,-.081)
  const boom=microphone(mic,lite)
  // Each lead has two ends. Preserve the slack coiled on the floor, without letting

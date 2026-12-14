@@ -1,5 +1,6 @@
 {
   "title": "List motywacyjny",
+  "letterName": "List motywacyjny: błagam, proszę, zatrudnijcie mnie!",
   "remote": "Wyłącznie praca zdalna · Cały świat",
   "download": "Pobierz tekst",
   "items": "3 elementy",
@@ -11,7 +12,7 @@
     "Dzień dobry,",
     "nazywam się Flavio Giorgio Guarini. O rekomendację poprosiłem moją najbardziej wpływową znajomość, czyli dziennik błędów. Znamy się od lat. Twierdzi, że umiem słuchać, zwłaszcza gdy wszyscy przysięgają, że niczego nie ruszali.",
     "Szukam stanowiska juniorskiego w QA, wsparciu aplikacji lub cyberbezpieczeństwie defensywnym. Mieszkam w Bari we Włoszech. Interesuje mnie wyłącznie praca w pełni zdalna dla firm z całego świata. Pracuję po włosku, angielsku i hiszpańsku.",
-    "W Camera mia zdarzało się, że po oderwaniu palca od ekranu iPhone’a postać nadal szła. Świetna funkcja na bieżni, trochę gorsza w sypialni. Udokumentowałem ten błąd. Lubię to robić również w produktach innych zespołów. Odtwarzam kroki, porównuję faktyczny wynik z oczekiwanym i opisuję, jak sprawdzić poprawkę.",
+    "W Mój pokój zdarzało się, że po oderwaniu palca od ekranu iPhone’a postać nadal szła. Świetna funkcja na bieżni, trochę gorsza w sypialni. Udokumentowałem ten błąd. Lubię to robić również w produktach innych zespołów. Odtwarzam kroki, porównuję faktyczny wynik z oczekiwanym i opisuję, jak sprawdzić poprawkę.",
     "Wspierałem użytkowników systemu do zarządzania i sprawdzałem jakość danych. W laboratoriach bezpieczeństwa uczę się oddzielać istotne alerty od szumu. Dla kolegi pracującego trzy strefy czasowe dalej zgłoszenie zrozumiałe przy pierwszej lekturze to prawdziwy prezent.",
     "Bardzo, ale to bardzo proszę o rozmowę kwalifikacyjną! Przyniosę przykład błędu, który da się odtworzyć. A jeśli zgodnie z tradycją na rozmowie wszystko zadziała bez zarzutu, będę miał zrzuty ekranu.",
     "Dziękuję za poświęcony czas,\nFlavio Giorgio Guarini\nguariniflavio@gmail.com\nhttps://flaviogiorgioguarini.github.io/camera-mia/pl/"
@@ -91,7 +92,7 @@
       "title": "Projekty techniczne",
       "entries": [
         [
-          "Camera mia · Grudzień 2026",
+          "Mój pokój · Grudzień 2026",
           "Opracowałem koncepcję i kierowałem realizacją interaktywnego portfolio na podstawie zdjęć i skanu 3D mojego studia. Łączy ono klasyczny pulpit Macintosha, stanowisko z dwoma ekranami, instrumenty muzyczne, zagadkę i osiem rozdziałów Domain. Portfolio HTML działa też bez WebGL."
         ],
         [

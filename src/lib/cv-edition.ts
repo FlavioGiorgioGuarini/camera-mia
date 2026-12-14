@@ -2,7 +2,6 @@ import type original from '../cv/en.json'
 import type journey from '../journey.json'
 
 export type Edition=typeof original & {sections: typeof journey.it}
-export const letterName='Cover Letter Motivazionale vi supplico vi prego!'
 export const direction=(code:string)=>code==='ar'||code==='he'?'rtl':'ltr'
 export const letterText=(e:Edition)=>e.body.join('\n\n')+'\n'
 const files=import.meta.glob<typeof original & {sections?: typeof journey.it}>('../cv/*.json',{import:'default'})

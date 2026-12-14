@@ -59,7 +59,7 @@ function etch(c:CanvasRenderingContext2D,cx:number,cy:number,radius:number,ink:s
  c.restore()
 }
 const paper=['27.seq','A-Z.txt','80.mid','León.webp']
-function draw(c:CanvasRenderingContext2D,k:0|1,state:Layout|undefined,background:HTMLCanvasElement,photos:HTMLImageElement[]){
+function draw(c:CanvasRenderingContext2D,k:0|1,state:Layout|undefined,background:HTMLCanvasElement,photos:HTMLImageElement[],roomName:string){
  const W=1120,H=630,ink=inks[state?.theme??0],white='#f3eee6',blue='#92c6ff',muted='#a3afbf'
  const text=(s:string,x:number,y:number,size=18,color=white,bold=false,max=1100)=>{
   c.fillStyle=color;c.font=(bold?'650 ':'')+size+'px '+(bold?'sans-serif':'monospace')
@@ -71,7 +71,7 @@ function draw(c:CanvasRenderingContext2D,k:0|1,state:Layout|undefined,background
  text('S / 27',19,26,21,ink,true);text(k?'B    GAWFOLK':'A    MACBOOK',128,26,16)
  text('●    80 BPM     ◖◗    48 kHz',802,26,16,white,false,297)
  const frames=state?state.windows.filter(w=>w.side===k):[
-  {side:k,id:k?'player':'files',x:k?.58:.24,y:.41,title:k?'FILO DI RITORNO':'CAMERA MIA'} as ScreenFrame]
+  {side:k,id:k?'player':'files',x:k?.58:.24,y:.41,title:k?'FILO DI RITORNO':roomName.toLocaleUpperCase()} as ScreenFrame]
  if(!frames.length)grooves(c,540,308,216,k?blue:ink)
  const stream=transport()
  for(const {id,title,x,y} of frames){
@@ -143,7 +143,7 @@ function draw(c:CanvasRenderingContext2D,k:0|1,state:Layout|undefined,background
   }else if(id==='web'){
    text('←    →    +',36,94,23,blue)
    text(state?.page||'Flavio Giorgio Guarini',40,203,44,white,true,785)
-   text('CAMERA MIA     /     VISIONOIR     /     NOCTURNE',43,265,19,ink)
+   text(roomName.toLocaleUpperCase()+'     /     VISIONOIR     /     NOCTURNE',43,265,19,ink)
    for(let j=0;j<4;j++)round(c,41,306+18*j,670-j*j*48,6,3,'#454e5b')
   }else{
    text('S / 27',36,132,34,white,true)
@@ -162,7 +162,7 @@ function draw(c:CanvasRenderingContext2D,k:0|1,state:Layout|undefined,background
  c.restore()
 }
 
-export function displays(lite:boolean,reduced:boolean){
+export function displays(lite:boolean,reduced:boolean,roomName:string){
  let prev:Layout|undefined,old=false,then=-1,dirty=true
  const photos:HTMLImageElement[]=[]
  const panels=([0,1] as const).map(index=>{
@@ -188,7 +188,7 @@ export function displays(lite:boolean,reduced:boolean){
    const {ctx,map,index,background}=panel
    const player=active?active.windows.some(w=>w.side===index&&w.id==='player'):index===1
    if(!dirty&&!player)continue
-   draw(ctx,index,active,background,photos)
+   draw(ctx,index,active,background,photos,roomName)
    map.needsUpdate=true
   }
   then=now;prev=active;old=running;dirty=false

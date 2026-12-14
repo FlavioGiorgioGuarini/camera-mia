@@ -1,6 +1,6 @@
 // The headings refer to objects in the studio. The reverse side is fiction
 // spoken by the traveller, not a quotation or a claim about a real person.
-export const imprints=['Bari','VISIONOIR','León','Roma','León','170 BPM','NOCTURNE','CAMERA MIA']
+export const imprints=['Bari','VISIONOIR','León','Roma','León','170 BPM','NOCTURNE','']
 type Eight=[string,string,string,string,string,string,string,string]
 type Notes={turn:string,front:Eight,back:Eight}
 export const memories:Record<string,Notes>={

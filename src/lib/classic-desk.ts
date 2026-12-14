@@ -1,6 +1,7 @@
 import {classicCopy} from './classic-copy'
 import {resumeWindow} from './classic-resume'
 import {letterWindow} from './letters'
+import {texts} from './catalog'
 import {trash} from './trash'
 import {diskWindow} from './disk'
 import {fx} from './audio'
@@ -22,7 +23,7 @@ export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void
  const notes=desk.querySelector<HTMLTextAreaElement>('textarea')!
  const status=panel.querySelector<HTMLElement>('[role=status]')!
  const volume=desk.querySelector<HTMLElement>('[data-command=sound] span')!
- const lang=document.documentElement.lang,m=classicCopy(lang)
+ const lang=document.documentElement.lang,m=classicCopy(lang,texts(lang).myRoom)
  const key='camera.notebook.1'
  let audio=true
  try{notes.value=localStorage.getItem(key)||''}catch{notes.value=''}

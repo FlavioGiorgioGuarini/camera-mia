@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {imprints,memories} from './forest-memories'
+import {texts} from '../catalog'
 import {manuscript} from './forest-ink'
 import {group,mesh,halo,TAU,seed} from './forest-land'
 import {paperSound} from './forest-paper-sound'
@@ -184,7 +185,8 @@ export function readLeaf(w:World){
   card.rotation.set(.022*Math.cos(t*1.3)+.58*(1-lift),-angle+.022*Math.sin(t*.73),.018*Math.cos(t*1.64)-.14*(1-lift),'ZYX')
   vignette.position.z=-.42;vignette.scale.set(1.2*aspect*tan,1.2*tan,1)
   vignette.material.opacity=.67*lift
-  return {caption:u<.5?imprints[index]+'  ·  '+notes.front[index]:notes.back[index],canClose:age>.35}
+  const imprint=index===7?texts(lang).myRoom.toLocaleUpperCase():imprints[index]
+  return {caption:u<.5?imprint+'  ·  '+notes.front[index]:notes.back[index],canClose:age>.35}
  }
  function close(){
   index=-1;card.visible=vignette.visible=false;w.actions=undefined;sfx.put()

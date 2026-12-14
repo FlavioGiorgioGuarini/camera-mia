@@ -1,5 +1,6 @@
 {
   "title": "Barua ya maombi",
+  "letterName": "Barua ya maombi ya kazi: tafadhali, tafadhali, nipe nafasi ya kazi!",
   "remote": "Kazi ya mbali pekee · Kampuni duniani kote",
   "download": "Pakua maandishi",
   "items": "Vipengee 3",
@@ -11,7 +12,7 @@
     "Habari timu ya uajiri,",
     "Naitwa Flavio Giorgio Guarini. Nilipohitaji mtu wa kunipendekeza, nilimtafuta rafiki yangu mwenye ushawishi mkubwa zaidi, yaani kumbukumbu ya hitilafu. Tumefahamiana kwa miaka mingi. Anasema mimi ni msikilizaji mzuri, hasa kila mtu anapoapa kwamba hajagusa kitu chochote.",
     "Natafuta nafasi ya kuanzia katika uhakikisho wa ubora wa programu (QA), usaidizi wa programu au ulinzi wa mifumo ya kidijitali. Ninaishi Bari, Italia. Ninatafuta kazi inayofanywa kwa mbali kabisa pekee, katika kampuni yoyote duniani. Ninaweza kufanya kazi kwa Kiitaliano, Kiingereza na Kihispania.",
-    "Katika mradi wangu wa Camera mia, wakati mwingine uliendelea kutembea hata baada ya kuondoa kidole kwenye skrini ya iPhone. Ni vizuri ukiwa kwenye mashine ya kukimbia, ila si chumbani. Niliandika maelezo ya hitilafu hiyo. Ninafurahia kufanya kazi hii pia kwa bidhaa za timu nyingine. Narudia hatua, ninalinganisha kilichotokea na kilichotarajiwa na ninaeleza jinsi ya kuthibitisha kuwa tatizo limetatuliwa.",
+    "Katika mradi wangu wa Chumba changu, wakati mwingine uliendelea kutembea hata baada ya kuondoa kidole kwenye skrini ya iPhone. Ni vizuri ukiwa kwenye mashine ya kukimbia, ila si chumbani. Niliandika maelezo ya hitilafu hiyo. Ninafurahia kufanya kazi hii pia kwa bidhaa za timu nyingine. Narudia hatua, ninalinganisha kilichotokea na kilichotarajiwa na ninaeleza jinsi ya kuthibitisha kuwa tatizo limetatuliwa.",
     "Nimesaidia watumiaji wa programu ya usimamizi na kukagua ubora wa data. Katika maabara za usalama ninajifunza kutambua arifa muhimu kati ya arifa nyingi. Ripoti inayoeleweka mara ya kwanza ni zawadi kwa mwenzako aliye mbali kwa kanda tatu za saa.",
     "Tafadhali, nawasihi, nipeni nafasi ya mahojiano! Nitaleta mfano wa hitilafu ninayoweza kuonyesha tena. Ikiwa, kama kawaida, kila kitu kitafanya kazi kikamilifu siku hiyo, nitakuwa na picha za skrini.",
     "Asanteni kwa muda wenu,\nFlavio Giorgio Guarini\nguariniflavio@gmail.com\nhttps://flaviogiorgioguarini.github.io/camera-mia/sw/"
@@ -91,7 +92,7 @@
       "title": "Miradi ya kiufundi",
       "entries": [
         [
-          "Camera mia · Desemba 2026",
+          "Chumba changu · Desemba 2026",
           "Nilibuni na kuongoza utengenezaji wa jalada shirikishi la kazi zangu kwa kutumia picha na skani ya 3D ya studio yangu. Linajumuisha kompyuta ya zamani ya Macintosh, kituo cha kazi chenye skrini mbili, ala za muziki, fumbo na sura zote 8 za Domain. Jalada la HTML linapatikana hata bila WebGL."
         ],
         [

@@ -9,7 +9,7 @@ function surface(u:number,v:number){
   .007*v**7*((1+u)/2)**5+.0011*v*Math.sin(v*11+u*1.6)
 }
 
-function impression(title:string){
+function impression(title:string,roomName:string){
  const sheet=document.createElement('canvas')
  sheet.width=768;sheet.height=1024
  const p=sheet.getContext('2d')!
@@ -63,10 +63,12 @@ function impression(title:string){
  }
  p.textAlign='center';p.textBaseline='middle'
  p.fillStyle=ink
- p.font='500 108px "Times New Roman",serif'
- p.fillText('CAMERA',384,209,603)
- p.font='500 197px "Times New Roman",serif'
- p.fillText('MIA',384,366)
+ const mark=roomName.toLocaleUpperCase()
+ p.direction=/[\u0590-\u08ff]/.test(mark)?'rtl':'ltr'
+ let markSize=136
+ p.font=`500 ${markSize}px "Times New Roman",serif`
+ while(p.measureText(mark).width>603&&markSize>64){markSize-=4;p.font=`500 ${markSize}px "Times New Roman",serif`}
+ p.fillText(mark,384,294,603)
  rule(468)
  p.direction=/[\u0590-\u08ff]/.test(title)?'rtl':'ltr'
  p.fillStyle=ink;p.font='650 69px "Manrope Variable",Arial,sans-serif'
@@ -87,9 +89,9 @@ function impression(title:string){
  return map
 }
 
-export function signedPaper(title:string):T.Group{
+export function signedPaper(title:string,roomName:string):T.Group{
  const root=new T.Group()
- root.name='Camera Mia · '+title
+ root.name=roomName+' · '+title
  const page=new T.PlaneGeometry(.32,.43,32,48),pos=page.attributes.position
  const shadow=page.clone(),back=shadow.attributes.position
  const shade:number[]=[]
@@ -106,7 +108,7 @@ export function signedPaper(title:string):T.Group{
  page.computeVertexNormals()
  shadow.setAttribute('color',new T.Float32BufferAttribute(shade,4))
  root.add(new T.Mesh(shadow,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false})))
- const paper=new T.Mesh(page,new T.MeshStandardMaterial({map:impression(title),roughness:.92,side:T.DoubleSide}))
+ const paper=new T.Mesh(page,new T.MeshStandardMaterial({map:impression(title,roomName),roughness:.92,side:T.DoubleSide}))
  paper.receiveShadow=true;root.add(paper)
  const pin=new T.Mesh(new T.SphereGeometry(.0057,18,12),new T.MeshStandardMaterial({color:0xb8a378,metalness:.71,roughness:.3}))
  pin.position.set(0,fromPage(pinY),.006);pin.scale.z=.8;root.add(pin)

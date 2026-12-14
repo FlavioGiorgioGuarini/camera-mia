@@ -16,7 +16,7 @@ const colors=[0x52f6a0,0x70e09b,0xafecca,0x7aeacb,0x56cff4,0x8aacff,0xb599ff,0xf
 const ink=0x141619,graphite=0x28282a,rubber=0x39383a,shadow=0x09090c
 const white='#e6e5df',dim='#bfbdbc',mint='#99feda'
 
-function screen(lite:boolean){
+function screen(lite:boolean,roomName:string){
  const canvas=document.createElement('canvas'),s=lite?.625:1
  canvas.width=1280*s;canvas.height=224*s
  const ctx=canvas.getContext('2d',{alpha:false})!
@@ -47,7 +47,7 @@ function screen(lite:boolean){
   lastBpm=bpm;lastColumn=col;elapsed=0
   ctx.fillStyle='#080a10';ctx.fillRect(0,0,1280,224)
   ctx.textBaseline='middle';ctx.textAlign='left'
-  ctx.font='bold 22px monospace';ctx.fillStyle=white;ctx.fillText('CAMERA MIA',14,17)
+  ctx.font='bold 22px monospace';ctx.fillStyle=white;ctx.fillText(roomName.toLocaleUpperCase(),14,17,520)
   ctx.fillStyle=col<0?'#aaaeb9':mint
   ctx.fillText(col<0?'■  STOP':'▶  1.'+(col+1),1033,17)
   ctx.fillStyle=white;ctx.fillText(Math.round(bpm)+' BPM',1160,17)
@@ -79,7 +79,7 @@ function screen(lite:boolean){
  return {map,redraw}
 }
 
-export function controller(root:T.Group,lite:boolean){
+export function controller(root:T.Group,lite:boolean,roomName:string){
  const moving:T.Object3D[]=[],encoders:T.Group[]=[]
  const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.48,metalness:.27})
  const soft=new T.MeshStandardMaterial({vertexColors:true,roughness:.77,metalness:.038})
@@ -147,7 +147,7 @@ export function controller(root:T.Group,lite:boolean){
  }
  // 8 top and bottom selection buttons follow the eight display strips.
  slab(0x0b0c0f,-1,1.14,-78,239,.36,48,.15)
- const lcd=screen(lite)
+ const lcd=screen(lite,roomName)
  const display=new T.Mesh(new T.PlaneGeometry(.232,.0415),new T.MeshBasicMaterial({map:lcd.map}))
  display.rotation.x=-Math.PI/2;display.position.set(-.001,.00142,-.078);root.add(display)
  for(let i=0;i<8;i++){

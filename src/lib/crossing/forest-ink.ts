@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {seed,TAU} from './forest-land'
 import {imprints,memories} from './forest-memories'
+import {texts} from '../catalog'
 
 type Pen=(...xy:number[])=>void
 type Ring=(x:number,y:number,r:number,b?:number)=>void
@@ -239,7 +240,9 @@ export function manuscript(high:boolean){
    p.fillRect(344+n*16,31,8,n===i?23:14)
   }
   p.fillStyle='#341d16'
-  p.font='bold 41px Georgia, serif';p.fillText(imprints[i],35,103,432)
+  const imprint=i===7?texts(lang).myRoom.toLocaleUpperCase():imprints[i]
+  p.direction=/[\u0590-\u08ff]/.test(imprint)?'rtl':'ltr'
+  p.font='bold 41px Georgia, serif';p.fillText(imprint,35,103,432)
   pen.scratch(34,112,476,110)
   p.save()
   p.translate(0,22);p.scale(1,1.19)

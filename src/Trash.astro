@@ -1,8 +1,9 @@
 ---
 import {classicCopy} from './lib/classic-copy'
+import {texts} from './lib/catalog'
 import './trash.css'
 const {lang}=Astro.props
-const m=classicCopy(lang)
+const m=classicCopy(lang,texts(lang).myRoom)
 const labels:Record<string,string>={
  it:'Cestino|Cestino vuoto|Sposta le note nel cestino|Ripristina nelle note|Scambia con le note|Svuota il cestino…|Eliminare definitivamente il testo nel cestino?|Elimina|Annulla|Solo per le note di questo computer virtuale. Per rendere definitive le modifiche, salva le note.|Cestino disponibile solo in questa sessione.',
  en:'Trash|Trash is empty|Move notes to Trash|Restore to Notes|Swap with Notes|Empty Trash…|Permanently delete the text in the Trash?|Delete|Cancel|Only for notes on this virtual computer. Save your notes to keep the changes.|Trash is available for this session only.',

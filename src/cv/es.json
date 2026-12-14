@@ -1,5 +1,6 @@
 {
   "title": "Carta de presentación",
+  "letterName": "Carta de presentación motivadora: ¡por favor, por favor, contrátenme!",
   "remote": "Solo teletrabajo al 100 % · Todo el mundo",
   "download": "Descargar el texto",
   "items": "3 elementos",
@@ -11,7 +12,7 @@
     "Estimado equipo de selección:",
     "Soy Flavio Giorgio Guarini. Para conseguir una recomendación, acudí a mi contacto más influyente, el registro de errores. Nos conocemos desde hace años. Dice que sé escuchar, sobre todo cuando todo el mundo jura que no ha tocado nada.",
     "Busco un puesto júnior en control de calidad de software, soporte de aplicaciones o ciberseguridad defensiva. Vivo en Bari, Italia, y solo me interesan puestos 100 % remotos en empresas de cualquier parte del mundo. Trabajo en italiano, inglés y español.",
-    "En Camera mia, a veces seguías andando después de levantar el dedo de la pantalla del iPhone. Estupendo para una cinta de correr, algo menos para un dormitorio. Documenté el fallo. Es algo que disfruto haciendo también con productos de otros equipos. Reconstruyo los pasos, comparo el resultado real con el esperado y explico cómo comprobar la corrección.",
+    "En Mi habitación, a veces seguías andando después de levantar el dedo de la pantalla del iPhone. Estupendo para una cinta de correr, algo menos para un dormitorio. Documenté el fallo. Es algo que disfruto haciendo también con productos de otros equipos. Reconstruyo los pasos, comparo el resultado real con el esperado y explico cómo comprobar la corrección.",
     "He ayudado a usuarios de un programa de gestión y he revisado la calidad de los datos. En los laboratorios de seguridad practico cómo distinguir las alertas relevantes del ruido. Para quien trabaja a tres husos horarios de distancia, un informe que se entiende a la primera es un regalo.",
     "Se lo ruego, por favor, concédanme una entrevista. Llevaré un fallo reproducible. Si, como manda la tradición, ese día todo funciona de maravilla, tendré las capturas de pantalla.",
     "Gracias por su tiempo,\nFlavio Giorgio Guarini\nguariniflavio@gmail.com\nhttps://flaviogiorgioguarini.github.io/camera-mia/es/"
@@ -91,7 +92,7 @@
       "title": "Proyectos técnicos",
       "entries": [
         [
-          "Camera mia · Diciembre de 2026",
+          "Mi habitación · Diciembre de 2026",
           "Ideé y dirigí un portafolio interactivo a partir de fotos y un escaneo 3D de mi estudio. Integra un escritorio Macintosh clásico, un puesto con dos pantallas, instrumentos musicales, un acertijo y los ocho capítulos de Domain. El portafolio HTML también funciona sin WebGL."
         ],
         [
