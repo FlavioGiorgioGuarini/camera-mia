@@ -34,9 +34,18 @@ export function cvDisplay(g:T.Group,lite:boolean){
  c.fillRect(131,1023,823,8)
  for(let i=0;i<118;i++)c.fillRect(132+i*6.92,1107,1.9+Math.sin(i*8)*1.5+1,120)
  c.fillStyle='#fffef5';c.font='bold 84px Arial';c.fillText('Flavio Giorgio',77,1505,926);c.fillText('Guarini',77,1599)
- c.fillStyle=mint;c.beginPath();c.roundRect(68,1680,944,164,92);c.fill()
- c.fillStyle='#062419';c.textAlign='center';c.font='bold 69px Arial'
- c.fillText(routeLabels(document.documentElement.lang).cv+'   ↗',540,1789,850)
+ // At small sizes a single native touch target replaces the printed action.
+ const action=document.createElement('canvas')
+ action.width=944*scale;action.height=164*scale
+ const ink=action.getContext('2d')!
+ ink.scale(scale,scale)
+ ink.fillStyle=mint;ink.beginPath();ink.roundRect(0,0,944,164,82);ink.fill()
+ ink.fillStyle='#062419';ink.textAlign='center';ink.font='bold 69px Arial'
+ ink.fillText(routeLabels(document.documentElement.lang).cv+'   ↗',472,109,850)
+ const print=new T.CanvasTexture(action);print.colorSpace=T.SRGBColorSpace;print.anisotropy=lite?2:6
+ const invitation=new T.Mesh(new T.PlaneGeometry(w*944/1080,h*164/1920),new T.MeshBasicMaterial({map:print,toneMapped:false,alphaTest:.5}))
+ invitation.name='CV invitation'
+ invitation.position.set(0,h*(.5-1762/1920),.0252);g.add(invitation)
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=lite?2:6
  const glass=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,toneMapped:false}))
  glass.position.z=.0246;g.add(glass)

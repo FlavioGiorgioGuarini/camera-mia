@@ -1,4 +1,4 @@
-/* Compact two-channel light desk. Keep the viewport behind it unobstructed. */
+/* Compact studio light desk. Keep the viewport behind it unobstructed. */
 #card[data-item=lamp]{
  padding:20px 22px 18px;background:linear-gradient(125deg,#162921,#14151c 48%,#121a2a);border-color:#feeddf31;
  box-shadow:0 10px 40px #0005;width:min(460px,95vw);max-height:92dvh
@@ -7,7 +7,7 @@
 #card[data-item=lamp] .dismiss{top:9px;inset-inline-end:9px;inset-inline-start:auto}
 #card[data-item=lamp] #body{gap:12px;padding-top:12px}
 #body .practicals{width:100%;display:grid;gap:4px;min-width:0}
-#body .practicals label{--tint:#48ed9c;display:grid;grid-template-columns:minmax(78px,32%) minmax(68px,1fr) 4ch;gap:9px;align-items:center;font-size:13px;font-weight:600;line-height:1.15;overflow-wrap:anywhere}
+#body .practicals [data-channel]{--tint:#48ed9c;display:grid;grid-template-columns:minmax(78px,32%) minmax(68px,1fr) 4ch;gap:9px;align-items:center;font-size:13px;font-weight:600;line-height:1.15;overflow-wrap:anywhere}
 #body .practicals [data-channel=blue]{--tint:#78adff}
 #body .practicals [data-channel=angle]{--tint:#eedcd1}
 #body .practicals output{text-align:end;font-size:12px;color:var(--tint);white-space:nowrap;justify-self:end}
@@ -40,3 +40,7 @@ body:has(#visit[open]) #card[data-item=lamp]::backdrop{background:transparent;ba
 #tags button[data-id=lamp]{color:#dbffea;font:21px/1 system-ui}
 #tags button[data-id=lamp]::before{background:#160f19cf;border-color:#a3f5c2da;box-shadow:0 0 0 3px #b0ffd323,0 0 16px #5922f97a}
 #tags button[data-id=lamp]:is(:focus-visible,:hover)::before{background:#80f4b9}
+
+#body .practicals [data-channel=garland]{--tint:#9edbff}
+#body .practicals [data-channel=garland] button{font-size:12px;padding:4px 6px;border-radius:12px;color:#c9ebff;background:#122334;border-color:#76cfff75}
+#body .practicals [data-channel=garland] button[aria-pressed=true]{color:#091422;background:var(--tint)}

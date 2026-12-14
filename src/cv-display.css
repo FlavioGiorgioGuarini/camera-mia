@@ -94,7 +94,8 @@
 }
 #tags button[data-id=cv]::before,#tags button[data-id=cv]::after{display:none}
 #tags button[data-id=cv]{text-shadow:none;box-shadow:0 3px 14px #06191033;background:#67ffb5;color:#09241b}
-#tags button[data-id=cv][data-print]:not(:focus-visible):not(:hover){opacity:0}
+#tags button[data-id=cv][data-print]{background:transparent;color:transparent;box-shadow:none}
+#tags button[data-id=cv][data-print]:hover{background:transparent;color:transparent;outline:1px solid #afffdc}
 #tags button[data-id=cv]:hover{background:#e2fff0;color:#061a12}
 #tags button[data-id=cv]:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #visit #world canvas:focus{outline:none}

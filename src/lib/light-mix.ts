@@ -1,8 +1,13 @@
 // Session only. Ranges stay in human units in the UI and normalised in the renderer.
-const preset={amber:.84,blue:.78,angle:0}
+const preset={amber:.84,blue:.78,angle:0,garland:.78}
+export const threadNames:Record<string,string>={
+ it:'Filo LED',en:'String lights',es:'Guirnalda LED',fr:'Guirlande LED',
+ ja:'LEDライト',uk:'Гірлянда',ru:'Гирлянда',pl:'Lampki LED','pt-BR':'Cordão de luz',
+ ar:'سلسلة الأضواء',he:'שרשרת אורות','zh-Hans':'灯串',ko:'줄 조명',sw:'Taa za kamba'
+}
 export const levels={...preset}
 export function mixer(body:HTMLElement,t:Record<string,string>,night:boolean,base:string,
-  toggle:(dark:boolean)=>void,zoom?: (close:boolean)=>void){
+  toggle:(dark:boolean)=>void,zoom?: (view:'lamp'|'lens'|'garland')=>void,wire=false){
  const rig=document.createElement('div')
  rig.className='practicals'
  const buttons=document.createElement('div')
@@ -34,10 +39,19 @@ export function mixer(body:HTMLElement,t:Record<string,string>,night:boolean,bas
   const weight=[1,blue,amber*Math.max(0,-angle),amber*(1-Math.abs(angle)),amber*Math.max(0,angle)]
   plates.forEach((plate,i)=>plate.style.opacity=String(weight[i]))
  }
- for(const channel of ['amber','angle','blue'] as const){
+ let detail:HTMLButtonElement|undefined,thread:HTMLButtonElement|undefined
+ let view:'lamp'|'lens'|'garland'=wire?'garland':'lamp'
+ function show(next:typeof view){
+  view=next
+  if(detail)detail.textContent=view==='lamp'?t.beamDetail:t.beamWide
+  thread?.setAttribute('aria-pressed',String(view==='garland'))
+  zoom?.(view)
+ }
+ for(const channel of ['amber','angle','blue','garland'] as const){
+  if(channel==='garland'&&!zoom)continue
   const tilt=channel==='angle'
-  const l=document.createElement('label'),i=document.createElement('input'),v=document.createElement('output')
-  const label={amber:t.beamAmber,angle:t.beamTilt,blue:t.beamBlue}[channel],scale=tilt?25:100
+  const l=document.createElement(channel==='garland'?'span':'label'),i=document.createElement('input'),v=document.createElement('output')
+  const label={amber:t.beamAmber,angle:t.beamTilt,blue:t.beamBlue,garland:threadNames[document.documentElement.lang]||threadNames.en}[channel],scale=tilt?25:100
   l.dataset.channel=channel
   i.type='range';i.dir='ltr';i.min=tilt?'-25':'0';i.max=String(scale);i.step='1'
   i.setAttribute('aria-label',label)
@@ -49,17 +63,21 @@ export function mixer(body:HTMLElement,t:Record<string,string>,night:boolean,bas
   }
   i.oninput=()=>{levels[channel]=i.valueAsNumber/scale;update();showLevels()}
   update();refresh.push(update)
-  l.append(label,i,v);rig.append(l)
+  if(channel==='garland'){
+   thread=document.createElement('button')
+   thread.type='button';thread.textContent=label+' ↗'
+   thread.setAttribute('aria-pressed',String(wire))
+   thread.onclick=()=>show(view==='garland'?'lamp':'garland')
+   l.append(thread)
+  }else l.append(label)
+  l.append(i,v);rig.append(l)
  }
  const time=badge('timeOfDay',night?t.morning:t.evening,()=>{
   night=!night;toggle(night);time.textContent=night?t.morning:t.evening
   showTime()
  })
  if(zoom){
-  let close=false
-  const b=badge('lampDetail',t.beamDetail,()=>{
-   close=!close;b.textContent=close?t.beamWide:t.beamDetail;zoom(close)
-  })
+  detail=badge('lampDetail',wire?t.beamWide:t.beamDetail,()=>show(view==='lamp'?'lens':'lamp'))
  }
  badge('relight',t.reset,()=>{
   Object.assign(levels,preset);refresh.forEach(f=>f());showLevels()

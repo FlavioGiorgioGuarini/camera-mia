@@ -4,6 +4,7 @@ import {surface as finishSurface} from './finish'
 import {trayAccessories,drawerMotion,trayShade} from './tray-accessories'
 import {practicalHead} from './practical-head'
 import {levels} from './light-mix'
+import {fairyLights} from './fairy-lights'
 import {nearfields} from './nearfield'
 import {workbench} from './workbench'
 import {deskLoom} from './desk-loom'
@@ -197,11 +198,9 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  wire(desk,black,[[-.454,.032,.003],[-.291,.031,.065],[-.236,.043,-.043],[-.167,.05,.034],[-.128,.045,.042]],.003)
  adapters(desk,lite)
  deskLoom(desk,lite)
- const ledMat=new T.MeshBasicMaterial({color:new T.Color(.48,2.8,9.3)})
- const ledPath:V[]=[[-.88,.124,-.359],[-.28,.176,-.352],[.62,.31,-.354],[1.12,.47,-.35],[1.01,.739,-.353],[.48,1.26,-.357]]
- wire(strip,0x54525a,ledPath,.0011)
- const cord=new T.CatmullRomCurve3(ledPath.map(p=>new T.Vector3(...p)))
- for(let i=0;i<=67;i++){const p=cord.getPointAt(i/67);disc(strip,ledMat,p.x,p.y,p.z,.004,.006,true)}
+ const fairy=fairyLights(studio,lite,reduced)
+ targets.garland=fairy.wire
+ let previewLights=false,thread=levels.garland
  // Soft pools on the plaster, with the lamp stem and optical head distinct from the spill.
  const pointLamp=practicalHead(lamp,lite)
  disc(lamp,black,.016,-.0967,.129,.012,.006)
@@ -217,12 +216,6 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  const ice=falloff(0x0b2bff,.82)
  ice.blending=T.NormalBlending
  add(strip,new T.PlaneGeometry(1.26,.53),ice,.01,-.743,-.123).rotation.x=-Math.PI*.5
- const aura=falloff(0x329eff,.86),diodes:T.BufferGeometry[]=[]
- for(let i=0;i<=67;i++){
-  const p=cord.getPointAt(i/67)
-  diodes.push(new T.PlaneGeometry(.038,.038).translate(p.x,p.y,p.z+.004))
- }
- add(strip,mergeGeometries(diodes),aura,0,0,0);diodes.forEach(g=>g.dispose())
  for(const x of [-.588,.588]){
   const underSpeaker=group('',desk,x,.18075,-.219)
   box(underSpeaker,0x202129,0,0,0,.234,.0165,.205,.004)
@@ -286,6 +279,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  studio.traverse(o=>{if(o instanceof T.Mesh&&!o.material.transparent){o.castShadow=true;o.receiveShadow=true}})
  let night=false,ajar=false,lowered=false,running=false,tray=false,tilt=0,arm=0,openAngle=0,lift='',opened=false
  function act(id:string,value?:number){
+  if(id==='garland')previewLights=true
   if(id==='note'&&value!==undefined){pressed=value;release=performance.now()+165}
   if(id==='desk'||id==='key'){tray=!tray;if(!tray&&lift==='mouse')lift=''}
   if(id==='mouse')tray=true
@@ -314,8 +308,10 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   if(Math.abs(mix.z-levels.angle)<.0001)mix.z=levels.angle
   pointLamp(mix.x,mix.z)
   strip.visible=mix.y>.001
-  aura.opacity=.89*mix.y;ice.opacity=.87*mix.y
-  ledMat.color.setRGB(.42*mix.y,2.52*mix.y,9.3*mix.y)
+  ice.opacity=.87*mix.y
+  thread=ease(thread,levels.garland,dt)
+  if(Math.abs(thread-levels.garland)<.0001)thread=levels.garland
+  fairy.update(dt,thread,previewLights);previewLights=false
   blue.color.setRGB(.12*mix.y,.27*mix.y,mix.y)
   ambient.color.lerpColors(sunTint,moonTint,dusk)
   const shade=furnishings(dt,c,night,running,lowered,ajar)

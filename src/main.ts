@@ -289,6 +289,8 @@ async function pier(){
  room?.balcony()
 }
 function openObject(id:string){
+ const wire=id==='garland'
+ if(wire)id='lamp'
  if(id==='cv'){readCV();return}
  if(id==='logo'&&visit.open&&room){
   if(card.open)card.close()
@@ -299,7 +301,7 @@ function openObject(id:string){
  const label=t[gear[id]]||gear[id]||t.settings
  panel(label,id)
  const move=(v?:number)=>room?.act(id,v)
- if(visit.open&&id!=='settings'){room?.focus(id);if(id==='mac'||id==='monitor')move()}
+ if(visit.open&&id!=='settings'){room?.focus(wire?'garland':id);if(id==='mac'||id==='monitor')move()}
  const action=(l:string,hz=330)=>{
   const b=add(l,()=>{
    move()
@@ -489,7 +491,7 @@ function openObject(id:string){
    touchSound('lamp',dark,148)
    if(studio)studio.act('lamp')
    else document.body.classList.toggle('night',dark)
-  },studio?close=>studio.focus(close?'lens':'lamp'):undefined)
+  },studio?view=>studio.focus(view):undefined,wire)
   break
  }
  case 'tape':case 'ring':{

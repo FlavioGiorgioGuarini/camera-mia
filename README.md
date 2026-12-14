@@ -38,7 +38,9 @@ In **Oggetti → Spazio sponsor** puoi consultare la proposta e il budget. Chiud
 
 I testi sono in `src/content.json` e `src/locales.json` alle chiavi `sponsor`, `brand3d`, `invite`, `projectBudget`, `pitch`, `badge` e `savePoster`.
 
-In **Oggetti → Luci dello studio** puoi regolare il fascio ambrato, inclinarlo fino a 25° per lato e dosare i LED blu. Dalla vista iniziale puoi anche toccare il sole sotto il piano. **Dettaglio** avvicina la camera alla lente. **Notte** cambia l’ora, **Ripristina** riporta i tre cursori ai valori iniziali. Le impostazioni restano fino al ricaricamento della pagina.
+In **Oggetti → Luci dello studio** puoi regolare il fascio ambrato, inclinarlo fino a 25° per lato e dosare separatamente il blu sotto il piano e le 68 luci a parete. Dalla vista iniziale puoi anche toccare il sole sotto la scrivania. **Dettaglio** avvicina la camera alla lente. Tocca **Filo LED** o il cavo sulla parete per vedere le lampadine da vicino. A luminosità zero rimangono i fili, i supporti e le lenti spente. Torna alla **Vista ampia** per vedere il risultato sulla scrivania. **Notte** cambia l’ora, **Ripristina** riporta i quattro cursori ai valori iniziali. Le impostazioni restano fino al ricaricamento della pagina.
+
+I piccoli punti segnano gli oggetti interattivi. Passa il puntatore su un punto o usa Tab per leggerne il nome. Puoi trascinare anche da un punto per guardarti attorno.
 
 In **Oggetti → Letto**, usa **Luci dello studio** per passare dal giorno alla notte. **Ventilatore** accende il motore e porta la visuale sul comodino. Tocca la base per riaprire i comandi. Con movimento ridotto resta visibile la spia.
 

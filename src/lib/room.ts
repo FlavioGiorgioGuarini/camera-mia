@@ -10,6 +10,8 @@ import {gateClock,opening,rendezvous,liquidLayer} from './sluice'
 import {inks,type Proof} from './foil'
 import {fishing} from './balcony'
 import {composition} from './framing'
+import {wirePickLayer} from './fairy-lights'
+import {threadNames} from './light-mix'
 import {inspection} from './inspection'
 import {optics} from './optics'
 import {follow} from './look'
@@ -62,6 +64,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const v=(x:number,y:number,z:number)=>new T.Vector3(x,y,z),goal=v(.2,.52,0),look=v(1.63,.24,0),aim=look.clone()
  let crossing=false,free=false,mode='home',yaw=0,pitch=0,selected='',speed=1
  const keys=new Set<string>(),ray=new T.Raycaster()
+ ray.layers.enable(wirePickLayer)
  function where(id:string){return targets[id].getWorldPosition(new T.Vector3())}
  const dist:Record<string,number>={ring:.085,tape:.26,mac:.65,monitor:.89,mouse:.29,key:.64}
  const motionPath=roomMotion()
@@ -92,6 +95,13 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
     goal.set(c.aspect<1?-.61:-.515,.35,.19);look.set(.542,-.13,.91)
    }
    syncControls();return
+  }
+  if(id==='garland'){
+   // Frame the whole suspended return, including its clips and the turn
+   // around the monitor, above the lighting panel.
+   const d=c.aspect<1?1.8:2.45
+   goal.set(1.93-d,.728,.615);look.set(1.93,.711,.776)
+   act('garland');syncControls();return
   }
   if(id==='lamp'||id==='lens'){
    // Keep the frame clear for the cable, lens and supporting gooseneck.
@@ -292,16 +302,26 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  const occluded=sightLines(s,c),anchor=new T.Vector3()
  const cvLabel=routeLabels(document.documentElement.lang).cv
- const spots=['cv','sponsor','thm','boot','mac','push','monitor','mic','tape','logo','mirror','window','bag','bed','adam','ring','chair','lamp','credits']
+ const printedCV=targets.cv.getObjectByName('CV invitation')!
+ const filament=targets.garland.getObjectByName('Dimmer anchor')!
+ const wireLabel=threadNames[document.documentElement.lang]||threadNames.en
+ const spots=['cv','sponsor','thm','boot','mac','push','monitor','mic','tape','logo','mirror','window','bag','bed','adam','ring','chair','lamp','credits','garland']
  const markers=spots.map(id=>{
-  const b=document.createElement('button');b.type='button';b.dataset.id=id;b.title=id==='cv'?cvLabel:id==='thm'?'TryHackMe':id==='boot'?'Boot.dev':id==='credits'?t.credits:t[gear[id]]||gear[id];b.setAttribute('aria-label',b.title)
+  const b=document.createElement('button');b.type='button';b.dataset.id=id
+  const labels:Record<string,string>={cv:cvLabel,thm:'TryHackMe',boot:'Boot.dev',credits:t.credits,garland:wireLabel}
+  b.title=labels[id]||t[gear[id]]||gear[id]
+  b.setAttribute('aria-label',b.title)
   if(id==='sponsor'){
    const label=document.createElement('span'),amount=document.createElement('bdi')
    amount.dir='ltr';amount.textContent='€50K+ ↗'
    label.append(t.badge,amount);b.append(label)
    b.setAttribute('aria-label',b.title+' · €50K+')
   }else if(id==='cv')b.textContent=cvLabel+' ↗'
-  else b.textContent=id==='thm'||id==='boot'?'↗':id==='mirror'?'◈':id==='logo'?'↗':id==='lamp'?'☼':'+'
+  else if(['thm','boot','mirror','logo','lamp'].includes(id))b.textContent=id==='mirror'?'◈':id==='lamp'?'☼':'↗'
+  else {
+   b.className='pin'
+   b.removeAttribute('title')
+  }
   // A wide label can sit under the start of a swipe. Let the gesture
   // turn the camera, keeping native click, keyboard and AT activation.
   let swiped=false
@@ -457,11 +477,11 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   r.setPixelRatio(pixel);r.setSize(innerWidth,innerHeight,false)
   if(!lite){post??=optics(r,s,c);post.resize(pixel)}
   if(mode==='home')home()
-  else if(!crossing&&['cv','logo','sponsor','push','volt','mirror','ring','tape','adam','bed','window','fan','phone','sit','wires','chair','lamp','lens'].includes(mode))focus(mode)
+  else if(!crossing&&['cv','logo','sponsor','push','volt','mirror','ring','tape','adam','bed','window','fan','phone','sit','wires','chair','lamp','lens','garland'].includes(mode))focus(mode)
  }
  const lights=[v(1.562,-.368,.076),v(1.562,-.246,.076),v(1.605,.13,.214),
-  v(1.905,.203,-.112),v(1.903,.406,.947),v(1.905,.147,-.78),
-  v(1.903,.739,1.01),v(1.904,.872,.891)]
+  v(1.926,.203,-.112),v(1.926,.445,.829),v(1.926,.149,-.743),
+  v(1.926,.739,.766),v(1.926,.872,.755)]
  const pos=v(0,0,0)
  function draw(now:number){
   if(!running||document.hidden||lost)return
@@ -502,7 +522,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   }
   putDown(selected)
   if(selected==='ath'||selected==='aiaiai')cans(selected)
-  const mixing=panel.open&&panel.dataset.item==='lamp'&&(mode==='lamp'||mode==='lens')
+  const mixing=panel.open&&panel.dataset.item==='lamp'&&(mode==='lamp'||mode==='lens'||mode==='garland')
   const docked=mixing&&innerWidth>=640&&innerWidth>innerHeight
   const side=docked||(innerWidth>=1050&&panel.open&&['logo','push','volt','sponsor','mirror','ring','tape','phone','chair','adam','window'].includes(mode))
   const travel=gate?.advance(dt)??0
@@ -570,7 +590,8 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
     }
     return pos
    }
-   if(id==='cv'){pos.x-=.025;pos.y-=.496}
+   if(id==='cv')printedCV.getWorldPosition(pos)
+   if(id==='garland')filament.getWorldPosition(pos)
    if(id==='logo'){pos.z+=.32;pos.y-=.493;pos.x-=.028}
    if(id==='mirror')pos.y-=.406
    if(id==='thm'||id==='boot'){pos.z-=.055;pos.y-=.348}
@@ -581,7 +602,10 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   }
   wallGallery(reduced?0:performance.now()*.001)
   const logo=targets.logo.getWorldPosition(pos).project(c);tick(dt,c,logo.z>0&&logo.z<1&&Math.abs(logo.x)<1&&Math.abs(logo.y)<1)
-  if(!gate)placeMarkers()
+  // The card is modal. Keep its opener focusable for native focus return,
+  // but leave the printed invitation clear and skip hidden raycasts.
+  if(gate||panel.open||dialog.classList.contains('clean'))printedCV.visible=true
+  else placeMarkers()
   reflect(r,c)
   closeup?.draw(dt,s.environment)
   if(!lite&&post)post.render();else r.render(s,c)
@@ -637,13 +661,20 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
      b.toggleAttribute('data-print',reach>380)
     }
     if(id==='sponsor')b.toggleAttribute('data-far',!!tag)
-    b.hidden=blocked||(id==='lamp'&&(mode!=='home'||free))||((id==='push'||id==='adam'||id==='window')&&selected===id)||(mode==='guide')||p.z>1||p.z<0||x<26||x>innerWidth-26||y<85||y>innerHeight-106||used.some(([a,d,r])=>Math.abs(y-d)<53&&Math.abs(x-a)<radius+(r||24)+4)||(selected!==''&&selected!==id)
+    b.hidden=blocked||(id==='lamp'&&(mode!=='home'||free))||((id==='push'||id==='adam'||id==='window'||id==='garland')&&selected===id)||(mode==='guide')||p.z>1||p.z<0||x<26||x>innerWidth-26||y<85||y>innerHeight-106||used.some(([a,d,r])=>Math.abs(y-d)<53&&Math.abs(x-a)<radius+(r||24)+4)||(selected!==''&&selected!==id)
     if(!b.hidden&&id!=='lamp'){
      // A shifted badge must still refer to the real sign or display.
      if(id==='sponsor'||id==='thm'||id==='boot')targets[id].getWorldPosition(anchor)
      b.hidden=occluded(targets[id],anchor,now)
     }
-    if(!b.hidden){used.push([x,y,radius]);b.style.left=x+'px';b.style.top=y+'px'}
+    if(cv)printedCV.visible=b.hidden||b.hasAttribute('data-print')
+    if(!b.hidden){
+     used.push([x,y,radius]);b.style.left=x+'px';b.style.top=y+'px'
+     if(b.classList.contains('pin')){
+      b.style.setProperty('--shift',String(T.MathUtils.clamp(x,108,innerWidth-108)-x)+'px')
+      b.toggleAttribute('data-below',y<132)
+     }
+    }
    })
   }
  }

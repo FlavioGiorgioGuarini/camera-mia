@@ -79,8 +79,6 @@
 @keyframes shore-caption{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.cr-surfacing>*{animation-duration:1ms}}
 
-#tags button{width:44px;height:44px;min-width:44px;background:radial-gradient(circle,#111a 0 42%,#eee9 44% 46%,#171c201c 48% 65%,transparent 67%);border:0;font-size:17px;box-shadow:none;backdrop-filter:none;text-shadow:0 2px 6px #000}
-#tags button:is(:hover,:focus-visible){background-color:#0c1327b8}
 #tags button[data-id=mirror]{outline-offset:3px}
 #visit:has(#controls button[aria-pressed=true]) #tags{opacity:.74}
 .cr-film.cr-beacon .cr-use{display:inline-flex}

@@ -72,6 +72,7 @@ body:has(#visit[open]):not(:has(#computer[open])) #card[data-item]:not([data-ite
 #card[data-item=phone] #body button{min-height:44px}
 #body .inspect3d:focus-visible{outline:2px solid #affadb}
 #visit.clean>:not(#world){display:none!important}
+body:has(#card[open]) #visit[open] #tags{opacity:0}
 #visit.clean #world canvas{cursor:none;outline:none}
 
 /* The whole target stays usable on touch. Only the inner sight covers the scene. */
@@ -104,3 +105,19 @@ body:has(#visit[open]):not(:has(#computer[open])) #card[data-item]:not([data-ite
 #sill button:hover,#sill button:focus-visible{background:var(--accent);color:var(--ink)}
 body:has(#card[open]) #sill,#visit.through #sill{display:none}
 @media(max-width:500px){#sill{bottom:max(102px,calc(env(safe-area-inset-bottom) + 90px))}#sill button{padding-inline:11px;font-size:12px}}
+
+/* The ring is compact. Its whole 44px square still takes a finger or a swipe. */
+#tags button.pin{width:44px;height:44px;min-height:44px;overflow:visible}
+#tags button.pin::before{inset:15px;border:1px solid #effffcc4;background:radial-gradient(circle,#96ffce 0 29%,#051614d1 38%);box-shadow:0 1px 5px #000a,0 0 0 3px #ffffff18}
+#tags button.pin::after{content:attr(aria-label);position:absolute;left:calc(50% + var(--shift,0px));bottom:calc(100% + 1px);width:max-content;max-width:min(194px,85vw);overflow-wrap:anywhere;line-height:1.26;transform:translateX(-50%);border-radius:8px;padding:7px 10px;background:#061814f5;color:#ecfff6;font-size:13px;font-weight:650;pointer-events:none;visibility:hidden;box-shadow:0 3px 12px #0003}
+#tags button.pin[data-below]::after{bottom:auto;top:calc(100% + 1px)}
+#tags button.pin:is(:focus-visible,:active){z-index:3;outline:2px solid #86ffd0;outline-offset:-6px}
+#tags button.pin:is(:focus-visible,:active)::after{visibility:visible}
+#tags button.pin:is(:focus-visible,:active)::before{inset:11px}
+@media(hover:hover) and (pointer:fine){
+ #tags button.pin:hover{z-index:3}
+ #tags button.pin:hover::before{inset:11px}
+ #tags button.pin:hover::after{visibility:visible}
+}
+@media(pointer:coarse){#tags button.pin::before{inset:14px}}
+#tags button.pin[data-id=garland]::before{background:radial-gradient(circle,#fff 0 25%,#84d8ff 30%,#06183fd6 50%);box-shadow:0 0 8px #2c89ff,0 0 0 3px #c5eeff2e}
