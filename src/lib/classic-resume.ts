@@ -1,5 +1,6 @@
 import {chooseLanguage} from './letters'
 import {direction} from './cv-edition'
+import {containTabOrder} from './focus-dialog'
 
 export function resumeWindow(desk:HTMLElement,signal:AbortSignal){
  const win=desk.querySelector<HTMLDialogElement>('#macCV')!
@@ -10,6 +11,7 @@ export function resumeWindow(desk:HTMLElement,signal:AbortSignal){
  const prev=win.querySelector<HTMLButtonElement>('.prevSheet')!
  const next=win.querySelector<HTMLButtonElement>('.nextSheet')!
  const status=win.querySelector('output')!
+ containTabOrder(win,signal)
  // The first edition is embedded in the Mac, independent of the network.
  let edition=document.documentElement.lang
  let sections=Array.from(document.querySelector<HTMLTemplateElement>('#cvData')!.content.querySelectorAll('.chapter'),chapter=>({

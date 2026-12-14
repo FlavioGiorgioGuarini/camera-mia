@@ -1,5 +1,6 @@
 import {base} from './base'
 import {direction,edition} from './cv-edition'
+import {containTabOrder} from './focus-dialog'
 import type {Edition} from './cv-edition'
 
 export function chooseLanguage(win:HTMLDialogElement,signal:AbortSignal,apply:(code:string,copy:Edition)=>void){
@@ -24,6 +25,7 @@ export function chooseLanguage(win:HTMLDialogElement,signal:AbortSignal,apply:(c
 }
 export function letterWindow(desk:HTMLElement,signal:AbortSignal){
  const win=desk.querySelector<HTMLDialogElement>('#macLetter')!
+ containTabOrder(win,signal)
  const article=win.querySelector('article')!
  const file=win.querySelector('a')!
  const name=win.querySelector('header strong')!
