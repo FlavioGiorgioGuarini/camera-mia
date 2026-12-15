@@ -174,3 +174,10 @@ Se il primo import della stanza si interrompe durante il trasferimento, il sito 
 Nella stanza scegli **Oggetti → Ableton Push 3**. Ogni riga corrisponde a un timbro e ogni colonna a un ottavo. Attiva Sequenza e scegli i pad, oppure premi Ascolta sulla griglia vuota per un esempio. Uscendo dalla scheda si ferma il ritmo. In primo piano puoi anche toccare i pad e trascinare i controlli in 3D. Su **Volt 476P** ogni ingresso regola due righe consecutive. Il controllo MON agisce sul mix e Prova segnale fa sentire i quattro ingressi in ordine. Il microfono del dispositivo resta inutilizzato. Le simulazioni hanno finalità illustrative. Non implicano collaborazioni con i produttori.
 
 Le voci e il tempo sono in `src/lib/groove.ts`. Il sintetizzatore locale usa Web Audio dopo un gesto. `node scripts/groove.mjs` controlla campioni, swing, accensione simultanea dei pad e selezione delle superfici nei due profili.
+
+
+---
+
+## Copyright
+
+Copyright © 2026 Flavio Giorgio Guarini. All rights reserved. No copying, distribution, modification or commercial use without prior written authorization. See [LICENSE](LICENSE).
