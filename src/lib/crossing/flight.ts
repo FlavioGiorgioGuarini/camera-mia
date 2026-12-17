@@ -1,3 +1,4 @@
+import {award,unlock} from '../awards-game'
 import * as T from 'three'
 import {attach,block,dice,harbour,haze,lamp,piece,TAU,V} from './flight-world'
 import {keener} from './flight-keener'
@@ -127,7 +128,10 @@ export const create:Factory=(w,resume)=>{
     vx=vy=0;bank=damp(bank,0,5,dt)
     w.hud(rise<.92?t.orbit:t.horizon,'')
     if(!spoken&&age>.56){spoken=true;w.line('alone',Math.max(3.2,w.audio?.takeLength?.()??5))}
-    if(age>6.04&&!warning){warning=true;w.sound('rush',-.19)}
+    if(age>6.04&&!warning){
+      warning=true;w.sound('rush',-.19)
+      if(stage!==3&&w.hp>0)unlock(8)
+    }
     frame(dt,-distance,rise,bend,end)
     if(!ended&&(age>14.55||skip)){ended=true;w.done()}
   }
@@ -177,7 +181,10 @@ export const create:Factory=(w,resume)=>{
         else w.sound('click',-sx*.52)
         ready=warning=false
         age=0
-        if(++segment===path.length)start(phase+1)
+        if(++segment===path.length){
+          if(w.hp>0)award('flight',phase+1)
+          start(phase+1)
+        }
       }
     },
     dispose(){w.driving=w.cinematic=false;c.fov=pitch0}

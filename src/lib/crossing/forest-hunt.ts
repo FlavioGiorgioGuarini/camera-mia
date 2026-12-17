@@ -1,12 +1,192 @@
+import {ambush} from './forest-ambush.ts'
+import {trunkRadius,type Ground} from './forest-space.ts'
+
+type Point={x:number;z:number}
+type Pine=Point&{r:number;height:number}
+type Cover=Point&{tree:Pine}
+type Woods={
+ ground:Ground;trunks:readonly Pine[];origin:Point;yaw:number;view:number
+ blocked:boolean;reduced:boolean;excluded:(x:number,z:number)=>boolean
+}
+export type Nightmare='observe'|'hide'|'stalk'|'freeze'|'search'|'distort'|'shift'|'chase'|'coil'|'attack'|'retreat'
+const distance=(p:Point,q:Point)=>Math.hypot(p.x-q.x,p.z-q.z)
+const saturate=(n:number)=>Math.max(0,Math.min(1,n))
+const smooth=(n:number)=>{const a=saturate(n);return a*a*(3-2*a)}
+
+// A trunk is not just scenery. Choose a physically reachable point on its
+// far side. Use the actual shaft collision envelope including overhead lean.
+function shelter(woods:Woods,trail:Point,h:number,limit:number,previous?:Pine){
+ const {ground,trunks,origin}=woods
+ const pad=trunkRadius(h)+.09
+ let best=Infinity,spot:Cover|undefined
+ for(const tree of trunks){
+  if(tree===previous||tree.height<h*.68||Math.abs(tree.x-origin.x)>9||Math.abs(tree.z-origin.z)>9)continue
+  const gap=distance(tree,trail)
+  if(gap<limit||gap>distance(origin,trail)+1.4)continue
+  const amount=(tree.r+pad+.11)/gap
+  const x=tree.x+(tree.x-trail.x)*amount,z=tree.z+(tree.z-trail.z)*amount
+  const cost=Math.hypot(x-origin.x,z-origin.z)+.49*gap
+  if(cost>=best||!ground.open(x,z,pad,true)||woods.excluded(x,z))continue
+  if(!ground.clear(origin.x,origin.z,x,z,pad,true)||ground.clear(trail.x,trail.z,x,z,.04))continue
+  spot={x,z,tree};best=cost
+ }
+ return spot
+}
+
+// A conservative horizontal frustum test, including the body width, head
+// height, camera pitch and the available field of view on wide displays.
+function unseen(woods:Woods,f:Sense,q:Point,h:number){
+ const dx=q.x-f.x,dz=q.z-f.z,c=Math.cos(woods.yaw),s=Math.sin(woods.yaw)
+ const span=.52*h+.46,lat=Math.abs(dx*c-dz*s)
+ const depth=-(dx*s+dz*c)*Math.cos(f.pitch)+span+Math.abs(Math.sin(f.pitch))*(h+1)
+ return depth<0||lat-span>depth*Math.tan(woods.view)
+}
+
+// Keep a single owner of the old ambush cooldown. Lock the warned spot
+// in world space. A turn, a sprint through it or a blocked escape cancels it.
+function crossing(){
+ const breach=ambush()
+ let pending:Point|undefined,origin:Point|undefined
+ let yaw=0,age=0,shift=0,delay=0,dissolve=0,side=1
+ function cancel(){pending=origin=undefined;age=shift=0;delay=3.4}
+ function reset(){
+  if(pending)cancel()
+  dissolve=0
+ }
+ function step(f:Sense,w:Woods,h:number,allowed:boolean){
+  const dt=f.dt
+  delay=Math.max(0,delay-dt)
+  if(shift>0){
+   shift=Math.max(0,shift-dt)
+   dissolve=smooth((shift-.08)/.74)
+   if(shift)return 'shift' as const
+   cancel()
+  }
+  const pad=trunkRadius(h)+.15
+  const fits=(p:Point)=>unseen(w,f,p,h)&&distance(f,p)>3.4+.21*h&&
+   w.ground.open(p.x,p.z,pad,true)&&w.ground.clear(f.x,f.z,p.x,p.z,.49,true)&&!w.excluded(p.x,p.z)
+  const blocked=!allowed||f.pages<3||f.mild||w.reduced||w.blocked||delay>0||dt<=0||
+   f.distance<13||!unseen(w,f,w.origin,h)||!!pending&&!fits(pending)
+  const s={x:origin?.x??f.x,z:origin?.z??f.z,yaw:origin?yaw:w.yaw+Math.PI+side*.27,
+   angle:f.angle,distance:f.distance,pages:f.pages,height:h,blocked}
+  let choice:Point|undefined
+  const result=breach(dt,s,w.ground,(x,z)=>{
+   choice={x,z};return !fits(choice)
+  })
+  if(result?.signal&&choice){
+   pending=choice;origin={x:f.x,z:f.z};yaw=s.yaw;side*=-1;age=0
+  }
+  if(pending&&(!result||!result.arrive&&!result.signal&&age>.91))cancel()
+  if(result?.arrive&&pending&&fits(pending)){
+   shift=.86;dissolve=1
+   return 'shift' as const
+  }
+  if(pending){
+   age+=dt;dissolve=smooth((age-.12)/.69)
+   return 'distort' as const
+  }
+  dissolve=Math.max(0,dissolve-dt*3)
+ }
+ return {step,reset,landing:()=>pending,dissolve:()=>dissolve}
+}
+
 // Memory belongs to the creature, not the player. A covered, stationary player
 // leaves the search anchored to the last actual sight or sound.
 export type Phase='still'|'listen'|'track'|'search'|'coil'|'surge'|'strike'|'recoil'
 type Sense={
  dt:number;distance:number;clear:boolean;walking:boolean;running:boolean;lit:boolean
  angle:number;pitch:number;baseY?:number;stature?:number;pages:number;mild:boolean;road:boolean
- x:number;z:number;atTrail:boolean;contact:boolean
+ x:number;z:number;atTrail:boolean;contact:boolean;woods?:Woods
 }
+// The combat phase remains the source of truth for impact timing. The
+// behaviour layer spends that motion budget on cover, stalking and withdrawal.
+function intent(){
+ const gap=crossing()
+ let mode:Nightmare='observe',age=0,clock=0,stare=0,coverAt=0,perch=0,climb=0,distortion=0
+ let cover:Cover|undefined,tree:Pine|undefined,last:Pine|undefined,escape:Point|undefined
+ function reset(){
+  gap.reset();cover=tree=last=escape=undefined;age=stare=coverAt=perch=climb=distortion=0
+  mode='observe'
+ }
+ function direct(f:Sense,phase:Phase,trail:Point,h:number,blind:number,beam:boolean,spent:boolean,seen:boolean,speed:number){
+  const w=f.woods,dt=f.dt,n=f.pages,d=f.distance
+  clock+=dt
+  const gaze=seen&&Math.abs(f.angle)<.44
+  stare=gaze?stare+dt:0
+  let next:Nightmare=phase==='strike'?'attack':phase==='coil'?'coil':phase==='recoil'?'retreat':
+    phase==='search'?'search':phase==='still'||phase==='listen'?'observe':'chase'
+  let target=trail
+  if(w&&!f.road){
+   const crossing=gap.step(f,w,h,phase==='track'&&blind<1.6&&!beam&&!climb)
+   if(crossing){
+    next=crossing;speed=0;cover=undefined
+   }else if(phase==='recoil'){
+    if(mode!=='retreat'){
+     escape=undefined
+     const a=Math.atan2(w.origin.x-f.x,w.origin.z-f.z)
+     for(const turn of [0,.68,-.68,1.22,-1.22]){
+      const x=w.origin.x+3.1*Math.sin(a+turn),z=w.origin.z+3.1*Math.cos(a+turn)
+      if(!w.excluded(x,z)&&w.ground.clear(w.origin.x,w.origin.z,x,z,trunkRadius(h)+.05,true)){
+       escape={x,z};break
+      }
+     }
+    }
+    if(escape){
+     target=escape
+     const t=mode==='retreat'?age:0
+     speed=2.8*smooth((t-.11)/.26)*(1-smooth((t-1.05)/.42))
+    }
+   }else if((phase==='track'||phase==='search'&&cover&&blind<4.2)){
+    const cautious=n<4&&d>4.5
+    const limit=n===0?18.5:n===1?13:n===2?8.6:6.3
+    if(blind>.67&&!cover){next='search';cover=undefined}
+    else if(cautious&&n<2&&d<limit&&!cover){next='observe';speed=0}
+    else if(cautious&&gaze&&(n<2||stare<1.52)&&!spent){next='freeze';speed=0}
+    else if(cautious||cover||beam&&d>7&&n>=4){
+     if(!cover&&clock>=coverAt){
+      coverAt=clock+1.15
+      cover=shelter(w,trail,h,limit,last)
+      perch=0
+     }
+     if(cover){
+      next='hide';target=cover
+      const perched=distance(w.origin,cover)<.24
+      if(perched){
+       speed=0;perch+=dt
+       if(n>=2&&perch<1.78&&!w.reduced){
+        tree=cover.tree
+        climb=smooth(perch/.73)*(1-smooth((perch-1.13)/.65))
+       }
+       if(perch>2.05){
+        last=cover.tree;cover=undefined;coverAt=clock+2.6
+       }
+      }else speed*=n>=2?1.32:.67
+     }else{
+      next='stalk'
+      const stride=.5+.5*Math.sin(clock*4.85+.9*n)
+      speed*=d<limit?.18:n===0?.34:n===1?.59:.49+1.03*stride*stride
+     }
+    }else if(gaze&&n>=4&&stare<.42&&!spent&&d>6){next='freeze';speed=0}
+   }
+   if(next!=='hide'){
+    if(next!=='freeze')cover=undefined
+    climb=Math.max(0,climb-2.8*dt)
+   }
+   if(!climb)tree=undefined
+  }
+  const changed=mode!==next
+  age=changed?0:age+dt;mode=next
+  const distortionGoal=!w||f.road||w.reduced||f.mild?0:next==='distort'?(.28+.55*gap.dissolve()):
+   next==='shift'?.72*gap.dissolve():n>=5?saturate((23-d)/19)*(seen?.87:.42)*(spent?1.1:beam?.25:1):0
+  distortion+=(distortionGoal-distortion)*(1-Math.exp(-dt*5.7))
+  return {mode,changed,age,seen,distortion,climb,tree,dissolve:gap.dissolve(),landing:gap.landing(),
+   speed,x:target.x,z:target.z}
+ }
+ return {reset,direct}
+}
+
 export function hunter(){
+ const action=intent()
  let phase:Phase='still',age=0,blind=0,heat=0,burnt=false
  let hold=0,wind=0,memory=0,breath=0,cooldown=0
  let x=0,z=0,tracks=0,entry=true
@@ -18,6 +198,7 @@ export function hunter(){
   x=px;z=pz;memory=secs;blind=0
  }
  function signal(px:number,pz:number){
+  action.reset()
   remember(px,pz,32)
   wind=0;cooldown=Math.max(cooldown,1.9);transition('track')
  }
@@ -29,6 +210,7 @@ export function hunter(){
   const h=f.stature??3+n,y=f.baseY??-1.64
   const bottom=Math.atan2(y+Math.min(2.5,h*.55),d)
   const top=Math.atan2(y+h*.84,d)
+  const seen=f.clear&&Math.abs(f.angle)<(f.woods?.view??.83)&&f.pitch>bottom-.63&&f.pitch<top+.58
   const lit=f.clear&&f.lit&&d<16&&Math.abs(f.angle)<.24&&f.pitch>bottom-.4&&f.pitch<top+.235
   heat=Math.max(0,heat+(lit&&!burnt?1:lit?-.46:-1.35)*dt)
   if(heat>=2.8)burnt=true
@@ -74,7 +256,7 @@ export function hunter(){
     return
    }
    // A clearly telegraphed burst at middle distance. A focused beam interrupts it.
-   if(n&&f.clear&&d>4.5&&d<13+n&&cooldown===0&&!beam&&!f.road)transition('coil')
+   if(n&&(!f.woods||n>=4)&&f.clear&&d>4.5&&d<13+n&&cooldown===0&&!beam&&!f.road)transition('coil')
    else transition('track')
   }
   change()
@@ -86,12 +268,20 @@ export function hunter(){
   const strike=phase==='strike'?Math.min(1,age/(f.mild?.91:.64)):phase==='recoil'?Math.max(0,1-age*3.1):0
   breath+=(Math.max(0,1-d/27)-breath)*(1-Math.exp(-dt*3.5))
   const speed=(f.road?7.2:1.63+n*.51)*scale*(f.mild?.73:1)*(beam?.28:1)
-  const result={phase,x,z,entry,hit,beam,spent:lit&&burnt,charge:Math.min(1,heat/2.8),speed,wind,strike,breath,blind,tracks}
+  const plan=action.direct(f,phase,{x,z},h,blind,beam,lit&&burnt,seen,speed)
+  if(plan.mode==='shift'||plan.mode==='distort'){
+   hit=false;wind=0;cooldown=Math.max(cooldown,1.3)
+   if(phase!=='track')transition('track')
+  }
+  const result={phase,entry,hit,beam,spent:lit&&burnt,charge:Math.min(1,heat/2.8),wind,
+   strike:phase==='track'?0:strike,breath,blind,tracks,...plan}
   entry=false
   return result
  }
  return {step,signal,trail:()=>({x,z})}
 }
+
+export type NightmareFrame=ReturnType<ReturnType<typeof hunter>['step']>
 
 // Change shoulders in the wake of the vehicle. The lateral coordinate and its
 // first derivative are continuous at lap boundaries, including after a crash.

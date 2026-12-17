@@ -46,7 +46,7 @@ export function forestSound(audio:World['audio']){
   if(!on)return
   on=false;slide(output.gain,0,.085)
  }
- function update(t:number,phase:Phase,angle:number,near:number,clear:boolean,tension:number,mild:boolean,lit:boolean,spent:boolean,charge:number){
+ function update(t:number,phase:Phase,angle:number,near:number,clear:boolean,tension:number,mild:boolean,lit:boolean,spent:boolean,charge:number,hush=0){
   if(lit===wasLit&&spent===wasSpent&&phase===previous&&t-last<.035&&t>=last&&on)return
   on=true;last=t
   const side=-Math.sin(angle),behind=Math.max(0,-Math.cos(angle))
@@ -67,7 +67,7 @@ export function forestSound(audio:World['audio']){
    slide(ring.gain,(.014+.019*charge)*vol)
   }else if(!spent&&wasLit)slide(ring.gain,0,.048)
   wasSpent=spent;wasLit=lit
-  slide(output.gain,mild?.36:.68);slide(pan.pan,side*.89,.042)
+  slide(output.gain,(mild?.36:.68)*(1-hush));slide(pan.pan,side*.89,.042)
   slide(under.gain,.026+.007*Math.cos(t*.98)-.021*tension)
   slide(distance.frequency,(clear?2630:388)*(1-.52*behind)+330*near)
   slide(base.frequency,46+14*effort+22*tension+3*Math.cos(.83*t))

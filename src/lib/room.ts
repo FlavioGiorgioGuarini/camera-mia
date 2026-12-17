@@ -1,3 +1,6 @@
+import {trophies} from './trophies'
+import {award,progress as trophyProgress} from './awards-game'
+import {awardWords} from './awards-words'
 import {routeLabels} from './route-labels'
 import {classic} from './classic'
 import {signedPaper} from './folio-paper'
@@ -118,7 +121,11 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   const p=where(id);if(id==='mic')p.add(v(-.067,.515,-.247))
   if(id==='mouse'||id==='key'){revealTray();p.x=id==='mouse'?1.085:1.10}
   if(id==='desk'){home();look.y=0;return}
-  if(id==='mirror'){
+  if(id==='trophies'){
+   const tan=Math.tan(c.fov*Math.PI/360)
+   goal.copy(p).add(v(0,0,.06+Math.max(.375/tan,.264/(tan*c.aspect))))
+  }
+  else if(id==='mirror'){
    const tan=Math.tan(c.fov*Math.PI/360)
    goal.copy(p).add(v(0,c.aspect<1?.224:.39,Math.max(.764/tan,.417/(tan*c.aspect))))
   }
@@ -295,6 +302,11 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  dialog.addEventListener('close',()=>{if(mode==='balcony')home();clean(false)})
  const wallGallery=gallery(s,targets)
+ const wall=trophies(s,lite)
+ targets.trophies=wall.root
+ const refreshWall=()=>wall.update(trophyProgress())
+ refreshWall()
+ window.addEventListener('cm:trophies',refreshWall)
  const letter=signedPaper(t.credits,t.myRoom)
  letter.position.set(-2.082,.68,1.31)
  letter.rotation.set(0,Math.PI/2,-.048,'YXZ')
@@ -309,10 +321,10 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const printedCV=targets.cv.getObjectByName('CV invitation')!
  const filament=targets.garland.getObjectByName('Dimmer anchor')!
  const wireLabel=threadNames[document.documentElement.lang]||threadNames.en
- const spots=['cv','sponsor','thm','boot','mac','push','monitor','mic','tape','logo','mirror','window','bag','bed','adam','ring','chair','lamp','credits','garland']
+ const spots=['trophies','cv','sponsor','thm','boot','mac','push','monitor','mic','tape','logo','mirror','window','bag','bed','adam','ring','chair','lamp','credits','garland']
  const markers=spots.map(id=>{
   const b=document.createElement('button');b.type='button';b.dataset.id=id
-  const labels:Record<string,string>={cv:cvLabel,thm:'TryHackMe',boot:'Boot.dev',credits:t.credits,garland:wireLabel}
+  const labels:Record<string,string>={trophies:awardWords(document.documentElement.lang).title,cv:cvLabel,thm:'TryHackMe',boot:'Boot.dev',credits:t.credits,garland:wireLabel}
   b.title=labels[id]||t[gear[id]]||gear[id]
   b.setAttribute('aria-label',b.title)
   if(id==='sponsor'){
@@ -397,7 +409,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
     }
    }
    if(n){
-    hands.set(e.pointerId,{n});playPad(n);return
+    hands.set(e.pointerId,{n});playPad(n);award('pad',n-1);return
    }
    for(let node:T.Object3D|null=hit?.object??null;node;node=node.parent){
     const input=typeof node.userData.input==='number',index=input?node.userData.input:node.userData.encoder
@@ -598,6 +610,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    if(id==='cv')printedCV.getWorldPosition(pos)
    if(id==='garland')filament.getWorldPosition(pos)
    if(id==='logo'){pos.z+=.32;pos.y-=.493;pos.x-=.028}
+   if(id==='trophies'){pos.y-=.291;pos.z+=.06}
    if(id==='mirror')pos.y-=.406
    if(id==='thm'||id==='boot'){pos.z-=.055;pos.y-=.348}
    if(id==='sponsor'){pos.x-=.056;pos.y-=.11;pos.z-=.137}
@@ -605,6 +618,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    anchor.copy(pos)
    return pos.project(c)
   }
+  wall.tick(reduced?0:now*.001)
   wallGallery(reduced?0:performance.now()*.001)
   const logo=targets.logo.getWorldPosition(pos).project(c);tick(dt,c,logo.z>0&&logo.z<1&&Math.abs(logo.x)<1&&Math.abs(logo.y)<1)
   // The card is modal. Keep its opener focusable for native focus return,
@@ -745,5 +759,5 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  el.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;clean(false);pause();note(t.lost)})
  el.addEventListener('webglcontextrestored',()=>{lightRoom();reflect.invalidate();lost=false;status.textContent='';state()})
  window.addEventListener('resize',resize);resize();home();motionPath.update(2,c.position,aim,goal,look)
- return {balcony,cancelView,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
+ return {awardsView:()=>wall.viewer(r,()=>s.environment,()=>running,reduced),balcony,cancelView,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
 }

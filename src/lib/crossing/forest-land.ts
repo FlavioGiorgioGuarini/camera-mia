@@ -133,7 +133,10 @@ function terrain(x:number,z:number){
   return z>46?T.MathUtils.lerp(.32,y,T.MathUtils.smoothstep(Math.hypot(x+.48,z-49.43),1.68,3.35)):y
 }
 
-export class Terrain extends Ground {floor=terrain}
+export class Terrain extends Ground {
+  floor=terrain
+  readonly trunks:{x:number;z:number;r:number;height:number}[]=[]
+}
 
 const towers=[[-2.9,34.55,9,1],[-22,-39.15,23,2.93]] as const
 // A small neutral tile for unpainted masonry, metal and branch tips.
@@ -240,6 +243,79 @@ function frond(){
   })
 }
 
+// Atmospheric clock shared only by siblings of one woodland. Zero time
+// leaves the scene completely still when motion is reduced.
+const air=new WeakMap<T.Object3D,{value:number}>()
+export function groveAir(layer:T.Object3D){
+  const owner=layer.parent??layer
+  let clock=air.get(owner)
+  if(!clock){clock={value:0};air.set(owner,clock)}
+  return clock
+}
+function sway(material:T.MeshLambertMaterial,wind:{value:number},pine:boolean){
+  material.customProgramCacheKey=()=>pine?'grove-needles':'grove-rushes'
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.uAir=wind
+    shader.vertexShader='uniform float uAir;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec3 rootPos=instanceMatrix[3].xyz;
+        float phase=dot(rootPos.xz,vec2(.31,.17))-uAir*1.35;
+        float gust=sin(phase)+.42*sin(phase*1.91+uAir*.46);
+        float h=${pine?'clamp(.5+position.y,0.,1.)':'clamp(position.y*1.5,0.,1.)'};
+        transformed.xz+=vec2(.84,-.36)*(${pine?'.029':'.081'}*h*h*gust);
+      #endif
+    `)
+  }
+}
+
+// Reserve a dry, readable centre for the path. Damp hollows catch the
+// moving torch at grazing angles. Macro shadows cut the tiling of needles.
+function woodlandSoil(soil:T.MeshStandardMaterial){
+  const m=soil.clone()
+  m.customProgramCacheKey=()=>'grove-soil'
+  m.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute float dew; varying float wet;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      wet=dew;
+    `)
+    shader.fragmentShader='varying float wet;\n'+shader.fragmentShader
+      .replace('#include <map_fragment>',`
+        #include <map_fragment>
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.54,.65,.69),wet);
+      `)
+      .replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        roughnessFactor=mix(roughnessFactor,max(.17,roughnessFactor*.42),wet);
+      `)
+  }
+  return m
+}
+
+function forestBark(source:T.MeshStandardMaterial){
+  const m=source.clone()
+  m.customProgramCacheKey=()=>'grove-bark'
+  m.onBeforeCompile=shader=>{
+    shader.vertexShader='varying float collar;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      #ifdef USE_INSTANCING
+        float height=length(instanceMatrix[1].xyz);
+        float radius=length(instanceMatrix[0].xyz);
+        collar=1.-smoothstep(.15,2.4,(position.y+.5)*height);
+        vec2 st=uv*vec2(radius*3.32,height*.59)+fract(instanceMatrix[3].xz*.218);
+        vMapUv=st;
+        vNormalMapUv=st;
+        vRoughnessMapUv=st;
+      #endif
+    `)
+    shader.fragmentShader='varying float collar;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      diffuseColor.rgb*=mix(vec3(.86,.95,.93),vec3(.42,.55,.44),collar);
+    `)
+  }
+  return m
+}
+
 export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,road=false){
   const field=new Terrain(),rand=seed(road?421:9351)
   const ash=new T.MeshStandardMaterial({color:0xffffff,map:grain(),roughness:.8})
@@ -254,7 +330,7 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
     cross.setXYZ(i,x*r+.085*Math.sin(h*6.28),h-.5,z*r+.07*Math.sin(h*10.4))
   }
   trunk.computeVertexNormals()
-  const trees=new Batch(trunk,maps.pine)
+  const trees=new Batch(trunk,road?maps.pine:forestBark(maps.pine))
   const wood=new Batch(new T.CylinderGeometry(.46,1,1,5),ash)
   const stones=new Batch(new T.DodecahedronGeometry(1,0),ash)
   const steel=new Batch(new T.BoxGeometry(),maps.steel)
@@ -263,22 +339,40 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
   const markers=new Batch(new T.BoxGeometry(),new T.MeshBasicMaterial())
   const leaves=new Batch(new T.PlaneGeometry(),new T.MeshLambertMaterial({side:T.DoubleSide,map:frond(),alphaTest:.31}))
   const grasses=new Batch(tuft(high),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
+  if(!road){
+    sway(leaves.material as T.MeshLambertMaterial,groveAir(root),true)
+    sway(grasses.material as T.MeshLambertMaterial,groveAir(root),false)
+  }
   const width=road?70:156,depth=road?400:156
   const side=road?48:150
   const ground=new T.PlaneGeometry(width,depth,side,road?168:150).rotateX(-Math.PI/2)
   const pt=ground.getAttribute('position'),colors=new Float32Array(pt.count*3)
+  const dew=new Float32Array(pt.count)
   for(let i=0;i<pt.count;i++){
     const x=pt.getX(i),z=pt.getZ(i),d=road?Math.abs(x)-4:distanceToTrail(x,z)
     const a=road? Math.max(0,d)*.15*(1+Math.sin(z*.32)) : terrain(x,z)
     pt.setY(i,a-.02)
-    const c=new T.Color(0x7d6859).lerp(new T.Color(0x3e4840),T.MathUtils.smoothstep(d,.45,2))
+    const c=new T.Color(road?0x7d6859:0x8c7968).lerp(new T.Color(road?0x3e4840:0x343e38),T.MathUtils.smoothstep(d,.45,2))
     c.multiplyScalar(.62+rand()*.54+Math.sin(x*.31)*Math.sin(z*.5)*.23)
+    if(!road){
+      const cover=Math.sin(x*.72+z*.32)*Math.cos(z*.67-.52*x)+.27*Math.cos(z*1.3+x*.69)
+      const bank=T.MathUtils.smoothstep(d,.32,1.9)
+      c.multiplyScalar((1.17-.34*bank)*(.89+.18*cover))
+      dew[i]=T.MathUtils.smoothstep(.22*cover+Math.sin(z*.62)*Math.sin(x*.75)-a,.12,.84)*(.54+.42*bank)
+    }
     c.multiplyScalar(1.38);c.toArray(colors,3*i)
     ground.attributes.uv.setXY(i,x/2.63,-z/2.63)
   }
   ground.computeVertexNormals()
   ground.setAttribute('color',new T.BufferAttribute(colors,3))
-  mesh(root,ground,maps.earth).receiveShadow=true
+  if(!road)ground.setAttribute('dew',new T.BufferAttribute(dew,1))
+  mesh(root,ground,road?maps.earth:woodlandSoil(maps.earth)).receiveShadow=true
+  if(!road){
+    // Wide skirt below the original terrain. From the tower a downward
+    // view reaches beyond the forest edge, but never into empty sky.
+    const skirt=mesh(root,new T.PlaneGeometry(460,460).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x101718}),0,-.96)
+    skirt.renderOrder=2
+  }
   const shade=new Batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:glow,transparent:true,depthWrite:false,opacity:.98}))
   // Reserve the entire leaning shaft when spacing trees, then take the
   // projected envelope of the actual trunk rings around head height.
@@ -309,11 +403,40 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
         if(height<11+(h+.8)/(high?10:5))crown=Math.max(crown,radial)
       }
       field.rect(base,z,0,0,reach+.015)
+      field.trunks.push({x:base,z,r:Math.max(crown,reach)+.015,height:h})
       if(crown>reach+.04)field.rect(base,z,0,0,crown+.015,0,true)
     }
     trees.put(x,y+h*.5-.27,z,r,h+.8,r,t,0,0,lean)
     if(Math.abs(x)<53&&Math.abs(z)<56)shade.put(base,y+.045,z,r*6,.01+r*6,1,0x000000,-Math.PI/2)
     const close=road?d<11:Math.abs(x)<56&&Math.abs(z)<60
+    // Weeping boughs and stripped crowns. A separate seed deliberately
+    // leaves all landmarks, collision radii, and the original road untouched.
+    if(!road&&close&&i%3===0){
+      const shape=seed(1731+i)
+      const count=high?4:2
+      for(let j=0;j<count;j++){
+        const a=shape()*.7+j*2.39+i
+        const reach=.84+shape()*1.5
+        const dx=Math.cos(a)*reach,dz=Math.sin(a)*reach
+        const startHeight=3.9+shape()*(h*.62-2)
+        const start=vec(x-lean*(startHeight-h*.5),y+startHeight,z)
+        const joint=start.clone().add(vec(dx*.52,.24+shape()*.81,dz*.52))
+        const fork=joint.clone().add(vec(dx*.42,-shape()*.51,dz*.42))
+        const tip=fork.clone().add(vec(dx*.33-dz*.19,.39,dz*.33+dx*.19))
+        wood.line(start,joint,.049+r*.12,0x867c6f)
+        wood.line(joint,fork,.052,0x736c60)
+        wood.line(fork,tip,.027,0x68665c)
+        if(high){
+          const claw=joint.clone().add(vec(-dz*.36,.56,dx*.36))
+          wood.line(joint,claw,.026,0x82776b)
+          wood.line(claw,claw.clone().add(vec(dx*.13,.43,dz*.13)),.013,0x605d50)
+        }
+        if(j===0||high&&j===2){
+          const length=Math.min(startHeight-2.85,.56+shape()*1.86)
+          leaves.put(fork.x,fork.y-length*.48,fork.z,.65,length,1,0x5a6552,0,a,Math.PI+.1)
+        }
+      }
+    }
     const branches=close?(high?9:5):2
     for(let j=0;j<branches;j++){
       const u=rand()*TAU,dx=Math.sin(u),dz=Math.cos(u),sz=.45+rand()*1.66
@@ -479,7 +602,7 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
     field.vehicle(car[0],car[1])
   }
   for(const b of [boxes,steel,markers,wood,pipes,stones,leaves,grasses,trees]){
-    const groups=b===trees||b===wood||b===grasses?b.cells(root,road):[b.add(root)]
+    const groups=b===trees||b===wood||b===grasses||!road&&b===leaves?b.cells(root,road):[b.add(root)]
     for(const batch of groups){
       batch.receiveShadow=b!==markers&&b!==leaves
       batch.castShadow=b===steel||b===trees||b===boxes||b===wood||b===pipes||high&&b===stones

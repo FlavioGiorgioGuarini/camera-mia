@@ -1,3 +1,4 @@
+import {unlock} from '../awards-game'
 import {undertow,underAt,endAt} from './undertow'
 import {breakerSound,undertowSound} from './undertow-sound'
 import {lantern} from './lantern'
@@ -130,7 +131,7 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
  w.gaze=gaze
  const mastPoint=new T.Vector3()
  const calls=[10,20,30,40,50,59]
- let answer=-1,heard=-1,received=0,lastResponse=-5
+ let answer=-1,heard=-1,received=0,lastResponse=-5,entered=false
  function signals(t:number,dt:number,press:boolean){
   const window=calls.findIndex(x=>t>=x&&t<x+4.4)
   const ready=window>=0&&answer!==window&&received<3
@@ -146,7 +147,10 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
   bulb.visible=ready||received===3
   flareSprite.material.opacity=ready?.79+.17*Math.sin(5.6*t):.45
   if(ready&&heard!==window){w.sound('pulse',lights.pan(bulb));heard=window}
-  if(ready&&press){answer=window;received++;lastResponse=t;w.sound('chime',lights.pan(lamp))}
+  if(ready&&press){
+   answer=window;received++;lastResponse=t;w.sound('chime',lights.pan(lamp))
+   if(received===1)unlock(1)
+  }
   swing(t,dt,lastResponse,received===3,w.reduced)
   lampGlow.scale.setScalar(.32+light.intensity*.078)
   lampGlow.material.color.copy(light.color)
@@ -193,6 +197,7 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
    w.beacon=received===3?'jade':undefined
    w.done();return
   }
+  if(!entered&&f.dt>0){entered=true;unlock(0)}
   frameSea()
   const t=tm.value=f.time,impact=77.6,sw=w.reduced?.14:1
   const idx=dialogue.findIndex(([a,b])=>t>=+a&&t<+b)

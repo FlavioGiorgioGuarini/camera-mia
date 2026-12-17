@@ -1,3 +1,4 @@
+import {award} from '../awards-game'
 import {iris} from './cinema-doors'
 import {walkIn,walkOut,theatreMount} from './cinema-camera'
 import {drumSound} from './club-motor'
@@ -319,7 +320,9 @@ export const create:Factory=(w,resume)=>{
       w.hud(number(room)+'   '+roomName(room),facing?copy.watch+'   ·   '+secs+' '+copy.second:copy.face,facing&&seated?'':copy.center)
       if(watched>=filmLength){
         w.screening=undefined
-        seen.add(room);stamp=1;w.sound('chime');w.hp=Math.min(1200,w.hp+(w.mild?85:35))
+        seen.add(room);stamp=1;w.sound('chime')
+        if(w.hp>0)award('rooms',seen.size)
+        w.hp=Math.min(1200,w.hp+(w.mild?85:35))
         save(doorZ(room));w.say(copy.films[room][1],2.65)
       }else{
         if(Math.floor(watched)>previous)save(doorZ(room),Math.floor(watched))

@@ -1,3 +1,4 @@
+import {award,unlock} from '../awards-game'
 import {traffic} from './bari-traffic'
 import * as T from 'three'
 import {group,mesh,pigment,neon,shape,sky,flare,line,ease,limit,V,random,tau,put} from './orbit'
@@ -126,6 +127,7 @@ export async function create(w:World,raw?:{at?:number}){
    if(f.forward<-.55)run=false
    side=limit(side+f.right*dt*3.1,-1.23,1.23)
    const speed=run?f.forward>.41?8.82:7.8:0
+   const previous=dist
    if(run)dist=Math.min(total,dist+dt*speed)
    const a=point(dist+3.6),b=point(dist-.45)
    if(dist>next&&dist<total-20){w.checkpoint({at:dist});next+=165}
@@ -188,7 +190,14 @@ export async function create(w:World,raw?:{at?:number}){
    }
    const ready=spawn&&progress>.21&&progress<.94&&!fall&&cool<=0
    w.hud(p.name||'Bari Vecchia',cue+' · '+Math.ceil((total-dist)*distance/total)+' m',ready?t[8]:run?t[7]:t[31])
-   if(dist===total){turn(3);w.line('door',4.7);w.music('curtain');w.sound('chime')}
+   if(dist===total){
+    if(previous<total&&w.hp>0){
+     // A midway restore refills HP. It cannot certify an uninjured run.
+     if(saved>0&&w.hp===1200)unlock(11)
+     else award('arrival',w.hp)
+    }
+    turn(3);w.line('door',4.7);w.music('curtain');w.sound('chime')
+   }
   }else{
    const b=point(total)
    c.position.set(b.x-5*ease(age,0,4),1.72+3.63*ease(age,0,4),b.z-3)

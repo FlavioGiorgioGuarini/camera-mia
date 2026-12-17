@@ -1,3 +1,7 @@
+import {award} from './lib/awards-game'
+import {awardsCard} from './lib/awards-card'
+import {awardWords} from './lib/awards-words'
+import './lib/awards-card.css'
 import {reader} from './lib/cv-reader'
 import {terminal} from './lib/terminal'
 import {routeLabels} from './lib/route-labels'
@@ -270,7 +274,22 @@ const viewCV=reader(screenCV,displayCV.preview,id=>void displayCV(id),()=>{
   room?.home()
  }
 })
+window.addEventListener('cm:trophy',event=>{
+ const id=(event as CustomEvent<number>).detail
+ if(id!==108)return
+ const owner=game.open?game:visit.open?visit:null
+ if(!owner)return
+ const words=awardWords(lang)
+ const banner=document.createElement('output')
+ banner.className='night-medal'
+ const title=document.createElement('strong')
+ title.textContent=words.names[id]
+ banner.append(title,document.createTextNode(words.rarity[3]+' · '+words.earned))
+ owner.append(banner)
+ setTimeout(()=>banner.remove(),4600)
+})
 function readCV(){
+ if(visit.open)award('object','cv')
  if(screenCV.open)return
  if(card.open)card.close()
  if(visit.open){room?.focus('cv');room?.pause()}
@@ -282,6 +301,13 @@ async function pier(){
  room?.balcony()
 }
 function openObject(id:string){
+ if(id==='trophies'&&room){
+  panel(awardWords(lang).title,id)
+  room.focus(id)
+  onPanelClose=awardsCard(body,lang,room.awardsView())
+  return
+ }
+ if(visit.open)award('object',id)
  const wire=id==='garland'
  if(wire)id='lamp'
  if(id==='cv'){readCV();return}
@@ -433,7 +459,8 @@ function openObject(id:string){
    body.append(pic)
   }
   say(t.harbourInfo)
-  add(route.balcony+' · '+route.fish+' ↗',pier).className='enterLab'
+  if(visit.open)add(awardWords(lang).title,()=>openObject('trophies')).dataset.trophies=''
+ add(route.balcony+' · '+route.fish+' ↗',pier).className='enterLab'
   const sash=add('',()=>{ajar=!ajar;toggleVista('sash',ajar)})
   const shade=add('',()=>{lowered=!lowered;toggleVista('window',lowered)})
   const hour=add('',()=>{night=!night;toggleVista('lamp',night)})
@@ -560,6 +587,7 @@ el('menu').onclick=()=>{
  add(route.cv+'  ↗',readCV).className='cvFirst'
  add('TryHackMe · Top 3%    ↗',()=>displayCV('thm'))
  add('Boot.dev · 44 / 167    ↗',()=>displayCV('boot'))
+ if(visit.open)add(awardWords(lang).title,()=>openObject('trophies')).dataset.trophies=''
  add(route.balcony+' · '+route.fish+' ↗',pier)
  add(t.credits,readCredits).dataset.credits=''
  add(t.contact+' ↗',()=>{

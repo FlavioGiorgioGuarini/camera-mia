@@ -98,8 +98,23 @@ function patina(high:boolean){
  }
  const tex=new T.CanvasTexture(paper)
  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=high?4:2
- return new T.MeshStandardMaterial({map:tex,vertexColors:true,roughness:.71,metalness:.09,
-  ...(high?{bumpMap:tex,bumpScale:.018}:{})})
+ const material=new T.MeshStandardMaterial({map:tex,vertexColors:true,roughness:.75,metalness:.045,
+  ...(high?{bumpMap:tex,bumpScale:.014}:{})})
+ // Only the top right atlas tile is metal. Rust and bare steel react
+ // differently under the beam without introducing a second draw.
+ material.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader
+   .replace('#include <roughnessmap_fragment>',`
+    #include <roughnessmap_fragment>
+    float exposedSteel=step(.667,vMapUv.x)*step(.5,vMapUv.y)*smoothstep(.07,.46,diffuseColor.g);
+    roughnessFactor=mix(roughnessFactor,.37,exposedSteel);
+   `)
+   .replace('#include <metalnessmap_fragment>',`
+    #include <metalnessmap_fragment>
+    metalnessFactor=mix(metalnessFactor,.65,exposedSteel);
+   `)
+ }
+ return material
 }
 
 // A static indexed mesh per site, independently culled by camera and lamp.
@@ -259,27 +274,97 @@ export function masonry(root:T.Group,high:boolean){
   flush('Ricovero')
   lights=[[20,5.59,-32.49,4.6],[20,1.93,-34.86,3.8]]
  }
+ // Mill service towers. Keep the two summit approaches physically open.
+ // Landings and ladder dimensions are shared with the climb and POV rigs.
+ function rail(a:V,b:V,radius:number,tint:number){
+  const len=p.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]).length()
+  q.setFromUnitVectors(axis,p.normalize())
+  put(rod,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,radius,len,radius,tint,IRON)
+ }
+ function landing(x:number,s:number,a:number){
+  const d=2.47,toward=-s*Math.PI/2
+  const gap=Math.asin(.639/d)
+  const pt=(angle:number,y:number,rad=d):V=>[x+rad*Math.sin(angle),y,-35+rad*Math.cos(angle)]
+  // The actual top of both walkable steel plates is y=15.00.
+  drum(x,14.89,-35,2.55,.22,0x939e9b)
+  drum(x,14.78,-35,2.53,.048,oxide)
+  box(x-s*2.487,14.966,-35,.22,.065,1.21,steel)
+  for(const start of [a,toward]){
+   let finish=start===a?toward:a
+   if(finish<start)finish+=tau
+   const span=finish-start-2*gap
+   const posts=Math.ceil(span*d/1.26)
+   for(let j=0;j<=posts;j++){
+    const u=start+gap+span*j/posts
+    const end=j===0||j===posts
+    const foot=pt(u,15.024)
+    drum(...foot,.065,.063,end?ochre:oxide)
+    rail(foot,pt(u,16.05),.033,end?ochre:steel)
+    if(end)rail(pt(u,15.91),pt(u,15.99),.036,0xe1dfb8)
+    if(j===posts)continue
+    for(const y of [15.48,16.02]){
+     const segments=high?3:1
+     for(let k=0;k<segments;k++){
+      const n=span/posts/segments
+      rail(pt(u+k*n,y),pt(u+(k+1)*n,y),y<16?.02:.029,y<16?oxide:ochre)
+     }
+    }
+    const next=u+span/posts
+    bar(pt(u,15.039),pt(next,15.039),.072,oxide)
+    if(high)bar(pt(u,14.8,2.52),pt(u,14.29,2.4),.072,coal)
+   }
+  }
+  // Flat painted witness marks. Leave a full-width clear track at each gap.
+  for(const ray of [a,toward]){
+   for(let i=0;i<5;i++){
+    const o=(i-2)*.223,x0=x+1.995*Math.sin(ray)+o*Math.cos(ray)
+    const z0=-35+1.995*Math.cos(ray)-o*Math.sin(ray)
+    box(x0,15.0005,z0,.112,.001,.34,ochre,IRON,0,ray+.51)
+   }
+  }
+  if(high){
+   for(let j=0;j<20;j++){
+    const u=j*tau/20
+    const v=pt(u,15.0004,1.64)
+    drum(...v,.027,.0015,coal)
+   }
+  }
+ }
  function works(){
   for(const s of [-1,1]){
    const x=20+s*4.2
+   const a=s*.71,u=Math.sin(a),v=Math.cos(a)
+   const point=(d:number,y:number,offset:number):V=>[x+u*d+v*offset,y,-35+v*d-u*offset]
    for(let j=0;j<4;j++)drum(x,1.8+j*3.73,-35,2.45,3.73,0xd1c9b8,CEMENT)
-   for(let j=0;j<11;j++)drum(x,1.3*j,-35,2.5,.117,0x765040)
-   drum(x,14.88,-35,2.58,.2,steel);drum(x,15.27,-35,2.5,.67,0x948977,IRON,0,0,true)
-   drum(x,15.85,-35,.34,.61,steel);drum(x,16.18,-35,.49,.11,oxide)
-   // Painted tower numbers and an exposed ladder with fall-arrest hoops.
+   for(let j=0;j<11;j++)drum(x,1.3*j,-35,2.49,.117,j%3?0x765040:0x5c6664)
+   landing(x,s,a)
    box(x,3.85,-32.57,1.82,1.81,.12,0xfffcf4,STENCIL+(s===1?1:0))
    drum(x,9.3,-40,.69,18.64,0xb35b45)
    for(let j=0;j<4;j++)drum(x,13+j*1.32,-40,.702,.68,0xede3d2)
    drum(x,18.58,-40,.77,.13,coal)
-   const a=s*.71,u=Math.sin(a),v=Math.cos(a)
-   const point=(d:number,y:number,offset:number):V=>[x+u*d+v*offset,y,-35+v*d-u*offset]
-   for(const i of [-1,1])bar(point(2.56,.14,i*.34),point(2.56,15.84,i*.34),.073,oxide)
-   for(let j=0;j<37;j++)bar(point(2.56,.34+j*.41,-.36),point(2.56,.34+j*.41,.36),.047,steel)
-   for(let j=0;j<6;j++){
-    const y=2.86+j*2.35
-    for(const i of [-1,1])bar(point(2.35,y,i*.34),point(2.61,y,i*.34),.086,oxide)
-    const hoop=(k:number)=>point(2.54+.62*Math.sin(k*Math.PI/6),y,.41*Math.cos(k*Math.PI/6))
-    for(let k=0;k<6;k++)bar(hoop(k),hoop(k+1),.048,ochre)
+   // Exposed stringers, rung welds and regularly spaced stand-off brackets.
+   // No cage through the player's head path. The full opening stays clear.
+   for(const i of [-1,1]){
+    const offset=i*.34
+    bar(point(2.56,.075,offset),point(2.56,14.99,offset),.055,oxide)
+    bar(point(2.56,.02,offset),point(2.56,.26,offset),.094,steel)
+    for(let j=0;j<9;j++){
+     const y=.54+1.64*j
+     bar(point(2.36,y,offset),point(2.575,y,offset),.068,steel)
+     bar(point(2.475,y,offset),point(2.475,y,offset+i*.2),.08,oxide)
+     if(high)rail(point(2.47,y,offset+i*.16),point(2.54,y,offset+i*.16),.036,steel)
+    }
+   }
+   for(let j=0;j<36;j++){
+    const y=.34+j*.41
+    rail(point(2.56,y,-.365),point(2.56,y,.365),.021,j%5===0?0xe0c37f:0xadb5b1)
+    if(high&&j%2===0)for(const i of [-1,1])rail(point(2.56,y,.274*i),point(2.56,y,.331*i),.024,oxide)
+   }
+   // Tall service conduits on the rear quarter only.
+   for(const sign of [-1,1]){
+    const t=x+sign*.82
+    drum(t,7.23,-37.4,.092,14.45,0x596460)
+    for(let j=0;j<5;j++)drum(t,.45+3.13*j,-37.4,.14,.12,oxide)
    }
    for(const z of [-35.81,-34.19]){
     bar([20,5.86,z],[20+1.91*s,4.18,z],.17,oxide)

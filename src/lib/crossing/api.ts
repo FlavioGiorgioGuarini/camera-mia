@@ -39,5 +39,5 @@ export interface World {
   checkpoint:(data:unknown)=>void
   done:()=>void
 }
-export type Level={pause?:()=>void;opening?:Generator<void,void>; warmup?:(renderer:WebGLRenderer)=>void; beforeRender?:(renderer:WebGLRenderer)=>void; ready?:Promise<Texture[]>; tick:(f:Frame)=>void; dispose?:()=>void}
+export type Level={defeat?:(elapsed:number)=>void;pause?:()=>void;opening?:Generator<void,void>; warmup?:(renderer:WebGLRenderer)=>void; beforeRender?:(renderer:WebGLRenderer)=>void; ready?:Promise<Texture[]>; tick:(f:Frame)=>void; dispose?:()=>void}
 export type Factory=(w:World,resume?:any)=>Level

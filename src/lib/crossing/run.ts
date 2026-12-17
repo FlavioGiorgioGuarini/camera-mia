@@ -1,3 +1,4 @@
+import {award} from '../awards-game'
 import {hold} from '../hold'
 import {prepare} from './staging'
 import {sampling} from './quality'
@@ -404,7 +405,7 @@ export function run(host:HTMLElement,o:Options){
   mark.textContent='DOMAIN   /   0'+chapter;hud('');cover.style.opacity='0'
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(innerWidth<660?79:68,innerWidth/innerHeight,.04,350)
   land=washedAshore&&!o.reduced?shore(camera):undefined
-  injuryView=chapter?parasite(camera,!o.lite):undefined
+  injuryView=chapter&&chapter!==1?parasite(camera,!o.lite):undefined
   scene.add(camera);scene.background=new T.Color(0x040608)
   torch=new T.SpotLight(0xffefd7,115,35,.44,.68,1.62);torch.position.set(.13,-.1,-.06);torch.target.position.set(.02,-.1,-7)
   r.shadowMap.enabled=chapter===1
@@ -515,12 +516,12 @@ export function run(host:HTMLElement,o:Options){
     if(elapsed>=3.65)closeShore()
    }
    if(w.hp<=0){
-    fatal+=dt
+    fatal+=dt;l.defeat?.(fatal)
     if(w.mild||fatal>=1.05||f.skip){menu('dead');return}
    }
    injuryView?.render(dt,w.mild,w.reduced)
    choices();screening();dial(chapter===6&&w.driving&&w.hp>0?w.mach:undefined,chapter===2&&w.hp>0?w.kph:undefined)
-   if(finished){if(chapter===chapters.length-1){try{localStorage.removeItem(slot)}catch{}menu('end')}else void start({chapter:chapter+1},chapter===0&&elapsed>=78&&!f.skip);return}
+   if(finished){if(w.hp>0&&(chapter!==0||!f.skip))award('chapter',chapter);if(chapter===chapters.length-1){try{localStorage.removeItem(slot)}catch{}menu('end')}else void start({chapter:chapter+1},chapter===0&&elapsed>=78&&!f.skip);return}
    if(!w.cinematic){
     w.camera.position.copy(w.pos);w.camera.position.y+=w.eye
     w.camera.rotation.set(w.pitch,w.yaw,0,'YXZ')

@@ -1,3 +1,4 @@
+import {award} from './awards-game'
 import {classicCopy} from './classic-copy'
 import {resumeWindow} from './classic-resume'
 import {letterWindow,textWindow} from './letters'
@@ -68,8 +69,8 @@ export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void
    case 'disk':case 'zoomDisk':case 'hideDisk':case 'list':case 'icons':
     panel.hidden=true;disk(button);break
    case 'fortune':luck.returnValue='';luck.showModal();break
-   case 'letter':letter();break
-   case 'thanks':thanks();break
+   case 'letter':letter();award('object','letter');break
+   case 'thanks':thanks();award('object','aunt');break
    case 'resume':resume();break
    case 'close':close();break
    case 'open':launch();break

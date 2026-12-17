@@ -1,10 +1,11 @@
 import {navigator,follow,verge,carAngle,parkedX,bodyGap,settle,trunkRadius} from './forest-space'
+import {climb} from './forest-climb'
+import {award,unlock} from '../awards-game'
 import {hollow} from './forest-elm'
 import {hunter,pursuit as roadChase} from './forest-hunt'
-import {ambush} from './forest-ambush'
 import {forestSound} from './forest-sound'
 import * as T from 'three'
-import type {World,Frame,Factory} from './api'
+import type {World,Frame,Level} from './api'
 import {glowMap,vec,seed,places,car,woodland,group,mesh,halo,TAU} from './forest-land'
 import {base as siteBase} from '../catalog'
 import {detours} from './forest-detour'
@@ -18,7 +19,12 @@ import {surfaces} from './forest-surfaces'
 import {coupe} from './forest-car'
 import {Terrain} from './forest-land'
 import {markers,readLeaf} from './forest-leaf'
-import {fibre,stalker,receiver} from './forest-entities'
+import {haze} from './forest-haze'
+import {bridge} from './forest-bridge'
+import {unwired,fetchSkin} from './unwired'
+import {forestRungs} from './forest-rungs'
+import {forestDread} from './forest-dread'
+import {receiver} from './forest-entities'
 import {localize} from './forest-text'
 import {rewindAudio} from './forest-rewind'
 import {collapse} from './forest-fall'
@@ -27,93 +33,22 @@ import {recoveredLamp} from './forest-tide'
 type Stage='woods'|'drive'|'turn'|'chase'|'verge'|'rupture'
 const ease=T.MathUtils.smoothstep,clamp=T.MathUtils.clamp
 const hypot=Math.hypot
-function haze(w:World,root:T.Group,map:T.Texture){
-  const rand=seed(100)
-  const sky=new T.ShaderMaterial({
-    side:T.BackSide,depthWrite:false,
-    vertexShader:`varying vec3 dir;
-      void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec3 dir;
-    float hash(vec2 p){
-      vec3 r=fract(p.xyx*vec3(.1031,.1030,.0973));
-      r+=dot(r,r.yzx+33.33);
-      return fract((r.x+r.y)*r.z);
-    }
-    float cloud(vec2 p){
-      vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
-      return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);
-    }
-    void main(){
-      vec3 d=normalize(dir),l=normalize(vec3(-.26,.39,-1.));
-      float dist=length(d-l);
-      vec3 color=mix(vec3(.036,.073,.085),vec3(.002,.006,.02),smoothstep(.0,.63,d.y));
-      color+=vec3(.47,.59,.56)*exp(-9.*dist)+vec3(.8)*(1.-smoothstep(.038,.041,dist));
-      vec2 p=d.xz*vec2(3.2,6.6)/max(.15,d.y+.13);
-      float vapour=cloud(p)*.5+cloud(p*2.7)*.29+cloud(p*6.9)*.14+cloud(p*15.3)*.07;
-      float cover=smoothstep(.35,.8,vapour);
-      color*=1.-cover*.82;
-      color+=cover*vec3(.036,.054,.062)*(.31+exp(-2.2*dist));
-      gl_FragColor=vec4(color,1.);
-      #include <colorspace_fragment>
-    }`
-  })
-  const dome=mesh(root,new T.SphereGeometry(195,40,26),sky)
-  const moon=new T.DirectionalLight(0xbad6ff,1.28)
-  moon.position.set(-13,15,-42)
-  root.add(moon,new T.HemisphereLight(0xc3ebee,0x51483e,1.08))
-  const fog=new T.FogExp2(0x293f47,.036)
-  w.scene.background=new T.Color(fog.color)
-  w.scene.fog=fog
-  const drifts=Array.from({length:w.high?73:29},()=>{
-    const s=halo(root,map,0x92acbf,(rand()-.5)*95,.08+rand()*1.8,(rand()-.5)*120,14,.12)
-    s.scale.x=12+rand()*26;s.scale.y=1.5+rand()*4
-    return s
-  })
-  const drops=new Float32Array((w.high?800:270)*6)
-  for(let i=0;i<drops.length;i+=6){
-    drops[i]=(rand()-.5)*24;drops[i+1]=rand()*12;drops[i+2]=(rand()-.5)*24
-    drops[i+3]=drops[i]-.04;drops[i+4]=drops[i+1]-.21*rand();drops[i+5]=drops[i+2]
-  }
-  const lines=new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(drops,3))
-  const rain=new T.LineSegments(lines,new T.LineBasicMaterial({transparent:true,opacity:.23,color:0x9caea9,depthWrite:false}))
-  rain.visible=!w.reduced
-  root.add(rain)
-  return (f:Frame,road:boolean,threat:number)=>{
-    const p=w.cinematic?w.camera.position:w.pos
-    dome.position.copy(p)
-    rain.position.set(p.x,p.y-4,p.z)
-    rain.visible=!w.reduced
-    if(!w.reduced){
-      for(let j=1;j<drops.length;j+=6){
-        const d=drops[j]<0?12:-9*f.dt
-        drops[j]+=d;drops[j+3]+=d
-      }
-      lines.getAttribute('position').needsUpdate=true
-      drifts.forEach((v,i)=>{
-        v.position.x+=f.dt*.36
-        if(v.position.x>48)v.position.x=-48
-        v.material.opacity=.08+.054*Math.sin(.28*f.time+i)
-      })
-    }
-    fog.density=(road?.025:.033)+.006*threat
-  }
-}
-
 // Prepare just the images during quiet water. There is no second renderer,
 // scene, music or forest clock until the boat has been released.
 export function prime(high:boolean){
   let stock:ReturnType<typeof surfaces>|undefined=surfaces(high,siteBase)
   function discard(){stock?.discard();stock=undefined}
   void stock.ready.catch(discard)
-  const create:Factory=(w,resume)=>{
+  const create=(w:World,resume?:any)=>{
     const accepted=stock
     stock=undefined
     return assemble(w,resume,accepted)
   }
   return {create,discard}
 }
-export const create:Factory=(w,resume)=>assemble(w,resume)
-function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):ReturnType<Factory>{
+export const create=(w:World,resume?:any)=>assemble(w,resume)
+async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Promise<Level>{
+  const skin=await fetchSkin(siteBase,w.high).catch(e=>{prepared?.discard();throw e})
   const it=w.it,text=localize(w.lang,it)
   const root=group(w.scene),woods=group(root),road=group(root),atmosphere=group(root)
   const map=glowMap(),weather=haze(w,atmosphere,map)
@@ -137,14 +72,19 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
   const forestHunt=follow(field),roadHunt=follow(pavement)
   const path=roadStart?((_x:number,_z:number,x:number,z:number)=>[x,z]):navigator(field)
   const vehicle=coupe(root,map,w.high),chassis=vehicle.body,beam=vehicle.beam.intensity
-  const monster=fibre(root,map,w.high,w.mild)
+  const climbway=climb(w,()=>award('above'))
+  const monster=unwired(root,map,w.high,w.mild,skin)
+  const dread=roadStart?undefined:forestDread(w,woods)
+  const limbs=roadStart?undefined:forestRungs(w,climbway.sample)
+  const sway=roadStart?undefined:bridge(woods,maps,w.high)
+  let above=0,recover=0,ascent=0,wallSide=0
+  const ambushPoint=vec(),deathView=vec(),socket=vec()
+  let fallen=0
   const jaw=monster.body
-  const stranger=stalker(road,map,w.mild,w.high)
-  const breach=ambush()
-  let recoil=0
+  const reserved=(x:number,z:number)=>places.some(([u,v])=>hypot(u-x,v-z)<2.25)||hypot(car[0]-x,car[1]-z)<3.3
   const quake=collapse(root,road,map,siteBase,w.high),rewind=rewindAudio(w.audio)
   const anchor=vec()
-  const red=new T.PointLight(0xe54427,2,7)
+  const red=new T.PointLight(0x8d7069,2,7)
   const ember=new T.PointLight(0xff9b54,3.8,5)
   root.add(red,ember)
   let signal=Number(resume?.signal)&3,charge=0,tuning=-1,prompted=0
@@ -192,7 +132,7 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
     c.lookAt(b.x,1,b.z-5.3)
   }
   function stageTo(s:Stage){
-    if(s!=='woods'&&s!=='verge')layers?.silence()
+    if(s!=='woods'){layers?.silence();dread?.silence();limbs?.silence()}
     stage=s;elapsed=0;w.driving=s==='chase'
     hands.root.visible=wet.rig.visible=w.driving
     if(!w.driving)rear.idle()
@@ -207,8 +147,7 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
     else {engine?.dispose();engine=undefined}
     road.visible=s!=='woods'
     woods.visible=s==='woods'
-    stranger.body.visible=s==='turn'||s==='chase'
-    jaw.visible=s==='woods'||s==='verge'||s==='rupture'
+    jaw.visible=s!=='drive'
     w.cinematic=!['woods','verge'].includes(s)
     vehicle.beam.intensity=s==='woods'?0:beam
     vehicle.update(s==='verge'?185-roadEnd:s==='chase'||s==='turn'?91:0,0,s==='turn'||s==='verge')
@@ -249,13 +188,14 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
       chassis.position.set(0,.05,94)
       w.camera.position.set(-.382,1.315,93.926)
       w.camera.lookAt(-.382,1.57,76)
-      stranger.body.position.set(-1.51,0,97.2);stranger.body.rotation.y=Math.PI
+      jaw.position.set(-1.51,0,97.2);jaw.rotation.y=Math.PI
       rear.update(0,0,-1.51,3.2,false)
       w.say(text.run,3)
     }
     if(s==='verge'){
       ember.color.setHex(0xff9b54);ember.intensity=3.8
       w.music('chase')
+      if(!roadStart||resume?.stage!=='verge')unlock(4)
       save({stage:'verge'})
       chassis.position.set(parkedX,.05,roadEnd)
       chassis.rotation.set(0,carAngle,0)
@@ -287,12 +227,13 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
   }
   function collect(i:number){
     const entry=letters[i]!
-    elm?.pause();layers?.silence()
+    elm?.pause();layers?.silence();dread?.silence();limbs?.silence()
     reading=i
     w.cinematic=true
     entry.base.visible=false
     leaf.open(i,entry.texture)
     count++
+    award('pages',count)
     if(i<7){
       mask|=1<<i
       save({last:i})
@@ -318,42 +259,40 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
   function hunt(f:Frame,walking:boolean){
     const j=jaw.position,p=w.pos
     const h=rise(f.dt)
-    recoil=Math.max(0,recoil-f.dt)
-    const cut=breach(f.dt,{x:p.x,z:p.z,yaw:w.yaw,distance:hypot(p.x-j.x,p.z-j.z),
-      angle:facing(j.x,j.z),pages:count,height:h,blocked:w.mild||w.reduced||stage!=='woods'||rest>0||tuning>=0||w.hp<=0},
-      field,(x,z)=>places.some(([u,v])=>hypot(u-x,v-z)<2.25))
-    if(cut?.signal)w.sound('rush',-.72*cut.signal)
-    if(cut?.arrive){
-      const {x,z,side}=cut.arrive
-      j.set(x,field.floor(x,z),z)
-      jaw.rotation.y=Math.atan2(p.x-x,p.z-z)
-      brain.signal(p.x,p.z)
-      rest=.88;recoil=.85
-      w.sound('growl',-.35*side)
-    }
-    const d=hypot(p.x-j.x,p.z-j.z)
+    let d=hypot(p.x-j.x,p.z-j.z)
     const end=stage==='verge',ground=end?pavement:field,track=end?roadHunt:forestHunt
-    const clear=ground.clear(j.x,j.z,p.x,p.z,.12)
-    const targetAngle=facing(j.x,j.z),pan=-Math.sin(targetAngle)
+    let clear=ground.clear(j.x,j.z,p.x,p.z,.12)
+    let targetAngle=facing(j.x,j.z)
     const active=rest<=0&&elapsed>(end?.45:1.75)
     const r=1.08+.121*h,trail=brain.trail()
     const result=brain.step({
       dt:active?f.dt:0,distance:d,clear,walking,running:f.run,lit:f.light,angle:targetAngle,pitch:w.pitch,
       baseY:(end?0:field.floor(j.x,j.z))-p.y-w.eye,stature:h,
-      pages:count,mild:w.mild,road:end,x:p.x,z:p.z,atTrail:hypot(trail.x-j.x,trail.z-j.z)<.79,contact:d<r+1.08
+      pages:count,mild:w.mild,road:end,x:p.x,z:p.z,atTrail:hypot(trail.x-j.x,trail.z-j.z)<.79,contact:d<r+1.08,
+      woods:end?undefined:{ground,origin:j,trunks:field.trunks,yaw:w.yaw,
+        view:Math.atan(1/w.camera.projectionMatrix.elements[0]),reduced:w.reduced,
+        blocked:!active||tuning>=0||w.hp<=0,excluded:reserved}
     })
+    if(result.mode==='shift'&&result.changed&&result.landing){
+      const {x,z}=result.landing
+      j.set(x,field.floor(x,z),z)
+      jaw.rotation.y=Math.atan2(p.x-x,p.z-z)
+      d=hypot(p.x-j.x,p.z-j.z);clear=ground.clear(j.x,j.z,p.x,p.z,.12);targetAngle=facing(j.x,j.z)
+    }
+    const pan=-Math.sin(targetAngle)
     const {phase,x,z,entry,speed,beam,spent,blind}=result
-    const search=phase==='search'||phase==='listen'||phase==='still'
-    const snap=ease(recoil,0,.62)
-    const attack=active?result.strike:snap,tension=active?result.wind:snap
+    const quiet=!end&&['observe','freeze','hide','distort','shift'].includes(result.mode)
+    const search=phase==='search'||phase==='listen'||phase==='still'||quiet
+    const attack=active?result.strike:0,tension=active?result.wind:0
     const startX=j.x,startZ=j.z
-    const stride=active&&(!clear||d>r+.27)?Math.min(Math.max(0,d-bodyGap(h)),speed*(signal===3?.76:1)*f.dt):0
-    const moving=track.step(j,h,x,z,stride,f.time,entry)
+    const withdrawing=!end&&result.mode==='retreat'
+    const stride=withdrawing&&active?speed*f.dt:active&&(!clear||d>r+.27)?Math.min(Math.max(0,d-bodyGap(h)),speed*(signal===3?.76:1)*f.dt):0
+    const moving=track.step(j,h,x,z,stride,f.time,entry||result.changed)
     j.y=end?0:field.floor(j.x,j.z)
-    const yaw=phase==='still'?jaw.rotation.y:(moving?Math.atan2(j.x-startX,j.z-startZ):Math.atan2(x-j.x,z-j.z))+(phase==='search'?Math.sin(f.time*1.41)*.81:0)
+    const yaw=phase==='still'||result.mode==='freeze'?jaw.rotation.y:withdrawing?Math.atan2(p.x-j.x,p.z-j.z):(moving?Math.atan2(j.x-startX,j.z-startZ):Math.atan2(x-j.x,z-j.z))+(phase==='search'?Math.sin(f.time*1.41)*.81:0)
     const delta=yaw-jaw.rotation.y
     jaw.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-f.dt*(search?2.45:9)))
-    if(active&&entry){
+    if(active&&entry&&!quiet){
       if(phase==='coil'||phase==='strike')w.sound('rush',pan)
       if(phase==='surge'||phase==='listen'&&d<19)w.sound('growl',pan)
     }
@@ -362,17 +301,18 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
       w.hurt(damage);w.sound('impact',pan)
     }
     rest-=f.dt
-    monster.pose(f.dt,h,moving,attack,tension,phase==='surge',phase==='listen'||phase==='still',d,field.floor,end,p,beam,spent,track.reach(j,h))
+    monster.pose(f.dt,h,moving,attack,tension,phase==='surge',phase==='listen'||phase==='still'||quiet,d,field.floor,end,p,beam,spent,track.reach(j,h),result,count,w.reduced)
     red.position.copy(j);red.position.y+=Math.min(h*.49,3.5)
-    red.intensity=(.74+.61*result.breath+attack*5+tension*2.7)*(w.mild?.54:1)
+    red.intensity=(.1+.15*result.breath+attack*.85+tension*.4)*(w.mild?.54:1)*(1-result.dissolve)*(quiet?.23:1)
     const near=clamp(1-d/26,0,1)
-    layers?.update(f.time,phase,targetAngle,result.breath,clear,tension,w.mild,beam,spent,result.charge)
-    if(near>.26&&f.time>pulse){
+    const hush=end?0:(dread?.update(f,result,j,clear,count,!w.mild&&!w.reduced)??0)
+    layers?.update(f.time,quiet?'still':phase,targetAngle,quiet?0:result.breath,clear,tension,w.mild,beam,spent,result.charge,hush)
+    if(!quiet&&near>.26&&f.time>pulse){
       pulse=f.time+1.7-near*1.08;w.sound('pulse',pan)
     }
     if(d<9&&!pursuit&&!search){pursuit=true;w.music('chase')}
     if((d>18||blind>3.1)&&pursuit&&!end){pursuit=false;w.music('forest')}
-    const caption=phase==='surge'||phase==='strike'?3:phase==='coil'?2:spent?4:phase==='listen'?0:phase==='search'?1:-1
+    const caption=quiet?-1:phase==='surge'||phase==='strike'?3:phase==='coil'?2:spent?4:phase==='listen'?0:phase==='search'?1:-1
     const warning=active&&caption>=0&&d<24?text.warnings[Math.max(0,caption)]:''
     return {near,beam,d,warning}
   }
@@ -415,6 +355,7 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
         rest=Math.max(3,rest);brain.signal(w.pos.x,w.pos.z)
         w.say(text.heard,5)
       }else w.say(nextSignal(),5)
+      award('radio',signal===3?2:1)
       save({relay:tuning})
       tuning=-1
       return false
@@ -424,6 +365,37 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
   }
   function explore(f:Frame){
     const end=stage==='verge',p=w.pos
+    if(!end&&climbway.tick(f)){
+      const upper=climbway.state
+      if(!above){layers?.silence();dread?.silence();ambushPoint.copy(jaw.position);ascent=0;wallSide=upper.side}
+      limbs?.update(f,upper)
+      // Slip behind the tanks while the visitor climbs. The old ground
+      // hitbox is kept out of the platform controller until dismount.
+      above+=f.dt
+      ascent=T.MathUtils.damp(ascent,upper.danger,upper.danger>ascent?11:3.3,f.dt)
+      const under=ascent
+      const side=upper.side
+      const veil=ease(upper.y,1.9,3.8)*(1-ease(upper.y,6,9))
+      if(upper.y>=4){
+        // Keep the same wall even when the walker crosses the centre line.
+        // Feet follow the masonry, with the head cresting the deck at the hit.
+        const height=15.4-stature*1.01
+        jaw.position.set(20+wallSide*(.87+.08*Math.sin(f.time*2)),.14+under*height,-32.8-under*.51)
+        jaw.rotation.y=Math.atan2(p.x-jaw.position.x,p.z-jaw.position.z)
+      }else jaw.position.copy(ambushPoint)
+      // The visitor can see it ascend the industrial structure from either side.
+      monster.pose(f.dt,stature,under>.1,under*.34,under*.62,false,under<.03,14,under>.04?undefined:field.floor,false,p,false,false,undefined,
+        {climb:under*.77,dissolve:veil,mode:under>.1?'coil':'observe'},count,w.reduced)
+      red.position.copy(jaw.position);red.position.y+=stature*.47
+      red.intensity=.12+.55*under
+      if(upper.phase==='bridge'&&under>.12&&f.time>recover){
+        recover=f.time+14;w.sound('rush',-.6*side)
+      }
+      if(upper.phase==='ground'){
+        above=0;rest=2;brain.signal(p.x,p.z);routeAt=-1
+      }
+      return upper.danger
+    }
     const walking=w.move(f,canWalk,3.55,7.15)
     p.y=end?.045:field.floor(p.x,p.z)
     const hit=hunt(f,walking)
@@ -457,7 +429,7 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
       const s=relays[signal===1?1:0]
       extra='\n27.1  '+arrow(s.x,s.z)+'  '+text.sites[s.site]+' · '+Math.ceil(hypot(p.x-s.x,p.z-s.z))+' '+text.metre
     }
-    w.hud(text.pages+' 0'+count+' / 08'+danger,clue+extra,prompt)
+    w.hud(text.pages+' 0'+count+' / 08'+danger,clue+extra,prompt||(!end?climbway.prompt():''))
     if(can&&f.pressed){
       if(i===-1)stageTo('drive')
       else {collect(i);showPaper(f)}
@@ -465,7 +437,7 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
     return hit.near
   }
   function drive(f:Frame){
-    const c=w.camera,b=chassis.position,stalker=stranger.body
+    const c=w.camera,b=chassis.position,stalker=jaw
     red.intensity=0;ember.intensity=0
     if(stage==='drive'){
       const u=ease(elapsed,0,9.5)
@@ -486,7 +458,7 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
       stalker.position.set(-1.51,0,b.z+21-17.8*ease(elapsed,.8,4.72))
       stalker.rotation.y=Math.PI
       const stare=ease(elapsed,2.4,4.24)
-      stranger.pose(elapsed*1.46,stare,-.045)
+      monster.pose(f.dt,5.75,elapsed<4.7,0,stare,false,true,4,undefined,true,c.position,false,false,undefined,undefined,7,w.reduced)
       engine?.update(0,0,true,-1.51,stalker.position.z-b.z,stare,f.time,w.mild)
       ember.color.setHex(0x9bd9dd)
       ember.position.set(-2.51,5.63,stalker.position.z+.61)
@@ -531,9 +503,9 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
       stalker.position.set(x,0,b.z+z)
       stalker.rotation.y=turn
       red.position.set(x+.85,4.4,stalker.position.z-1.6+3.6*twist)
-      red.color.setHex(w.mild?0xf38352:0xff9a86)
+      red.color.setHex(w.mild?0xf38352:0x9eb7c8)
       red.intensity=(w.mild?1.5:5.7)*rush*(1+1.6*reach)
-      stranger.pose(4.77*1.46+elapsed*2.17,rush,clamp(Math.atan2(Math.sin(face-turn),Math.cos(face-turn)),-1,1)*ease(-runner.z,-1,3))
+      monster.pose(f.dt,5.75,true,rush*.55,rush,true,false,Math.max(3,z),undefined,true,b,false,false,undefined,undefined,7,w.reduced)
       if(hit>=0){
         gates.hit(hit,lanes[hit],w.reduced)
         w.sound('impact',-lanes[hit])
@@ -604,19 +576,33 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
   }
   let lastMild:boolean|undefined
   return {
-    ready:maps.ready.then(t=>[...t,...letters.flatMap(x=>x?[x.texture]:[])]),
+    ready:maps.ready.then(t=>[...t,...skin.maps,...letters.flatMap(x=>x?[x.texture]:[])]),
     warmup(r){if(!roadStart||stage!=='verge')rear.warmup(r)},
+    defeat(t){
+      if(w.reduced||w.mild||w.driving||stage!=='woods'||above)return
+      if(!fallen)deathView.copy(w.camera.position)
+      fallen=t
+      const node=jaw.getObjectByName('skull')!
+      socket.set(0,.146,.114);node.localToWorld(socket)
+      // Reframe the existing attacker. Never spawn a second face in the lens.
+      const k=ease(t,0,.81)
+      w.cinematic=true
+      w.camera.position.lerpVectors(deathView,socket,k*.83)
+      const end=aim.copy(socket).sub(w.camera.position).normalize()
+      aim.copy(w.camera.position).add(end)
+      w.camera.lookAt(aim);w.camera.rotateZ(-.32*k)
+    },
     beforeRender(r){
       if(stage==='chase')rear.draw(r)
       else if(stage==='verge'||stage==='rupture')quake.maps.warm(r)
     },
-    pause(){elm?.pause()},
-    dispose(){elm?.dispose();quake.maps.close();rewind.dispose();layers?.dispose();engine?.dispose();rear.dispose();leaf.dispose()},
+    pause(){elm?.pause();layers?.silence();dread?.silence();limbs?.silence()},
+    dispose(){elm?.dispose();dread?.dispose();limbs?.dispose();quake.maps.close();rewind.dispose();layers?.dispose();engine?.dispose();rear.dispose();leaf.dispose()},
     tick(f){
       if(lastMild!==w.mild){
         lastMild=w.mild
-        monster.comfort(w.mild);stranger.comfort(w.mild)
-        red.color.setHex(w.mild?0xf38352:0xe54427)
+        monster.comfort(w.mild)
+        red.color.setHex(w.mild?0xf38352:0x8d7069)
       }
       if(transitioned)return
       elapsed+=f.dt
@@ -627,9 +613,16 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
       if(stage==='woods'||stage==='verge'){
         close=explore(f)
         if(stage==='woods'&&reading<0)elm?.tick(f)
+        // The beam is half a metre from the rungs. Compensate at the source
+        // so that the paint and leather remain readable at arm's length.
+        if(above){
+          const s=climbway.state
+          w.beam=s.phase==='ladder'?2.4+31*ease(s.y,14,15):s.phase==='bridge'?30:54
+        }
       }
       else if(stage==='rupture')breakWorld(f)
       else drive(f)
+      if(stage==='woods')sway?.(climbway.sample)
       if(road.visible)landslide(chassis.position.z,f.time,w.reduced)
       if(!orbital&&stage!=='rupture')weather(f,road.visible,close)
     }

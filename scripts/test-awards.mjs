@@ -1,0 +1,140 @@
+// Run locally with Node 24+ from this directory. No browser, build or network.
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {stripTypeScriptTypes} from 'node:module'
+
+const load=(file,id='')=>{
+ const ts=readFileSync(new URL('../src/lib/'+file,import.meta.url),'utf8')
+ return import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(ts)).toString('base64')+'#'+id)
+}
+const ssr=await load('awards-game.ts')
+assert.equal(ssr.unlock(1),false)
+assert.equal(ssr.progress().length,109)
+const memory=new Map()
+let seen=[],storage='ok'
+function browser(){
+ globalThis.window=new EventTarget()
+ Object.defineProperty(window,'localStorage',{get(){
+  if(storage==='blocked')throw Error('disabled')
+  return {
+   getItem:key=>memory.get(key)??null,
+   setItem:(key,v)=>{if(storage==='quota')throw Error('full');memory.set(key,v)}
+  }
+ }})
+ seen=[]
+ window.addEventListener('cm:trophy',ev=>seen.push(ev.detail))
+}
+browser()
+memory.set('cm.trophies.1','4095')
+const migrated=await load('awards-game.ts','v1')
+assert(migrated.states().slice(0,12).every(s=>s.unlocked&&s.earnedAt===null))
+assert(migrated.importProgress(migrated.exportProgress()))
+assert.equal(seen.length,0)
+assert.equal(memory.get('cm.trophies.1'),'4095')
+memory.clear()
+browser()
+const tabA=await load('awards-game.ts','tabA'),tabB=await load('awards-game.ts','tabB')
+assert(!tabA.progress()[0]&&!tabB.progress()[0])
+assert(tabA.unlock(0));assert(!tabB.unlock(0));assert(tabB.unlock(1));assert(tabA.unlock(2))
+assert.deepEqual(seen,[0,1,2])
+assert.deepEqual(tabA.progress().slice(0,3),[true,true,true])
+const stamp=tabA.states()[0].earnedAt
+assert(tabA.importProgress(migrated.exportProgress()))
+assert.equal(tabA.states()[0].earnedAt,stamp)
+memory.clear()
+browser()
+const game=await load('awards-game.ts','fresh')
+const {unlock,progress,award,states,catalog,exportProgress,importProgress,theatreAward}=game
+assert.equal(catalog.length,new Set(catalog.map(m=>m.key)).size)
+for(const [id,m] of catalog.entries()){
+ assert.equal(id,m.id);assert.equal(m.icon,m.id)
+ assert.equal(m.future,m.chapter>=10)
+ assert(m.rarity>=0&&m.rarity<8)
+}
+assert.deepEqual([catalog[108].key,catalog[108].chapter,catalog[108].rarity,catalog[108].designPercent,catalog[108].secret],['above',1,3,3,true])
+for(const m of catalog.slice(0,108))assert.equal(m.designPercent,game.designRarity[m.rarity])
+for(const bad of [12,1.42,NaN,Infinity,-2,'0',null])assert(!unlock(bad))
+for(const [event,value] of [['chapter',9],['chapter',10],['chapter',17],['pad',64],['pad',-1],['rooms',18],['mach',10.2],['arrival',0],['object','all'],['object','__proto__'],['future.echo',1]])assert(!award(event,value))
+assert(!progress().some(Boolean))
+assert(unlock(0));assert(!unlock(0));assert.deepEqual(seen,[0])
+assert(!award('radio',1));assert(!award('radio',1));assert.equal(states()[3].state,'partial')
+assert(award('radio',2));assert(award('rooms',9));assert(!award('rooms',4));assert.equal(states()[7].current,9)
+assert(!award('arrival',0));assert(award('arrival',120));assert(!progress()[94]);assert(progress()[95])
+assert(award('arrival',1200))
+assert(award('pad',0));assert(!award('pad',0))
+for(const p of [7,56,63])award('pad',p)
+assert(progress()[63]);assert(!progress()[64])
+for(const k of ['mac','monitor','push','volt','adam','mic'])award('object',k)
+assert(progress()[58]);assert.equal(states()[57].current,6)
+for(const k of ['thm','boot'])award('object',k)
+assert(progress()[59])
+const obj={phase:'tour',seen:new Set(),found:new Set(),remaining:1800000}
+assert(!theatreAward(obj,true))
+obj.phase='foyer';assert(theatreAward(obj))
+obj.phase='stand';assert(!theatreAward(obj));assert(theatreAward(obj,true))
+obj.phase='alarm';assert(theatreAward(obj))
+obj.phase='search'
+for(let n=1;n<23;n++){
+ obj.found.add(n);obj.seen.add(n)
+ theatreAward(obj)
+}
+assert(progress()[75]&&progress()[81]&&progress()[82]&&progress()[83])
+assert(!progress()[76]&&!progress()[78])
+obj.phase='resolve';assert(!theatreAward(obj))
+obj.found.add(24);assert(!theatreAward(obj));obj.found.delete(24)
+obj.found.add(23);obj.seen.add(23);obj.remaining=0;assert(!theatreAward(obj))
+obj.remaining=1499999;assert(theatreAward(obj,false,'incomplete'))
+assert(progress()[76]&&progress()[78]&&progress()[79])
+assert(!progress()[77]&&!progress()[80]&&!progress()[21])
+obj.phase='won';obj.remaining=1500000;assert(theatreAward(obj,false,'ORA FLAVIO HA VENTITRÉ ANNI'))
+assert(progress()[77]&&progress()[80]&&progress()[21])
+assert.equal(seen.length,new Set(seen).size)
+const before=exportProgress()
+for(const x of ['','not JSON','[]','{}',before.replace('"version":2','"version":3'),before.replace('"sea":1','"sea":9'),before.replace('"pads":[0','"pads":[0,0'),before.replace('"earned":{','"earned":{"future.echo":123,'),'x'.repeat(65537)]){
+ assert(!importProgress(x));assert.equal(exportProgress(),before)
+}
+const prior=seen.length
+assert(importProgress(before));assert.equal(seen.length,prior)
+browser()
+const next=await load('awards-game.ts','resume')
+assert.deepEqual(next.states(),states())
+assert.equal(seen.length,0)
+assert.equal(next.unlock(0),false)
+memory.clear();browser()
+const second=await load('awards-game.ts','second')
+for(let i=0;i<6;i++)second.award('catch',i)
+assert(second.progress()[56])
+for(let i=0;i<64;i++)second.award('pad',i)
+for(let i=60;i<=66;i++)assert(second.progress()[i])
+const beforeImport=seen.length
+assert(second.importProgress(before));assert.equal(beforeImport,seen.length)
+assert(second.progress()[56]&&second.progress()[21]&&second.progress()[63])
+for(let i=0;i<9;i++)second.award('chapter',i)
+for(const key of 'mac monitor push volt adam mic ring tape logo thm boot window bag bed chair lamp credits garland mirror cv wires aunt letter passport exploded'.split(' '))second.award('object',key)
+for(let i=0;i<12;i++)second.unlock(i)
+second.award('pages',8);second.award('flight',3)
+assert(!second.progress()[108]);assert(!second.award('above',0))
+assert(second.award('above'));assert(!second.award('above'));assert(second.progress()[108])
+assert.equal(seen.filter(id=>id===108).length,1)
+assert(second.importProgress(second.exportProgress()))
+for(const m of catalog)assert.equal(second.progress()[m.id],!m.future,m.key)
+for(const mode of ['blocked','quota']){
+ browser();memory.clear();storage=mode
+ const g=await load('awards-game.ts',mode)
+ assert(g.unlock(5));assert(!g.unlock(5));assert(g.progress()[5])
+}
+console.log('109 medals, 89 live, 20 reserved. Event, timing, migration, import, persistence and fallback checks passed.')
+const {awardWords}=await load('awards-words.ts')
+for(const lang of 'it en fr es pt-BR ru uk ar he sw pl zh-Hans ko ja'.split(' ')){
+ const w=awardWords(lang)
+ if(lang!=='en')assert.notEqual(w.names[108],awardWords('en').names[108])
+ if(lang!=='en')assert.notEqual(w.title,awardWords('en').title)
+ for(const [items,n] of [[w.names,109],[w.goals,109],[w.rarity,8]]){
+  assert.equal(items.length,n,lang)
+  assert(items.every(v=>v&&v.trim()===v&&!v.includes('#')&&!v.includes('undefined')),lang)
+ }
+ assert.equal(new Set(w.names).size,109,lang+' duplicate title')
+ assert(w.goals[29].includes('XVII')&&w.goals[62].includes('64')&&w.goals[76].includes('23'))
+ for(const key of ['theory','secret','future','partial','all','exportLabel','importLabel','chapter','studio','invalid','merged'])assert(w[key],lang)
+}
+console.log('14 languages with 109 distinct names, 109 goals, 8 rarities and all collection labels.')

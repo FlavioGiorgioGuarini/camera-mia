@@ -1,3 +1,4 @@
+import {award} from '../awards-game'
 import {meetings} from './mars-meeting'
 import {encounterText} from './mars-lines'
 import {surface} from './mars-surface'
@@ -201,7 +202,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
    if(lap>=round+1&&round<10){
     if(side*lane<.15){w.hurt(w.mild?78:172);w.sound('impact')}else w.sound('rush',lane)
     if(w.hp<=0)return
-    round++;reported=round;w.line('mach'+reported,1.44)
+    round++;reported=round;award('mach',reported);w.line('mach'+reported,1.44)
     if(round===10){w.sound('growl');w.sound('chime')}
    }
    if(exit>=1)enter(8)

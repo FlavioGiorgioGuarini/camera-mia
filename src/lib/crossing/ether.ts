@@ -1,3 +1,4 @@
+import {award} from '../awards-game'
 import * as T from 'three'
 import type {Factory,Frame} from './api'
 import {etherText} from './ether-copy'
@@ -102,6 +103,7 @@ export const create:Factory=(w,resume)=>{
     velocity.set(0,0,0)
     if(aim<17){
       kept.add(aim);reading=aim;pages[aim].mesh.visible=false;suit.read(reading)
+      if(w.hp>0)award('sheets',kept.size)
       bookEdge=true;w.sound('chime');onSave()
       if(gateOpen())w.music('white')
     }else{

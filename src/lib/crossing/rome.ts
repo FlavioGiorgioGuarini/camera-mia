@@ -1,8 +1,10 @@
+import {award} from '../awards-game'
 import {roadWater} from './rome-water'
 import {crossingAt,releaseAt,throughXII,thresholdTime,unlock} from './rome-entry'
 import {portion} from './staging'
 import {vigil} from './rome-vigil'
 import {nightShop} from './rome-checkout'
+import {cart} from './rome-basket'
 import {rigLine} from './rome-cable'
 import {vaultAudio} from './rome-foley'
 import * as T from 'three'
@@ -230,6 +232,7 @@ export const create:Factory=(w,raw)=>{
       w.camera.quaternion.premultiply(shop.quaternion)
     }
     if(bill.leave){
+      if(w.hp>0)award('checkout',cart(food))
       enter('street')
       streetTick({...f,dt:0,pressed:false})
     }
@@ -323,6 +326,7 @@ export const create:Factory=(w,raw)=>{
     if(proximity&&f.pressed){
       if(count<12){
         sound.collect(count);count++;fragment[count-1].visible=false
+        if(w.hp>0)award('bones',count)
         if(count===1){dash.visible=false;watcher.begin();watcher.awaken(f)}
         if(count===12)w.say(text.climb,3)
         if(count%3===0)save()

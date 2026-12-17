@@ -1,3 +1,4 @@
+import {award} from './awards-game'
 import * as T from 'three'
 import {fx,tide,touchSound} from './audio'
 import {duration,tackle} from './angling'
@@ -128,7 +129,8 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
    if(!reduced&&before<1.12&&t>=1.12)fx(97,-.06,.27)
    if(!reduced&&before<2.1&&t>=2.1)fx(318,.11,.11)
    if(t===duration){
-    next=(index+1)%names.length;caught.add(index);tally()
+    next=(index+1)%names.length
+    if(!caught.has(index)){caught.add(index);award('catch',index);tally()}
     readout.textContent=names[index]
     hint.textContent=rotate;fish.textContent=cast;fish.disabled=false
     fx(587.33,.06,.36)

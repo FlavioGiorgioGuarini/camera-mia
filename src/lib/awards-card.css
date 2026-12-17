@@ -1,0 +1,75 @@
+#card[data-item="trophies"]{
+ width:min(940px,97vw)!important;margin:auto!important;max-width:none;max-height:94dvh;
+ padding:clamp(14px,2.4vw,27px);background:#091417;color:#f2f6ec;
+ border:1px solid #44625c;border-radius:20px;overscroll-behavior:contain
+}
+#card[data-item="trophies"]::backdrop{background:#010809df!important;backdrop-filter:blur(8px)}
+#card[data-item="trophies"] h2{margin:0 40px 12px 0;font-size:clamp(22px,3vw,32px)}
+#card[data-item="trophies"] #body{display:block}
+.award-case{--aw-tier:#a1ffc8;--edge:#37504c;--lit:#a1ffc8;font-size:15px;line-height:1.45}
+.award-case [hidden]{display:none!important}
+.award-case :is(canvas,button,select){touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.award-case :focus-visible{outline:2px solid var(--lit);outline-offset:2px}
+.award-case :is(select,progress,canvas){display:block;width:100%;min-width:0}
+#body .award-case button,.award-case select{color:inherit;background:#152727;min-width:0;border-radius:11px;border:1px solid var(--edge);font-size:14px;min-height:44px;padding:5px 9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.award-case select{color-scheme:dark;font-family:inherit}
+#body .award-case button:not(:disabled):hover,.award-case select:hover{border-color:var(--lit);background:#1b3d33}
+#body .award-case button:disabled{opacity:.42;cursor:default}
+.aw-summary,.aw-actions,.aw-nav,.aw-backup{display:flex;align-items:center;gap:8px}
+.aw-summary{font:13px/1.5 var(--mono,monospace);color:var(--lit);gap:12px}
+.aw-summary strong{font-weight:500;flex:none;max-width:72%}
+.award-case progress{height:6px;appearance:none;accent-color:var(--lit);border:0;border-radius:4px;overflow:hidden;background:#28423d}
+.award-case progress::-webkit-progress-bar{background:#28423d}
+.award-case progress::-webkit-progress-value{background:var(--lit)}
+.award-case progress::-moz-progress-bar{background:var(--lit)}
+.aw-filters{margin-block:14px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 44px;gap:6px}
+#body .aw-filters button{font-size:24px}
+.aw-content{display:grid;grid-template-columns:minmax(0,36%) minmax(0,1fr);grid-template-areas:'tray model' 'tray info';gap:12px 20px;align-items:start}
+.aw-tray{grid-area:tray}
+.aw-object{grid-area:model}
+.aw-info{grid-area:info;min-width:0}
+.aw-tray canvas,.aw-object canvas{border-radius:14px;background:#081518;outline:1px solid var(--edge)}
+.aw-tray canvas{cursor:pointer;aspect-ratio:47/66}
+.aw-object canvas{aspect-ratio:85/60;object-fit:contain;max-height:min(32dvh,275px);touch-action:none;cursor:grab}
+.aw-object canvas:active{cursor:grabbing}
+.aw-actions,.aw-nav{margin-top:8px;justify-content:center}
+#body :is(.aw-actions,.aw-nav) button{padding:0 4px;min-width:44px;font:23px/1 Arial,sans-serif}
+.aw-nav{justify-content:space-between;font:13px var(--mono,monospace)}
+.aw-text{margin-top:12px;overflow-wrap:anywhere}
+.aw-meta,.aw-data{font:13px/1.55 var(--mono,monospace);color:#bfcdc7}
+.aw-text h3{margin:5px 0;font-size:clamp(22px,3vw,34px);line-height:1.15;letter-spacing:-.02em;color:var(--aw-tier)}
+#body .aw-text p,#body .aw-empty{margin:9px 0;font-size:16px;line-height:1.45}
+.aw-data{color:var(--aw-tier)}
+.aw-text progress{margin-block:9px}
+.aw-backup{border-top:1px solid var(--edge);padding-top:12px;margin-top:14px;flex-wrap:wrap}
+.aw-backup span{margin-inline-end:auto;color:var(--lit);font-size:14px}
+@media(max-width:640px){
+ .aw-filters{grid-template-columns:1fr 1fr 44px;gap:5px}
+ .aw-filters button{grid-area:1/3/3/4}
+ .aw-content{grid-template-columns:42% minmax(0,1fr);grid-template-areas:'tray model' 'info info';gap:12px 8px}
+ .aw-object canvas{height:auto;max-height:none;aspect-ratio:1.15}
+ .aw-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .aw-actions button:nth-child(3){grid-area:2/1}
+ .aw-actions button:nth-child(4){grid-area:2/2}
+ .aw-actions button:last-child{grid-area:1/3/3/4;align-self:stretch}
+ .aw-nav{gap:2px;font-size:11px}
+ .aw-nav span{white-space:nowrap}
+ .aw-summary{font-size:12px;gap:7px}
+}
+@media(max-width:375px){
+ #card[data-item="trophies"]{padding:10px}
+ #body :is(.aw-actions,.aw-nav) button{min-width:38px}
+ .aw-nav span{font-size:10px}
+ .aw-meta,.aw-data{font-size:12px}
+}
+
+.night-medal{
+ position:absolute;z-index:90;pointer-events:none;inset:auto 0 15% 0;margin:auto;
+ width:fit-content;max-width:88vw;display:grid;gap:4px;padding:13px 25px;
+ border:1px solid #b68bdf80;background:linear-gradient(112deg,#0d0e17f5,#251935fa);
+ box-shadow:0 12px 55px #08080abc;font:500 12px/1.35 system-ui;color:#dcb4ff;
+ border-radius:9px;text-align:center;animation:night-reveal 4.5s both
+}
+.night-medal strong{font-size:clamp(16px,2.4vw,25px);color:#fff3ff}
+@keyframes night-reveal{0%,100%{opacity:0;transform:translateY(12px)}15%,88%{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.night-medal{animation:none}}

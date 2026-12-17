@@ -41,7 +41,7 @@ for(const high of [false,true]){
     meshCuts.push(b.clone().applyMatrix4(m))
    }
   }
-  if(obj.material!==pine)return
+  if(obj.material!==pine&&obj.material.customProgramCacheKey()!=='grove-bark')return
   const p=obj.geometry.attributes.position
   for(let i=0;i<obj.count;i++){
    obj.getMatrixAt(i,m)

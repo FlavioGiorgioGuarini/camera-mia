@@ -468,3 +468,5 @@ The balcony and prologue use a periodic normal map derived from the first height
 Rome · Simulated purchase. The €5 banknote is an ECB specimen for on-screen display.
 © European Central Bank · https://www.ecb.europa.eu/euro/banknotes/images/html/index.en.html
 The terminal is an independent visual reconstruction based on the Cashmatic configurator. No financial service is connected.
+
+Domain I. Original Unwired rig, morphs, strand geometry and skin maps in crossing/night, generated from scripts/sculpt-unwired.py and scripts/unwired-maps.py. Original industrial platforms, rope bridge, night forest and procedural sounds. No third-party game assets.
