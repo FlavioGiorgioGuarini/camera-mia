@@ -10,7 +10,6 @@ import type {Proof} from './lib/foil'
 import {pressing} from './lib/vinyl'
 import {consumeRetry,reopen} from './lib/crossing/recovery'
 import {labels} from './lib/crossing/messages'
-import gameText from './domain-text.json'
 import {base,langs,texts,gear,email} from './lib/catalog'
 const lang=document.documentElement.lang,t=texts(lang)
 const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
@@ -45,7 +44,7 @@ const watch='IntersectionObserver' in window?new IntersectionObserver(entries=>{
 }):undefined
 import {vision,band} from './lib/catalog'
 import {kit,sequencerClock,playPad,adjust} from './lib/performance'
-import {controls,fx,touchSound,hushSea,mix,gameContext,strike,readStereo,keyboardNote,playing,toggle,update,play} from './lib/audio'
+import {controls,fx,touchSound,hushSea,gameContext,strike,readStereo,keyboardNote,playing,toggle,update,play} from './lib/audio'
 const visit=el<HTMLDialogElement>('visit'),card=el<HTMLDialogElement>('card'),body=el('body'),computer=el<HTMLDialogElement>('computer'),game=el<HTMLDialogElement>('game')
 let room:Awaited<ReturnType<typeof import('./lib/room').createRoom>>|undefined
 let booted=false,low=matchMedia('(prefers-reduced-motion: reduce)').matches,still=matchMedia('(prefers-reduced-motion: reduce)').matches,volume=.4,cleanup:(()=>void)|undefined
@@ -112,7 +111,7 @@ function quit(){
  room?.resume()
 }
 type Visit={chapter:number;data?:unknown}
-async function cross(music:boolean,visitData?:Visit){
+async function cross(music:boolean,visitData:Visit){
  if(isLoading)return
  if(!room){
   const probe=document.createElement('canvas').getContext('webgl2')
@@ -124,11 +123,11 @@ async function cross(music:boolean,visitData?:Visit){
  const ticket=++trip
  const current=()=>ticket===trip&&game.open
  card.close()
- const gate=visit.open&&!still&&visitData?room?.cross():undefined
+ const gate=visit.open&&!still?room?.cross():undefined
  const hold=gate?.ready
- setVolume(volume);fx(78,-.2,1.4);void play('mirror',music&&(!visitData||!!hold))
+ setVolume(volume);fx(78,-.2,1.4);void play('mirror',music&&!!hold)
  const close=btn('×',quit);close.className='cancel-load';close.setAttribute('aria-label',t.back)
- const destination=visitData?'Domain  /  '+labels(lang).names[visitData.chapter]+' …':t.load
+ const destination='Domain  /  '+labels(lang).names[visitData.chapter]+' …'
  game.textContent=hold?'':destination;game.append(close)
  if(hold){
   game.classList.add('diving');game.dataset.load=destination
@@ -146,29 +145,22 @@ async function cross(music:boolean,visitData?:Visit){
   }
   const canvas=game.querySelector<HTMLCanvasElement>('.cr-shell>canvas')
   if(!gate||!canvas||!game.querySelector('.cr-ui:not([hidden])'))done()
-  else gate.reveal(canvas,visitData?.chapter===0?.89:.42,done)
+  else gate.reveal(canvas,visitData.chapter===0?.89:.42,done)
  }
  try{
-  if(visitData){
-   const module=await import('./lib/crossing/run').catch(error=>{
-    if(current()){
-     quit();panel(labels(lang).error)
-     add(labels(lang).retry,()=>reopen(visitData.chapter)).className='primary'
-    }
-    console.error(error)
-    return null
-   })
-   if(!module)return
-   const {run}=module
-   if(!current())return
-   game.replaceChildren()
-   cleanup=run(game,{hold,onVisible,lang,lite:room?.light()??innerWidth<800,reduced:still,low,volume,setVolume,music,onExit:quit,visit:visitData})
-   return
-  }
-  const {startGame}=await import('./lib/domain')
+  const module=await import('./lib/crossing/run').catch(error=>{
+   if(current()){
+    quit();panel(labels(lang).error)
+    add(labels(lang).retry,()=>reopen(visitData.chapter)).className='primary'
+   }
+   console.error(error)
+   return null
+  })
+  if(!module)return
+  const {run}=module
   if(!current())return
   game.replaceChildren()
-  cleanup=startGame(game,{lang,lite:room?.light()??innerWidth<800,reduced:still,low,volume,setVolume,onExit:quit,mix:threat=>mix(threat?'threat':'mirror'),fx})
+  cleanup=run(game,{hold,onVisible,lang,lite:room?.light()??innerWidth<800,reduced:still,low,volume,setVolume,music,onExit:quit,visit:visitData})
  }catch(err){if(current()){console.error(err);quit();panel(t.error)}}
  finally{if(ticket===trip)isLoading=false}
 }
@@ -519,20 +511,21 @@ function openObject(id:string){
   let saved:Visit|undefined
   try{const x=JSON.parse(localStorage.getItem('cm.crossing.1')||'null');if(Number.isInteger(x?.chapter)&&x.chapter>0&&x.chapter<labelsGame.names.length)saved=x}catch{}
   const enter=(chapter:number)=>cross(music,{chapter})
-  const direct=Number(location.hash.match(/^#domain-([1-8])$/)?.[1])
+  const direct=Number(location.hash.match(/^#domain-([0-8])$/)?.[1])
+  const sea=direct===0
   // Only an explicit retry can put a matching save ahead of the fresh start.
   const resume=consumeRetry()&&direct&&saved?.chapter===direct?saved:undefined
   if(resume)add(labelsGame.next+' · '+direct,()=>cross(music,resume)).className='primary'
   if(direct)add('0'+direct+'   /   '+labelsGame.names[direct],()=>enter(direct)).className=resume?'new-trip':'primary'
-  if(saved&&!resume)add(labelsGame.next+' · '+saved.chapter,()=>cross(music,saved)).className=direct?'new-trip':'primary'
-  add(t.go,()=>enter(0)).className=saved||direct?'new-trip':'primary'
+  if(saved&&!resume&&!sea)add(labelsGame.next+' · '+saved.chapter,()=>cross(music,saved)).className=direct?'new-trip':'primary'
+  add(saved?labelsGame.restartSea:labelsGame.startSea,()=>enter(0)).className=sea||(!saved&&!direct)?'primary':'new-trip'
+  if(saved&&sea)add(labelsGame.next+' · '+saved.chapter,()=>cross(music,saved)).className='new-trip'
   const select=document.createElement('details'),summary=document.createElement('summary')
   summary.textContent=labelsGame.chapters
   select.append(summary);body.append(select)
-  for(const [i,name] of labelsGame.names.slice(1).entries()){
-   select.append(btn('0'+(i+1)+'   /   '+name,()=>enter(i+1)))
+  for(const [i,name] of labelsGame.names.entries()){
+   select.append(btn('0'+i+'   /   '+(i===0?labelsGame.prologue+' · ':'')+name,()=>enter(i)))
   }
-  select.append(btn(gameText[lang as keyof typeof gameText].title,()=>cross(music)))
   break
  }
  case 'settings':
@@ -616,7 +609,7 @@ async function enterRoom(signal?:AbortSignal,progress?:(percent:number)=>void){
  }
 }
 // One shell for the entire visit. Closing the studio always returns to its Mac.
-const direct=()=>/^#domain(?:-[1-8])?$/.test(location.hash)
+const direct=()=>/^#domain(?:-[0-8])?$/.test(location.hash)
 let backToMac:(()=>void)|undefined
 function boot(){
  if(backToMac||redirecting||card.open||game.open)return

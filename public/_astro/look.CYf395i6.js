@@ -1,0 +1,1 @@
+function e(e,t,n=1,r=1){return{yaw:e*.0034*n*r,pitch:-t*.0034*n}}export{e as t};

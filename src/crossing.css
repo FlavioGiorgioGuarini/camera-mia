@@ -1,6 +1,9 @@
 .cr-shell{position:absolute;inset:0;isolation:isolate;overflow:hidden;color:#f8f2de;font:13px/1.45 var(--mono);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;--m:clamp(14px,3vw,45px);text-shadow:0 1px 5px #000;background:#071219}
 .cr-shell [hidden]{display:none!important}.cr-shell>canvas,.cr-shade,.cr-ui,.cr-shell:after{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:0}
-.cr-shell>canvas{cursor:crosshair}.cr-shell:after{content:'';pointer-events:none;background:radial-gradient(ellipse,#0000 40%,#0004 86%,#0009);z-index:1}
+.cr-shell>canvas{cursor:grab}.cr-shell>canvas:active{cursor:none}
+.cr-shell:after{content:'';pointer-events:none;background:radial-gradient(ellipse,#0000 40%,#0004 86%,#0009);z-index:1}
+.cr-aim{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:4px;height:4px;border-radius:50%;background:#fffaf0;box-shadow:0 0 0 1px #08080be6,0 1px 5px #000;pointer-events:none}
+:is(.cr-touch,.cr-film,.cr-driving,.cr-choose,.cr-watch,.cr-screening) .cr-aim{display:none}
 .cr-shade{pointer-events:none;background:radial-gradient(ellipse,transparent 36%,#820b05d9);opacity:0}
 .cr-ui{z-index:2;pointer-events:none;padding:max(env(safe-area-inset-top),var(--m)) var(--m);background:linear-gradient(#05090c8c,transparent 26%,transparent 75%,#02040680)}
 .cr-shell button,.cr-pad,.cr-panel{pointer-events:auto;touch-action:none}
@@ -18,7 +21,8 @@
 .cr-detail{color:#fff7e2;font-size:clamp(12px,1vw,15px)}
 .cr-tip,.cr-caption,.cr-actions{position:absolute;left:50%;transform:translateX(-50%);text-align:center;bottom:max(26px,env(safe-area-inset-bottom))}
 .cr-actions{display:flex;gap:8px;align-items:flex-end;justify-content:center;max-width:90%;width:max-content}
-.cr-tip{bottom:86px;font-size:11px;white-space:pre-wrap}
+.cr-tip{bottom:86px;width:min(90%,720px);font-size:11px;white-space:pre-wrap}
+@media(max-height:700px){.cr-caption:not(:empty)~.cr-tip{display:none}}
 .cr-caption{bottom:21%;font:550 clamp(15px,1.4vw,25px)/1.46 'Manrope Variable',sans-serif;width:min(760px,88%);text-wrap:balance;color:white;text-shadow:0 1px 5px #000,0 0 18px #000;background:#0008;padding:.35em .72em;border-radius:3px}
 .cr-caption:empty{display:none}.cr-pad{display:none}
 .cr-panel{position:absolute;z-index:4;inset:0;background:#03090eee;display:flex;flex-direction:column;align-items:center;overflow:auto;touch-action:pan-y;padding:70px 20px;gap:12px;overscroll-behavior:contain}

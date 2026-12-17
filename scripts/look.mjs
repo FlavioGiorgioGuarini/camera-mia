@@ -3,6 +3,14 @@ import {BoxGeometry,Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Vector3} from
 import {passenger,lanternTargets} from '../src/lib/crossing/ferry-look.ts'
 import {ferry} from '../src/lib/crossing/ferry.ts'
 import {strict as assert} from 'node:assert'
+import {labels} from '../src/lib/crossing/messages.ts'
+const editions='ar en es fr he it ja ko pl pt-BR ru sw uk zh-Hans'.split(' ').map(labels)
+for(const key of ['chapters','startSea','restartSea','lock']){
+ const words=editions.map(e=>e[key])
+ assert(words.every(Boolean)&&new Set(words).size===14,key)
+}
+assert(editions.every(e=>e.names[0]&&e.prologue&&e.startSea!==e.restartSea))
+assert.equal(labels('it').chapters,'Capitoli')
 const c = new PerspectiveCamera()
 for(const x of [-55,55])for(const y of [-55,55])for(const view of ['room','archive','domain']){
  const d=follow(x,y,1,view==='domain'?-1:1)

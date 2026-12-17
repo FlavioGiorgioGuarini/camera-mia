@@ -3,7 +3,7 @@
 export function reopen(chapter:number){
  const url=new URL(location.href)
  url.searchParams.set('cm-retry',Date.now().toString(36))
- url.hash=chapter?'domain-'+chapter:'domain'
+ url.hash='domain-'+chapter
  location.replace(url.href)
 }
 

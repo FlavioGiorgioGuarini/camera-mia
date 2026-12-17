@@ -25,7 +25,7 @@ const sponsorEmail='mailto:'+email+'?subject='+encodeURIComponent(t.myRoom+' · 
 // The only alternate entry is an explicit Domain warning, never a game launch.
 const entrance=`(()=>{
  const root=document.documentElement
- const game=/^#domain(?:-[1-8])?$/.test(location.hash)
+ const game=/^#domain(?:-[0-8])?$/.test(location.hash)
  if(location.hash&&!game)try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
  if('scrollRestoration'in history)history.scrollRestoration='manual'
  if(location.pathname===${JSON.stringify(base)}){

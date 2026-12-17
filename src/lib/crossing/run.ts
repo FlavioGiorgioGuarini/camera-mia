@@ -139,7 +139,9 @@ export function run(host:HTMLElement,o:Options){
  const light=btn(actions,'light','F ◉',()=>{lantern=!lantern});light.setAttribute('aria-label',uiText.light)
  const sprint=btn(actions,'run',uiText.run,()=>{runFast=!runFast})
  const use=btn(actions,'use','E',()=>{tap=true}),jump=btn(actions,'skip',uiText.skip,()=>skip=true)
- const tip=make('div',ui,'tip',`WASD  ${t.move}    ⇧  ${uiText.run}    E  ${uiText.use}    F  ${uiText.light}    Esc  ${t.pause}`)
+ const shortcuts=`WASD  ${t.move}    ⇧  ${uiText.run}    E  ${uiText.use}    F  ${uiText.light}    Esc  ${t.pause}`
+ const tip=make('div',ui,'tip',shortcuts+'\n'+uiText.lock)
+ make('i',ui,'aim').setAttribute('aria-hidden','true')
  const overlay=make('section',root,'panel');overlay.tabIndex=-1
  for(const e of [objective,detail,text,overlay,use,jump])e.dir='auto'
  const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
@@ -170,11 +172,23 @@ export function run(host:HTMLElement,o:Options){
   }
   w.yaw+=d.yaw;w.pitch=clamp(w.pitch+d.pitch,-1.35,1.35)
  }
+ let locked=false
+ function unlock(){
+  locked=false
+  if(document.pointerLockElement===canvas)document.exitPointerLock()
+ }
+ function captureMouse(){
+  if(!canvas.requestPointerLock||document.pointerLockElement)return
+  // Browsers can deny capture, including after Esc. Drag is always available.
+  try{Promise.resolve(canvas.requestPointerLock()).catch(()=>{})}catch{}
+ }
  canvas.onpointerdown=e=>{
   if(state!=='play'||e.button!==0||finger)return
-  if(document.pointerLockElement!==canvas){
-   try{canvas.setPointerCapture(e.pointerId)}catch{return}
+  if(document.pointerLockElement===canvas){
+   if(!w.cinematic)tap=true
+   return
   }
+  try{canvas.setPointerCapture(e.pointerId)}catch{return}
   const {clientX:x,clientY:y}=e
   let call=-1
   if(w.gaze&&w.gaze.signal>=0){
@@ -188,10 +202,10 @@ export function run(host:HTMLElement,o:Options){
   if(finger?.id===e.pointerId){
    if(e.pointerType==='mouse'&&!(e.buttons&1)){finger=undefined;return}
    const dx=e.clientX-finger.x,dy=e.clientY-finger.y
-   if(!finger.drag&&w.cinematic&&Math.hypot(dx,dy)<(e.pointerType==='touch'?8:4))return
+   if(!finger.drag&&Math.hypot(dx,dy)<(e.pointerType==='touch'?8:3))return
    finger.drag=true
    steer(dx,dy,true);finger.x=e.clientX;finger.y=e.clientY
-  }else if(!finger&&e.pointerType==='mouse'&&!e.buttons&&Math.hypot(e.movementX,e.movementY)<150)steer(e.movementX,e.movementY)
+  }
  }
  canvas.onpointerup=e=>{
   if(finger?.id!==e.pointerId)return
@@ -200,13 +214,21 @@ export function run(host:HTMLElement,o:Options){
   if(state!=='play'||end.drag||Math.hypot(e.clientX-end.x,e.clientY-end.y)>(e.pointerType==='touch'?8:4))return
   if(end.signal>=0&&end.signal===w.gaze?.signal)tap=true
   else if(end.action&&end.action===w.actions?.[0]?.run)end.action()
+  else if(e.pointerType==='mouse'&&!w.cinematic&&!w.actions&&!w.driving)captureMouse()
  }
  canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(finger?.id===e.pointerId)finger=undefined}
- document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas)steer(e.movementX,e.movementY)},{signal})
- canvas.ondblclick=()=>{if(!touch&&state==='play'&&!w.cinematic&&canvas.requestPointerLock)Promise.resolve(canvas.requestPointerLock()).catch(()=>{})}
- document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&state==='play')menu('pause')},{signal})
+ document.addEventListener('mousemove',e=>{
+  if(locked&&document.pointerLockElement===canvas&&Number.isFinite(e.movementX+e.movementY))steer(e.movementX,e.movementY)
+ },{signal})
+ document.addEventListener('pointerlockchange',()=>{
+  const wasLocked=locked
+  locked=document.pointerLockElement===canvas
+  finger=undefined
+  if(locked&&(state!=='play'||w.cinematic||w.actions||w.driving))unlock()
+  else if(wasLocked&&!locked&&state==='play')menu('pause')
+ },{signal})
  function reset(){
-  if(document.pointerLockElement===canvas)document.exitPointerLock()
+  unlock()
   releaseUse();keys.clear();finger=undefined;held=tap=skip=runFast=false;pads.forEach(f=>f())
  }
  const code=(k:string)=>Number(keys.has(k))
@@ -302,7 +324,7 @@ export function run(host:HTMLElement,o:Options){
   if(next==='loading'||next==='lost'){make('p',overlay,'wait','···');return}
   if(next==='pause'){
    btn(overlay,'main',t.resume,resume)
-   make('p',overlay,'help',touch?uiText.touch:tip.textContent!+' · '+uiText.lock)
+   make('p',overlay,'help',touch?uiText.touch:tip.textContent!)
    row(t.sensitivity,sens,.15,2.4,v=>sens=v)
    row(t.volume,volume,0,1,v=>{volume=v;o.setVolume(v);levels()})
    option(site.music,music,v=>{music=v;levels()})
@@ -492,6 +514,7 @@ export function run(host:HTMLElement,o:Options){
    const reading=chapter===1&&!!w.actions
    root.classList.toggle('cr-reading',reading)
    root.classList.toggle('cr-film',w.cinematic)
+   if(locked&&(w.cinematic||w.actions||w.driving))unlock()
    root.classList.toggle('cr-driving',!!w.driving);jump.hidden=!w.cinematic||!!w.driving||reading||(chapter===3&&!!w.actions);tip.hidden=touch||elapsed>7||w.cinematic
    light.setAttribute('aria-pressed',String(lantern));sprint.setAttribute('aria-pressed',String(f.run))
    bar.style.transform='scaleX('+clamp(w.hp/1200,0,1)+')'
