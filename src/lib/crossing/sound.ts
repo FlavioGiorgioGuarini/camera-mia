@@ -1,4 +1,5 @@
 import {encounterText} from './mars-lines'
+import {localVoiceFor} from './local-voice'
 import {keys,speech} from './voices'
 import takes from './takes.json'
 import {gameContext} from '../audio'
@@ -115,18 +116,18 @@ export function orchestra(lang:string){
  const phrases=['first','afterFirst','second','afterSecond'] as const
  let duet:AudioBuffer|undefined
  const engine=typeof window!=='undefined'&&'speechSynthesis' in window?window.speechSynthesis:undefined
- function localVoice(){
-  return engine?.getVoices().find(v=>v.localService&&v.lang.split('-')[0]===lang.split('-')[0])
- }
  function endUtterance(){
   if(utterance){utterance=undefined;engine?.cancel()}
  }
  async function narration(chapter:number){
   const k=++token
   if(![0,4,6,7,8].includes(chapter))return
-  local=dubbed?undefined:localVoice()
+  const selected=dubbed?undefined:await localVoiceFor(engine,lang,720,abort.signal)
+  if(k!==token)return
+  local=selected
   const guide=chapter===0
-  if(local&&!dubbed&&guide)return
+  // Mars still needs the recorded alien language even with a local voice.
+  if(local&&chapter!==6)return
   if(chapter===6&&!local){
    void load('duet-'+(dubbed?lang:'en')).then(buffer=>{
     if(k!==token)return
