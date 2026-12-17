@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {fx,hushSea,touchSound} from './audio'
+import {fx,tide,touchSound} from './audio'
 import {duration,tackle} from './angling'
 import {names} from './landing'
 import './balcony.css'
@@ -63,6 +63,7 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
   index=-1
   if(engaged('window'))change('window')
   if(!engaged('sash'))change('sash')
+  tide('balcony')
   ui.hidden=false;dialog.classList.add('atSea')
   hint.textContent=look;dayLabel();tally();readout.textContent=''
   fish.textContent=cast;fish.disabled=false
@@ -70,7 +71,8 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
  }
  function stop(){
   if(ui.hidden)return
-  rig?.hide();ui.hidden=true;dialog.classList.remove('atSea');hushSea()
+  rig?.hide();ui.hidden=true;dialog.classList.remove('atSea')
+  tide(engaged('sash')?'window':'inside')
  }
  function exit(){
   if(departure>0)return

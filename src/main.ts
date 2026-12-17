@@ -44,7 +44,7 @@ const watch='IntersectionObserver' in window?new IntersectionObserver(entries=>{
 }):undefined
 import {vision,band} from './lib/catalog'
 import {kit,sequencerClock,playPad,adjust} from './lib/performance'
-import {controls,fx,touchSound,hushSea,gameContext,strike,readStereo,keyboardNote,playing,toggle,update,play} from './lib/audio'
+import {controls,fx,touchSound,hushSea,tide,gameContext,strike,readStereo,keyboardNote,playing,toggle,update,play} from './lib/audio'
 const visit=el<HTMLDialogElement>('visit'),card=el<HTMLDialogElement>('card'),body=el('body'),computer=el<HTMLDialogElement>('computer'),game=el<HTMLDialogElement>('game')
 let room:Awaited<ReturnType<typeof import('./lib/room').createRoom>>|undefined
 let booted=false,low=matchMedia('(prefers-reduced-motion: reduce)').matches,still=matchMedia('(prefers-reduced-motion: reduce)').matches,volume=.4,cleanup:(()=>void)|undefined
@@ -108,7 +108,8 @@ function quit(){
  room?.leaveWater()
  const dispose=cleanup;cleanup=undefined;dispose?.();game.replaceChildren();game.close()
  restoreMix()
- room?.resume()
+ if(room)room.resume()
+ else {tide('inside');returnFromGame=true}
 }
 type Visit={chapter:number;data?:unknown}
 async function cross(music:boolean,visitData:Visit){
@@ -125,7 +126,7 @@ async function cross(music:boolean,visitData:Visit){
  card.close()
  const gate=visit.open&&!still?room?.cross():undefined
  const hold=gate?.ready
- setVolume(volume);fx(78,-.2,1.4);void play('mirror',music&&!!hold)
+ tide('away');setVolume(volume);fx(78,-.2,1.4);void play('mirror',music&&!!hold)
  const close=btn('×',quit);close.className='cancel-load';close.setAttribute('aria-label',t.back)
  const destination='Domain  /  '+labels(lang).names[visitData.chapter]+' …'
  game.textContent=hold?'':destination;game.append(close)
@@ -164,7 +165,7 @@ async function cross(music:boolean,visitData:Visit){
  }catch(err){if(current()){console.error(err);quit();panel(t.error)}}
  finally{if(ticket===trip)isLoading=false}
 }
-game.addEventListener('cancel',e=>{if(!cleanup){e.preventDefault();quit()}})
+game.addEventListener('cancel',e=>{if(e.target===game&&!cleanup){e.preventDefault();quit()}})
 function channels(input:boolean){
  const bank=document.createElement('div')
  bank.className='channels';bank.dir='ltr';body.append(bank)
@@ -610,22 +611,28 @@ async function enterRoom(signal?:AbortSignal,progress?:(percent:number)=>void){
 }
 // One shell for the entire visit. Closing the studio always returns to its Mac.
 const direct=()=>/^#domain(?:-[0-8])?$/.test(location.hash)
+let returnFromGame=false
 let backToMac:(()=>void)|undefined
 function boot(){
  if(backToMac||redirecting||card.open||game.open)return
  if(location.hash)history.replaceState(history.state,'',location.pathname+location.search)
  backToMac=terminal(visit,enterRoom,()=>{
-  room?.clean(false)
+  hushSea();room?.clean(false)
   if(room?.engaged('fan'))room.act('fan')
   room?.printSign()
   room?.pause()
- },()=>room?.resume())
+ },()=>room?.resume(),returnFromGame)
 }
 el('leave').onclick=()=>backToMac?.()
+// The browser's modal stack dispatches cancel to its topmost interaction.
+// Holding the key must not dismiss the next dialog or toggle pause twice.
+window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&e.repeat&&(visit.open||game.open||card.open))e.preventDefault()
+},true)
 visit.addEventListener('cancel',e=>{
  if(e.target!==visit)return
  e.preventDefault()
- if(!document.documentElement.hasAttribute('data-arriving'))backToMac?.()
+ if(!document.documentElement.hasAttribute('data-arriving'))room?.cancelView()
 })
 // Explicit game links retain their warning and do not allocate a spare renderer.
 if(!redirecting){

@@ -1,6 +1,6 @@
 import {handling,passage} from './objects-foley'
 import {pitches as scale,voice,panFor} from './groove'
-import {surf,movement} from './tactile'
+import {tidalLoop,movement} from './tactile'
 import {base} from './catalog'
 type Cue='home'|'mirror'|'threat'
 let ctx:AudioContext,main:GainNode,fxBus:GainNode,music:GainNode,filter:BiquadFilterNode,level:GainNode
@@ -46,7 +46,12 @@ let source:AudioBufferSourceNode|undefined,gain:GainNode|undefined
 const buffers=new Map<Cue,Promise<AudioBuffer>>()
 export const controls={music:.48,fx:.32,gain:levels[4],cutoff:16500,mono:false}
 function init(){
- if(!ctx){
+ const replace=ctx?.state==='closed'
+ if(!ctx||replace){
+ if(replace){
+  ++revision;start=0;source=gain=coast=undefined
+  input.length=matrix.length=meters.length=0
+ }
  ctx=new AudioContext()
  main=ctx.createGain();main.gain.value=.82;main.connect(ctx.destination)
  fxBus=ctx.createGain();fxBus.connect(main);music=ctx.createGain();filter=ctx.createBiquadFilter()
@@ -72,8 +77,12 @@ function init(){
   channel.connect(meter);meters.push(meter)
  }
  update()
+ if(replace){
+  if(seaPosition)tide(seaPosition)
+  if(active)void play(cue)
  }
- if(ctx.state==='suspended')void ctx.resume()
+ }
+ if(ctx.state!=='running'&&ctx.state!=='closed'&&!document.hidden)void ctx.resume().catch(()=>{})
 }
 export function update(){
  levels[4]=controls.gain
@@ -122,29 +131,43 @@ export function memorySound(kind:'ring'|'tape',side?:0|1){
 }
 let coast: {source:AudioBufferSourceNode,gain:GainNode}|undefined
 export function hushSea(){
+ seaPosition=undefined
  if(!coast)return
  coast.gain.gain.setTargetAtTime(0,ctx.currentTime,.054)
  coast.source.stop(ctx.currentTime+.31);coast=undefined
 }
-function tide(){
- const rate=24000,duration=11
- const clip=ctx.createBuffer(2,rate*duration,rate)
- for(const side of [0,1] as const)surf(clip.getChannelData(side),rate,side)
+let water:AudioBuffer|undefined
+type SeaPosition='inside'|'window'|'balcony'|'away'
+let seaPosition:SeaPosition|undefined
+export function tide(where:SeaPosition){
+ seaPosition=where
+ if(!coast&&where==='away')return
+ const volume={inside:.21,window:.59,balcony:1,away:0}[where]
+ init()
+ if(coast){
+  coast.gain.gain.setTargetAtTime(volume,ctx.currentTime,.13)
+  return
+ }
+ if(!water){
+  const rate=24000
+  water=ctx.createBuffer(2,rate*11,rate)
+  for(const side of [0,1] as const)tidalLoop(water.getChannelData(side),rate,side)
+ }
  const source=ctx.createBufferSource(),gain=ctx.createGain()
- source.buffer=clip;source.connect(gain).connect(fxBus)
+ source.buffer=water;source.loop=true;source.connect(gain).connect(fxBus)
+ gain.gain.value=0;gain.gain.setTargetAtTime(volume,ctx.currentTime,.12)
  source.onended=()=>{
   source.disconnect();gain.disconnect()
   if(coast?.source===source)coast=undefined
  }
- source.start(ctx.currentTime+.19)
+ source.start()
  coast={source,gain}
 }
 export function touchSound(id:string,opening:boolean,hz:number){
- if(id==='sash')hushSea()
+ if(id==='sash')tide(opening?'window':'inside')
  if(id!=='sash'&&id!=='window'&&id!=='chair'&&id!=='phone'&&id!=='fan'&&id!=='mic'&&id!=='buds'&&id!=='ath'&&id!=='aiaiai'&&id!=='desk'){fx(hz);return}
  if(!controls.fx||document.hidden)return
  init()
- if(id==='sash'&&opening)tide()
  const samples=movement(id,opening,ctx.sampleRate)
  const sound=ctx.createBuffer(1,samples.length,ctx.sampleRate)
  sound.copyToChannel(samples,0)
@@ -172,6 +195,7 @@ export function transport(){
  return {time:(ctx.currentTime-start)%source.loopEnd,duration:source.loopEnd,buffer:source.buffer}
 }
 export async function play(next:Cue=cue,on=true){
+ if(ctx?.state==='closed'){active=false;init()}
  cue=next;active=on;const token=++revision
  document.dispatchEvent(new Event('cm:music'))
  if(!on){fade(.22);return}
@@ -189,7 +213,16 @@ export async function play(next:Cue=cue,on=true){
 }
 export function mix(next:Cue){if(next!==cue){cue=next;if(active)void play(next)}}
 export function toggle(){void play(cue,!active)}
-document.addEventListener('visibilitychange',()=>{if(ctx)void (document.hidden?ctx.suspend():ctx.resume())})
+document.addEventListener('visibilitychange',()=>{
+ if(!ctx)return
+ if(document.hidden)void ctx.suspend().catch(()=>{})
+ else init()
+})
+function wakeAudio(){if(ctx&&ctx.state!=='running')init()}
+window.addEventListener('pageshow',wakeAudio)
+window.addEventListener('focus',wakeAudio)
+window.addEventListener('pointerdown',wakeAudio,{passive:true,capture:true})
+window.addEventListener('keydown',wakeAudio,true)
 
 // Reuse the context unlocked by the visitor's gesture, also on iOS.
 export function gameContext(){init();return ctx}

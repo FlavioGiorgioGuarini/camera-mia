@@ -1,6 +1,7 @@
 import {navigator,follow,verge,carAngle,parkedX,bodyGap,settle,trunkRadius} from './forest-space'
 import {hollow} from './forest-elm'
 import {hunter,pursuit as roadChase} from './forest-hunt'
+import {ambush} from './forest-ambush'
 import {forestSound} from './forest-sound'
 import * as T from 'three'
 import type {World,Frame,Factory} from './api'
@@ -138,7 +139,9 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
   const vehicle=coupe(root,map,w.high),chassis=vehicle.body,beam=vehicle.beam.intensity
   const monster=fibre(root,map,w.high,w.mild)
   const jaw=monster.body
-  const stranger=stalker(road,map,w.mild)
+  const stranger=stalker(road,map,w.mild,w.high)
+  const breach=ambush()
+  let recoil=0
   const quake=collapse(root,road,map,siteBase,w.high),rewind=rewindAudio(w.audio)
   const anchor=vec()
   const red=new T.PointLight(0xe54427,2,7)
@@ -314,7 +317,21 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
   }
   function hunt(f:Frame,walking:boolean){
     const j=jaw.position,p=w.pos
-    const d=hypot(p.x-j.x,p.z-j.z),h=rise(f.dt)
+    const h=rise(f.dt)
+    recoil=Math.max(0,recoil-f.dt)
+    const cut=breach(f.dt,{x:p.x,z:p.z,yaw:w.yaw,distance:hypot(p.x-j.x,p.z-j.z),
+      angle:facing(j.x,j.z),pages:count,height:h,blocked:w.mild||w.reduced||stage!=='woods'||rest>0||tuning>=0||w.hp<=0},
+      field,(x,z)=>places.some(([u,v])=>hypot(u-x,v-z)<2.25))
+    if(cut?.signal)w.sound('rush',-.72*cut.signal)
+    if(cut?.arrive){
+      const {x,z,side}=cut.arrive
+      j.set(x,field.floor(x,z),z)
+      jaw.rotation.y=Math.atan2(p.x-x,p.z-z)
+      brain.signal(p.x,p.z)
+      rest=.88;recoil=.85
+      w.sound('growl',-.35*side)
+    }
+    const d=hypot(p.x-j.x,p.z-j.z)
     const end=stage==='verge',ground=end?pavement:field,track=end?roadHunt:forestHunt
     const clear=ground.clear(j.x,j.z,p.x,p.z,.12)
     const targetAngle=facing(j.x,j.z),pan=-Math.sin(targetAngle)
@@ -327,7 +344,8 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
     })
     const {phase,x,z,entry,speed,beam,spent,blind}=result
     const search=phase==='search'||phase==='listen'||phase==='still'
-    const attack=active?result.strike:0,tension=active?result.wind:0
+    const snap=ease(recoil,0,.62)
+    const attack=active?result.strike:snap,tension=active?result.wind:snap
     const startX=j.x,startZ=j.z
     const stride=active&&(!clear||d>r+.27)?Math.min(Math.max(0,d-bodyGap(h)),speed*(signal===3?.76:1)*f.dt):0
     const moving=track.step(j,h,x,z,stride,f.time,entry)
@@ -496,19 +514,26 @@ function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Retu
       ember.intensity=.12+(w.reduced?.04:.24*(.5+.5*Math.cos(b.z*.1*Math.PI))**4)
       // It overtakes the driver on the shoulder and falls back when the next barrier approaches.
       const runner=overtake(elapsed,f.dt,brake>0)
-      const reach=ease(runner.z,5.25,8.48)
+      // The car travels along -Z. Independent of steering, keep the approach
+      // on the shoulder until the figure is safely clear of the bonnet.
+      const ahead=ease(-runner.z,4.6,10.2)
+      const reach=ahead*(w.mild?.21:.73)
       const x=runner.x*(1-.82*reach)+b.x*.77*reach
-      const z=runner.z-(w.mild?2.36:4.34)*reach
-      const rush=Math.max(runner.rush,reach)
-      const turn=runner.turn*(1-reach)+(Math.PI+Math.atan2(x-b.x,z))*reach
-      if(reach>.85&&!startled){
+      const z=runner.z+2.6*reach
+      const rush=Math.max(runner.rush,ahead)
+      const face=Math.atan2(b.x-.382-x,-z)
+      const twist=ease(-runner.z,1.3,9)
+      const arc=face-runner.turn
+      const turn=runner.turn+twist*Math.atan2(Math.sin(arc),Math.cos(arc))
+      if(ahead>.85&&!startled){
         startled=true;w.sound(w.mild?'rush':'growl',clamp((x-b.x)*.34,-1,1))
-      }else if(reach<.1)startled=false
+      }else if(ahead<.1)startled=false
       stalker.position.set(x,0,b.z+z)
       stalker.rotation.y=turn
-      red.position.set(x*.78,3.8,stalker.position.z+.7-2.85*reach)
-      red.intensity=(w.mild?1.5:6.7)*rush*(1+.78*reach)
-      stranger.pose(4.77*1.46+elapsed*2.17,rush,-x*.072)
+      red.position.set(x+.85,4.4,stalker.position.z-1.6+3.6*twist)
+      red.color.setHex(w.mild?0xf38352:0xff9a86)
+      red.intensity=(w.mild?1.5:5.7)*rush*(1+1.6*reach)
+      stranger.pose(4.77*1.46+elapsed*2.17,rush,clamp(Math.atan2(Math.sin(face-turn),Math.cos(face-turn)),-1,1)*ease(-runner.z,-1,3))
       if(hit>=0){
         gates.hit(hit,lanes[hit],w.reduced)
         w.sound('impact',-lanes[hit])

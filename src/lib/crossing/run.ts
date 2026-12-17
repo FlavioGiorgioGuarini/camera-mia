@@ -48,6 +48,11 @@ export function run(host:HTMLElement,o:Options){
  const r=new T.WebGLRenderer({antialias:!o.lite,powerPreference:'high-performance'})
  const glass=liquidView(r)
  const sound=orchestra(o.lang),keys=new Set<string>()
+ // A permanently closed clock cannot drive a level. Preserve the checkpoint
+ // and let the studio rebuild its audio graph on the next gesture.
+ sound.audio.ctx.addEventListener('statechange',()=>{
+  if(sound.audio.ctx.state==='closed')o.onExit()
+ },{signal})
  let importFailed=false
  let state:'loading'|'play'|'pause'|'dead'|'end'|'lost'|'fail'='loading'
  let w:World,l:Level|undefined,torch:T.SpotLight,frame=0,last=0,elapsed=0,speech=0,injury=0
@@ -249,7 +254,13 @@ export function run(host:HTMLElement,o:Options){
   keys.add(e.code)
  },{signal,capture:true})
  window.addEventListener('keyup',e=>keys.delete(e.code),{signal})
- host.addEventListener('cancel',e=>{e.preventDefault();if(state==='play')menu('pause');else if(state==='pause')resume();else o.onExit()},{signal})
+ host.addEventListener('cancel',e=>{
+  if(e.target!==host||e.defaultPrevented)return
+  e.preventDefault()
+  if(state==='play')menu('pause')
+  else if(state==='pause')resume()
+  else o.onExit()
+ },{signal})
  const suspend=()=>{
   if(state==='play')menu('pause')
   else if(state==='loading'&&ashore){ashore.pause();sound.pause()}
@@ -361,7 +372,12 @@ export function run(host:HTMLElement,o:Options){
   const lit=lantern&&!w.cinematic&&chapter!==6
   torch.visible=chapter===1||lit||(chapter===2&&!w.headlight)
   torch.intensity=lit?(w.beam??115):0
-  if(chapter===1){torch.shadow.autoUpdate=lit;torch.shadow.needsUpdate=lit}
+  if(chapter===1){
+   // A saved chase can start before the torch has ever been on. Both
+   // cameras still sample a shadow texture in every lit material.
+   torch.shadow.autoUpdate=lit
+   torch.shadow.needsUpdate=lit||!torch.shadow.map
+  }
  }
  let land:ReturnType<typeof shore>|undefined
  async function start(visit:Visit,washedAshore=false){

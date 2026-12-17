@@ -19,7 +19,7 @@ import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {gear,vision} from './catalog'
 import {makeStudio} from './studio'
-import {hushSea,keyboardNote,touchSound} from './audio'
+import {tide,keyboardNote,touchSound} from './audio'
 import {nearestPad} from './push'
 import {adjust,kit,playPad} from './performance'
 export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string>,open:(id:string)=>void,progress?:(percent:number)=>void){
@@ -285,10 +285,14 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    if(dialog.open)settings.focus({preventScroll:true})
   }
  }
- dialog.addEventListener('cancel',e=>{
-  if(dialog.classList.contains('clean')){e.preventDefault();clean(false)}
-  else if(mode==='balcony'){e.preventDefault();trip.exit()}
- })
+ function cancelView(){
+  if(mode==='balcony'){
+   if(dialog.classList.contains('clean'))clean(false)
+   trip.exit()
+  }else if(dialog.classList.contains('clean'))clean(false)
+  else return false
+  return true
+ }
  dialog.addEventListener('close',()=>{if(mode==='balcony')home();clean(false)})
  const wallGallery=gallery(s,targets)
  const letter=signedPaper(t.credits,t.myRoom)
@@ -452,6 +456,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const movingKeys=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e']
  dialog.onkeydown=e=>{
   if(crossing||document.documentElement.hasAttribute('data-arriving'))return
+  if(e.key==='Escape'&&e.repeat){e.preventDefault();return}
   const k=e.key.toLowerCase(),hidden=dialog.classList.contains('clean')
   if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.code==='KeyH'||(hidden&&(e.code==='Enter'||e.code==='Space')))){
    e.preventDefault();if(!e.repeat)clean(!hidden);return
@@ -710,10 +715,16 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   focus('mirror');motionPath.update(2,c.position,aim,goal,look)
  }
  function pause(){
-  hushSea();running=false;cancelAnimationFrame(frame);stopWalk();resetSensors()
+  running=false;cancelAnimationFrame(frame);stopWalk();resetSensors()
   gate?.cancel();unmask()
  }
- function resume(){if(running||lost||document.hidden||!dialog.open||document.querySelector('#cvScreen[open],#showcase[open],#acknowledgements[open]'))return;running=true;resize();lastTime=performance.now();frame=requestAnimationFrame(draw)}
+ function resume(){
+  if(lost||document.hidden||!dialog.open||document.querySelector('#cvScreen[open],#showcase[open],#acknowledgements[open],#game[open]:not(.diving,.surfacing),#computer[open]'))return
+  const phase=document.documentElement.dataset.arriving
+  if(!crossing&&(phase===undefined||phase==='enter'))tide(mode==='balcony'?'balcony':engaged('sash')?'window':'inside')
+  if(running)return
+  running=true;resize();lastTime=performance.now();frame=requestAnimationFrame(draw)
+ }
  let closeup:ReturnType<typeof inspection>|undefined
  function inspect(id:string,label:string){
   const view=inspection(r,targets[id],label,reduced)
@@ -734,5 +745,5 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  el.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;clean(false);pause();note(t.lost)})
  el.addEventListener('webglcontextrestored',()=>{lightRoom();reflect.invalidate();lost=false;status.textContent='';state()})
  window.addEventListener('resize',resize);resize();home();motionPath.update(2,c.position,aim,goal,look)
- return {balcony,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
+ return {balcony,cancelView,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
 }

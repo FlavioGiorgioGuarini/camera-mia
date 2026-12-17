@@ -1,6 +1,7 @@
 import type {Reach} from './forest-space'
 import {terminations,insulation} from './forest-plug'
 import {thorax} from './forest-pulse'
+import {splitFace,tollEyes,tollCage} from './forest-mask'
 import {roots,sheaths} from './forest-grip'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import * as T from 'three'
@@ -19,6 +20,7 @@ export function fibre(root:T.Group,glow:T.Texture,high:boolean,mild:boolean){
   const skull=mesh(head,globe,black)
   skull.scale.set(.081,.109,.074)
   const heartbeat=thorax(body,head,glow,high)
+  const mask=splitFace(head,high,mild)
   const lamp=halo(head,glow,0xff452e,0,0,.079,.36,.63)
   const count=high?28:17,segments=high?14:10
   const bundle=sheaths(count,segments,high?10:6)
@@ -132,9 +134,13 @@ export function fibre(root:T.Group,glow:T.Texture,high:boolean,mild:boolean){
     const tilt=.12-.28*dazzle+.33*stretched+Math.min(.73,h*.6/distance)*.66
     head.rotation.set(tilt+.098*Math.sin(clock),.21*Math.sin(clock*.64),.18+.19*Math.sin(clock*.48)-.57*stretched)
     head.position.set(.017*Math.sin(clock*1.35),.81-.089*stretched,.04+.122*stretched+.041*flex)
+    const front=Math.max(.055,eyeZ-head.position.z)
+    mask.pose(dt,clock,attack,stretched,flex,dazzle,
+      Math.atan2(eyeX-head.position.x,front)-head.rotation.y,
+      Math.atan2(head.position.y-1.6/h,front)-head.rotation.x)
     iris.rotation.z=.19*Math.sin(clock)+.56*stretched
     pupil.scale.set(.008+.012*pulse-.005*dazzle,.017+.024*stretched,.014)
-    lamp.material.opacity=.56+.17*pulse-.22*dazzle
+    lamp.material.opacity=(mild?1:.56)*(.56+.17*pulse-.22*dazzle)
     lamp.material.color.setHex(mild?0xf4ba64:0xff452e).lerp(stunned,dazzle)
     light.color.setHex(mild?0xf8d277:0xff4a29).lerp(stunned,dazzle)
     glass.color.setHex(mild?0xa9d0ce:0xff784d).lerp(stunned,dazzle)
@@ -225,6 +231,7 @@ export function fibre(root:T.Group,glow:T.Texture,high:boolean,mild:boolean){
   })
   return {body,pose,comfort:(low:boolean)=>{
     mild=low
+    mask.comfort(low)
     flesh.color.setHex(low?0x604836:0x69190f)
     glass.color.setHex(low?0xa9d0ce:0xff784d)
     light.color.setHex(low?0xf8d277:0xff4a29)
@@ -232,7 +239,7 @@ export function fibre(root:T.Group,glow:T.Texture,high:boolean,mild:boolean){
   }}
 }
 
-export function stalker(scene:T.Group,glow:T.Texture,mild:boolean){
+export function stalker(scene:T.Group,glow:T.Texture,mild:boolean,high=true){
   // The Tollkeeper. The neck bows over an asymmetric coat of tar and exposed sinews.
   const b=group(scene),body=group(b,0,3.54),head=group(body,0,1.89,.38)
   const rand=seed(942)
@@ -250,19 +257,21 @@ export function stalker(scene:T.Group,glow:T.Texture,mild:boolean){
       }
     }
   })
-  const porcelain=ceramic(0xe4ddca,.04,.62),black=ceramic(0x171418,.14,.56)
-  const rust=ceramic(mild?0x423e38:0x821b0f,.1,.32),tooth=ceramic(0xe9d9c3)
+  const porcelain=ceramic(0xe4ddca,.04,.48),black=ceramic(0x221f23,.14,.39)
+  const rust=ceramic(mild?0x534b47:0x5c121b,.1,.24),tooth=ceramic(0xe9d9c3)
+  porcelain.emissive.setHex(0x272324)
+  tooth.emissive.setHex(0x483e30)
   porcelain.map=porcelain.bumpMap=skin;porcelain.bumpScale=.046
   rust.map=rust.bumpMap=skin;rust.bumpScale=.07
   black.bumpMap=skin;black.bumpScale=.12
-  const ball=new T.SphereGeometry(1,15,12)
+  const ball=new T.SphereGeometry(1,high?15:10,high?12:7)
   const ellipse=(p:T.Group,m:T.Material,x:number,y:number,z:number,a:number,d:number,c:number)=>{
     const part=mesh(p,ball,m,x,y,z)
     part.scale.set(a,d,c)
     return part
   }
   function skinOf(p:T.Group,m:T.Material,levels:number[][]){
-    const g=new T.LatheGeometry(levels.map(([y,r])=>new T.Vector2(r,y)),24)
+    const g=new T.LatheGeometry(levels.map(([y,r])=>new T.Vector2(r,y)),high?24:14)
     const v=g.getAttribute('position')
     for(let i=0;i<v.count;i++){
       const [y,,scale,offset]=levels[i%levels.length]
@@ -274,7 +283,7 @@ export function stalker(scene:T.Group,glow:T.Texture,mild:boolean){
   }
   function cord(p:T.Group,m:T.Material,r:number,points:number[][]){
     const c=new T.CatmullRomCurve3(points.map(([x,y,z])=>vec(x,y,z)))
-    return mesh(p,new T.TubeGeometry(c,12,r,5),m)
+    return mesh(p,new T.TubeGeometry(c,high?12:7,r,high?5:4),m)
   }
   skinOf(body,black,[[-.38,.22,.85,-.06],[-.06,.39,.66,-.08],[.3,.24,.71,-.09],[.56,.31,.89,-.06],[.96,.55,.86,-.07],[1.27,.64,.65,-.08],[1.45,.53,.61,-.02],[1.6,.24,.73,.02],[1.72,.17,1,.22],[1.81,.06,.94,.33]])
   skinOf(head,porcelain,[[-.54,.02,1,.29],[-.48,.14,.53,.26],[-.32,.19,.59,.22],[-.15,.28,.84,.13],[0,.4,.91,0],[.15,.418,.96,-.015],[.28,.39,.96,0],[.46,.32,.93,-.03],[.52,.23,.94,-.04],[.58,.015,1,-.05]])
@@ -298,7 +307,7 @@ export function stalker(scene:T.Group,glow:T.Texture,mild:boolean){
     ellipse(head,rust,s*.178,.056,.331,.174,.144,.067).rotation.z=s*.27
     ellipse(head,black,s*.171,.059,.362,.151,.12,.064).rotation.z=s*.27
     const eye=group(head,.172*s,.042,.423)
-    eyes.push(eye)
+    eyes.push(eye);eye.visible=mild
     ellipse(eye,pupil,0,0,.001,.019,.016,.009)
     ellipse(eye,black,.002,0,.01,.004,.014,.003)
     ellipse(head,porcelain,.238*s,-.073,.309,.115,.045,.072).rotation.z=s*.74
@@ -329,34 +338,41 @@ export function stalker(scene:T.Group,glow:T.Texture,mild:boolean){
     for(const limb of [hip,arm]){
       const out=limb===arm,h=out?2.16:1.75,r=out?.165:.22
       limb.rotation.z=s*(out?.217:.082)
-      ellipse(limb,black,0,0,0,r,.212,r)
-      skinOf(limb,black,[[-h,.072,1,.06],[-h*.74,.099,.96,0],[-h*.32,r,.97,.019],[-.16,r*.94,1,0],[.08,.12,.91,0]])
+      ellipse(limb,black,0,0,0,r*1.3,.244,r*1.15)
+      skinOf(limb,black,[[-h,.089,1,.06],[-h*.935,.104,1,.057],[-h*.84,.074,1,.035],
+        [-h*.62,r*.76,1.18,.014],[-h*.48,r*.92,1.13,.027],[-h*.29,r*.82,.96,.027],
+        [-.37,r*1.09,1,.01],[-.17,r*1.22,1,0],[.08,.13,.91,0]])
       const joint=group(limb,0,-h,.056)
       if(out)elbows.push(joint);else knees.push(joint)
-      ellipse(joint,rust,0,0,0,.112,.143,.117)
-      skinOf(joint,out?porcelain:black,[[-h,.067,.9,.09],[-h*.6,.094,.87,.014],[-h*.31,.144,.86,-.053],[-h*.16,.131,1,-.032],[0,.078,1,0]])
+      ellipse(joint,rust,0,0,0,.133,.153,.143)
+      skinOf(joint,black,[[-h,.077,1,.101],[-h*.92,.082,.97,.085],[-h*.84,.061,.9,.083],
+        [-h*.63,.067,.86,.036],[-h*.43,.108,.9,-.016],[-h*.32,.154,.92,-.046],
+        [-h*.21,.156,1,-.049],[-h*.113,.117,1,-.028],[0,.096,1,0]])
       for(let j=0;j<3;j++){
         const d=(j-1)*.059
         cord(joint,rust,.015,[[d,.06,.089],[d+.02,-h*.19,.095],[d,-h*.41,.065],[d*.64,-h*.7,.091],[d*.74,-h*.93,.132]])
       }
-      ellipse(joint,black,0,-h,.137,.129,.114,.235)
+      ellipse(joint,black,0,-h,.137,out?.152:.129,.114,.235)
       if(out)for(let j=0;j<5;j++){
         const d=(j-2)*.048
         cord(joint,porcelain,.017,[[d,-h,.19],[d*1.34,-h-.19,.28],[d*1.46,-h-.29,.46],[d*1.38,-h-.22,.56]])
       }
-      if(out&&s===1)cord(joint,porcelain,.065,[[0,-h,.15],[.15,-h-.12,.69],[.18,-h+.44,1.18],[.01,-h+1.6,1.4]])
+      if(out){
+        cord(joint,porcelain,.033,[[-s*.076,-h+.07,.11],[-s*.218,-h-.066,.24],[-s*.22,-h-.185,.36],[-s*.1,-h-.21,.48]])
+        if(s===1)cord(joint,porcelain,.046,[[0,-h,.15],[.05,-h-.12,.69],[.05,-h+.44,1.18],[.01,-h+1.6,1.4]])
+      }
     }
   }
   // Scraps of a soaked, split mantle. Each strip has its own irregular hem.
   // A single geometry and two alternating batches flex behind the rib cage.
   const shreds=[group(body,0,1.42,-.19),group(body,0,1.4,-.23)]
-  const raincoat=new T.MeshStandardMaterial({color:0x241e1b,side:T.DoubleSide,roughness:.57,map:skin,bumpMap:skin,bumpScale:.044})
-  const tar=ceramic(0x231318,.19,.4)
+  const raincoat=new T.MeshStandardMaterial({color:0x2d3036,side:T.DoubleSide,roughness:.42,map:skin,bumpMap:skin,bumpScale:.044})
+  const tar=ceramic(0x221d21,.19,.36)
   for(let i=0;i<78;i++){
     const a=TAU*(i+.22*rand())/78,s=Math.cos(a),c=Math.sin(a)
     const p=shreds[i%2],len=.4+rand()**.34*(2.5-.81*c+.36*s)
     if(c>.56&&s>-.56)continue
-    const g=new T.PlaneGeometry(1,1,3,14),v=g.attributes.position
+    const g=new T.PlaneGeometry(1,1,high?3:2,high?14:8),v=g.attributes.position
     for(let k=0;k<v.count;k++){
       const u=v.getX(k),t=.5-v.getY(k),theta=a+u*(.12+rand()*.07)+.053*Math.sin(t*7+a*3)
       const width=.38+.2*Math.cos(t*6)*Math.exp(-t*3)+.48*t+.068*Math.sin(16*a+t*7)
@@ -402,7 +418,14 @@ export function stalker(scene:T.Group,glow:T.Texture,mild:boolean){
   })
   b.traverse(child=>{if(child instanceof T.Mesh)recycled.delete(child.geometry)})
   recycled.forEach(g=>g.dispose())
-  return {body:b,comfort:(low:boolean)=>rust.color.setHex(low?0x534b47:0x821b0f),pose:(time:number,threat=0,gaze=0)=>{
+  const stare=tollEyes(head,mandible,mild,high)
+  const cage=tollCage(body,head,arms,elbows,mild,high)
+  return {body:b,comfort:(low:boolean)=>{
+    rust.color.setHex(low?0x534b47:0x5c121b)
+    stare.comfort(low)
+    cage.comfort(low)
+    eyes.forEach(g=>{g.visible=low})
+  },pose:(time:number,threat=0,gaze=0)=>{
     let reach=0
     for(let i=0;i<2;i++){
       const beat=4.2*time+i*Math.PI
@@ -425,6 +448,8 @@ export function stalker(scene:T.Group,glow:T.Texture,mild:boolean){
     head.rotation.y=gaze-body.rotation.y
     mandible.rotation.x=.12+open*.26
     mandible.scale.y=.74+.25*breath+.66*open
+    stare.pose(time,open,gaze)
+    cage.pose(time,open,breath)
     eyes.forEach((g,i)=>{
       g.scale.y=.93-.921*Math.max(0,Math.cos(1.71*time+.11*i))**65
       g.position.x=(i?1:-1)*.172+.018*Math.sin(time*.73)

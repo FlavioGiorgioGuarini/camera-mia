@@ -2,7 +2,7 @@ import {strict as assert} from 'node:assert'
 import {registerHooks} from 'node:module'
 import {readFileSync} from 'node:fs'
 import {Group,PerspectiveCamera,Box3,Vector3} from 'three'
-import {surf,movement} from '../src/lib/tactile.ts'
+import {surf,movement,tidalLoop} from '../src/lib/tactile.ts'
 const scope=new URL('../src/lib/',import.meta.url)
 const hooks=registerHooks({resolve(name,context,next){
  if(context.parentURL?.startsWith(scope.href)&&/^\.\/[a-z-]+$/.test(name))name+='.ts'
@@ -103,3 +103,14 @@ for(const data of pair){
 }
 assert(!pair[0].every((n,i)=>n===pair[1][i]))
 console.log('Harbour · visibility, pivots, reversal, stills, reduced motion and stereo wash OK')
+
+for(const side of [0,1]){
+ const data=new Float32Array(24000*11)
+ tidalLoop(data,24000,side)
+ assert(Math.abs(data.at(-1)-data[0])<.2)
+ for(let i=0;i<data.length;i+=2400){
+  const window=data.subarray(i,i+2400)
+  assert(window.reduce((s,n)=>s+n*n,0)/window.length>.00001)
+ }
+}
+console.log('PASS · sea loop has energy throughout the splice on both channels')

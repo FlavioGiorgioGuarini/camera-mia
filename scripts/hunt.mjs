@@ -8,6 +8,31 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {hunter,pursuit} from '../src/lib/crossing/forest-hunt.ts'
 import {roots} from '../src/lib/crossing/forest-grip.ts'
+import {ambush,landing} from '../src/lib/crossing/forest-ambush.ts'
+import {Ground} from '../src/lib/crossing/forest-space.ts'
+
+const sight={x:0,z:0,yaw:0,distance:36,angle:Math.PI,height:7,pages:4,blocked:false}
+const clearing=new Ground(),bunker=new Ground()
+bunker.rect(0,-2,18,.6,0,0,true)
+assert(!landing(bunker,sight,1),'no landing under a roof')
+for(const hz of [30,60,120]){
+ const tick=ambush(),never=()=>false
+ let cue=-1,visits=0
+ for(let i=0;i<hz*14;i++){
+  const cut=tick(1/hz,sight,clearing,never)
+  if(cut?.signal)cue=i/hz
+  if(cut?.arrive){
+   visits++
+   assert(cue>4.7&&i/hz-cue>=.82)
+   assert(Math.hypot(cut.arrive.x,cut.arrive.z)>5)
+  }
+ }
+ assert.equal(visits,1)
+ for(const skip of [{blocked:true},{pages:0},{distance:7},{angle:0}]){
+  const watch=ambush()
+  for(let i=0;i<hz*10;i++)assert(!watch(1/hz,{...sight,...skip},clearing,never))
+ }
+}
 
 for (const fps of [30,60,120]){
  const dt=1/fps

@@ -114,3 +114,15 @@ export function surf(data:Float32Array,rate:number,side:0|1){
   data[i]=sound*(.73+.16*wind)*level
  }
 }
+
+// Overlap the two fades so the sea does not fall silent or click at the seam.
+export function tidalLoop(data:Float32Array,rate:number,side:0|1){
+ const overlap=Math.round(1.8*rate),end=data.length
+ const wash=new Float32Array(end+overlap)
+ surf(wash,rate,side)
+ data.set(wash.subarray(0,end))
+ for(let i=0;i<overlap;i++){
+  const head=Math.min(1,i/(.66*rate)),tail=1-i/overlap
+  data[i]=(wash[i]+wash[end+i])/Math.hypot(head,tail)
+ }
+}
