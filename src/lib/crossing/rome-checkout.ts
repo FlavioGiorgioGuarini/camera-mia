@@ -1,3 +1,5 @@
+import {coffeeStation} from './rome-coffee'
+import {machine} from './rome-coffee-cycle'
 import {register} from './rome-kiosk'
 import {visitor} from './rome-visitor'
 import {glaze} from './rome-glaze'
@@ -139,12 +141,14 @@ function gate(w:World,shop:T.Group,a:Art){
  return {slide,prepare,cost:till.cost}
 }
 
-export function* nightShop(w:World,a:Art,shop:T.Group,text:typeof labels.it){
+export function* nightShop(w:World,a:Art,shop:T.Group,text:typeof labels.it,buy?:(food:number)=>void){
  yield* fixtures(a,shop)
  yield
  const items=yield* groceries3d(w,shop,a)
  yield
  const sound=counterAudio(w.audio),{slide,prepare,cost}=gate(w,shop,a)
+ yield
+ const bar=yield* coffeeStation(w,shop,sound)
  yield
  const lacquer=glaze(w,shop,a.stone)
  const marks=groceries.map((item,i)=>{
@@ -160,12 +164,21 @@ export function* nightShop(w:World,a:Art,shop:T.Group,text:typeof labels.it){
   return ['↑','↖','←','↙','↓','↘','→','↗'][(8+Math.round(Math.atan2(Math.sin(angle),Math.cos(angle)) * 8/tau))%8]
  }
  let queued=false,delay=0,hits=0
- function tick(f:Frame,food:number,streetReady:boolean){
+ function tick(f:Frame,food:number,streetReady:boolean,cups=0){
   lacquer.tick(f.dt)
   const {pos,camera}=w
   if(!paying){
-   w.move(f,canShop,3.2,5.1)
-   const {item,pay,units}=counter(pos.x,pos.z,food)
+   if(!bar.active())w.move(f,canShop,3.2,5.1)
+   const drink=bar.update(f,cups)
+   if(drink.captured){
+    queued=false
+    items.stow();items.tick(f.dt,food)
+    slide(food,0,f.dt,0)
+    return {food,leave:false,beam:.089,coffee:drink.active,drank:drink.drank}
+   }
+   const coffee=drink.near&&cups<3
+   const {item,pay:atTill,units}=counter(pos.x,pos.z,food)
+   const pay=atTill&&!drink.near
    const detail=item>=0?names[item]+' · '+boosts[item]:!food?text.choose:direction(pos.x-kiosk.x,pos.z-kiosk.z)+' '+text.checkout
    const action=item>=0?text.take+' · '+cost(1):pay?text.pay+' · '+cost(units):''
    // In portrait, the side aisles fall outside the field of view.
@@ -174,13 +187,18 @@ export function* nightShop(w:World,a:Art,shop:T.Group,text:typeof labels.it){
      const glyph=food&(1<<i)?'✓':direction(pos.x-aisle(i),pos.z-Math.max(-1.45,Math.min(1.45,pos.z)))
      return '\u2066'+glyph+' '+name+'\u2069'
     }).join('   '):''
-   w.hud(text.shop+' '+units+'/3',detail+guide,action)
-   if(!pay)queued=false
+   const hint=drink.near&&cups>=3?bar.text[6]:cups<3&&pos.z<2.1&&!pay&&!guide
+    ?direction(pos.x-machine.x,pos.z-machine.z)+' '+bar.text[0]+' · '+cups+'/3':''
+   if(coffee)w.hud(bar.text[0]+' · '+cups+'/3',text.shop+' '+units+'/3',bar.text[1])
+   else w.hud(text.shop+' '+units+'/3',detail+guide+(hint?'\n'+hint:''),action)
+   if(!pay||coffee)queued=false
+   if(coffee){items.tick(f.dt,food);slide(food,0,f.dt,0);return {food,leave:false,beam:1.04}}
    if(f.pressed&&item>=0){
     food|=1<<item
     sound.take(item,aisle(item)-pos.x);w.say(names[item]+' · '+boosts[item],1.39)
     items.take(item)
-    w.checkpoint({area:'store',food,meters:0,count:0,bells:0})
+    if(buy)buy(food)
+    else w.checkpoint({area:'store',food,meters:0,count:0,bells:0})
    }else if((f.pressed||queued)&&pay){
     queued=!streetReady
     if(queued){
@@ -250,5 +268,5 @@ export function* nightShop(w:World,a:Art,shop:T.Group,text:typeof labels.it){
   camera.quaternion.copy(q).slerp(aim,arrive)
   return {food,leave:time>=(w.reduced?p.latch+.36:p.end)}
  }
- return {tick,prepare,draw:lacquer.draw,warmup:lacquer.warmup,dispose(){sound.dispose();lacquer.dispose()}}
+ return {tick,prepare,pause:sound.silence,draw:lacquer.draw,warmup:lacquer.warmup,dispose(){sound.dispose();lacquer.dispose()}}
 }

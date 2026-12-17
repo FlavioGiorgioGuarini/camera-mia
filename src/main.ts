@@ -125,7 +125,7 @@ function quit(){
  }
 }
 type Visit={chapter:number;data?:unknown}
-async function cross(music:boolean,visitData:Visit){
+async function cross(music:boolean,visitData:Visit,replay=false){
  if(isLoading||activeTrip)return
  if(!room){
   const probe=document.createElement('canvas').getContext('webgl2')
@@ -174,7 +174,7 @@ async function cross(music:boolean,visitData:Visit){
   const {run}=module
   if(!current())return
   game.replaceChildren()
-  cleanup=run(game,{hold,onVisible,lang,lite:room?.light()??innerWidth<800,reduced:still,low,volume,setVolume,music,onExit:quit,visit:visitData})
+  cleanup=run(game,{replay,hold,onVisible,lang,lite:room?.light()??innerWidth<800,reduced:still,low,volume,setVolume,music,onExit:quit,visit:visitData})
  }catch(err){if(current()){console.error(err);quit();panel(t.error)}}
  finally{if(ticket===trip)isLoading=false}
 }
@@ -301,7 +301,9 @@ function openObject(id:string){
  if(id==='trophies'&&room){
   panel(awardWords(lang).title,id)
   room.focus(id)
-  onPanelClose=awardsCard(body,lang,room.awardsView())
+  onPanelClose=awardsCard(body,lang,room.awardsView(),undefined,()=>{
+   void cross(controls.music>0,{chapter:2,data:{area:'street',cups:3}},true)
+  })
   return
  }
  if(visit.open)award('object',id)

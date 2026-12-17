@@ -101,6 +101,10 @@ define('ending.both',17,6,2,true,all(['ending.solo','ending.choir']))
 // A later discovery cannot renumber earlier impressions.
 define('above',1,3,1,true)
 catalog[108].designPercent=3
+define('caffeine',2,2)
+catalog[109].designPercent=12
+define('diablo',2,4,1,true)
+catalog[110].designPercent=.5
 
 function current(m:Medal,s:Save){return Math.min(m.target,meters[m.id](s))}
 function has(s:Save,key:string){return Object.hasOwn(s.earned,key)}
@@ -143,6 +147,7 @@ function parse(raw:string):Save|undefined{
  }
  if((s.best['ix.fast']||s.best['ix.resolve']||s.best['ix.acrostic']||s.best['end.9'])&&s.best['ix.fragments']!==23)return
  if((s.best['end.9']||s.best['ix.fast'])&&!s.best['ix.resolve'])return
+ if(s.best.diablo&&!s.best.caffeine)return
  if((s.best['bari.full']||s.best['bari.last'])&&!s.best.theatre)return
  return s
 }
@@ -243,6 +248,10 @@ export function unlock(id:number):boolean{
 }
 export function award(event:string,value?:number|string):boolean{
  switch(event){
+  // Milestones, never click counters. Only the live third coffee in
+  // chapter II emits 'diablo'. It also implies the first on a resumed run.
+  case 'caffeine':return value===undefined&&recordRun({caffeine:1})
+  case 'diablo':return value===undefined&&recordRun({caffeine:1,diablo:1})
   case 'above':return value===undefined&&recordRun({above:1})
   case 'chapter':return integer(value,0,8)&&recordRun({['end.'+value]:1})
   case 'object':return typeof value==='string'&&(room.includes(value)||extras.includes(value))&&recordRun({['room.'+value]:1})

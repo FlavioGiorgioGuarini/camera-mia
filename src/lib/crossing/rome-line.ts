@@ -5,6 +5,7 @@ type Route={pts:readonly Vector3[],lengths:readonly number[],size:number}
 // Keep the surveyed metre marks for encounters, bells and checkpoints. Only
 // the geometry between them changes. Match the pavement filter in rome-art.
 export const laneExtent=1.81
+export const speedCap=(cups=0)=>cups===3?600:cups===1||cups===2?320:240
 export function rideLine({pts,lengths,size}:Route){
   const knots=pts.map((p,i)=>({p,s:lengths[i]}))
     .filter(({p},i)=>!i||i===pts.length-1||p.distanceTo(pts[i-1])>2)
@@ -61,7 +62,9 @@ export function rideLine({pts,lengths,size}:Route){
 
   // Bound lateral acceleration on the faster, outside lane. Work in m²/s²
   // so braking distance is linear and the final fractional metre is exact.
-  const n=Math.ceil(size),speed2=new Float64Array(n+1)
+  // Both tables use the 240 km/h clock. At 600, reserve more of the extra
+  // speed for straights. 23 / 2.5² keeps the tightest bends steerable.
+  const n=Math.ceil(size),speed2=new Float64Array(n+1),overdrive2=new Float64Array(n+1)
   for(let i=n-1;i>=0;i--){
     const {vx,vz,ax,az}=sample(i)
     const speed=Math.hypot(vx,vz)
@@ -69,22 +72,38 @@ export function rideLine({pts,lengths,size}:Route){
     const lateral=turn*(speed+laneExtent*turn)
     // Ease off the brake over the last few metres, including at low FPS.
     const brake=Math.min(13,5+Math.max(0,size-i-1)*2)
-    speed2[i]=Math.min((240/3.6)**2,9/lateral,speed2[i+1]+2*brake*Math.min(1,size-i))
+    const stop=2*brake*Math.min(1,size-i)
+    speed2[i]=Math.min((240/3.6)**2,9/lateral,speed2[i+1]+stop)
+    overdrive2[i]=Math.min((240/3.6)**2,(23/2.5**2)/lateral,overdrive2[i+1]+stop)
   }
   // Limit the exit as well as the approach. This avoids an abrupt release
   // of the speed cap where curvature tends to zero after a bend.
-  for(let i=1;i<n;i++)speed2[i]=Math.min(speed2[i],speed2[i-1]+2*10)
-  function limitAt(s:number){
+  for(const table of [speed2,overdrive2])
+    for(let i=1;i<n;i++)table[i]=Math.min(table[i],table[i-1]+2*10)
+  function limitAt(s:number,cups=0){
     if(s>=size)return 0
+    const table=cups===3?overdrive2:speed2
     const t=Math.max(0,s),i=Math.floor(t),u=(t-i)/Math.min(1,size-i)
-    return Math.min(240,3.6*Math.sqrt(speed2[i]*(1-u)+speed2[i+1]*u))
+    return Math.min(240,3.6*Math.sqrt(table[i]*(1-u)+table[i+1]*u))*(speedCap(cups)/240)
   }
-  function advance(s:number,kph:number,dt:number,throttle:number,brake:number,mild:boolean){
-    const cruise=mild?116:154
-    const target=Math.min(limitAt(s),(cruise+(240-cruise)*throttle)*(1-brake))
-    const change=Math.max(-dt*(brake>.15?91:68),Math.min(target-kph,dt*(29+36*throttle)))
-    const speed=Math.max(0,Math.min(240,kph+change))
-    return {speed,metres:Math.min(size,s+dt*speed/3.6)}
+  function advance(s:number,kph:number,dt:number,throttle:number,brake:number,mild:boolean,cups=0){
+    const cap=speedCap(cups),scale=cap/240
+    const cruise=(mild?116:154)*(cups===3?2:scale)
+    const desired=(cruise+(cap-cruise)*throttle)*(1-brake)
+    // Keep the original one-step response on the stock bike. Boosted
+    // profiles sample every metre of the road, even at 20 Hz. Encounter
+    // checks use the entire swept interval [s,metres] once per frame.
+    const steps=cap===240?1:Math.max(1,Math.ceil(dt*cap/3.6))
+    const h=dt/steps,rate=h*scale*scale
+    let speed=kph,metres=s
+    for(let i=0;i<steps;i++){
+      const target=Math.min(limitAt(metres,cups),desired)
+      const change=Math.max(-rate*(brake>.15?91:68),Math.min(target-speed,rate*(29+36*throttle)))
+      speed=Math.max(0,Math.min(cap,speed+change))
+      metres=Math.min(size,metres+h*speed/3.6)
+      if(metres>=size&&cap>240){speed=0;break}
+    }
+    return {speed,metres}
   }
 
   // Test the whole parking bay against the inside lane. A car parallel to

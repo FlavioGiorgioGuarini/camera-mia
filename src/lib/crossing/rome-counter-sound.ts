@@ -117,10 +117,48 @@ export function counterAudio(audio:World['audio']){
   part(.496,.743,.133,184,179,.015,.16)
   part(.524,.706,.146,189,182,.013,.26)
  }
- function dispose(){
-  closed=true
+ // The mill, pump and liquid are short overlapping bursts. Time them from
+ // the foreground frame clock, so pausing or skipping never leaves a loop.
+ function espresso(cue:'switch'|'mill'|'water'|'valve'|'paper'|'sip'|'gulp'|'breath',i=0){
+  const part=gesture('espresso/'+cue,.044)
+  if(!part)return
+  if(cue==='switch'){
+   part(0,.068,.002,954,512,.049,.12)
+   part(.036,.16,.003,1704,1704,.023,.12)
+   part(.008,.127,.005,450,96,.093,.12,.09,.93)
+  }else if(cue==='mill'){
+   const speed=1-.047*Math.sin(1.7*i)
+   part(0,.237,.054,160*speed,213*speed,.022,-.08)
+   part(0,.206,.051,1150*speed,624,.16,-.08,-.03,.82)
+   part(.029,.172,.028,4840,2750*speed,.074,.09,.03,2.4)
+   part(.036,.072,.002,472,118,.027,.08)
+  }else if(cue==='water'){
+   const pitch=650+i*53
+   part(0,.24,.048,96,98,.018,-.04)
+   part(0,.245,.068,1930,490,.143,-.06,.08,.56)
+   part(.014,.092,.008,pitch,pitch*1.41,.016,-.079)
+   part(.051,.14,.006,pitch*.68,pitch*1.18,.012,.079)
+  }else if(cue==='valve'){
+   part(0,.368,.043,4900,2300,.17,.1,.14,1.3)
+   part(.057,.147,.008,695,1040,.017,-.09)
+   part(.22,.225,.006,1397,1397,.024,0)
+  }else if(cue==='paper'){
+   part(0,.18,.022,2850,1800,.13,.24,.09,.85)
+   part(.042,.126,.012,634,476,.021,.17)
+   part(.108,.077,.003,880,592,.018,.13)
+  }else if(cue==='sip'){
+   part(0,.43,.115,1650,3120,.165,.12,0,1.6)
+   part(.096,.28,.086,496,816,.053,0,0,6)
+  }else if(cue==='gulp'){
+   part(0,.218,.019,320,99,.036,0)
+   part(.024,.218,.041,520,215,.12,0,0,2.1)
+   part(.125,.138,.016,124,201,.025,0)
+  }else part(0,.55,.098,530,350,.136,0,0,1.97)
+ }
+ function silence(){
   for(const stop of playing)stop()
   last.clear()
  }
- return {take,coin,tap,slide,visitor,dispose}
+ function dispose(){closed=true;silence()}
+ return {take,coin,tap,slide,visitor,espresso,silence,dispose}
 }

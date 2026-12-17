@@ -11,7 +11,7 @@
     "dev": "astro dev",
     "preview": "astro preview",
     "check": "tsc --noEmit",
-    "test": "node scripts/local-voice.mjs && node scripts/dialogue-mix.mjs && node scripts/performance.mjs && node scripts/look.mjs && node scripts/studio.mjs && node scripts/sea.mjs && node scripts/hunt.mjs && node scripts/unwired.mjs && node scripts/nightmare.mjs && node scripts/forest-dread.mjs && node scripts/above-nightmare.mjs && node scripts/forest-rungs.mjs && node scripts/test-awards.mjs && node scripts/alert.mjs && node scripts/test-cabinet.mjs && node scripts/smoke.mjs"
+    "test": "node scripts/local-voice.mjs && node scripts/dialogue-mix.mjs && node scripts/performance.mjs && node scripts/look.mjs && node scripts/studio.mjs && node scripts/sea.mjs && node scripts/hunt.mjs && node scripts/unwired.mjs && node scripts/nightmare.mjs && node scripts/forest-dread.mjs && node scripts/above-nightmare.mjs && node scripts/forest-rungs.mjs && node scripts/test-awards.mjs && node scripts/alert.mjs && node scripts/test-cabinet.mjs && node scripts/rome-coffee.mjs && node scripts/rome-v12.mjs && node scripts/rome-overdrive.mjs && node scripts/smoke.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "5.3.2",

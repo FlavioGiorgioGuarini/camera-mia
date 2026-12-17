@@ -1,4 +1,7 @@
-import {laneExtent} from './rome-line'
+import {laneExtent,speedCap} from './rome-line'
+import {cues,type overdrive} from './rome-overdrive'
+import type {diablo} from './rome-diablo'
+import {v12} from './rome-v12'
 import {transmission} from './rome-dials'
 import {roadReverse} from './rome-reverse'
 import {wakeSound} from './rome-wake-sound'
@@ -13,6 +16,14 @@ import {createHorde} from './rome-horde'
 import type labels from './rome-hud.json'
 
 type Copy=typeof labels.it
+type Protocol={cups:number;car?:ReturnType<typeof diablo>;score?:ReturnType<typeof overdrive>}
+const cuts=['popUp','doorOpen','doorClose','dashboard','ignition','acceleration'] as const
+const redline=[92,172,278,425,600]
+function ratioAt(kph:number){
+  let index=0
+  while(index<4&&kph>=redline[index])index++
+  return index
+}
 const wrap=(r:number)=>Math.atan2(Math.sin(r),Math.cos(r))
 const followed=(n:number,target:number,dt:number,rate:number)=>n+(target-n)*(1-Math.exp(-rate*dt))
 export const bellsAt=[610,1540,2320]
@@ -37,12 +48,12 @@ function motor(audio:World['audio']){
   })
   let last=0
   return {
-    tune(speed:number,boost:number,mild:boolean){
+    tune(speed:number,boost:number,mild:boolean,overdrive:number){
       const now=ctx.currentTime,{index:gear,pitch}=transmission(speed)
       if(last!==gear)output.gain.setTargetAtTime(.016,now,.024)
       output.gain.setTargetAtTime((mild?.043:.071)*(.45+.38*speed/240+.17*boost),now+(gear===last?0:.056),.078)
-      filter.frequency.setTargetAtTime(264+speed*3.63+boost*147,now,.092)
-      for(const {tone,multiple} of oscillators)tone.frequency.setTargetAtTime(pitch*multiple,now,.044)
+      filter.frequency.setTargetAtTime(264+speed*3.63+boost*147+overdrive*560,now,.092)
+      for(const {tone,multiple} of oscillators)tone.frequency.setTargetAtTime(pitch*multiple*(1+overdrive*(multiple-1)*.008),now,.044)
       last=gear
     },
     stop(){
@@ -52,7 +63,7 @@ function motor(audio:World['audio']){
   }
 }
 
-export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,pan:number)=>void,tail:T.PointLight,shade:T.Texture){
+export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,pan:number)=>void,tail:T.PointLight,shade:T.Texture,protocol:()=>Protocol){
   const rig=group(roads)
   rig.visible=false
   const model=yield* createBike(rig,w.high)
@@ -82,12 +93,31 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
   let launched=false,third=false,age=0,side=0,lean=0,kph=0,motion=0
   let engine:ReturnType<typeof motor>,warned=-1,mid=0,intro=false,active=false
   let inRearView=false,keepView=false
+  const engineVT=v12(w.audio)
+  let cups=0,car:Protocol['car'],score:Protocol['score'],cutTime=0
   function mount(s:number,chase:boolean){
+    const option=protocol()
+    cups=option.cups
+    car=cups===3?option.car:undefined
+    score=cups===3?option.score:undefined
+    if(cups===3&&(!car||!score))throw Error('Missing Diablo driver')
     active=rig.visible=w.cinematic=w.driving=w.headlight=true
     airborne=-1;wings(-1)
     keepView=s>street.size-revealAt+2;third=chase;launched=false;side=lean=kph=age=motion=0
     intro=s<1;mid=s>1280?2:0
-    w.kph=0
+    model.bike.visible=!car;model.cockpit.visible=false
+    contact.visible=true;contact.scale.set(car?2.16:1,1,car?1.57:1)
+    if(car&&score){
+      intro=false
+      launched=s>0||score.time()>=cues.gameplay
+      if(launched){
+        if(score.time()<cues.gameplay)score.skip()
+        engineVT.hit('acceleration',w.mild)
+      }else third=false
+      cutTime=score.time()
+      w.driving=launched
+    }
+    w.kph=w.driving?0:undefined
     cam.far=Math.max(1050,far);cam.updateProjectionMatrix()
     warned=-1;inRearView=false
   }
@@ -95,23 +125,27 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     if(!active)return
     active=rig.visible=w.cinematic=w.driving=w.headlight=model.cockpit.visible=false
     tail.intensity=0
+    car?.hide();engineVT.pause()
     engine?.stop();engine=undefined;sound.pause()
     w.kph=undefined;cam.far=far;cam.zoom=zoom;cam.updateProjectionMatrix()
   }
-  function obstacles(f:Frame,prev:number,s:number){
+  function obstacles(f:Frame,prev:number,s:number,bellDistance:number){
     let target='',danger=0
+    const warn=car?clamp(kph/3.6*(w.mild?1.8:1.55),200,260):Math.max(w.mild?69:48,kph/3.6*(w.mild?1.87:1.55))
     for(const mob of mobs)mob.visible=false
     for(const e of encounters){
       const distance=e.at-s
-      if(distance< -17||distance>154)continue
+      if(distance< -17||distance>Math.max(154,warn))continue
       const sideTarget=e.side
       const laneHint=sideTarget>0?text.right:text.left
       const threat=clamp(1-Math.abs(distance)/76,0,1)
       danger=Math.max(danger,threat)
-      if(distance>0&&distance<Math.max(w.mild?69:48,kph/3.6*(w.mild?1.87:1.55))&&!target){
+      if(distance>0&&distance<warn&&distance<bellDistance&&!target){
         target=laneHint+'  '+Math.ceil(distance)+' '+text.meter
         if(launched&&warned!==e.at){warned=e.at;w.sound(w.mild?'pulse':'growl',-sideTarget*.55)}
       }
+      // A warning may lead the visible pool. Don't reuse a body early.
+      if(distance>154)continue
       for(let j=0;j<(e.double?2:1);j++){
         const mob=mobs[(e.slot+j)%mobs.length]
         const d=e.at+j*1.49+(distance>0?Math.min(11,distance*.15):0)
@@ -133,7 +167,22 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
   }
   function tick(f:Frame,prev:number,bells:number){
     const dt=f.dt,steer=clamp(f.right,-1,1),throttle=clamp(f.forward,0,1),brake=clamp(-f.forward,0,1)
-    if(!launched&&f.pressed){
+    const cutting=!!car&&!launched
+    if(cutting&&score){
+      if(f.skip){
+        score.skip()
+        cutTime=score.time()
+        engineVT.hit('acceleration',w.mild)
+      }
+      const now=score.tick(f.mediaDt??dt,0,0,false,0,false)
+      for(const cue of cuts)if(cutTime<cues[cue]&&now>=cues[cue])engineVT.hit(cue,w.mild)
+      cutTime=now
+      if(now>=cues.gameplay){
+        launched=w.driving=true
+        age=0;third=false
+        w.say('DIABLO VT  ·  '+text.colosseum+'  /  '+(w.touch?text.touchRide:text.pedals),2.4)
+      }
+    }else if(!launched&&f.pressed){
       launched=true;age=0;engine=motor(w.audio);w.sound('rush')
       if(w.reduced&&intro)w.say(text.streetIntro,3.5)
     }else if(launched&&f.pressed){
@@ -144,16 +193,21 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     let s=prev
     if(launched){
       age+=dt
-      const step=riding.advance(s,kph,dt,throttle,brake,w.mild)
+      const step=riding.advance(s,kph,dt,throttle,brake,w.mild,cups)
       kph=step.speed;s=step.metres
       const corridor=laneExtent*clamp((street.size-s)/39,0,1)
-      side=clamp(side+dt*steer*(w.mild?6.33:5.72),-corridor,corridor)
+      side=clamp(side+dt*steer*(car?1.45:1)*(w.mild?6.33:5.72),-corridor,corridor)
       motion=followed(motion,steer,dt,13)
       if(!mid&&s>=1344)mid=.001
       if(mid>0&&mid<2)mid+=dt
+      // End the cutaway with at least 110 m to the next bell at 600 km/h.
+      if(car&&mid>0&&s>=bellsAt[1]-110)mid=2
     }
-    const left=street.size-s,ratio=kph/240
-    const {target,danger}=obstacles(f,prev,s)
+    const left=street.size-s,cap=speedCap(cups)
+    const next=bellsAt.find((d,i)=>!(bells&(1<<i))&&s<d&&d-s<Math.max(58,kph/3.6*1.76))
+    const {target,danger}=obstacles(f,prev,s,next===undefined?Infinity:next-s)
+    const ratio=kph/cap
+    const surge=cups===2?T.MathUtils.smoothstep(kph,172,315):0
     if(airborne<0&&launched&&left<revealAt&&!w.reduced){
       airborne=0
       w.sound('rush',-.53)
@@ -167,29 +221,53 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     w.pos.copy(offset(s,side));w.yaw=hd
     const p=w.pos
     const reveal=launched&&!keepView&&!w.reduced&&left<revealAt
-    model.bike.visible=reveal||rear||!launched||third
-    model.cockpit.visible=!model.bike.visible
-    model.bike.position.copy(p);model.bike.rotation.set(0,near,lean,'YXZ')
+    const external=reveal||rear||third
+    model.bike.visible=!car&&(external||!launched)
+    model.cockpit.visible=!car&&!model.bike.visible
+    if(!car){
+      model.bike.position.copy(p);model.bike.rotation.set(0,near,lean,'YXZ')
+    }
     contact.position.copy(p);contact.position.y=.048;contact.rotation.y=near
-    light.position.copy(p);light.position.y=.94
+    if(car)light.position.copy(along(p,near,2.29));else light.position.copy(p)
+    light.position.y=car?.61:.94
     // Dip the headlamp on the approach so the bronze hub keeps its relief.
     light.intensity=(w.high?246:166)*(.025+.975*T.MathUtils.smoothstep(left,1,39))
     light.target.position.copy(offset(Math.min(s+19,street.size),side*.37))
     light.target.position.y=.053
     // The rear lens overhangs the tyre. Light follows the fairing through a
     // bank and brightens under braking, including the automatic slow-downs.
-    tail.position.set(0,.84,1.065).applyQuaternion(model.bike.quaternion).add(p)
-    const braking=kph-limitAt(s+kph/3.6*.28)
+    if(car){tail.position.copy(along(p,near,-2.36));tail.position.y=.56}
+    else tail.position.set(0,.84,1.065).applyQuaternion(model.bike.quaternion).add(p)
+    if(cups===2){
+      light.color.setRGB(1-.48*surge,.863-.09*surge,.68+.32*surge)
+      light.intensity*=1+.17*surge
+    }
+    const braking=kph-limitAt(s+kph/3.6*.28,cups)
     const stop=launched?Math.max(brake,T.MathUtils.smoothstep(braking,0,10)):0
     tail.intensity=followed(tail.intensity,1.35+stop*6.8,dt,16)
-    spray?.(p,near,model.bike.visible?ratio:0,stop,dt)
+    if(car&&score){
+      const index=ratioAt(kph),gear=index+1
+      if(!cutting)cutTime=score.tick(f.mediaDt??dt,kph,gear,throttle>.12,clamp(1-left/120,0,1),true)
+      const active=cutTime>=cues.ignition
+      const start=T.MathUtils.smoothstep(cutTime,cues.ignition,cues.acceleration)
+      const rev=3020*start*(1-T.MathUtils.smoothstep(cutTime,cues.acceleration,cues.gameplay+.32))
+      const rpm=active?clamp(880+rev+7740*kph/redline[index]+throttle*320,780,8990):0
+      const sweep=clamp((Math.max(0,cutTime-cues.ignition)%2.86)/1.07,0,1)
+      const wiper=w.reduced?0:.5-.5*Math.cos(2*pi*sweep)
+      const pedal=launched?throttle:start*.32
+      engineVT.tick(dt,kph,pedal,stop,active?gear:0,rpm,wiper,w.mild)
+      car.tick(cutTime,kph,near,clamp(motion-bend*1.6,-1,1),stop>.15,active?gear:0,rpm,external,dt)
+      light.intensity*=T.MathUtils.smoothstep(cutTime,cues.popUp,cues.popUp+.51)
+      tail.intensity*=T.MathUtils.smoothstep(cutTime,cues.tailLights,cues.tailLights+.25)
+    }
+    spray?.(p,near,model.bike.visible||car&&external?ratio:0,stop,dt)
     const eyeBob=w.reduced?0:Math.sin(f.time*18)*ratio*.007
     if(rear){
       cam.position.copy(offset(s+8.86,side*.16));cam.position.y=1.174
       cam.rotation.set(.408-.025*ratio,hd+pi,0,'YXZ')
     }else if(reveal){
       piazzaCamera(cam,p,left)
-    }else if(model.bike.visible){
+    }else if(model.bike.visible||car&&third){
       // Follow the centreline through hairpins rather than putting the
       // external camera inside a parked car or on the opposite sidewalk.
       if(s>6.36)cam.position.copy(offset(s-5.31,side*.78))
@@ -199,7 +277,7 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
       look.y=launched?1.03:.987
       cam.lookAt(look)
       if(!w.reduced)cam.rotateZ(lean*.23)
-    }else{
+    }else if(!car){
       cam.position.copy(p);cam.position.y=1.349+eyeBob
       cam.rotation.set(-.096,hd+bend*.069,w.reduced?0:lean*.33,'YXZ')
     }
@@ -207,8 +285,8 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     if(rear&&!inRearView)w.say("",0)
     if(inRearView&&!rear)w.say(mid>0?text.pursuit:text.streetIntro,mid>0?1.7:3.2)
     inRearView=rear
-    const scale=zoom*(w.reduced?1:1-.101*ratio)
-    if(cam.zoom!==scale){cam.zoom=scale;cam.updateProjectionMatrix()}
+    const scale=zoom*(w.reduced?1:1-.101*ratio-.035*surge)
+    if((!car||external)&&cam.zoom!==scale){cam.zoom=scale;cam.updateProjectionMatrix()}
     // Use one physical pursuer for the cutaway and both rear views.
     // Charge towards the rider when the engine drops, then break stride.
     const stride=w.reduced?0:age
@@ -218,29 +296,37 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     const pursuit=hd+sway
     giant.position.copy(along(p,pursuit,-distance))
     giant.rotation.y=pursuit+pi
-    giant.visible=rear||model.cockpit.visible
+    giant.visible=rear||model.cockpit.visible||!!car&&launched&&!external
     const threat=rear?1:Math.max(danger,.31+.29*Math.sin(s*.013))
     crowd.animate(w.reduced?0:f.time,threat,w.mild,stride)
     giant.visible=rear
     if(launched)sound.tick(age,ratio,rear,sway*2.7,w.mild)
-    glass.align(p,hd,lean,age)
-    for(const pod of panes)pod.scale.y=.062*Math.min(1,.43+.62*cam.aspect)
-    model.animate(w.reduced?0:f.time,ratio,w.reduced?0:lean)
-    engine?.tune(kph,throttle,w.mild);w.kph=kph
+    if(!car){
+      glass.align(p,hd,lean,age)
+      for(const pod of panes)pod.scale.y=.062*Math.min(1,.43+.62*cam.aspect)
+      model.animate(w.reduced?0:f.time,ratio,w.reduced?0:lean,cap)
+      engine?.tune(kph,throttle,w.mild,surge)
+    }
+    w.kph=w.driving?kph:undefined
     const bell=bellsAt.findIndex((d,i)=>!(bells&(1<<i))&&prev<d&&s>=d&&side>.52)
-    const next=bellsAt.find((d,i)=>!(bells&(1<<i))&&s<d&&d-s<Math.max(58,kph/3.6*1.76))
     const hint=target||(next?text.bellRide+'  '+Math.ceil(next-s)+' '+text.meter:'')
     const instructions=w.touch?text.touchRide:text.steer+' · '+text.pedals
     // Both cutaways occupy obstacle-free stretches. Keep the face clear
     // of labels until the camera is back on the road.
-    if(rear&&!target)w.hud('','',text.camera)
+    if(car&&!launched)w.hud('')
+    else if(rear&&!target)w.hud('','',text.camera)
     else w.hud(text.colosseum+' · '+Math.ceil(left)+' '+text.meter+'  /  '+district(s),
       !launched?instructions:hint||(w.touch?text.touchRide:text.pedals),launched?text.camera:text.mount)
     return {s,bell,stop:s>=street.size,third}
   }
   // The actual bike stays parked in its launch pose as the shutters slide.
   function waiting(){
-    w.headlight=rig.visible=model.bike.visible=true
+    // The score and camera must not start until the checkout lets go.
+    const bike=protocol().cups!==3
+    w.headlight=rig.visible=true
+    model.bike.visible=contact.visible=bike
+    model.cockpit.visible=false
+    light.intensity=bike?w.high?246:166:0
     for(const entity of [...mobs,giant])entity.visible=false
     const p=street.point(0),hd=heading(0,5)
     model.bike.position.copy(p);model.bike.rotation.y=hd
@@ -248,7 +334,16 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     light.position.copy(p);light.position.y=.94
     light.target.position.copy(offset(19,0));light.target.position.y=.053
   }
-  return {mount,dismount,tick,waiting,cockpit:model.cockpit,draw:glass.draw,pause:sound.pause,dispose(){
-    dismount();glass.dispose();sound.dispose()
+  function draw(r:T.WebGLRenderer,t:number,dt:number){
+    if(!car)return glass.draw(r,t,dt)
+    const visible=giant.visible
+    giant.visible=true
+    try{return car.drawMirrors(r,t,dt)}
+    finally{giant.visible=visible}
+  }
+  return {mount,dismount,tick,waiting,cockpit:model.cockpit,draw,
+   pause(){sound.pause();engineVT.pause()},
+   dispose(){
+    dismount();glass.dispose();sound.dispose();engineVT.dispose()
   }}
 }

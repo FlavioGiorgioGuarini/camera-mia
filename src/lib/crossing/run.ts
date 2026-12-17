@@ -20,7 +20,7 @@ const chapters=[()=>import('./sea'),()=>import('./forest'),()=>import('./rome'),
  ()=>import('./flight'),()=>import('./ether'),()=>import('./mars'),()=>import('./return'),()=>import('./bari')]
 const slot='cm.crossing.1'
 type Visit={chapter:number;data?:unknown}
-type Options={hold?:Promise<void>;onVisible?:()=>void;lang:string;lite:boolean;reduced:boolean;low:boolean;volume:number;music:boolean;onExit:()=>void;setVolume:(v:number)=>void;visit:Visit}
+type Options={replay?:boolean;hold?:Promise<void>;onVisible?:()=>void;lang:string;lite:boolean;reduced:boolean;low:boolean;volume:number;music:boolean;onExit:()=>void;setVolume:(v:number)=>void;visit:Visit}
 function release(scene:T.Scene){
  const trash=new Set<T.Material|T.Texture|T.BufferGeometry>()
  scene.traverse(o=>{
@@ -289,6 +289,7 @@ export function run(host:HTMLElement,o:Options){
  }
  function line(key:string,secs=4){say(sound.line(key),secs)}
  function checkpoint(data:unknown){
+  if(o.replay)return
   save={chapter,data:structuredClone(data)}
   try{localStorage.setItem(slot,JSON.stringify(save))}catch{}
  }
@@ -505,6 +506,8 @@ export function run(host:HTMLElement,o:Options){
   if(elapsed>speech)text.textContent=''
   try{
    if(fatal===0)l.tick(f)
+   // A trophy replay is a screening only. Never advance the campaign.
+   if(o.replay&&(w.driving||finished)){o.onExit();return}
    if(chapter===0){
     if(!requested&&!finished&&elapsed>=54)prepareTrees()
     if(w.beacon&&!f.skip)mist(w.beacon)
@@ -520,7 +523,7 @@ export function run(host:HTMLElement,o:Options){
     if(w.mild||fatal>=1.05||f.skip){menu('dead');return}
    }
    injuryView?.render(dt,w.mild,w.reduced)
-   choices();screening();dial(chapter===6&&w.driving&&w.hp>0?w.mach:undefined,chapter===2&&w.hp>0?w.kph:undefined)
+   choices();screening();dial(chapter===6&&w.driving&&w.hp>0?w.mach:undefined,chapter===2&&w.hp>0?w.kph:undefined,w.speedLimit)
    if(finished){if(w.hp>0&&(chapter!==0||!f.skip))award('chapter',chapter);if(chapter===chapters.length-1){try{localStorage.removeItem(slot)}catch{}menu('end')}else void start({chapter:chapter+1},chapter===0&&elapsed>=78&&!f.skip);return}
    if(!w.cinematic){
     w.camera.position.copy(w.pos);w.camera.position.y+=w.eye

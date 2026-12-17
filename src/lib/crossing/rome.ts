@@ -1,4 +1,7 @@
 import {award} from '../awards-game'
+import {diablo} from './rome-diablo'
+import {overdrive} from './rome-overdrive'
+import {speedCap} from './rome-line'
 import {roadWater} from './rome-water'
 import {crossingAt,releaseAt,throughXII,thresholdTime,unlock} from './rome-entry'
 import {portion} from './staging'
@@ -15,7 +18,7 @@ import {Art,amphitheatre,city,clamp,district,group,halo,passage,pi,prng,rung,sha
 
 type Built<T> = T extends Generator<void,infer R> ? R : never
 type Area='store'|'street'|'vault'|'roof'
-type Save={area:Area;food:number;meters:number;count:number;bells:number;chase?:boolean}
+type Save={area:Area;food:number;meters:number;count:number;bells:number;chase?:boolean;cups?:number;hp?:number;score?:number}
 const angle=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 const ar=(n:number)=>['↑','↖','←','↙','↓','↘','→','↗'][(8+Math.round(angle(n)*8/tau))%8]
 export const create:Factory=(w,raw)=>{
@@ -27,6 +30,17 @@ export const create:Factory=(w,raw)=>{
   let area:Area=resume?.area&&['street','vault','roof'].includes(resume.area)?resume.area:'store'
   let food=valid(resume?.food,7),count=valid(resume?.count,12),bells=valid(resume?.bells,7)
   let s=valid(resume?.meters,area==='street'?street.size:passage.size)
+  let cups=valid(resume?.cups,3)
+  const savedHP=valid(resume?.hp,1200)
+  if(savedHP)w.hp=savedHP
+  let car:ReturnType<typeof diablo>|undefined,score:ReturnType<typeof overdrive>|undefined
+  let pending=false,loadingSince=0
+  function prepareCar(){
+    if(cups!==3||car||area==='roof'||area==='vault'||s>=Math.floor(street.size))return
+    car=diablo(w,roads)
+    score=overdrive(w,area==='street'?resume?.score??0:0)
+    loadingSince=performance.now()
+  }
   let checkpointAt=0,flight=0,damageTimer=0,footfall=0
   const a=new Art(),main=group(scene),shop=group(main),roads=group(main),ruins=group(main)
   ruins.visible=roads.visible=false
@@ -103,7 +117,7 @@ export const create:Factory=(w,raw)=>{
   function* streets(){
     const reveal=yield* city(a,roads,high)
     yield* a.flush()
-    if(s<Math.floor(street.size))ride=yield* createRide(w,roads,text,harm,accent,a.contact)
+    if(s<Math.floor(street.size))ride=yield* createRide(w,roads,text,harm,accent,a.contact,()=>({cups,car,score}))
     updateCity=reveal
   }
   function* arena(){
@@ -128,8 +142,9 @@ export const create:Factory=(w,raw)=>{
     }
   }
   function* opening(){
+    prepareCar()
     if(area==='store'){
-      till=yield* nightShop(w,a,shop,text)
+      till=yield* nightShop(w,a,shop,text,items=>{food=items;save()})
       yield* a.flush()
     }else{
       if(area==='street')yield* streets()
@@ -160,7 +175,8 @@ export const create:Factory=(w,raw)=>{
   // The twelfth bone can still be behind us at the start of the ramp.
   const cue=(d:number)=>area==='store'?'store':area==='street'?'rome':
     area==='roof'||(count===12&&d>=rung)?'escape':'sotto-la-dodicesima-arcata'
-  const save=()=>w.checkpoint({area,food,meters:Math.floor(s),count,bells,...(area==='street'?{chase}:{})} satisfies Save)
+  const save=()=>w.checkpoint({area,food,meters:Math.floor(s),count,bells,cups,hp:w.hp,
+    ...(area==='street'?{chase,score:score?.time()}:{})} satisfies Save)
   function enter(next:Area,at=0,fresh=true){
     area=next;s=at;flight=0;w.cinematic=false;w.pitch=0;damageTimer=0;w.eye=1.64
     threshold=-1;closeTime=0
@@ -188,13 +204,15 @@ export const create:Factory=(w,raw)=>{
         if(parked){
           s=street.size;pos.copy(street.point(s));w.yaw=street.heading(s)
         }else{
-          ride!.mount(s,chase)
+          w.speedLimit=speedCap(cups)
+          pending=cups===3
+          if(!pending)ride!.mount(s,chase)
           if(w.touch&&street.size-s>260)w.say(text.stick,6.6)
         }
         updateCity!(pos)
       }else w.say(count===12?text.climb:count?text.flee:text.vaultIntro)
     }
-    w.music(cue(s))
+    w.music(area==='street'&&cups===3&&!parked?'':cue(s))
     if(fresh){save();w.sound('rush')}
   }
   const walk=()=>3.55*((food&2)?1.28:1),sprint=()=>6.97*((food&1)?1.24:1)
@@ -220,9 +238,15 @@ export const create:Factory=(w,raw)=>{
   function storeTick(f:Frame){
     // On very slow hardware the cashier can be reached before the street
     // batches finish. Keep the final interaction, including a one-frame tap.
-    const bill=till!.tick(f,food,!!updateCity)
+    const bill=till!.tick(f,food,!!updateCity,cups)
     food=bill.food;shopBeam=bill.beam??0
-    if(w.cinematic&&!bill.leave){
+    if(bill.drank&&cups<3){
+      cups++
+      if(cups===1)award('caffeine')
+      if(cups===3){award('diablo');prepareCar()}
+      save()
+    }
+    if(w.cinematic&&!bill.leave&&!bill.coffee){
       if(!roads.visible){
         const p=street.point(0)
         shop.rotation.y=approach
@@ -247,6 +271,12 @@ export const create:Factory=(w,raw)=>{
     return ar(yaw(pos,goal)-w.yaw)
   }
   function streetTick(f:Frame){
+    if(pending){
+      if(car?.failed()||(!car?.ready()&&performance.now()-loadingSince>30000))throw Error('Diablo VT unavailable')
+      if(!car?.ready()||!score?.ready()){w.hud('DIABLO VT ···');return}
+      ride!.mount(s,chase)
+      pending=false
+    }
     if(parked){
       if(!vault){w.hud(text.colosseum+' · XII',district(street.size));return}
       w.hud(text.colosseum+' · XII',district(street.size),text.open)
@@ -451,8 +481,8 @@ export const create:Factory=(w,raw)=>{
     if(w.driving&&ride)water.behind(()=>ride!.draw(r,clock,frameTime))
     if(area==='store')till?.draw(r)
     else guard?.beforeRender()
-  },pause(){ride?.pause()},dispose(){
+  },pause(){till?.pause();ride?.pause();score?.pause()},dispose(){
     first.return();backlog.return()
-    water.dispose();till?.dispose();sound.dispose();ride?.dispose()
+    water.dispose();till?.dispose();sound.dispose();ride?.dispose();car?.dispose();score?.dispose()
   }}
 }

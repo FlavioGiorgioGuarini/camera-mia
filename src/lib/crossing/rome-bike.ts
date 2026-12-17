@@ -161,11 +161,11 @@ export function* createBike(parent:T.Object3D,high:boolean){
   }
  }
  let wheelPhase=0,lastTime=0
- function animate(time:number,speed01:number,lean:number){
+ function animate(time:number,speed01:number,lean:number,cap=240){
   const v=T.MathUtils.clamp(speed01,0,1)
   rider.rotation.z=-lean*.145
   rider.rotation.x=.112*v
-  wheelPhase=(wheelPhase-T.MathUtils.clamp(time-lastTime,0,.05)*v*211)%tau
+  wheelPhase=(wheelPhase-T.MathUtils.clamp(time-lastTime,0,.05)*v*211*(cap/240))%tau
   lastTime=time
   for(const wheel of wheels)wheel.rotation.x=wheelPhase
   const camera=cockpit.parent
@@ -175,7 +175,7 @@ export function* createBike(parent:T.Object3D,high:boolean){
    dash.scale.y=ratio/.675
   }
   dash.rotation.z=lean*.113
-  screen(240*v)
+  screen(cap*v)
   enamel.uniforms.phase.value=time*1.74
   enamel.uniforms.glow.value=v
  }

@@ -102,6 +102,7 @@ export function orchestra(lang:string){
   shutter=undefined;open=0;raveGain=1;last=name;cue=undefined;offset=0;start=ctx.currentTime
   const key=++id
   levels(vol,enabled,silent)
+  if(!name){fade();return}
   if(name==='cinema'&&corridor){cue=corridor;begin();return}
   void load(name).then(b=>{
    if(key!==id)return
@@ -275,5 +276,5 @@ export function orchestra(lang:string){
   o.start();o.stop(now+length)
  }
  function dispose(){clear();cached=undefined;abort.abort();active.forEach(n=>n.stop());limiter.disconnect();bus.disconnect()}
- return {audio:{ctx,fx,noise,immersion,stare,raveTime,aperture,face,vocalPower,takeLength},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
+ return {audio:{ctx,fx,musicBus:amb,noise,immersion,stare,raveTime,aperture,face,vocalPower,takeLength},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
 }

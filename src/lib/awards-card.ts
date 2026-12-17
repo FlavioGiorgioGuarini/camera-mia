@@ -24,7 +24,7 @@ const shades=['#c0d8dd','#83dfb0','#78c8ff','#e1b4ff','#ffd998','#ff9fc6','#a0ff
 
 // panel(awardWords(lang).title,'trophies')
 // onPanelClose=awardsCard(body,lang,room.awardsView(),initialIndex)
-export function awardsCard(body:HTMLElement,lang:string,view:Viewer,initialIndex?:number){
+export function awardsCard(body:HTMLElement,lang:string,view:Viewer,initialIndex?:number,onReplay?:()=>void){
  const w=awardWords(lang)
  const locale=lang==='zh'?'zh-Hans':lang==='pt'?'pt-BR':lang
  const [status,completion,prev,next,choose,left,right,less,more,reset,empty,drag,clear]=(controls[locale]||controls.en).split('|')
@@ -107,6 +107,14 @@ export function awardsCard(body:HTMLElement,lang:string,view:Viewer,initialIndex
  const title=el(text,'h3')
  const goal=el(text,'p')
  const detailLine=el(text,'div','aw-data')
+ const replayLabels:Record<string,string>={
+  it:'Rivedi la scena',en:'Replay film',es:'Volver a ver la escena',fr:'Revoir la scène','pt-BR':'Rever a cena',
+  pl:'Obejrzyj ponownie',uk:'Переглянути сцену ще раз',ru:'Повторить сцену',ar:'إعادة عرض المشهد',
+  he:'צפייה חוזרת בסצנה',sw:'Tazama tukio tena',ko:'장면 다시 보기',ja:'映像をもう一度見る','zh-Hans':'重播片段'
+ }
+ const again=replayLabels[locale]||replayLabels.en
+ const replay=button(text,'▶  '+again,again,()=>{if(!replay.hidden)onReplay?.()})
+ replay.hidden=true
  const ratio=el(text,'progress')
  label(ratio,completion)
  const note=el(root,'p','aw-empty',empty)
@@ -180,6 +188,7 @@ export function awardsCard(body:HTMLElement,lang:string,view:Viewer,initialIndex
   label(detail,name(id)+' · '+drag)
   title.textContent=name(id)
   meta.textContent=chapter(area)+' · '+stateNames[d.state]+(d.earnedAt?' · '+date.format(d.earnedAt):'')
+  replay.hidden=!onReplay||catalog[id].key!=='diablo'||!d.unlocked
   goal.textContent=secret(id)?'':w.goals[id]
   ratio.hidden=secret(id)||d.state==='future'||d.target===1
   ratio.max=d.target;ratio.value=d.current

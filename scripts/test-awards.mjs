@@ -9,7 +9,7 @@ const load=(file,id='')=>{
 }
 const ssr=await load('awards-game.ts')
 assert.equal(ssr.unlock(1),false)
-assert.equal(ssr.progress().length,109)
+assert.equal(ssr.progress().length,111)
 const memory=new Map()
 let seen=[],storage='ok'
 function browser(){
@@ -52,6 +52,10 @@ for(const [id,m] of catalog.entries()){
  assert(m.rarity>=0&&m.rarity<8)
 }
 assert.deepEqual([catalog[108].key,catalog[108].chapter,catalog[108].rarity,catalog[108].designPercent,catalog[108].secret],['above',1,3,3,true])
+for(const [id,key,tier,percent,secret] of [[109,'caffeine',2,12,false],[110,'diablo',4,.5,true]]){
+ const m=catalog[id]
+ assert.deepEqual([m.key,m.chapter,m.rarity,m.designPercent,m.secret],[key,2,tier,percent,secret])
+}
 for(const m of catalog.slice(0,108))assert.equal(m.designPercent,game.designRarity[m.rarity])
 for(const bad of [12,1.42,NaN,Infinity,-2,'0',null])assert(!unlock(bad))
 for(const [event,value] of [['chapter',9],['chapter',10],['chapter',17],['pad',64],['pad',-1],['rooms',18],['mach',10.2],['arrival',0],['object','all'],['object','__proto__'],['future.echo',1]])assert(!award(event,value))
@@ -116,25 +120,45 @@ second.award('pages',8);second.award('flight',3)
 assert(!second.progress()[108]);assert(!second.award('above',0))
 assert(second.award('above'));assert(!second.award('above'));assert(second.progress()[108])
 assert.equal(seen.filter(id=>id===108).length,1)
-assert(second.importProgress(second.exportProgress()))
+// The last M73 save has no coffee keys. Importing it must not advance
+// a coffee count, and a later merge must not discard the new unlocks.
+const m73=second.exportProgress()
+assert(second.importProgress(m73))
+assert.deepEqual(second.progress().slice(109),[false,false])
+for(const k of ['caffeine','diablo'])for(const v of [0,1,3,'3',null])assert(!second.award(k,v))
+assert(second.award('caffeine'))
+for(let i=0;i<5;i++)assert(!second.award('caffeine'))
+assert.deepEqual(second.progress().slice(109),[true,false])
+assert(second.award('diablo'));assert(!second.award('diablo'))
+assert.deepEqual(seen.filter(id=>id>=109),[109,110])
+const rome=second.exportProgress(),invalid=JSON.parse(rome)
+delete invalid.best.caffeine;delete invalid.earned.caffeine
+assert(!second.importProgress(JSON.stringify(invalid)))
+assert(second.importProgress(m73))
+assert.deepEqual(second.progress().slice(109),[true,true])
+assert(second.importProgress(rome))
+assert.deepEqual(seen.filter(id=>id>=109),[109,110])
 for(const m of catalog)assert.equal(second.progress()[m.id],!m.future,m.key)
 for(const mode of ['blocked','quota']){
  browser();memory.clear();storage=mode
  const g=await load('awards-game.ts',mode)
  assert(g.unlock(5));assert(!g.unlock(5));assert(g.progress()[5])
 }
-console.log('109 medals, 89 live, 20 reserved. Event, timing, migration, import, persistence and fallback checks passed.')
+console.log('111 medals, 91 live, 20 reserved. Event, timing, migration, import, persistence and fallback checks passed.')
 const {awardWords}=await load('awards-words.ts')
 for(const lang of 'it en fr es pt-BR ru uk ar he sw pl zh-Hans ko ja'.split(' ')){
  const w=awardWords(lang)
  if(lang!=='en')assert.notEqual(w.names[108],awardWords('en').names[108])
  if(lang!=='en')assert.notEqual(w.title,awardWords('en').title)
- for(const [items,n] of [[w.names,109],[w.goals,109],[w.rarity,8]]){
+ for(const [items,n] of [[w.names,111],[w.goals,111],[w.rarity,8]]){
   assert.equal(items.length,n,lang)
   assert(items.every(v=>v&&v.trim()===v&&!v.includes('#')&&!v.includes('undefined')),lang)
  }
- assert.equal(new Set(w.names).size,109,lang+' duplicate title')
+ assert.equal(new Set(w.names).size,111,lang+' duplicate title')
+ if(lang==='it')assert.deepEqual(w.names.slice(109),['Sovraccarico di caffeina','Protocollo Diablo'])
+ if(lang==='en')assert.deepEqual(w.names.slice(109),['Caffeine Overdrive','Diablo Protocol'])
+ else for(const i of [109,110])assert.notEqual(w.goals[i],awardWords('en').goals[i])
  assert(w.goals[29].includes('XVII')&&w.goals[62].includes('64')&&w.goals[76].includes('23'))
  for(const key of ['theory','secret','future','partial','all','exportLabel','importLabel','chapter','studio','invalid','merged'])assert(w[key],lang)
 }
-console.log('14 languages with 109 distinct names, 109 goals, 8 rarities and all collection labels.')
+console.log('14 languages with 111 distinct names, 111 goals, 8 rarities and all collection labels.')

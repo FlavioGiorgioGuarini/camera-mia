@@ -117,31 +117,19 @@ function service(a:Art,g:T.Group){
  for(const d of [-1,1])box(g,0x818b80,cx+.114,1.173+d*.116,z+.251,.023,.018,.041,0,'iron')
  for(let j=0;j<2;j++)a.put(g,'round',0xb7ae89,cx+.187,1.1+j*.085,z+.239,.056,.031,.056,0,'iron',pi/2)
  sign(g,'0:17',cx+.187,1.29,z+.229,.083,.045,'#99ffe6','#0c1a14')
- // Brew unit, dual spout and drainage tray.
- const machine=x+.244
- box(g,0x11191b,machine,1.302,z-.166,.303,.656,.283)
- box(g,0x57252e,machine,1.482,z+.064,.315,.287,.241)
- box(g,0xb8c3b6,machine,1.353,z+.069,.309,.021,.229,0,'iron')
- sign(g,'珈琲  •  CAFFÈ',machine,1.552,z+.186,.272,.072,'#ffe9c2','#622831')
- for(const s of [-1,1]){
-  a.put(g,'round',0xc1ac81,machine+s*.023,1.321,z+.079,.02,.046,.02,0,'iron')
-  a.put(g,'round',s===1?0x78edc6:0x9d6754,machine+s*.071,1.432,z+.19,.034,.015,.034,0,'light',pi/2)
- }
- box(g,0x495854,machine,1.005,z+.078,.297,.056,.21,0,'iron')
- for(let n=0;n<11;n++)box(g,0x172623,machine-.126+n*.025,1.034,z+.078,.014,.003,.186)
- // Tapered paper cups with rolled lips. The last one still has coffee.
+ // The working brewer occupies the right half of this counter.
  const cup=new T.CylinderGeometry(.044,.029,.103,16,1,true)
  const paper=new T.MeshStandardMaterial({color:0xe9d8b7,roughness:.79,side:T.DoubleSide})
- for(const [j,ox] of [machine,x-.279,x-.164].entries()){
-  const y=j?1.378:1.034,d=z+(j?.042:.081)
+ for(const [j,ox] of [x-.279,x-.164].entries()){
+  const y=1.378,d=z+.042
   const shell=new T.Mesh(cup,paper)
   shell.position.set(ox,y+.051,d);g.add(shell)
   a.put(g,'round',0x793329,ox,y+.054,d,.079,.031,.079)
-  for(let n=0;n<(j?5+j*3:1);n++){
+  for(let n=0;n<8+j*3;n++){
    a.put(g,'round',0xc3b093,ox,y+.099+n*.008,d,.086,.009,.086)
    a.put(g,'round',0xf3ecd1,ox,y+.104+n*.008,d,.091,.004,.091)
   }
-  a.put(g,'round',j?0xb7a180:0x3e201b,ox,y+.107+(j?4+j*3:0)*.008,d,.078,.001,.078,0,'iron')
+  a.put(g,'round',0xb7a180,ox,y+.107+(7+j*3)*.008,d,.078,.001,.078,0,'iron')
  }
  // A half-open box of paper stirrers, loose sachets and a dog-eared receipt.
  box(g,0xb38b5d,x-.382,1.444,z+.091,.057,.14,.085)

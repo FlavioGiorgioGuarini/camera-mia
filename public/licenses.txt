@@ -475,3 +475,9 @@ DOMAIN II · Sotto la dodicesima arcata
 Original score for the twelve relics, with synthesized wordless soprano,
 strings, metallic percussion and a circular reverberation tail.
 The special thanks in the credits link to the artists’ official release.
+
+DOMAIN II · DIABLO OVERDRIVE
+Original score, electronic percussion, synthesized vocal gestures and sound effects.
+No samples from the recording mentioned in the special thanks.
+The full-size and miniature vehicle models were created for this game in Blender.
+The vehicle is an independent depiction. Its in-game performance is fictional.

@@ -394,6 +394,23 @@ const packs:Record<string,string[]>={
  ],
 }
 
+const espresso:Record<string,[string,string,string,string]>={
+ it:['Sovraccarico di caffeina','Protocollo Diablo','Un espresso. Ottanta chilometri orari in più. La logica ha abbandonato Roma.','Tre caffè. Dodici cilindri. La realtà non ha più alcuna autorità.'],
+ en:['Caffeine Overdrive','Diablo Protocol','One espresso. Eighty extra kilometres per hour. Logic has left Rome.','Three coffees. Twelve cylinders. Reality no longer has a say.'],
+ fr:['Surcharge de caféine','Protocole Diablo','Un expresso. Quatre-vingts kilomètres à l’heure de plus. La logique a quitté Rome.','Trois cafés. Douze cylindres. La réalité n’a plus son mot à dire.'],
+ es:['Sobrecarga de cafeína','Protocolo Diablo','Un espresso. Ochenta kilómetros por hora más. La lógica ha abandonado Roma.','Tres cafés. Doce cilindros. La realidad ya no tiene voz ni voto.'],
+ 'pt-BR':['Sobrecarga de cafeína','Protocolo Diablo','Um espresso. Oitenta quilômetros por hora a mais. A lógica foi embora de Roma.','Três cafés. Doze cilindros. A realidade não manda mais em nada.'],
+ ru:['Кофеиновая перегрузка','Протокол «Диабло»','Один эспрессо. Плюс восемьдесят километров в час. Логика покинула Рим.','Три чашки кофе. Двенадцать цилиндров. Реальность больше ничего не решает.'],
+ uk:['Кофеїнове перевантаження','Протокол «Діабло»','Один еспресо. Плюс вісімдесят кілометрів на годину. Логіка покинула Рим.','Три кави. Дванадцять циліндрів. Реальність більше нічого не вирішує.'],
+ ar:['جرعة كافيين زائدة','بروتوكول ديابلو','فنجان إسبريسو واحد. ثمانون كيلومترًا إضافية في الساعة. غادر المنطق روما.','ثلاثة فناجين قهوة. اثنتا عشرة أسطوانة. لم يعد للواقع أي سلطة.'],
+ he:['עודף קפאין','פרוטוקול דיאבלו','אספרסו אחד. עוד שמונים קילומטרים לשעה. ההיגיון עזב את רומא.','שלוש כוסות קפה. שנים עשר צילינדרים. המציאות כבר לא קובעת כלום.'],
+ sw:['Kafeini kupita kiasi','Itifaki ya Diablo','Espresso moja. Kilomita themanini zaidi kwa saa. Mantiki imeondoka Roma.','Vikombe vitatu vya kahawa. Silinda kumi na mbili. Uhalisia hauna mamlaka tena.'],
+ pl:['Kofeinowe przeciążenie','Protokół Diablo','Jedno espresso. Osiemdziesiąt kilometrów na godzinę więcej. Logika opuściła Rzym.','Trzy kawy. Dwanaście cylindrów. Rzeczywistość nie ma już nic do powiedzenia.'],
+ 'zh-Hans':['咖啡因过载','迪亚布罗协议','一杯意式浓缩。时速增加八十公里。逻辑已经离开了罗马。','三杯咖啡。十二个气缸。现实再也说了不算。'],
+ ko:['카페인 과부하','디아블로 프로토콜','에스프레소 한 잔. 시속 80킬로미터 추가. 논리는 로마를 떠났다.','커피 세 잔. 열두 개의 실린더. 이제 현실은 아무런 힘도 없다.'],
+ ja:['カフェイン過負荷','ディアブロ・プロトコル','エスプレッソ一杯。時速が80キロ上がった。論理はローマを去った。','コーヒー三杯。12気筒。もはや現実に決定権はない。']
+}
+
 const above:Record<string,[string,string]>={
  it:["Al di sopra dell'incubo","Hai attraversato il vuoto mentre qualcosa ti osservava dal basso."],
  en:['Above the Nightmare','You crossed the void while something watched you from below.'],
@@ -418,6 +435,7 @@ export function awardWords(lang:string){
  const key=lang==='zh'?'zh-Hans':lang==='pt'?'pt-BR':lang
  const code=Object.hasOwn(packs,key)?key:'en'
  const first=book[code]
+ const [caffeine,diablo,coffeeGoal,protocolGoal]=espresso[code]
  const [labels,chapters,objects,gear,catches,sets,gestures,actions,stage,theatreGoals,skills,pattern,future,upcoming]=packs[code].map(row=>row.split('|'))
  const [mythic,anomaly,unique,theory,secret,futureLabel,partial,all,exportLabel,importLabel,chapter,studio,invalid,merged]=labels
  const [windowLabel,lights,cv,ring,tape,bag,bed,chair,lamp,credits,mirror]=gear
@@ -427,12 +445,12 @@ export function awardWords(lang:string){
  // The unit following 1 changes case in the Slavic translations.
  const machOne=code==='ru'?'Разгонись до 1 Маха.':code==='uk'?'Розженися до 1 Маха.':
   code==='pl'?'Osiągnij prędkość 1 macha.':first.goals[10].replace('10','1')
- const names=[...first.names,...chapters,...objects,...catches,...gestures,...stage,...skills,...future,above[code][0]]
+ const names=[...first.names,...chapters,...objects,...catches,...gestures,...stage,...skills,...future,above[code][0],caffeine,diablo]
  const goals=[
   ...first.goals,pattern[0],...numerals.map(n=>fill(1,n)),...targets.map(v=>fill(2,v)),
   ...devices.map(d=>fill(3,d)),...sets,actions[0],actions[1],fill(4,'64'),...actions.slice(2),pattern[5],pattern[6],
   ...theatreGoals,fill(7,'4'),fill(7,'8'),...pattern.slice(8,14),
-  machOne,first.goals[10].replace('10','5'),pattern[14],pattern[15],...upcoming,above[code][1]
+  machOne,first.goals[10].replace('10','5'),pattern[14],pattern[15],...upcoming,above[code][1],coffeeGoal,protocolGoal
  ]
  return {...first,names,goals,rarity:[...first.rarity,mythic,anomaly,unique],theory,secret,future:futureLabel,
   partial,all,exportLabel,importLabel,chapter,studio,invalid,merged}

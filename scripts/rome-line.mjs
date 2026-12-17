@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Vector3} from 'three'
-import {rideLine} from '../src/lib/crossing/rome-line.ts'
+import {rideLine,speedCap} from '../src/lib/crossing/rome-line.ts'
 
 const {route}=JSON.parse(readFileSync('src/lib/crossing/rome-osm.json','utf8'))
 const pts=[]
@@ -120,4 +120,43 @@ for(const mild of [false,true]){
  assert.equal(line.advance(s,0,.05,0,1,mild).metres,s)
  assert(line.advance(s,0,.05,0,0,mild).metres>s)
 }
-console.log('PASS Roma · kerbs, bays, 240 km/h, stopping, 20–120 Hz')
+
+// Keep metre marks fixed across profiles. These include the bell / cutaway
+// triggers and the tight sequence of encounters in the final kilometre.
+const marks=[184,313,452,610,753,869,998,1122,1207,1344,1540,1634,1767,1889,2012,
+  2114,2210,2320,2450,2566,2677,2791,2927,3051,size]
+function clock(fps,cups,throttle,mild){
+  const cap=[240,320,320,600][cups],dt=1/fps
+  assert.equal(speedCap(cups),cap)
+  let s=0,kph=0,frames=0,peak=0
+  const crossed=[]
+  while(s<size&&frames<fps*120){
+    const prev=s,step=line.advance(s,kph,dt,throttle,0,mild,cups)
+    if(!cups)assert.deepEqual(step,line.advance(s,kph,dt,throttle,0,mild))
+    kph=step.speed;s=step.metres;frames++
+    assert(s>prev&&s<=size&&s-prev<=dt*cap/3.6+1e-8)
+    assert(kph>=0&&kph<=cap&&kph<=line.limitAt(s,cups)+3)
+    peak=Math.max(peak,kph)
+    for(const mark of marks)if(prev<mark&&s>=mark)crossed.push(mark)
+  }
+  assert.deepEqual(crossed,marks)
+  assert(kph<4)
+  if(throttle===1)assert.equal(peak,cap)
+  return frames/fps
+}
+for(const fps of [20,30,60,120]){
+  for(const [throttle,mild] of [[1,false],[0,false],[0,true]]){
+    const seconds=[0,1,2,3].map(cups=>clock(fps,cups,throttle,mild))
+    near(seconds[1],seconds[2])
+    near(seconds[1]/seconds[0],.75,.005)
+    near(seconds[3]/seconds[0],.50,.02)
+    if(fps===60)console.log('Rome travel seconds by cups 0–3', {throttle,mild,seconds:seconds.map(round)})
+  }
+}
+for(const cups of [1,2,3]){
+  let s=0,kph=speedCap(cups)
+  for(let i=0;i<60;i++)({metres:s,speed:kph}=line.advance(s,kph,.05,0,1,false,cups))
+  assert.equal(kph,0)
+  assert.equal(line.advance(s,0,.05,0,1,false,cups).metres,s)
+}
+console.log('PASS Roma · kerbs, bays, 240/320/600 km/h, stopping, 20–120 Hz')

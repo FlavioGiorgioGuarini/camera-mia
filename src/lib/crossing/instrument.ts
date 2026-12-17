@@ -2,7 +2,6 @@
 // display stateless: entering a portal never leaves a deferred hide timer.
 export const courseKph=864
 export function cluster(ui:HTMLElement,language:string){
- const limitKph=(v:number)=>Math.min(240,Math.max(0,v))
  const dial=document.createElement('section')
  dial.className='cr-dial';dial.hidden=true;dial.dir='ltr'
  const label=document.createElement('b'),value=document.createElement('strong'),units=document.createElement('small')
@@ -11,9 +10,9 @@ export function cluster(ui:HTMLElement,language:string){
  const bars=Array.from({length:10},()=>face.appendChild(document.createElement('i')))
  dial.append(label,value,units,face)
  const fmt=new Intl.NumberFormat(language,{maximumFractionDigits:0})
- function show(mach?:number,kph?:number){
+ function show(mach?:number,kph?:number,cap=240){
   const road=kph!==undefined&&Number.isFinite(kph)
-  if(road)mach=limitKph(kph)/24
+  if(road)mach=Math.min(cap,Math.max(0,kph))*10/cap
   if(mach===undefined||!Number.isFinite(mach)){
    if(dial.isConnected)dial.remove()
    return
@@ -26,7 +25,7 @@ export function cluster(ui:HTMLElement,language:string){
    label.textContent=road?'ROMA   /   02':'MACH  '+String(step).padStart(2,'0')
    bars.forEach((v,i)=>v.classList.toggle('on',i<step))
   }
-  value.textContent=fmt.format(x*(road?24:courseKph))
+  value.textContent=fmt.format(x*(road?cap/10:courseKph))
  }
  return show
 }

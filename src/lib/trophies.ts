@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {base} from './base'
 import {catalog} from './awards-game'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -8,7 +9,7 @@ type Point=[number,number,number]
 // between the enamel panels above the mirror and the left edge of the sill.
 export function trophies(scene:T.Scene,lite:boolean){
  const root=new T.Group()
- root.name='DOMAIN · CIX'
+ root.name='DOMAIN · CXI'
  root.userData.id='trophies'
  root.position.set(-.402,.575,-1.9)
  root.scale.setScalar(.001)
@@ -402,8 +403,152 @@ export function trophies(scene:T.Scene,lite:boolean){
   disc(violet,0,3,-7,3.3,1.1)
   return batch()
  }
+ // Two die-cast dashboard trophies. Keep the rear face finished for inspection.
+ const chrome=0xdaecf7,blue=0x218eff,ice=0xaff7ff,obsidian=0x101324
+ function espresso(diablo:boolean){
+  const y=diablo?13:7,z=diablo?-29:-18,r=diablo?42:46
+  const rim=diablo?gold:chrome
+  stem(-30)
+  disc(rim,0,y,z,r,7)
+  disc(obsidian,0,y,z,r-1,8)
+  ring(rim,0,y,z+4,r-3,1.1)
+  ring(diablo?bronze:blue,0,y,z-4,r-5,1.3)
+  ring(rim,0,y,z-4,17,.75)
+  for(let i=0;i<7;i++)disc(((diablo?110:109)>>i)&1?rim:steel,6*(i-3),y,z-4.5,1.6,1)
+  // 0..600. Stack the etched ticks slightly behind the luminous needle.
+  for(let i=0;i<=30;i++){
+   const a=(i/30-.5)*pi*1.36
+   const h=i%5?3:7
+   box(i>25?rim:ice,(r-6-h/2)*Math.sin(a),y+(r-6-h/2)*Math.cos(a),z+4.4,i%5?.72:1.55,h,.72,-a)
+  }
+  if(diablo){
+   // Restrained oval plinth, broad enough for the four tyres at rest.
+   for(const [h,rx,rz,c] of [[-43,29,20,bronze],[-39,49,32,gold],[-35,52,34,obsidian],[-32,51,33,gold],[-30.5,50,32,ink]]){
+    add(new T.CylinderGeometry(1,1,h<-33?4:1.5,n*2).scale(rx,1,rz),c,0,h,11)
+   }
+   for(let j=-1;j<=1;j++){
+    const a=-j*.45,x=j*17,h=5+Math.abs(j)*4
+    add(new T.SphereGeometry(1,n,radial+2).scale(6.6,10.6,5).rotateZ(a),gold,x,h,-9)
+    const crease=new T.CatmullRomCurve3([-1,-.66,-.32,0,.32,.66,1].map(t=>{
+     const dx=1.14*Math.sin(t*pi),dy=t*9.1
+     return new T.Vector3(x+dx*Math.cos(a)-dy*Math.sin(a),h+dx*Math.sin(a)+dy*Math.cos(a),-9+5*Math.sqrt(1-(dx/6.6)**2-(dy/10.6)**2))
+    }))
+    add(new T.TubeGeometry(crease,12,.73,5,false),bronze,0,0,0)
+    rod(bronze,1.15,[x,h,-20],[x,h,-12])
+   }
+   for(const x of [-21,21])rod(bronze,2,[x,-37,6],[x,-14,-26])
+  }else{
+   // Revolved demitasse with a hollow lip and visible espresso crema.
+   const profile=[[0,-31],[11,-31],[13,-30],[14,-26],[18,-22],[21,-16],[22,-7],[22,-4],[20,-4],[19,-13],[0,-16]]
+   add(new T.LatheGeometry(profile.map(([x,h])=>new T.Vector2(x,h)),n*2),chrome,0,0,13)
+   rod(0x503122,20,[0,-11,13],[0,-6,13])
+   add(new T.TorusGeometry(21,1.35,radial,n*2).rotateX(pi/2),steel,0,-4,13)
+   ring(steel,23,-14,13,9,2.25,1.17,.92,.3)
+   oval(steel,0,-33,12,34,3.8,27)
+   oval(chrome,0,-31,12,34,2,27)
+   rod(blue,14,[0,-44,8],[0,-36,8],21)
+   rod(chrome,14,[0,-45,8],[0,-43,8],15)
+   for(const s of [-1,1]){
+    const bolt=[26,39,13,21,21,21,14,6,35,27,26,27,34,39]
+    relief(blue,1,3,bolt.map((p,i)=>i%2?p:s*p))
+    rod(steel,.86,[s*26,30,-15],[s*26,30,1])
+   }
+  }
+  return batch()
+ }
+
+ // These luminous parts are shared by the wall and the rotating inspection
+ // copy. The miniature is loaded only when the earned award is displayed.
+ const specials=new Map<number,T.Group>()
+ let loading=false,model:T.Group|undefined,refreshDetail:(()=>void)|undefined
+ function illuminated(id:number){
+  const diablo=id===110
+  const result=new T.Group()
+  result.name=diablo?'DiabloDisplay':'CaffeineDisplay'
+  const y=diablo?13:7,z=diablo?-23:-12,r=diablo?42:46
+  const glow=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false})
+  // Seven-segment speed scale, cast as geometry so zoom needs no text atlas.
+  const strokes=[0b1111110,0b0110000,0b1101101,0b1111001,0b0110011,0b1011011,0b1011111]
+  function digit(num:number,x:number,h:number){
+   const marks=[[0,1.8],[.96,.9],[.96,-.9],[0,-1.8],[-.96,-.9],[-.96,.9],[0,0]]
+   marks.forEach(([dx,dy],j)=>{
+    if(strokes[num]&(64>>j))box(ice,x+dx,h+dy,z-1.42,dx ? .39 : 1.75,dx?1.56:.39,.29)
+   })
+  }
+  for(let i=0;i<=6;i++){
+   const a=(i/6-.5)*pi*1.36
+   box(diablo?gold:ice,(r-10)*Math.sin(a),y+(r-10)*Math.cos(a),z-1.1,1.2,6,.45,-a)
+   const x=(r-17)*Math.sin(a),h=y+(r-17)*Math.cos(a)
+   if(i){digit(i,x-3,h);digit(0,x+3,h)}
+   digit(0,x,h)
+  }
+  if(!diablo)for(const s of [-1,1]){
+   const line=(x:number,h:number):Point=>[s*x,h,3.2]
+   rod(ice,.75,line(30,37),line(20,24))
+   rod(ice,.75,line(20,24),line(27,24))
+   rod(ice,.75,line(27,24),line(18,11),.3)
+  }
+  result.add(new T.Mesh(batch(),glow))
+  rod(diablo?ice:blue,1.35,[0,-5,0],[0,r-10,0],.28,6)
+  disc(diablo?gold:ice,0,0,0,3.3,1.6)
+  const pointer=new T.Mesh(batch(),glow)
+  pointer.name='SpeedNeedle'
+  pointer.position.set(0,y,z)
+  result.add(pointer)
+  return result
+ }
+ function animateDial(display:T.Group,t:number){
+  display.children[1].rotation.z=-1.24-.31*Math.sin(t*2.7)-.055*Math.sin(t*6.2)
+ }
+ function releaseModel(group:T.Group){
+  group.removeFromParent()
+  group.traverse(node=>{
+   if(node instanceof T.Mesh){
+    node.geometry.dispose()
+    node.material.dispose()
+   }
+  })
+ }
+ async function loadMini(){
+  if(loading||model)return
+  loading=true
+  try{
+   const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js')
+   if(!flags[110])return
+   const {scene}=await new GLTFLoader().loadAsync(base+'crossing/diablo/diablo-mini.glb')
+   if(!flags[110]){releaseModel(scene);return}
+   model=scene
+   model.scale.setScalar(19)
+   model.position.set(0,-29.75,11)
+   model.rotation.y=pi/2+.24
+   specials.get(110)!.add(model)
+   refreshDetail?.()
+  }catch{
+   // The metalwork remains viewable offline. Retry on the next visit.
+  }finally{loading=false}
+ }
+ function placeSpecials(){
+  if(!flags[110]&&model){releaseModel(model);model=undefined}
+  for(const id of [109,110]){
+   const index=ids.indexOf(id)
+   if(index<0||!flags[id]){
+    specials.get(id)?.removeFromParent()
+    continue
+   }
+   let display=specials.get(id)
+   if(!display){
+    display=illuminated(id)
+    specials.set(id,display)
+   }
+   display.position.copy(cells[index])
+   if(!display.parent)root.add(display)
+   if(id===110)void loadMini()
+  }
+ }
+
  function mintMedal(id:number,hidden:boolean){
   if(id===108&&!hidden)return above()
+  if(id===109||id===110&&!hidden)return espresso(id===110)
   if(id<12)return objects[id].clone()
   const {chapter,rarity}=catalog[id],alloy=metals[rarity]
   const sides=[8,10,12,16,24,7,9,20][rarity]
@@ -494,6 +639,7 @@ export function trophies(scene:T.Scene,lite:boolean){
  const cursor=new T.Mesh(batch(),new T.MeshBasicMaterial({color:mint,toneMapped:false}))
  root.add(prizes,seals,glints,cursor)
  let flags:boolean[]=[],ids=cells.map((_,i)=>i),selected=-1
+ let refreshPage:((next:boolean[])=>void)|undefined
  let paint:((t:number)=>void)|undefined
  function tick(t:number){
   for(let j=0;j<lit.length;j++){
@@ -501,12 +647,13 @@ export function trophies(scene:T.Scene,lite:boolean){
    glints.setMatrixAt(j,matrix.makeTranslation(x+58*Math.cos(a),y+5+58*Math.sin(a),-41))
   }
   if(lit.length)glints.instanceMatrix.needsUpdate=true
+  for(const display of specials.values())if(display.parent)animateDial(display,t)
   paint?.(t)
  }
  // Rebuild only the current tray on a page or unlock change. Nothing gets
  // allocated per frame. The other eight pages do not consume GPU buffers.
  function show(page:number[],choice:number,next:boolean[]){
-  const rebuild=page.length!==ids.length||page.some((id,i)=>id!==ids[i]||Boolean(next[id])!==Boolean(flags[id]))||!prizes.geometry.attributes.position
+  const rebuild=!!flags[110]!==!!next[110]||page.length!==ids.length||page.some((id,i)=>id!==ids[i]||Boolean(next[id])!==Boolean(flags[id]))||!prizes.geometry.attributes.position
   flags=next.slice()
   selected=choice
   const at=page.indexOf(choice)
@@ -514,6 +661,7 @@ export function trophies(scene:T.Scene,lite:boolean){
   if(at!==-1)cursor.position.copy(cells[at])
   if(!rebuild)return
   ids=page.slice()
+  placeSpecials()
   lit.length=0
   const casts=ids.map((id,i)=>{
    const {x,y}=cells[i]
@@ -530,11 +678,17 @@ export function trophies(scene:T.Scene,lite:boolean){
   seals.count=glints.count=lit.length
   seals.instanceMatrix.needsUpdate=true
  }
+ // The physical wall keeps all earned specials on the top row. Numbered
+ // catalogue trays retain their canonical order and hit targets.
+ function wallPage(next:boolean[],fallback:number[]){
+  const pinned=[109,108,110]
+  if(!pinned.some(id=>next[id]))return fallback
+  let i=0
+  return cells.map((_,j)=>next[pinned[j]]?pinned[j]:i++)
+ }
  function update(next:boolean[]){
-  // A new crossing claims the centre of the first row in the physical room.
-  // Catalogue numbers and the regular twelve-slot paging stay unchanged.
-  if(!paint&&next[108]&&!flags[108])show([0,108,1,2,3,4,5,6,7,8,9,10],-1,next)
-  else show(ids,selected,next)
+  if(refreshPage){refreshPage(next);return}
+  show(wallPage(next,cells.map((_,i)=>i)),-1,next)
  }
  function at(x:number,y:number){
   const col=Math.round(x/140)+1,row=Math.round((225-y)/150)
@@ -584,6 +738,17 @@ export function trophies(scene:T.Scene,lite:boolean){
   const viewport=new T.Vector4(),scissor=new T.Vector4()
   let trayDirty=true,dirty=true,last=-1,frame=0,auto=true,yaw=0,pitch=.04,scale=1,angle=0
   let tier=0,open=false,closed=false,focused=-1
+  let display:T.Group|undefined
+  function syncDisplay(){
+   display?.removeFromParent()
+   display=open?specials.get(focused)?.clone():undefined
+   if(display){
+    display.position.set(0,0,0)
+    hand.add(display)
+   }
+   trayDirty=dirty=true
+  }
+  refreshDetail=syncDisplay
   function draw(ctx:CanvasRenderingContext2D,c:T.Camera){
    const gl=r.domElement,ratio=r.getPixelRatio(),dest=ctx.canvas
    const k=Math.min(gl.width/dest.width,gl.height/dest.height,lite?.72:1)
@@ -625,6 +790,7 @@ export function trophies(scene:T.Scene,lite:boolean){
    hand.visible=true
    hand.rotation.set(pitch,yaw+Math.sin(angle*.65)*.39,0,'YXZ')
    hand.position.y=Math.sin(angle*1.65)*2
+   if(display)animateDial(display,reduced?0:angle)
    camera.position.z=239/scale
    halo.visible=open
    jewel.visible=open&&tier>=3
@@ -648,8 +814,12 @@ export function trophies(scene:T.Scene,lite:boolean){
    focused=id
    open=!!flags[id]
    medal.geometry.dispose()
+   syncDisplay()
    if(id<0)return
-   medal.geometry=cast(id).center()
+   medal.geometry=cast(id)
+   if(!display)medal.geometry.center()
+   finish.metalness=display ? .74 : .48
+   finish.roughness=display ? .19 : .27
    finish.iridescence=open&&id===108?.88:0
    finish.iridescenceIOR=1.48
    finish.iridescenceThicknessRange=[220,485]
@@ -671,6 +841,7 @@ export function trophies(scene:T.Scene,lite:boolean){
    rays.computeBoundingSphere()
    reset()
   }
+  refreshPage=next=>page(ids,focused,next)
   paint=render
   function wake(now:number){
    if(closed)return
@@ -691,13 +862,15 @@ export function trophies(scene:T.Scene,lite:boolean){
     if(closed)return
     closed=true
     paint=undefined
+    refreshDetail=refreshPage=undefined
+    display?.removeFromParent()
     cancelAnimationFrame(frame)
     medal.geometry.dispose();finish.dispose();metal.dispose();facets.dispose()
     rays.dispose();rays.geometry.dispose()
     for(const g of rings)g.geometry.dispose()
     const offset=Math.max(0,Math.floor(focused/12)*12)
     const normal=catalog.slice(offset,offset+12).map(m=>m.id)
-    show(focused===108&&flags[108]?[0,108,1,2,3,4,5,6,7,8,9,10]:normal,-1,flags)
+    show(wallPage(flags,normal),-1,flags)
    }
   }
  }
