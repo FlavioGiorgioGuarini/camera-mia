@@ -11,27 +11,50 @@ import {footwear} from './footwear'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {base} from './catalog'
+import {base} from './base'
 type Vec=[number,number,number]
 type M=number|T.Material
-// Calibration from the scan: room coordinates in metres, origin at desk surface.
-export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite:boolean,reduced:boolean,mix:T.Vector3,progress?:(percent:number)=>void){
- const house=new T.Group();scene.add(house)
- const loader=new T.TextureLoader()
- let loaded=0
- async function map(name:string,x:number,y:number){
+
+// Download the finishes independently. A missing or slow image leaves a usable
+// colour, flat normal or full roughness multiplier on the first studio frame.
+export function interiorMaps(lite:boolean){
+ const loader=new T.ImageLoader()
+ function map(name:string,x:number,y:number){
   const oak=!lite&&name.startsWith('oak-')
   const file=oak?'finish/'+({'oak-albedo':'deck','oak-normal':'deck-n','oak-roughness':'deck-r'}[name]):'materials/'+name
-  const m=await loader.loadAsync(base+file+'.webp')
-  progress?.(48+6*++loaded)
+  const channel=name.endsWith('normal')?128:255
+  const pixel=new ImageData(new Uint8ClampedArray([channel,channel,255,255]),1,1)
+  const m=new T.Texture<ImageData|HTMLImageElement>(pixel)
   m.wrapS=m.wrapT=T.RepeatWrapping;m.repeat.set(x,y)
   m.anisotropy=lite?2:8
   if(name.endsWith('albedo'))m.colorSpace=T.SRGBColorSpace
+  m.needsUpdate=true
+  let released=false
+  function cancel(){
+   released=true
+   m.removeEventListener('dispose',cancel)
+  }
+  m.addEventListener('dispose',cancel)
+  loader.load(base+file+'.webp',image=>{
+   if(released)return
+   m.removeEventListener('dispose',cancel)
+   // WebGL storage has immutable dimensions. Free the 1×1 allocation while
+   // keeping the same Texture reference in the rug, bed and luggage clones.
+   m.dispose()
+   m.image=image
+   m.needsUpdate=true
+  },undefined,cancel)
   return m
  }
- const [oak,norm,rough,weave,thread]=await Promise.all([
+ return [
   map('oak-albedo',1.96,2.1),map('oak-normal',1.96,2.1),map('oak-roughness',1.96,2.1),
-  map('weave-normal',5,5),map('weave-roughness',5,5)])
+  map('weave-normal',5,5),map('weave-roughness',5,5)] as const
+}
+
+// Calibration from the scan: room coordinates in metres, origin at desk surface.
+export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite:boolean,reduced:boolean,mix:T.Vector3,progress?:(percent:number)=>void){
+ const house=new T.Group();scene.add(house)
+ const [oak,norm,rough,weave,thread]=interiorMaps(lite)
  const color=(c:number,props:T.MeshStandardMaterialParameters={})=>new T.MeshStandardMaterial({color:c,...props})
  const floor=color(0xd79c89,{map:oak,normalMap:norm,normalScale:new T.Vector2().setScalar(lite?.58:.42),roughness:1.55,roughnessMap:rough,envMapIntensity:.35})
  const daylight={value:1}
@@ -73,6 +96,7 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  const windowFrame=group(.535,.86,-1.997)
  windowFrame.userData.id='window';targets.window=windowFrame
  const shutter=casement(windowFrame,lite,reduced)
+ progress?.(60)
  for(const x of [-.61,.61]){
   box(windowFrame,white,x,0,.018,.072,1.47,.085,.006)
   box(windowFrame,porcelain,x,0,.072,.036,1.46,.036,.005)
@@ -138,6 +162,7 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  const seat=group(.542,F,.79,-1.94)
  targets.chair=seat;seat.userData.id='chair'
  studioChair(seat,lite)
+ progress?.(78)
  // Batch only static meshes within the same movable parent. Preserve pivots for motion.
  contact(house,0,F,0,4.16,4.08,[
   [-1.12,-.015,1.39,1.049,.77],[-1.761,1.301,.658,.724,.78],[-.542,-1.62,.231,.179,.86],
