@@ -171,14 +171,16 @@ export function keener(scene:T.Group,map:T.Texture){
   const seeds=Array.from({length:debris.count},()=>[TAU*random(),random()-.5,.02+random()*.098,.52+random()*.58])
   const m=new T.Object3D()
   let demise=-1
-  function pose(clock:number,phase:number,reach:number,freeze:number,death:number,reduced:boolean){
+  function pose(clock:number,phase:number,reach:number,freeze:number,death:number,reduced:boolean,voice=0){
     const gain=reduced?.42:1
     const breathing=Math.sin(clock*1.52)*gain
     head.rotation.set(.16+.18*reach,.21*breathing,.12*Math.sin(clock*.83)+.39*reach)
-    jaw.scale.y=.69+.43*reach+.21*breathing+.68*freeze
-    jaw.rotation.x=.16+.37*reach
+    const strain=voice*gain
+    jaw.scale.y=.69+.43*reach+.21*breathing+.68*freeze+.39*strain
+    jaw.rotation.x=.16+.37*reach+.15*strain
+    head.rotation.x-=.056*strain
     iris.rotation.z=clock*.46*gain
-    pulse.material.opacity=.56+.12*breathing+.24*reach
+    pulse.material.opacity=Math.min(1,.56+.12*breathing+.24*reach+.16*strain)
     ring.rotation.y=.35*breathing
     haloSpin.rotation.z=clock*.21*gain
     ring.scale.setScalar(1+phase*.28+freeze*.076)

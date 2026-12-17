@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict'
 import {statSync} from 'node:fs'
-import {voicePlan,voicedSpans} from '../src/lib/crossing/dialogue-mix.ts'
+import {flightTake,voicePlan,voicedSpans} from '../src/lib/crossing/dialogue-mix.ts'
 import takes from '../src/lib/crossing/takes.json' with {type:'json'}
 
 for(const lang of ['it','en','fr','pt-BR','es','ja','zh-Hans','ar','he','ko','sw','pl','ru','uk']){
  const recorded=Object.hasOwn(takes,lang)
  for(let chapter=0;chapter<=8;chapter++){
+  const file=flightTake(chapter,lang)
+  if(chapter===4&&(recorded||['ja','ko','zh-Hans','ru'].includes(lang))){
+   assert.equal(file,'plea-'+lang)
+   const size=statSync('public/crossing/'+file+'.mp3').size
+   assert(size>30000&&size<90000)
+  }else assert.equal(file,undefined)
   const plan=voicePlan(chapter,lang,recorded)
   if(!recorded)assert.deepEqual(plan,chapter===6?{bank:'alien-voice'}:{})
   if(recorded&&[4,6,7,8].includes(chapter))assert.equal(plan.bank,'voice-'+lang)

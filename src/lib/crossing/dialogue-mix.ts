@@ -1,3 +1,10 @@
+// The flight has one line. Keep the existing plan as a same-language
+// recovery path if the individual take is unavailable or cannot decode.
+const flightLanguages=['it','en','fr','es','pt-BR','ja','ko','zh-Hans','ru']
+export function flightTake(chapter:number,lang:string){
+ if(chapter===4&&flightLanguages.includes(lang))return 'plea-'+lang
+}
+
 // The Martian greeting is the only clip without a human language.
 export function voicePlan(chapter:number,lang:string,recorded:boolean){
  if(![0,4,6,7,8].includes(chapter))return {}

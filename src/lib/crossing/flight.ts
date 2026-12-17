@@ -108,7 +108,7 @@ export const create:Factory=(w,resume)=>{
     boss.rotation.set(.052+.04*reach,.12*Math.sin(clock*.43),.029*Math.sin(clock*.25))
     boss.scale.setScalar(size*(1-.997*distort))
     boss.visible=distort<.992
-    colossus.pose(clock,progress,reach,freeze?1:0,distort,w.reduced)
+    colossus.pose(clock,progress,reach,freeze?1:0,distort,w.reduced,w.audio?.vocalPower?.()??0)
     flame.position.set(x,altitude+y,z-4)
     flame.intensity=flare*34
     flare=Math.max(0,flare-dt*3)
@@ -125,7 +125,7 @@ export const create:Factory=(w,resume)=>{
     x=damp(x,0,2,dt);y=damp(y,0,2,dt)
     vx=vy=0;bank=damp(bank,0,5,dt)
     w.hud(rise<.92?t.orbit:t.horizon,'')
-    if(!spoken&&age>.56){spoken=true;w.line('alone',5)}
+    if(!spoken&&age>.56){spoken=true;w.line('alone',Math.max(3.2,w.audio?.takeLength?.()??5))}
     if(age>6.04&&!warning){warning=true;w.sound('rush',-.19)}
     frame(dt,-distance,rise,bend,end)
     if(!ended&&(age>14.55||skip)){ended=true;w.done()}
