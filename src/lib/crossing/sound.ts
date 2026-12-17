@@ -1,3 +1,4 @@
+import {dialogueMix,voicePlan} from './dialogue-mix'
 import {encounterText} from './mars-lines'
 import {localVoiceFor} from './local-voice'
 import {keys,speech} from './voices'
@@ -9,7 +10,8 @@ export function orchestra(lang:string){
  const ctx=gameContext(),bus=ctx.createGain(),amb=ctx.createGain(),fx=ctx.createGain(),narrator=ctx.createGain()
  const limiter=ctx.createDynamicsCompressor()
  limiter.threshold.value=-10;limiter.ratio.value=8;limiter.attack.value=.003
- bus.connect(limiter).connect(ctx.destination);amb.connect(bus);fx.connect(bus);narrator.connect(bus)
+ const mix=dialogueMix(ctx,bus)
+ bus.connect(limiter).connect(ctx.destination);amb.connect(mix.music);fx.connect(bus);narrator.connect(mix.input)
  const noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),samples=noise.getChannelData(0)
  for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
  const abort=new AbortController(),active=new Set<AudioBufferSourceNode>()
@@ -31,6 +33,16 @@ export function orchestra(lang:string){
   const response=await fetch(base+'crossing/'+name+'.mp3',{signal:abort.signal})
   if(!response.ok)throw Error('Missing audio '+name)
   return ctx.decodeAudioData(await response.arrayBuffer())
+ }
+ // The dialogue bank is shared across IV, VI, VII and VIII. Keep one
+ // decoded bank per visit, never whole soundtracks or all languages.
+ let cached:{name:string;buffer:AudioBuffer}|undefined
+ async function bank(name:string,k:number){
+  if(cached?.name===name)return cached.buffer
+  const buffer=await load(name)
+  if(k===token&&name.startsWith('voice-')&&buffer.length*buffer.numberOfChannels*4<=24*1024*1024)
+   cached={name,buffer}
+  return buffer
  }
  function source(buffer:AudioBuffer,dest:GainNode,loop:boolean,at:number){
   const n=ctx.createBufferSource();n.buffer=buffer;n.loop=loop;n.connect(dest)
@@ -117,7 +129,7 @@ export function orchestra(lang:string){
  let duet:AudioBuffer|undefined
  const engine=typeof window!=='undefined'&&'speechSynthesis' in window?window.speechSynthesis:undefined
  function endUtterance(){
-  if(utterance){utterance=undefined;engine?.cancel()}
+  if(utterance){utterance=undefined;engine?.cancel();mix.reset()}
  }
  async function narration(chapter:number){
   const k=++token
@@ -125,11 +137,10 @@ export function orchestra(lang:string){
   const selected=dubbed?undefined:await localVoiceFor(engine,lang,720,abort.signal)
   if(k!==token)return
   local=selected
-  const guide=chapter===0
-  // Mars still needs the recorded alien language even with a local voice.
-  if(local&&chapter!==6)return
-  if(chapter===6&&!local){
-   void load('duet-'+(dubbed?lang:'en')).then(buffer=>{
+  const plan=voicePlan(chapter,lang,dubbed)
+  if(!plan.bank)return
+  if(plan.duet){
+   void load(plan.duet).then(buffer=>{
     if(k!==token)return
     duet=buffer
     if(!stopped&&!voice&&phrases.some(p=>p===current)){
@@ -138,20 +149,24 @@ export function orchestra(lang:string){
     }
    }).catch(()=>{})
   }
-  const name=guide?dubbed&&lang!=='en'?'guide-'+lang:'guide':'voice-'+(dubbed?lang:'en')
-  try{const buffer=await load(name);if(k===token)dialogue=buffer}catch{if(k===token)dialogue=undefined}
+  try{const buffer=await bank(plan.bank,k);if(k===token)dialogue=buffer}catch{if(k===token)dialogue=undefined}
  }
  function speak(secs:number){
   voice?.stop();voice=undefined
-  if(!stopped&&dialogue&&secs<dialogue.duration)voice=source(dialogue,narrator,false,secs)
+  if(!stopped&&dialogue&&secs<dialogue.duration){
+   if(!silent&&vol>0)mix.play(dialogue,secs,dialogue.duration-secs)
+   voice=source(dialogue,narrator,false,secs)
+  }
  }
  function sayLocal(text:string){
   if(!local||!engine||stopped||silent||vol<=0)return
   endUtterance()
   const u=new SpeechSynthesisUtterance(text)
   u.voice=local;u.lang=local.lang;u.volume=vol
-  u.onend=u.onerror=()=>{if(utterance===u)utterance=undefined}
-  utterance=u;engine.speak(u)
+  u.onstart=()=>{if(utterance===u)mix.speech()}
+  u.onend=u.onerror=()=>{if(utterance===u){utterance=undefined;mix.reset()}}
+  utterance=u
+  try{engine.speak(u)}catch{utterance=undefined;mix.reset()}
  }
  function perform(){
   if(!current||stopped)return
@@ -161,12 +176,14 @@ export function orchestra(lang:string){
   const moment=phrases.find(key=>key===current)
   if(local&&moment)return sayLocal(encounter[moment])
   if(local&&idx>=0&&current!=='tongue')return sayLocal(dict[idx])
+  if(!dubbed&&current!=='tongue')return
   const pool=moment?duet:dialogue
-  if(!pool)return
+  if(!pool||offsetVoice>=pool.duration)return
+  if(!silent&&vol>0)mix.play(pool,offsetVoice,until-offsetVoice,current)
   voice=source(pool,narrator,false,offsetVoice);voice.stop(ctx.currentTime+until-offsetVoice)
  }
  function line(key:string){
-  endUtterance();voice?.stop();voice=undefined;current=''
+  endUtterance();mix.reset();voice?.stop();voice=undefined;current=''
   const idx=phrases.findIndex(k=>k===key)
   if(idx>=0){
    current=key;offsetVoice=4*idx;until=offsetVoice+3.75
@@ -175,16 +192,25 @@ export function orchestra(lang:string){
   }
   if(!keys.includes(key))return ''
   current=key
-  const table=takes[dubbed?lang as keyof typeof takes:'en'] as Record<string,number[]>
-  const [offset,length]=table[key]
-  offsetVoice=offset;until=offset+length+.016
+  if(dubbed){
+   const table=takes[lang as keyof typeof takes] as Record<string,number[]>
+   const [offset,length]=table[key]
+   offsetVoice=offset;until=offset+length+.016
+  }else{
+   offsetVoice=0;until=key==='tongue'?dialogue?.duration??0:Infinity
+  }
   perform()
   return dict[keys.indexOf(key)]
  }
  function pause(){
   if(stopped)return
-  endUtterance()
-  if(current)offsetVoice+=ctx.currentTime-saidAt
+  endUtterance();mix.reset()
+  if(current){
+   // A system utterance has no seek position. Don't replay an old line
+   // after a later pause if it was already spoken or only captioned.
+   if(!dubbed&&current!=='tongue')current=''
+   else offsetVoice+=ctx.currentTime-saidAt
+  }
   offset+=ctx.currentTime-start;stopped=true;levels(vol,enabled,silent);fade()
   voice?.stop();voice=undefined
  }
@@ -192,7 +218,7 @@ export function orchestra(lang:string){
   if(!stopped)return
   stopped=false;start=ctx.currentTime;levels(vol,enabled,silent);begin();perform()
  }
- function clear(){pause();under=0;endUtterance();current='';token++;id++;last='';dialogue=duet=cue=corridor=undefined;offset=head=0;projection=holding=false}
+ function clear(){pause();local=undefined;under=0;endUtterance();current='';token++;id++;last='';dialogue=duet=cue=corridor=undefined;offset=head=0;projection=holding=false}
  const sound:World['sound']=(kind,pan=0)=>{
   if(stopped||vol<=0)return
   const [hz,length,amp,cut]={
@@ -209,6 +235,6 @@ export function orchestra(lang:string){
   if(kind!=='chime'){n.start(now,Math.random()*.23);n.stop(now+length)}
   o.start();o.stop(now+length)
  }
- function dispose(){clear();abort.abort();active.forEach(n=>n.stop());limiter.disconnect();bus.disconnect()}
+ function dispose(){clear();cached=undefined;abort.abort();active.forEach(n=>n.stop());limiter.disconnect();bus.disconnect()}
  return {audio:{ctx,fx,noise,immersion,stare,raveTime,aperture},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
 }
