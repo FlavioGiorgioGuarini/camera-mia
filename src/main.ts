@@ -1,6 +1,7 @@
 import {award} from './lib/awards-game'
 import {awardsCard} from './lib/awards-card'
 import {awardWords} from './lib/awards-words'
+import {medalAlerts} from './lib/award-alert'
 import './lib/awards-card.css'
 import {reader} from './lib/cv-reader'
 import {terminal} from './lib/terminal'
@@ -283,20 +284,7 @@ const viewCV=reader(screenCV,displayCV.preview,id=>void displayCV(id),()=>{
   room?.home()
  }
 })
-window.addEventListener('cm:trophy',event=>{
- const id=(event as CustomEvent<number>).detail
- if(id!==108)return
- const owner=game.open?game:visit.open?visit:null
- if(!owner)return
- const words=awardWords(lang)
- const banner=document.createElement('output')
- banner.className='night-medal'
- const title=document.createElement('strong')
- title.textContent=words.names[id]
- banner.append(title,document.createTextNode(words.rarity[3]+' · '+words.earned))
- owner.append(banner)
- setTimeout(()=>banner.remove(),4600)
-})
+medalAlerts(lang,()=>still)
 function readCV(){
  if(visit.open)award('object','cv')
  if(screenCV.open)return

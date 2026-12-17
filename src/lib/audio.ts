@@ -1,4 +1,5 @@
 import {handling,passage} from './objects-foley'
+import {fanfare} from './award-sounds'
 import {pitches as scale,voice,panFor} from './groove'
 import {tidalLoop,movement} from './tactile'
 import {base} from './catalog'
@@ -92,6 +93,20 @@ export function update(){
  ramp(instrument.gain,controls.fx*.72)
  ramp(music.gain,controls.music);ramp(fxBus.gain,controls.fx);ramp(level.gain,controls.gain*1.35);ramp(filter.frequency,controls.cutoff)
  route()
+}
+export function medalSound(id:number,rarity:number,chapter:number){
+ if(!controls.fx||document.hidden||typeof AudioContext==='undefined')return
+ init()
+ const pcm=fanfare(id,rarity,chapter)
+ const buffer=ctx.createBuffer(1,pcm.length,24000)
+ buffer.copyToChannel(pcm,0)
+ const cue=ctx.createBufferSource(),stereo=ctx.createStereoPanner()
+ stereo.pan.setValueAtTime(-.14,ctx.currentTime)
+ stereo.pan.linearRampToValueAtTime(.32,ctx.currentTime+.34)
+ cue.buffer=buffer
+ cue.connect(stereo).connect(fxBus)
+ cue.onended=()=>{cue.disconnect();stereo.disconnect()}
+ cue.start()
 }
 export function fx(hz:number,pan=0,duration=.19){
  if(!controls.fx||document.hidden)return

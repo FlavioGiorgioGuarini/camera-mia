@@ -63,13 +63,36 @@
  .aw-meta,.aw-data{font-size:12px}
 }
 
-.night-medal{
- position:absolute;z-index:90;pointer-events:none;inset:auto 0 15% 0;margin:auto;
- width:fit-content;max-width:88vw;display:grid;gap:4px;padding:13px 25px;
- border:1px solid #b68bdf80;background:linear-gradient(112deg,#0d0e17f5,#251935fa);
- box-shadow:0 12px 55px #08080abc;font:500 12px/1.35 system-ui;color:#dcb4ff;
- border-radius:9px;text-align:center;animation:night-reveal 4.5s both
+.medal-alert{
+ --medal:#81edc2;
+ position:fixed;inset:auto;top:calc(max(env(safe-area-inset-top),clamp(22px,3vw,45px)) + 58px);
+ right:max(env(safe-area-inset-right),clamp(16px,2.4vw,48px));z-index:2147483646;
+ margin:0;padding:13px 22px 13px 14px;box-sizing:border-box;overflow:hidden;
+ width:fit-content;max-width:min(370px,calc(100vw - 32px));height:auto;
+ pointer-events:none;user-select:none;isolation:isolate;
+ color:#f8fbff;font:600 11px/1.35 'Manrope Variable',system-ui,sans-serif;
+ background:linear-gradient(112deg,#1d2730fa,#0a1018fa 82%);
+ border:1px solid #ffffff32;border-radius:22px;
+ box-shadow:0 12px 35px #0007,0 2px 6px #0004,inset 0 1px #ffffff0f;
+ animation:medal-arrive 3.6s cubic-bezier(.16,.84,.28,1) both;
 }
-.night-medal strong{font-size:clamp(16px,2.4vw,25px);color:#fff3ff}
-@keyframes night-reveal{0%,100%{opacity:0;transform:translateY(12px)}15%,88%{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.night-medal{animation:none}}
+.medal-alert:not([popover]),.medal-alert:popover-open{display:flex;align-items:center;gap:14px}
+.medal-alert::backdrop{background:none;backdrop-filter:none;pointer-events:none}
+.medal-alert::before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(circle at 32px 50%,var(--medal),transparent 62%);opacity:.14}
+.medal-alert::after{content:'';position:absolute;bottom:0;left:8%;width:84%;height:2px;background:var(--medal);opacity:.8;transform-origin:left;animation:medal-life 3.4s linear both}
+.medal-alert>span+span{display:grid;gap:3px;text-align:start;overflow-wrap:anywhere}
+.medal-alert>span+span>span{letter-spacing:.085em;text-transform:uppercase;color:var(--medal)}
+.medal-alert strong{color:#fff;font-size:17px;font-weight:780;line-height:1.26;letter-spacing:-.02em}
+.medal-alert .medal-icon{position:relative;display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:50%;background:#0d141bee;color:var(--medal);box-shadow:inset 0 0 0 1.5px currentColor}
+.medal-icon svg{width:31px;height:31px;filter:drop-shadow(0 0 5px #fff3);animation:medal-turn .58s .06s ease-out both}
+@keyframes medal-turn{0%{transform:rotateY(-86deg) scale(.5)}70%{transform:rotateY(15deg) scale(1.13)}100%{transform:none}}
+@keyframes medal-life{0%,8%{transform:scaleX(1)}100%{transform:scaleX(0)}}
+@keyframes medal-arrive{0%,100%{opacity:0;transform:translateX(44px) scale(.96)}10%,91%{opacity:1;transform:none}}
+.medal-alert.still,.medal-alert.still::after,.medal-alert.still svg{animation:none}
+@media(max-width:620px),(max-height:520px){
+ #card .medal-alert{top:calc(env(safe-area-inset-top) + 8px);right:12px}
+ .medal-alert{top:calc(68px + env(safe-area-inset-top));padding:10px 15px 10px 10px;border-radius:17px;font-size:10px}
+ .medal-alert .medal-icon{width:38px;height:38px}.medal-icon svg{width:24px;height:24px}
+ .medal-alert strong{font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){.medal-alert,.medal-alert::after,.medal-alert svg{animation:none}}
