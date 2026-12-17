@@ -114,7 +114,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
    c.position.set(-.19*close,y+.51*close,2.24-.4*reach-.96*close+(1-framing)*.93)
    c.lookAt(0,2.19+.26*close,.19)
    if(!w.reduced)c.rotateZ(-.32*(1-wake))
-   visitor.animate(age,reach,index===1||index===3||index===5||index===6)
+   visitor.animate(age,reach,w.audio?.face?.('visitor'))
    visitor.g.position.set(0,0,.41*reach);const awakening=ease(age,9,10)
    visitor.iris.visible=awakening>.01
    visitor.iris.scale.y=awakening
@@ -124,11 +124,11 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
    if(reach>.91&&called<0){called=1;w.sound('chime')}
    w.trip=w.mild?0:reach*.42
    w.hud(t[13],'Mars')
-   if(f.skip||age>starts[6])teleport(2)
+   if(f.skip||age>starts[6]){w.line('',0);teleport(2)}
   }else if(stage<=5){
    const beatScale=w.mild?.08:.36
    updateHall(age,stage>=4?beat*beatScale:0)
-   dance(f.time,stage===2?0:stage===3?ease(age,.62,4.13):1,beat*beatScale,w.reduced)
+   dance(f.time,stage===2?0:stage===3?ease(age,.62,4.13):1,beat*beatScale,w.reduced,w.audio?.face?.('dj'))
    pulse.intensity=55+66*beat*beatScale;counter.intensity=55+42*beat*beatScale
    counter.position.x=5*Math.sin(.84*f.time)
    if(stage!==5&&guests.tick(f)){
@@ -154,7 +154,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
     const k=ease(age,0,4.45)
     c.position.set(w.reduced?0:Math.sin(k*3)*2.1,2.42+k*.52,-4.5-2*k)
     c.lookAt(0,1.22,-9.6);w.hud(t[16])
-    if(f.skip||age>4.67)teleport(4)
+    if(f.skip||age>4.67){w.line('',0);teleport(4)}
    }else{
     const span=w.mild?3.4:2.83
     const phase=limit(age/span,0,1)

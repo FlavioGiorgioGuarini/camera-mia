@@ -50,7 +50,7 @@ export function dialogueMix(ctx:AudioContext,output:AudioNode){
   const spans=voicedSpans(buffer.getChannelData(0),buffer.sampleRate,from,duration)
   const at=ctx.currentTime
   reset()
-  const bias=key==='home'?-.15:key==='save'||key==='echo'?.15:0
+  const bias=key==='home'?.19:key==='save'?-.19:0
   pan.pan.setTargetAtTime(bias,at,.024)
   for(const s of spans){
    gain.setTargetAtTime(.62,at+s.start,.026)

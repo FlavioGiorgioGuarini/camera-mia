@@ -67,7 +67,7 @@ export function meetings(court:T.Group,w:World,model:Awaited<ReturnType<typeof v
     const x=(k?1:-1)*(.58+1.58*ease(camera.aspect,.47,1.53))
     person.g.position.x=x
     person.g.rotation.y=Math.atan2(w.pos.x-x,w.pos.z-root.position.z)
-    person.pose(f.time+k*2,0,false,.12*Math.sin(f.time+k),w.reduced)
+    person.pose(f.time+k*2,0,undefined,.12*Math.sin(f.time+k),w.reduced)
    })
    return false
   }
@@ -96,7 +96,7 @@ export function meetings(court:T.Group,w:World,model:Awaited<ReturnType<typeof v
   }
   if(!transfer&&pass>=1.32){transfer=true;w.sound(smoke?'click':'chime',.13)}
   if(!responded&&pass>=3.55){responded=true;w.line(smoke?'afterSecond':'afterFirst',3.3)}
-  const speaking=phase==='invite'&&greeted||pass>3.64&&pass<5.85
+  const speaking=w.audio?.face?.(smoke?'smoke':'prism')
   person.g.position.set((smoke?-1:1)*.39*(1-arrive),0,-.47*(1-arrive))
   person.g.rotation.y=(smoke?.44:-.44)*(1-arrive)+.027*Math.sin(t*.92)
   person.pose(t,extend,speaking,(smoke?-.08:.07)+.055*Math.sin(t*.72),reduced)

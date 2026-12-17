@@ -1,4 +1,5 @@
 import {dialogueMix,voicePlan} from './dialogue-mix'
+import {expression,faceFile,intensity,validatedTrack,type Role,type Track} from './performance'
 import {encounterText} from './mars-lines'
 import {localVoiceFor} from './local-voice'
 import {keys,speech} from './voices'
@@ -127,13 +128,24 @@ export function orchestra(lang:string){
  const dict=speech(lang),encounter=encounterText(lang)
  const phrases=['first','afterFirst','second','afterSecond'] as const
  let duet:AudioBuffer|undefined
+ let faces:Track={},origin=0
+ function face(actor:Role){
+  if(stopped||!current||!voice?.buffer||!faces[current])return
+  const at=offsetVoice+ctx.currentTime-saidAt
+  if(at>=until||at>=voice.buffer.duration)return
+  return expression(faces,current,actor,1000*(at-origin),intensity(voice.buffer,at))
+ }
  const engine=typeof window!=='undefined'&&'speechSynthesis' in window?window.speechSynthesis:undefined
  function endUtterance(){
   if(utterance){utterance=undefined;engine?.cancel();mix.reset()}
  }
  async function narration(chapter:number){
   const k=++token
+  faces={}
   if(![0,4,6,7,8].includes(chapter))return
+  const sheet=faceFile(chapter,lang,dubbed)
+  if(sheet)void fetch(base+'crossing/faces/'+sheet+'.json',{signal:abort.signal})
+   .then(r=>r.ok?r.json():undefined).then(raw=>{if(k===token)faces=validatedTrack(raw)}).catch(()=>{})
   const selected=dubbed?undefined:await localVoiceFor(engine,lang,720,abort.signal)
   if(k!==token)return
   local=selected
@@ -186,7 +198,7 @@ export function orchestra(lang:string){
   endUtterance();mix.reset();voice?.stop();voice=undefined;current=''
   const idx=phrases.findIndex(k=>k===key)
   if(idx>=0){
-   current=key;offsetVoice=4*idx;until=offsetVoice+3.75
+   current=key;origin=offsetVoice=4*idx;until=offsetVoice+3.75
    perform()
    return encounter[phrases[idx]]
   }
@@ -195,9 +207,9 @@ export function orchestra(lang:string){
   if(dubbed){
    const table=takes[lang as keyof typeof takes] as Record<string,number[]>
    const [offset,length]=table[key]
-   offsetVoice=offset;until=offset+length+.016
+   origin=offsetVoice=offset;until=offset+length+.016
   }else{
-   offsetVoice=0;until=key==='tongue'?dialogue?.duration??0:Infinity
+   origin=offsetVoice=0;until=key==='tongue'?dialogue?.duration??0:Infinity
   }
   perform()
   return dict[keys.indexOf(key)]
@@ -236,5 +248,5 @@ export function orchestra(lang:string){
   o.start();o.stop(now+length)
  }
  function dispose(){clear();cached=undefined;abort.abort();active.forEach(n=>n.stop());limiter.disconnect();bus.disconnect()}
- return {audio:{ctx,fx,noise,immersion,stare,raveTime,aperture},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
+ return {audio:{ctx,fx,noise,immersion,stare,raveTime,aperture,face},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
 }

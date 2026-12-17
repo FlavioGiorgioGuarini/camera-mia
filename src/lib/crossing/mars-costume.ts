@@ -2,6 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {V,tau,group,mesh,pigment,neon} from './orbit'
 import type {visitors} from './visitors'
+import type {Expression} from './performance'
 
 type Cast=Awaited<ReturnType<typeof visitors>>
 // Bake rigid details in joint space. Each metal, inlay and mineral layer
@@ -120,8 +121,8 @@ export function host(parent:T.Group,model:Cast,smoke:boolean,high:boolean){
  bands.finish()
  const scale=smoke?.856:.811
  g.scale.setScalar(scale)
- function pose(t:number,extend:number,speak:boolean,look:number,reduced:boolean){
-  actor.animate(reduced?0:t,extend*.88,speak,reduced?0:look)
+ function pose(t:number,extend:number,face:Expression|undefined,look:number,reduced:boolean){
+  actor.animate(reduced?0:t,extend*.88,face,reduced?0:look)
   const {arm,elbow,hand}=actor.limbs[0]
   const blend=(a:number,b:number)=>a+(b-a)*extend
   arm.rotation.set(blend(-.22,-.77),blend(.19,.035),blend(.047,.29))

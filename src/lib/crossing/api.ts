@@ -18,7 +18,8 @@ export interface World {
   /** An early skip carries no lamp. A completed rescue survives a later skip. */
   beacon?:'amber'|'jade'
   mach?:number; kph?:number; trip?:number; focus?:number; beam?:number; actions?:{label:string;run:()=>void}[]
-  audio?:{immersion?:(depth:number)=>void;ctx:AudioContext;fx:GainNode;noise:AudioBuffer;raveTime?:()=>number|undefined;stare?:(amount:number)=>void;aperture?:(open:number)=>void}
+  audio?:{face?:(actor:import('./performance').Role)=>import('./performance').Expression|undefined
+    immersion?:(depth:number)=>void;ctx:AudioContext;fx:GainNode;noise:AudioBuffer;raveTime?:()=>number|undefined;stare?:(amount:number)=>void;aperture?:(open:number)=>void}
   scene:Scene; lang?:string; touch:boolean; camera:PerspectiveCamera; high:boolean; reduced:boolean; mild:boolean; it:boolean
   /** navigation state in meters. Engine sets camera using pos + eye at end unless cinematic=true */
   pos:Vector3; driving?:boolean; headlight?:boolean; yaw:number; pitch:number; eye:number; cinematic:boolean; speed:number; hp:number

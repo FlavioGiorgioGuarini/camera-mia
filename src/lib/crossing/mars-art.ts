@@ -2,6 +2,7 @@ import * as T from 'three'
 import {group,mesh,pigment,neon,shape,flare,line,ease,limit,V,random,tau,put,ship} from './orbit'
 const {cos,sin}=Math
 import type {visitors} from './visitors'
+import type {Expression} from './performance'
 export function assembly(parent:T.Group,high:boolean,model:Awaited<ReturnType<typeof visitors>>){
  const dj=model.actor(parent,0xbeb9ba,false,.86);dj.g.position.set(0,.06,-9.6)
  const dancers=model.dancers(parent,high)
@@ -17,8 +18,8 @@ export function assembly(parent:T.Group,high:boolean,model:Awaited<ReturnType<ty
   for(let j=0;j<7;j++)line(deck,j%2?aqua:brass,.019,[[0,0,.26],[s*.86,-.65,.43],[s*.63,-1.16,j*.07]],8)
   return {deck,disc,s}
  })
- function dance(t:number,k:number,beat:number,reduced:boolean){
-  dj.animate(t,0,false);dj.g.scale.set(1+.12*k,1-.21*k,1)
+ function dance(t:number,k:number,beat:number,reduced:boolean,face?:Expression){
+  dj.animate(t,0,face);dj.g.scale.set(1+.12*k,1-.21*k,1)
   dj.g.position.y=.09+.13*k;dj.g.rotation.y=tau*k
   for(const {arm,elbow,hand,s} of dj.limbs){
    arm.rotation.z+=s*k*.94

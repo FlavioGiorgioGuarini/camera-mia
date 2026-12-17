@@ -1,4 +1,5 @@
 import {dermis} from './dermis'
+import type {Expression} from './performance'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {base} from '../catalog'
@@ -15,7 +16,8 @@ export async function visitors(){
  for(let i=0;i<p.count;i++){
   const y=p.getY(i),x=p.getX(i),z=p.getZ(i),w=Math.abs(x)
   const head=ease(y,.385,.493)
-  const jaw=head*(1-ease(y,.494,.544))*ease(z,.099,.192)
+  const jaw=head*(1-ease(y,.479,.505))*ease(z,.099,.192)
+  const lips=(1-ease(Math.abs(y-.488),.004,.022))*(1-ease(w,.026,.057))*ease(z,.213,.239)
   const arm=ease(w,.097+Math.max(0,.1-y)*.09,.135+Math.max(0,.1-y)*.095)*(1-ease(y,.30,.397))*ease(y,-.61,-.54)
   const lower=arm*(1-ease(y,-.038,.106))
   const hand=lower*(1-ease(y,-.304,-.212))
@@ -23,7 +25,8 @@ export async function visitors(){
   if(arm>.00001){
    weights.set([1-arm,arm-lower,lower-hand,hand],i*4);indices.set([0,a,a+1,a+2],i*4)
   }else{
-   weights.set([1-head,head-jaw,jaw,0],i*4);indices.set([0,1,2,0],i*4)
+   weights.set([1-head,(head-jaw)*(1-lips),jaw*(1-lips),head*lips],i*4)
+   indices.set([0,1,2,9],i*4)
   }
  }
  geometry.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4))
@@ -63,6 +66,10 @@ export async function visitors(){
    joints.push(arm,elbow,hand)
    return {arm,elbow,hand,s}
   })
+  // The mouth lies on the continuous face. Blend the lip rim independently
+  // of the jaw so rounded vowels project and consonants can close.
+  const lips=put(skull,new T.Bone(),0,.060,.239)
+  joints.push(lips)
   puppet.add(hips)
   const skeleton=new T.Skeleton(joints)
   puppet.bind(skeleton)
@@ -74,12 +81,17 @@ export async function visitors(){
   shape(iris,neon(0xbde5df),-.007,.003,.016,.002,.003,.0015)
   const lid=pigment(0x393e33,.067,.41)
   for(const s of [-1,1])line(iris,lid,.0038,[[-.038,.003,0],[-.021,.014*s,.011],[0,.018*s,.014],[.02,.014*s,.007],[.038,.003,0]],10)
-  function animate(t:number,reach:number,talk:boolean,turn=.115*Math.sin(t*.62)){
+  function animate(t:number,reach:number,face?:Expression,turn=.115*Math.sin(t*.62)){
+   const {open=0,round=0,stress=0}=face??{}
    const breath=Math.sin(t*1.65),speed=Math.sin(5.62*t)
    hips.rotation.x=.021*breath+.036*reach
-   hips.scale.z=1+.025*breath
+   hips.scale.z=1+.025*breath-.009*stress
    skull.rotation.set(.132+.062*Math.sin(.94*t)-.114*reach,turn,-.091+.13*Math.cos(t*.56),'YXZ')
-   jaw.rotation.x=talk?.054+.024*speed+.038*Math.cos(t*14.64):.005
+   skull.rotation.x-=.024*stress
+   jaw.rotation.x=.005+.104*open
+   lips.position.set(0,.060-.0041*open,.239+.0045*round)
+   lips.scale.set(1-.125*round,1+.32*open,1)
+   iris.rotation.y=.035*stress
    iris.scale.y=.047+.97*reach
    iris.visible=third&&reach>.07
    for(const {arm,elbow,hand,s} of limbs){

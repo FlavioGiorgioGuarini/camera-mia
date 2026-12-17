@@ -64,7 +64,7 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
     g.position.set(s*(portrait?1.03:1.55),-2.17,-2.36)
     const turn=-s*(.53+(phase===1?1.54:.175*Math.sin(f.time+i)))
     g.rotation.y=turn
-    animate(f.time+i*1.72,0,i===0&&phase===0||i===1&&phase===2,-s*.18)
+    animate(f.time+i*1.72,0,w.audio?.face?.(i===0?'greyA':'greyB'),-s*.18)
    })
    rings.forEach((g,i)=>{
     g.visible=phase===1
@@ -74,7 +74,7 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
    })
    if(phase===0){
     w.hud(t[0],t[1])
-    if(time>=6||f.pressed||f.skip)change(1)
+    if(time>=6||f.pressed||f.skip){w.line('',0);change(1)}
    }else if(phase===1){
     const dir=[1,-1,1,-1][count]
     side=limit(side+f.dt*f.right*2.26,-1,1)
