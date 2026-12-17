@@ -156,7 +156,10 @@ export const create:Factory=(w,raw)=>{
   let complete=false
   let breath=0,chase=resume?.chase===true,parked=false
   let ride:Built<ReturnType<typeof createRide>>|undefined
-  const cue=(d:number)=>area==='store'?'store':area==='street'?'rome':(area==='roof'||d>rung?'escape':'catacombs')
+  // The cantilena belongs to the collection, including a resumed search.
+  // The twelfth bone can still be behind us at the start of the ramp.
+  const cue=(d:number)=>area==='store'?'store':area==='street'?'rome':
+    area==='roof'||(count===12&&d>=rung)?'escape':'sotto-la-dodicesima-arcata'
   const save=()=>w.checkpoint({area,food,meters:Math.floor(s),count,bells,...(area==='street'?{chase}:{})} satisfies Save)
   function enter(next:Area,at=0,fresh=true){
     area=next;s=at;flight=0;w.cinematic=false;w.pitch=0;damageTimer=0;w.eye=1.64

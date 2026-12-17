@@ -470,3 +470,8 @@ Rome · Simulated purchase. The €5 banknote is an ECB specimen for on-screen d
 The terminal is an independent visual reconstruction based on the Cashmatic configurator. No financial service is connected.
 
 Domain I. Original Unwired rig, morphs, strand geometry and skin maps in crossing/night, generated from scripts/sculpt-unwired.py and scripts/unwired-maps.py. Original industrial platforms, rope bridge, night forest and procedural sounds. No third-party game assets.
+
+DOMAIN II · Sotto la dodicesima arcata
+Original score for the twelve relics, with synthesized wordless soprano,
+strings, metallic percussion and a circular reverberation tail.
+The special thanks in the credits link to the artists’ official release.
