@@ -104,26 +104,34 @@ function restoreMix(){
  controls.music=previousMusic;controls.fx=previousFx;update()
  void play('home',wasPlaying)
 }
-let trip=0
+let trip=0,activeTrip=false
 function quit(){
- if(!game.open)return
+ // Native close can run after the browser has already cleared dialog.open.
+ if(!activeTrip)return
+ activeTrip=false
  trip++;isLoading=false
  game.classList.remove('diving','surfacing');delete game.dataset.load;game.setAttribute('aria-label','Domain')
- room?.leaveWater()
- const dispose=cleanup;cleanup=undefined;dispose?.();game.replaceChildren();game.close()
- restoreMix()
- if(room)room.resume()
- else {tide('inside');returnFromGame=true}
+ const dispose=cleanup;cleanup=undefined
+ try{room?.leaveWater()}catch(error){console.error(error)}
+ try{dispose?.()}catch(error){console.error(error)}
+ game.replaceChildren()
+ if(game.open)game.close()
+ try{restoreMix()}finally{
+  if(room){
+   if(!visit.open)visit.showModal()
+   visit.focus({preventScroll:true});room.resume()
+  }else {returnFromGame=true;tide('inside')}
+ }
 }
 type Visit={chapter:number;data?:unknown}
 async function cross(music:boolean,visitData:Visit){
- if(isLoading)return
+ if(isLoading||activeTrip)return
  if(!room){
   const probe=document.createElement('canvas').getContext('webgl2')
   if(!probe){panel('Domain');say(t.error);return}
   probe.getExtension('WEBGL_lose_context')?.loseContext()
  }
- isLoading=true;wasPlaying=playing();previousMusic=controls.music;previousFx=controls.fx
+ isLoading=activeTrip=true;wasPlaying=playing();previousMusic=controls.music;previousFx=controls.fx
  function setVolume(v:number){volume=v;controls.music=v;controls.fx=v*.72;update()}
  const ticket=++trip
  const current=()=>ticket===trip&&game.open
@@ -169,7 +177,8 @@ async function cross(music:boolean,visitData:Visit){
  }catch(err){if(current()){console.error(err);quit();panel(t.error)}}
  finally{if(ticket===trip)isLoading=false}
 }
-game.addEventListener('cancel',e=>{if(e.target===game&&!cleanup){e.preventDefault();quit()}})
+game.addEventListener('cancel',e=>{if(e.target===game){e.preventDefault();quit()}})
+game.addEventListener('close',()=>{if(!game.open)quit()})
 function channels(input:boolean){
  const bank=document.createElement('div')
  bank.className='channels';bank.dir='ltr';body.append(bank)
@@ -652,11 +661,24 @@ function boot(){
  },()=>room?.resume(),returnFromGame)
 }
 el('leave').onclick=()=>backToMac?.()
-// The browser's modal stack dispatches cancel to its topmost interaction.
-// Holding the key must not dismiss the next dialog or toggle pause twice.
+// Repeated native dismissal requests can be non-cancelable. Route Escape
+// before the browser pops either layer, leaving child dialogs independent.
 window.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&e.repeat&&(visit.open||game.open||card.open))e.preventDefault()
+ if(e.key!=='Escape'||e.isComposing)return
+ if(e.repeat&&(visit.open||game.open||card.open)){e.preventDefault();return}
+ if(document.querySelector('dialog[open]:not(#visit,#game)'))return
+ if(game.open||visit.open){
+  e.preventDefault()
+  if(game.open)quit()
+  else if(!document.documentElement.hasAttribute('data-arriving'))room?.cancelView()
+ }
 },true)
+// The studio is the application shell. Its Macintosh is an explicit action.
+visit.addEventListener('close',()=>{
+ if(!visit.open&&backToMac&&!game.open){
+  visit.showModal();visit.focus({preventScroll:true});room?.resume()
+ }
+})
 visit.addEventListener('cancel',e=>{
  if(e.target!==visit)return
  e.preventDefault()

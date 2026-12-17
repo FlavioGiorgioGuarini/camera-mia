@@ -145,7 +145,7 @@ export function run(host:HTMLElement,o:Options){
  const light=btn(actions,'light','F ◉',()=>{lantern=!lantern});light.setAttribute('aria-label',uiText.light)
  const sprint=btn(actions,'run',uiText.run,()=>{runFast=!runFast})
  const use=btn(actions,'use','E',()=>{tap=true}),jump=btn(actions,'skip',uiText.skip,()=>skip=true)
- const shortcuts=`WASD  ${t.move}    ⇧  ${uiText.run}    E  ${uiText.use}    F  ${uiText.light}    Esc  ${t.pause}`
+ const shortcuts=`WASD  ${t.move}    ⇧  ${uiText.run}    E  ${uiText.use}    F  ${uiText.light}    P  ${t.pause}    Esc  ${t.exit}`
  const tip=make('div',ui,'tip',shortcuts+'\n'+uiText.lock)
  make('i',ui,'aim').setAttribute('aria-hidden','true')
  const overlay=make('section',root,'panel');overlay.tabIndex=-1
@@ -231,7 +231,11 @@ export function run(host:HTMLElement,o:Options){
   locked=document.pointerLockElement===canvas
   finger=undefined
   if(locked&&(state!=='play'||w.cinematic||w.actions||w.driving))unlock()
-  else if(wasLocked&&!locked&&state==='play')menu('pause')
+  else if(wasLocked&&!locked&&state==='play'){
+   // A browser may consume Esc entirely when releasing a pointer lock.
+   if(document.hasFocus()&&!document.hidden)o.onExit()
+   else menu('pause')
+  }
  },{signal})
  function reset(){
   unlock()
@@ -239,6 +243,9 @@ export function run(host:HTMLElement,o:Options){
  }
  const code=(k:string)=>Number(keys.has(k))
  window.addEventListener('keydown',e=>{
+  if(state==='pause'&&e.code==='KeyP'&&!e.repeat&&host.contains(document.activeElement)){
+   e.preventDefault();resume();return
+  }
   if(state!=='play'||e.altKey||e.ctrlKey||e.metaKey||e.key==='Tab')return
   if(!e.repeat&&/^Digit[1-9]$/.test(e.code)&&w.actions){
    e.preventDefault();e.stopPropagation();w.actions[Number(e.code[5])-1]?.run();return
@@ -255,13 +262,6 @@ export function run(host:HTMLElement,o:Options){
   keys.add(e.code)
  },{signal,capture:true})
  window.addEventListener('keyup',e=>keys.delete(e.code),{signal})
- host.addEventListener('cancel',e=>{
-  if(e.target!==host||e.defaultPrevented)return
-  e.preventDefault()
-  if(state==='play')menu('pause')
-  else if(state==='pause')resume()
-  else o.onExit()
- },{signal})
  const suspend=()=>{
   if(state==='play')menu('pause')
   else if(state==='loading'&&ashore){ashore.pause();sound.pause()}
@@ -544,5 +544,12 @@ export function run(host:HTMLElement,o:Options){
   frame=requestAnimationFrame(draw)
  }
  void start(save)
- return ()=>{++serial;cancelAnimationFrame(frame);ac.abort();reset();closeShore();supplies?.discard();sound.dispose();l?.dispose?.();if(w)release(w.scene);glass.dispose();r.dispose();r.forceContextLoss();root.remove()}
+ return ()=>{
+  if(signal.aborted)return
+  ++serial;cancelAnimationFrame(frame);ac.abort()
+  for(const stop of [reset,closeShore,()=>supplies?.discard(),()=>sound.dispose(),()=>l?.dispose?.(),
+    ()=>w&&release(w.scene),()=>glass.dispose(),()=>r.dispose(),()=>r.forceContextLoss(),()=>root.remove()]){
+   try{stop()}catch(error){console.error(error)}
+  }
+ }
 }

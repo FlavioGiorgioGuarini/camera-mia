@@ -737,7 +737,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   const phase=document.documentElement.dataset.arriving
   if(!crossing&&(phase===undefined||phase==='enter'))tide(mode==='balcony'?'balcony':engaged('sash')?'window':'inside')
   if(running)return
-  running=true;resize();lastTime=performance.now();frame=requestAnimationFrame(draw)
+  resize();lastTime=performance.now();frame=requestAnimationFrame(draw);running=true
  }
  let closeup:ReturnType<typeof inspection>|undefined
  function inspect(id:string,label:string){

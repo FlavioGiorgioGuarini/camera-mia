@@ -332,7 +332,7 @@ export const create:Factory=(w,raw)=>{
         if(w.hp>0)award('bones',count)
         if(count===1){dash.visible=false;watcher.begin();watcher.awaken(f)}
         if(count===12)w.say(text.climb,3)
-        if(count%3===0)save()
+        if(w.hp>0)save()
       }else{
         line.ready();w.cinematic=true;flight=.001;dash.visible=false;watcher.reset()
         travel=sound.travel();w.hud(text.cable,'');w.say(text.view,1.75)
