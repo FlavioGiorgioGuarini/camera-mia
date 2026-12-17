@@ -1,3 +1,4 @@
+import './konbini.mjs'
 import './holds.mjs'
 import './room-motion.mjs'
 import './portal-frame.mjs'

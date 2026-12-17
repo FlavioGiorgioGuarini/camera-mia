@@ -1,6 +1,6 @@
 {
-  "title": "List motywacyjny",
-  "letterName": "List motywacyjny: błagam, proszę, zatrudnijcie mnie!",
+  "title": "List motywacyjny - Przyszły kolega z zespołu w załączniku",
+  "letterName": "List motywacyjny - Przyszły kolega z zespołu w załączniku",
   "remote": "Wyłącznie praca zdalna · Cały świat",
   "download": "Pobierz tekst",
   "items": "3 elementy",
@@ -10,15 +10,15 @@
   "shrink": "Pomniejsz",
   "body": [
     "Dzień dobry,",
-    "nazywam się Flavio Giorgio Guarini. O rekomendację poprosiłem moją najbardziej wpływową znajomość, czyli dziennik błędów. Znamy się od lat. Twierdzi, że umiem słuchać, zwłaszcza gdy wszyscy przysięgają, że niczego nie ruszali.",
-    "Szukam stanowiska juniorskiego w QA, wsparciu aplikacji lub cyberbezpieczeństwie defensywnym. Mieszkam w Bari we Włoszech. Interesuje mnie wyłącznie praca w pełni zdalna dla firm z całego świata. Pracuję po włosku, angielsku i hiszpańsku.",
-    "W Mój pokój zdarzało się, że po oderwaniu palca od ekranu iPhone’a postać nadal szła. Świetna funkcja na bieżni, trochę gorsza w sypialni. Udokumentowałem ten błąd. Lubię to robić również w produktach innych zespołów. Odtwarzam kroki, porównuję faktyczny wynik z oczekiwanym i opisuję, jak sprawdzić poprawkę.",
-    "Wspierałem użytkowników systemu do zarządzania i sprawdzałem jakość danych. W laboratoriach bezpieczeństwa uczę się oddzielać istotne alerty od szumu. Dla kolegi pracującego trzy strefy czasowe dalej zgłoszenie zrozumiałe przy pierwszej lekturze to prawdziwy prezent.",
-    "Bardzo, ale to bardzo proszę o rozmowę kwalifikacyjną! Przyniosę przykład błędu, który da się odtworzyć. A jeśli zgodnie z tradycją na rozmowie wszystko zadziała bez zarzutu, będę miał zrzuty ekranu.",
+    "nazywam się Flavio Giorgio Guarini. W moim studiu można było iść dalej nawet po oderwaniu palca od ekranu. Na bieżni byłaby to ciekawa funkcja. W moim portfolio 3D był to błąd.",
+    "Projekt „Mój pokój” stworzyłem na podstawie zdjęć i skanu 3D mojego studia. Na iPhonie udokumentowałem ten błąd oraz problemy z powiększaniem obrazu i ładowaniem strony. Ciekawi mnie dokładny moment, w którym coś przestaje działać. Odtwarzam kolejne kroki, porównuję wynik z oczekiwanym i opisuję, jak sprawdzić poprawkę.",
+    "W ramach wsparcia IT pomagałem użytkownikom systemu do zarządzania firmą, sprawdzałem jakość danych i automatyzowałem kontrole w PowerShellu. Procedury opisywałem w formacie Markdown, żeby osoba z innej strefy czasowej mogła z nich skorzystać, kiedy śpię. W laboratoriach bezpieczeństwa analizuję logi systemów Windows i Linux i oceniam, które alerty warto zbadać.",
+    "Mieszkam w Bari we Włoszech. Szukam stanowiska juniorskiego w obszarze QA, wsparcia aplikacji lub cyberbezpieczeństwa defensywnego. Interesuje mnie wyłącznie praca w pełni zdalna dla firm z całego świata. Pracuję po włosku, angielsku i hiszpańsku.",
+    "Na rozmowie chętnie pokażę, jak z nieprecyzyjnego zgłoszenia tworzę powtarzalny test. Jeśli zgodnie z tradycją błąd akurat wtedy zniknie, będę miał zrzuty ekranu.",
     "Dziękuję za poświęcony czas,\nFlavio Giorgio Guarini\nguariniflavio@gmail.com\nhttps://flaviogiorgioguarini.github.io/camera-mia/pl/"
   ],
   "special": "Specjalne",
-  "message": "Błąd 03. Nie znaleziono rekomendacji.",
+  "message": "Błąd 03. Usterka zniknęła, gdy tylko pojawił się świadek.",
   "welcome": "Witamy w systemie Macintosh.",
   "labs": [
     "151 pokoi · 115 dni z rzędu",

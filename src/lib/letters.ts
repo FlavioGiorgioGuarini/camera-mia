@@ -23,28 +23,32 @@ export function chooseLanguage(win:HTMLDialogElement,signal:AbortSignal,apply:(c
    if(restoreFocus&&win.open&&document.activeElement===document.body)picker.focus({preventScroll:true})}
  },{signal})
 }
+export function textWindow(win:HTMLDialogElement,signal:AbortSignal){
+ containTabOrder(win,signal)
+ win.addEventListener('click',e=>e.stopPropagation(),{signal})
+ win.addEventListener('keydown',e=>e.stopPropagation(),{signal})
+ win.querySelector('button')!.addEventListener('click',()=>win.close(),{signal})
+ signal.addEventListener('abort',()=>{if(win.open)win.close()},{once:true})
+ return ()=>{if(!win.open)win.showModal()}
+}
 export function letterWindow(desk:HTMLElement,signal:AbortSignal){
  const win=desk.querySelector<HTMLDialogElement>('#macLetter')!
- containTabOrder(win,signal)
+ const show=textWindow(win,signal)
  const article=win.querySelector('article')!
  const file=win.querySelector('a')!
- const name=win.querySelector('header strong')!
+ const name=win.querySelector<HTMLElement>('header strong')!
  chooseLanguage(win,signal,(code,copy)=>{
   article.lang=code;article.dir=direction(code)
-  win.setAttribute('aria-label',copy.title)
-  name.textContent=copy.letterName+'.txt'
+  name.textContent=copy.letterName;name.lang=code;name.dir=direction(code)
+  file.lang=code
   file.download=copy.letterName+'.txt'
   article.querySelector('h2')!.textContent=copy.letterName
   article.querySelector('div')!.replaceChildren(...copy.body.map(text=>{
    const p=document.createElement('p');p.textContent=text;return p
   }))
   file.href=base+'letters/'+code+'.txt'
-  file.setAttribute('aria-label',copy.download)
+  file.setAttribute('aria-label',copy.download+' · '+file.download)
   article.scrollTop=0
  })
- win.addEventListener('click',e=>e.stopPropagation(),{signal})
- win.addEventListener('keydown',e=>e.stopPropagation(),{signal})
- win.querySelector('button')!.addEventListener('click',()=>win.close(),{signal})
- signal.addEventListener('abort',()=>{if(win.open)win.close()},{once:true})
- return ()=>{if(!win.open){win.showModal();article.scrollTop=0}}
+ return ()=>{show();article.scrollTop=0}
 }

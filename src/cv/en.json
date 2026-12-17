@@ -1,6 +1,6 @@
 {
-  "title": "Cover letter",
-  "letterName": "Motivational Cover Letter: Please, Please Hire Me!",
+  "title": "Cover letter - Your next teammate is attached",
+  "letterName": "Cover letter - Your next teammate is attached",
   "remote": "Fully remote only · Worldwide",
   "download": "Download text",
   "items": "3 items",
@@ -10,15 +10,15 @@
   "shrink": "Zoom out",
   "body": [
     "Dear hiring team,",
-    "I’m Flavio Giorgio Guarini. For a referral, I went straight to my most influential contact, the error log. We go way back. It says I’m a good listener, especially when everyone swears they haven’t touched a thing.",
-    "I’m looking for a junior role in QA, application support or defensive security. I’m based in Bari, Italy, and I’m considering fully remote roles only, with companies anywhere in the world. I work in Italian, English and Spanish.",
-    "Here’s a little of what I do. In My room, you could sometimes lift your finger off your iPhone and keep walking. Great for a treadmill. Less great for a bedroom. I documented the bug. I enjoy doing that for other people’s products too. I retrace the steps, compare what actually happened with what should have happened and leave the person fixing it a way to check their work.",
-    "I’ve supported business software users and checked the quality of their data. In security labs I practise sorting meaningful alerts from noise. When your teammate is three time zones away, a report they can act on the first time they read it is a small gift.",
-    "Please, pretty please, give me an interview. I’ll bring a reproducible bug. If tradition holds and everything works perfectly during the interview, I’ll have screenshots.",
+    "I’m Flavio Giorgio Guarini. In my studio, you could keep walking after lifting your finger off the screen. A promising feature for a treadmill. A bug in my 3D portfolio.",
+    "I designed My room around photos and a 3D scan of my studio. On an iPhone, I documented that glitch along with zoom and loading issues. I’m curious about the exact moment something goes wrong. I retrace the steps, compare what happened with what I expected and explain how to check the fix.",
+    "In IT support, I helped people use business software, checked data quality and automated routine checks with PowerShell. I wrote procedures in Markdown so a colleague in another time zone could use them while I slept. In security labs, I analyse Windows and Linux logs and decide which alerts merit a closer look.",
+    "I’m based in Bari, Italy, and looking for a fully remote junior role in QA, application support or defensive security. I work in Italian, English and Spanish and welcome opportunities with teams anywhere in the world.",
+    "I’d be glad to show you how I turn a vague bug report into a repeatable test. If the bug follows tradition and disappears during the interview, I’ll have the screenshots.",
     "Thanks for your time,\nFlavio Giorgio Guarini\nguariniflavio@gmail.com\nhttps://flaviogiorgioguarini.github.io/camera-mia/en/"
   ],
   "special": "Special",
-  "message": "Error 03. Referral not found.",
+  "message": "Error 03. The bug vanished as soon as someone came to watch.",
   "welcome": "Welcome to Macintosh.",
   "labs": [
     "151 rooms · 115 day streak",

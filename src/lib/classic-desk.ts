@@ -1,6 +1,6 @@
 import {classicCopy} from './classic-copy'
 import {resumeWindow} from './classic-resume'
-import {letterWindow} from './letters'
+import {letterWindow,textWindow} from './letters'
 import {texts} from './catalog'
 import {trash} from './trash'
 import {diskWindow} from './disk'
@@ -11,6 +11,7 @@ export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void
  const app=desk.querySelector<HTMLButtonElement>('#cameraFile')!
  const resume=resumeWindow(desk,signal)
  const letter=letterWindow(desk,signal)
+ const thanks=textWindow(desk.querySelector<HTMLDialogElement>('#macThanks')!,signal)
  const luck=desk.querySelector<HTMLDialogElement>('#macLuck')!
  luck.addEventListener('keydown',e=>e.stopPropagation(),{signal})
  luck.addEventListener('close',()=>{if(!signal.aborted&&luck.returnValue==='letter')letter()},{signal})
@@ -68,6 +69,7 @@ export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void
     panel.hidden=true;disk(button);break
    case 'fortune':luck.returnValue='';luck.showModal();break
    case 'letter':letter();break
+   case 'thanks':thanks();break
    case 'resume':resume();break
    case 'close':close();break
    case 'open':launch();break

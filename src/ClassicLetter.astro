@@ -4,15 +4,15 @@ import {edition,direction} from './lib/cv-edition'
 import EditionPicker from './EditionPicker.astro'
 const {lang}=Astro.props,t=texts(lang),e=await edition(lang)
 ---
-<dialog id="macLetter" aria-label={e.title}>
+<dialog id="macLetter" aria-labelledby="letterHeading">
  <div class="letterFrame">
-  <header><button aria-label={t.close} autofocus></button><strong dir="auto">{e.letterName}.txt</strong></header>
+  <header><button aria-label={t.close} autofocus></button><strong dir="auto">{e.letterName}</strong></header>
   <div class="paperActions">
    <EditionPicker lang={lang} label={e.language}/>
-   <a class="saveTXT" aria-label={e.download} href={base+'letters/'+lang+'.txt'} download={e.letterName+'.txt'} dir="auto">TXT ↓</a>
+   <a class="saveTXT" aria-label={e.download+' · '+e.letterName+'.txt'} href={base+'letters/'+lang+'.txt'} download={e.letterName+'.txt'} dir="auto">TXT ↓</a>
   </div>
   <article class="letterBody" lang={lang} dir={direction(lang)} tabindex="0">
-   <h2>{e.letterName}</h2>
+   <h2 id="letterHeading">{e.letterName}</h2>
    <div>{e.body.map(text=><p>{text}</p>)}</div>
   </article>
  </div>

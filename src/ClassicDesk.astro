@@ -3,6 +3,8 @@ import {classicCopy} from './lib/classic-copy'
 import {resumeCopy} from './lib/resume-copy'
 import {routeLabels} from './lib/route-labels'
 import ClassicLetter from './ClassicLetter.astro'
+import thankYou from './grazie-zia.txt?raw'
+import thankYouUrl from './grazie-zia.txt?url'
 import {edition} from './lib/cv-edition'
 import Trash from './Trash.astro'
 import ClassicResume from './ClassicResume.astro'
@@ -13,6 +15,7 @@ const {lang}=Astro.props
 const t=texts(lang)
 const m=classicCopy(lang,t.myRoom)
 const ed=await edition(lang)
+const noteName='Grazie zia.txt'
 const cv=routeLabels(lang).cv
 const dir=['ar','he'].includes(lang)?'rtl':'ltr'
 ---
@@ -82,6 +85,14 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
   <button data-command="note">
    <svg viewBox="0 0 42 40" aria-hidden="true"><path fill="#fff" stroke="#111" stroke-width="2" d="M6 5H36V29L29 37H6ZM36 29H28V37M11 14H30M11 20H30M11 26H24M12 2V9M18 2V9M24 2V9M30 2V9"/></svg><bdi>{m.note}</bdi>
   </button>
+  <button type="button" id="thanksFile" data-command="thanks" aria-haspopup="dialog" lang="it" dir="ltr">
+   <svg viewBox="0 0 42 40" shape-rendering="crispEdges" aria-hidden="true">
+    <path fill="#111" d="M6 1H28V4H31V7H34V10H37V39H6Z"/>
+    <path fill="#fffffa" d="M9 4H25V13H34V36H9ZM28 6V10H32Z"/>
+    <path fill="#111" d="M12 9H22V11H12ZM12 16H31V18H12ZM12 21H25V23H12ZM13 27H16V29H18V27H21V31H19V33H15V31H13Z"/>
+   </svg>
+   <bdi>{noteName}</bdi>
+  </button>
   <Trash lang={lang}/>
  </div>
  <div id="systemFolder" role="region" aria-label="Macintosh HD">
@@ -149,6 +160,11 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
  <dialog id="macFault" aria-labelledby="macProblem" dir={dir}>
   <p id="macProblem">{t.error}</p>
   <div><button type="button" data-dismiss>{t.close}</button><button type="button" data-retry>↻ Macintosh</button></div>
+ </dialog>
+ <dialog id="macThanks" aria-labelledby="thanksTitle" aria-describedby="thanksText">
+  <header><button type="button" aria-label={t.close} autofocus></button><strong id="thanksTitle" lang="it" dir="ltr">{noteName}</strong></header>
+  <p id="thanksText" lang="it" dir="ltr">{thankYou}</p>
+  <a class="saveTXT" aria-label={ed.download+' · '+noteName} download={noteName} href={thankYouUrl} dir="ltr">TXT ↓</a>
  </dialog>
  <ClassicLetter lang={lang}/>
  <ClassicResume lang={lang}/>

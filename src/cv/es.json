@@ -1,6 +1,6 @@
 {
-  "title": "Carta de presentación",
-  "letterName": "Carta de presentación motivadora: ¡por favor, por favor, contrátenme!",
+  "title": "Carta de presentación - Les adjunto a su futuro compañero",
+  "letterName": "Carta de presentación - Les adjunto a su futuro compañero",
   "remote": "Solo teletrabajo al 100 % · Todo el mundo",
   "download": "Descargar el texto",
   "items": "3 elementos",
@@ -9,16 +9,16 @@
   "grow": "Ampliar",
   "shrink": "Reducir",
   "body": [
-    "Estimado equipo de selección:",
-    "Soy Flavio Giorgio Guarini. Para conseguir una recomendación, acudí a mi contacto más influyente, el registro de errores. Nos conocemos desde hace años. Dice que sé escuchar, sobre todo cuando todo el mundo jura que no ha tocado nada.",
-    "Busco un puesto júnior en control de calidad de software, soporte de aplicaciones o ciberseguridad defensiva. Vivo en Bari, Italia, y solo me interesan puestos 100 % remotos en empresas de cualquier parte del mundo. Trabajo en italiano, inglés y español.",
-    "En Mi habitación, a veces seguías andando después de levantar el dedo de la pantalla del iPhone. Estupendo para una cinta de correr, algo menos para un dormitorio. Documenté el fallo. Es algo que disfruto haciendo también con productos de otros equipos. Reconstruyo los pasos, comparo el resultado real con el esperado y explico cómo comprobar la corrección.",
-    "He ayudado a usuarios de un programa de gestión y he revisado la calidad de los datos. En los laboratorios de seguridad practico cómo distinguir las alertas relevantes del ruido. Para quien trabaja a tres husos horarios de distancia, un informe que se entiende a la primera es un regalo.",
-    "Se lo ruego, por favor, concédanme una entrevista. Llevaré un fallo reproducible. Si, como manda la tradición, ese día todo funciona de maravilla, tendré las capturas de pantalla.",
+    "Hola, equipo de selección:",
+    "Me llamo Flavio Giorgio Guarini. En mi estudio se podía seguir caminando después de levantar el dedo de la pantalla. En una cinta de correr habría tenido su gracia. En mi portfolio 3D era un fallo.",
+    "Diseñé «Mi habitación» a partir de fotos y un escaneo en 3D de mi estudio. En un iPhone documenté ese fallo y otros problemas de zoom y de carga. Me intriga el instante preciso en que algo deja de funcionar. Reconstruyo los pasos, comparo el resultado con lo esperado y explico cómo comprobar la solución.",
+    "En soporte informático ayudé a los usuarios de un programa de gestión, revisé la calidad de los datos y automaticé comprobaciones con PowerShell. Escribí procedimientos en Markdown para que un compañero en otro huso horario pudiera consultarlos mientras yo dormía. En los laboratorios de seguridad analizo registros de Windows y Linux y decido qué alertas investigar.",
+    "Vivo en Bari, Italia, y busco un puesto júnior de QA, soporte de aplicaciones o seguridad defensiva. Solo me interesan puestos totalmente remotos. Trabajo en italiano, inglés y español y estoy abierto a empresas de todo el mundo.",
+    "En una entrevista me gustaría mostrarles cómo convierto una descripción imprecisa de un fallo en una prueba repetible. Si el fallo sigue la tradición y desaparece justo entonces, tendré las capturas de pantalla.",
     "Gracias por su tiempo,\nFlavio Giorgio Guarini\nguariniflavio@gmail.com\nhttps://flaviogiorgioguarini.github.io/camera-mia/es/"
   ],
   "special": "Especial",
-  "message": "Error 03. Recomendación no encontrada.",
+  "message": "Error 03. El fallo desapareció en cuanto llegó un testigo.",
   "welcome": "Te damos la bienvenida a Macintosh.",
   "labs": [
     "151 salas · 115 días seguidos",

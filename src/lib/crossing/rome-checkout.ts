@@ -1,9 +1,10 @@
+import {register} from './rome-kiosk'
 import {visitor} from './rome-visitor'
 import {glaze} from './rome-glaze'
 import * as T from 'three'
-import {group,halo,pi,prng,sign,tau,vec,type Art} from './rome-art'
+import {group,pi,prng,tau,vec,type Art} from './rome-art'
 import {counterAudio} from './rome-counter-sound'
-import {cart,counter,aisle,ease,groceries,canShop,payout} from './rome-basket'
+import {cart,counter,aisle,ease,groceries,canShop,payout,kiosk} from './rome-basket'
 import {fixtures} from './rome-market'
 import {groceries3d,printMap} from './rome-pantry'
 import {foundry} from './rome-horde'
@@ -119,27 +120,7 @@ function gate(w:World,shop:T.Group,a:Art){
   box(shop,0x132329,dir*1.563,1.35,-5.86,.159,2.704,.26)
   box(shop,0xe08c47,dir*1.573,1.35,-5.7,.018,2.59,.04,0,'light')
  }
- const slot=group(right,.329,1.36,.099)
- box(slot,0x232329,0,0,0,.512,.553,.156,0,'iron')
- box(slot,0x090f10,0,.039,.079,.454,.352,.014)
- sign(slot,'03 : 17',0,.132,.093,.376,.098,'#b3ffdb','#092327')
- box(slot,0xdea052,0,-.142,.091,.299,.082,.021,0,'light')
- box(slot,0x0a0e10,0,-.142,.11,.248,.041,.016)
- const lights=groceries.map((item,i)=>{
-  const mat=new T.MeshBasicMaterial({color:item.ink})
-  const indicator=new T.Mesh(new T.SphereGeometry(.037,16,10),mat)
-  indicator.position.set(.115*(i-1),.01,.094);slot.add(indicator)
-  return indicator
- })
- const coins=groceries.map((_,i)=>{
-  const coin=group(shop)
-  coin.name='03:17 / gettone '+i
-  a.put(coin,'round',0xbd632c,0,0,0,.119,.012,.119,0,'iron')
-  a.put(coin,'round',0xffb562,0,.006,0,.102,.003,.102)
-  for(const dir of [-1,1])a.box(coin,0xffda86,dir*.018,.008,0,.009,.003,.052,0,'light',0,dir*.57)
-  for(let k=0;k<14;k++)a.put(coin,'round',0xf3b670,.055*Math.cos(tau*k/14),.006,.055*Math.sin(tau*k/14),.005,.003,.005)
-  return coin
- })
+ const till=register(w,shop,a)
  const weather=outside(w,shop,a)
  let reveal:((time:number)=>void)|undefined
  function* prepare(){reveal=yield* visitor(w,shop,panes)}
@@ -151,22 +132,11 @@ function gate(w:World,shop:T.Group,a:Art){
   film.opacity=.94*(1-ease(time,.2,p.latch-delay+.4))
   mat.opacity=1-.71*ease(contact,0,.79)*(1-ease(contact,1.67,2.4))*Number(delay>0)
   left.position.x=-1.52*open;right.position.x=1.52*open
-  let k=0
-  lights.forEach((lamp,i)=>{
-   const selected=!!(food&1<<i)
-   lamp.material.color.setHex(selected?k++<p.settled?0x8cfff3:groceries[i].ink:0x2a363a)
-   const coin=coins[i],start=.356+.22*i
-   const u=ease(time,start,start+.35)
-   coin.visible=!w.reduced&&i<bill&&time>=start&&u<1
-   if(coin.visible){
-    coin.position.set(.33+.064*(1-u),.964+.255*u+.161*Math.sin(pi*u),-5.342-.423*u)
-    coin.rotation.set(1.04*(1-u),2.72*u+.413,0)
-   }
-  })
+  till.update(time,bill,p.settled)
   weather(dt,p.shadow)
   return {...p,contact}
  }
- return {slide,prepare}
+ return {slide,prepare,cost:till.cost}
 }
 
 export function* nightShop(w:World,a:Art,shop:T.Group,text:typeof labels.it){
@@ -174,7 +144,7 @@ export function* nightShop(w:World,a:Art,shop:T.Group,text:typeof labels.it){
  yield
  const items=yield* groceries3d(w,shop,a)
  yield
- const sound=counterAudio(w.audio),{slide,prepare}=gate(w,shop,a)
+ const sound=counterAudio(w.audio),{slide,prepare,cost}=gate(w,shop,a)
  yield
  const lacquer=glaze(w,shop,a.stone)
  const marks=groceries.map((item,i)=>{
@@ -196,8 +166,8 @@ export function* nightShop(w:World,a:Art,shop:T.Group,text:typeof labels.it){
   if(!paying){
    w.move(f,canShop,3.2,5.1)
    const {item,pay,units}=counter(pos.x,pos.z,food)
-   const detail=item>=0?names[item]+' · '+boosts[item]:!food?text.choose:direction(pos.x,pos.z+5.84)+' '+text.checkout
-   const action=item>=0?text.take:pay?text.pay:''
+   const detail=item>=0?names[item]+' · '+boosts[item]:!food?text.choose:direction(pos.x-kiosk.x,pos.z-kiosk.z)+' '+text.checkout
+   const action=item>=0?text.take+' · '+cost(1):pay?text.pay+' · '+cost(units):''
    // In portrait, the side aisles fall outside the field of view.
    const guide=!pay&&units<3&&camera.aspect<1&&pos.z> -3.2
     ?'\n'+names.map((name,i)=>{
@@ -213,7 +183,12 @@ export function* nightShop(w:World,a:Art,shop:T.Group,text:typeof labels.it){
     w.checkpoint({area:'store',food,meters:0,count:0,bells:0})
    }else if((f.pressed||queued)&&pay){
     queued=!streetReady
-    if(queued)return {food,leave:false,beam:3.4}
+    if(queued){
+     items.tick(f.dt,food)
+     slide(food,0,f.dt,0)
+     w.hud(text.pay+' · '+cost(units),'…')
+     return {food,leave:false,beam:3.4}
+    }
     items.stow()
     delay=w.mild||w.reduced?0:2.16
     paying=w.cinematic=true
@@ -237,14 +212,41 @@ export function* nightShop(w:World,a:Art,shop:T.Group,text:typeof labels.it){
   if(!sliding&&time>=p.latch){sliding=true;sound.slide()}
   if(!seen&&p.shadow>0&&!w.mild&&!w.reduced){seen=true;sound.visitor()}
   const units=cart(food)
-  w.hud(text.pay+' · '+settled+'/'+units,settled===units?'↑ '+text.colosseum:'')
-  const arrive=w.reduced?1:ease(time,0,.492),walk=w.reduced?0:p.walk
-  const recede=w.reduced?0:ease(time,p.latch-.15,p.latch+.69)
-  const far=1.07*Math.max(1,.48/camera.aspect)
-  eye.set(.312*(1-recede),1.49+recede*.112-walk*.228,-5.73+far-.41*recede-(far-.41+.81)*walk)
+  w.hud(text.pay+' · '+settled+'/'+units,settled===units?'↑ '+text.colosseum:cost(units-settled))
+  // Clear the pedestal before moving sideways. Even an approach from the
+  // glass behind it goes through the cross aisle first, never through steel.
+  const quiet=w.reduced
+  const arrive=quiet?1:ease(time,.12,.87)
+  const close=quiet?0:ease(time,.79,1.44)
+  const turn=quiet?0:ease(p.contact,-.88,.006)
+  const printed=ease(p.contact,-2.16,-1.709)
+  const count=quiet?0:ease(time,kiosk.start+.65,kiosk.start+.928)
+  const walk=quiet?0:p.walk
+  const recede=quiet?0:ease(time,p.latch-.15,p.latch+.69)
+  const far=Math.min(1.69,1.07*Math.max(1,.48/camera.aspect))
+  const near=.334*Math.max(1,.395/camera.aspect)
+  const z=kiosk.z+.256
+  // Leave the indicator lights and the base in frame before the close-up.
+  const approach=Math.max(far,1.56)
+  eye.set(kiosk.x+.084*close,
+   1.438-(1.438-1.081)*close,z+approach+(near-approach)*close)
+  eye.x-=.073*count
+  eye.x+=(kiosk.x+.234-eye.x)*printed
+  eye.y+=(1.432-eye.y)*printed
+  eye.z+=.072*printed
+  eye.x+=(.312*(1-recede)-eye.x)*turn
+  eye.y+=(1.49+recede*.112-walk*.228-eye.y)*turn
+  eye.z+=(-5.73+far-.41*recede-(far-.41+.81)*walk-eye.z)*turn
+  eye.z+=.52*Math.sin(pi*turn)
   camera.position.copy(start).lerp(eye,arrive)
+  if(!quiet&&start.z< -4.08&&time<.87){
+   const lane=ease(time,0,.406)
+   camera.position.z=start.z+(-3.72-start.z)*lane+(eye.z+3.72)*ease(time,.406,.87)
+   camera.position.x=start.x+(eye.x-start.x)*ease(time,.314,.87)
+  }
   const glance=delay?.392*ease(p.contact,.06,.82)*(1-ease(p.contact,1.67,2.13)):0
-  aim.setFromEuler(new T.Euler(glance-.136*(1-recede)-.0371*walk,0,0,'YXZ'))
+  const pitch=-.207+(.207-Math.atan2(.183,near-.042))*close+.273*printed
+  aim.setFromEuler(new T.Euler(pitch*(1-turn)+(glance-.136*(1-recede)-.0371*walk)*turn,0,0,'YXZ'))
   camera.quaternion.copy(q).slerp(aim,arrive)
   return {food,leave:time>=(w.reduced?p.latch+.36:p.end)}
  }

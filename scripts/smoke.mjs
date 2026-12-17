@@ -47,6 +47,13 @@ for(const lang of ['',...Object.keys(langs)]){
  for(const key of ['macWake','macWelcome','systemFolder','cameraFile','resumeFile','letterFile','macLetter','macTrash','macLuck','specialCommands','macCV','macSave','openHint','retro','systemCommands','fileCommands','viewCommands']){
   assert(loader.includes('id="'+key+'"'),lang+' Macintosh '+key)
  }
+ const textName=json('cv/'+(lang||'it')).letterName
+ assert(loader.includes('download="'+textName+'.txt"')&&loader.includes('aria-label="'+textName+'"'),lang+' localized letter icon and download')
+ const note=loader.match(/<dialog id="macThanks"[\s\S]*?<\/dialog>/)?.[0]
+ assert(loader.includes('id="thanksFile"')&&note?.includes('download="Grazie zia.txt"')&&note.includes('>Grazie zia ❤️</p>'),lang+' desktop note')
+ const noteURL=note.match(/href="([^"]+)"/)?.[1]
+ assert(noteURL?.startsWith('/camera-mia/'))
+ assert.equal(fs.readFileSync(dist+noteURL.slice('/camera-mia/'.length),'utf8'),'Grazie zia ❤️')
  const cameraFile=loader.match(/<button id="cameraFile"[\s\S]*?<\/button>/)?.[0]
  assert(loader.includes(json('cv/'+(lang||'it')).welcome)&&cameraFile?.includes('<bdi>'+locale.myRoom+'</bdi>'),lang+' localized Camera mia file')
  assert(html.includes('id="parchment"')&&html.includes('id="acknowledgements"')&&html.includes('https://www.openstreetmap.org/copyright')&&html.includes('licenses.txt'),lang+' credit sheet')
@@ -74,6 +81,11 @@ for(const lang of ['',...Object.keys(langs)]){
  }
 }
 for(const file of fs.readdirSync(dist,{recursive:true})){
+ if(file==='crossing/euro-5-specimen.jpg'){
+  assert.equal(createHash('sha256').update(fs.readFileSync(dist+file)).digest('hex'),
+   '4b9b34aedd9e53ab8e8607d7e590b239c39b2fda614b8e57c122cd1355b0f657')
+  continue
+ }
  assert(!/\.(?:obj|mtl|zip|map|wav|env|blend|local|md|png|jpg|log)$/i.test(file),file)
  if(/\.(html|js|css)$/.test(file)){
   const s=fs.readFileSync(dist+file,'utf8')
@@ -207,7 +219,7 @@ for(const lang of Object.keys(langs)){
  const profile=json('journey')[lang]||localized.sections
  const locale=langs[lang]
  const txt=fs.readFileSync(dist+'letters/'+lang+'.txt','utf8')
- assert.equal(txt,localized.body.join('\n\n')+'\n')
+ assert.equal(txt,localized.letterName+'\n\n'+localized.body.join('\n\n')+'\n')
  assert(txt.includes('guariniflavio@gmail.com')&&txt.includes(locale.myRoom),lang+' localized project name in cover letter')
  assert(localized.privacy.includes('2016/679')&&localized.remote.length>6)
  assert.equal(profile.length,9)

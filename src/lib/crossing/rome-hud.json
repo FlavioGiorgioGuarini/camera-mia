@@ -1,6 +1,6 @@
 {
   "it": {
-    "intro": "Scegli in corsia. Hai tre gettoni di rame.",
+    "intro": "Scegli in corsia. Hai tre banconote da 5 €.",
     "roofIntro": "Dall’altra parte sento un basso.",
     "streetIntro": "In moto verso il Colosseo. Le tre campane ti proteggono.",
     "vaultIntro": "I frammenti cantano. Il loro padrone ascolta.",
@@ -52,7 +52,7 @@
     "ahead": "Avanti"
   },
   "en": {
-    "intro": "Shop the aisles. You have three copper tokens.",
+    "intro": "Choose from the shelves. You have three €5 notes.",
     "roofIntro": "There’s a bass line on the other side.",
     "streetIntro": "Ride to the Colosseum. Three bells protect you.",
     "vaultIntro": "The fragments sing. Their master listens.",
@@ -104,7 +104,7 @@
     "ahead": "Face forward"
   },
   "es": {
-    "intro": "Elige en los pasillos. Tienes tres fichas de cobre.",
+    "intro": "Elige en los pasillos. Tienes tres billetes de 5 €.",
     "roofIntro": "Oigo un bajo al otro lado.",
     "streetIntro": "Ve en moto al Coliseo. Tres campanas te protegen.",
     "vaultIntro": "Los fragmentos cantan. Su dueño escucha.",
@@ -156,7 +156,7 @@
     "ahead": "Al frente"
   },
   "ja": {
-    "intro": "棚から選べ。銅のメダルは3枚だ。",
+    "intro": "棚から選べ。5ユーロ札が3枚ある。",
     "roofIntro": "向こうから低音が響く。",
     "streetIntro": "バイクでコロッセオへ。三つの鐘が君を守る。",
     "vaultIntro": "欠片が歌う。主が耳を澄ます。",
@@ -208,7 +208,7 @@
     "ahead": "前を向く"
   },
   "uk": {
-    "intro": "Обирай товари на полицях. У тебе три мідні жетони.",
+    "intro": "Обирай товари на полицях. У тебе три купюри по 5 євро.",
     "roofIntro": "З іншого боку чути баси.",
     "streetIntro": "Їдь мотоциклом до Колізею. Три дзвони тебе захистять.",
     "vaultIntro": "Уламки співають. Їхній володар слухає.",
@@ -260,7 +260,7 @@
     "ahead": "Уперед"
   },
   "ru": {
-    "intro": "Выбирай товары с полок. У тебя три медных жетона.",
+    "intro": "Выбирай товары с полок. У тебя три купюры по 5 евро.",
     "roofIntro": "По ту сторону слышны басы.",
     "streetIntro": "Езжай на мотоцикле к Колизею. Три колокола тебя защитят.",
     "vaultIntro": "Осколки поют. Их хозяин слушает.",
@@ -312,7 +312,7 @@
     "ahead": "Вперёд"
   },
   "pl": {
-    "intro": "Wybierz towar z półek. Masz trzy miedziane żetony.",
+    "intro": "Wybierz towar z półek. Masz trzy banknoty po 5 euro.",
     "roofIntro": "Po drugiej stronie słychać bas.",
     "streetIntro": "Jedź motocyklem do Koloseum. Trzy dzwony cię chronią.",
     "vaultIntro": "Odłamki śpiewają. Ich pan słucha.",
@@ -364,7 +364,7 @@
     "ahead": "Do przodu"
   },
   "pt-BR": {
-    "intro": "Escolha nas prateleiras. Você tem três fichas de cobre.",
+    "intro": "Escolha nas prateleiras. Você tem três notas de 5 €.",
     "roofIntro": "Ouço o baixo do outro lado.",
     "streetIntro": "Vá de moto até o Coliseu. Três sinos protegem você.",
     "vaultIntro": "Os fragmentos cantam. O mestre escuta.",
@@ -416,7 +416,7 @@
     "ahead": "Olhar à frente"
   },
   "ar": {
-    "intro": "اختر من الرفوف. لديك ثلاث قطع نحاسية.",
+    "intro": "اختر من الرفوف. لديك ثلاث أوراق نقدية من فئة ٥ يورو.",
     "roofIntro": "أسمع نغمات عميقة في الجانب الآخر.",
     "streetIntro": "قد الدراجة نحو الكولوسيوم. تحميك ثلاثة أجراس.",
     "vaultIntro": "الشظايا تغنّي. وسيّدها يصغي.",
@@ -468,7 +468,7 @@
     "ahead": "إلى الأمام"
   },
   "he": {
-    "intro": "יש לכם שלושה אסימוני נחושת. בחרו מוצרים מהמדפים.",
+    "intro": "בחרו מוצרים מהמדפים. יש לכם שלושה שטרות של 5 אירו.",
     "roofIntro": "מעבר לדלת נשמע קו בס.",
     "streetIntro": "רכיבה אל הקולוסיאום. שלושה פעמונים יגנו עליך.",
     "vaultIntro": "השברים שרים. אדונם מקשיב.",
@@ -520,7 +520,7 @@
     "ahead": "קדימה"
   },
   "zh-Hans": {
-    "intro": "从货架上挑吧。你有三枚铜币。",
+    "intro": "从货架上挑吧。你有三张 5 欧元纸币。",
     "roofIntro": "另一边传来低沉的贝斯声。",
     "streetIntro": "骑摩托车前往斗兽场。三口钟会保护你。",
     "vaultIntro": "碎片在唱歌。它们的主人在听。",
@@ -572,7 +572,7 @@
     "ahead": "向前看"
   },
   "ko": {
-    "intro": "진열대에서 고르세요. 구리 토큰은 세 개입니다.",
+    "intro": "진열대에서 고르세요. 5유로 지폐가 세 장 있습니다.",
     "roofIntro": "저 너머로 베이스 소리가 들린다.",
     "streetIntro": "바이크로 콜로세움까지 달리세요. 세 개의 종이 지켜 줍니다.",
     "vaultIntro": "파편이 노래한다. 그 주인이 귀를 기울인다.",
@@ -624,7 +624,7 @@
     "ahead": "앞을 보기"
   },
   "sw": {
-    "intro": "Chagua bidhaa rafuni. Una sarafu tatu za shaba.",
+    "intro": "Chagua bidhaa rafuni. Una noti tatu za euro 5 kila moja.",
     "roofIntro": "Nasikia mdundo wa besi upande wa pili.",
     "streetIntro": "Endesha pikipiki hadi Kolosai. Kengele tatu zinakulinda.",
     "vaultIntro": "Vipande vinaimba. Bwana wao anasikiliza.",
@@ -676,7 +676,7 @@
     "ahead": "Mbele"
   },
   "fr": {
-    "intro": "Choisis dans les rayons. Tu as trois jetons de cuivre.",
+    "intro": "Choisis dans les rayons. Tu as trois billets de 5 €.",
     "roofIntro": "J’entends une ligne de basse de l’autre côté.",
     "streetIntro": "Rejoins le Colisée à moto. Trois cloches te protègent.",
     "vaultIntro": "Les fragments chantent. Leur maître écoute.",

@@ -1,6 +1,6 @@
 {
-  "title": "Lettre de motivation",
-  "letterName": "Lettre de motivation : s’il vous plaît, embauchez-moi, je vous en prie !",
+  "title": "Lettre de motivation - Votre futur collègue en pièce jointe",
+  "letterName": "Lettre de motivation - Votre futur collègue en pièce jointe",
   "remote": "Télétravail intégral uniquement · Monde entier",
   "download": "Télécharger le texte",
   "items": "3 éléments",
@@ -10,15 +10,15 @@
   "shrink": "Réduire",
   "body": [
     "Bonjour à toute l’équipe de recrutement,",
-    "Je m’appelle Flavio Giorgio Guarini. Pour décrocher une recommandation, j’ai fait appel à ma relation la plus influente, le journal des erreurs. On se connaît depuis des années. Il paraît que je sais écouter, surtout quand tout le monde jure n’avoir touché à rien.",
-    "Je cherche un poste junior en assurance qualité, en support applicatif ou en cybersécurité défensive. Je vis à Bari, en Italie, et j’envisage uniquement des postes en télétravail intégral auprès d’entreprises du monde entier. Je travaille en italien, en anglais et en espagnol.",
-    "Dans Ma chambre, il arrivait qu’on continue à marcher après avoir retiré le doigt de l’écran de l’iPhone. Parfait pour un tapis de course, un peu moins pour une chambre. J’ai documenté ce bug. J’aime aussi faire ce travail pour les produits des autres. Je retrace les étapes, je compare le résultat obtenu au résultat attendu et je propose un moyen de vérifier la correction.",
-    "J’ai accompagné les utilisateurs d’un logiciel de gestion et contrôlé la qualité des données. Dans les labos de cybersécurité, j’apprends à repérer les alertes pertinentes. Avec trois fuseaux horaires d’écart, un rapport exploitable dès la première lecture est un beau cadeau.",
-    "De grâce, accordez-moi un entretien ! Je viendrai avec un bug reproductible. Et si, comme le veut la tradition, tout fonctionne à merveille le jour J, j’aurai les captures d’écran.",
+    "Je m’appelle Flavio Giorgio Guarini. Dans mon studio, on pouvait continuer à marcher après avoir retiré le doigt de l’écran. Sur un tapis de course, l’idée aurait eu du mérite. Dans mon portfolio 3D, c’était un bug.",
+    "J’ai conçu « Ma chambre » à partir de photos et d’un scan 3D de mon studio. Sur iPhone, j’ai documenté ce défaut ainsi que des problèmes de zoom et de chargement. Ce qui m’intrigue, c’est le moment précis où tout déraille. Je retrace les étapes, je compare le résultat au comportement attendu et j’explique comment vérifier le correctif.",
+    "En assistance informatique, j’ai accompagné les utilisateurs d’un logiciel de gestion, contrôlé la qualité des données et automatisé des vérifications avec PowerShell. J’ai rédigé des procédures en Markdown pour qu’un collègue sur un autre fuseau horaire puisse les suivre pendant mon sommeil. En laboratoire, j’analyse les journaux Windows et Linux et je détermine quelles alertes de sécurité méritent une enquête.",
+    "Installé à Bari, en Italie, je recherche un poste junior en assurance qualité, en support applicatif ou en cybersécurité défensive, exclusivement en télétravail. Je travaille en italien, en anglais et en espagnol. Je suis ouvert aux propositions d’entreprises du monde entier.",
+    "Lors d’un entretien, je serais ravi de vous montrer comment je transforme un signalement vague en test reproductible. Si, comme le veut la tradition, le bug disparaît à cet instant, j’aurai les captures d’écran.",
     "Merci pour votre temps,\nFlavio Giorgio Guarini\nguariniflavio@gmail.com\nhttps://flaviogiorgioguarini.github.io/camera-mia/fr/"
   ],
   "special": "Spécial",
-  "message": "Erreur 03. Recommandation introuvable.",
+  "message": "Erreur 03. Le bug a disparu à l’arrivée du premier témoin.",
   "welcome": "Bienvenue sur Macintosh.",
   "labs": [
     "151 salles · 115 jours de suite",

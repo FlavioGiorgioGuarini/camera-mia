@@ -3,7 +3,7 @@ import type journey from '../journey.json'
 
 export type Edition=typeof original & {sections: typeof journey.it}
 export const direction=(code:string)=>code==='ar'||code==='he'?'rtl':'ltr'
-export const letterText=(e:Edition)=>e.body.join('\n\n')+'\n'
+export const letterText=(e:Edition)=>e.letterName+'\n\n'+e.body.join('\n\n')+'\n'
 const files=import.meta.glob<typeof original & {sections?: typeof journey.it}>('../cv/*.json',{import:'default'})
 export async function edition(code:string):Promise<Edition>{
  const entry=await files['../cv/'+code+'.json']()

@@ -1,6 +1,6 @@
 {
-  "title": "Carta de apresentação",
-  "letterName": "Carta de apresentação motivacional: por favor, por favor, me contratem!",
+  "title": "Carta de apresentação - Seu futuro colega vai em anexo",
+  "letterName": "Carta de apresentação - Seu futuro colega vai em anexo",
   "remote": "Somente trabalho 100% remoto · Mundo todo",
   "download": "Baixar texto",
   "items": "3 itens",
@@ -10,15 +10,15 @@
   "shrink": "Reduzir",
   "body": [
     "Olá, equipe de recrutamento!",
-    "Sou Flavio Giorgio Guarini. Na hora de pedir uma indicação, recorri ao meu contato mais influente, o log de erros. A gente se conhece há anos. Ele diz que sei ouvir, principalmente quando todo mundo jura que não mexeu em nada.",
-    "Busco uma vaga júnior em QA, suporte a aplicações ou segurança defensiva. Moro em Bari, na Itália, e só considero vagas 100% remotas em empresas de qualquer lugar do mundo. Trabalho em italiano, inglês e espanhol.",
-    "No Meu quarto, às vezes a pessoa tirava o dedo da tela do iPhone e continuava andando. Ótimo para uma esteira, péssimo para um quarto. Documentei o bug. Gosto de fazer isso nos produtos de outras equipes também. Refaço os passos, comparo o resultado obtido com o esperado e explico como verificar a correção.",
-    "Já dei suporte a usuários de um sistema de gestão e conferi a qualidade dos dados. Nos laboratórios de segurança, pratico a triagem de alertas. Para quem trabalha a três fusos horários de distância, um relato que dá para entender de primeira é um presente.",
-    "Por favor, eu imploro, me deem uma entrevista! Vou levar um bug reproduzível. Se, como manda a tradição, tudo funcionar perfeitamente bem na hora, terei as capturas de tela.",
+    "Sou Flavio Giorgio Guarini. No meu estúdio, dava para continuar andando depois de tirar o dedo da tela. Em uma esteira, até que seria um recurso interessante. No meu portfólio 3D, era um bug.",
+    "Criei o projeto “Meu quarto” a partir de fotos e de uma digitalização 3D do meu estúdio. No iPhone, documentei esse erro e problemas de zoom e carregamento. Tenho curiosidade de descobrir o instante exato em que algo para de funcionar. Refaço os passos, comparo o resultado com o esperado e explico como verificar a correção.",
+    "No suporte de TI, ajudei usuários de um sistema de gestão, conferi a qualidade dos dados e automatizei verificações com PowerShell. Escrevi procedimentos em Markdown para que um colega em outro fuso horário pudesse consultá-los enquanto eu dormia. Nos laboratórios de segurança, analiso logs do Windows e do Linux e avalio quais alertas investigar.",
+    "Moro em Bari, na Itália, e busco uma vaga júnior em QA, suporte a aplicações ou segurança defensiva. Tenho interesse exclusivamente em trabalho remoto para empresas de qualquer parte do mundo. Trabalho em italiano, inglês e espanhol.",
+    "Em uma entrevista, posso mostrar como transformo um relato vago em um teste reproduzível. Se o bug seguir a tradição e sumir justamente nessa hora, terei as capturas de tela.",
     "Obrigado pelo seu tempo,\nFlavio Giorgio Guarini\nguariniflavio@gmail.com\nhttps://flaviogiorgioguarini.github.io/camera-mia/pt-BR/"
   ],
   "special": "Especial",
-  "message": "Erro 03. Indicação não encontrada.",
+  "message": "Erro 03. O bug sumiu assim que apareceu uma testemunha.",
   "welcome": "Boas-vindas ao Macintosh.",
   "labs": [
     "151 salas · 115 dias seguidos",

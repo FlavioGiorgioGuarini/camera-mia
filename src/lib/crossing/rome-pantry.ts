@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {foundry,mount} from './rome-horde'
+import {grip} from './rome-grip'
 import {groceries,aisle,ease} from './rome-basket'
 import {group,prng,vec,pi,tau,type Art} from './rome-art'
 import type {World} from './api'
@@ -42,15 +42,42 @@ function printPack(i:number){
    for(let k=0;k<6;k++){
     c.beginPath();c.moveTo(512,k*32+4);c.lineTo(493,k*32+25);c.lineTo(531,k*32+25);c.fillStyle='#da5032';c.fill()
    }
+   c.save();c.translate(61.44,68);c.scale(.88,.88)
    c.fillStyle='#f8edd3';c.beginPath();c.roundRect(303,200,418,290,27);c.fill()
    ink(c,'おむすび',512,247,57,dark,364);ink(c,word,512,408,53,dark,360)
    ink(c,'ROMA   /   03:17   •   03',512,460,24,dark,347,'monospace')
    medallion(c,512,324,49,'#48ed9c',mark)
+   c.restore()
+   // Folded cellophane catches the strip lights at the side seams.
+   for(const side of [-1,1]){
+    c.save();c.translate(512,0);c.scale(side,1)
+    for(let n=0;n<12;n++){
+     c.beginPath();c.moveTo(91+n*3,96)
+     c.lineTo(451-n*2,551);c.lineTo(317,590)
+     c.strokeStyle=n%2?'#ffffff6c':'#100d1348';c.lineWidth=.4+rand()*2;c.stroke()
+    }
+    const film=c.createLinearGradient(235,440,378,350)
+    film.addColorStop(0,'#fffffd00');film.addColorStop(.54,'#ffffff02')
+    film.addColorStop(.62,'#ffffff71');film.addColorStop(1,'#ffffff00')
+    c.fillStyle=film;c.fillRect(0,0,512,640);c.restore()
+   }
   }else{
    const foil=c.createLinearGradient(0,0,0,640)
    foil.addColorStop(0,dark);foil.addColorStop(.28,color);foil.addColorStop(.7,color);foil.addColorStop(1,dark)
    c.fillStyle=foil;c.fillRect(0,0,1024,640)
-   for(let j=0;j<29;j++){
+   if(i===1){
+    for(let j=0;j<9;j++){
+     c.save();c.translate(35+j*119,290+rand()*230);c.rotate(rand()*.7-.35)
+     c.lineWidth=3;c.strokeStyle='#e7e4a775';c.beginPath()
+     c.moveTo(0,70);c.lineTo(0,-262);c.stroke()
+     for(let k=0;k<8;k++){
+      const side=k%2?-1:1
+      c.fillStyle=k%3?'#e7e4a766':'#bdf5cd3f';c.beginPath()
+      c.ellipse(side*23,26-k*35,34,11,side*-.77,0,tau);c.fill()
+     }
+     c.restore()
+    }
+   }else for(let j=0;j<29;j++){
     c.strokeStyle=j%4===0?light+'b2':dark+'aa'
     c.lineWidth=j%4===0?2:6
     c.beginPath()
@@ -66,7 +93,7 @@ function printPack(i:number){
    ink(c,'ROMA    •    03:17',512,483,24,light,290,'monospace')
    for(const x of [180,844]){
     ink(c,'0'+(i+1),x,166,103,light,144)
-    ink(c,'240 ml',x,230,25,light,144,'monospace')
+    ink(c,i===1?'330 ml':'240 ml',x,230,25,light,144,'monospace')
     for(let n=0;n<34;n++)c.fillRect(x-82+5*n,360,1+rand()*3,93)
    }
    for(const y of [26,35,590,612])c.fillRect(0,y,1024,3)
@@ -93,84 +120,83 @@ function musubi(fine:boolean){
  }
  g.computeVertexNormals();return g
 }
-function product(a:Art,shop:T.Group,i:number,high:boolean,rand:()=>number){
- const rice=i===2,x=aisle(i),h=rice?.085:.112
- const graphic=printPack(i)
- const surface=new T.MeshStandardMaterial({map:graphic,roughness:rice?.48:.29,metalness:rice?.045:.24,emissiveMap:graphic,emissive:0xffffff,emissiveIntensity:.23})
- const geo=rice?musubi(high):new T.CylinderGeometry(.055,.055,.186,high?32:16,1,true,-pi)
- const selected=group(shop,x,1.046+h,1.485)
+
+// A drawn aluminium rim, recessed lid and pull tab on the soda. The matcha
+// silhouette has sloping shoulders, a pressed PET base and a ribbed closure.
+function product(a:Art,shop:T.Group,i:number,high:boolean){
+ const tea=i===1,rice=i===2,x=aisle(i),h=rice?.068:tea?.109:.092
+ const selected=group(shop,x,1.047+h,1.485)
  selected.name='03:17 / '+groceries[i].word
- const skin=new T.Mesh(geo,surface);selected.add(skin)
- const instances:T.Matrix4[]=[],dummy=new T.Object3D()
- // Leave a clear spot for the one packet that can be taken from this tray.
  const center=selected.position.clone()
  a.box(shop,0x0d1d1e,x,1.014,1.484,.441,.047,.36,0,'iron')
  a.box(shop,groceries[i].ink,x,1.04,1.483,.431,.01,.35,0,'light')
  a.box(shop,0x29413c,x,1.045,1.483,.4,.003,.326)
- a.put(shop,'pool',0x0c171c,x,1.048,1.485,.308,1,.284,0,'shade')
- for(let z=-6;z<=6;z++)for(let line=-3;line<=3;line++){
-  if((z>=5&&Math.abs(line)<=1)||rand()<.184)continue
-  const dx=x+line*.246+(rand()-.5)*.021,dz=z*.241+(rand()-.5)*.024,ry=(rand()-.5)*.84+(z<0?pi:0)
-  dummy.position.set(dx,.996+h,dz);dummy.rotation.y=ry;dummy.updateMatrix()
-  instances.push(dummy.matrix.clone())
-  a.put(shop,'pool',0x09161b,dx,1,dz,rice?.32:.235,1,.19,ry,'shade')
-  if(!rice){
-   a.put(shop,'round',0x99a9a8,dx,1.108,dz,.104,.217,.104,0,'iron')
-   a.put(shop,'round',0x151f25,dx,1.217,dz+.018,.025,.002,.04)
-   a.put(shop,'round',0xc0c7c7,dx,1.219,dz-.01,.021,.005,.033,0,'iron')
+ a.put(shop,'pool',0x0c171c,x,1.048,1.485,.25,1,.194,0,'shade')
+ const map=printPack(i)
+ const surface=new T.MeshStandardMaterial({map,roughness:rice?.33:.27,metalness:rice?.025:tea?.05:.3,emissiveMap:map,emissive:0xffffff,emissiveIntensity:map?.26:0})
+ const count=high?48:28
+ if(rice){
+  selected.add(new T.Mesh(musubi(high).scale(.79,.76,.76),surface))
+  // Crimping on both side seams, folded corners, break-away paper tab.
+  for(const s of [-1,1]){
+   a.box(selected,0xe5dfcf,s*.044,.006,0,.002,.117,.059,0,'iron',0,s*.533)
+   for(let j=0;j<13;j++){
+    const t=j/12
+    a.box(selected,0xaba690,s*(.069-.05*t),-.04+.09*t,.001,.005,.0013,.058,0,'matte',0,s*.533)
+   }
+  }
+  a.box(selected,0x192926,0,.068,.001,.023,.023,.007)
+  a.box(selected,0xeee4da,0,.076,.005,.014,.002,.001)
+ }else{
+  const tube=new T.CylinderGeometry(.0404,.0404,tea?.131:.154,count,1,true,-pi)
+  if(tea)tube.translate(0,-.0215,0)
+  selected.add(new T.Mesh(tube,surface))
+  const profile=tea?
+   [[0,-.098],[.026,-.106],[.035,-.106],[.038,-.102],[.039,-.093],[.037,-.091],[.0395,-.088],[.0395,.046],[.04,.05],
+    [.0395,.054],[.0368,.057],[.039,.061],[.038,.064],[.036,.067],[.026,.08],[.018,.083],[.016,.087],[.019,.089],[.019,.09],[.016,.09],[.016,.102],[0,.102]]:
+   [[0,-.086],[.024,-.088],[.029,-.092],[.033,-.092],[.034,-.088],[.0399,-.076],[.0399,.077],[.034,.085],[.035,.089],
+    [.034,.091],[.032,.091],[.031,.087],[.029,.085],[.028,.088],[0,.088]]
+  const foil=new T.MeshStandardMaterial({color:tea?0x72933e:0xe2e1d7,roughness:tea?.22:.29,metalness:tea?.11:.54})
+  const press=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),count)
+  selected.add(new T.Mesh(press,foil))
+  if(tea){
+   a.put(selected,'round',0xd1ce92,0,.099,0,.036,.018,.036)
+   a.put(selected,'round',0x194331,0,.091,0,.037,.003,.037)
+   for(let i=0;i<32;i++){
+    const t=tau*i/32
+    a.box(selected,0x979368,.018*Math.sin(t),.1,.018*Math.cos(t),.0008,.014,.001,t)
+   }
+   for(let i=0;i<6;i++)a.put(selected,'round',0x91a356,.021*Math.sin(tau*i/6),-.104,.021*Math.cos(tau*i/6),.022,.01,.022)
+  }else{
+   const tab=new T.Mesh(new T.TorusGeometry(.008,.0022,6,20).rotateX(pi/2),foil)
+   tab.scale.z=1.38;tab.position.set(.001,.09,-.007);selected.add(tab)
+   a.put(selected,'round',0x334040,0,.0881,.015,.022,.0006,.023)
+   a.put(selected,'round',0xd7d8d1,0,.09,.003,.008,.003,.008,0,'iron')
   }
  }
- if(!rice){
-  const silver=new T.MeshStandardMaterial({color:0xb6b8b2,roughness:.27,metalness:.48})
-  const profile=[[0,-.11],[.041,-.11],[.044,-.111],[.046,-.104],[.054,-.093],[.054,.093],[.046,.102],[.046,.11],[.043,.11],[.041,.106],[0,.106]]
-  const press=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),high?42:25)
-  selected.add(new T.Mesh(press,silver))
-  const tab=new T.Mesh(new T.TorusGeometry(.012,.0027,6,20).rotateX(pi/2),silver)
-  tab.scale.z=1.38;tab.position.set(.001,.109,-.007);selected.add(tab)
-  a.put(selected,'round',0x263336,0,.1063,.019,.024,.002,.031)
-  a.put(selected,'round',0xced1c5,0,.109,.002,.009,.006,.009,0,'iron')
- }else{
-  for(const s of [-1,1])a.box(selected,0xe2d6ae,s*.056,.013,0,.004,.161,.076,0,'iron',0,s*.508)
- }
- const copies=new T.InstancedMesh(geo,surface,instances.length)
- instances.forEach((m,k)=>copies.setMatrixAt(k,m));copies.computeBoundingSphere();shop.add(copies)
- return {selected,center}
+ const fingers=grip(i,high)
+ selected.add(fingers.mesh);fingers.mesh.visible=false
+ return {selected,center,fingers}
 }
+
 export function* groceries3d(w:World,shop:T.Group,a:Art){
- const rand=prng(108)
  const rack:ReturnType<typeof product>[]=[]
- for(let i=0;i<groceries.length;i++){
-  rack.push(product(a,shop,i,w.high,rand))
-  yield
+ for(let i=0;i<groceries.length;i++){rack.push(product(a,shop,i,w.high));yield}
+ const rot=new T.Quaternion(),orientation=new T.Quaternion(),held=new T.Quaternion(),tilt=new T.Euler()
+ const eye=vec(),target=vec(),relative=vec()
+ let age=2,current=-1,fromTray=false
+ function view(){
+  orientation.setFromEuler(tilt.set(w.pitch,w.yaw,0,'YXZ'))
+  eye.copy(w.pos);eye.y+=w.eye
  }
- const hand=mount(shop)
- const shape=foundry(w.high,false,false)
- const palm=shape(hand),rubber=0x242a34,edge=0x393e47
- // Right glove. The palm sits behind the pack. Thumb and index reach
- // around opposite edges and the wrist runs down and out of frame.
- palm.body(rubber,.071,-.042,-.046,.058,.081,.047,-.36)
- palm.cable(rubber,[[.068,-.088,-.032],[.122,-.146,.024],[.228,-.252,.146],[.319,-.388,.232]],.05,.094)
- for(let n=0;n<6;n++)palm.cable(n===2?0xa66034:edge,[[.075+n*.007,-.103-n*.007,.013+n*.009],[.117+n*.007,-.092-n*.007,.011+n*.009],[.142+n*.007,-.122-n*.007,-.001+n*.008]],.006)
- for(let n=0;n<4;n++){
-  const y=.011-.031*n
-  palm.cable(rubber,[[.066,y,-.066],[.035,y+.009,-.071],[-.046,y-.002,-.053],[-.063,y-.003,-.009],[-.055,y+.008,.009]],.015,.012)
-  palm.body(edge,-.053,y+.005,.012,.014,.013,.012)
- }
- palm.cable(0x252731,[[.085,-.068,.002],[.074,-.039,.033],[.04,-.026,.061],[.011,-.033,.067]],.025,.016)
- palm.cable(0x635e4e,[[.069,-.041,.055],[.043,-.034,.077],[.017,-.043,.081]],.0019)
- palm.body(0x262b33,.013,-.034,.066,.019,.017,.017)
- for(let k=0;k<6;k++){
-  const t=k*.013
-  palm.cable(k===2?0xb98551:0x3c4651,[[.13+t,-.18-t,.121+t],[.176+t,-.156-t,.132+t],[.214+t,-.187-t,.101+t]],.0048)
- }
- palm.finish()
- hand.visible=false
- const origin=new T.Quaternion(),orientation=new T.Quaternion(),held=new T.Quaternion(),tilt=new T.Euler()
- const eye=vec(),target=vec()
- let age=2,current=-1
  function take(i:number){
   if(current>=0)rack[current].selected.visible=false
   age=0;current=i
+  view()
+  relative.copy(rack[i].center).sub(eye).applyQuaternion(rot.copy(orientation).invert())
+  // The encounter can be triggered from either side. An off-screen package
+  // enters at the wrist, never flies through the display from behind the player.
+  fromTray=relative.z<-.28&&Math.abs(relative.x)<-relative.z*w.camera.aspect*.8&&relative.y>relative.z*.85
  }
  function tick(dt:number,mask:number){
   age+=dt
@@ -179,23 +205,35 @@ export function* groceries3d(w:World,shop:T.Group,a:Art){
    obj.visible=!(mask&(1<<i))
    if(i!==current)continue
    const t=age,quiet=w.reduced
-   if(t>1.17){hand.visible=false;current=-1;continue}
+   if(t>1.45){row.fingers.mesh.visible=false;current=-1;continue}
+   view()
    obj.visible=true
-   const up=quiet?1:ease(t,.06,.37),down=quiet?0:ease(t,.756,1.17)
-   orientation.setFromEuler(tilt.set(w.pitch,w.yaw,0,'YXZ'))
-   const z=.394*Math.max(1,.54/w.camera.aspect)
-   target.set(z*(.114+.184*down),z*(-.097-down*1.29),-z)
-   eye.copy(w.pos);eye.y+=w.eye
-   target.applyQuaternion(orientation).add(eye)
-   obj.position.copy(row.center).lerp(target,up)
-   obj.position.y+=quiet?0:Math.sin(pi*up)*.172
-   held.copy(orientation).multiply(origin.setFromEuler(tilt.set(.208+.4*down,.22*Math.sin(6*t)*Number(!quiet),-.139-.27*down)))
-   obj.quaternion.identity().slerp(held,up)
-   hand.visible=up>.52
-   hand.quaternion.copy(obj.quaternion)
-   hand.position.copy(obj.position).add(target.set(.21*(1-ease(up,.52,1))+(i===2?.013:0),-.039*(1-up)-(i===2?.023:0),.09*(1-up)).applyQuaternion(hand.quaternion))
+   const up=quiet?1:ease(t,.02,.46),down=quiet?0:ease(t,1.06,1.45)
+   const arc=Math.sin(pi*up),settle=quiet?0:Math.sin(11*t-4.9)*Math.exp(-5*Math.max(0,t-.46))*up
+   const aspect=w.camera.aspect
+   const z=(i===1?.342:.307)*Math.max(1,.53/aspect)
+   // Keep the entire close-up in front of the side glass on narrow aisles.
+   const scale=Math.min(1,Math.max(.32,(4.82-Math.abs(w.pos.x))/(z+.11)))
+   const pull=quiet||fromTray?0:1-up
+   target.set(z*(-.024+.175*down+.18*pull),z*(-.06-1.42*down-1.34*pull+.026*settle),-z)
+   target.multiplyScalar(scale).applyQuaternion(orientation).add(eye)
+   if(!quiet&&fromTray){
+    obj.position.copy(row.center).lerp(target,up)
+    obj.position.y+=arc*.139
+   }else obj.position.copy(target)
+   obj.scale.setScalar(fromTray?1+(scale-1)*up:scale)
+   const turn=quiet?0:.19*Math.sin(5.1*t-1.86)-.12*down
+   held.copy(orientation).multiply(rot.setFromEuler(tilt.set(-.164+.073*settle+.24*down,turn,-.05-.26*down+.073*arc)))
+   obj.quaternion.identity().slerp(held,fromTray?up:1)
+   const {mesh,close}=row.fingers
+   mesh.visible=!fromTray||up>.02
+   if(mesh.visible){
+    const grab=quiet?1:ease(t,.045,.335)
+    mesh.position.set(.15*(1-grab),-.16*(1-grab),.041*(1-grab))
+    close(grab)
+   }
   }
  }
- function stow(){hand.visible=false;current=-1}
+ function stow(){if(current>=0)rack[current].fingers.mesh.visible=false;current=-1}
  return {tick,take,stow,held:()=>current!==-1}
 }

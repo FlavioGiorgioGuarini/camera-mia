@@ -1,6 +1,6 @@
 import './staging.mjs'
 import {strict as assert} from 'node:assert'
-import {aisle,canShop,cart,counter,groceries,payout} from '../src/lib/crossing/rome-basket.ts'
+import {aisle,canShop,cart,counter,groceries,payout,kiosk} from '../src/lib/crossing/rome-basket.ts'
 import {counterAudio} from '../src/lib/crossing/rome-counter-sound.ts'
 
 const ids=[0,1,2],xs=[-3.25,0,3.25]
@@ -14,6 +14,13 @@ for(const s of [-1,1]){
 
 // Walk from the saved-game spawn to each shelf and through both clear lanes.
 // Check every ordered prefix, including a return to a shelf already emptied.
+assert(!canShop(kiosk.x,kiosk.z))
+assert(!counter(kiosk.x,kiosk.z,7).pay)
+assert(canShop(kiosk.x,-4.06)&&counter(kiosk.x,-4.06,1).pay)
+assert(canShop(0,-5.27))
+assert.equal(kiosk.price,5)
+assert(kiosk.step<kiosk.feed&&kiosk.print>1)
+assert(!canShop(kiosk.x+.49,kiosk.z))
 const masks=new Set(),orders=new Set()
 for(const order of ['012','021','102','120','201','210']){
  let x=0,z=4.92,mask=0
@@ -57,7 +64,7 @@ assert.equal(masks.size,8);assert.equal(orders.size,16)
 console.log('03:17 shop, 8 masks, 16 ordered baskets, both checkout lanes reachable')
 
 for(const fps of [30,60,120])for(const units of [1,2,3]){
- const latch=1.07+.22*(units-1),end=latch+2.01
+ const first=kiosk.start+kiosk.feed,latch=first+kiosk.step*(units-1)+kiosk.print+.89,end=latch+2.01
  assert(Math.abs(payout(0,units,2.16).end-payout(0,units).end-2.16)<1e-8)
  let prev=payout(0,units)
  assert.deepEqual(prev,{settled:0,latch,door:0,shadow:0,walk:0,end})
@@ -80,9 +87,9 @@ for(const fps of [30,60,120])for(const units of [1,2,3]){
  }
  assert.deepEqual(prev,{settled:units,latch,door:1,shadow:1,walk:1,end})
  assert.equal(strikes.length,units)
- strikes.forEach((t,i)=>assert(Math.abs(t-(.707+.22*i))<1/fps))
+ strikes.forEach((t,i)=>assert(Math.abs(t-(first+kiosk.step*i))<=1/fps))
 }
-console.log('03:17 payout, 1–3 tokens at 30/60/120 Hz, door, shadow and departure')
+console.log('03:17 payout, 1–3 banknotes at 30/60/120 Hz, door, shadow and departure')
 
 // Check graph ownership, scheduling and teardown without a real audio device.
 for(const sampleRate of [44100,48000]){

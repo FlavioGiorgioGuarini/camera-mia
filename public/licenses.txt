@@ -464,3 +464,7 @@ Seamless looping waves heightmaps by zookeeper · CC0 1.0
 https://opengameart.org/content/seamless-looping-waves-heightmaps
 https://creativecommons.org/publicdomain/zero/1.0/
 The balcony and prologue use a periodic normal map derived from the first height field in waves5, sampled in two moving wave trains.
+
+Rome · Simulated purchase. The €5 banknote is an ECB specimen for on-screen display.
+© European Central Bank · https://www.ecb.europa.eu/euro/banknotes/images/html/index.en.html
+The terminal is an independent visual reconstruction based on the Cashmatic configurator. No financial service is connected.

@@ -72,16 +72,16 @@ export function counterAudio(audio:World['audio']){
  }
  function coin(i:number){
   if(!Number.isInteger(i)||i<0||i>2)return
-  const part=gesture('copper',.09)
+  const part=gesture('validator',.09)
   if(!part)return
-  // The caller places the three strikes 220 ms apart. Only the last one
-  // rings out, as the first two are quickly damped by the next token.
-  const s=(i-1)*.19,hz=[1107,1258,1482][i]
-  part(0,.081,.003,2430,783,.104,s,s,1.18)
-  part(.002,.124,.004,318,234,.048,s)
-  part(.003,i===2?.385:.186,.003,hz,hz*.995,.056,s)
-  part(.004,.113,.002,hz*2.28,hz*2.24,.022,s)
-  part(.048,.109,.003,hz*.79,hz*.71,.024,s,s+.055)
+  // The rollers draw in the last edge and a short beep confirms acceptance.
+  const hz=[882,990,1176][i]
+  part(0,.167,.008,2200,606,.067,.054,.035,1.24)
+  part(.008,.193,.019,210,82,.046,.048)
+  part(.031,.077,.003,1432,310,.068,.018,.036,.89)
+  part(.109,.049,.004,319,118,.071,.036)
+  part(.161,.176,.013,hz,hz,.041,.039)
+  part(.162,.099,.011,hz*2,hz*2,.011,.032)
  }
  function slide(){
   const part=gesture('door',1.16)
