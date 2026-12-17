@@ -220,9 +220,11 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
   signals(t,f.dt,f.pressed)
   moon.intensity=2.7-2.27*T.MathUtils.smoothstep(t,65,73)
   g.position.y=1.46+Math.sin(t*1.23)*.045
-  pose(t,idx>=0&&dialogue[idx][2]==='guide',sw,blade,heel)
+  const talking=idx>=0&&dialogue[idx][2]==='guide'
+  const level=talking?w.audio?.vocalPower?.()??0:0
+  pose(t,talking,sw,blade,heel,level)
   orbits.forEach((m,i)=>{m.rotation.x=Math.sin(t*.3+i*8)*.89;m.rotation.y=Math.cos(t*.5+i*2)*.75;m.rotation.z=t*.24*sw})
-  blue.intensity=idx>=0&&dialogue[idx][2]==='guide'?.29+Math.sin(16*t)*.056:.17
+  blue.intensity=.17+.16*level
   if(t>impact-1.6&&!hit){hit=true;w.sound('rush',.21);w.sound('impact')}
   wake.tick(t,f.dt,blade,heel)
  }})

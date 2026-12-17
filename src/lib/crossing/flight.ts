@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {attach,block,dice,harbour,haze,lamp,piece,TAU,V} from './flight-world'
-import {aircraft,keener} from './flight-craft'
+import {keener} from './flight-keener'
+import {aircraft} from './flight-craft'
 import {phrases} from './flight-text'
 import type {Factory} from './api'
 
@@ -61,7 +62,7 @@ function breach(root:T.Group){
 export const create:Factory=(w,resume)=>{
   const t=phrases(w.lang,w.it)
   const map=haze(),world=block(w.scene)
-  const plane=aircraft(world,map),colossus=keener(world,map),gate=breach(world)
+  const plane=aircraft(world,map),colossus=keener(world,map,w.high),gate=breach(world)
   const city=harbour(w.scene,w.high,map),jet=plane.root,boss=colossus.body,c=w.camera
   const stage=Number.isInteger(resume?.phase)?clamp(resume.phase,0,3):0
   let phase=stage,segment=0,age=0,clock=0,distance=stage*407

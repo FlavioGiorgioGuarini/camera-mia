@@ -1,3 +1,4 @@
+import {seaDubs} from './sea-dubs.ts'
 // The flight has one line. Keep the existing plan as a same-language
 // recovery path if the individual take is unavailable or cannot decode.
 const flightLanguages=['it','en','fr','es','pt-BR','ja','ko','zh-Hans','ru']
@@ -7,6 +8,7 @@ export function flightTake(chapter:number,lang:string){
 
 // The Martian greeting is the only clip without a human language.
 export function voicePlan(chapter:number,lang:string,recorded:boolean){
+ if(chapter===0&&Object.hasOwn(seaDubs,lang))return {bank:seaDubs[lang]}
  if(![0,4,6,7,8].includes(chapter))return {}
  if(!recorded)return chapter===6?{bank:'alien-voice'}:{}
  if(!chapter)return {bank:lang==='en'?'guide':'guide-'+lang}

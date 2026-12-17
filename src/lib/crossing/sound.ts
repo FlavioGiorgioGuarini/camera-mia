@@ -131,7 +131,7 @@ export function orchestra(lang:string){
  let solo:AudioBuffer|undefined
  const takeLength=()=>solo?.duration
  function vocalPower(){
-  if(stopped||!voice?.buffer||current!=='alone')return 0
+  if(stopped||!voice?.buffer||(current&&current!=='alone'))return 0
   const at=offsetVoice+ctx.currentTime-saidAt
   return at<until?intensity(voice.buffer,at):0
  }
@@ -169,10 +169,10 @@ export function orchestra(lang:string){
   const sheet=faceFile(chapter,lang,dubbed)
   if(sheet)void fetch(base+'crossing/faces/'+sheet+'.json',{signal:abort.signal})
    .then(r=>r.ok?r.json():undefined).then(raw=>{if(k===token)faces=validatedTrack(raw)}).catch(()=>{})
-  const selected=dubbed?undefined:await localVoiceFor(engine,lang,720,abort.signal)
+  const plan=voicePlan(chapter,lang,dubbed)
+  const selected=dubbed||(chapter===0&&plan.bank)?undefined:await localVoiceFor(engine,lang,720,abort.signal)
   if(k!==token)return
   local=selected
-  const plan=voicePlan(chapter,lang,dubbed)
   if(!plan.bank)return
   if(plan.duet){
    void load(plan.duet).then(buffer=>{
@@ -189,6 +189,7 @@ export function orchestra(lang:string){
  function speak(secs:number){
   voice?.stop();voice=undefined
   if(!stopped&&dialogue&&secs<dialogue.duration){
+   offsetVoice=secs;saidAt=ctx.currentTime;until=dialogue.duration
    if(!silent&&vol>0)mix.play(dialogue,secs,dialogue.duration-secs)
    voice=source(dialogue,narrator,false,secs)
   }

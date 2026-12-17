@@ -170,7 +170,7 @@ export function ferryman(boat:T.Group,body:T.Group,head:T.Group,wood:T.Material,
  })
  combine(scull);combine(clamp)
  const beat=T.MathUtils.smoothstep
- return (t:number,speaking:boolean,motion:number,tip:T.Vector3,heel:T.Vector3)=>{
+ return (t:number,speaking:boolean,motion:number,tip:T.Vector3,heel:T.Vector3,level=0)=>{
   const hush=beat(t,65,68),sweep=t*1.16
   const action=(1-hush)*(.46+.54*motion)
   scull.rotation.set(.21*Math.cos(sweep)*action,.43*Math.sin(sweep)*action,-.486+.175*Math.cos(sweep)*action,'YZX')
@@ -181,11 +181,11 @@ export function ferryman(boat:T.Group,body:T.Group,head:T.Group,wood:T.Material,
   left.rotation.set(-.2-ask*.86,.31,pi*ask)
   links.forEach(apply=>apply())
   head.rotation.y=(.13*Math.sin(t*.58)+.28*(beat(t,9,10.5)-beat(t,12.7,14))-.35*(beat(t,46,48)-beat(t,51,53)))*motion
-  head.rotation.x=.021+motion*(.055*Math.cos(t*1.56)+hush*.19)
+  head.rotation.x=.021+motion*(.055*Math.cos(t*1.56)+hush*.19+level*.019)
   const blink=Math.exp(-Math.pow((t%5.34-1.11)/.081,2))
   lens.scale.y=1-.67*blink
   aperture.scale.setScalar(.81+.22*Math.sin(t*.9)+.23*hush)
   iris.rotation.z=.51*Math.sin(t*.85)
-  bars.forEach((b,i)=>b.scale.y=(speaking?1.39+.74*Math.sin(16*t+i*.74):.49)*(1.1-.08*Math.abs(i-5)))
+  bars.forEach((b,i)=>b.scale.y=(.49+(speaking?level*(1.15+.56*Math.sin(16*t+i*.74)):0))*(1.1-.08*Math.abs(i-5)))
  }
 }

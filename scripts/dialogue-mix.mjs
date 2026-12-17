@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import {statSync} from 'node:fs'
+import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {seaDubs} from '../src/lib/crossing/sea-dubs.ts'
 import {flightTake,voicePlan,voicedSpans} from '../src/lib/crossing/dialogue-mix.ts'
 import takes from '../src/lib/crossing/takes.json' with {type:'json'}
 
@@ -13,9 +16,12 @@ for(const lang of ['it','en','fr','pt-BR','es','ja','zh-Hans','ar','he','ko','sw
    assert(size>30000&&size<90000)
   }else assert.equal(file,undefined)
   const plan=voicePlan(chapter,lang,recorded)
-  if(!recorded)assert.deepEqual(plan,chapter===6?{bank:'alien-voice'}:{})
+  if(chapter===0&&seaDubs[lang]){
+   const bytes=readFileSync('public/crossing/'+plan.bank+'.mp3')
+   assert.equal(plan.bank,'dub/sea-'+lang+'-'+createHash('sha256').update(bytes).digest('hex').slice(0,10))
+  }else if(!recorded)assert.deepEqual(plan,chapter===6?{bank:'alien-voice'}:{})
   if(recorded&&[4,6,7,8].includes(chapter))assert.equal(plan.bank,'voice-'+lang)
-  if(recorded&&chapter===0)assert.equal(plan.bank,lang==='en'?'guide':'guide-'+lang)
+  if(recorded&&chapter===0&&!seaDubs[lang])assert.equal(plan.bank,lang==='en'?'guide':'guide-'+lang)
   if(chapter===6&&recorded)assert.equal(plan.duet,'duet-'+lang)
   for(const name of Object.values(plan))if(name)assert(statSync('public/crossing/'+name+'.mp3').size>10000)
  }
