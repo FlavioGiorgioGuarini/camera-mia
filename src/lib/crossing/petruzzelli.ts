@@ -19,7 +19,7 @@ import {theatreCopy} from './theatre-copy'
 import {theatreAward} from '../awards-game'
 import text from './theatre-text.json' with {type:'json'}
 import {performanceState,duration,searchAid,frieze,type Phase} from './theatre-state.ts'
-import {areaAt,floor,reach,fragments,type Point} from './theatre-map.ts'
+import {annex,areaAt,floor,interior,reach,fragments,type Point} from './theatre-map.ts'
 
 const tau=2*Math.PI
 const threshold={x:0,y:0,z:9}
@@ -152,7 +152,7 @@ export function create(w:World,resume?:unknown):Level{
   const steps=Math.max(1,Math.ceil(f.dt*6.7/.074))
   const frame={...f,right:stepX,forward:stepZ,dt:f.dt/steps,run:s.auto||f.run}
   const walk=(x:number,z:number)=>{
-   if(s.phase!=='tour'&&(z>30.28||z< -24||Math.abs(x)>14))return false
+   if(s.phase!=='tour'&&!interior(x,z))return false
    if(s.phase==='search'&&Math.hypot(x,z-9)<.58&&pos.y<1)return false
    return floor(x,z,pos.y)!==undefined
   }
@@ -213,10 +213,13 @@ export function create(w:World,resume?:unknown):Level{
  function hud(age:number){
   let target:number|undefined
   const area=areaAt(pos)
+  const label=Math.abs(pos.x)>annex.door&&Math.abs(pos.z)<annex.side&&pos.y<=0
+    ?pos.x<0?copy.resonance:copy.office
+    :copy.areas[area]
   switch(s.phase){
    case 'ticket':w.hud(copy.title,'',copy.ticket);break
    case 'foyer':
-    w.hud(copy.enter,copy.areas[area],copy.seat)
+    w.hud(copy.enter,label,copy.seat)
     break
    case 'stand':w.hud('','',copy.alarm);break
    case 'centre':w.hud(copy.centre,'',reach(pos,centre,1.04)?copy.alarm:'');break
@@ -227,11 +230,11 @@ export function create(w:World,resume?:unknown):Level{
     const next=hint?.id
     const detail=s.warned?copy.threshold:near?copy.graffiti[near-1]:at?copy.approach:
       s.hints&&next&&next!==area+1?'→ '+copy.areas[next-1]:copy.search
-    w.hud(copy.areas[area],detail,near?copy.take:at?s.warned?copy.leave:copy.approach:'')
+    w.hud(label,detail,near?copy.take:at?s.warned?copy.leave:copy.approach:'')
     break
    }
    case 'tour':
-    w.hud(copy.tour,pos.z>=31.96||Math.abs(pos.x)>21.3||pos.z< -39?copy.title:copy.areas[area],s.empty?copy.full:copy.empty)
+    w.hud(copy.tour,pos.z>=31.96||Math.abs(pos.x)>21.3||pos.z< -39?copy.title:label,s.empty?copy.full:copy.empty)
     break
    case 'lost':w.hud(copy.lost);break
    default:w.hud('')

@@ -55,7 +55,8 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  let env:T.WebGLRenderTarget|undefined
  function lightRoom(){
  const factory=new T.PMREMGenerator(r),lighting=new RoomEnvironment()
- env=factory.fromScene(lighting,.055)
+ // Stay within PMREM's twenty taps on a 256px cube face.
+ env=factory.fromScene(lighting,.039)
  s.environment=env.texture;s.environmentIntensity=.34
  lighting.dispose();factory.dispose()
  }
@@ -367,11 +368,11 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const printedCV=targets.cv.getObjectByName('CV invitation')!
  const filament=targets.garland.getObjectByName('Dimmer anchor')!
  const wireLabel=threadNames[document.documentElement.lang]||threadNames.en
- const spots=['trophies','cv','sponsor','thm','boot','mac','push','monitor','mic','passport','tape','logo','mirror','window','bag','bed','adam','ring','chair','lamp','credits','garland']
+ const spots=['trophies','cv','sponsor','thm','boot','mac','push','monitor','mic','passport','tape','logo','mirror','window','bag','bed','adam','ring','chair','lamp','credits','garland','instruments']
  const markers=spots.map(id=>{
   const b=document.createElement('button');b.type='button';b.dataset.id=id
   const labels:Record<string,string>={passport:travelCopy(document.documentElement.lang).name,trophies:awardWords(document.documentElement.lang).title,cv:cvLabel,thm:'TryHackMe',boot:'Boot.dev',credits:t.credits,garland:wireLabel}
-  b.title=labels[id]||t[gear[id]]||gear[id]
+  b.title=id==='instruments'?'ROLI Seaboard M · RISE 2 · Nektar Impact LX88+':labels[id]||t[gear[id]]||gear[id]
   b.setAttribute('aria-label',b.title)
   if(id==='sponsor'){
    const label=document.createElement('span'),amount=document.createElement('bdi')
@@ -717,6 +718,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    if(id==='logo'){pos.z+=.32;pos.y-=.493;pos.x-=.028}
    if(id==='trophies'){pos.y-=.291;pos.z+=.06}
    if(id==='mirror')pos.y-=.406
+   if(id==='instruments'){pos.z+=.218;pos.y+=.072}
    if(id==='thm'||id==='boot'){pos.z-=.055;pos.y-=.348}
    if(id==='sponsor'){pos.x-=.056;pos.y-=.11;pos.z-=.137}
    if(id==='mic'){pos.y+=.46;pos.z+=.1}
@@ -841,7 +843,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   gate?.cancel();unmask()
  }
  function resume(){
-  if(lost||document.hidden||!dialog.open||document.querySelector('#cvScreen[open],#showcase[open],#acknowledgements[open],#game[open]:not(.diving,.surfacing),#computer[open]'))return
+  if(lost||document.hidden||!dialog.open||document.querySelector('#cvScreen[open],#showcase[open],#acknowledgements[open],#game[open]:not(.diving,.surfacing),#computer[open],#card[open][data-item=instruments]'))return
   const phase=document.documentElement.dataset.arriving
   if(!crossing&&(phase===undefined||phase==='enter'))tide(mode==='balcony'?'balcony':engaged('sash')?'window':'inside')
   if(running)return

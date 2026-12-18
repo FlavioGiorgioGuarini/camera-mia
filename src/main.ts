@@ -331,7 +331,10 @@ function playedNote(note:number){
  playedKeys.add(note)
  award('keys.scale',playedKeys.size)
 }
+import {keyboardBus} from './lib/audio'
+import type {InstrumentId} from './lib/profiles'
 function openObject(id:string,fromLink=false){
+ if(id==='instruments'){openKeys('m');return}
  if(id==='trophies'&&room){
   panel(awardWords(lang).title,id)
   room.focus(id)
@@ -699,6 +702,25 @@ function readCredits(){
 credits.querySelector('button')!.onclick=()=>credits.close()
 credits.addEventListener('keydown',e=>e.stopPropagation())
 document.addEventListener('cm:credits',readCredits)
+function openKeys(id:InstrumentId){
+ panel('ROLI · Nektar','instruments')
+ const waiting=say('…')
+ let live=true,close:(()=>void)|undefined
+ if(visit.open)room?.pause()
+ onPanelClose=()=>{
+  live=false
+  close?.()
+  if(visit.open)room?.resume()
+ }
+ void import('./lib/keys-card').then(({keysCard})=>{
+  if(!live||!card.open||card.dataset.item!=='instruments')return
+  close=keysCard(body,lang,id,still,keyboardBus)
+  waiting.remove()
+ }).catch(error=>{
+  console.error(error)
+  if(live)waiting.textContent=t.error
+ })
+}
 el('menu').onclick=()=>{
  panel(t.gear)
  add(route.cv+'  ↗',readCV).className='cvFirst'
@@ -716,6 +738,11 @@ el('menu').onclick=()=>{
   body.append(el<HTMLTemplateElement>('profiles').content.cloneNode(true))
  })
  for(const [id,k] of Object.entries(gear)){
+  if(id==='push'){
+   add('ROLI Seaboard M',()=>openKeys('m')).dataset.keyboard='m'
+   add('ROLI Seaboard RISE 2',()=>openKeys('rise')).dataset.keyboard='rise'
+   add('Nektar Impact LX88+',()=>openKeys('lx')).dataset.keyboard='lx'
+  }
   const item=add(t[k]||k,()=>openObject(id))
   if(id==='sponsor'){
    item.className='sponsorInvite'

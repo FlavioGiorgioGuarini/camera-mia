@@ -1,0 +1,128 @@
+import * as T from 'three'
+import {profiles,type InstrumentId} from './profiles'
+import {buildLX} from './keys-lx'
+import {buildROLI,keywaveNote} from './keys-roli'
+
+export type KeysMode='play'|'inspect'|'explode'|'cover'
+const ray=new T.Raycaster()
+const clamp=T.MathUtils.clamp
+export function keysStage(host:HTMLElement,reduced:boolean,caption:string){
+ const renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'})
+ const canvas=renderer.domElement
+ canvas.setAttribute('aria-label',caption)
+ canvas.setAttribute('role','img')
+ host.append(canvas)
+ const world=new T.Scene()
+ const camera=new T.OrthographicCamera(-1,1,1,-1,.01,15)
+ const key=new T.DirectionalLight(0xfff3e5,2.1)
+ key.position.set(-1.3,3,1.4)
+ const rim=new T.DirectionalLight(0xbde9ff,2.7)
+ rim.position.set(1,1,-2)
+ const edge=new T.DirectionalLight(0xa1ffe5,.58)
+ edge.position.set(-2,.4,-.6)
+ world.add(key,rim,edge,new T.HemisphereLight(0xeaf0ff,0x948474,1.7))
+ renderer.shadowMap.enabled=true
+ renderer.shadowMap.type=T.PCFShadowMap
+ key.castShadow=true
+ key.shadow.mapSize.set(1024,1024)
+ key.shadow.bias=-.00015
+ const active=new Map<number,number>(),cc=new Map<number,number>()
+ let id:InstrumentId='m',model:ReturnType<typeof buildLX>|undefined
+ let mode:KeysMode='play',yaw=0,pitch=1.28,zoom=1,pan=0,w=1,h=1
+ let ex=0,cov=0,frame=0,last=0,to=0,killed=false
+ const origin=new T.Vector3()
+ function align(){
+  const p=profiles[id],width=p.widthMM/1000,ratio=w/h
+  const depth=p.depthMM/1000+.08*width
+  const target=ex*(id==='m'?.35:.23)
+  const half=Math.max(width*(.54+.06*cov+.13*Math.abs(Math.sin(yaw))),(.55*(depth+target*width)+width*Math.abs(Math.sin(yaw))*.46*Math.cos(pitch))*ratio)/zoom
+  camera.left=-half;camera.right=half
+  camera.top=half/ratio;camera.bottom=-camera.top
+  origin.set(pan*width,p.heightMM*.0005+width*target*.48,0)
+  camera.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(3).add(origin)
+  camera.lookAt(origin);camera.updateProjectionMatrix();camera.updateMatrixWorld()
+ }
+ function paint(now:number){
+  frame=0
+  if(killed||!model||document.hidden||!canvas.isConnected)return
+  const dt=clamp((now-last)*.001,.001,.05)
+  last=now
+  const approach=(x:number,b:boolean)=>Math.abs(+b-x)<.002||reduced?+b:T.MathUtils.damp(x,+b,10,dt)
+  ex=approach(ex,mode==='explode')
+  cov=approach(cov,mode==='cover')
+  model.tick(dt,active,ex,cov,cc)
+  align()
+  renderer.render(world,camera)
+  if(now<to||ex!==+(mode==='explode')||cov!==+(mode==='cover'))frame=requestAnimationFrame(paint)
+ }
+ function update(ms=350){
+  to=Math.max(to,performance.now()+ms)
+  if(!killed&&!frame&&!document.hidden)frame=requestAnimationFrame(paint)
+ }
+ function resize(){
+  w=host.clientWidth||1;h=host.clientHeight||1
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2.5,Math.sqrt(2350000/(w*h))))
+  renderer.setSize(w,h,false);update(0)
+ }
+ const observer=new ResizeObserver(resize)
+ observer.observe(host)
+ function release(){
+  if(!model)return
+  world.remove(model.root);model.dispose();model=undefined
+ }
+ function view(next:KeysMode){
+  mode=next;zoom=1;pan=0
+  pitch=mode==='play'?1.34:mode==='cover'?1.01:.74
+  yaw=mode==='play'?0:-.29
+  update()
+ }
+ function instrument(next:InstrumentId){
+  release()
+  id=next;ex=cov=0;cc.clear();active.clear()
+  const size=profiles[id].widthMM*.72e-3
+  Object.assign(key.shadow.camera,{top:size,right:size,left:-size,bottom:-size,near:1,far:6})
+  key.shadow.camera.updateProjectionMatrix()
+  key.shadow.normalBias=size*.0015
+  model=id==='lx'?buildLX():buildROLI(id)
+  model.root.traverse(m=>{if(m instanceof T.Mesh){m.castShadow=true;m.receiveShadow=true}})
+  world.add(model.root)
+  view('play');resize()
+ }
+ function pick(x:number,y:number){
+  if(!model)return
+  const rect=canvas.getBoundingClientRect()
+  ray.setFromCamera(new T.Vector2((x-rect.left)/rect.width*2-1,1-2*(y-rect.top)/rect.height),camera)
+  const hits=ray.intersectObject(model.root,true)
+  for(const hit of hits){
+   let o:T.Object3D|null=hit.object,part='',visible=true
+   while(o){
+    part ||= o.userData.part||''
+    if(!o.visible){visible=false;break}
+    o=o.parent
+   }
+   if(!visible)continue
+   const d=hit.object.userData
+   const u=hit.uv?.x??.5,v=hit.uv?.y??.5
+   const wave=d.kind==='keywaves'&&id!=='lx'
+   const note:number|undefined=wave&&id!=='lx'?keywaveNote(id,u,v):d.midi??d.notes?.[hit.instanceId??-1]
+   if(mode!=='play'||note!==undefined||d.kind||d.octave||d.preset)
+    return {note,part,kind:d.kind as string|undefined,cc:(d.bend?128:d.cc) as number|undefined,ccY:d.ccY,
+      octave:d.octave,preset:d.preset,pad:d.pad as number|undefined,u,v,wave}
+  }
+ }
+ return {canvas,active,cc,instrument,view,pick,update,
+  orbit(dx:number,dy:number){
+   if(mode==='play'){pan=clamp(pan+dx,-.5+.5/zoom,.5-.5/zoom)}
+   else{yaw+=dx*3.5;pitch=clamp(pitch+dy*3,-1.47,1.54)}
+   update(0)
+  },
+  zoom(value:number){
+   zoom=clamp(value,1,5)
+   pan=clamp(pan,-.5+.5/zoom,.5-.5/zoom)
+   update(0)
+  },
+  close(){
+   killed=true;cancelAnimationFrame(frame);observer.disconnect()
+   release();key.shadow.dispose();renderer.dispose();renderer.forceContextLoss()
+  }}
+}

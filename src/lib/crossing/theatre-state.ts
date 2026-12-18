@@ -1,4 +1,4 @@
-import {areaAt,floor,type Point} from './theatre-map.ts'
+import {areaAt,floor,interior,type Point} from './theatre-map.ts'
 export const budgetMs=1_800_000
 export const quickMs=300_000
 // Extend the interaction affordance for a stalled search. Neither the clock
@@ -27,7 +27,7 @@ const start:Pose={x:0,y:0,z:34,yaw:0,pitch:0}
 const centre:Pose={...start,z:1}
 function validPose(p:Pose){
  return p&&[p.x,p.y,p.z,p.yaw,p.pitch].every(Number.isFinite)&&Math.abs(p.pitch)<=1.4&&
-  Math.abs((floor(p.x,p.z,p.y)??-2)-p.y)<.04
+  Math.abs((floor(p.x,p.z,p.y)??Infinity)-p.y)<.04
 }
 function ids(raw:unknown,max:number):Set<number>{
  return new Set(Array.isArray(raw)?raw.filter(i=>Number.isInteger(i)&&i>=1&&i<=max):[])
@@ -50,7 +50,7 @@ export function performanceState(input:unknown,pace?:(phase:Phase,at:number)=>nu
  const lastFind=valid&&Number.isFinite(data.lastFind)?Math.max(remaining,Math.min(budgetMs,Number(data.lastFind))):remaining
  const restored=valid?data.pose as Pose:undefined
  const inside=phase==='search'||phase==='foyer'||phase==='centre'
- const pose=restored&&validPose(restored)&&(!inside||restored.z<=30.28&&restored.z>=-24&&Math.abs(restored.x)<=14)?restored:initial
+ const pose=restored&&validPose(restored)&&(!inside||interior(restored.x,restored.z))?restored:initial
  // The historical films set records exits, including skips. Never infer a
  // full performance from that set when migrating a previous checkpoint.
  const state={phase,age,remaining,lastFind,found,seen,films,pose:{...pose},warned:false,

@@ -133,6 +133,10 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
   reverseChair(chair,lite,d<0)
  }
  const cases=group(.51,F+.138,-1.715)
+ // The bottom bag needs room for 1,276 mm plus padding.
+ cases.scale.x=1.15
+ cases.userData.id='instruments'
+ targets.instruments=cases
  luggage(targets.bag,cases,lite,coal)
  const shoes=group(1.751,F,-1.346,-Math.PI/2)
  for(let i=0;i<4;i++)box(shoes,white,0,i*.155+.025,0,.596,.018,.283,.009)

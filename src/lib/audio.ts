@@ -199,6 +199,12 @@ export function scoreBus(){
  init()
  return {ctx,bus:music}
 }
+// Use the same filter, monitors and master gain as the studio instruments.
+export function keyboardBus(){
+ if(document.hidden)return
+ init()
+ return {ctx,bus:instrument}
+}
 export function switchBus(){
  if(document.hidden||!controls.fx)return
  init()

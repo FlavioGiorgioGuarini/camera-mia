@@ -33,13 +33,14 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
  const [beast,rifle,bill]=await Promise.all([loadReaper(signal),loadRifle(signal,light),ammo(signal)])
  signal.throwIfAborted()
  const scene=new T.Scene(),eye=new T.PerspectiveCamera(64,1,.035,104)
- scene.background=new T.Color(0x001731);scene.fog=new T.FogExp2(0x001731,.042)
+ const fog=new T.FogExp2(0x001731,.044),surface=fog.color.clone(),trench=new T.Color(0x010b13)
+ scene.fog=fog;scene.background=fog.color
  const water=abyssSea(scene,light)
- const key=new T.DirectionalLight(0xbde9ff,2.1),rim=new T.DirectionalLight(0x208afa,3.8)
- key.position.set(-5,9,4);rim.position.set(1,6,-6)
+ const key=new T.DirectionalLight(0x9fcddd,2.1),rim=new T.DirectionalLight(0x4193ac,3.8)
+ key.position.set(-5,9,4);rim.position.set(2,4,-8)
  const flare=new T.PointLight(0xf8ecab,0,9),pulse=new T.PointLight(0xff4821,0,10)
- const lamp=new T.SpotLight(0xabf8ff,480,42,.53,.85,1.48)
- scene.add(key,rim,lamp,lamp.target,pulse,eye,beast.root,new T.HemisphereLight(0x98dfff,0x224064,.95))
+ const lamp=new T.SpotLight(0xc8faff,480,42,.42,.8,1.48)
+ scene.add(key,rim,lamp,lamp.target,pulse,eye,beast.root,new T.HemisphereLight(0x89bacc,0x132339,.41))
  eye.add(rifle.root,flare);flare.position.set(.13,-.09,-.95)
  const trail=new T.Mesh(new T.ConeGeometry(.075,1.4,8),new T.MeshBasicMaterial({color:0x9dfff3,transparent:true,opacity:.8,depthWrite:false}))
  // Chamber a round in profile, then fire at most two at once. The meshes
@@ -116,7 +117,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   if(intro)hint.textContent=copy.enter
  }
  function evade(direction:number){
-  if(!paused&&game.dodge(direction))audio.sound('evade')
+  if(!paused&&game.dodge(direction))audio.sound('evade',direction)
  }
  function point(e:PointerEvent){
   const rect=ui.getBoundingClientRect()
@@ -155,30 +156,40 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
    eye.aspect=aspect;eye.fov=64+16*(1-step(aspect,.44,1));eye.updateProjectionMatrix()
   }
   const cue=game.step(dt)
-  if(cue&&cue!=='clear')audio.sound(cue)
   const {age,over,hull,health,charge,player,locked,red,dash}=game.data,b=game.boss
   const mode=game.status(),playing=mode==='fight',victory=mode==='win'
-  if(!crash&&age>=5.2){if(age<reveal)audio.sound('roar');crash=true}
   if((victory||mode==='loss')&&spent===0){
    spent=1;attack=false
    if(victory){audio.sound('sink');award('abyss.win');if(hull===100)award('abyss.clean')}
   }
   const sinking=victory?step(over,.1,3):0
-  water.tick(age,step(age,0,2),b.danger)
   const intro=1-step(age,0,reveal)
+  const descent=step(age,.2,4.4),alarm=(mode==='intro'?b.bite:b.danger)*(1-sinking)
+  // Fade the surface out over the descent. The rim and the focused lamp
+  // keep the silhouette and hit area readable as the surrounding light dies.
+  fog.color.lerpColors(surface,trench,descent)
+  fog.density=.044+.004*descent+.004*alarm
+  key.intensity=2.1-descent*1.52-.31*alarm
+  rim.intensity=3.8-descent*1.1+1.4*alarm
   beast.root.position.set(b.x,b.y-8*sinking,b.z-6*sinking)
-  beast.root.rotation.set(.16*intro,b.yaw,1.62*sinking,'YXZ')
+  const bank=reduced?0:(-.15*b.yaw+.026*Math.sin(age*2.35)+.13*Math.sin(Math.PI*b.injury))*(1-sinking)
+  beast.root.rotation.set(.16*intro,b.yaw,bank+1.62*sinking,'YXZ')
   beast.tick(age,b.danger,b.bite)
   const shake=reduced?0:red*.12
   eye.position.set(player+shake*Math.sin(age*87),intro*6+.08*Math.sin(age*1.6)+shake*Math.cos(age*64),0)
   nose.copy(beast.root.position);nose.y-=1;nose.z-=1.4
+  water.tick(age,descent,alarm,nose)
   const follow=.33+.53*(1-step(aspect,.6,1.1))
   yaw=damp(yaw,Math.atan2(nose.x-player,-nose.z)*follow,5.4,dt)
   eye.rotation.set(-.26*intro-.15*sinking,-yaw,(reduced?0:.016*Math.sin(age*.9))+shake*.36,'YXZ')
   eye.updateMatrixWorld()
+  focus.copy(nose).applyMatrix4(eye.matrixWorldInverse)
+  audio.follow(focus.x,focus.z,playing||mode==='intro'?alarm:0,age)
+  if(cue)audio.sound(cue)
+  if(!crash&&age>=5.2){if(age<reveal)audio.sound('roar');crash=true}
   // Start the beam beyond the barrel. Keep exposure stable at bite range.
   lamp.position.copy(eye.position);lamp.position.z-=1.12
-  lamp.intensity=clamp(4.5*eye.position.distanceToSquared(nose),24,620)
+  lamp.intensity=clamp(3.35*eye.position.distanceToSquared(nose),23,545)*step(age,3.25,5.25)
   lamp.target.position.copy(nose)
   const recoil=Math.max(0,1-(.49-charge)*5)
   const loading=!reduced&&mode==='intro'&&age>reveal-1.68
@@ -201,7 +212,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
    flare.position.set(.13,-.09,-.95)
    flare.intensity=recoil*recoil*.57
   }
-  pulse.position.copy(nose);pulse.position.z+=2;pulse.intensity=b.injury*21
+  pulse.position.copy(nose);pulse.position.z+=2;pulse.intensity=b.injury*21+alarm*6.4
   if(playing){
    steer((+keys.has('arrowright')-+keys.has('arrowleft'))*dt,(+keys.has('arrowup')-+keys.has('arrowdown'))*dt)
    if((attack||blind>0)&&game.shoot()){

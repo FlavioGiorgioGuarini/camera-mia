@@ -15,6 +15,21 @@ export const seats=Array.from({length:12},(_,row)=>{
 export const seatX=(seat:number)=>1.54+seat*.71
 export const aisle=(x:number,z:number)=>Math.hypot(x,Math.max(0,z))
 
+// Nine tangent panels share this profile with the walkable stage. The
+// outermost bay must leave room for the rotating frame of fragment 22.
+export const shellCurve=.01
+export const shellZ=(x:number)=>-23.79+shellCurve*x*x
+
+// Two imaginary annexes, reached from the existing openings in the stalls.
+// The same section drives the scenery, movement and the route back.
+export const annex={door:14,landing:17.45,depth:2.1,back:20.9,side:3.26}
+export function annexHeight(x:number){
+ return x>=-annex.door?0:-annex.depth*Math.min(1,(-x-annex.door)/(annex.landing-annex.door))
+}
+export function interior(x:number,z:number){
+ return z<=30.28&&z>=-24&&Math.abs(x)<=annex.back
+}
+
 function hall(x:number,z:number,y:number){
  const a=Math.abs(x),r=aisle(x,z)
  if(y>=2.95){
@@ -25,7 +40,7 @@ function hall(x:number,z:number,y:number){
   const clearance=r<12.08?.94:.3
   return z<=0?side>clearance:Math.abs(angle-Math.floor(angle)-.5)>clearance/3.2
  }
- if(z< -11.98)return a<10.58&&z> -23.6&&y>1&&(a>7.56||z> -13.27||z< -21.4)
+ if(z< -11.98)return a<10.58&&z>shellZ(x)+.51&&y>1&&(a>7.56||z> -13.27||z< -21.4)
  if(z< -7&&a>=7.7&&a<=10.25)return Math.abs(y-(-7-z)*.24)<.18
  if(y>.2||r>13.64&&!(a<1.92&&z>13))return false
  if(z< -11.6)return false
@@ -35,8 +50,16 @@ function hall(x:number,z:number,y:number){
 
 // Return the walkable height, or no support. No floor snapping across levels.
 export function floor(x:number,z:number,y:number):number|undefined{
- if(![x,y,z].every(Number.isFinite)||y<0||y>21)return
+ if(![x,y,z].every(Number.isFinite)||y< -annex.depth||y>21)return
  const a=Math.abs(x),deck=3*Math.round(y/3)
+ if(a>annex.door-.47&&a<annex.back&&y<.2){
+  const width=a>annex.landing+.37?annex.side-.93:1.13
+  if(Math.abs(z)<width&&a<annex.back-1.42){
+   const h=annexHeight(x)
+   return Math.abs(y-h)<.12?h:undefined
+  }
+ }
+ if(y<0)return
  if(z>=31.96||a>21.3||z< -39){
   if(y!==0||a>31||z>54||z< -48||z<32.67&&z>=31.96&&a>6.56&&a<10.25)return
   if(z<31.96&&z>= -39&&a<29.05||z< -39&&z> -42.1&&a<18)return

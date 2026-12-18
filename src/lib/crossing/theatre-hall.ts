@@ -1,5 +1,8 @@
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {workshop} from './theatre-ornaments.ts'
+import {annexes} from './theatre-annex.ts'
+import {shellCurve,shellZ} from './theatre-map.ts'
 
 const {PI,sin,cos,abs}=Math,tau=2*PI
 const bone=0xf5dfba,ivory=0xffefcf,red=0x9b142f,wine=0x560d22,gold=0xe6b35a,brass=0xb68140,umber=0x6a3d26
@@ -24,6 +27,45 @@ function surface(n:number,m:number,point:(u:number,v:number)=>Point){
  g.setIndex(idx);g.computeVertexNormals()
  return g
 }
+function coloured(g:T.BufferGeometry,hex:number){
+ const pigment=new T.Color(hex),n=g.getAttribute('position').count
+ const rgb=new Float32Array(n*3)
+ for(let i=0;i<n;i++)pigment.toArray(rgb,i*3)
+ return g.setAttribute('color',new T.BufferAttribute(rgb,3))
+}
+// Scalloped acoustic ports under the fresco. Paint one full-size bay
+// instead of modelling thirty-six sets of nested reliefs and louvers.
+function lantern(high:boolean){
+ const n=high?256:128,bytes=new Uint8ClampedArray(n*n*4)
+ const {exp,hypot,sqrt,max,min}=Math
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const y=(j+.5)/n,x=(i+.5)/n-.5,a=abs(x),k=(j*n+i)*4
+  const radius=hypot(x,(y-.248)*1.13),arch=y-.124-.486*sqrt(max(0,1-(a/.435)**2))
+  const vein=.484-a-(1-y)*.34
+  const inset=min(arch*-.81,.43-a)
+  const rhombus=abs(y-.75)+a*1.72
+  const ray=1.3*exp(-5.6*(x*x+y*y))
+  const plaster=.58-.33*y+.18*cos(x*8)+.065*sin(y*76)*cos(x*29)
+  const brass=abs(inset)<.026||abs(vein)<.03||abs(rhombus-.108)<.017||a>.481||y<.059
+  const bright=.38+ray+plaster+.19*cos(180*inset)
+  let r=brass?193*bright:156*plaster+132*ray
+  let g=brass?137*bright:76*plaster+39*ray
+  let b=brass?61*bright:43*plaster+27*ray
+  if(radius<.205){
+   const grate=.52+.32*sin(247*y)
+   const lip=.68+.28*sin(191*radius)+.36*(.25-y)
+   r=radius<.151?23*grate:212*lip
+   g=radius<.151?21*grate:155*lip
+   b=radius<.151?25*grate:89*lip
+  }
+  bytes[k]=r;bytes[k+1]=g;bytes[k+2]=b;bytes[k+3]=255
+ }
+ const map=new T.DataTexture(new Uint8Array(bytes.buffer),n,n)
+ map.name='IX · Tamburo traforato';map.wrapS=T.RepeatWrapping
+ map.colorSpace=T.SRGBColorSpace;map.generateMipmaps=true
+ map.minFilter=T.LinearMipMapLinearFilter;map.magFilter=T.LinearFilter;map.needsUpdate=true
+ return map
+}
 
 // Bake the amber cone, off-centre grazing falloff and moulding reveals once.
 // One opaque plaster layer replaces the stack of additive light cards.
@@ -45,9 +87,9 @@ function acousticShell(high:boolean){
    const light=exp(-beam*beam-((y-.184)**2)*7.3)*shade
    const flame=exp(-x*x*18-((y-.121)**2)*76)
    const dust=((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296-.5)*8
-   pixels[k]=151*shade+185*light+42*flame+dust
-   pixels[k+1]=81*shade+133*light+65*flame+dust
-   pixels[k+2]=73*shade+60*light+54*flame+dust
+   pixels[k]=171*shade+191*light+53*flame+dust
+   pixels[k+1]=58*shade+129*light+79*flame+dust
+   pixels[k+2]=41*shade+63*light+58*flame+dust
    pixels[k+3]=255
   }
  }
@@ -58,24 +100,41 @@ function acousticShell(high:boolean){
 }
 
 export function theatreHall(scene:T.Scene,high:boolean){
- const {hall,maps,finish,ivoryPlaster,gilt,timber,damask,relief,velvet,light,crystal,lit,cube,plane,ball,shaft,bevel,local,place,box,sconce,submit}=workshop(scene,high,'IX · Sala')
+ const set=workshop(scene,high,'IX · Sala')
+ const {hall,maps,finish,ivoryPlaster,gilt,timber,damask,relief,velvet,light,crystal,lit,cube,plane,ball,shaft,bevel,local,place,box,sconce,submit}=set
+ annexes(set,high)
  function at(bay:number,r:number,y:number){
   const p=edge(bay,r)
   local.makeRotationY(p.theta).setPosition(p.x,y,p.z)
  }
  const white=0xffffff,divisions=high?5:3
- // A single continuous moulding follows the radius, avoiding overlapping chords.
+ // Tessellate only the semicircle. The side walls are straight, so one
+ // quad can carry the full UV span of all four bays on either side.
  function ribbon(r:number,y:number,R:number,Y:number,from=0,to=19,repeat=1){
-  return surface(Math.ceil((to-from)*divisions),1,(u,v)=>{
-   const a=from+u*(to-from),{x,z}=edge(a,v?R:r)
+  const bays=[from]
+  for(let i=4*divisions;i<=15*divisions;i++){
+   const a=i/divisions
+   if(a>from&&a<to)bays.push(a)
+  }
+  bays.push(to)
+  return surface(bays.length-1,1,(u,v)=>{
+   const a=bays[Math.round(u*(bays.length-1))],{x,z}=edge(a,v?R:r)
    return [x,v?Y:y,z,repeat*a,v]
   })
  }
  function tier(g:T.BufferGeometry,mat:T.Material,c:number,first=1,last=7){
   for(let j=first;j<=last;j++)place(g,mat,c,0,3*j,0)
  }
- const rail=(r:number,y:number,R:number,Y:number,c:number,mat:T.Material=gilt)=>
-  tier(ribbon(r,y,R,Y),mat,c)
+ // Each gilded profile keeps its sharp normals. Bake their colours once
+ // and instance a single combined section up the full seven storeys.
+ const metal=finish(.34,.48);metal.vertexColors=true
+ const cast:T.BufferGeometry[]=[],rimFabric:T.BufferGeometry[]=[]
+ function rail(r:number,y:number,R:number,Y:number,c:number,mat:T.Material=gilt){
+  const strip=ribbon(r,y,R,Y)
+  if(mat===gilt)cast.push(coloured(strip,c))
+  else if(mat===velvet&&c===red)rimFabric.push(strip)
+  else tier(strip,mat,c)
+ }
  const arch=surface(high?34:18,1,(u,v)=>{
   const t=u*PI,drop=.27*Math.pow(abs(cos(t)),4)+.083*(1-cos(t*4))
   return [u-.5,v?2.765:2.55-drop,0]
@@ -91,7 +150,31 @@ export function theatreHall(scene:T.Scene,high:boolean){
  const floor=new T.ShapeGeometry(stalls,high?70:38).rotateX(PI/2)
  const vertex=floor.getAttribute('position'),uv=floor.getAttribute('uv')
  for(let i=0;i<vertex.count;i++)uv.setXY(i,vertex.getX(i)/3.3,vertex.getZ(i)/1.4)
- place(floor,timber,0xd7beba,0,0,0)
+ // Warm pools along the wall are baked into the parquet illumination.
+ // The centre runner and its two brass edges stay flush with the ground,
+ // including the fallen programmes at the far end of the aisle.
+ const parquet=timber.clone()
+ parquet.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec2 stall;\n'+shader.vertexShader.replace(
+   '#include <begin_vertex>','#include <begin_vertex>\n stall=position.xz;')
+  shader.fragmentShader='varying vec2 stall;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   float aisle=abs(stall.x);
+   float falloff=abs(length(vec2(aisle,max(0.,stall.y)))-10.85);
+   float bay=stall.y>0.?atan(aisle,stall.y)*7.:stall.y*2.0943951;
+   float pool=(.72+.28*cos(bay))/(1.+1.28*falloff*falloff);
+   float shade=1.-.53*smoothstep(8.13,13.8,length(vec2(aisle,max(0.,stall.y))));
+   float stage=.86/(1.+.23*pow(abs(stall.y+11.64),2.)+.026*aisle*aisle);
+   float runner=max(aisle,abs(stall.y-1.6)*.095);
+   float trim=abs(runner-.897);
+   float edge=max(.002,fwidth(runner));
+   vec3 cloth=vec3(.197,.009,.021)*(.82+.6*diffuseColor.r);
+   diffuseColor.rgb=mix(cloth,diffuseColor.rgb,smoothstep(.964-edge,.964+edge,runner));
+   diffuseColor.rgb+=vec3(.58,.289,.069)*(1.-smoothstep(.012,.012+edge,trim));
+   diffuseColor.rgb*=shade+vec3(1.,.658,.337)*(pool*1.72+stage);
+  `)
+ }
+ place(floor,parquet,0xd7beba,0,0,0)
  tier(ribbon(11,-.23,14.07,-.23),ivoryPlaster,bone,1,8)
  tier(ribbon(11,0,14.07,0),timber,0xe5c7be)
  rail(11.13,-.23,11.13,.91,wine,velvet)
@@ -108,14 +191,20 @@ export function theatreHall(scene:T.Scene,high:boolean){
  rail(11.02,.933,11.13,.91,red,velvet)
  const opening=2.3,backGap=Math.asin(opening/14)*11/PI,sideGap=Math.asin(1.6/14)*11/PI
  const left=9.5-backGap,right=9.5+backGap
+ const damaskPanels:T.BufferGeometry[]=[],ground:T.BufferGeometry[]=[],skirt:T.BufferGeometry[]=[]
  for(const [a,b] of [[0,left],[right,19]]){
-  tier(ribbon(14,0,14,2.77,a,b),damask,white)
-  tier(ribbon(13.965,0,13.965,.11,a,b),gilt,brass)
+  damaskPanels.push(ribbon(14,0,14,2.77,a,b))
+  cast.push(coloured(ribbon(13.965,0,13.965,.11,a,b),brass))
  }
+ tier(mergeGeometries(cast),metal,white)
+ tier(mergeGeometries(damaskPanels),damask,white)
+ tier(mergeGeometries(rimFabric),velvet,red)
  for(const [a,b] of [[0,4-1.6/3],[4+sideGap,left],[right,15-sideGap],[15+1.6/3,19]]){
-  place(ribbon(14,0,14,2.77,a,b),damask,white,0,0,0)
-  place(ribbon(13.95,0,13.95,.7,a,b),relief,white,0,0,0)
+  ground.push(ribbon(14,0,14,2.77,a,b))
+  skirt.push(ribbon(13.95,0,13.95,.7,a,b))
  }
+ place(mergeGeometries(ground),damask,white,0,0,0)
+ place(mergeGeometries(skirt),relief,white,0,0,0)
  const labelPos:number[]=[],labelUV:number[]=[],labelIndices:number[]=[]
  for(let j=1;j<=7;j++){
   const y=3*j
@@ -124,12 +213,30 @@ export function theatreHall(scene:T.Scene,high:boolean){
    at(i+.5,11,y)
    const width=i<4||i>=15?3:2*11.11*Math.tan(PI/22)
    const depth=i<4||i>=15?.15:.027
-   place(arch,velvet,royal?0xc62144:wine,0,0,depth,width,1,1)
+   // The top boxes recede into darker velvet. Leave the royal bay clear
+   // of the rear passage and carry its gilt canopy around the two piers.
+   const hang=j<=2?0x8c1430:j<=4?0x721229:0x531127
+   place(arch,velvet,royal?0xc62144:hang,0,0,depth,width,1,1)
    place(piping,gilt,gold,0,0,depth-.008,width,1,1)
    if(royal){
     place(arch,velvet,red,0,-.106,depth+.07,width,1,1)
     place(piping,gilt,gold,0,-.106,depth+.061,width,1,1)
-    for(const s of [-1,1])box(gold,1.346*s,1.594,-.043,.12,1.4,.15,gilt)
+    for(const s of [-1,1]){
+     box(gold,1.346*s,1.594,-.043,.12,1.4,.15,gilt)
+     place(shaft,ivoryPlaster,bone,1.346*s,1.594,-.137,.115,1.227,.115)
+     for(const y of [.987,2.184])place(bevel,gilt,gold,1.346*s,y,-.137,.191,.167,.191)
+     for(let k=0;k<8;k++){
+      const a=k*PI/8
+      place(ball,gilt,k%2?gold:brass,s*(.689+.649*cos(a)),2.335-.164*sin(a),-.025,.082,.107,.079)
+     }
+    }
+   }else if(i!==9&&j<7){
+    // Glazed frames on the rear walls stay beyond the balcony walkway.
+    // They pick up alternating amber and blue from adjoining galleries.
+    const recess=(i<4||i>=15)?2.947:2.923
+    box(0xe4b06e,0,1.452,recess,1.107,1.259,.066,gilt)
+    box((j+i)%2?0x47343e:0x393042,0,1.452,recess-.039,.967,1.112,.033,gilt)
+    place(cube,gilt,0x81624e,-.238,1.375,recess-.06,.04,.875,.014,0,.276)
    }
    const first=labelPos.length/3
    for(const v of [0,1])for(const u of [0,1]){
@@ -207,11 +314,12 @@ export function theatreHall(scene:T.Scene,high:boolean){
   }
  }
  const shell=finish(.79,0,acousticShell(high))
- // Nine facets turn the reflected sound towards the house. Each bay is
- // tangent to z=.018x², with shared edges at the midpoints.
+ shell.emissiveMap=shell.map;shell.emissive.setHex(0xfb6627)
+ // Nine facets turn the reflected sound towards the house. Each panel
+ // meets its neighbour on the tangent halfway between their centres.
  for(let i=-4;i<=4;i++){
-  const x=i*2.39,yaw=-Math.atan(.036*x),width=2.39/cos(yaw)
-  local.makeRotationY(yaw).setPosition(x,0,-23.77+.018*x*x)
+  const x=i*2.39,yaw=-Math.atan(2*shellCurve*x),width=2.39/cos(yaw)
+  local.makeRotationY(yaw).setPosition(x,0,shellZ(x))
   box(0x652639,0,6.1,-.068,width+.018,9.8,.134)
   place(plane,shell,[0xffefdc,0xf0f0f8,0xffdac7,0xeccbbb,0xb0a1a1][abs(i)],0,6.08,.014,width-.12,8.73)
   box(0x663121,0,1.61,.043,width,.81,.21)
@@ -230,31 +338,55 @@ export function theatreHall(scene:T.Scene,high:boolean){
   if(high)for(let k=-2;k<=2;k++)box(0xddb585,k*width/5,10.944,.412,.153,.213,.186)
  }
  local.identity()
+ // Stepped acoustic canopy over the orchestra. A dark joint separates the
+ // timber panels and the downlights sit inside their gilded front rails.
+ for(let row=0;row<3;row++){
+  const y=11.834-row*.407,z=-15.048-row*3.186
+  for(let i=-2;i<=2;i++){
+   const x=i*4.282
+   place(cube,ivoryPlaster,(row+i)%2?0xb16a44:0xc98654,x,y,z,4.228,.154,3.124,0,0,-.116)
+   box(brass,x,y+.066,z+1.528,4.237,.113,.083,gilt)
+   if(high||row===0)for(const d of [-1,1]){
+    place(bevel,gilt,0x36212b,x+d*1.41,y-.198,z+.459,.474,.354,.474,0,0,-.296)
+    place(ball,light,0xffd5a5,x+d*1.41,y-.366,z+.515,.394,.094,.394,0,0,-.296)
+   }
+  }
+ }
  // Pleats curve in depth and spread towards each weighted hem.
+ const fabric:T.BufferGeometry[]=[],sides:T.BufferGeometry[]=[],lip:T.BufferGeometry[]=[]
  const wave=(u:number)=>sin(tau*u)*.73+sin(tau*2*u+.4)*.23+cos(tau*3*u)*.07
  const curtain=(u:number,v:number):Point=>[
   (u-.5)*21.95,
   10.77+.225*cos(tau*7*u)+.076*sin(tau*29*u)+v*3.99,
-  -12.798+wave(u*30)*.147+.076*cos(tau*7*u)
+  -12.798+wave(u*30)*.147+.076*cos(tau*7*u),u*9,v*1.7
  ]
- place(surface(high?296:132,3,curtain),velvet,red,0,0,0)
+ fabric.push(surface(high?296:132,1,curtain))
  for(const h of [.041,.291]){
-  place(surface(high?296:132,1,(u,v)=>{
+  lip.push(coloured(surface(high?296:132,1,(u,v)=>{
    const [x,y,z]=curtain(u,0)
    return [x,y+h+v*(h<.1?.159:.035),z+.023]
-  }),gilt,h<.1?brass:gold,0,0,0)
+  }),h<.1?brass:gold))
  }
  for(const s of [-1,1]){
   const drape=(u:number,v:number):Point=>{
    const pull=sin(v*PI),spread=Math.max(0,v-.49)**2*4
-   const x=10.993-u*(.241+2.42*spread+.56*pull*v)
-   return [s*x,1.2+v*12.32,-12.71+wave(u*7)*(.07+.14*v)+.376*pull]
+   // The weighted edge comes inwards only above the head of a player
+   // walking along the wing from either ramp.
+   const x=10.993-u*(.241+2.42*spread+.56*pull*v+.879*T.MathUtils.smoothstep(v,.155,.35))
+   return [s*x,1.2+v*12.32,-12.71+wave(u*7)*(.07+.14*v)+.376*pull,u,v*5]
   }
-  place(surface(high?74:32,high?26:14,drape),velvet,0x82142e,0,0,0)
-  place(surface(high?74:32,1,(u,v)=>{
+  sides.push(surface(high?74:32,high?26:14,drape))
+  lip.push(coloured(surface(high?74:32,1,(u,v)=>{
    const [x,y,z]=drape(u,.354+.013*v)
    return [x,y-.122*sin(u*PI),z+.054]
-  }),gilt,gold,0,0,0)
+  }),gold))
+  const [knotX,knotY,knotZ]=drape(1,.359)
+  place(ball,gilt,gold,knotX,knotY,knotZ+.088,.224,.198,.177)
+  for(const d of [-1,1]){
+   const tie=knotX+.071*d,end=knotY-.496-.061*d
+   place(shaft,gilt,brass,tie,knotY-.191,knotZ+.09,.035,.43,.035)
+   place(bevel,gilt,gold,tie,end,knotZ+.09,.126,.343,.126)
+  }
   // Monumental gilt jambs stop outside the walkable portions of the ramps.
   const x=s*10.584
   box(bone,s*10.875,1.682,-11.8,.25,3.364,.581)
@@ -284,6 +416,70 @@ export function theatreHall(scene:T.Scene,high:boolean){
   box(ivory,i*.526,13.691,-11.202,.244,.25,.325)
   if(high)box(gold,i*.526,13.627,-11.146,.26,.061,.356,gilt)
  }
+ // The cove curves in elevation and in section. A shadowed soffit and
+ // three gilt returns break the straight silhouette above the valance.
+ const cove=(u:number,v:number):Point=>{
+  const a=u*2-1,bend=Math.sqrt(Math.max(0,1-a*a))
+  const spring=8.973+2.795*bend
+  return [a*10.283,spring+(12.096-spring)*v,-11.682+.087*bend,7*u,v]
+ }
+ const steps=high?104:54
+ place(surface(steps,1,cove),relief,white,0,0,0)
+ // Five gathered swags hang from the same ellipse as the moulding. The
+ // changing depth across each fold gives the velvet a grazing highlight.
+ for(let i=-2;i<=2;i++){
+  const gathers=high?28:16
+  const swag=(u:number,v:number):Point=>{
+   const x=(i+u-.5)*3.486
+   const [,y,z]=cove(.5+x/20.566,0)
+   const sag=4*u*(1-u),fall=.16+sag*(1.498-.112*abs(i))
+   return [x,y-.124-fall*v,z-.411+.202*sag+.055*wave(v*3.23+.46*sag),u*1.63,v]
+  }
+  fabric.push(surface(gathers,high?22:14,swag))
+  for(const h of [0,.11]){
+   lip.push(coloured(surface(gathers,1,(u,v)=>{
+    const [x,y,z]=swag(u,1-h-v*(h?.02:.048))
+    return [x,y,z+.031]
+   }),h?gold:brass))
+  }
+  for(const end of i===2?[0,1]:[0]){
+   const [x,y,z]=swag(end,1)
+   place(ball,gilt,gold,x,y+.073,z+.105,.213,.237,.192)
+   place(shaft,gilt,brass,x,y-.123,z+.108,.044,.289,.044)
+   place(bevel,gilt,gold,x,y-.328,z+.106,.148,.246,.148)
+  }
+ }
+ place(mergeGeometries(fabric),velvet,red,0,0,0)
+ place(mergeGeometries(sides),velvet,0x82142e,0,0,0)
+ for(const [dy,dz,h,colour] of [[-.147,.052,.125,gold],[-.053,.091,.058,brass],[.024,.058,.044,gold]]){
+  lip.push(coloured(surface(steps,1,(u,v)=>{
+   const [x,y,z]=cove(u,0)
+   return [x,y+dy+h*v,z+dz]
+  }),colour))
+ }
+ lip.push(coloured(surface(steps,1,(u,v)=>{
+  const [x,y,z]=cove(u,0)
+  return [x,y-.148+.02*v,z+.046-v*1.051]
+ }),bone))
+ place(mergeGeometries(lip),metal,white,0,0,0)
+ for(const s of [-1,1]){
+  for(let k=0;k<8;k++){
+   const u=.5+s*(.46-.032*k),[x,y]=cove(u,0)
+   const tangent=-.27*(2*u-1)/Math.sqrt(4*u*(1-u))
+   place(cube,gilt,brass,x,y-.119,-11.994,.086,.091,.916,0,Math.atan(tangent))
+  }
+  // Reflectors sit above the jambs, all on the same lamp and metal batches.
+  for(let k=0;k<4;k++){
+   const x=s*(9.981-k*.289),y=8.726+.186*k
+   place(cube,gilt,0x36212b,x,y,-11.934,.259,.297,.432,-s*.44,s*.118,.487)
+   place(ball,light,0xffdbc1,x-s*.083,y-.097,-11.749,.18,.184,.131)
+  }
+ }
+ for(let i=0;i<18;i++){
+  const angle=i*tau/18
+  place(ball,gilt,i%2?gold:brass,.464*sin(angle),12.138+.297*cos(angle),-11.24,.146,.242,.141,0,-angle)
+ }
+ place(ball,gilt,gold,0,12.142,-11.254,.739,.527,.273)
  for(let i=-6;i<=6;i++){
   const x=i*1.723
   box(i%2?0xca9566:0xd19c6e,x,18.916,-11.98,1.705,9.48,.088)
@@ -314,29 +510,49 @@ export function theatreHall(scene:T.Scene,high:boolean){
  round.absarc(0,-.409,10.681,0,tau,true)
  roof.holes.push(round)
  place(new T.ShapeGeometry(roof,high?90:52).rotateX(PI/2),ivoryPlaster,bone,0,23.747,0)
- const r=10.724,oculus=2.073,height=5.918
+ const r=10.724,oculus=2.073,height=6.56,spring=25.86
+ const fretwork=finish(.54,.18,lantern(high))
+ fretwork.emissiveMap=fretwork.map;fretwork.emissive.setHex(0xf64927)
+ const drum=surface(high?216:108,4,(u,v)=>{
+  const a=u*tau,rho=r-.085*sin(PI*v)
+  return [rho*sin(a),23.67+v*(spring-23.67),rho*cos(a)-.409,36*u,v]
+ })
+ place(drum,fretwork,white,0,0,0)
+ for(let j=0;j<36;j++){
+  const t=j*tau/36
+  local.makeRotationY(t).setPosition(10.592*sin(t),23.72,10.592*cos(t)-.409)
+  for(const s of [-1,1]){
+   place(cube,gilt,gold,s*.371,1.052,-.015,.083,2.184,.113,0,-s*.344)
+  }
+  place(bevel,gilt,brass,0,.172,-.095,.208,.359,.206)
+  place(ball,light,0xff8844,0,.29,-.169,.138,.152,.162)
+ }
+ local.identity()
  const vault=(u:number,v:number):Point=>{
   const a=u*tau,t=v*Math.acos(oculus/r),x=cos(t)*sin(a),z=cos(t)*cos(a)
-  return [r*x,23.703+height*sin(t),r*z-.409,.5+x*.494,.5+z*.494]
+  return [r*x,spring+height*sin(t),r*z-.409,.5+x*.494,.5+z*.494]
  }
  const fresco=finish(.92,0,maps.sky)
  fresco.emissiveMap=maps.sky;fresco.emissive.setHex(0x958699)
  const span=high?120:72
  place(surface(span,high?26:15,vault),fresco,white,0,0,0)
+ const filigree:T.BufferGeometry[]=[]
  for(let i=0;i<4;i++){
   const g=surface(2,high?28:15,(u,v)=>{
    const [x,y,z]=vault(i*.25+(.002+.005*v)*(u-.5),v)
    return [x,y-.061-.074*sin(u*PI),z]
   })
-  place(g,gilt,brass,0,0,0)
+  filigree.push(coloured(g,brass))
  }
  const zenith=vault(0,1)[1]
  const ring=(radius:number,y:number,d:number,c:number)=>{
   const g=new T.TorusGeometry(radius,d,high?8:5,span)
-  place(g,gilt,c,0,y,-.409,1,1,1,0,0,PI/2)
+  filigree.push(coloured(g.rotateX(PI/2).translate(0,y,-.409),c))
  }
  ring(10.731,23.603,.203,brass);ring(10.551,23.548,.081,gold)
+ ring(10.691,spring-.03,.132,gold)
  ring(oculus,zenith-.108,.158,umber);ring(oculus+.173,zenith-.18,.071,gold)
+ place(mergeGeometries(filigree),metal,white,0,0,0)
  const glass=finish(.181,.285)
  glass.emissive.setHex(0x36bce7)
  place(new T.CircleGeometry(oculus,span),glass,0x68bbd0,0,zenith,-.409,1,1,1,0,0,PI/2)
@@ -351,6 +567,7 @@ export function theatreHall(scene:T.Scene,high:boolean){
  place(plane,projection,white,0,zenith-.291,-.409,13,13,1,0,0,PI/2)
  submit()
  const night=new T.Color(0x36bce7),noon=new T.Color(0xfff3c8)
+ const crimson=new T.Color(0xf64927),amber=new T.Color(0xffbf72)
  return (time:number,daylight:number)=>{
   minute.rotation.z=-tau*(23+time/60)/60
   hour.rotation.z=-tau*(10+(23+time/60)/60)/12
@@ -358,6 +575,9 @@ export function theatreHall(scene:T.Scene,high:boolean){
   projection.color.copy(glass.emissive)
   projection.opacity=.32+.054*sin(time*.516)+daylight*.32
   fresco.emissiveIntensity=.59+.71*daylight
+  shell.emissiveIntensity=.37-.18*daylight
+  fretwork.emissive.lerpColors(crimson,amber,daylight)
+  fretwork.emissiveIntensity=.63-.28*daylight
   crystal.emissiveIntensity=.74-.42*daylight
  }
 }

@@ -1,5 +1,7 @@
 {
   "it": {
+    "office": "Ufficio degli spartiti",
+    "resonance": "Cripta delle risonanze",
     "assembly": "Domani in piazza. Assemblea pacifica per il diritto alla formazione. Vi aspetto. La violinista",
     "empty": "Mostra la sala vuota",
     "full": "Mostra il pubblico",
@@ -87,6 +89,8 @@
     ]
   },
   "en": {
+    "office": "Sheet music office",
+    "resonance": "Resonance vault",
     "assembly": "Join me in the square tomorrow for a peaceful gathering to defend the right to training. Your violinist",
     "empty": "Show empty hall",
     "full": "Show audience",
@@ -174,6 +178,8 @@
     ]
   },
   "es": {
+    "office": "Oficina de partituras",
+    "resonance": "Cripta de resonancias",
     "assembly": "Mañana, en la plaza. Asamblea pacífica por el derecho a la formación. Os espero. La violinista",
     "empty": "Mostrar la sala vacía",
     "full": "Mostrar al público",
@@ -261,6 +267,8 @@
     ]
   },
   "fr": {
+    "office": "Bureau des partitions",
+    "resonance": "Crypte des résonances",
     "assembly": "Demain sur la place. Assemblée pacifique pour le droit à la formation. Je vous y attends. La violoniste",
     "empty": "Afficher la salle vide",
     "full": "Afficher le public",
@@ -348,6 +356,8 @@
     ]
   },
   "ja": {
+    "office": "楽譜管理室",
+    "resonance": "共鳴の地下室",
     "assembly": "明日、広場で。学ぶ権利を求める平和集会でお待ちしています。ヴァイオリン奏者より",
     "empty": "無人の客席を表示",
     "full": "観客を表示",
@@ -435,6 +445,8 @@
     ]
   },
   "uk": {
+    "office": "Нотна бібліотека",
+    "resonance": "Крипта резонансів",
     "assembly": "Завтра на площі відбудуться мирні збори на захист права на навчання. Чекаю на вас. Скрипалька",
     "empty": "Показати порожню залу",
     "full": "Показати глядачів",
@@ -522,6 +534,8 @@
     ]
   },
   "ru": {
+    "office": "Нотная библиотека",
+    "resonance": "Крипта резонансов",
     "assembly": "Завтра на площади состоится мирное собрание в защиту права на обучение. Жду вас. Скрипачка",
     "empty": "Показать пустой зал",
     "full": "Показать зрителей",
@@ -609,6 +623,8 @@
     ]
   },
   "pl": {
+    "office": "Biuro nut",
+    "resonance": "Krypta rezonansów",
     "assembly": "Jutro na placu spotykamy się na pokojowym zgromadzeniu w obronie prawa do nauki. Czekam na was. Skrzypaczka",
     "empty": "Pokaż pustą salę",
     "full": "Pokaż publiczność",
@@ -696,6 +712,8 @@
     ]
   },
   "pt-BR": {
+    "office": "Arquivo de partituras",
+    "resonance": "Cripta das ressonâncias",
     "assembly": "Amanhã, na praça. Assembleia pacífica pelo direito à formação profissional. Espero vocês. A violinista",
     "empty": "Mostrar sala vazia",
     "full": "Mostrar público",
@@ -783,6 +801,8 @@
     ]
   },
   "ar": {
+    "office": "مكتب النوتات الموسيقية",
+    "resonance": "سرداب الرنين",
     "assembly": "غدًا في الساحة، لقاء سلمي دفاعًا عن حقنا في التدريب. سأنتظركم هناك. عازفة الكمان",
     "empty": "اعرض القاعة فارغة",
     "full": "أظهر الجمهور",
@@ -870,6 +890,8 @@
     ]
   },
   "he": {
+    "office": "משרד התווים",
+    "resonance": "מרתף התהודה",
     "assembly": "מחר בכיכר נקיים אספה שקטה למען הזכות להכשרה מקצועית. אחכה לכם שם. הכנרת",
     "empty": "הצג אולם ריק",
     "full": "הצג את הקהל",
@@ -957,6 +979,8 @@
     ]
   },
   "zh-Hans": {
+    "office": "乐谱室",
+    "resonance": "共鸣地窖",
     "assembly": "明天，相约广场。我们将举行和平集会，争取接受培训的权利。我等你们来。小提琴手",
     "empty": "显示空场",
     "full": "显示观众",
@@ -1044,6 +1068,8 @@
     ]
   },
   "ko": {
+    "office": "악보 관리실",
+    "resonance": "공명의 지하실",
     "assembly": "내일 광장에서 직업 교육을 받을 권리를 위한 평화 집회를 엽니다. 기다릴게요. 바이올린 연주자 드림",
     "empty": "빈 객석 보기",
     "full": "관객 보기",
@@ -1131,6 +1157,8 @@
     ]
   },
   "sw": {
+    "office": "Ofisi ya noti za muziki",
+    "resonance": "Chumba cha mwangwi cha chini ya ardhi",
     "assembly": "Kesho tukutane uwanjani katika mkutano wa amani wa kutetea haki ya kupata mafunzo. Nitawasubiri. Mpiga fidla",
     "empty": "Onyesha ukumbi mtupu",
     "full": "Onyesha watazamaji",

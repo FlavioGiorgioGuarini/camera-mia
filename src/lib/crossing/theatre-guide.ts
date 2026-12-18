@@ -1,4 +1,4 @@
-import {floor,fragments,seats,type Point} from './theatre-map.ts'
+import {annex,annexHeight,floor,fragments,seats,type Point} from './theatre-map.ts'
 
 const length=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
 
@@ -27,6 +27,9 @@ function network(){
  // Central and side aisles, both routes around the iris, ramps and wings.
  for(const s of [-1,1]){
   for(const z of [-6.65,0,6.9])add(9*s,0,z)
+  const side=s*(annex.landing+.53)
+  add(side,annexHeight(side),0)
+  add(13.13*s,0,0)
   add(s*11,0,-6.65)
   add(s*1.7,0,9)
   for(const z of [-12.66,-22.3])add(9*s,1.2,z)
@@ -53,7 +56,8 @@ function network(){
   for(let j=0;j<i;j++){
    const b=points[j]
    const dy=Math.abs(a.y-b.y)
-   if(dy>3||dy&&a.x!==b.x)continue
+   // The resonance vault descends along X. Other flights run along Z.
+   if(dy>3||dy&&a.x!==b.x&&(a.z!==0||b.z!==0))continue
    const distance=length(a,b)
    if(distance<.001||distance>10||!straight(a,b))continue
    edges[i].push({to:j,distance})

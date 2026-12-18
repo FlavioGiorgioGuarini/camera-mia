@@ -76,11 +76,11 @@ export function abyssSea(scene:T.Scene,light:boolean){
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const range=(a:number,b:number)=>a+(b-a)*random()
  const field=refraction(light,random)
- const time={value:0},dive={value:0},alarm={value:0}
+ const time={value:0},dive={value:0},alarm={value:0},mouth={value:new T.Vector3()}
  const resources:(T.BufferGeometry|T.ShaderMaterial|T.Texture)[]=[field]
  function draw(name:string,geometry:T.BufferGeometry,vertexShader:string,fragmentShader:string,glow=false,dust=false){
   const material=new T.ShaderMaterial({
-   vertexShader,fragmentShader,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),time,dive,alarm,field:{value:field}},
+   vertexShader,fragmentShader,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),time,dive,alarm,mouth,field:{value:field}},
    fog:!glow,side:T.DoubleSide,transparent:glow,depthWrite:!glow,
    blending:glow?T.AdditiveBlending:T.NormalBlending
   })
@@ -110,12 +110,12 @@ export function abyssSea(scene:T.Scene,light:boolean){
   vec2 b=texture2D(field,p*.092+vec2(.009,.027)*time+a*.14).rg-.5;
   vec2 n=a*.8+b*.59;
   float sun=length((p+vec2(8.,23.)+n*4.)*vec2(.086,.042));
-  float pool=exp(-sun*sun*1.5);
+  float pool=exp(-sun*sun*(1.5+2.6*dive));
   float glint=smoothstep(.22,.6,n.y+.3*n.x);
   float shimmer=.3+.65*max(0.,n.y+.6)+.19*caustic(p);
   vec3 c=vec3(.001,.019,.044)+vec3(.012,.148,.209)*shimmer;
   c+=pool*vec3(.26,.64,.76)*(.22+glint+shimmer*.4);
-  gl_FragColor=vec4(c*(1.12-.33*dive-.19*alarm),1.);
+  gl_FragColor=vec4(c*mix(1.12,.105,dive)*(1.-.65*alarm),1.);
   ${fogEnd}`)
 
  const reef=shape(),weeds=shape(),flex:number[]=[]
@@ -124,9 +124,11 @@ export function abyssSea(scene:T.Scene,light:boolean){
   motes.push(x,y,z);sparks.push(random()*6.28,range(1.1,2.1),random())
  }
  const floor=(x:number,z:number)=>-10+.38*sin(x*.52+z*.13)+.18*cos(z*1.6)+.42*cos(x*.21-z*.34)
- const columns=light?30:62,rows=light?48:96
+ // At 59 m even the clearest water here is over 99.8% opaque. End the
+ // shelves there, keeping the foreground's original vertex spacing.
+ const columns=light?30:62,rows=light?30:60
  for(let j=0;j<=rows;j++)for(let i=0;i<=columns;i++){
-  const x=(i/columns-.5)*96,z=8-111*j/rows
+  const x=(i/columns-.5)*96,z=8-69*j/rows
   const p=reef.vertex(x,floor(x,z),z,.82,.16,0)
   if(i&&j)reef.quad(p-columns-2,p-columns-1,p-1,p)
  }
@@ -170,7 +172,7 @@ export function abyssSea(scene:T.Scene,light:boolean){
   }
  }
  for(const side of [-1,1]){
-  for(let i=0;i<21;i++){
+  for(let i=0;i<13;i++){
    const z=-8-i*4.25,x=side*(21.9+3.1*sin(i*.7+side*.8)+random()*2)
    const size=range(3.1,5.1),h=7.6+4.4*cos(i*.81+side)+range(0,4)
    stone(x,-12,z,size,h,true)
@@ -194,8 +196,8 @@ export function abyssSea(scene:T.Scene,light:boolean){
    }
   }
  }
- for(let i=0;i<(light?100:290);i++){
-  const x=range(-15,15),z=range(-65,2),r=.085+random()**3*.62
+ for(let i=0;i<(light?85:245);i++){
+  const x=range(-15,15),z=range(-55,2),r=.085+random()**3*.62
   stone(x,floor(x,z)-.66*r,z,r,r*range(.85,1.64))
  }
  draw('Basalt shelves',reef.finish(new T.BufferGeometry()),`
@@ -210,6 +212,7 @@ export function abyssSea(scene:T.Scene,light:boolean){
  }`,`
  #include <fog_pars_fragment>
  ${wave}
+ uniform vec3 mouth;
  varying vec3 rock,n;
  void main(){
   vec2 uv=world.xz+world.y*vec2(.31,.65);
@@ -224,7 +227,10 @@ export function abyssSea(scene:T.Scene,light:boolean){
   vec3 base=mix(vec3(.029,.098,.147),vec3(.008,.048,.077),rock.y);
   vec3 c=(.19+top*.84)*base*rock.x*wash;
   c+=vec3(.017,.187,.219)*top*pool*caustics;
-  c*=1.24-.48*dive-.22*alarm;
+  // An elongated shadow traverses the seabed before the jaw reaches it.
+  vec2 under=(world.xz-mouth.xz+vec2(-1.5,6.))*vec2(.17,.082);
+  float shadow=1.-.89*(1.-smoothstep(.0,1.8,dot(under,under)));
+  c*=mix(1.24,.185,dive)*(1.-.47*alarm)*shadow;
   gl_FragColor=vec4(c,1.);
   ${fogEnd}`)
  const kelp=weeds.finish(new T.BufferGeometry())
@@ -248,10 +254,12 @@ export function abyssSea(scene:T.Scene,light:boolean){
  #include <fog_pars_fragment>
  varying vec3 tint;
  uniform float time;
+ uniform float dive;
+ uniform float alarm;
  void main(){
   vec3 c=mix(vec3(.001,.012,.014),vec3(.006,.091,.072),tint.y*tint.x);
   c+=tint.z*pow(tint.x,3.)*vec3(.029,.38,.52)*(.65+.25*sin(time*1.7+tint.y*7.));
-  gl_FragColor=vec4(c,1.);
+  gl_FragColor=vec4(c*(1.-.73*dive)*(1.-.67*alarm),1.);
   ${fogEnd}`)
 
  // Tapered cross-sections, paired pectorals, swept dorsal and asymmetrical
@@ -318,14 +326,18 @@ export function abyssSea(scene:T.Scene,light:boolean){
   #include <fog_pars_vertex>
   uniform float time;
   uniform float alarm;
+  uniform vec3 mouth;
   attribute vec4 route,offset,size;
   attribute vec3 tone;
   varying vec3 colour;
   void main(){
    float a=time*size.z+size.y;
-   float stroke=time*${shark?'3.4':'9.4'}+offset.w;
-   float lean=offset.y*.14+.25*sin(.47*time+offset.w);
    vec3 path=route.xyz+vec3(route.w*sin(a),.75*cos(a*1.78),route.w*.39*cos(a));
+   vec3 away=path+offset.xyz-mouth;
+   float flee=(1.-smoothstep(6.,17.,length(away)))*alarm*${shark?'.16':'1.'};
+   float stroke=time*${shark?'3.4':'9.4'}+offset.w+flee*4.;
+   float lean=offset.y*.14+.25*sin(.47*time+offset.w);
+   path+=away*flee*(.27+.11*sin(offset.w));
    vec3 forward=normalize(vec3(cos(a),-.096*sin(1.78*a),-.39*sin(a)))*sign(size.z);
    vec3 lateral=normalize(cross(forward,vec3(0.,1.,0.)));
    vec3 up=cross(lateral,forward);
@@ -333,7 +345,7 @@ export function abyssSea(scene:T.Scene,light:boolean){
    p.z+=smoothstep(.0,.63,-p.x)*.14*sin(stroke+p.x*4.);
    p.y+=p.z*lean;
    p=offset.xyz+size.x*p;
-   p.y+=.18*sin(stroke*.26)+sign(route.y)*alarm*${shark?'.08':'1.08'};
+   p.y+=.18*sin(stroke*.26)+sign(route.y)*flee*1.4;
    vec3 point=path+forward*p.x+up*p.y+lateral*p.z;
    vec3 albedo=mix(${shark?'vec3(.001,.008,.017),vec3(.024,.068,.084)':
     deep?'vec3(.005,.046,.069),vec3(.06,.274,.197)':'vec3(.003,.051,.096),vec3(.17,.33,.41)'},tone.x);
@@ -346,7 +358,7 @@ export function abyssSea(scene:T.Scene,light:boolean){
   #include <fog_pars_fragment>
   varying vec3 colour;
   void main(){
-   gl_FragColor=vec4(colour,1.);
+   gl_FragColor=vec4(colour*.35,1.);
    ${fogEnd}`)
  }
  school('mackerel',light?62:141)
@@ -384,7 +396,7 @@ export function abyssSea(scene:T.Scene,light:boolean){
   vec2 v=texture2D(field,u).rg;
   float halo=1.-abs(uvw.x);
   float veil=halo*halo*smoothstep(0.,.9,uvw.y)*(.24+.76*v.r*v.g);
-  float strength=veil*(.39-.16*dive-.07*alarm);
+  float strength=veil*mix(.39,.052,dive)*(1.-.78*alarm);
   gl_FragColor=vec4(.25,.79,1.,strength);
  }`,true)
  const particles=light?720:1850
@@ -399,6 +411,7 @@ export function abyssSea(scene:T.Scene,light:boolean){
  attribute vec3 spark;
  uniform float time;
  uniform float alarm;
+ uniform vec3 mouth;
  varying vec4 tint;
  void main(){
   vec3 p=position;
@@ -406,15 +419,19 @@ export function abyssSea(scene:T.Scene,light:boolean){
   float phase=spark.x;
   if(!reef){
    p.y=mod(p.y+10.-time*(.065+.14*spark.z),23.)-10.;
-   p.x+=.73*cos(time*.51+phase)+.42*sin(time*.19+position.z)+.29*alarm;
+   p.x+=.73*cos(time*.51+phase)+.42*sin(time*.19+position.z);
    p.z+=.52*sin(time*.37+phase);
+   // Flecks spiral into the advancing pressure front. Anchored coral stays put.
+   vec3 toMouth=mouth-p;
+   float pull=alarm*(1.-smoothstep(3.,16.,length(toMouth)));
+   p+=pull*(toMouth*.46+vec3(-toMouth.y,toMouth.x,0.)*.29);
   }
   vec4 mv=modelViewMatrix*vec4(p,1.);
   float d=max(.3,-mv.z);
   float pulse=.68+.28*sin(time*1.7+phase);
   tint=reef?vec4(mix(vec3(.09,.58,1.),vec3(.11,1.,.68),spark.z),pulse):
    vec4(.58,.88,1.,.38*pulse*smoothstep(.4,3.,d));
-  tint.w*=exp(-d*(reef?.013:.025));
+  tint.w*=exp(-d*(reef?.057:.034))*(reef?.64-.54*alarm:1.+.36*alarm);
   gl_Position=projectionMatrix*mv;
   gl_PointSize=clamp((reef?96.:32.)*spark.y/d,reef?3.:1.3,reef?15.:5.);
  }`,`
@@ -426,10 +443,11 @@ export function abyssSea(scene:T.Scene,light:boolean){
  }`,true,true)
 
  return {
-  tick(t:number,depth:number,danger:number){
+  tick(t:number,depth:number,danger:number,nose:T.Vector3){
    time.value=t
    dive.value=T.MathUtils.clamp(depth,0,1)
    alarm.value=T.MathUtils.clamp(danger,0,1)
+   mouth.value.copy(nose)
   },
   dispose(){
    root.removeFromParent()

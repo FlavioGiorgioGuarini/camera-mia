@@ -2,6 +2,44 @@ import {sceneFetch} from './crossing/scene-fetch'
 import {switchBus,scoreBus,playing,toggle,tide} from './audio'
 import {base} from './base'
 
+const effects={
+ snap:[182,29,.63,.94,1],splash:[84,32,1.3,.65,1],fire:[570,97,.22,.46,.64],
+ roar:[121,31,1.68,.78,.85],hit:[270,39,.32,.6,.4],bite:[163,27,.56,.84,.83],
+ evade:[93,294,.28,.36,.78],clear:[214,39,.72,.44,.96],sink:[105,19,2.4,.74,.72]
+}
+
+// Coordinates are already in camera space. Move the creature's own effects
+// together, leaving the stereo recording and the player's weapon untouched.
+function pursuit(ctx:AudioContext,bus:GainNode){
+ const muffler=ctx.createBiquadFilter(),pan=ctx.createStereoPanner(),gain=ctx.createGain()
+ const pulse=ctx.createOscillator(),level=ctx.createGain()
+ muffler.connect(pan).connect(gain).connect(bus)
+ pulse.type='triangle';level.gain.value=0
+ pulse.connect(level).connect(muffler);pulse.start()
+ let stamp=-1
+ return {
+  input:muffler,
+  follow(x:number,z:number,alarm:number,time:number){
+   const now=ctx.currentTime
+   if(now-stamp<1/30)return
+   stamp=now
+   const distance=Math.max(1,Math.hypot(x,z)),near=Math.max(0,1-distance/46)
+   pan.pan.setTargetAtTime(Math.max(-.92,Math.min(.92,1.85*x/distance)),now,.055)
+   gain.gain.setTargetAtTime(.42+.58*near,now,.08)
+   muffler.frequency.setTargetAtTime(460+3500*near*near,now,.08)
+   // A double thump on the active game clock, swelling as the jaws spread.
+   const phase=time%.84
+   const beat=Math.max(0,1-Math.abs(phase-.1)*11,.62-Math.abs(phase-.28)*7)
+   pulse.frequency.setTargetAtTime(63+12*near+19*beat,now,.033)
+   level.gain.setTargetAtTime(alarm*(.085+.37*beat),now,.04)
+  },
+  dispose(){
+   pulse.stop();pulse.disconnect();level.disconnect()
+   muffler.disconnect();pan.disconnect();gain.disconnect()
+  }
+ }
+}
+
 // Use the same music and effects controls as the studio. A single decoded
 // recording runs through the fall, reveal, combat and death animation.
 export function abyssAudio(signal:AbortSignal){
@@ -9,6 +47,7 @@ export function abyssAudio(signal:AbortSignal){
  let track:AudioBuffer|undefined,source:AudioBufferSourceNode|undefined
  let offset=0,stamp=0,live=false,paused=false,restore=false,request:Promise<void>|undefined
  const sounds=new Set<AudioScheduledSourceNode>()
+ let creature:ReturnType<typeof pursuit>|undefined,noiseBuffer:AudioBuffer|undefined
  function silence(){
   if(!source||!music)return
   offset=(offset+music.ctx.currentTime-stamp)%source.buffer!.duration
@@ -34,24 +73,34 @@ export function abyssAudio(signal:AbortSignal){
   }).catch(e=>{if(!signal.aborted)console.warn('Apalonbeats',e)}).finally(()=>{request=undefined})
  }
  prime()
- function sound(event:'snap'|'splash'|'fire'|'roar'|'hit'|'bite'|'evade'|'sink'){
+ function follow(x:number,z:number,alarm:number,time:number){
+  if(!fx||signal.aborted||paused||!live)return
+  creature??=pursuit(fx.ctx,fx.bus)
+  creature.follow(x,z,alarm,time)
+ }
+ function sound(event:keyof typeof effects,side=0){
   if(!fx||signal.aborted||paused)return
   const {ctx,bus}=fx
-  const [hz,end,d,len,noise]={
-   snap:[182,29,.63,.94,1],splash:[84,32,1.3,.65,1],fire:[570,97,.22,.46,.64],
-   roar:[121,31,1.68,.78,.85],hit:[270,39,.32,.6,.4],bite:[163,27,.56,.84,.83],
-   evade:[93,294,.28,.36,.78],sink:[105,19,2.4,.74,.72]
-  }[event]
+  const [hz,end,d,len,noise]=effects[event]
   const now=ctx.currentTime,width=event==='roar'||event==='sink'
   const gain=ctx.createGain(),filter=ctx.createBiquadFilter()
-  gain.connect(bus);filter.connect(gain);filter.type='lowpass'
+  const local=event==='evade'?ctx.createStereoPanner():undefined
+  if(local){local.pan.value=.65*Math.sign(side);gain.connect(local).connect(bus)}
+  else if(creature&&(width||event==='hit'||event==='bite'||event==='clear'))gain.connect(creature.input)
+  else gain.connect(bus)
+  filter.connect(gain);filter.type='lowpass'
   filter.frequency.setValueAtTime(event==='snap'?6800:hz*9,now)
   filter.frequency.exponentialRampToValueAtTime(end*4,now+d)
   gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(len,now+(width?.22:.012))
   gain.gain.exponentialRampToValueAtTime(.001,now+d)
-  const data=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*d),ctx.sampleRate),x=data.getChannelData(0)
-  for(let i=0;i<x.length;i++)x[i]=(Math.random()*2-1)*noise
-  const air=ctx.createBufferSource();air.buffer=data
+  // Reuse a single second of noise across shots, impacts and longer washes.
+  if(!noiseBuffer){
+   noiseBuffer=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate)
+   const x=noiseBuffer.getChannelData(0)
+   for(let i=0;i<x.length;i++)x[i]=Math.random()*2-1
+  }
+  const air=ctx.createBufferSource(),mix=ctx.createGain()
+  air.buffer=noiseBuffer;air.loop=true;mix.gain.value=noise
   const sources:AudioScheduledSourceNode[]=[air]
   for(const n of width?[1,1.035,1.498]:[1]){
    const tone=ctx.createOscillator(),level=ctx.createGain()
@@ -59,21 +108,27 @@ export function abyssAudio(signal:AbortSignal){
    tone.frequency.setValueAtTime(hz*n,now);tone.frequency.exponentialRampToValueAtTime(end*n,now+d)
    level.gain.value=width?.24:.55;tone.connect(level).connect(filter);sources.push(tone)
   }
-  air.connect(filter)
+  air.connect(mix).connect(filter)
+  let running=sources.length
   for(const s of sources){
-   sounds.add(s);s.onended=()=>{sounds.delete(s);s.disconnect()};s.start(now);s.stop(now+d)
+   sounds.add(s);s.onended=()=>{
+    sounds.delete(s);s.disconnect()
+    if(!--running){filter.disconnect();mix.disconnect();gain.disconnect();local?.disconnect()}
+   }
+   if(s===air)air.start(now,Math.random());else s.start(now)
+   s.stop(now+d)
   }
  }
  function pause(on:boolean){
   paused=on
-  if(on){silence();for(const n of sounds)n.stop()}
+  if(on){silence();for(const n of sounds)n.stop();creature?.dispose();creature=undefined}
   else{prime();play()}
  }
  signal.addEventListener('abort',()=>{
-  pause(true);track=undefined
+  pause(true);track=undefined;noiseBuffer=undefined
   if(restore&&!playing())toggle()
  },{once:true})
- return {sound,pause,start(){
+ return {sound,follow,pause,start(){
   if(live)return
   restore=playing()
   if(restore)toggle()

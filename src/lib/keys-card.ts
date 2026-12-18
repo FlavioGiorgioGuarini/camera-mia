@@ -1,0 +1,242 @@
+import {keysStage,type KeysMode} from './keys-stage'
+import {profiles,type InstrumentId} from './profiles'
+import {keysCopy,type KeyPart} from './keys-copy'
+import {keysPlay,noteName,type Source} from './keys-play'
+import {keyPresets} from './keys-synth'
+import style from './keys-card.css?inline'
+
+const clamp=(v:number)=>Math.max(0,Math.min(v,1))
+const keys='AWSEDFTGYHUJKOLP'
+const modes=['play','inspect','explode','cover'] as const
+const devices=['m','rise','lx'] as const
+type Stage=ReturnType<typeof keysStage>
+type Touch={x:number,y:number,hit:ReturnType<Stage['pick']>,key?:number}
+export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduced:boolean,source:Source){
+ const copy=keysCopy(lang),abort=new AbortController(),{signal}=abort
+ function el<K extends keyof HTMLElementTagNameMap>(parent:HTMLElement,tag:K,cls='',text=''){
+  const node=document.createElement(tag);node.className=cls;node.textContent=text;parent.append(node);return node
+ }
+ function button(parent:HTMLElement,label:string,fn:()=>void){
+  const node=el(parent,'button','',label);node.type='button';node.onclick=fn;return node
+ }
+ function pressed(node:HTMLElement,active:boolean){node.setAttribute('aria-pressed',String(active))}
+ const root=el(body,'section','keys-lab')
+ const heading=body.closest('dialog')?.querySelector('h2')
+ if(heading)heading.textContent=copy.title
+ el(root,'style','',style)
+ const tabs=el(root,'div','kl-tabs')
+ const models=devices.map((v,i)=>{
+  const b=button(tabs,profiles[v].name,()=>load(v));b.dataset.device=v
+  b.dir='ltr';b.dataset.index='0'+(i+1)
+  return b
+ })
+ const strip=el(root,'div','kl-strip')
+ const bar=el(strip,'div','kl-row')
+ const options=modes.map(v=>{const b=button(bar,copy[v],()=>view(v));b.dataset.view=v;return b})
+ const readout=el(strip,'output','kl-display','—')
+ readout.dir='ltr';readout.setAttribute('aria-live','off')
+ const host=el(root,'div','kl-stage')
+ let stage:Stage|undefined
+ try{stage=keysStage(host,reduced,copy.title)}catch(e){console.error('Keyboard 3D',e);host.hidden=true}
+ const toolbar=el(root,'div','kl-strip')
+ const hint=el(toolbar,'span','kl-hint')
+ const optics=el(toolbar,'div','kl-row')
+ const minus=button(optics,'←',()=>stage?.orbit(-.12,0))
+ const plus=button(optics,'→',()=>stage?.orbit(.12,0))
+ const range=el(optics,'input');range.type='range';range.min='1';range.max='5';range.step='.05';range.value='1'
+ range.setAttribute('aria-label',copy.zoom)
+ range.oninput=()=>{stage?.zoom(+range.value);access()}
+ button(optics,copy.reset,()=>view(mode))
+ const info=el(root,'div','kl-info')
+ const parts=el(info,'div','kl-row')
+ const description=el(info,'p'),notice=el(info,'small')
+ const panel=el(root,'div','kl-strip kl-play')
+ const timbre=el(panel,'label','',copy.preset+' ')
+ const program=el(timbre,'select')
+ for(const name of keyPresets)program.add(new Option(name,name))
+ const shift=el(panel,'div','kl-row')
+ const down=button(shift,'−',()=>octave(-1))
+ const transpose=el(shift,'span')
+ const up=button(shift,'+',()=>octave(1))
+ down.setAttribute('aria-label',copy.octave+' −');up.setAttribute('aria-label',copy.octave+' +')
+ button(panel,copy.mute,silence)
+ const midi=el(panel,'div','kl-row')
+ const connect=button(midi,copy.connect,plug)
+ const ports=el(midi,'select');ports.hidden=true;ports.setAttribute('aria-label','MIDI')
+ const status=el(root,'div','kl-status');status.setAttribute('role','status')
+ const keyboard=el(root,'div','kl-notes');keyboard.dir='ltr'
+ const footer=el(root,'div','kl-strip kl-specs')
+ const dimensions=el(footer,'span');dimensions.dir='ltr'
+ const links=el(footer,'div','kl-row')
+ const link=(title:string)=>{
+  const a=el(links,'a','',title+' ↗');a.target='_blank';a.rel='noopener noreferrer';return a
+ }
+ const manual=link(copy.manual),site=link(copy.site),patent=link('GB2515286A')
+ patent.href='https://patents.google.com/patent/GB2515286A/en'
+ let id=initial,mode:KeysMode='play',offset=0,connected=false,player:ReturnType<typeof keysPlay>
+ const touches=new Map<number,Touch>()
+ const lit=new Set<HTMLButtonElement>()
+ function display(text:string){
+  const value=text||((profiles[id].mpe?'MPE':'MIDI')+' / '+profiles[id].keyCount)
+  if(readout.textContent!==value)readout.textContent=value
+  for(const key of lit)if(!player?.visible.has(Number(key.value))){lit.delete(key);delete key.dataset.sounding}
+  if(player)for(const key of player.visible.keys()){
+   const b=keyboard.children[key-profiles[id].firstNote] as HTMLButtonElement|undefined
+   if(b&&!lit.has(b)){b.dataset.sounding='';lit.add(b)}
+  }
+ }
+ function silence(){touches.clear();player?.silence()}
+ function unplug(){
+  player?.unplug();connected=false
+  ports.hidden=true;ports.replaceChildren();connect.textContent=copy.connect;status.textContent=''
+ }
+ function plug(){
+  if(connected){unplug();return}
+  connected=true;connect.textContent=copy.disconnect
+  void player.plug(ports,result=>{
+   if(result==='blocked'||result==='unsupported'){
+    unplug();status.textContent=result==='blocked'?copy.denied:copy.unsupported
+   }else status.textContent=result==='missing'?copy.waiting:''
+  })
+ }
+ function preset(delta=0){
+  touches.clear()
+  program.selectedIndex=(program.selectedIndex+delta+keyPresets.length)%keyPresets.length
+  player.program(program.selectedIndex)
+ }
+ program.onchange=()=>preset()
+ function octave(step:number){
+  const p=profiles[id]
+  offset=Math.min(12*Math.floor((128-p.keyCount-p.firstNote)/12),Math.max(-12*Math.floor(p.firstNote/12),offset+step*12))
+  player.transpose(offset)
+  transpose.textContent=copy.octave+' '+(offset>0?'+':'')+(offset/12)
+  down.disabled=p.firstNote+offset<12;up.disabled=p.firstNote+p.keyCount+offset>116
+  for(const b of keyboard.querySelectorAll('button'))b.textContent=noteName(Number(b.value)+offset)
+ }
+ function access(){
+  const flat=mode==='play'
+  range.disabled=!stage
+  for(const b of [minus,plus]){
+   b.disabled=!stage||flat&&+range.value<=1
+   b.setAttribute('aria-label',(flat?copy.zoom:copy.rotate)+' '+b.textContent)
+  }
+ }
+ function part(name:KeyPart){
+  for(const b of parts.querySelectorAll('button'))pressed(b,b.value===name)
+  description.textContent=copy.detail[name]
+ }
+ function view(next:KeysMode){
+  silence();mode=next
+  options.forEach((b,i)=>{pressed(b,modes[i]===next);b.disabled=!stage&&i!==0})
+  hint.textContent=next==='play'?copy.hint+(id!=='lx'?' · '+copy.glide:''):copy.rotate+' · '+copy.zoom
+  info.hidden=next==='play'
+  const list:KeyPart[]=mode==='cover'?['case']:id==='lx'?['keys','wheels','pads','controls','ports','shell']:['keys','controls','ports','shell','frame','board']
+  parts.replaceChildren()
+  for(const k of list)button(parts,copy.parts[k],()=>part(k)).value=k
+  notice.textContent=id==='lx'?copy.external:copy.schematic
+  part(list[0])
+  stage?.view(next);range.value='1';access()
+  keyboard.hidden=mode!=='play'
+ }
+ function load(next:InstrumentId){
+  unplug();player?.close()
+  id=next;offset=0
+  const p=profiles[id]
+  models.forEach((b,i)=>pressed(b,devices[i]===id))
+  dimensions.textContent=p.keyCount+'  /  '+[p.widthMM,p.depthMM,p.heightMM].join(' × ')+' mm  /  '+p.massG+' g'
+  dimensions.title=p.ports.join(' · ')
+  manual.href=p.manual;site.href=p.url;patent.hidden=!p.mpe
+  if(stage){
+   stage.canvas.setAttribute('aria-label',p.name)
+   stage.instrument(id)
+  }
+  player=keysPlay(id,source,stage,display,program.selectedIndex)
+  keyboard.replaceChildren()
+  for(let i=0;i<p.keyCount;i++){
+   const k=p.firstNote+i
+   const b=button(keyboard,'',()=>{
+    const name='n'+k,voice=player.virtual(name,k),owner=player
+    setTimeout(()=>{if(owner.active.get(name)===voice)owner.off(name,.45)},410)
+   })
+   b.value=String(k)
+   if(noteName(k).includes('♯'))b.className='kl-sharp'
+  }
+  octave(0);view('play')
+ }
+ function bind(s:Stage){
+  const canvas=s.canvas
+  const force=(e:PointerEvent)=>e.pointerType==='mouse'?.35:e.pressure||.43
+  canvas.addEventListener('pointerdown',e=>{
+   if(e.button!==0)return
+   e.preventDefault();canvas.setPointerCapture(e.pointerId)
+   const hit=s.pick(e.clientX,e.clientY)
+   if(mode==='play'&&hit?.octave){octave(hit.octave);return}
+   if(mode==='play'&&hit?.preset){preset(hit.preset);return}
+   touches.set(e.pointerId,{x:e.clientX,y:e.clientY,hit,key:hit?.note})
+   if(mode!=='play'){
+    if(hit?.part&&Object.hasOwn(copy.parts,hit.part))part(hit.part as KeyPart)
+    return
+   }
+   if(!hit)return
+   if(hit.note!==undefined){
+    const vel=clamp(.45+force(e)*.64+.16*(1-hit.v))
+    player.virtual('p'+e.pointerId,hit.note,vel,force(e),hit.wave?hit.v:.5,hit.pad)
+   }else if(hit.cc!==undefined){
+    player.init()
+    if(hit.kind==='toggle')player.control(hit.cc,(player.controls.get(hit.cc)??0)>.5?0:1)
+    else if(hit.kind==='xy'){player.control(hit.cc,hit.u);player.control(hit.ccY,hit.v)}
+   }
+  },{signal})
+  canvas.addEventListener('pointermove',e=>{
+   const touch=touches.get(e.pointerId)
+   if(!touch)return
+   const {hit,x,y}=touch,name='p'+e.pointerId
+   const dx=(x-e.clientX)/canvas.clientWidth,dy=(y-e.clientY)/canvas.clientHeight
+   touch.x=e.clientX;touch.y=e.clientY
+   if(mode!=='play'||!hit){s.orbit(dx,dy);return}
+   if(hit.cc!==undefined){
+    if(hit.kind==='toggle')return
+    const base=player.controls.get(hit.cc)??(hit.kind==='knob'?.32:.5)
+    if(hit.kind==='xy'){
+     player.control(hit.cc,clamp(base-6*dx))
+     player.control(hit.ccY,clamp((player.controls.get(hit.ccY)??.5)+3*dy))
+    }else player.control(hit.cc,clamp(base+dy*2.7))
+    return
+   }
+   if(hit.note===undefined||hit.pad)return
+   const next=s.pick(e.clientX,e.clientY)
+   if(hit.wave&&next?.wave){
+    const glide=(next.u-hit.u)*(id==='m'?24:30*12/7)
+    player.glide(name,glide,force(e),next.v)
+   }else if(!hit.wave&&next?.note!==undefined&&!next.pad&&touch.key!==next.note){
+    touch.key=next.note;player.virtual(name,next.note,.73,force(e))
+   }
+  },{signal})
+  const end=(e:PointerEvent)=>{
+   const t=touches.get(e.pointerId)
+   if(!t)return
+   if(t.hit?.cc===128)player.control(128,.5)
+   touches.delete(e.pointerId)
+   player.off('p'+e.pointerId,.46,e.type==='pointercancel')
+  }
+  for(const name of ['pointerup','pointercancel','lostpointercapture'] as const)canvas.addEventListener(name,end,{signal})
+ }
+ function key(e:KeyboardEvent){
+  if(e.target instanceof HTMLSelectElement||e.altKey||e.ctrlKey||e.metaKey||e.isComposing||e.code.length!==4)return
+  const i=e.code.startsWith('Key')?keys.indexOf(e.code.slice(3)):-1
+  if(i<0||mode!=='play')return
+  e.preventDefault();e.stopPropagation()
+  if(!e.repeat)player.virtual(e.code,(id==='m'?48:60)+i)
+ }
+ const card=body.closest('dialog')!
+ function close(){abort.abort();player?.close();stage?.close();root.remove()}
+ try{
+  load(initial)
+  if(stage)bind(stage)
+  card.addEventListener('keydown',key,{signal})
+  window.addEventListener('keyup',e=>player.off(e.code,.45),{signal})
+  window.addEventListener('blur',silence,{signal})
+  document.addEventListener('visibilitychange',()=>document.hidden?silence():stage?.update(),{signal})
+  return close
+ }catch(e){close();throw e}
+}

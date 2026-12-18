@@ -1,0 +1,132 @@
+// Input only. MPE lower zone by default, standard MIDI channels for LX.
+// Channel indices below are zero based. Pitch is always in semitones.
+export type Tone={key:number,velocity:number,pressure:number,bend:number,slide:number,gain:number}
+export type Notes={
+ on:(id:string,tone:Tone)=>void
+ change:(id:string,tone:Tone)=>void
+ off:(id:string,lift:number,panic?:boolean)=>void
+}
+type Finger={channel:number,key:number,velocity:number,pressed?:number,held?:number}
+const centre=(n:number)=>(n-8192)/(n>=8192?8191:8192)
+const channel=(range:number)=>({pressure:0,wheel:0,slide:.5,gain:1,expression:1,pedal:false,
+ param:127,fine:127,range,cents:0})
+type Channel=ReturnType<typeof channel>
+const bend=(c:Channel)=>c.wheel*(c.range+c.cents*.01)
+
+export function midiKeyboard(mpe:boolean,notes:Notes,control?:(ch:number,cc:number,value:number)=>void){
+ const defaults=(i:number)=>channel(mpe&&i!==0?48:2)
+ const channels=Array.from({length:16},(_,i)=>defaults(i))
+ const active=new Map<string,Finger>()
+ function tone(f:Finger):Tone{
+  const c=channels[f.channel],master=mpe&&f.channel!==0?channels[0]:undefined
+  return {key:f.key,velocity:f.velocity,slide:c.slide,pressure:f.pressed??c.pressure,
+   gain:c.gain*c.expression*(master?master.gain*master.expression:1),
+   bend:bend(c)+(master?bend(master):0)}
+ }
+ const applies=(i:number,f:Finger)=>i===f.channel||mpe&&i===0
+ function release(id:string,velocity:number,panic=false){
+  if(active.delete(id))notes.off(id,velocity,panic)
+ }
+ function lift(id:string,velocity:number){
+  const f=active.get(id)
+  if(!f)return
+  if(channels[f.channel].pedal||mpe&&channels[0].pedal)f.held=velocity
+  else release(id,velocity)
+ }
+ function reset(){
+  for(const id of active.keys())release(id,0,true)
+  for(let i=0;i<16;i++)channels[i]=defaults(i)
+ }
+ function read(data:ArrayLike<number>){
+  const status=data[0],op=status>>4,i=status&15,a=data[1],b=data[2]
+  if(status===255){reset();return}
+  if(op<8||op>14||op===12||data.length<(op===13?2:3)||a>127||b>127)return
+  const c=channels[i],id='m'+i+'.'+a
+  if(op===8||op===9&&!b){lift(id,op===8?b/127:0);return}
+  if(op===9){
+   release(id,0,true)
+   const f={channel:i,key:a,velocity:b/127}
+   active.set(id,f);notes.on(id,tone(f));return
+  }
+  if(op===10){
+   const f=active.get(id)
+   if(f){f.pressed=b/127;notes.change(id,tone(f))}
+   return
+  }
+  if(op===13)c.pressure=a/127
+  if(op===14)c.wheel=centre(a+(b<<7))
+  if(op===11){
+   control?.(i,a,b)
+   switch(a){
+    case 64:c.pedal=b>=64;break
+    case 120:case 123:
+     for(const [k,f] of active)if(applies(i,f)){
+      if(a===120)release(k,0,true)
+      else lift(k,0)
+     }
+     return
+    case 121:channels[i]=defaults(i);break
+    case 7:c.gain=b/127;break
+    case 11:c.expression=b/127;break
+    case 74:c.slide=b/127;break
+    case 101:c.param=b;return
+    case 100:c.fine=b;return
+    case 99:case 98:c.param=c.fine=127;return
+    case 6:case 38:
+     if(c.param!==0||c.fine!==0)return
+     if(a===6)c.range=b
+     else c.cents=Math.min(b,99)
+     break
+    default:return
+   }
+  }
+  for(const [k,f] of active)if(applies(i,f)){
+   if(f.held!==undefined&&!channels[f.channel].pedal&&!(mpe&&channels[0].pedal))release(k,f.held)
+   else notes.change(k,tone(f))
+  }
+ }
+ return {read,reset}
+}
+
+// Must be called directly from a click. Never request SysEx, open outputs,
+// send messages to the controller or write port identifiers into storage.
+export async function connectKeys(mpe:boolean,notes:Notes,ports:HTMLSelectElement,
+ status:(state:'connected'|'missing'|'blocked'|'unsupported')=>void,
+ signal:AbortSignal,control?:(channel:number,cc:number,value:number)=>void){
+ if(!navigator.requestMIDIAccess||!window.isSecureContext){status('unsupported');return}
+ let access:MIDIAccess
+ try{access=await navigator.requestMIDIAccess({sysex:false})}
+ catch{if(!signal.aborted)status('blocked');return}
+ if(signal.aborted)return
+ const decoder=midiKeyboard(mpe,notes,control)
+ const message=(e:MIDIMessageEvent)=>{if(e.data&&!document.hidden)decoder.read(e.data)}
+ let input:MIDIInput|undefined,preferred:string|undefined
+ function detach(){
+  input?.removeEventListener('midimessage',message)
+  input=undefined;decoder.reset()
+ }
+ function choose(){
+  const next=access.inputs.get(ports.value)
+  if(input!==next){
+   detach()
+   input=next
+   input?.addEventListener('midimessage',message)
+  }
+  status(input?'connected':'missing')
+ }
+ function sync(){
+  const list=Array.from(access.inputs.values()).filter(p=>p.state==='connected')
+  const same=list.find(p=>p.id===(preferred??input?.id))
+  const match=mpe?/seaboard|roli|rise/i:/nektar|impact|lx88/i
+  const first=same??list.find(p=>match.test(p.name??''))??list[0]
+  ports.replaceChildren(...list.map((p,i)=>new Option(p.name||'MIDI '+(i+1),p.id,false,first===p)))
+  ports.hidden=!first
+  choose()
+ }
+ ports.addEventListener('change',()=>{preferred=ports.value;choose()},{signal})
+ access.addEventListener('statechange',sync,{signal})
+ signal.addEventListener('abort',detach,{once:true})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)decoder.reset()},{signal})
+ window.addEventListener('blur',decoder.reset,{signal})
+ sync()
+}

@@ -48,6 +48,7 @@ jobs:
           tests="garage-browser domain-return hud-browser chapters-browser"
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-preload ]]; then tests="preload-browser flight-browser garage-browser chapters-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-stage ]]; then tests="arcade-browser portal-browser chapters-browser hud-browser"; fi
+          if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-keys ]]; then tests="keys-audio keys-browser chapters-browser arcade-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-gyro ]]; then tests="gyro-browser hud-browser domain-return garage-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-audio ]]; then tests="chapters-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-garage ]]; then tests="garage-browser"; fi
