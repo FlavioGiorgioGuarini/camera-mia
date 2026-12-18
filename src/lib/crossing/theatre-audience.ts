@@ -2,7 +2,7 @@ import * as T from 'three'
 import {Plate} from './club-print.ts'
 import {contact,upholstery} from './theatre-ornaments.ts'
 import {carved} from './theatre-instruments.ts'
-import {head,gaze,hand,coiffure} from './theatre-players.ts'
+import {head,gaze,hand} from './theatre-players.ts'
 import {seats,seatX} from './theatre-map.ts'
 
 const {PI,sin,cos,abs,min,max}=Math
@@ -65,29 +65,170 @@ function fauteuil(high:boolean){
  return chair
 }
 
-function seated(high:boolean){
- const b=new Plate(),n=high?7:5
- b.shell([[.458,.148,.106],[.556,.174,.127],[.81,.165,.11],[.962,.224,.122],[1.061,.069,.061]],white,0,n)
- for(const s of [-1,1]){
-  b.put(new T.CylinderGeometry(.075,.064,.378,5,1,true),white,0,s*.197,.797,.066,-.444)
-  b.put(new T.CylinderGeometry(.051,.068,.25,5,1,true),white,0,s*.151,.644,.241,1.622,-s*.386)
-  b.put(new T.CylinderGeometry(.076,.073,.345,4,1,true),0x6a6370,0,s*.108,.503,.202,PI/2)
-  b.put(new T.CylinderGeometry(.07,.058,.482,4,1,true),0x524952,0,s*.109,.256,.328)
-  b.put(new T.PlaneGeometry(.035,.217),0x9a8992,0,s*.051,.924,.117,0,0,-s*.47)
+// One portrait print for the whole house. Project it only onto the front
+// half of the head. All other surfaces sample the unpainted white margin.
+function portraitPrint(high:boolean){
+ if(typeof document==='undefined')return null
+ const c=document.createElement('canvas'),p=c.getContext('2d')
+ if(!p)return null
+ c.width=c.height=high?256:128
+ p.scale(c.width/240,c.height/240);p.fillStyle='#fff';p.fillRect(0,0,240,240)
+ p.translate(120,94)
+ const tint=(x:number,y:number,r:number,h:number,color:string)=>{
+  p.save();p.translate(x,y);p.scale(r,h)
+  const brush=p.createRadialGradient(0,0,0,0,0,1)
+  brush.addColorStop(0,color);brush.addColorStop(1,'rgba(255,255,255,0)')
+  p.fillStyle=brush;p.fillRect(-1,-1,2,2);p.restore()
  }
- return carved(b)
+ for(const s of [-1,1]){
+  p.save();p.scale(s,1)
+  tint(34,5,34,25,'#834f48');tint(52,36,32,28,'#ffb3af')
+  tint(11,38,12,24,'#ad756b')
+  p.fillStyle='#432926'
+  const arch=17+s*2
+  p.beginPath();p.moveTo(12,-7);p.quadraticCurveTo(35,-arch-6,58,-6)
+  p.quadraticCurveTo(38,-arch+4,14,-1);p.fill()
+  p.beginPath();p.moveTo(17,11);p.quadraticCurveTo(31,-4,52,7)
+  p.quadraticCurveTo(34,20,17,11);p.fill()
+  p.fillStyle='#fff9f0';p.beginPath();p.ellipse(34,10,13,4,-.08,0,PI*2);p.fill()
+  p.fillStyle='#2e2021';p.beginPath();p.arc(34,9,5.7,0,PI*2);p.fill()
+  p.fillStyle='#fff';p.fillRect(31,6,2.4,2.4)
+  tint(8,51,7,3.8,'#3b1b18')
+  p.restore()
+ }
+ tint(0,78,32,13,'#c95362')
+ p.fillStyle='#642e35';p.beginPath();p.moveTo(-23,77)
+ p.bezierCurveTo(-9,69,11,80,23,76);p.quadraticCurveTo(3,84,-23,77);p.fill()
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
+ return map
 }
 
-function profile(high:boolean,style:number){
- const b=new Plate(),hair=[0x201c21,0xc0ad9a,0x553025,0x221b1d][style]
- const n=high?8:6
- b.shell([[-.235,.055,.05],[-.126,.06,.074,.023],[-.042,.084,.093,.003],[.066,.084,.097],[.095,.055,.056]],white,0,n)
- coiffure(b,hair,style,high,false)
- // Narrow, angled eyelids replace solid blocks at the back of the house.
- if(high||style===0)b.put(new T.ConeGeometry(.016,.064,4),0xffdabb,0,0,-.018,.102,-.19)
- for(const s of [-1,1])b.put(new T.PlaneGeometry(.032,.009),0x281e21,0,s*.034,.003,.097,0,s*.39,s*.064)
- b.put(new T.PlaneGeometry(.036,.006),0x923b36,0,0,-.079,.096,.2)
- if(high&&style===3)b.oval(0,.039,-.126,.065,.067,.053,hair,0,6)
+// Four variations in the stalls, a simpler cut for the distant boxes. Keep
+// body and face in one instance and shade skin separately from dyed fabrics.
+const clothTone=0,fixed=1,complexion=2,portrait=3,mane=4
+function seated(high:boolean,style:number){
+ const b=new Plate(),far=style===4,rich=high&&!far
+ const n=rich?7:far?5:6,scarf=style===2||style===3
+ if(far){
+  // The box parapet hides the lap. Keep the legs continuous under the
+  // jacket for the reverse view from the gallery, with no separate cuffs.
+  b.shell([[.016,.153,.102,.32],[.464,.196,.1,.31],[.576,.209,.242,.143]],0x312a39,fixed,5)
+  b.shell([[.47,.208,.146],[.71,.258,.141],[.965,.253,.122],[1.06,.068,.067]],white,clothTone,n)
+ }else{
+  b.shell([[.46,.163,.112],[.81,.165,.11],[.962,.23,.123],[1.06,.067,.06]],white,clothTone,n)
+  const tone=scarf?lapel[style]:bone
+  b.shell([[.985,.106,.094,.017],[1.074,.065,.066]],tone,fixed,n)
+  if(!scarf)b.put(new T.CylinderGeometry(.024,.012,.123,4,1,true),style?ebony:burgundy,fixed,0,.958,.122,-.158)
+ }
+ if(!far)for(const s of [-1,1]){
+  // Closed shoulder and a continuous sleeve around the bent elbow.
+  const path=new T.CatmullRomCurve3([
+   new T.Vector3(s*.159,.997,0),new T.Vector3(s*.196,.939,.008),
+   new T.Vector3(s*.207,.661,.121),new T.Vector3(s*.176,.64,.21),new T.Vector3(s*.091,.64+.018*s,.296)
+  ])
+  const radii=rich?[.031,.078,.068,.054,.04]:[.052,.08,.063,.042],sides=rich?5:4
+  const tube=new T.TubeGeometry(path,radii.length-1,1,sides,false)
+  const p=tube.getAttribute('position'),normal=tube.getAttribute('normal')
+  for(let i=0;i<p.count;i++){
+   const r=radii[Math.floor(i/(sides+1))]
+   p.setXYZ(i,p.getX(i)-(1-r)*normal.getX(i),
+    p.getY(i)-(1-r)*normal.getY(i),p.getZ(i)-(1-r)*normal.getZ(i))
+  }
+  b.put(tube,white)
+  b.put(new T.CylinderGeometry(.076,.073,.345,4,1,true),0x413742,fixed,s*.108,.503,.202,PI/2)
+  b.put(new T.CylinderGeometry(.074,.05,.444,4,1,true),0x362c36,fixed,s*.109,.308,.328)
+  b.put(new T.SphereGeometry(1,4,2).scale(.074,.073,.15),ebony,fixed,s*.109,.068,.371)
+  b.put(new T.SphereGeometry(1,4,2).scale(.077,.037,.046),white,complexion,s*.056,.64+.018*s,.304,0,.23*s)
+  b.put(new T.PlaneGeometry(scarf?.052:.041,.219),scarf?lapel[style]:0xb8a9b2,scarf?fixed:clothTone,s*.054,.931,.119,.101,s*.36,-s*.44)
+ }
+ b.put(new T.CylinderGeometry(.052,.057,.154,n,1,true),0xe2cdc0,complexion,0,1.095,0)
+ const h=rich?9:far?5:6
+ const jaw=[.063,.054,.047,.058,.06][style]
+ b.shell([[-.129,.026,.032,.044],[-.103,jaw,.063,.029],[-.05,.081,.092,.009],
+  [.013,.083,.101],[.084,.078,.083]],white,portrait,h)
+ if(rich){
+  for(const s of [-1,1])b.put(new T.SphereGeometry(1,4,2).scale(.014,.032,.021),0xfed2bc,portrait,s*.084,-.026,0)
+ }
+ // The crown overhangs the collar at the nape, but stays close behind the ears.
+ const hair=[0x724332,0xb6a290,0x38222c,0x241e24,0x50342e][style]
+ const long=style===2,bun=style===3,sweep=style%2?1:-1
+ const loop=rich?11:far?6:7,points:number[]=[],tri:number[]=[]
+ for(let j=0;j<4;j++)for(let i=0;i<loop;i++){
+  const a=i*PI*2/loop,u=sin(a),v=cos(a),back=(1-v)*.5
+  const cut=.061+u*sweep*.019-back*(long?.264:.182)
+  const wave=sin(a*3+style+j*.4)
+  const w=[long?.109:.081,.096,.076,.019][j]+wave*.004
+  const y=[cut,.089-.115*back,.134-.053*back,.144][j]+.006*wave
+  const z=j===0?v*(long?.113:.096)-.008*back:v*(w+.014)-.011
+  points.push(u*w+max(0,j-1)*sweep*.009,y,z)
+  if(j){
+   const k=(j-1)*loop+i,l=(j-1)*loop+(i+1)%loop
+   tri.push(k,l,k+loop,l,l+loop,k+loop)
+  }
+ }
+ for(let i=1;i<loop-1;i++)tri.push(3*loop,3*loop+i,3*loop+i+1)
+ const cap=new T.BufferGeometry()
+ cap.setAttribute('position',new T.Float32BufferAttribute(points,3));cap.setIndex(tri);cap.computeVertexNormals()
+ b.put(cap,hair,mane)
+ if(bun)b.put(new T.SphereGeometry(.068,6,3).scale(1,.94,.87),hair,mane,0,.03,-.138)
+ const g=b.bake(),pos=g.getAttribute('position'),tint=g.getAttribute('pigment')
+ const uv=new T.BufferAttribute(new Float32Array(pos.count*2),2)
+ for(let i=0;i<pos.count;i++){
+  const type=g.getAttribute('finish').getX(i)
+  if(type<portrait)continue
+  const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+  let depth=z
+  if(type===portrait){
+   uv.setXY(i,.5+x/.24,1-(.094-y)/.24)
+   if(z<-.013)uv.setXY(i,x<0?.025:.975,.015)
+   if(abs(x)<.001&&z>.095&&y<0)depth+=.023
+  }else{
+   const sheen=(.48+.65*smoothstep(y,-.109,.1))*(1+.29*sin(i*2.39))
+   tint.setXYZ(i,tint.getX(i)*sheen,tint.getY(i)*sheen,tint.getZ(i)*sheen)
+  }
+  pos.setXYZ(i,x,y+1.222,depth+.019)
+ }
+ g.computeVertexNormals()
+ g.setAttribute('uv',uv);g.setAttribute('color',tint);g.deleteAttribute('pigment')
+ g.setAttribute('complexion',new T.InstancedBufferAttribute(new Float32Array(160*3),3))
+ return g
+}
+
+// The camera sits just behind reader twelve. Comb their hair in curved
+// sections from crown to nape. Bake the ridges and comb into the same draw.
+function reader(style:number,high:boolean){
+ const g=head(style,high,style===2)
+ if(style!==2)return g
+ const b=new Plate(),col=g.getAttribute('color')
+ g.deleteAttribute('color');b.put(g,white);g.setAttribute('pigment',col)
+ const n=high?48:26,vertices:number[]=[],tri:number[]=[],tones:number[]=[]
+ const rows=[
+  [-.186,.071,.074,-.039],[-.148,.09,.077,-.046],[-.081,.095,.082,-.042],
+  [-.005,.098,.112,-.031],[.053,.099,.113,-.019],[.101,.086,.093,-.012],
+  [.133,.062,.059,-.014],[.151,.019,.027,-.006]
+ ]
+ for(const [j,[height,width,r,depth]] of rows.entries())for(let i=0;i<=n;i++){
+  const u=i/n-.5,a=u*3.108,jitter=sin(23*u+1.6*j)
+  const curl=.5+.5*cos((high?83:51)*u+.72*sin(8*u+.64*j)+.4*j)
+  const y=height+(.023-.052*smoothstep(j,4,7))*abs(u)+.016*jitter*max(0,1-j*.4)
+  const x=width*sin(a)+.006*sin(j*.91+u*4)
+  vertices.push(x,y,depth-(r+.005*curl)*cos(a))
+  const value=(.33+.67*curl)*(.77+.21*jitter)*(.62+.52*smoothstep(j,1,6))
+  tones.push(.087*value,.045*value,.036*value)
+  if(i&&j){
+   const v=j*(n+1)+i
+   tri.push(v-n-2,v-1,v-n-1,v-1,v,v-n-1)
+  }
+ }
+ const waves=new T.BufferGeometry()
+ waves.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+ waves.setIndex(tri);waves.computeVertexNormals();b.put(waves,white)
+ waves.setAttribute('pigment',new T.Float32BufferAttribute(tones,3))
+ for(const s of [-1,1]){
+  b.cable([[0,.001,-.15],[s*.036,.008,-.141],[s*.063,.022,-.122],[s*.077,.038,-.096]],.0033,0xba8645,0,high?10:6,4)
+  b.oval(s*.014,.004,-.15,.011,.006,.003,0xe9c791,0,6)
+ }
+ b.oval(0,.004,-.151,.008,.009,.005,0x628f80,0,6)
  return carved(b)
 }
 
@@ -205,26 +346,59 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
  }
  const chairs=batch(house,fauteuil(high),384,upholstery(scene,high,true))
  const shade=batch(house,new T.PlaneGeometry(1.09,1.22).rotateX(-PI/2),384,contact(scene))
- const headBob={value:0},reaction={value:0},motion=reduced?.26:1
- const faces=satin.clone()
- faces.onBeforeCompile=s=>{
-  s.uniforms.breath=headBob;s.uniforms.startle=reaction
-  s.vertexShader='uniform float breath,startle;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+ const breath={value:0},reaction={value:0},flinch={value:0},motion=reduced?.26:1
+ const people=satin.clone()
+ people.map=portraitPrint(high)
+ people.onBeforeCompile=s=>{
+  s.uniforms.breath=breath;s.uniforms.startle=reaction;s.uniforms.flinch=flinch
+  s.vertexShader=`attribute float finish;
+   attribute vec3 complexion;
+   uniform float breath,startle,flinch;
+   `+s.vertexShader.replace('#include <color_vertex>',`
+   #include <color_vertex>
+   if(finish>.5)vColor.rgb=color.rgb*((finish>1.5&&finish<3.5)?complexion:vec3(1.));
+  `).replace('#include <beginnormal_vertex>',`
+   #include <beginnormal_vertex>
+   vec3 guest=instanceMatrix[3].xyz;
+   float seed=fract(dot(guest,vec3(.3171,.191,.1473)));
+   float offset=seed*6.283;
+   float chest=sin(breath*(1.2+seed*.45)+offset);
+   float lift=smoothstep(.57,1.08,position.y);
+   float alert=smoothstep(seed*.43,.48+seed*.43,startle);
+   float jerk=smoothstep(seed*.29,.5+seed*.29,flinch);
+   float recoil=jerk+alert*.41;
+   float swivel=0.,nod=0.;
+   mat2 glance=mat2(1.),tilt=mat2(1.);
+   if(finish>2.5){
+    swivel=.112*sin(offset+breath*.59)+.078*chest-sign(guest.x)*alert*(.39+seed*.38);
+    nod=guest.y>1. ? .18 : -.058;
+    nod+=.046*chest+.124*recoil;
+    glance=mat2(cos(swivel),sin(swivel),-sin(swivel),cos(swivel));
+    tilt=mat2(cos(nod),sin(nod),-sin(nod),cos(nod));
+    objectNormal.yz=tilt*objectNormal.yz;
+    objectNormal.xz=glance*objectNormal.xz;
+   }
+  `).replace('#include <begin_vertex>',`
    #include <begin_vertex>
-   float offset=instanceMatrix[3].x*3.71+instanceMatrix[3].z*2.46;
-   float yaw=.094*sin(breath*.765+offset)-startle*sign(instanceMatrix[3].x)*.48;
-   transformed.xz=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw))*transformed.xz;
-   transformed.y+=.008*sin(breath*1.72+offset)+startle*.026;`)
+   if(finish>2.5){
+    transformed.y-=1.135;
+    transformed.yz=tilt*transformed.yz;
+    transformed.xz=glance*transformed.xz;
+    transformed.y+=1.135;
+   }
+   // Vary height above the cushion, keeping feet on the floor.
+   if(position.y<.2)transformed.y=.48+(position.y-.48)/instanceMatrix[1].y;
+   transformed.yz+=lift*vec2(.006*chest+.018*recoil,.008*chest-.039*recoil);`)
  }
- const bodies=batch(crowd,seated(high),512)
- const profiles=Array.from({length:4},(_,i)=>batch(crowd,profile(high,i),160,faces))
+ const patrons=Array.from({length:5},(_,i)=>batch(crowd,seated(high,i),160,people))
  let id=0
  function observer(x:number,y:number,z:number,yaw:number,balcony:boolean){
   id++
-  const style=id%4,scale=.909+.158*(.5+.5*sin(id*3.93))
+  const style=balcony?4:(id+Math.floor(id/8))%4,scale=.909+.158*(.5+.5*sin(id*3.93))
+  const group=patrons[style],tone=light.setHex(skin[(id*7+Math.floor(id/6))%6])
+  group.geometry.getAttribute('complexion').setXYZ(group.count,tone.r,tone.g,tone.b)
   base.makeRotationY(yaw).setPosition(x,y,z)
-  put(bodies,silk[(id*5+Math.floor(id/8))%silk.length],0,.48*(1-scale),0,.87+.11*cos(id*2.73),scale,1)
-  put(profiles[style],skin[(id*7+Math.floor(id/6))%6],0,.48+.742*scale,.016,1,1,1,.141*cos(id),balcony?.147:-.092)
+  put(group,silk[(id*5+Math.floor(id/8))%silk.length],0,.48*(1-scale),0,.926+.094*cos(id*2.73),scale,1)
  }
  for(let r=0;r<seats.length;r++){
   const {z,n}=seats[r]
@@ -248,7 +422,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
  }
  // The near row uses articulated limbs. A scene-relative time also reconstructs
  // the gesture exactly when playback resumes half-way through the sequence.
- const portraits=skin.map((_,i)=>batch(row,head(i,high,i===2),2))
+ const portraits=skin.map((_,i)=>batch(row,reader(i,high),2))
  const eyes=batch(row,gaze(),12)
  const joint=batch(row,new T.SphereGeometry(1,high?7:6,4),12*11,cloth)
  const sleeves=batch(row,new T.CylinderGeometry(.82,1,1,high?8:6),12*10,cloth)
@@ -313,7 +487,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   const wave=sin(step*PI*1.74+run*4.003)*rise
   const stature=.951+.08*(.5+.5*cos(i*3.449))
   const hip=.507+rise*(.42+.035*(1-abs(wave)))
-  const breath=.008*sin(1.48*age+i*3.1)*motion
+  const inhale=.008*sin(1.48*breath.value+i*3.1)*motion
   const look=i===11?(phase==='seat'?sin(min(2.3,age)*PI/2.3):resolve?smoothstep(age,5,6)*(1-smoothstep(age,8,9)):0):0
   const alarm=phase==='alarm'?smoothstep(age,13+i*.08,14+i*.08):incident?1-step:0
   const startle=phase==='alarm'?smoothstep(age,.13+r*.093,.51+r*.093)*(1-smoothstep(age,1.08+i*.039,2.42+i*.092)):0
@@ -329,7 +503,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
    cravat?.054:scarf?.039:.014,scarf?.13:cravat?.02:.014,.014,0,lean,scarf?-.22:.13*sin(i))
   const fold=i!==11?min(1,.172+.14*sin(i)+.57*rise+.16*recoil):phase==='seat'?smoothstep(age,.17,1.719):resolve?1-smoothstep(age,5.1,8.238):
    ['arrival','ticket','foyer','prologue','won','tour'].includes(phase)?0:1
-  const bookY=hip+.33+breath-.121*rise+.045*look-.046*recoil+.021*wave
+  const bookY=hip+.33+inhale-.121*rise+.045*look-.046*recoil+.021*wave
   const bookZ=.282+.04*look+.117*fold-.038*rise
   // Place both wrists in leaf space, following the fold and the reader's
   // small roll. This also keeps fingers on the paper during the evacuation.
@@ -345,11 +519,11 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
    limb(0x2e2632,.068,kneeX,kneeY,kneeZ,kneeX,ankleY,ankleZ)
    put(joint,0x2e2632,kneeX,kneeY,kneeZ,.069,.069,.069)
    put(joint,0x1d1923,kneeX,ankleY-.018,ankleZ+.043,.068,.054,.126,0,.307*rise*gait)
-   const elbowY=hip+.14+breath+.031*gait,elbowZ=.126-.044*gait
+   const elbowY=hip+.14+inhale+.031*gait,elbowZ=.126-.044*gait
    hinge.makeRotationY(s*(.079+fold*1.41))
    leaf.multiplyMatrices(book,hinge)
    const fingerY=-.047+.017*motion*fingers*s
-   wrist.set(s*.139,fingerY,.012).applyMatrix4(leaf)
+   wrist.set(s*.151,fingerY,.024).applyMatrix4(leaf)
    limb(silk[i],.069,s*.18,hip+.428*stature,.036+.41*lean,s*.205,elbowY,elbowZ)
    tmp.set(s*.205,elbowY,elbowZ).lerp(wrist,.87)
    const cx=tmp.x,cy=tmp.y,cz=tmp.z
@@ -357,30 +531,33 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
    limb(i%3===2?lapel[style]:bone,.041,cx,cy,cz,wrist.x,wrist.y,wrist.z)
    put(joint,silk[i],s*.205,elbowY,elbowZ,.063,.065,.063)
    base.multiply(leaf)
-   put(hands[s<0?0:1],skin[style],s*.139,fingerY,.012,.09,-s*PI/2,-.12*s,.78,.85,.82)
+   // Local fingertips wrap inward over the edge of each leaf. Keep all
+   // scales positive so the palms retain their volume and winding.
+   put(hands[s<0?0:1],skin[style],s*.151,fingerY,.024,.82,.81,.82,-s*PI/2,0,-s*PI/2)
    base.copy(stem)
   }
   const notice=phase==='concert'?smoothstep(age,12.58+.04*i,13.41+.04*i):0
-  const turn=motion*(.128*sin(age*.86+i*2.881)-side*.678*alarm+.22*notice)
+  const turn=motion*(.128*sin(breath.value*.86+i*2.881)+side*.678*alarm*(1-rise)+.22*notice)
   face.makeRotationY(turn)
-  face.multiply(leaf.makeRotationX(-.087+.142*rise+.639*look+.053*sin(age+i)*motion-.147*recoil))
-  face.setPosition(.013*wave,hip+.731*stature+breath,.019+rise*.046+.03*look-.023*recoil)
+  face.multiply(leaf.makeRotationX(-.087+.142*rise+.639*look+.053*sin(breath.value+i)*motion-.147*recoil))
+  face.setPosition(.013*wave,hip+.731*stature+inhale,.019+rise*.046+.03*look-.023*recoil)
   base.multiply(face)
   put(portraits[style],white,0,0,0)
-  const blink=.086+.914*smoothstep(abs(sin(age*1.116+i*2.881)),0,.098)
+  const blink=reduced?1:.086+.914*smoothstep(abs(sin(breath.value*1.116+i*2.881)),0,.098)
   put(eyes,white,.002*turn,-.009-.003*look,.093,1,blink,1)
   put(joint,0x6a2c28,0,-.083,.095,.019,.0028+.008*alarm+.004*recoil,.006)
   base.copy(stem).multiply(book)
   openBook(fold,i===11&&((resolve&&age>5)||phase==='won'||phase==='tour'))
  }
 
- return (phase:string,age:number,empty:boolean)=>{
+ return (phase:string,age:number,empty:boolean,audienceTime:number)=>{
   gate(phase,reduced?(phase==='incident'?min(age,1):1):age)
   crowd.visible=!empty
   row.visible=!empty&&!['montage','search','lost'].includes(phase)
   if(empty)return
   reaction.value=motion*(phase==='alarm'?smoothstep(age,14,17):phase==='incident'?1-smoothstep(age,28,34):0)
-  headBob.value=reduced?0:phase==='incident'?min(age,33):phase==='search'||phase==='montage'?33:age
+  flinch.value=phase==='alarm'&&!reduced?smoothstep(age,.15,.87)*(1-smoothstep(age,1.08,2.4)):0
+  breath.value=reduced?0:audienceTime
   if(mark)mark.visible=false
   for(const m of moving)m.count=0
   if(!row.visible)return

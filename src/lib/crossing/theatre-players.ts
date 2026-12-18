@@ -173,8 +173,10 @@ export function coiffure(b:Plate,tone:number,style:number,high:boolean,portrait:
 export function head(style:number,high:boolean,portrait=false){
  const b=new Plate(),tone=skins[style],mane=hair[style],n=portrait?(high?24:16):high?11:8
  const jaw=[.063,.051,.056,.064,.053,.054][style]
+ // Keep the temples and occiput inside the swept cap even on the coarser
+ // silhouette. The front rim still meets the brows and bridge of the nose.
  b.shell([[-.141,.017,.027,.056],[-.114,jaw,.059,.028],[-.073,.076,.084,.013],[-.029,.085,.098,.005],
-  [.008,.081,.099,0],[.045,.086,.102],[.096,.076,.085,-.004],[.125,.032,.05,-.012],[.13,.001,.005]],tone,0,n)
+  [.008,.081,.094,.005],[.045,.078,.09,.012],[.096,.059,.067,.006],[.122,.027,.038],[.13,.001,.005]],tone,0,n)
  b.tube([0,-.241,-.01],[0,-.068,-.01],.054,tone,0,.049)
  coiffure(b,mane,style,high,portrait)
  if(style===1||style===4)b.oval(-.008,.051,-.144,.078,.073,.063,mane)

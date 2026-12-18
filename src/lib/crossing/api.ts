@@ -20,7 +20,7 @@ export interface World {
   beacon?:'amber'|'jade'
   mach?:number; kph?:number; speedLimit?:number; trip?:number; focus?:number; beam?:number; actions?:{label:string;run:()=>void}[]
   audio?:{musicBus:GainNode;face?:(actor:import('./performance').Role)=>import('./performance').Expression|undefined
-    vocalPower?:()=>number;takeLength?:()=>number|undefined
+    vocalPower?:()=>number;takeLength?:(key?:string)=>number|undefined
     immersion?:(depth:number)=>void;ctx:AudioContext;fx:GainNode;noise:AudioBuffer;raveTime?:()=>number|undefined;stare?:(amount:number)=>void;aperture?:(open:number)=>void}
   ui?:HTMLElement
   exit?:()=>void

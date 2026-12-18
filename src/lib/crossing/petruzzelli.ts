@@ -80,7 +80,7 @@ export function create(w:World,resume?:unknown):Level{
  let hall:ReturnType<typeof theatreHall>,lobby:ReturnType<typeof foyer>
  let crowd:ReturnType<typeof theatreAudience>,players:ReturnType<typeof theatrePlayers>
  let visions:ReturnType<typeof theatreVisions>,shards:ReturnType<typeof theatreFragments>
- let last:Phase|undefined,insert=0,insertAge=1,lastCue=-1,savedAt=0,breath=0
+ let last:Phase|undefined,insert=0,insertAge=1,lastCue=-1,savedAt=0,breath=0,audienceTime=0
  let active=false,won=false,stepX=0,stepZ=0,lastAge=0,near=0
  let speed=3.4,aid=0
  const pose=()=>({x:pos.x,y:pos.y,z:pos.z,yaw:w.yaw,pitch:w.pitch})
@@ -129,7 +129,7 @@ export function create(w:World,resume?:unknown):Level{
   if(!inside.visible)return
   const time=w.reduced?0:breath
   hall(time,daylight);lobby(time)
-  crowd(p,age,p==='tour'&&s.empty)
+  crowd(p,age,p==='tour'&&s.empty,audienceTime)
   const music=p==='concert'?age:p==='seat'||p==='foyer'?0:p==='resolve'?Math.max(0,age-8):15
   players(music,p,age,!(p==='tour'&&s.empty))
   visions(p,age,s.found,insert,Math.min(1,insertAge/.62),s.remaining)
@@ -183,6 +183,7 @@ export function create(w:World,resume?:unknown):Level{
   stepX=stepZ=0;speed=3.4
   w.line('',0);w.actions=undefined
   shell?.classList.toggle('ix-concert',p==='concert')
+  if(p==='concert'||old==='concert')window.dispatchEvent(new CustomEvent('cm:concert',{detail:p==='concert'}))
   shell?.classList.toggle('ix-stand',p==='stand')
   const tour=()=>{game.tour();put({x:0,y:0,z:10});transition()}
   if(p==='ticket')put(doorway)
@@ -240,6 +241,9 @@ export function create(w:World,resume?:unknown):Level{
   const p=s.phase
   if(!last)transition()
   breath+=f.dt
+  // The conductor holds a cue while the player stands up. Only the later
+  // anomaly stops the audience, even if the player waits in the aisle.
+  if(p!=='montage'&&p!=='search'&&p!=='lost'&&(p!=='incident'||s.age<33000))audienceTime+=f.dt
   const pressed=f.pressed&&!f.skip
   if(p==='search'){
    aid=s.hints?searchAid(s.remaining,s.lastFind,23-s.found.size):0
@@ -285,6 +289,7 @@ export function create(w:World,resume?:unknown):Level{
    stepX=stepZ=0;speed=3.4;save();score.pause()
   },
   dispose(){
+   if(last==='concert')window.dispatchEvent(new CustomEvent('cm:concert',{detail:false}))
    score.dispose();overlay.dispose()
    shell?.classList.remove('ix-concert','ix-stand')
   }

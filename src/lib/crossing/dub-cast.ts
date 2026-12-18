@@ -2089,6 +2089,24 @@ const cast:Record<number,Record<string,Cast>>={
      2.13021
     ]
    }
+  },
+  "en": {
+   "bank": "dub/cast-10-en-10ea455080",
+   "lines": {
+    "tide.roof": [
+     0.16,
+     2.01
+    ]
+   }
+  },
+  "es": {
+   "bank": "dub/cast-10-es-ed6c0239e6",
+   "lines": {
+    "tide.roof": [
+     0.16,
+     2.22
+    ]
+   }
   }
  },
  "11": {
@@ -2098,6 +2116,24 @@ const cast:Record<number,Record<string,Cast>>={
     "tide.dawn": [
      0.16,
      3.37321
+    ]
+   }
+  },
+  "en": {
+   "bank": "dub/cast-11-en-b8f5a0cb44",
+   "lines": {
+    "tide.dawn": [
+     0.16,
+     4.0
+    ]
+   }
+  },
+  "es": {
+   "bank": "dub/cast-11-es-7650652009",
+   "lines": {
+    "tide.dawn": [
+     0.16,
+     3.55
     ]
    }
   }
@@ -2123,6 +2159,48 @@ const cast:Record<number,Record<string,Cast>>={
      5.218
     ]
    }
+  },
+  "en": {
+   "bank": "dub/cast-12-en-7a89218438",
+   "lines": {
+    "ada.1": [
+     0.16,
+     4.17
+    ],
+    "ada.2": [
+     4.65,
+     4.43
+    ],
+    "ada.3": [
+     9.4,
+     4.26
+    ],
+    "ada.4": [
+     13.98,
+     4.35
+    ]
+   }
+  },
+  "es": {
+   "bank": "dub/cast-12-es-d7ebcf0ec2",
+   "lines": {
+    "ada.1": [
+     0.16,
+     5.22
+    ],
+    "ada.2": [
+     5.7,
+     5.04
+    ],
+    "ada.3": [
+     11.06,
+     4.59
+    ],
+    "ada.4": [
+     15.97,
+     6.57
+    ]
+   }
   }
  },
  "13": {
@@ -2132,6 +2210,24 @@ const cast:Record<number,Record<string,Cast>>={
     "echo.current": [
      0.16,
      1.96317
+    ]
+   }
+  },
+  "en": {
+   "bank": "dub/cast-13-en-28db863a58",
+   "lines": {
+    "echo.current": [
+     0.16,
+     2.031
+    ]
+   }
+  },
+  "es": {
+   "bank": "dub/cast-13-es-bf3c947896",
+   "lines": {
+    "echo.current": [
+     0.16,
+     2.401
     ]
    }
   }
@@ -2145,6 +2241,24 @@ const cast:Record<number,Record<string,Cast>>={
      2.46171
     ]
    }
+  },
+  "en": {
+   "bank": "dub/cast-14-en-ef4782c141",
+   "lines": {
+    "echo.hour": [
+     0.16,
+     2.041
+    ]
+   }
+  },
+  "es": {
+   "bank": "dub/cast-14-es-afb3a30851",
+   "lines": {
+    "echo.hour": [
+     0.16,
+     2.781
+    ]
+   }
   }
  },
  "15": {
@@ -2156,6 +2270,24 @@ const cast:Record<number,Record<string,Cast>>={
      2.49533
     ]
    }
+  },
+  "en": {
+   "bank": "dub/cast-15-en-b3efadcde3",
+   "lines": {
+    "echo.masks": [
+     0.16,
+     2.591
+    ]
+   }
+  },
+  "es": {
+   "bank": "dub/cast-15-es-c1b4ed3442",
+   "lines": {
+    "echo.masks": [
+     0.16,
+     2.881
+    ]
+   }
   }
  },
  "16": {
@@ -2165,6 +2297,24 @@ const cast:Record<number,Record<string,Cast>>={
     "filo.portal": [
      0.16,
      2.62725
+    ]
+   }
+  },
+  "en": {
+   "bank": "dub/cast-16-en-217e8cb709",
+   "lines": {
+    "filo.portal": [
+     0.16,
+     2.261
+    ]
+   }
+  },
+  "es": {
+   "bank": "dub/cast-16-es-38dbf9f5f5",
+   "lines": {
+    "filo.portal": [
+     0.16,
+     2.421
     ]
    }
   }
@@ -2180,6 +2330,32 @@ const cast:Record<number,Record<string,Cast>>={
     "filo.together": [
      2.46258,
      1.87292
+    ]
+   }
+  },
+  "en": {
+   "bank": "dub/cast-17-en-309a40b783",
+   "lines": {
+    "filo.alone": [
+     0.16,
+     2.041
+    ],
+    "filo.together": [
+     2.521,
+     2.031
+    ]
+   }
+  },
+  "es": {
+   "bank": "dub/cast-17-es-b3af996748",
+   "lines": {
+    "filo.alone": [
+     0.16,
+     3.771
+    ],
+    "filo.together": [
+     4.251,
+     2.391
     ]
    }
   }

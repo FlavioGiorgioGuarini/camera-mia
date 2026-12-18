@@ -11,13 +11,14 @@ export const create:Factory=(w,raw)=>{
  const arrows=['←','→']
  let phase:Phase='ready',age=0,attempt=0,event=-1,active=-1,pulse=0,next=0,input=-1
  let order=echo(take,state.stage,0)
- let serial=0
+ let serial=0,portalUntil=0
  function enter(value:Phase){
   phase=value;age=0;event=-1;input=-1;room.select()
   room.gaze.signal=value==='pick'?++serial:-1
   if(value==='ready'||value==='listen')order=echo(take,state.stage,attempt)
   if(value==='return'){
    next=.48;leaveTrace(take)
+   portalUntil=Math.max(3.55,(w.audio?.takeLength?.('filo.portal')??0)+.18)
    // The existing HUD already displays the same line, including on mobile.
    w.line?.('filo.portal',0);w.say?.('',0)
   }
@@ -82,7 +83,7 @@ export const create:Factory=(w,raw)=>{
      if(event<3){
       event++
       cue(event%2,take.notes[event]);next+=beatLength(take,event)
-     }else if(age>Math.max(3.55,next+.8)){
+     }else if(age>Math.max(portalUntil,next+.8)){
       enter('done');w.done()
      }
     }

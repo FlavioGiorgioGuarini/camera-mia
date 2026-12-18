@@ -11,6 +11,7 @@ export function medalAlerts(lang:string,reduced:()=>boolean){
  const queue:{id:number;audible:boolean}[]=[],seen=new Set<number>()
  let current:HTMLElement|undefined,words:ReturnType<typeof awardWords>|undefined
  let timer:number|undefined,deadline=0,remaining=0
+ let concert=false
  const host=()=>document.activeElement?.closest('dialog[open]')??
   document.querySelector('#game[open]')??document.querySelector('#visit[open]')??document.body
  // The inspector can move to the right of the room on wide screens.
@@ -54,7 +55,7 @@ export function medalAlerts(lang:string,reduced:()=>boolean){
   },remaining)
  }
  function next(){
-  if(current||!queue.length||document.hidden)return
+  if(current||!queue.length||document.hidden||concert)return
   const {id,audible}=queue.shift()!,{chapter,rarity}=catalog[id]
   const copy=words??=awardWords(lang)
   current=document.createElement('output')
@@ -83,13 +84,22 @@ export function medalAlerts(lang:string,reduced:()=>boolean){
   if(!Number.isInteger(id)||!catalog[id]||catalog[id].future||seen.has(id))return
   seen.add(id);queue.push({id,audible:controls.fx>0});next()
  })
- document.addEventListener('visibilitychange',()=>{
+ // Preserve a running toast through the uninterrupted 15-second performance.
+ // New unlocks wait in the queue, including their sound, until the cut ends.
+ function hold(){
   if(!current){next();return}
-  current.classList.toggle('held',document.hidden)
-  if(!document.hidden){arm();return}
+  const held=document.hidden||concert
+  current.classList.toggle('held',held)
+  current.style.visibility=concert?'hidden':''
+  if(!held){arm();return}
   if(timer===undefined)return
   window.clearTimeout(timer);timer=undefined
   remaining=Math.max(0,deadline-performance.now())
+ }
+ document.addEventListener('visibilitychange',hold)
+ window.addEventListener('cm:concert',event=>{
+  concert=(event as CustomEvent<boolean>).detail
+  hold()
  })
  // Restoring a different mix on exit must not unmute pending awards.
  return ()=>{for(const pending of queue)pending.audible=false}

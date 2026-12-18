@@ -147,7 +147,13 @@ export function orchestra(lang:string){
  let duet:AudioBuffer|undefined
  let solo:AudioBuffer|undefined
  let cast:ReturnType<typeof chapterDub>,alien:AudioBuffer|undefined,reference:number|undefined
- const takeLength=()=>cast?.lines.alone?.[1]??solo?.duration
+ function takeLength(key='alone'){
+  if(cast&&dialogue&&Object.hasOwn(cast.lines,key)){
+   const [start,duration]=cast.lines[key]
+   if(start>=0&&duration>0&&start+duration<=dialogue.duration+.025)return duration
+  }
+  if(key==='alone')return solo?.duration
+ }
  function vocalPower(){
   if(stopped||!voice?.buffer||(current&&current!=='alone'))return 0
   const at=offsetVoice+ctx.currentTime-saidAt

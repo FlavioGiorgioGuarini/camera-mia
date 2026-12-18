@@ -125,12 +125,16 @@ export const create:Factory=(w,raw)=>{
  const leaves=new T.InstancedMesh(pages.geometry,ivory,dust.length)
  leaves.frustumCulled=false;scene.add(leaves);pages.removeFromParent()
  let state:'listen'|'choose'|'rise'|'name'='listen',age=0,waiting=-1,finished=false
- let startCount=s.count,above=s.count*5.2
+ let startCount=s.count,above=s.count*5.2,listenUntil=0
  w.cinematic=true
  function hear(){
   w.actions=undefined;waiting=-1;age=0
   state=s.count===3?'name':'listen'
-  w.line('ada.'+(s.count+1),s.count===3?8.2:6.25)
+  // Give the actor room to finish before accepting the next answer. Keep
+  // the existing reading time for shorter takes and caption-only playback.
+  const key='ada.'+(s.count+1)
+  listenUntil=Math.max(s.count===3?6.48:5.96,(w.audio?.takeLength?.(key)??0)+.16)
+  w.line(key,Math.max(s.count===3?8.2:6.25,listenUntil+.29))
   score.tone(53+s.count*3,1.8,-.25,.045)
  }
  function present(){
@@ -146,7 +150,7 @@ export const create:Factory=(w,raw)=>{
   if(!started){started=true;hear()}
   age+=f.dt
   const t=f.time,bob=w.reduced?0:1
-  if(state==='listen'&&(age>=5.96||f.skip||f.pressed)){
+  if(state==='listen'&&(age>=listenUntil||f.skip||f.pressed)){
    if(f.skip||f.pressed)w.line('',0)
    present()
   }else if(state==='choose'&&waiting>=0){
@@ -165,7 +169,7 @@ export const create:Factory=(w,raw)=>{
    const fwd=w.reduced?1:smooth(age/3.25)
    above=(startCount+fwd)*5.2
    if(fwd>=1||f.skip){above=s.count*5.2;hear()}
-  }else if(state==='name'&&!finished&&(age>=10.5||f.skip&&age>6.48)){
+  }else if(state==='name'&&!finished&&(age>=Math.max(10.5,listenUntil+.29)||f.skip&&age>6.48)){
    finished=true;w.finishChapter?.();w.done()
   }
   const closing=state==='name',inLift=state==='rise'
