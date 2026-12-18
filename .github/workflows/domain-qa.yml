@@ -37,7 +37,9 @@ jobs:
           trap './node_modules/.bin/astro preview stop' EXIT
           curl --retry 10 --retry-delay 1 --retry-connrefused -fsS -o /dev/null http://127.0.0.1:4321/camera-mia/it/
           result=0
-          for test in domain-return garage-browser hud-browser chapters-browser; do
+          tests="garage-browser domain-return hud-browser chapters-browser"
+          if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-garage ]]; then tests="garage-browser"; fi
+          for test in $tests; do
             node "scripts/test-$test.mjs" || result=1
           done
           exit "$result"

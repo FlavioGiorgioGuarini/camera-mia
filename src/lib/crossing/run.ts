@@ -402,6 +402,10 @@ export function run(host:HTMLElement,o:Options){
   if(state!=='play'||e.altKey||e.ctrlKey||e.metaKey||e.key==='Tab')return
   // Let the focused control consume its own arrows, digits and type-ahead.
   if(ui.dataset.inspect&&e.target instanceof Element&&(e.target.closest('.rm-bench input,.rm-bench select')||e.target.matches('.rm-orbit')&&e.key.startsWith('Arrow')))return
+  // B/02 owns all ten digits, including zero and the numeric keypad.
+  // Both listeners are on window in capture phase, so stopPropagation
+  // alone cannot keep a menu shortcut from also entering a PIN digit.
+  if(ui.dataset.rmGarage==='pin'&&/^(Digit|Numpad)[0-9]$/.test(e.code))return
   if(!e.repeat&&/^Digit[1-9]$/.test(e.code)&&w.actions){
    e.preventDefault();e.stopPropagation();w.actions[Number(e.code[5])-1]?.run();return
   }
