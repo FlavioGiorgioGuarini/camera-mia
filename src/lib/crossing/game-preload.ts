@@ -50,7 +50,7 @@ function plan(first:number,lang:string,lite:boolean){
     break
    case 2:
     audio('rome','garage/giudizio','legion-reply','escape')
-    add('crossing/garage/keypad.glb','crossing/garage/elevator.glb')
+    add('crossing/garage/keypad-panel.glb','crossing/garage/elevator.glb')
     break
    case 3:club();audio('cinema');break
    case 4:audio('flight');break

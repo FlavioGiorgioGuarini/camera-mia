@@ -21,7 +21,11 @@ export function orchestra(lang:string){
  amb.connect(scoreTrim).connect(mix.music);fx.connect(fxTrim).connect(mix.effects);narrator.connect(mix.input)
  const noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),samples=noise.getChannelData(0)
  for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
- const abort=new AbortController(),active=new Set<AudioBufferSourceNode>()
+ const abort=new AbortController(),active=new Set<AudioScheduledSourceNode>()
+ function watch(node:AudioScheduledSourceNode){
+  active.add(node)
+  node.onended=()=>{node.disconnect();active.delete(node)}
+ }
  let last='',id=0,stopped=true,silent=false,enabled=true,offset=0,start=0,vol=0
  let dialogue:AudioBuffer|undefined,voice:AudioBufferSourceNode|undefined,cue:AudioBuffer|undefined
  let corridor:AudioBuffer|undefined
@@ -85,7 +89,7 @@ export function orchestra(lang:string){
  function source(buffer:AudioBuffer,dest:GainNode,loop:boolean,at:number,end=buffer.duration){
   const n=ctx.createBufferSource();n.buffer=buffer;n.loop=loop;n.connect(dest)
   if(loop)n.loopEnd=end
-  n.start(0,at%end);active.add(n);n.onended=()=>{n.disconnect();active.delete(n)}
+  n.start(0,at%end);watch(n)
   return n
  }
  function fade(duration=.2){
@@ -512,7 +516,7 @@ export function orchestra(lang:string){
  }
  function clear(){cancelCast();pause();takesGuest={};italian=false;stage=cast=alien=reference=local=undefined;faces={};under=0;endUtterance();current='';token++;id++;last='';solo=dialogue=duet=cue=corridor=intro=undefined;offset=head=0;projection=holding=false}
  const sound:World['sound']=(kind,pan=0)=>{
-  if(stopped||vol<=0)return
+  if(stopped||abort.signal.aborted||vol<=0)return
   const [hz,length,amp,cut]={
    impact:[69,1.3,.36,620],growl:[83,1.85,.18,310],step:[99,.18,.12,750],click:[810,.082,.08,2800],
    chime:[522,1.35,.14,2200],rush:[42,2.7,.26,850],pulse:[59,.45,.32,250]
@@ -520,14 +524,18 @@ export function orchestra(lang:string){
   const now=ctx.currentTime,spatial=ctx.createStereoPanner(),a=ctx.createGain()
   spatial.pan.value=Math.min(1,Math.max(-1,pan));a.connect(spatial).connect(fx)
   a.gain.value=0;a.gain.linearRampToValueAtTime(amp,now+(kind==='rush'?.85:.014));a.gain.exponentialRampToValueAtTime(.0001,now+length)
-  const o=ctx.createOscillator(),b=ctx.createBiquadFilter(),n=ctx.createBufferSource()
+  const o=ctx.createOscillator(),b=ctx.createBiquadFilter()
   o.type=kind==='growl'?'sawtooth':'sine';o.frequency.value=hz;o.frequency.exponentialRampToValueAtTime(hz*(kind==='chime'?1.004:.45),now+length)
   b.frequency.value=cut;b.frequency.exponentialRampToValueAtTime(cut*.32,now+length)
-  n.buffer=noise;n.connect(b);o.connect(b);b.connect(a)
-  if(kind!=='chime'){n.start(now,Math.random()*.23);n.stop(now+length)}
-  o.start();o.stop(now+length)
+  o.connect(b);b.connect(a)
+  if(kind!=='chime'){
+   const n=ctx.createBufferSource()
+   n.buffer=noise;n.connect(b)
+   n.start(now,Math.random()*.23);n.stop(now+length);watch(n)
+  }
+  o.start();o.stop(now+length);watch(o)
  }
- function dispose(){clear();cached=undefined;abort.abort();active.forEach(n=>n.stop());output.disconnect();limiter.disconnect();bus.disconnect()}
+ function dispose(){clear();cached=undefined;abort.abort();active.forEach(n=>{n.onended=null;n.stop();n.disconnect()});active.clear();output.disconnect();limiter.disconnect();bus.disconnect()}
  levels(0,true)
  return {unavailable,retryVoice,balance,audio:{ctx,fx,musicBus:amb,noise,immersion,stare,raveTime,aperture,face,vocalPower,takeLength,italianCast},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
 }

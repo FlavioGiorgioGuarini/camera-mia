@@ -233,6 +233,8 @@ export async function play(next:Cue=cue,on=true){
  fade(delay);if(!start)start=now
  source=ctx.createBufferSource();gain=ctx.createGain();source.buffer=b;source.loop=true;source.loopEnd=Math.min(48,b.duration)
  gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(1,now+delay)
+ const track=source,level=gain
+ track.onended=()=>{track.disconnect();level.disconnect()}
  source.connect(gain).connect(music);source.start(now,(now-start)%source.loopEnd)
  }catch{buffers.delete(next);if(token===revision){active=false;document.dispatchEvent(new Event('cm:music'))}}
 }

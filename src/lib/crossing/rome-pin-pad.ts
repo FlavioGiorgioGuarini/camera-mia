@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {graphics} from '../graphics-profile'
+import {keypadDetail} from './rome-keypad-detail'
 import {base} from '../base'
 import {panel} from './rome-basket'
 import {freeCar} from './rome-fleet'
@@ -21,43 +23,42 @@ export function entryPad(shop:T.Object3D){
  let queued=''
  const {signal}=request
  const maps=new Map<string,T.Texture>()
- let zoom:AbortController|undefined
- // Preserve the model and all UVs. Stream the original tiles in order of
- // importance only while inspecting, cancelling when the lift is called.
- async function refine(s:AbortSignal){
-  if(typeof createImageBitmap==='undefined')return
-  for(const [name,map] of [...maps].sort(([a],[b])=>Number(b.startsWith('1006'))-Number(a.startsWith('1006')))){
-   if(s.aborted||signal.aborted)return
-   try{
-    const r=await fetch(base+'crossing/garage/keypad-maps/'+name+'.png',{signal:s,priority:'low'})
-    if(!r.ok)continue
-    const image=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none'})
-    if(s.aborted||signal.aborted){image.close();return}
-    const previous=map.image
-    map.image=image;map.needsUpdate=true
-    if(previous instanceof ImageBitmap)previous.close()
-    maps.delete(name)
-   }catch{if(s.aborted)return}
-  }
- }
- function blur(){zoom?.abort();zoom=undefined}
+ const detail=keypadDetail(maps,async(name,signal)=>{
+  const response=await fetch(base+'crossing/garage/keypad-maps/'+name+'.png',{signal,priority:'low'})
+  if(!response.ok)return
+  return createImageBitmap(await response.blob(),{colorSpaceConversion:'none'})
+ })
+ function blur(){detail.blur()}
  function focus(){
-  blur();zoom=new AbortController()
-  const s=zoom.signal
-  void ready.then(()=>refine(s))
+  if(signal.aborted||typeof createImageBitmap==='undefined')return
+  const network=(navigator as Navigator & {connection?:{saveData?:boolean}}).connection
+  if(network?.saveData)return
+  const mode=graphics()
+  void detail.focus(ready,mode==='ultra'||mode==='cinematic')
  }
 
  async function load(){
-  const [response,{GLTFLoader}]=await Promise.all([
-   fetch(base+'crossing/garage/keypad.glb',{signal}),
-   import('three/addons/loaders/GLTFLoader.js')
-  ])
-  if(!response.ok)throw Error('Keypad HTTP '+response.status)
-  const data=await response.arrayBuffer()
-  if(signal.aborted)return
-  const manager=new T.LoadingManager()
-  manager.setURLModifier(url=>url.replace('/keypad-maps/','/keypad-preview/').replace(/\.png$/,'.webp'))
-  const {scene}=await new GLTFLoader(manager).parseAsync(data,base+'crossing/garage/')
+  const root=base+'crossing/garage/'
+  async function bytes(file:string){
+   const response=await fetch(root+file,{signal})
+   if(!response.ok)throw Error('Keypad HTTP '+response.status)
+   const data=await response.arrayBuffer()
+   signal.throwIfAborted()
+   return data
+  }
+  const loader=import('three/addons/loaders/GLTFLoader.js')
+  async function packed(){
+   const [{GLTFLoader},data]=await Promise.all([loader,bytes('keypad-panel.glb')])
+   return new GLTFLoader().parseAsync(data,'')
+  }
+  const {scene}=await packed().catch(async()=>{
+   // A previous cached release may only have the external tiles.
+   signal.throwIfAborted()
+   const {GLTFLoader}=await loader
+   const manager=new T.LoadingManager()
+   manager.setURLModifier(url=>url.replace('/keypad-maps/','/keypad-preview/').replace(/\.png$/,'.webp'))
+   return new GLTFLoader(manager).parseAsync(await bytes('keypad.glb'),root)
+  })
   if(signal.aborted){freeCar(scene);return}
   pad.add(scene)
   scene.traverse(obj=>{

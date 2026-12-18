@@ -11,6 +11,14 @@ try{
  const key=code=>page.keyboard.press(code)
  const issues=[]
  let held=0
+ const panel=[]
+ page.on('response',response=>{
+  const path=new URL(response.url()).pathname
+  if(path.includes('/garage/keypad'))panel.push([path.split('/').pop(),response.status()])
+ })
+ page.on('console',message=>{
+  if(/GL_INVALID|WebGL: INVALID|Garage keypad|THREE.GLTFLoader: Couldn't load/.test(message.text()))issues.push(message.text())
+ })
  page.on('pageerror',err=>issues.push(err.message))
  await page.route('**/crossing/garage/full-dodge.glb.gz.part01*',async request=>{
   held++
@@ -34,6 +42,8 @@ try{
  await walk('KeyD',objective.filter({hasText:'GARAGE'}))
  await key('KeyE')
  await page.locator('[data-rm-garage=pin]').waitFor()
+ await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('keypad-panel.glb')))
+ assert.deepEqual(panel,[['keypad-panel.glb',200]])
  await page.keyboard.type('141103',{delay:80})
  await page.locator('[data-rm-boarding=open]').waitFor()
  await walk('KeyW',page.locator('[data-rm-garage=lift],[data-rm-garage=show]'))

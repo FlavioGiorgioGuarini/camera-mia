@@ -536,7 +536,7 @@ No affiliation or endorsement by artists or manufacturers is implied.
 
 Keypad — hariii_11, CC BY 4.0
 https://sketchfab.com/3d-models/keypad-ea65e660bc9145f79ee670bb8636115b
-Converted FBX, packed metallic and roughness channels, linked 4K textures and animated keys.
+Converted FBX, packed metallic and roughness channels, embedded WebP previews, linked 4K textures and animated keys.
 Elevator with Animation LOWPOLY — sixonetwo (@evan4129), CC BY 4.0
 https://sketchfab.com/3d-models/elevator-with-animation-lowpoly-7c53a9a7db554e9da8dececfd3eac339
 Converted FBX and textures, resynchronized two door clips and added a moving floor display.

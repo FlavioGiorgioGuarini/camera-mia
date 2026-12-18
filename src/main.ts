@@ -160,7 +160,7 @@ async function cross(music:boolean,visitData:Visit,replay=false){
  card.close()
  const gate=visit.open&&!still?room?.cross():undefined
  const hold=gate?.ready
- tide('away');setVolume(volume);fx(78,-.2,1.4);void play('mirror',music&&!!hold)
+ hushSea();setVolume(volume);fx(78,-.2,1.4);void play('mirror',music&&!!hold)
  const close=btn('×',quit);close.className='cancel-load';close.setAttribute('aria-label',t.back)
  const destination='Domain  /  '+labels(lang).names[visitData.chapter]+' …'
  game.textContent=hold?'':destination;game.append(close)

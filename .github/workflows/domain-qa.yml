@@ -1,0 +1,43 @@
+name: DOMAIN QA
+on:
+  push:
+    branches: ['codex/check-domain-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24.11.1
+          package-manager-cache: false
+      - run: npm ci --no-fund --no-audit
+      - run: npm run check
+      - run: npm run build
+      - run: npm test
+      - name: Record release fingerprints
+        run: |
+          cd dist
+          for asset in */index.html _astro/*.js _astro/*.css; do
+            if [ ! -f "../public/$asset" ]; then sha256sum "$asset"; fi
+          done
+      - run: ./node_modules/.bin/playwright install chromium --only-shell
+      - name: Check transitions, garage, HUD and chapter audio
+        run: |
+          ./node_modules/.bin/astro preview --host 127.0.0.1 --port 4321 --background
+          trap './node_modules/.bin/astro preview stop' EXIT
+          curl --retry 10 --retry-delay 1 --retry-connrefused -fsS -o /dev/null http://127.0.0.1:4321/camera-mia/it/
+          result=0
+          for test in domain-return garage-browser hud-browser chapters-browser; do
+            node "scripts/test-$test.mjs" || result=1
+          done
+          exit "$result"
