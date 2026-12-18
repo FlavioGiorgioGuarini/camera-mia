@@ -3,6 +3,7 @@ import {doors} from './cinema-doors'
 import {gateZ,thresholdZ,lobbyExit,side,doorZ,hinge,spans,backZ} from './cinema-camera'
 import {puppet} from './cinema-puppet'
 import {dance} from './club-dance'
+import {clubRig} from './club-rig'
 import * as T from 'three'
 import {festival,number,paint} from './cinema-films'
 import type {World} from './api'
@@ -226,9 +227,8 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
       b.put(2,black,-14.07,y,z,.12,.27,.27)
     }
   }
-  for(let i=0;i<6;i++)b.put(7,i%2?cyan:pink,-14.82-i*.18,.29,-9,1.25+i*.61,1.25+i*.61,.41,PI/2)
+  const rig=clubRig(p,b,high,prefs)
   b.put(0,black,-14.2,-2.36,-9,2,2.5,8)
-  for(let i=0;i<67;i++)b.put(1,i%3?pink:cyan,-13.17,-2.39,-12.78+i*.114,.05,.37+Math.abs(sin(i)*1.36),.055)
   panel(p,-14,.48,-9,5.7,1.18,'NULL   HOUR','#1e0f32','#f3ff60',PI/2)
   for(let i=0;i<19;i++){
     b.put(1,purple,-2.1-.78*i,-3.54,-10,.036,.034,27)
@@ -244,9 +244,6 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
   b.end()
   const wash=new T.PointLight(0xff267f,29,17);wash.position.set(-6,.4,-12);p.add(wash)
   const sky=new T.PointLight(0x60fff8,28,20);sky.position.set(-9,.7,-3);p.add(sky)
-  const lights=Array.from({length:high?10:5},(_,i)=>beams(p,-15,4.7,2-i*2.7,new T.Vector3(-3,-3.34,-10),1.6,.65,i%2?pink:cyan,.098))
-  const footlights=Array.from({length:high?7:4},(_,i)=>
-    beams(p,-4.6-i*(high?1.6:3.2),-1.23,-22.77,new T.Vector3(-3+i*.55,5.45,-13),.7,1.5,i%2?gold:pink,.072))
   // Fade the stage artwork along with the practical lights. Keep the
   // animated optical plates on their own exposure for the close-up.
   const stage=new Map<T.MeshBasicMaterial|T.MeshToonMaterial,T.Color>()
@@ -261,19 +258,13 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
       for(const [mat,c] of stage)mat.color.copy(c).multiplyScalar(gain)
       last=gain
     }
-    footlights.forEach((v,i)=>{v.rotation.y=PI+phaseShift(i,seconds)})
-    function phaseShift(i:number,t:number){return prefs.reduced?0:.56*(1-turn)*sin(i*.28+t*.6)}
     entrance(enter)
     doors(leave)
     const beat=((prefs.audio?.raveTime?.()??seconds)-.04)*2.5*PI,phase=prefs.reduced?0:1-turn
     sky.intensity=28-24*turn
     wash.color.setRGB(1,.019+.108*turn,.209-.17*turn)
     wash.intensity=28+10*phase*sin(beat*.5)
-    lights.forEach((light,i)=>{
-      light.rotation.y=-PI/2+phase*.6*sin(i*.88+seconds*.74)
-      light.rotation.x=-.58+phase*.12*cos(i*.6+seconds)
-      light.rotation.order='YXZ'
-    })
+    rig(beat*2,turn,gain)
     crowd(seconds,turn,shot)
   }
   return {p,animate}

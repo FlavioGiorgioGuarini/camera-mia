@@ -492,6 +492,22 @@ const course=[-1,-1/3,-1/3,-1/3,-1/3,1/3,1/3,1/3,1/3,-1/3,1/3,1/3,1]
 const interval=[57,55,53,52,50,49,48,46,48,50,45,45,38].map((pitch,i)=>pitch-(57-10.5*(course[i]+1)))
 const stopped=interval.map(n=>n===0?-1:Math.min(3,n-1))
 const stopY=interval.map((n,i)=>n ? .678*2**(-n/12)-.064-(1.5-stopped[i])*.019 : .527)
+// Three violin desks play the upper, inner and lower lines of overture().
+// The first two beats of the answer are a rest before the final two parts.
+// Courses run from E5 to G3. Finger offsets stay in real hand units when
+// the cello outline is scaled down, the sounding length scales with the body.
+const violinScale=.466
+const trebleLines=[
+ [77,76,74,73,76,76,69],
+ [69,72,70,69,70,70,66],
+ [62,65,67,64,62,62,66]
+].map(notes=>notes.map(midi=>{
+ const string=Math.ceil((76-midi)/7)
+ const half=midi-(76-string*7)
+ const finger=[-1,0,0,1,1,2,3][half]
+ const centre=half ? .678*2**(-half/12)-.064-(1.5-finger)*.019/violinScale:.5
+ return {course:string*2/3-1,finger,centre}
+}))
 const stringsAcross=[-1,-1/3,1/3,1]
 const contactY=-.022,crown=rise*(.614-contactY)/.678
 const spacing=.0245*(1-.31*(contactY+.064)/.678)
@@ -619,9 +635,12 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const mouths=batch('Labiale',new T.SphereGeometry(1,6,4),n,cast,warm)
  const hands=batch('Mani',distantHand(),n*2)
  const fingers=[-1,1].map(s=>batch('Diteggiatura',hand(s,true,true),5))
- const frogs=batch('Violoncello · presa',frogGrip(high),10)
- const grips=batch('Violoncello · pollice',neckGrip(high),10)
- const stops=batch('Violoncello · dita',stoppingFinger(high),40)
+ // The first two violin chairs also use the articulated grips. Rotate
+ // them in the neck frame rather than mirroring instanced normals.
+ const closeStrings=players.filter(({role,index})=>role==='cello'||role==='violin'&&index<5).length
+ const frogs=batch('Violoncello · presa',frogGrip(high),closeStrings)
+ const grips=batch('Violoncello · pollice',neckGrip(high),closeStrings)
+ const stops=batch('Violoncello · dita',stoppingFinger(high),4*closeStrings)
  const cloth=batch('Maniche',sleeveShape(false,high),n*2)
  const cuffs=batch('Polsini',sleeveShape(true,high),n*2)
  const strings=batch('Archi',bowed(high),n,stage,polished)
@@ -756,7 +775,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
     place(mouths,headSpace,0,-.083-.004*words,.095,0,0,0,.019-.004*words,.0028+.009*words,.006,0x5e2725)
    }
    if(bow){
-    const size=low?(lift?1.46:1):.466
+    const size=low?(lift?1.46:1):violinScale
     const release=(alarm?stop:phase==='incident'?1:0)*(low?0:1)
     const y=low?.579+1.05*lift:1.074-.178*release
     const yaw=low?-.08:.578+PI-.222*release
@@ -771,48 +790,56 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
     mount.copy(basis)
     const bowBeat=bowPhase(beat,low)
     const stroke=alarm?cos(PI*(bowPhase(19.999,low)+age/quarter-lag)):cos(PI*(bowBeat-lag))
-    const travel=.298+.145*stroke*energy*(reduced?.44:1)
+    const rest=!low&&returning?1-ease(beat,21.64,22):0
+    const travel=.298+.145*stroke*energy*(1-rest)*(reduced?.44:1)
     if(!visible){
      place(bows,mount,.032,-.275,.153,0,0,PI/2,1/size,1/size,1/size)
      continue
     }
     // Anticipate a string crossing by a small fraction of a beat. Set the
     // hair tangent to the bridge crown and keep it there through reversals.
-    const note=beat>=20?11+bowBeat:bowBeat
-    const next=Math.min(12,Math.floor(note+.5)),prev=Math.max(0,next-1)
+    const line=low?undefined:trebleLines[index===1?0:index===4?1:index%3]
+    const note=line?(beat>=20?5+bowBeat:bowBeat):beat>=20?11+bowBeat:bowBeat
+    const next=Math.min(line?6:12,Math.floor(note+.5)),prev=Math.max(0,next-1)
     const change=ease(note,next-.18,next+.005)
-    const string=cello?T.MathUtils.lerp(course[prev],course[next],change):0
+    const a=line?.[prev],b=line?.[next]
+    const string=lift?0:T.MathUtils.lerp(a?.course??course[prev],b?.course??course[next],change)
     const slope=2*crown*string/spacing,roll=Math.atan(slope)
     const tilt=.046-raised*.68+energy*pulse*.039
-    const into=crossingHeight(slope,tilt,size)+raised*.08
+    // The violin frog travels in the opposite direction. Reverse the
+    // projected hair slope as well as the visible stick rotation.
+    const into=crossingHeight(slope,low?tilt:-tilt,size)+raised*.08+rest*.054
     const frog=(low?-1:1)*travel/size
     const frogY=contactY-tilt*travel/size
     place(bows,mount,frog*cos(roll),frogY,into-frog*sin(roll),0,roll,low?Math.atan(tilt):PI-Math.atan(tilt),1/size,1/size,1/size)
     frogSpace.copy(basis)
-    const shift=T.MathUtils.lerp(stopY[prev],stopY[next],change)+.002*energy*movement*sin(time*33+p.phase)
+    const shift=T.MathUtils.lerp(a?.centre??stopY[prev],b?.centre??stopY[next],change)
+      +.002*energy*movement*sin(time*33+p.phase)*(1-rest)
     const neckZ=stringZ(shift)
-    if(cello){
+    const articulated=cello||!low&&index<5
+    const handScale=1/size,side=low?1:-1
+    if(articulated){
      put(frogs,frogSpace,skins[style])
-     place(grips,mount,0,shift,neckZ,0,0,0,1,1,1,skins[style])
+     // On violin the left hand approaches under the neck from the
+     // opposite side. Keep the thumb under the thinner maple neck.
+     place(grips,mount,0,shift,neckZ,0,0,low?0:PI,handScale,handScale,low?1:1.15,skins[style])
      for(let i=0;i<4;i++){
-      const down=T.MathUtils.lerp(Number(stopped[prev]===i),Number(stopped[next]===i),change)
-      const y=shift+(1.5-i)*.019,x=string*.0245*(1-.31*(y+.064)/.678)
+      const down=T.MathUtils.lerp(Number((a?.finger??stopped[prev])===i),Number((b?.finger??stopped[next])===i),change)
+      const y=shift+(1.5-i)*.019*handScale,x=string*.0245*(1-.31*(y+.064)/.678)
       const lift=(1-down)*(.01+.003*(i%2))
-      place(stops,mount,x,y,stringZ(y,string)+lift,0,lift/.064,0,1-x/.064,1,1,skins[style])
+      place(stops,mount,x,y,stringZ(y,string)+lift*handScale,0,side*lift/.064,low?0:PI,handScale-side*x/.064,handScale,handScale,skins[style])
      }
     }
     for(const s of [-1,1]){
-     if(cello){
+     if(articulated){
       if(s<0)wrist.set(-.031,.043,-.021).applyMatrix4(frogSpace)
-      else wrist.set(.077,shift-.044,neckZ-.061).applyMatrix4(mount)
-     }else{
-      if(s<0)wrist.set(frog,frogY,into)
-      else wrist.set(.022,.49+energy*(.058*sin(bowBeat*1.74)+.005*sin(time*35)),.076)
-      wrist.applyMatrix4(mount)
-     }
+      else wrist.set(side*.077*handScale,shift-side*.044*handScale,neckZ-.061*(low?1:1.15)).applyMatrix4(mount)
+     }else if(s<0)wrist.set(0,0,0).applyMatrix4(frogSpace)
+     else if(!low)wrist.set(-.065,shift,neckZ-.078).applyMatrix4(mount)
+     else wrist.set(.022,.49+energy*(.058*sin(bowBeat*1.74)+.005*sin(time*35)),.076).applyMatrix4(mount)
      const x=wrist.x-space.elements[12],z=wrist.z-space.elements[14]
      wrist.set(x*space.elements[0]+z*space.elements[2],wrist.y-space.elements[13],x*space.elements[8]+z*space.elements[10])
-     arm(space,s,.925+h,forward,skins[style],s<0?.36:-.97,index<5,s<0?-.29:-.33,cello)
+     arm(space,s,.925+h,forward,skins[style],s<0?.36:-.97,index<5,s<0?-.29:-.33,articulated)
     }
    }else if(role==='flute'||role==='reed'||role==='horn'){
     const flute=role==='flute',reed=role==='reed'

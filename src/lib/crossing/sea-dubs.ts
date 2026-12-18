@@ -6,5 +6,6 @@ export const seaDubs:Record<string,string>={
   "fr": "dub/sea-fr-02bb2b4098",
   "ja": "dub/sea-ja-2a4798d2b3",
   "pt-BR": "dub/sea-pt-BR-56cd7aab76",
-  "ru": "dub/sea-ru-88c17833f4"
+  "ru": "dub/sea-ru-88c17833f4",
+  "ko": "dub/sea-ko-a8228722ba"
 }

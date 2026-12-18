@@ -5,6 +5,30 @@ import {rearView} from '../src/lib/crossing/forest-rear.ts'
 import {driver} from '../src/lib/crossing/forest-driver.ts'
 import {windscreen} from '../src/lib/crossing/forest-wind.ts'
 import {detours} from '../src/lib/crossing/forest-detour.ts'
+import {vision} from '../src/lib/crossing/mars-beast.ts'
+import {placeWitness} from '../src/lib/crossing/mars-launch.ts'
+
+// Sample the rendered figure against the full width of the riding lanes.
+// The first gate can be cleared even when the entire view is obscured.
+for(const high of [false,true]){
+ const {lady,animate}=vision(new T.Group(),high)
+ const bounds=new T.Box3()
+ const approach=new T.Box3(new T.Vector3(-4,0,-12),new T.Vector3(4,2.5,2.2))
+ for(const reduced of [false,true]){
+  for(let i=0;i<=120;i++){
+   const distance=i/6
+   animate(distance/18,.91)
+   placeWitness(lady,true,distance,reduced)
+   if(reduced)assert(!lady.visible)
+   if(!lady.visible)continue
+   bounds.setFromObject(lady,true)
+   assert(!bounds.containsPoint(new T.Vector3(0,1.72,1.97)))
+   if(distance>=5)assert(!bounds.intersectsBox(approach),'Launch view obstructed at '+distance)
+  }
+  placeWitness(lady,false,0,reduced)
+  assert(lady.visible&&lady.position.y===0&&lady.position.z===-10)
+ }
+}
 
 // Use the same seven arrow cues as a player. A single input at the last
 // board, a late tap, assistance and a missed stop have different outcomes.
