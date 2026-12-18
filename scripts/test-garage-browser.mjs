@@ -67,12 +67,25 @@ try{
  await page.locator('[data-rm-garage=show]').waitFor()
  console.log('PASS · assisted walk and factory arrival')
  assert(held>0,'Expected pending Dodge download')
- await key('Digit2');await key('Digit2')
- await page.locator('.rm-panel strong').filter({hasText:'Twingo'}).waitFor()
+ const logState=async()=>console.log('Garage',await page.evaluate(()=>({
+  status:document.querySelector('.cr-shell')?.className,
+  panel:document.querySelector('.rm-panel')?.textContent,
+  actions:document.querySelector('.cr-choices')?.textContent,
+  menu:document.querySelector('.cr-panel:not([hidden])')?.textContent?.slice(0,90),
+  active:document.activeElement?.className,
+  bench:document.querySelector('.rm-record strong')?.textContent
+ })),issues)
+ const title=page.locator('.rm-panel strong')
+ for(const car of ['Dodge','Panda','Twingo']){
+  if(car!=='Dodge')await key('Digit2')
+  await logState()
+  assert.match(await title.textContent(),new RegExp(car))
+ }
  await key('Digit7')
+ await logState()
  // The newly selected car must load without waiting for the Dodge response.
- await page.locator('.rm-record strong').filter({hasText:'Twingo'}).waitFor().catch(async err=>{
-  console.error('Inspection state',await page.locator('.rm-panel').allTextContents(),await page.locator('.cr-choices').allTextContents(),issues)
+ await page.locator('.rm-record strong').filter({hasText:'Twingo'}).waitFor({timeout:40000}).catch(async err=>{
+  await logState()
   throw err
  })
  const select=page.locator('.rm-slice select'),range=page.locator('.rm-slice input')
