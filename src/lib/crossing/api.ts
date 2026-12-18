@@ -4,6 +4,7 @@ export interface Frame {
   dt:number; time:number
   /** Foreground delta for media playback, independent of the physics step. */
   mediaDt?:number
+  now?:number;pressedAt?:number
   looking?:boolean
   /** camera forward / right, normalized components -1..1. positive yaw looks left (-Z default) */
   forward:number; right:number; run:boolean; use:boolean; pressed:boolean; light:boolean; skip:boolean
@@ -21,6 +22,9 @@ export interface World {
   audio?:{musicBus:GainNode;face?:(actor:import('./performance').Role)=>import('./performance').Expression|undefined
     vocalPower?:()=>number;takeLength?:()=>number|undefined
     immersion?:(depth:number)=>void;ctx:AudioContext;fx:GainNode;noise:AudioBuffer;raveTime?:()=>number|undefined;stare?:(amount:number)=>void;aperture?:(open:number)=>void}
+  ui?:HTMLElement
+  exit?:()=>void
+  finishChapter?:()=>void
   scene:Scene; lang?:string; touch:boolean; camera:PerspectiveCamera; high:boolean; reduced:boolean; mild:boolean; it:boolean
   /** navigation state in meters. Engine sets camera using pos + eye at end unless cinematic=true */
   pos:Vector3; driving?:boolean; headlight?:boolean; yaw:number; pitch:number; eye:number; cinematic:boolean; speed:number; hp:number
@@ -28,7 +32,7 @@ export interface World {
   move:(f:Frame,canWalk:(x:number,z:number)=>boolean,walk?:number,sprint?:number)=>boolean
   hurt:(amount:number)=>void
   hud:(objective:string,detail?:string,action?:string)=>void
-  line:(key:string,seconds?:number)=>void
+  line:(key:string,seconds?:number,seek?:number)=>void
   say:(line:string,seconds?:number)=>void
   sound:(kind:'chime'|'impact'|'growl'|'step'|'click'|'rush'|'pulse',pan?:number)=>void
   music:(name:string)=>void
@@ -39,5 +43,5 @@ export interface World {
   checkpoint:(data:unknown)=>void
   done:()=>void
 }
-export type Level={defeat?:(elapsed:number)=>void;pause?:()=>void;opening?:Generator<void,void>; warmup?:(renderer:WebGLRenderer)=>void; beforeRender?:(renderer:WebGLRenderer)=>void; ready?:Promise<Texture[]>; tick:(f:Frame)=>void; dispose?:()=>void}
+export type Level={resume?:(now:number)=>void;programme?:(panel:HTMLElement)=>void;defeat?:(elapsed:number)=>void;pause?:()=>void;opening?:Generator<void,void>; warmup?:(renderer:WebGLRenderer)=>void; beforeRender?:(renderer:WebGLRenderer)=>void; ready?:Promise<Texture[]>; tick:(f:Frame)=>void; dispose?:()=>void}
 export type Factory=(w:World,resume?:any)=>Level

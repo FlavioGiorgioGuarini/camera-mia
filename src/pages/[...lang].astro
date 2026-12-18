@@ -1,4 +1,5 @@
 ---
+import {entryLinks} from '../lib/crossing/chapters'
 import {createHash} from 'node:crypto'
 import {base,langs,texts,email} from '../lib/catalog'
 import '@fontsource-variable/manrope'
@@ -25,7 +26,7 @@ const sponsorEmail='mailto:'+email+'?subject='+encodeURIComponent(t.myRoom+' · 
 // The only alternate entry is an explicit Domain warning, never a game launch.
 const entrance=`(()=>{
  const root=document.documentElement
- const game=/^#domain(?:-[0-8])?$/.test(location.hash)
+ const game=${JSON.stringify(entryLinks)}.includes(location.hash)
  if(location.hash&&!game)try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
  if('scrollRestoration'in history)history.scrollRestoration='manual'
  if(location.pathname===${JSON.stringify(base)}){
@@ -85,7 +86,7 @@ const digest=createHash('sha256').update(entrance).digest('base64')
 <template id="profiles">{Object.entries(site.links).filter(([,url])=>new URL(url).protocol==='https:').map(([name,url])=><a href={url} target="_blank" rel="noopener noreferrer">{name} ↗</a>)}</template>
 <dialog id="acknowledgements" aria-label={t.credits}>
  <button class="dismiss" aria-label={t.close}>×</button>
- <Credits t={t} base={base} lang={lang}/>
+ <Credits t={t} base={base}/>
 </dialog>
 <dialog id="visit" aria-label={t.room}>
  <Terminal room={t.myRoom} base={base} lang={lang}/>

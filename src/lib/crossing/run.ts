@@ -16,10 +16,7 @@ import strings from '../../domain-text.json'
 import gameStyle from '../../crossing.css?inline'
 import {labels} from './messages'
 import {texts} from '../catalog'
-const chapters=[()=>import('./sea'),()=>import('./forest'),()=>import('./rome'),()=>import('./cinema'),
- ()=>import('./flight'),()=>import('./ether'),()=>import('./mars'),()=>import('./return'),()=>import('./bari')]
-const slot='cm.crossing.1'
-type Visit={chapter:number;data?:unknown}
+import {chapters,chapterNumber,checkpointSlot,type Visit} from './chapters'
 type Options={replay?:boolean;hold?:Promise<void>;onVisible?:()=>void;lang:string;lite:boolean;reduced:boolean;low:boolean;volume:number;music:boolean;onExit:()=>void;setVolume:(v:number)=>void;visit:Visit}
 function release(scene:T.Scene){
  const trash=new Set<T.Material|T.Texture|T.BufferGeometry>()
@@ -144,7 +141,12 @@ export function run(host:HTMLElement,o:Options){
  const actions=make('div',ui,'actions')
  const light=btn(actions,'light','F ◉',()=>{lantern=!lantern});light.setAttribute('aria-label',uiText.light)
  const sprint=btn(actions,'run',uiText.run,()=>{runFast=!runFast})
- const use=btn(actions,'use','E',()=>{tap=true}),jump=btn(actions,'skip',uiText.skip,()=>skip=true)
+ let pressedAt:number|undefined
+ function activate(){
+  if(state!=='play'||tap)return
+  pressedAt=performance.now();tap=true
+ }
+ const use=btn(actions,'use','E',activate),jump=btn(actions,'skip',uiText.skip,()=>skip=true)
  const shortcuts=`WASD  ${t.move}    ⇧  ${uiText.run}    E  ${uiText.use}    F  ${uiText.light}    P  ${t.pause}    Esc  ${t.exit}`
  const tip=make('div',ui,'tip',shortcuts+'\n'+uiText.lock)
  make('i',ui,'aim').setAttribute('aria-hidden','true')
@@ -167,8 +169,8 @@ export function run(host:HTMLElement,o:Options){
   const reset=()=>{id=-1;if(i)lookX=lookY=0;else walkX=walkZ=0;knob.style.transform=''}
   return hold(pad,e=>{id=e.pointerId;drag(e)},reset,drag)
  })
- const releaseUse=hold(use,()=>{held=tap=true},()=>{held=false})
- use.onclick=e=>{if(e.detail===0)tap=true}
+ const releaseUse=hold(use,()=>{held=true;activate()},()=>{held=false})
+ use.onclick=e=>{if(e.detail===0)activate()}
  function steer(dx:number,dy:number,direct=false){
   if(!w||state!=='play'||(!dx&&!dy))return
   const d=follow(dx,dy,sens,-1)
@@ -191,7 +193,7 @@ export function run(host:HTMLElement,o:Options){
  canvas.onpointerdown=e=>{
   if(state!=='play'||e.button!==0||finger)return
   if(document.pointerLockElement===canvas){
-   if(!w.cinematic)tap=true
+   if(!w.cinematic)activate()
    return
   }
   try{canvas.setPointerCapture(e.pointerId)}catch{return}
@@ -218,7 +220,7 @@ export function run(host:HTMLElement,o:Options){
   const end=finger
   finger=undefined
   if(state!=='play'||end.drag||Math.hypot(e.clientX-end.x,e.clientY-end.y)>(e.pointerType==='touch'?8:4))return
-  if(end.signal>=0&&end.signal===w.gaze?.signal)tap=true
+  if(end.signal>=0&&end.signal===w.gaze?.signal)activate()
   else if(end.action&&end.action===w.actions?.[0]?.run)end.action()
   else if(e.pointerType==='mouse'&&!w.cinematic&&!w.actions&&!w.driving)captureMouse()
  }
@@ -239,7 +241,7 @@ export function run(host:HTMLElement,o:Options){
  },{signal})
  function reset(){
   unlock()
-  releaseUse();keys.clear();finger=undefined;held=tap=skip=runFast=false;pads.forEach(f=>f())
+  releaseUse();keys.clear();finger=undefined;pressedAt=undefined;held=tap=skip=runFast=false;pads.forEach(f=>f())
  }
  const code=(k:string)=>Number(keys.has(k))
  window.addEventListener('keydown',e=>{
@@ -254,7 +256,7 @@ export function run(host:HTMLElement,o:Options){
   if(!['KeyW','KeyS','KeyA','KeyD','KeyE','KeyF','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftRight','ShiftLeft','Space','KeyP'].includes(e.code))return
   e.preventDefault();e.stopPropagation()
   if(!e.repeat){
-   if(e.code==='KeyE')tap=true
+   if(e.code==='KeyE')activate()
    if(e.code==='KeyF')lantern=!lantern
    if(e.code==='Space')skip=true
    if(e.code==='KeyP'){menu('pause');return}
@@ -267,8 +269,10 @@ export function run(host:HTMLElement,o:Options){
   else if(state==='loading'&&ashore){ashore.pause();sound.pause()}
  }
  window.addEventListener('blur',suspend,{signal});document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()},{signal})
+ window.addEventListener('pagehide',suspend,{signal})
  function resize(){
-  finger=undefined
+  if(state==='play')reset()
+  else finger=undefined
   ratio=resolution.resize(innerWidth,innerHeight,devicePixelRatio);r.setPixelRatio(ratio);r.setSize(innerWidth,innerHeight,false)
   if(w){w.camera.aspect=innerWidth/innerHeight;w.camera.updateProjectionMatrix()}
  }
@@ -287,11 +291,13 @@ export function run(host:HTMLElement,o:Options){
   speech=elapsed+secs
   if(chapter===0&&line)sound.sayLocal(line.replace('CODEX  /  ',''))
  }
- function line(key:string,secs=4){say(sound.line(key),secs)}
+ function line(key:string,secs=4,seek=0){say(sound.line(key,seek),secs)}
  function checkpoint(data:unknown){
   if(o.replay)return
-  save={chapter,data:structuredClone(data)}
-  try{localStorage.setItem(slot,JSON.stringify(save))}catch{}
+  save={chapter,data:structuredClone(data),preview:save.preview}
+  const slot=checkpointSlot(save)
+  if(!slot)return
+  try{localStorage.setItem(slot,JSON.stringify({chapter,data:save.data}))}catch{}
  }
  function move(f:Frame,canWalk:(x:number,z:number)=>boolean,walk=3.4,sprint=6.7){
   const n=Math.max(1,Math.hypot(f.forward,f.right)),d=f.dt*(f.run?sprint:walk)*w.speed/n
@@ -332,7 +338,7 @@ export function run(host:HTMLElement,o:Options){
   overlay.classList.remove('cr-surfacing')
   state=next;cancelAnimationFrame(frame);l?.pause?.();sound.pause();reset()
   pause.hidden=true;ui.hidden=true;overlay.hidden=false;overlay.replaceChildren()
-  make('small',overlay,'id','DOMAIN    /    0'+chapter)
+  make('small',overlay,'id','DOMAIN    /    '+chapterNumber(chapter))
   make('h2',overlay,'title',{pause:t.pause,dead:t.lost,end:uiText.end,lost:'WebGL',loading:uiText.names[chapter],fail:uiText.error}[next])
   if(next==='loading'||next==='lost'){make('p',overlay,'wait','···');return}
   if(next==='pause'){
@@ -344,6 +350,7 @@ export function run(host:HTMLElement,o:Options){
    option(uiText.voices,!mute,v=>{mute=!v;levels()})
    option(t.low,w.mild,v=>w.mild=o.low=v)
    option(t.motion,!w.reduced,v=>w.reduced=o.reduced=!v)
+   l?.programme?.(overlay)
   }
   if(next==='end'){
    make('p',overlay,'help',uiText.final)
@@ -363,6 +370,7 @@ export function run(host:HTMLElement,o:Options){
   if(!l||signal.aborted||document.hidden)return
   state='play';overlay.hidden=true;pause.hidden=false;ui.hidden=false;last=performance.now()
   canvas.focus({preventScroll:true});sound.resume();clock=sound.now()-elapsed
+  l.resume?.(last)
   if(drift)drift.hidden=false
   ashore?.wake();ashore?.resume()
   if(chapter===0)sound.speak(elapsed)
@@ -371,7 +379,7 @@ export function run(host:HTMLElement,o:Options){
  function illuminate(){
   // Compile and draw with the same light inventory. The forest keeps
   // a zero-power slot while reading and the bike supplies Rome's spot.
-  const lit=lantern&&!w.cinematic&&chapter!==6
+  const lit=lantern&&!w.cinematic&&chapter!==6&&chapter!==9
   torch.visible=chapter===1||lit||(chapter===2&&!w.headlight)
   torch.intensity=lit?(w.beam??115):0
   if(chapter===1){
@@ -389,7 +397,10 @@ export function run(host:HTMLElement,o:Options){
   if(!washedAshore||!beacon)closeShore()
   if(visit.chapter!==1){supplies?.discard();supplies=undefined}
   importFailed=false
+  if(state==='play')l?.pause?.()
+  l?.dispose?.();l=undefined
   chapter=visit.chapter;root.classList.toggle('cr-rome',chapter===2);finished=false;save=visit
+  root.classList.toggle('cr-theatre',chapter===9)
   // Keep the crossing reward even if the first forest upload forces a reload.
   if(beacon)checkpoint({beacon})
   dial();menu('loading');sound.clear()
@@ -400,13 +411,12 @@ export function run(host:HTMLElement,o:Options){
    ashore=landfallSound(sound.audio.ctx,sound.audio.fx,beacon==='jade')
    if(document.hidden)ashore.pause()
   }
-  if(l){l.dispose?.();l=undefined}
   if(w)release(w.scene)
   r.renderLists.dispose();speech=elapsed=injury=step=fatal=0;ambush=-18;text.textContent='';lantern=true
-  mark.textContent='DOMAIN   /   0'+chapter;hud('');cover.style.opacity='0'
+  mark.textContent='DOMAIN   /   '+chapterNumber(chapter);hud('');cover.style.opacity='0'
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(innerWidth<660?79:68,innerWidth/innerHeight,.04,350)
   land=washedAshore&&!o.reduced?shore(camera):undefined
-  injuryView=chapter&&chapter!==1?parasite(camera,!o.lite):undefined
+  injuryView=chapter&&chapter!==1&&chapter!==9?parasite(camera,!o.lite):undefined
   scene.add(camera);scene.background=new T.Color(0x040608)
   torch=new T.SpotLight(0xffefd7,115,35,.44,.68,1.62);torch.position.set(.13,-.1,-.06);torch.target.position.set(.02,-.1,-7)
   r.shadowMap.enabled=chapter===1
@@ -421,11 +431,13 @@ export function run(host:HTMLElement,o:Options){
   }
   camera.add(torch,torch.target)
   w={scene,camera,touch,lang:o.lang,high:!o.lite,reduced:o.reduced,mild:o.low,it,pos:new T.Vector3(),yaw:0,pitch:0,eye:1.64,cinematic:false,speed:1,hp:1200,
-    move,hurt,hud,say,line,audio:sound.audio,sound:sound.sound,music:sound.music,project:sound.project,checkpoint,done:()=>{finished=true}}
+    ui,exit:o.onExit,finishChapter:()=>{
+     try{localStorage.setItem('cm.completed.'+chapters[chapter].key,'1')}catch{}
+    },move,hurt,hud,say,line,audio:sound.audio,sound:sound.sound,music:sound.music,project:sound.project,checkpoint,done:()=>{finished=true}}
   w.beacon=beacon
   resize();levels()
   try{
-   const code=chapters[chapter]().catch(error=>{
+   const code=chapters[chapter].load().catch(error=>{
     if(token===serial&&!signal.aborted)importFailed=true
     throw error
    })
@@ -501,8 +513,8 @@ export function run(host:HTMLElement,o:Options){
   if(next!==ratio){ratio=next;r.setPixelRatio(next)}
   const horizontal=code('ArrowRight')-code('ArrowLeft'),vertical=code('ArrowDown')-code('ArrowUp')
   if(!w.cinematic||w.gaze)steer((lookX+horizontal)*dt*610,(lookY+(w.gaze?vertical:0))*dt*500,true)
-  const f={dt,mediaDt:clamp(delta*.001,0,.25),time:elapsed,looking:!!finger?.drag,forward:code('KeyW')-code('KeyS')-vertical+walkZ,right:code('KeyD')-code('KeyA')+walkX+(w.driving?horizontal:0),run:runFast||keys.has('ShiftLeft')||keys.has('ShiftRight'),use:tap||held||keys.has('KeyE'),pressed:tap,light:lantern,skip}
-  tap=skip=false
+  const f={dt,now:performance.now(),pressedAt,mediaDt:clamp(delta*.001,0,.25),time:elapsed,looking:!!finger?.drag,forward:code('KeyW')-code('KeyS')-vertical+walkZ,right:code('KeyD')-code('KeyA')+walkX+(w.driving?horizontal:0),run:runFast||keys.has('ShiftLeft')||keys.has('ShiftRight'),use:tap||held||keys.has('KeyE'),pressed:tap,light:lantern,skip}
+  pressedAt=undefined;tap=skip=false
   if(elapsed>speech)text.textContent=''
   try{
    if(fatal===0)l.tick(f)
@@ -524,7 +536,15 @@ export function run(host:HTMLElement,o:Options){
    }
    injuryView?.render(dt,w.mild,w.reduced)
    choices();screening();dial(chapter===6&&w.driving&&w.hp>0?w.mach:undefined,chapter===2&&w.hp>0?w.kph:undefined,w.speedLimit)
-   if(finished){if(w.hp>0&&(chapter!==0||!f.skip))award('chapter',chapter);if(chapter===chapters.length-1){try{localStorage.removeItem(slot)}catch{}menu('end')}else void start({chapter:chapter+1},chapter===0&&elapsed>=78&&!f.skip);return}
+   if(finished){
+    if(chapter!==9&&w.hp>0&&(chapter!==0||!f.skip))award('chapter',chapter)
+    if(chapter===chapters.length-1){
+     menu('end')
+     const slot=checkpointSlot(save)
+     if(slot)try{localStorage.removeItem(slot)}catch{}
+    }else void start({chapter:chapter+1,preview:save.preview},chapter===0&&elapsed>=78&&!f.skip)
+    return
+   }
    if(!w.cinematic){
     w.camera.position.copy(w.pos);w.camera.position.y+=w.eye
     w.camera.rotation.set(w.pitch,w.yaw,0,'YXZ')
@@ -550,7 +570,8 @@ export function run(host:HTMLElement,o:Options){
  return ()=>{
   if(signal.aborted)return
   ++serial;cancelAnimationFrame(frame);ac.abort()
-  for(const stop of [reset,closeShore,()=>supplies?.discard(),()=>sound.dispose(),()=>l?.dispose?.(),
+  for(const stop of [reset,closeShore,()=>supplies?.discard(),()=>{if(state==='play')l?.pause?.()},
+    ()=>l?.dispose?.(),()=>sound.dispose(),
     ()=>w&&release(w.scene),()=>glass.dispose(),()=>r.dispose(),()=>r.forceContextLoss(),()=>root.remove()]){
    try{stop()}catch(error){console.error(error)}
   }

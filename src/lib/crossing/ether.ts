@@ -105,7 +105,8 @@ export const create:Factory=(w,resume)=>{
       kept.add(aim);reading=aim;pages[aim].mesh.visible=false;suit.read(reading)
       if(w.hp>0)award('sheets',kept.size)
       bookEdge=true;w.sound('chime');onSave()
-      if(gateOpen())w.music('white')
+      if(kept.size===1)w.line('margin',3.9)
+      if(gateOpen()){w.music('white');w.line('erasure',5.2)}
     }else{
       w.cinematic=true;flight=0
       origin.copy(pos)

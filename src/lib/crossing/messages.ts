@@ -1,3 +1,5 @@
+import {chapters as campaign} from './chapters.ts'
+import {theatreMenu} from './theatre-menu.ts'
 const rows:Record<string,string[]>={
  fr:['Violence','Continuer','Chapitres','Pleine mer','La forêt du retour','Les os de Rome','Dernière séance','Torche','Courir','Utiliser','Passer','Voix','Reprendre au dernier point','Rideau','Fin','Chargement interrompu','Faites glisser pour regarder. Un clic centre et bloque la souris. Échap la libère.','Stick gauche pour bouger. Glisse pour regarder. Touche Courir pour changer de vitesse.','Prologue','Commencer en mer','Repartir en mer'],
  it:['Sangue, terrore corporeo e minacce ravvicinate. Dialogo in inglese con sottotitoli.','Continua','Capitoli','Mare aperto','Selva di ritorno','Ossa di Roma','Ultimo spettacolo','Torcia','Corri','Usa','Salta','Voci','Riparti dal salvataggio','La sala si svuota','Hai restituito la voce a chi era rimasto fuori campo. Fine del terzo capitolo.','Caricamento interrotto','Trascina per guardare. Un clic blocca il mouse al centro. Esc per liberarlo.','Leva sinistra per muoverti. Trascina per guardare. Tocca Corri per alternare il passo.','Prologo','Inizia dal mare','Riparti dal mare'],
@@ -14,150 +16,124 @@ const rows:Record<string,string[]>={
  ko:['유혈, 신체 변형과 가까운 거리에서의 공포 연출이 있습니다. 영어 대사와 자막이 제공됩니다.','계속','챕터','먼바다','귀환의 숲','로마의 뼈','마지막 상영','손전등','달리기','사용','건너뛰기','목소리','저장 지점부터','텅 빈 상영관','화면 밖에 있던 이들의 목소리를 되찾았다. 3장 끝.','불러오기 중단','드래그하여 둘러보세요. 클릭하면 커서가 중앙에 고정되고 Esc를 누르면 해제됩니다.','왼쪽 스틱으로 이동하고 드래그하여 둘러보세요. 달리기를 누르면 속도가 바뀝니다.','프롤로그','바다에서 시작','바다에서 다시 시작'],
  sw:['Damu, mabadiliko ya kutisha ya mwili na hatari za karibu. Mazungumzo ya Kiingereza yenye manukuu.','Endelea','Sura','Bahari kuu','Msitu wa kurudi','Mifupa ya Roma','Onyesho la mwisho','Tochi','Kimbia','Tumia','Ruka','Sauti za wahusika','Anza ulipohifadhi','Ukumbi unabaki tupu','Umerudisha sauti kwa watu waliokuwa nje ya picha. Mwisho wa sura ya tatu.','Upakiaji umekatizwa','Buruta ili kutazama. Bofya kufunga kishale katikati. Bonyeza Esc kukiachia.','Tumia kidhibiti cha kushoto kusonga. Buruta ili kutazama. Gusa Kimbia kubadili mwendo.','Utangulizi','Anza baharini','Anza tena baharini']
 }
-const newChapters:Record<string,string[]>={
- "it": [
-  "Il gigante di Manhattan",
-  "Le stanze del margine",
-  "Il tempio di Marte",
-  "La Terra ricucita",
-  "Bari Vecchia",
-  "Il sipario chiuso",
-  "Sei al Petruzzelli. Fine dell’ottavo capitolo.",
-  "Violenza grafica, orrore corporeo e sostanze immaginarie. Voci sintetiche e sottotitoli."
- ],
- "en": [
-  "The Manhattan giant",
-  "Rooms at the edge",
-  "The temple of Mars",
-  "Earth, mended",
-  "Old Bari",
-  "The closed curtain",
-  "You reached the Petruzzelli. End of chapter eight.",
-  "Graphic violence, body horror and fictional substances. Synthetic voices and subtitles."
- ],
- "fr": [
-  "Le géant de Manhattan",
-  "Les chambres du bord",
-  "Le temple de Mars",
-  "La Terre recousue",
-  "Le vieux Bari",
-  "Le rideau fermé",
-  "Tu es au Petruzzelli. Fin du chapitre huit.",
-  "Violence graphique, horreur corporelle et substances fictives. Voix de synthèse et sous-titres."
- ],
- "es": [
-  "El gigante de Manhattan",
-  "Cuartos del margen",
-  "El templo de Marte",
-  "La Tierra cosida",
-  "Bari Vieja",
-  "El telón cerrado",
-  "Has llegado al Petruzzelli. Fin del capítulo ocho.",
-  "Violencia gráfica, terror corporal y sustancias ficticias. Voces sintéticas y subtítulos."
- ],
- "pt-BR": [
-  "O gigante de Manhattan",
-  "Quartos à margem",
-  "O templo de Marte",
-  "A Terra costurada",
-  "Bari antiga",
-  "A cortina fechada",
-  "Você chegou ao Petruzzelli. Fim do capítulo oito.",
-  "Violência gráfica, horror corporal e substâncias fictícias. Vozes sintéticas e legendas."
- ],
- "ja": [
-  "マンハッタンの巨人",
-  "境界の部屋",
-  "火星の神殿",
-  "縫い合わせた地球",
-  "バーリ旧市街",
-  "閉じた幕",
-  "劇場に到着。第8章終了。",
-  "流血と暴力、身体の変形、架空の薬物表現。合成音声と字幕。"
- ],
- "zh-Hans": [
-  "曼哈顿巨人",
-  "边缘房间",
-  "火星神殿",
-  "缝合的地球",
-  "巴里老城",
-  "幕布落下",
-  "抵达剧院。第八章完。",
-  "血腥暴力、身体恐怖与虚构药物。合成语音和字幕。"
- ],
- "ko": [
-  "맨해튼의 거인",
-  "경계의 방",
-  "화성 신전",
-  "봉합된 지구",
-  "바리 구시가지",
-  "닫힌 막",
-  "극장에 도착했습니다. 8장 끝.",
-  "유혈과 폭력, 신체 변형, 가상의 약물. 합성 음성과 자막."
- ],
- "ar": [
-  "عملاق مانهاتن",
-  "غرف الهامش",
-  "معبد المريخ",
-  "الأرض الملتئمة",
-  "باري القديمة",
-  "الستار المغلق",
-  "وصلت إلى المسرح. نهاية الفصل الثامن.",
-  "عنف دموي ورعب جسدي ومواد خيالية. أصوات اصطناعية وترجمة."
- ],
- "he": [
-  "ענק מנהטן",
-  "חדרי השוליים",
-  "מקדש מאדים",
-  "כדור הארץ המאוחה",
-  "בארי העתיקה",
-  "המסך הסגור",
-  "הגעת לתיאטרון. סוף הפרק השמיני.",
-  "אלימות קשה, אימה גופנית וחומרים בדיוניים. קול סינתטי וכתוביות."
- ],
- "pl": [
-  "Olbrzym z Manhattanu",
-  "Pokoje na skraju",
-  "Świątynia Marsa",
-  "Zszyta Ziemia",
-  "Stare Bari",
-  "Zamknięta kurtyna",
-  "Jesteś w teatrze. Koniec ósmego rozdziału.",
-  "Drastyczna przemoc, horror cielesny i fikcyjne substancje. Głosy syntetyczne i napisy."
- ],
- "ru": [
-  "Гигант Манхэттена",
-  "Комнаты на краю",
-  "Храм Марса",
-  "Сшитая Земля",
-  "Старый Бари",
-  "Занавес",
-  "Ты у театра. Конец восьмой главы.",
-  "Кровь, телесный ужас и вымышленные вещества. Синтетические голоса и субтитры."
- ],
- "uk": [
-  "Велетень Мангеттена",
-  "Кімнати на краю",
-  "Храм Марса",
-  "Зшита Земля",
-  "Старе Барі",
-  "Завіса",
-  "Ти біля театру. Кінець восьмого розділу.",
-  "Кров, тілесний жах і вигадані речовини. Синтетичні голоси й субтитри."
- ],
- "sw": [
-  "Jitu la Manhattan",
-  "Vyumba vya ukingo",
-  "Hekalu la Mirihi",
-  "Dunia iliyounganishwa",
-  "Bari ya zamani",
-  "Pazia lililofungwa",
-  "Umefika ukumbini. Mwisho wa sura ya nane.",
-  "Vurugu, damu, hofu ya mwili na vitu vya kubuni. Sauti sanisi na manukuu."
- ]
+const extension:Record<string,{flight:string;ether:string;mars:string;return:string;bari:string;warning:string}>={
+ "it": {
+  "flight": "Il gigante di Manhattan",
+  "ether": "Le stanze del margine",
+  "mars": "Il tempio di Marte",
+  "return": "La Terra ricucita",
+  "bari": "Bari Vecchia",
+  "warning": "Violenza grafica, orrore corporeo e sostanze immaginarie. Voci sintetiche e sottotitoli."
+ },
+ "en": {
+  "flight": "The Manhattan giant",
+  "ether": "Rooms at the edge",
+  "mars": "The temple of Mars",
+  "return": "Earth, mended",
+  "bari": "Old Bari",
+  "warning": "Graphic violence, body horror and fictional substances. Synthetic voices and subtitles."
+ },
+ "fr": {
+  "flight": "Le géant de Manhattan",
+  "ether": "Les chambres du bord",
+  "mars": "Le temple de Mars",
+  "return": "La Terre recousue",
+  "bari": "Le vieux Bari",
+  "warning": "Violence graphique, horreur corporelle et substances fictives. Voix de synthèse et sous-titres."
+ },
+ "es": {
+  "flight": "El gigante de Manhattan",
+  "ether": "Cuartos del margen",
+  "mars": "El templo de Marte",
+  "return": "La Tierra cosida",
+  "bari": "Bari Vieja",
+  "warning": "Violencia gráfica, terror corporal y sustancias ficticias. Voces sintéticas y subtítulos."
+ },
+ "pt-BR": {
+  "flight": "O gigante de Manhattan",
+  "ether": "Quartos à margem",
+  "mars": "O templo de Marte",
+  "return": "A Terra costurada",
+  "bari": "Bari antiga",
+  "warning": "Violência gráfica, horror corporal e substâncias fictícias. Vozes sintéticas e legendas."
+ },
+ "ja": {
+  "flight": "マンハッタンの巨人",
+  "ether": "境界の部屋",
+  "mars": "火星の神殿",
+  "return": "縫い合わせた地球",
+  "bari": "バーリ旧市街",
+  "warning": "流血と暴力、身体の変形、架空の薬物表現。合成音声と字幕。"
+ },
+ "zh-Hans": {
+  "flight": "曼哈顿巨人",
+  "ether": "边缘房间",
+  "mars": "火星神殿",
+  "return": "缝合的地球",
+  "bari": "巴里老城",
+  "warning": "血腥暴力、身体恐怖与虚构药物。合成语音和字幕。"
+ },
+ "ko": {
+  "flight": "맨해튼의 거인",
+  "ether": "경계의 방",
+  "mars": "화성 신전",
+  "return": "봉합된 지구",
+  "bari": "바리 구시가지",
+  "warning": "유혈과 폭력, 신체 변형, 가상의 약물. 합성 음성과 자막."
+ },
+ "ar": {
+  "flight": "عملاق مانهاتن",
+  "ether": "غرف الهامش",
+  "mars": "معبد المريخ",
+  "return": "الأرض الملتئمة",
+  "bari": "باري القديمة",
+  "warning": "عنف دموي ورعب جسدي ومواد خيالية. أصوات اصطناعية وترجمة."
+ },
+ "he": {
+  "flight": "ענק מנהטן",
+  "ether": "חדרי השוליים",
+  "mars": "מקדש מאדים",
+  "return": "כדור הארץ המאוחה",
+  "bari": "בארי העתיקה",
+  "warning": "אלימות קשה, אימה גופנית וחומרים בדיוניים. קול סינתטי וכתוביות."
+ },
+ "pl": {
+  "flight": "Olbrzym z Manhattanu",
+  "ether": "Pokoje na skraju",
+  "mars": "Świątynia Marsa",
+  "return": "Zszyta Ziemia",
+  "bari": "Stare Bari",
+  "warning": "Drastyczna przemoc, horror cielesny i fikcyjne substancje. Głosy syntetyczne i napisy."
+ },
+ "ru": {
+  "flight": "Гигант Манхэттена",
+  "ether": "Комнаты на краю",
+  "mars": "Храм Марса",
+  "return": "Сшитая Земля",
+  "bari": "Старый Бари",
+  "warning": "Кровь, телесный ужас и вымышленные вещества. Синтетические голоса и субтитры."
+ },
+ "uk": {
+  "flight": "Велетень Мангеттена",
+  "ether": "Кімнати на краю",
+  "mars": "Храм Марса",
+  "return": "Зшита Земля",
+  "bari": "Старе Барі",
+  "warning": "Кров, тілесний жах і вигадані речовини. Синтетичні голоси й субтитри."
+ },
+ "sw": {
+  "flight": "Jitu la Manhattan",
+  "ether": "Vyumba vya ukingo",
+  "mars": "Hekalu la Mirihi",
+  "return": "Dunia iliyounganishwa",
+  "bari": "Bari ya zamani",
+  "warning": "Vurugu, damu, hofu ya mwili na vitu vya kubuni. Sauti sanisi na manukuu."
+ }
 }
 export function labels(lang:string){
- const [warning,next,chapters,ocean,forest,rome,cinema,light,run,use,skip,voices,retry,end,final,error,lock,touch,prologue,startSea,restartSea]=rows[lang]??rows.en
- const extra=newChapters[lang]??newChapters.en
- return {warning:extra[7],next,chapters,names:[ocean,forest,rome,cinema,...extra.slice(0,5)],light,run,use,skip,voices,retry,end:extra[5],final:extra[6],error,lock,touch,prologue,startSea,restartSea}
+ const [,next,chapters,sea,forest,rome,cinema,light,run,use,skip,voices,retry,,,error,lock,touch,prologue,startSea,restartSea]=rows[lang]??rows.en
+ const {warning,...more}=extension[lang]??extension.en
+ const theatre=theatreMenu(lang)
+ const titles={sea,forest,rome,cinema,...more,theatre:theatre.title}
+ return {warning,next,chapters,names:campaign.map(({key})=>titles[key]),light,run,use,skip,voices,retry,end:theatre.won,final:theatre.reveal,error,lock,touch,theatre,prologue,startSea,restartSea}
 }

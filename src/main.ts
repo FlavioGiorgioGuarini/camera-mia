@@ -14,6 +14,7 @@ import {keepsake} from './lib/replay'
 import type {Proof} from './lib/foil'
 import {pressing} from './lib/vinyl'
 import {consumeRetry,reopen} from './lib/crossing/recovery'
+import {theatreId,entryLinks,chapterLinks,chapterNumber,readVisit,sideVisit,slot,theatreSlot,type Visit} from './lib/crossing/chapters'
 import {labels} from './lib/crossing/messages'
 import {base,langs,texts,gear,email} from './lib/catalog'
 const lang=document.documentElement.lang,t=texts(lang)
@@ -124,7 +125,6 @@ function quit(){
   }else {returnFromGame=true;tide('inside')}
  }
 }
-type Visit={chapter:number;data?:unknown}
 async function cross(music:boolean,visitData:Visit,replay=false){
  if(isLoading||activeTrip)return
  if(!room){
@@ -535,24 +535,36 @@ function openObject(id:string){
   say(labelsGame.warning)
   let music=true;check(t.low,low,v=>low=v);check(t.still,still,v=>still=v);check(t.music,music,v=>music=v)
   slider(t.volume,volume,v=>volume=v)
-  let saved:Visit|undefined
-  try{const x=JSON.parse(localStorage.getItem('cm.crossing.1')||'null');if(Number.isInteger(x?.chapter)&&x.chapter>0&&x.chapter<labelsGame.names.length)saved=x}catch{}
-  const enter=(chapter:number)=>cross(music,{chapter})
-  const direct=Number(location.hash.match(/^#domain-([0-8])$/)?.[1])
-  const sea=direct===0
+  let saved:Visit|undefined,extra:Visit|undefined
+  try{
+   saved=readVisit(localStorage.getItem(slot))
+   extra=sideVisit(localStorage.getItem(theatreSlot))
+  }catch{}
+  const enter=(chapter:number)=>{
+   const preview=chapter===theatreId&&!!saved&&saved.chapter!==theatreId
+   return cross(music,{chapter,preview})
+  }
+  const direct=Math.max(0,chapterLinks.indexOf(location.hash))
+  const sea=location.hash==='#domain-0'
+  say(labelsGame.theatre.warning)
+  const saves=[saved,saved?.chapter===theatreId?undefined:extra].filter((v):v is Visit=>!!v)
   // Only an explicit retry can put a matching save ahead of the fresh start.
-  const resume=consumeRetry()&&direct&&saved?.chapter===direct?saved:undefined
-  if(resume)add(labelsGame.next+' · '+direct,()=>cross(music,resume)).className='primary'
-  if(direct)add('0'+direct+'   /   '+labelsGame.names[direct],()=>enter(direct)).className=resume?'new-trip':'primary'
-  if(saved&&!resume&&!sea)add(labelsGame.next+' · '+saved.chapter,()=>cross(music,saved)).className=direct?'new-trip':'primary'
-  add(saved?labelsGame.restartSea:labelsGame.startSea,()=>enter(0)).className=sea||(!saved&&!direct)?'primary':'new-trip'
-  if(saved&&sea)add(labelsGame.next+' · '+saved.chapter,()=>cross(music,saved)).className='new-trip'
+  const resume=consumeRetry()&&direct?saves.find(v=>v.chapter===direct):undefined
+  const offer=(v:Visit,primary=false)=>{
+   add(labelsGame.next+' · '+chapterNumber(v.chapter),()=>cross(music,v)).className=primary?'primary':'new-trip'
+  }
+  if(resume)offer(resume,true)
+  if(direct)add(chapterNumber(direct)+'   /   '+labelsGame.names[direct],()=>enter(direct)).className=resume?'new-trip':'primary'
+  if(!sea)saves.forEach((v,i)=>{if(v!==resume)offer(v,!direct&&!i)})
+  add(saved?labelsGame.restartSea:labelsGame.startSea,()=>enter(0)).className=sea||(!saves.length&&!direct)?'primary':'new-trip'
+  if(sea)saves.forEach(v=>offer(v))
   const select=document.createElement('details'),summary=document.createElement('summary')
   summary.textContent=labelsGame.chapters
   select.append(summary);body.append(select)
   for(const [i,name] of labelsGame.names.entries()){
-   select.append(btn('0'+i+'   /   '+(i===0?labelsGame.prologue+' · ':'')+name,()=>enter(i)))
+   select.append(btn(chapterNumber(i)+'   /   '+(i===0?labelsGame.prologue+' · ':'')+name,()=>enter(i)))
   }
+  select.append(btn(labelsGame.theatre.tour,()=>cross(music,{chapter:theatreId,preview:true,data:{tour:true}})))
   break
  }
  case 'settings':
@@ -637,7 +649,7 @@ async function enterRoom(signal?:AbortSignal,progress?:(percent:number)=>void){
  }
 }
 // One shell for the entire visit. Closing the studio always returns to its Mac.
-const direct=()=>/^#domain(?:-[0-8])?$/.test(location.hash)
+const direct=()=>entryLinks.includes(location.hash)
 let returnFromGame=false
 let backToMac:(()=>void)|undefined
 function boot(){

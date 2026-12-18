@@ -1,0 +1,81 @@
+import type {World} from './api'
+import {fragments} from './theatre-map.ts'
+import type {Phase} from './theatre-state.ts'
+
+const blend=(t:number,a:number,b:number)=>{
+ const f=Math.min(1,Math.max(0,(t-a)/(b-a)))
+ return f*f*(3-2*f)
+}
+export function theatreCamera(w:World,phase:Phase,t:number,shard=0){
+ const lens=w.camera,wide=Math.max(1,Math.min(1.7,.91/lens.aspect))
+ const still=w.reduced
+ function shot(x:number,y:number,z:number,tx:number,ty:number,tz:number){
+  lens.position.set(x,y,z);lens.lookAt(tx,ty,tz)
+ }
+ const detail=(x:number,y:number,z:number,distance:number)=>shot(x+.08,y+.05,z+distance*wide,x,y,z)
+ const hall=()=>shot(0,1.9,5,0,4,-14)
+ const stage=()=>shot(0,2.1,-6,0,2.7,-14)
+ const lid=()=>shot(-3.04,2.89,-12.63,-3.23,2.77,-14.81)
+ const violin=()=>detail(-1.29,2.44,-14.94,.97)
+ const reader=()=>shot(.96,1.13,-2.03,1.54,.86,-1.45)
+ switch(phase){
+  case 'arrival':{
+   const u=still?.23:blend(t,0,4.2)
+   shot(-13.43*(1-u),5.35-3.71*u,52.59-17.99*u,0,6.45-4.58*u,31)
+   break
+  }
+  case 'prologue':{
+   if(t<2.1)detail(0,2.4-.31*blend(t,.35,1.95),-13.38,1.12)
+   else if(t<3.25&&!still)detail(-3.2,2.9,-13.27,.55)
+   else if(t<4.64||still)detail(0,2.36,-13.28,.88)
+   else detail(0,1.55,32.13,.53)
+   break
+  }
+  case 'seat':{
+   if(t<1.3&&!still){shot(.58,1.34,-1.9,1.54,1.04,-1.31);break}
+   const drop=still?1:blend(t,1.3,2.19)
+   shot(1.54,1.65-.42*drop,1,0,2.5,-14)
+   break
+  }
+  case 'concert':
+   if(still)shot(1.54,1.25,1,0,2.65,-14)
+   else if(t<3)shot(1.54,1.25,1,0,2.55,-14)
+   else if(t<6)shot(2.94,2.32,-12.9-.3*blend(t,3,6),2.05,2.24,-14.8)
+   else if(t<9)shot(-.36,3.54,-12.2,0,2.61,-16.1)
+   else if(t<12.97)shot(-6.19+1.52*blend(t,9,13),3.18,-10.9,0,2.12,-15)
+   else lid()
+   break
+  case 'stand':lid();break
+  case 'alarm':
+   if(still||t<6.2)stage()
+   else if(t<9.5)lid()
+   else if(t<13.5)violin()
+   else if(t<24||t>=33)detail(-3.2,2.85,-13.27,1.13)
+   else detail(3.2,2.85,-13.27,1.04)
+   break
+  case 'incident':
+   if(t<16||still)shot(.14,1.87,1.2,0,1.12,8.94)
+   else if(t<17)hall()
+   else if(t<28)detail(3.2,2.84,-13.27,.96)
+   else violin()
+   break
+  case 'montage':{
+   const i=Math.min(22,Math.floor(t/.35))
+   const p=fragments[still?[0,9,14,22][Math.floor(i/6)]:i]
+   const slide=still?0:.19*Math.sin(Math.PI*((t/.35)%1-.5))
+   const dir=Math.abs(p.x)>11?Math.sign(p.x):0
+   const reverse=i===8||i===13||i===18
+   shot(p.x+(dir?-dir*1.65:slide),p.y+1.26,p.z+(dir?slide:reverse?-1.65:1.65),p.x,p.y+1.14,p.z)
+   break
+  }
+  case 'resolve':
+   if(still)hall()
+   else if(t<2.5||shard)detail(0,2,-13.38,.93)
+   else if(t<5)hall()
+   else if(t<8.5)reader()
+   else shot(2.35,2.58,-13.04,2.04,2.2,-14.82)
+   break
+  case 'won':hall();break
+  case 'lost':shot(0,1.65,5,0,1.31,9);break
+ }
+}

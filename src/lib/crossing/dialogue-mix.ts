@@ -1,18 +1,28 @@
+import {chapterDub} from './dub-cast.ts'
 import {seaDubs} from './sea-dubs.ts'
 // The flight has one line. Keep the existing plan as a same-language
 // recovery path if the individual take is unavailable or cannot decode.
 const flightLanguages=['it','en','fr','es','pt-BR','ja','ko','zh-Hans','ru']
 export function flightTake(chapter:number,lang:string){
- if(chapter===4&&flightLanguages.includes(lang))return 'plea-'+lang
+ if(chapter===4&&!chapterDub(chapter,lang)&&flightLanguages.includes(lang))return 'plea-'+lang
 }
 
 // The Martian greeting is the only clip without a human language.
 export function voicePlan(chapter:number,lang:string,recorded:boolean){
+ const pack=chapterDub(chapter,lang)
+ if(pack)return {bank:pack.bank,martian:chapter===6?'alien-voice':undefined}
  if(chapter===0&&Object.hasOwn(seaDubs,lang))return {bank:seaDubs[lang]}
  if(![0,4,6,7,8].includes(chapter))return {}
  if(!recorded)return chapter===6?{bank:'alien-voice'}:{}
  if(!chapter)return {bank:lang==='en'?'guide':'guide-'+lang}
  return {bank:'voice-'+lang,duet:chapter===6?'duet-'+lang:undefined}
+}
+
+// Timecodes in the performance files are local to the original clip,
+// whereas the transport seeks to absolute seconds within a chapter bank.
+export function faceTime(local:number,duration:number,reference?:number){
+ const scale=reference&&reference>0&&duration>0?reference/duration:1
+ return 1000*Math.max(0,local)*scale
 }
 
 // Group breaths into phrases. Music recovers between lines, including inside

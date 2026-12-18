@@ -100,12 +100,13 @@ export function* vigil(w:World,base:T.Group,a:Art,sound:ReturnType<typeof vaultA
  }
  function begin(){
   time=0;w.cinematic=true
-  w.hud(text.firstBone,'');w.say(text.wake,2.4)
+  w.hud(text.firstBone,'');w.line('legion',3.3)
  }
  function awaken(f:Frame){
   const last=time
   time+=f.dt
   if(f.skip||time>=riseDuration){
+   if(f.skip)w.line('',0)
    start(8.72);lead=1.22
    pose(f,8.72,0,0,1,0)
    w.cinematic=false;w.say(text.flee,2.28)

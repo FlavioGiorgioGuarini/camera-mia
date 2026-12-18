@@ -175,7 +175,8 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
       save({stage:'drive'})
       chassis.position.set(0,.05,185)
       followCar(0)
-      w.say(text.nav,5)
+      if(roadStart)w.say(text.nav,5)
+      else w.line('satnav',5)
     }
     if(s==='turn'){
       w.music('chase')
@@ -207,7 +208,7 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
     }
     if(s==='rupture'){
       w.music('rupture')
-      w.say(text.split,3)
+      w.line('fault',3.8)
       anchor.copy(jaw.position)
       initial=w.pos.clone()
       initial.y+=w.eye
@@ -449,6 +450,7 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
       b.x=.53*Math.sin(Math.PI*u*2)
       followCar(ease(elapsed,.5,5.7))
       w.hud(text.salt,'07 / 08')
+      if((f.skip||f.pressed)&&elapsed<5&&!roadStart)w.line('',0)
       if(elapsed>=9.5||f.skip||f.pressed)stageTo('turn')
     }else if(stage==='turn'){
       const p=ease(elapsed,.57,2.4)

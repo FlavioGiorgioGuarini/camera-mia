@@ -315,22 +315,69 @@ function memorial(a:Atelier,data:Data){
   p('ring',gold,0,3.23,-.163,.873,.873,.458)
 }
 
-function theatre(a:Atelier,data:Data){
+export function theatreFront(root:T.Group,high:boolean){
+  const a=new Atelier(root,high)
+  theatre(a)
+  a.finish()
+}
+
+// Two hinged leaves, visible from both sides of the same doorway.
+export function theatreDoors(parent:T.Group,high:boolean){
+  const doors=[-1,1].map(side=>{
+    const leaf=new T.Group(),a=new Atelier(leaf,high)
+    parent.add(leaf)
+    leaf.position.set(side*1.41,0,31.42)
+    const box=(c:number,x:number,y:number,z:number,w:number,h:number,d:number,f:Finish='paint')=>
+      a.add('box',c,-side*x,y,z,w,h,d,f)
+    box(0x39211b,.705,1.396,0,1.398,2.788,.102)
+    for(const face of [-1,1]){
+      for(const x of [.065,1.344])box(0x684831,x,1.4,.064*face,.113,2.751,.038)
+      for(const y of [.29,1.47,2.66])box(0x69432b,.704,y,.064*face,1.17,.094,.038)
+      for(const y of [.874,2.063]){
+        box(0x583620,.705,y,.059*face,.992,.905,.025)
+        for(const x of [.184,1.226])box(0xad8150,x,y,.066*face,.023,.967,.022,'metal')
+        for(const y1 of [y-.482,y+.482])box(0xc49362,.705,y1,.066*face,1.064,.023,.022,'metal')
+      }
+      box(0xcd9a4f,1.333,1.41,.138*face,.049,.454,.047,'metal')
+      for(const y of [1.223,1.594])box(0xe4c783,1.333,y,.108*face,.058,.06,.105,'metal')
+    }
+    a.finish()
+    return {leaf,side}
+  })
+  return (open:number)=>{
+    for(const {leaf,side} of doors)leaf.rotation.y=-side*open*1.54
+  }
+}
+
+function theatre(a:Atelier,data?:Data){
   const put=a.add.bind(a),wall=a.wall.bind(a),red=0xb43224,darkRed=0x812d27
-  const edge=data.special['418005660'], x=(edge[28]+edge[30])/20,z=(edge[29]+edge[31])/20
-  a.at('Teatro Petruzzelli',x,z,-pi/2+Math.atan2(edge[28]-edge[30],edge[29]-edge[31]))
-  put('box',red,0,9.3,-35.25,41.49,18.6,68)
+  if(data){
+    const edge=data.special['418005660'], x=(edge[28]+edge[30])/20,z=(edge[29]+edge[31])/20
+    a.at('Teatro Petruzzelli',x,z,-pi/2+Math.atan2(edge[28]-edge[30],edge[29]-edge[31]))
+  }else a.at('Teatro Petruzzelli',0,31)
+  // In the walk-through version only the external skin faces the square.
+  // Solid massing would cut straight across the foyer and the orchestra.
+  if(data){
+    put('box',red,0,9.3,-35.25,41.49,18.6,68)
+    put('box',red,0,11.56,-8.1,19.71,23.12,16.2)
+    put('box',red,0,9.48,-34,56.76,18.96,15.92)
+  }else{
+    for(const s of [-1,1]){
+      put('box',red,s*15.3,9.3,-35.25,10.89,18.6,68)
+      put('box',red,s*24.45,9.48,-34,7.86,18.96,15.92)
+    }
+    put('box',red,0,12.965,-.09,19.71,20.31,.18)
+    put('box',red,0,23.02,-8.1,19.71,.2,16.2)
+  }
   put('box',darkRed,0,13.4,-59.6,35,26.8,25.89)
-  put('box',red,0,11.56,-8.1,19.71,23.12,16.2)
-  put('box',red,0,9.48,-34,56.76,18.96,15.92)
   put('ball',0x466960,0,19.35,-33.95,37,17.92,36.93,'metal')
   put('col',cream,0,27.88,-33.95,4.14,2.9,4.14)
   put('ball',0x466960,0,29.3,-33.95,4.26,2.23,4.26,'metal')
   for(const side of [-1,1]){
     wall(tuff,side*15.3,3.67,-1.23,10.96,7.34,.56)
     for(const y of [.37,6.53,7.41,15.75,18.4,18.92])wall(cream,side*15.3,y,-.98,11.2,.399,.84)
-    for(const i of [0,1,2]){
-      const bx=side*(11.9+i*3.48)
+    for(const i of [0,1]){
+      const bx=side*(12.83+i*4.45)
       a.arch(bx,.27,-.88,2.23,5.61,.71)
       a.arch(bx,8.52,-1.21,1.79,5.19,.67)
       wall(milk,bx,14.07,-.89,2.61,.36,.83)
@@ -353,16 +400,36 @@ function theatre(a:Atelier,data:Data){
       put('ball',tuff,px-.398*side,25.43,.41,.26,1.42,.3,'stone',-.71*side)
     }
   }
-  wall(tuff,0,3.78,0,19.77,7.12,.549)
+  if(data)wall(tuff,0,3.78,0,19.77,7.12,.549)
+  else{
+    for(const side of [-1,1])wall(tuff,side*5.648,3.67,.148,8.474,7.34,.286)
+    wall(tuff,0,5.067,.148,2.822,4.545,.286)
+  }
   for(const y of [6.9,7.49,17.92,18.39,20.44,22.58])wall(milk,0,y,.389,20.85,.46,1.629)
-  put('ped',darkRed,0,22.79,.154,20.1,3.4,.51)
-  put('ped',cream,0,22.85,.498,17.15,2.87,.439,'stone')
-  for(let j=-2;j<=2;j++){
-    const bx=j*3.086
-    a.arch(bx,.23,.323,2.336,5.881,.82,milk,0x251a19)
-    for(const sign of [-1,1])put('box',0x493024,bx+.581*sign,2.25,.408,1.073,3.98,.195)
-    put('box',0xbb8b47,bx,2.26,.551,.08,4,.067,'metal')
-    a.arch(bx,8.46,.092,2.31,7.724,.63,milk)
+  put('arch',darkRed,0,22.79,.154,16.36,6.12,.51)
+  put('halo',red,0,22.79,.53,16.4,6.22,.29,'stone')
+  put('halo',milk,0,22.79,.48,17.11,6.87,.12,'stone')
+  for(const s of [-1,0,1]){
+    const h=s?1.5:2.18
+    put('cone',cream,s*1.03,25.99+h*.32,.24,.71,h*.86,.64)
+    put('ball',milk,s*1.03,25.99+h*.86,.24,.476,.58,.478)
+    for(const k of [-1,1])put('cone',cream,s*1.03+.525*k,26.18+h*.48,.18,.214,.74,.205,'stone',k*1.27)
+  }
+  for(let j=-1;j<=1;j++){
+    const bx=j*4.86,opening=!data&&j===0
+    a.arch(bx,.02,.323,2.82,6.091,.82,milk,opening?0:0x251a19)
+    if(!opening){
+      for(const sign of [-1,1])put('box',0x493024,bx+.68*sign,1.57,.408,1.334,3.11,.195)
+      put('box',0xbb8b47,bx,1.57,.551,.056,3.12,.067,'metal')
+    }
+    put('box',cream,bx,3.45,.467,2.821,1.397,.23,'stone')
+    put('arch',0x24212a,bx,4.11,.566,2.81,3.04,.119)
+    for(let i=-4;i<=4;i++){
+      const t=i*pi/9
+      put('box',milk,bx+.72*Math.sin(t),4.102+.72*Math.cos(t),.67,.055,1.436,.076,'stone',-t)
+    }
+    put('box',milk,bx,4.094,.649,3.114,.137,.256,'stone')
+    a.arch(bx,8.46,.092,2.54,7.724,.63,milk)
     if(Math.abs(j)<2){
       for(const sign of [-1,1]){
         a.shaft(milk,bx+sign*1.451,7.89,.51,.444,9.68)
@@ -381,7 +448,10 @@ function theatre(a:Atelier,data:Data){
     put('box',iron,.203*i,8.36,2.36,.041,.88,.063,'metal')
     if(a.high&&i%2===0)put('ring',iron,.203*i,8.39,2.37,.379,.584,.391,'metal')
   }
-  for(const i of [-1,0,1])wall(cream,0,.044+.12*(i+1),1.11,21-i*.78,.12,4.17-i*.94)
+  for(const i of [-1,0,1]){
+    const d=4.17-i*.94
+    wall(cream,0,.044+.12*(i+1),data?1.11:.74+d*.5,21-i*.78,.12,d)
+  }
   a.text('T E A T R O   P E T R U Z Z E L L I',0,19.4,.614,17.39,1.411,'#392b19','#e0c495')
   put('ring',0xe8c08f,0,24.459,1.01,2.432,2.432,3,'metal')
   for(const side of [-1,1])for(let i=0;i<=3;i++){

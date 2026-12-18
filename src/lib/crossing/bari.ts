@@ -90,6 +90,7 @@ export async function create(w:World,raw?:{at?:number}){
  const glow=flare(body,0x45fff1,0,1.22,0,3.8)
  const goal=group(scene),beams=Array.from({length:3},(_,i)=>line(goal,blue,.032,[[-.55,.05,i*.46],[0,.05,i*.46-.38],[.55,.05,i*.46]],5))
  const marks=[18,56,112,171,229,286,348,412,476,544,619,669,722,770,819,863,912,948]
+ let preloaded=false
  const saved=Number(raw?.at)
  let dist=Number.isFinite(saved)?limit(saved,0,total):0,index=marks.filter(x=>x<dist).length
  let state=Number.isFinite(saved)?2:0,run=Number.isFinite(saved),age=0,side=0,cool=0,attack=0,fall=0
@@ -131,6 +132,11 @@ export async function create(w:World,raw?:{at?:number}){
    if(run)dist=Math.min(total,dist+dt*speed)
    const a=point(dist+3.6),b=point(dist-.45)
    if(dist>next&&dist<total-20){w.checkpoint({at:dist});next+=165}
+   if(!preloaded&&dist>total-60){
+    preloaded=true
+    const net=(navigator as Navigator&{connection?:{saveData?:boolean,effectiveType?:string}}).connection
+    if(w.high&&!net?.saveData&&!net?.effectiveType?.includes('2g'))void import('./petruzzelli').catch(()=>{})
+   }
    swing.set(p.x+side*Math.cos(rig.rotation.y),1.69+(w.reduced?0:.036*Math.sin(dist*2.39)),p.z-side*Math.sin(rig.rotation.y))
    c.position.copy(swing)
    const yaw=Math.atan2(a.x-b.x,a.z-b.z)

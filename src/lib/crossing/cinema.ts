@@ -34,7 +34,7 @@ export const create:Factory=(w,resume)=>{
   const roomName=(i:number)=>copy.films[i][0]
   let phase:Phase='threshold',since=0,room=0,elapsed=0,watched=0,stamp=0,warning=false
   let flight=0,attack=0,alarm=0,blow=0,cooldown=0
-  let targetYaw=0,targetPitch=0,stalker=false
+  let targetYaw=0,targetPitch=0,stalker=false,noticed=false
   const next=(p:Phase)=>{phase=p;since=0}
   const night=club(scene,w.high,w),hall=lobby(scene,copy,w.high),roomSet=theatre(scene,w.high,it,w,copy)
   foyer(hall.p,w.high)
@@ -282,7 +282,7 @@ export const create:Factory=(w,resume)=>{
     if(f.pressed&&finish){
       targetYaw=w.yaw;targetPitch=w.pitch
       next('leave');w.music('credits');w.sound('chime')
-      w.hud('XVII / XVII',copy.end);w.say(copy.finale,3.6)
+      w.hud('XVII / XVII',copy.end);w.line('ticket',3.6)
       w.cinematic=true;wolf.visible=false;eye.visible=false
     }else if(f.pressed&&ready)enterFilm(nearby)
   }
@@ -339,7 +339,9 @@ export const create:Factory=(w,resume)=>{
           bowAge=0;found.add(room)
           if(found.size===missing.length)safe=20
           w.sound('chime',side(room)*.65)
-          w.say(story.lines[missing.indexOf(room)]+(safe?'   ·   '+story.shield+'   20 '+copy.second:''),3.7)
+          const voice=missing.indexOf(room)
+          w.line(['name','hours','here'][voice],3.7)
+          if(safe)w.say(story.lines[voice]+'   ·   '+story.shield+'   20 '+copy.second,3.7)
           save(doorZ(room))
         }
         return
@@ -388,6 +390,8 @@ export const create:Factory=(w,resume)=>{
       case 'stare':{
         const t=skip?1:clamp(since/4.55)
         const turn=ease((t-.21)*3.66)
+        if(!noticed&&!f.skip&&turn>.78){noticed=true;w.line('stare',2.7)}
+        if(noticed&&f.skip)w.line('',0)
         const pull=ease(t/.223),release=ease((t-.802)/.198)
         const hold=pull-release
         const wide=hold*(1-ease((t-.41)/.205))
@@ -448,7 +452,8 @@ export const create:Factory=(w,resume)=>{
         hall.gate(view.open)
         shot(view.x,w.eye,view.z,view.yaw,view.pitch)
         w.hud('XVII / XVII',copy.end)
-        if(t>=1){
+        // Keep the frame still in reduced motion while the last line plays.
+        if(t>=1&&(!w.reduced||f.skip||since>=3.6)){
           if(found.size===missing.length){
             local('film');next('recovered');w.sound('chime')
             w.say(story.caption,4.8)

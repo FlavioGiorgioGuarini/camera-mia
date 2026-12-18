@@ -193,7 +193,8 @@ export const create:Factory=(w,raw)=>{
       w.say(food?'✓ '+packed.join('  ·  '):text.intro,food?2.3:4)
     }else if(area==='roof'){
       pos.set(-141,15,0);w.yaw=pi/2
-      w.say(text.roofIntro)
+      if(fresh)w.line('bass',3.6)
+      else w.say(text.roofIntro)
     }else{
       const track=area==='street'?riding:passage
       pos.copy(track.point(s));w.yaw=track.heading(s)

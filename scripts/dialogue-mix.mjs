@@ -2,14 +2,42 @@ import assert from 'node:assert/strict'
 import {statSync} from 'node:fs'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
+import {chapterDub} from '../src/lib/crossing/dub-cast.ts'
+import {newCaption} from '../src/lib/crossing/dub-captions.ts'
 import {seaDubs} from '../src/lib/crossing/sea-dubs.ts'
 import {flightTake,voicePlan,voicedSpans} from '../src/lib/crossing/dialogue-mix.ts'
 import takes from '../src/lib/crossing/takes.json' with {type:'json'}
 
 for(const lang of ['it','en','fr','pt-BR','es','ja','zh-Hans','ar','he','ko','sw','pl','ru','uk']){
+ const added=['satnav','fault','legion','bass','stare','ticket','name','hours','here','margin','erasure']
+ const play=Array.from({length:10},(_,i)=>'theatre.'+String(i+1).padStart(2,'0'))
+ for(const key of added)assert(newCaption(lang,key)?.trim(),lang+' '+key)
+ for(const key of play)assert(newCaption(lang,key)?.includes(' · '),lang+' '+key)
+ for(const bad of ['tongue','theatre.00','theatre.11','theatre.01x','constructor'])assert.equal(newCaption(lang,bad),undefined)
  const recorded=Object.hasOwn(takes,lang)
- for(let chapter=0;chapter<=8;chapter++){
+ for(let chapter=0;chapter<=9;chapter++){
   const file=flightTake(chapter,lang)
+  const cast=chapterDub(chapter,lang)
+  if(cast){
+   const plan=voicePlan(chapter,lang,recorded)
+   assert.equal(file,undefined)
+   assert.equal(plan.bank,cast.bank)
+   assert(!plan.duet)
+   if(chapter===6){
+    assert.equal(plan.martian,'alien-voice')
+    assert(statSync('public/crossing/alien-voice.mp3').size>10000)
+    for(const key of ['first','afterFirst','second','afterSecond'])assert(cast.lines[key],lang+' '+key)
+   }
+   if(chapter===9)for(const key of play)assert(cast.lines[key],lang+' '+key)
+   const data=readFileSync('public/crossing/'+cast.bank+'.mp3')
+   assert(data.length>1000&&cast.bank.startsWith('dub/'))
+   for(const [key,[at,duration]] of Object.entries(cast.lines)){
+    assert(Number.isFinite(at)&&Number.isFinite(duration)&&at>=0&&duration>0)
+    const caption=newCaption(lang,key)
+    if(caption!==undefined)assert(caption.trim().length)
+   }
+   continue
+  }
   if(chapter===4&&(recorded||['ja','ko','zh-Hans','ru'].includes(lang))){
    assert.equal(file,'plea-'+lang)
    const size=statSync('public/crossing/'+file+'.mp3').size
