@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {chapterDub} from '../src/lib/crossing/dub-cast.ts'
 import {newCaption} from '../src/lib/crossing/dub-captions.ts'
 import {seaDubs} from '../src/lib/crossing/sea-dubs.ts'
-import {flightTake,voicePlan,voicedSpans} from '../src/lib/crossing/dialogue-mix.ts'
+import {dialogueMix,peakGuard,phraseGain,scoreLevel,flightTake,voicePlan,voicedSpans} from '../src/lib/crossing/dialogue-mix.ts'
 import takes from '../src/lib/crossing/takes.json' with {type:'json'}
 
 const finale=[
@@ -75,8 +75,49 @@ for(const rate of [24000,44100,48000]){
  const [first,second,...other]=voicedSpans(samples,rate,0,5)
  assert(first.start>.9&&first.start<1&&first.end>=1.8)
  assert(second.start>2.9&&second.end<=4.04&&!other.length)
+ assert(phraseGain(first)>1.5&&phraseGain(first)<1.8)
+ assert.equal(phraseGain(second),1)
  assert.deepEqual(voicedSpans(samples,rate,2,.8),[])
  const part=voicedSpans(samples,rate,3.55,.15)
  assert(part.length===1&&part[0].start===0&&Math.abs(part[0].end-.15)<.00001)
+}
+// The last exchange straddles the change of score. A late decode must
+// not raise the previous track while the guide is speaking.
+assert.equal(scoreLevel('wave',0),scoreLevel('sea',0))
+assert(scoreLevel('wave',1)<scoreLevel('sea',0))
+assert.equal(scoreLevel('rave',0),.84)
+function node(){
+ const events=[]
+ const param={events,cancelScheduledValues(t){while(events.length&&events.at(-1).t>=t)events.pop()},
+  setTargetAtTime(value,t){events.push({value,t})}}
+ return {connect:next=>next,frequency:{},gain:param,pan:param,Q:{},threshold:{},knee:{},ratio:{},attack:{},release:{}}
+}
+const ctx={currentTime:0,createGain:node,createStereoPanner:node,createDynamicsCompressor:node,createBiquadFilter:node}
+const curve=peakGuard({...ctx,createWaveShaper:node},node()).curve
+assert(curve.every((y,i)=>Math.abs(y)<.95&&(!i||y>=curve[i-1])))
+assert.equal(curve[2048],0)
+assert.equal(curve[2560],.5)
+const mix=dialogueMix(ctx,node())
+const pcm=new Float32Array(72000)
+for(const at of [2,28,37,68])pcm.fill(.11,at*1000,(at+2)*1000)
+const clip={getChannelData:()=>pcm,sampleRate:1000}
+mix.play(clip,0,72)
+for(const at of [2,28,37,68]){
+ for(const channel of [mix.music,mix.effects]){
+  const events=channel.gain.events
+  assert(events.findLast(e=>e.t<=at).value<=.4)
+  assert(events.findLast(e=>e.t<=at+2).value<=.4)
+  assert.equal(events.findLast(e=>e.t<=at+2.5).value,1)
+ }
+}
+ctx.currentTime=28.7
+mix.reset()
+for(const channel of [mix.music,mix.effects,mix.input])assert.deepEqual(channel.gain.events.at(-1),{value:1,t:28.7})
+mix.play(clip,28.7,43.3)
+assert(mix.music.gain.events.findLast(e=>e.t<=28.7).value<.25)
+mix.speech()
+for(const channel of [mix.music,mix.effects]){
+ assert(channel.gain.events.at(-1).value<=.4)
+ assert.equal(channel.gain.events.at(-1).t,28.7)
 }
 console.log('PASS · dialogue routing in 14 languages, alien isolation, phrase gaps and resumed speech')

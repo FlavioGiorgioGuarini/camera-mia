@@ -35,7 +35,7 @@ const node=()=>({connect(n){this.next=n;return n},disconnect(){},gain:param(),pa
  threshold:param(),knee:param(),attack:param(),release:param(),ratio:param()})
 const silent=new Float32Array(40000)
 silent.fill(.25)
-const ctx=globalThis.ctx={currentTime:0,sampleRate:1000,createGain:node,createStereoPanner:node,createDynamicsCompressor:node,
+const ctx=globalThis.ctx={currentTime:0,sampleRate:1000,createGain:node,createWaveShaper:node,createStereoPanner:node,createDynamicsCompressor:node,
  createBiquadFilter:node,destination:node(),createBuffer:()=>({getChannelData:()=>new Float32Array(100)}),
  createBufferSource:()=>({...node(),start(t,at){this.at=at;played.push(this)},stop(t){this.until=t??ctx.currentTime}}),
  decodeAudioData:async path=>({path,duration:path.includes('alien-voice')?3.762:path.includes('plea')?3.43:40,

@@ -1,6 +1,6 @@
 import {chapterDub} from './dub-cast'
 import {newCaption} from './dub-captions'
-import {dialogueMix,faceTime,flightTake,voicePlan} from './dialogue-mix'
+import {dialogueMix,faceTime,flightTake,peakGuard,scoreLevel,voicePlan} from './dialogue-mix'
 import {expression,faceFile,intensity,validatedTrack,type Role,type Track} from './performance'
 import {encounterText} from './mars-lines'
 import {localVoiceFor} from './local-voice'
@@ -14,7 +14,9 @@ export function orchestra(lang:string){
  const limiter=ctx.createDynamicsCompressor()
  limiter.threshold.value=-10;limiter.ratio.value=8;limiter.attack.value=.003
  const mix=dialogueMix(ctx,bus)
- bus.connect(limiter).connect(ctx.destination);amb.connect(mix.music);fx.connect(bus);narrator.connect(mix.input)
+ const output=peakGuard(ctx,limiter)
+ bus.connect(limiter);output.connect(ctx.destination)
+ amb.connect(mix.music);fx.connect(mix.effects);narrator.connect(mix.input)
  const noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),samples=noise.getChannelData(0)
  for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
  const abort=new AbortController(),active=new Set<AudioBufferSourceNode>()
@@ -29,7 +31,7 @@ export function orchestra(lang:string){
  function levels(v:number,on:boolean,mute=false){
   const quiet=silent||vol<=0
   vol=v;enabled=on;silent=mute
-  ramp(bus.gain,stopped?0:v);ramp(amb.gain,on?(last==='sea'?.34:.84-under*.62):0)
+  ramp(bus.gain,stopped?0:v);ramp(amb.gain,on?scoreLevel(last,under):0)
   ramp(fx.gain,.7)
   if(mute||v<=0){
    // The decoded cue keeps its position, but no speech or ducking leaks
@@ -79,7 +81,7 @@ export function orchestra(lang:string){
  function immersion(amount:number){
   if(under===amount)return
   under=amount
-  if(last==='wave'&&enabled)ramp(amb.gain,.84-under*.62,.18)
+  if(last==='wave'&&enabled)ramp(amb.gain,scoreLevel(last,under),.18)
  }
  function aperture(amount:number){
   if(last!=='rave'||amount===open)return
@@ -356,7 +358,7 @@ export function orchestra(lang:string){
   if(kind!=='chime'){n.start(now,Math.random()*.23);n.stop(now+length)}
   o.start();o.stop(now+length)
  }
- function dispose(){clear();cached=undefined;abort.abort();active.forEach(n=>n.stop());limiter.disconnect();bus.disconnect()}
+ function dispose(){clear();cached=undefined;abort.abort();active.forEach(n=>n.stop());output.disconnect();limiter.disconnect();bus.disconnect()}
  levels(0,true)
  return {audio:{ctx,fx,musicBus:amb,noise,immersion,stare,raveTime,aperture,face,vocalPower,takeLength},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
 }
