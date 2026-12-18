@@ -7,29 +7,33 @@ function tube(){
  return new T.ShaderMaterial({
   uniforms:{reveal:{value:0}},
   vertexShader:`varying vec2 coord;
-   varying vec3 eyeRay;
+   varying vec3 eyeRay,glassNormal;
    void main(){
     coord=uv;
     vec4 point=modelViewMatrix*vec4(position,1.);
     eyeRay=-point.xyz;
+    glassNormal=normalMatrix*normal;
     gl_Position=projectionMatrix*point;
    }`,
   fragmentShader:`varying vec2 coord;
-   varying vec3 eyeRay;
+   varying vec3 eyeRay,glassNormal;
    uniform float reveal;
    void main(){
     vec2 p=coord*2.-1.;
     float edge=dot(p*p,p*p);
-    // A broad light above the desk, reflected by curved, smoked CRT glass.
-    vec3 n=normalize(vec3(.157*p.x,.179*p.y,1.));
-    vec3 bounce=reflect(-normalize(eyeRay),n);
-    float arc=bounce.y-.36*bounce.x*bounce.x;
-    float sheen=smoothstep(.352,.535,arc);
-    float strip=exp(-abs(arc-.415)*68.)*exp(-abs(bounce.x+.086)*4.);
+    // Two studio lights reflected in the curved glass. The highlights
+    // follow the viewing ray as the camera moves, with no animated noise.
+    vec3 bounce=reflect(-normalize(eyeRay),normalize(glassNormal));
+    float arc=bounce.y-.42*bounce.x*bounce.x;
+    float panel=1.-smoothstep(.04,.275,abs(bounce.x+.043));
+    float wash=smoothstep(.058,.222,arc);
+    float line=1.-smoothstep(.003,.022,abs(arc-.197));
+    float side=1.-smoothstep(.006,.057,abs(bounce.x+.275+.31*bounce.y*bounce.y));
     float rim=smoothstep(.84,1.,max(abs(p.x),abs(p.y)));
-    vec3 glass=vec3(.006,.018,.021)+vec3(.013,.083,.05)*exp(-dot(p,p));
-    glass+=vec3(.16,.18,.2)*sheen*(1.-.75*p.x*p.x);
-    glass+=vec3(.075,.085,.094)*strip;
+    vec3 glass=vec3(.008,.021,.029)+vec3(.011,.078,.048)*exp(-dot(p,p));
+    glass+=vec3(.116,.155,.196)*panel*wash;
+    glass+=vec3(.139,.159,.178)*panel*line*smoothstep(.80,.89,p.y);
+    glass+=vec3(.064,.091,.101)*side*smoothstep(-.395,.12,bounce.y);
     glass+=vec3(.012,.026,.031)*smoothstep(.85,1.05,edge);
     glass*=1.-.52*rim;
     float grain=step(.5,fract((floor(gl_FragCoord.x/2.)+floor(gl_FragCoord.y/2.))*.5));

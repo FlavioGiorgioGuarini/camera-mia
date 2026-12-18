@@ -243,8 +243,30 @@ function mirrorRail(w:World,car:T.Group){
  }
 }
 
-// One rear-facing render for all three mirrors, with overlapping crops and
-// reversed horizontal UVs. Never include the display surface in its own pass.
+// The GLB glass UVs start at the top. A WebGL render target starts at
+// the bottom. Map the rear image once in each lens's local X/Y plane,
+// reversing only X and preserving the same texel density on both axes.
+// Keep the original UVs available for the parked car's silver material.
+function rearGlass(g:T.BufferGeometry,side:number,aspect:number){
+ const {position,normal}=g.attributes
+ const uv=new T.BufferAttribute(new Float32Array(2*position.count),2)
+ const tint=new T.BufferAttribute(new Uint8Array(3*position.count),3,true)
+ if(!g.boundingBox)g.computeBoundingBox()
+ const {min,max}=g.boundingBox!,mid=g.boundingBox!.getCenter(vec())
+ const span=side?.49:.72,scale=span/(max.x-min.x),cx=.5-.2*side
+ for(let i=0;i<position.count;i++){
+  const u=cx-(position.getX(i)-mid.x)*scale
+  const v=.395+(position.getY(i)-mid.y)*scale*aspect
+  uv.setXY(i,u,v)
+  // Recessed edge facets catch less light than the flat silvered face.
+  const light=.12+.88*clamp(normal.getZ(i),0,1)**4
+  tint.setXYZ(i,.96*light,.985*light,light)
+ }
+ g.setAttribute('uv1',uv);g.setAttribute('color',tint)
+}
+
+// One rear-facing render for all three mirrors. Never include the display
+// surface in its own pass.
 function rearView(w:World,car:T.Group){
  const rail=mirrorRail(w,car)
  const cam=new T.PerspectiveCamera(73,1.8,.29,1060)
@@ -255,13 +277,8 @@ function rearView(w:World,car:T.Group){
   if(!(o instanceof T.Mesh)||!o.material.name.startsWith('Mirror'))return
   const id=o.material.name
   const side=id==='MirrorL'?-1:id==='MirrorR'?1:0
-  const screen=new T.MeshBasicMaterial({side:T.DoubleSide,fog:false})
-  screen.onBeforeCompile=shader=>{
-   const dx=(.5-side*.185).toFixed(3)
-   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
-    'diffuseColor *= texture2D(map, vec2('+dx+',.395) + (vMapUv-.5)*vec2('+(side?'-.429,.395':'-.72,.364')+'));')
-  }
-  screen.customProgramCacheKey=()=>id
+  rearGlass(o.geometry,side,cam.aspect)
+  const screen=new T.MeshBasicMaterial({side:T.DoubleSide,fog:false,vertexColors:true})
   panes.push({mesh:o,silver:o.material,screen})
  })
  function set(value:boolean,fit=value){
@@ -276,6 +293,7 @@ function rearView(w:World,car:T.Group){
   if(!plate){
    const width=w.high?432:288
    plate=new T.WebGLRenderTarget(width,width/1.8,{generateMipmaps:false})
+   plate.texture.channel=1
    for(const p of panes){p.screen.map=plate.texture;p.screen.needsUpdate=true}
   }
   cam.position.set(-.31,1.11,2.37).applyQuaternion(car.quaternion).add(car.position)

@@ -13,8 +13,12 @@ function shell(rows:Ring[]){
    const k=Math.floor(n/10),a=(k+n%10/9)*Math.PI/2
    const x=(k===0||k===3?1:-1)*(w/2-r)+r*Math.cos(a)
    const y=(k<2?1:-1)*(h/2-r)+r*Math.sin(a)
-   const l=light*(.95+.05*y/h)
-   pos.push(x,y+cy,z);rgb.push(l,l,l);uv.push(x/screenW+.5,(cy+y-screenY)/screenH+.5)
+   // Approximate a broad, high left key and cool fill. Share the same
+   // falloff across the lip and flat fascia, even where ring centres shift.
+   const elevation=(cy+y-192)/298
+   const l=light*(.96+.34*elevation-.17*x/248)
+   pos.push(x,y+cy,z);rgb.push(l*(1+.045*elevation),l,l*(1-.09*elevation))
+   uv.push(x/screenW+.5,(cy+y-screenY)/screenH+.5)
    if(i){
     const j=(i-1)*per+n,p=(i-1)*per+(n+1)%per
     indices.push(j,p,p+per,j,p+per,j+per)
@@ -27,6 +31,21 @@ function shell(rows:Ring[]){
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  geo.setIndex(indices);geo.computeVertexNormals()
  return geo
+}
+// Two radii of curvature. Extend the face under the light trap so its
+// rounded aperture trims the glass.
+function faceplate(){
+ const g=new T.PlaneGeometry(screenW+4,screenH+4,32,24)
+ const {position,normal,uv}=g.attributes
+ const rx=screenW/2,ry=screenH/2,sagX=5.28,sagY=4.95
+ for(let i=0;i<position.count;i++){
+  const x=position.getX(i)/rx,y=position.getY(i)/ry
+  position.setZ(i,-6.8-sagX*x*x-sagY*y*y)
+  normal.setXYZ(i,2*sagX*x/rx,2*sagY*y/ry,1)
+  uv.setXY(i,.5+.5*x,.5+.5*y)
+ }
+ g.normalizeNormals()
+ return g.translate(0,screenY,0)
 }
 function escutcheon(){
  const plate=document.createElement('canvas');plate.width=1024;plate.height=144
@@ -111,13 +130,7 @@ export function classicModel(crt:T.ShaderMaterial){
  pin.position.set(101.6,96,.59);group.add(pin)
  const label=new T.Mesh(new T.PlaneGeometry(90,12.65),escutcheon())
  label.position.set(-59,69,.65);group.add(label)
- const glass:Ring[]=[]
- for(let i=20;i>=1;i--){
-  const t=i/20
-  glass.push([189*t,140*t,8*t,screenY,-6.8-5.3*t*t,1])
- }
- glass.push([.001,.001,.0001,screenY,-6.8,1])
- const tube=new T.Mesh(shell(glass),crt);group.add(tube)
+ group.add(new T.Mesh(faceplate(),crt))
  classicKeys(group)
 
  const sky=new T.HemisphereLight(0xfff8ea,0x777779,1.07)

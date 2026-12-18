@@ -17,9 +17,9 @@ function chair(){
  p.box(0,.429,0,.427,.068,.409,0x5c1820)
  p.box(0,.729,-.207,.412,.262,.056,0x411920)
  for(const s of [-1,1]){
-  p.tube([.188*s,0,-.214],[.182*s,.824,-.219],.016,ink)
-  p.tube([.185*s,0,.183],[.182*s,.415,.183],.017,ink)
-  p.tube([.185*s,.373,-.21],[.185*s,.373,.18],.014,ink)
+  p.tube([.188*s,0,-.214],[.182*s,.824,-.219],.016,ink,0,.016,5)
+  p.tube([.185*s,0,.183],[.182*s,.415,.183],.017,ink,0,.017,5)
+  p.tube([.185*s,.373,-.21],[.185*s,.373,.18],.014,ink,0,.014,5)
  }
  return carved(p)
 }
@@ -48,16 +48,96 @@ function jacket(high:boolean,solo=false){
  for(let i=0;i<3;i++)b.box(0,.66+i*.054,.121,.011,.011,.014,brass)
  return carved(b)
 }
+// A raised white collar, side-body seams, and two vents distinguish the
+// conductor from the players, particularly when seen from the stalls.
+function tails(high:boolean){
+ const b=new Plate()
+ b.shell([[.39,.144,.082],[.473,.177,.129],[.58,.165,.11],[.672,.145,.096],
+  [.77,.16,.107,.005],[.871,.195,.119,.012],[.941,.219,.109,.013],[.972,.212,.088],
+  [1,.113,.078],[1.022,.08,.066,.015]],0x262532,0,high?18:12)
+ b.shell([[.99,.117,.077,.025],[1.029,.087,.07,.027],[1.044,.076,.059,.03]],lapel,0,12)
+ b.shell([[1.032,.078,.062,.032],[1.063,.068,.061,.034]],shirt,0,12)
+ b.tube([0,.71,.129],[0,1.013,.11],.007,shirt,0,.065)
+ b.cable([[0,.597,-.11],[0,.67,-.098],[0,.902,-.108],[0,.996,-.08]],.0022,0x15141c,0,7,3)
+ for(const s of [-1,1]){
+  const tail=new T.PlaneGeometry(1,1,high?5:3,4)
+  const v=tail.getAttribute('position')
+  for(let i=0;i<v.count;i++){
+   const u=v.getX(i)+.5,t=v.getY(i)+.5
+   v.setXYZ(i,s*(.004+.028*(1-t)+u*(.155+.033*(1-t))),.099+u*.06+t*(.52-.06*u),
+    -.177+.061*u*u+.068*t*t+.008*sin(u*3*PI)*(1-t))
+  }
+  // Keep the undersides of both tails visible as the shoulders turn.
+  const ids=Array.from(tail.index!.array)
+  tail.setIndex(ids.concat(ids.slice().reverse()))
+  const normal=tail.getAttribute('normal')
+  for(let i=0;i<normal.count;i++)normal.setXYZ(i,s*.44*(v.getX(i)*s/.19),.115,-1)
+  tail.normalizeNormals()
+  b.put(tail,0x24222d)
+  b.cable([[.055*s,.594,-.099],[.084*s,.738,-.081],[.126*s,.874,-.078],[.198*s,.952,-.041]],.0033,0x42404d,0,6,3)
+  b.tube([s*.006,.719,.134],[s*.113,.982,.076],.014,lapel,0,.033,6)
+  b.tube([0,.988,.162],[s*.053,.984,.15],.012,ink,0,.023,5)
+  b.oval(s*.056,.594,-.105,.01,.01,.006,0x897053,0,5)
+ }
+ return carved(b)
+}
+
+// Axis along the wand. Cork, ferrule, tip and the pinch between thumb and
+// index finger move as one rigid object. The butt is seated at the wrist.
+const batonLength=.382
+function baton(high:boolean){
+ const b=new Plate(),tone=skins[2]
+ b.oval(-.024,.018,.002,.025,.048,.036,tone,0,high?10:7)
+ b.oval(-.008,-.006,.002,.03,.021,.027,tone,0,7)
+ b.tube([0,.003,0],[0,.084,0],.011,0xba7c45,0,.007,7)
+ b.tube([0,.078,0],[0,.089,0],.008,brass,0,.0063,7)
+ b.tube([0,.089,0],[0,batonLength,0],.0042,shirt,0,.00185,6)
+ b.cable([[-.028,.002,-.018],[-.016,.031,-.029],[.009,.055,-.022],[.012,.063,-.004]],.0118,tone,0,6,5)
+ for(let i=0;i<4;i++){
+  const y=.06-.016*i,z=.022-.002*i
+  b.cable([[-.028,y-.007,z],[-.011,y+.005,z+.002],[.01,y,z-.007],[.013,y-.006,.001]],
+   .0092-.0006*i,tone,0,high?6:4,5)
+ }
+ return carved(b)
+}
+
+// Round cap and elbow, narrowing biceps, compression at the joint, then a
+// turned cuff. Colours and piping are baked in the two instanced surfaces.
+function sleeveShape(lower:boolean,high:boolean){
+ const p=new Plate(),n=high?6:5
+ if(lower){
+  p.shell([[-.686,.08,.08],[-.637,.71,.69],[-.52,1,1],[-.33,1.028,.981],
+   [.049,.832,.802],[.342,.76,.752],[.387,.775,.778],[.393,.543,.533]],0x22212a,0,n)
+  p.shell([[.367,.609,.589],[.476,.59,.56],[.486,.468,.433]],shirt,0,n)
+ }else{
+  p.shell([[-.697,.057,.063],[-.659,.701,.708],[-.517,1.14,1.04],[-.292,1.09,1.02],
+   [.231,.882,.829],[.292,.912,.886],[.466,.818,.796],[.579,.611,.588]],0x24232b,0,n)
+ }
+ const g=carved(p),pos=g.getAttribute('position'),colour=g.getAttribute('color')
+ for(let i=0;i<pos.count;i++){
+  const y=pos.getY(i),z=pos.getZ(i)
+  const fold=Math.abs(y-(lower?.342:.231))<.0001
+  if(fold){
+   pos.setY(i,y+z*.067)
+   colour.setXYZ(i,colour.getX(i)*.56,colour.getY(i)*.56,colour.getZ(i)*.67)
+  }
+ }
+ g.computeVertexNormals()
+ return g
+}
+
 function lower(standing:boolean){
  const b=new Plate()
- for(const s of [-1,1]){
-  const x=s*(standing?.126:.179),z=standing?.046*s:.368+.025*s
-  b.tube([s*.091,standing?.98:.527,0],[x,.48,z],.085,ink,0,.068)
-  b.tube([x,.497,z],[x,.081,z-.03],.071,ink,0,.048)
-  b.oval(x,.484,z,.073,.071,.071,ink,0,6)
-  b.oval(x,.056,z+.019,.061,.056,.136,0x15141a,0,7)
-  b.oval(x,.014,z+.017,.063,.013,.141,0x100c0c,0,6)
- }
+ const z=standing?0:.387
+ // One leg per instance. A crease over the instep and a raised vamp
+ // replace the intersecting cylinders, knee sphere and two oval shoes.
+ b.shell([[.072,.053,.058,z-.032],[.112,.057,.063,z-.028],[.132,.05,.058,z-.036],
+  [.285,.062,.07,z-.044],[.434,.066,.065,z-.006],[.482,.071,.07,z],
+  ...(standing?[[.52,.068,.071],[.766,.081,.087,-.014],[.972,.077,.081,-.009]]:
+   [[.531,.052,.054,z-.008],[.546,.009,.012,z-.02]])],ink,0,6)
+ if(!standing)b.tube([0,.527,0],[0,.48,z],.084,ink,0,.069,6)
+ b.shell([[.001,.06,.147,z+.02],[.017,.061,.148,z+.02],[.052,.059,.139,z+.014],
+  [.088,.054,.091,z-.02],[.111,.047,.048,z-.031]],0x17151c,0,7)
  return carved(b)
 }
 // One continuous scalp from the nape, around the temples and up over the
@@ -335,6 +415,15 @@ function stagePortrait(style:number,high:boolean){
  b.oval(0,-.088,.095,.014,.0038,.004,blush,0,6)
  return carved(b)
 }
+// Rear desks only. A single tapered palm and a tucked thumb. The back
+// and palm share the same profile for the two opposed hand poses.
+function distantHand(){
+ const p=new Plate()
+ p.shell([[-.022,.007,.007,.015],[-.016,.031,.048,.015],[0,.039,.058,.014],
+  [.016,.031,.048,.015],[.022,.007,.007,.015]],0xffefe3,0,5)
+ p.tube([-.028,0,0],[-.036,-.006,.046],.013,0xffeadf,0,.008,4)
+ return carved(p)
+}
 export function hand(sign:number,detail:boolean,grip=false){
  const p=new Plate()
  p.oval(0,0,0,.039,.024,.047,0xffffff,0,detail?9:6)
@@ -483,18 +572,15 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  }
  const risers=new T.Mesh(carved(tiers),satin)
  risers.position.y=pit;stage.add(risers)
- const footprints=batch('Appoggio',new T.PlaneGeometry(1.22,1.1).rotateX(-PI/2),players.length,cast,contact(scene),false)
- for(const p of players)place(footprints,p.space,0,.008,.075)
  const n=players.length
  const chairs=batch('Sedie',chair(),n,stage,satin,false)
  const desks=batch('Leggii',stand(high),n,stage,satin,false)
- const legs=[false,true].map(a=>batch('Pantaloni e scarpe',lower(a),n,cast,satin,false))
+ const legs=[false,true].map(a=>batch('Pantaloni e scarpe',lower(a),n*2,cast,satin,false))
  const pins=batch('Puntali',new T.CylinderGeometry(.006,.006,1,6),n,stage,warm,false)
- const seats=batch('Ombra di contatto',new T.CircleGeometry(1,12),n,stage,new T.MeshBasicMaterial({color:0x130c11,transparent:true,opacity:.37,depthWrite:false}),false)
+ const seats=batch('Ombra di contatto',new T.PlaneGeometry(1,1).rotateX(-PI/2),n*3,stage,contact(scene),false)
  const percussion=batch('Timpani',wind('drum',high),4,stage,polished,false)
  for(const p of players){
   const {space,role,lift,index}=p
-  put(legs[Number(!!lift)],space)
   if(!lift)put(chairs,space)
   if(role==='drum')place(percussion,space,0,0,.494,0,0,0,1,1.26,1)
   else if(role!=='piano'&&index>1&&index%2===0)place(desks,space,role==='maestro'?0:.349,0,role==='maestro'?.313:.626,0,-.22)
@@ -502,11 +588,23 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
    const height=lift?.562:.219
    place(pins,space,0,height/2,lift?.314:.418,0,0,0,1,height,1,0x88868b)
   }
-  place(seats,space,0,.006,.07,-PI/2,0,0,.34,.47,1)
+  place(seats,space,0,.006,.07,0,0,0,1.04,1,1.1)
+ }
+ // Keep the seat shadows in tour mode. Only the shoe contacts disappear.
+ for(const {space,lift,role} of players)for(const s of [-1,1]){
+  // The cello tilts towards +X about its endpin. Open the corresponding
+  // knee further so both kneecaps rest against the ribs of the lower bout.
+  const cradle=(s<0?-.395:.563)+(high?0:s*.013)
+  const yaw=lift?s*.153:role==='cello'?cradle:s*.23
+  const x=s*(lift?.108:.091),z=lift?s*.046:0,r=lift?.02:.407
+  place(legs[Number(!!lift)],space,x,0,z,0,yaw)
+  place(seats,space,x+r*sin(yaw),.009,z+r*cos(yaw),0,yaw,0,.26,1,.48)
  }
  podium(stage,polished)
  const piano=grand(stage,high)
  const shells=batch('Vestiti di scena',jacket(high),n)
+ const tailcoat=batch('Frac',tails(high),1)
+ const wand=batch('Direzione · presa',baton(high),1)
  const silk=batch('Primo violino · seta',jacket(high,true),1)
  const faces=skins.map((_,i)=>batch('Ritratti · '+(i+1),head(i,high),Math.ceil(n/6)))
  // These four portraits are the only faces seen close up. Keep all other
@@ -519,14 +617,13 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const pupils=batch('Iridi',iris(high),portraits.size*2)
  const lids=batch('Palpebre',lashes(high),portraits.size*2)
  const mouths=batch('Labiale',new T.SphereGeometry(1,6,4),n,cast,warm)
- const hands=[-1,1].map(s=>batch('Mani',hand(s,false),n))
+ const hands=batch('Mani',distantHand(),n*2)
  const fingers=[-1,1].map(s=>batch('Diteggiatura',hand(s,true,true),5))
  const frogs=batch('Violoncello · presa',frogGrip(high),10)
  const grips=batch('Violoncello · pollice',neckGrip(high),10)
  const stops=batch('Violoncello · dita',stoppingFinger(high),40)
- const cloth=batch('Maniche',new T.CylinderGeometry(.79,1,1,high?9:6),n*4,cast,warm)
- const cuffs=batch('Polsini',new T.CylinderGeometry(1,1,1,6),n*2,cast,warm)
- const joints=batch('Gomiti',new T.SphereGeometry(1,6,4),n*2,cast,warm)
+ const cloth=batch('Maniche',sleeveShape(false,high),n*2)
+ const cuffs=batch('Polsini',sleeveShape(true,high),n*2)
  const strings=batch('Archi',bowed(high),n,stage,polished)
  const principal=batch('Archi · tavola armonica',bowed(high,true),2,stage,polished)
  const bows=batch('Archetti',horsehair(),n,stage,polished)
@@ -538,35 +635,35 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const sticks=batch('Bacchette',new T.CylinderGeometry(.005,.009,1,7),9,stage,warm)
  const felt=batch('Feltri',new T.SphereGeometry(.027,7,5),8,stage,warm)
  const up=new T.Vector3(0,1,0),axis=new T.Vector3(),elbow=new T.Vector3(),bend=new T.Vector3()
- const shoulder=new T.Vector3(),sleeve=new T.Vector3(),wrist=new T.Vector3(),tip=new T.Vector3()
+ const shoulder=new T.Vector3(),wrist=new T.Vector3(),tip=new T.Vector3()
+ const pivot=new T.Matrix4(),torso=new T.Matrix4(),pose=new T.Euler(0,0,0,'YXZ')
  const headSpace=new T.Matrix4(),mount=new T.Matrix4(),frogSpace=new T.Matrix4()
  const endPin=new T.Vector3(),lean=new T.Euler(0,0,0,'YXZ')
- function bone(mesh:T.InstancedMesh,space:T.Matrix4,a:T.Vector3,b:T.Vector3,r:number,color:number){
+ function bone(mesh:T.InstancedMesh,space:T.Matrix4,a:T.Vector3,b:T.Vector3,r:number,color?:number){
   axis.subVectors(b,a)
   local.position.lerpVectors(a,b,.5);local.scale.set(r,axis.length()+.003,r)
   local.quaternion.setFromUnitVectors(up,axis.normalize());local.updateMatrix()
   put(mesh,basis.multiplyMatrices(space,local.matrix),color)
  }
  // Solve each pair of rigid arm bones backwards from the key, bow frog or baton.
- function arm(space:T.Matrix4,s:number,y:number,z:number,skin:number,palm:number,near:boolean,turn=0,gripped=false){
+ function arm(space:T.Matrix4,s:number,y:number,z:number,skin:number,palm:number,near:boolean,turn=0,gripped=false,lead=false){
   shoulder.set(s*.192,y,z)
+  if(lead)shoulder.applyMatrix4(pivot)
   axis.subVectors(wrist,shoulder)
   const reach=axis.length()
   axis.normalize();bend.set(s*.43,-1,-.16)
   bend.addScaledVector(axis,-bend.dot(axis)).normalize()
   elbow.lerpVectors(shoulder,wrist,.495).addScaledVector(bend,Math.sqrt(Math.max(.001,.309**2-.25*reach**2)))
-  sleeve.lerpVectors(elbow,wrist,.872)
-  bone(cloth,space,shoulder,elbow,.072,ink)
-  bone(cloth,space,elbow,sleeve,.063,ink)
-  bone(cuffs,space,sleeve,wrist,.043,shirt)
-  place(joints,space,elbow.x,elbow.y,elbow.z,0,0,0,.062,.063,.061,ink)
-  if(!gripped)place((near?fingers:hands)[s<0?0:1],space,wrist.x,wrist.y,wrist.z,palm,turn,s*.087,1,1,1,skin)
+  bone(cloth,space,shoulder,elbow,.072)
+  bone(cuffs,space,elbow,wrist,.064)
+  if(!gripped)place(near?fingers[s<0?0:1]:hands,space,wrist.x,wrist.y,wrist.z,palm,turn,s*.087+(!near&&s<0?PI:0),1,1,1,skin)
  }
  let parked=false
  return (seconds:number,phase:string,age:number,visible:boolean)=>{
   if(parked&&!visible)return
   parked=!visible
   cast.visible=visible
+  seats.count=visible?n*3:n
   const returning=phase==='resolve'
   const alarm=phase==='alarm',playing=phase==='concert'||returning&&age>=codaStart
   const frozen=phase==='stand'||phase==='centre'||alarm
@@ -623,12 +720,23 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
    const phrase=cello?sin((beat-lag)*PI*.5)*energy*movement:0
    const watch=cello?(1-ease(beat,3.8,4.7)+ease(beat,15.2,16.3))*(1-stop):0
    if(visible){
-    place(index===1?silk:shells,space,0,h,forward,0,0,0,style%2?.94:1,1,1)
+    if(lead){
+     // Counterbalance the baton about a lumbar pivot. Keep the pelvis
+     // over the podium and carry the shoulder sockets and head together.
+     const drive=energy*movement
+     pose.set(.052+.059*drive*cos((beat+.1)*tau),-.112*drive*sin(beat*PI*.5),.054*drive*sin((beat-.3)*PI*.5))
+     pivot.makeRotationFromEuler(pose)
+     tip.set(0,.588+h,forward)
+     pivot.setPosition(bend.copy(tip).sub(shoulder.copy(tip).applyMatrix4(pivot)))
+     torso.multiplyMatrices(space,pivot)
+    }
+    const body=lead?torso:space
+    place(lead?tailcoat:index===1?silk:shells,body,0,h,forward,0,0,0,style%2?.94:1,1,1)
     const nod=.067+(keys?.212:0)+(pulse*.061*energy+words*.051)*movement+(cello?.12*(1-watch)+.042*phrase:0)
     const turn=(bow&&!low?.16*energy:0)+sin(t*.72)*.045*movement+glance*(reduced?.57:1)+(cello?.14-.38*watch:0)
     const cant=cello?.06+.051*phrase:bow&&!low?-.062-.148*energy:0
     const portrait=portraits.get(index)
-    place(portrait??faces[style],space,cello?-.019-.012*phrase:0,1.246+h,.047+forward,nod,turn,cant)
+    place(portrait??faces[style],body,cello?-.019-.012*phrase:0,1.246+h,.047+forward,nod,turn,cant)
     headSpace.copy(basis)
     const blink=Math.abs(sin((t+p.phase)*.784+.29*sin(t*.61)))
     const open=ease(blink,0,.074)
@@ -727,8 +835,16 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
       else wrist.set(.259+.094*force*cos(PI*beat/2),1.236+.14*force*(1-sin(beat*PI/4)),.33+.053*figure)
       if(s<0){
        tip.set(wrist.x+.127+.058*figure,wrist.y+.221+reach*.37-.091*stroke*force,wrist.z+.251)
-       bone(sticks,space,wrist,tip,1,shirt)
+       // Preserve the scored tip trajectory exactly. Take up its movement
+       // at the wrist, never by stretching the conductor's baton or fingers.
+       axis.subVectors(tip,wrist).normalize()
+       wrist.copy(tip).addScaledVector(axis,-batonLength)
+       local.position.copy(wrist);local.scale.setScalar(1)
+       local.quaternion.setFromUnitVectors(up,axis);local.updateMatrix()
+       put(wand,basis.multiplyMatrices(space,local.matrix))
       }
+      arm(space,s,.925+h,forward,skins[style],-.62-force*.34*figure,true,-.41+.22*force*stroke,s<0,true)
+      continue
      }else if(keys){
       const next=Math.min(returning?24:19,Math.floor(beat)+1)
       const strike=s===(pianoNote(beat)<55?1:-1)

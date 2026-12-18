@@ -1,6 +1,7 @@
 import {award,finishJourney} from '../awards-game'
 import {readMemory,rememberChoice} from './filo-memory'
 import {hold} from '../hold'
+import {gamepad,gamepadMenu} from './gamepad'
 import {prepare} from './staging'
 import {lightScene,sampling} from './quality'
 import {compactDevice,graphics,graphicsControl} from '../graphics-profile'
@@ -130,17 +131,31 @@ export function run(host:HTMLElement,o:Options){
  const dial=cluster(ui,o.lang)
  const nav=make('div',root,'nav'),pause=btn(nav,'round','Ⅱ',()=>menu('pause')),exit=btn(nav,'round','×',o.onExit)
  pause.setAttribute('aria-label',t.pause);exit.setAttribute('aria-label',t.exit)
- let seenActions:World['actions']
+ let seenActions:World['actions'],choice=0
+ const controller=gamepad()
+ let padAvailable=typeof navigator.getGamepads==='function',padPresent=false,hintUntil=0,verb=''
  const options=make('div',ui,'choices')
+ function labelChoices(){
+  const active=controller.active()
+  seenActions?.forEach(({label},i)=>{
+   const b=options.children[i] as HTMLButtonElement
+   if(!b)return
+   const selected=active&&choice===i
+   b.textContent=(selected?(options.children.length>1?'‹ X ›  ':'X  '):active||touch?'':String(i+1)+' · ')+label
+   b.style.outline=selected?'2px solid #98fdfd':''
+  })
+ }
  function choices(){
   if(w.actions===seenActions)return
   const hadFocus=options.contains(document.activeElement)
+  if(w.actions?.length!==seenActions?.length||w.actions?.some((a,i)=>a.label!==seenActions?.[i]?.label))choice=0
   seenActions=w.actions;options.replaceChildren()
   root.classList.toggle('cr-stage',chapter===3&&!!seenActions)
   root.classList.toggle('cr-watch',chapter===2&&!!seenActions)
   root.classList.toggle('cr-choose',chapter!==2&&!!seenActions)
   root.classList.toggle('cr-meeting',chapter===6&&w.cinematic&&!!seenActions)
-  seenActions?.forEach(({label,run},index)=>btn(options,'choice',(touch?'':String(index+1)+' · ')+label,run))
+  seenActions?.forEach(({label,run})=>btn(options,'choice',label,run))
+  labelChoices()
   if(hadFocus)(options.querySelector('button')??canvas).focus({preventScroll:true})
  }
  const actions=make('div',ui,'actions')
@@ -158,6 +173,87 @@ export function run(host:HTMLElement,o:Options){
  const overlay=make('section',root,'panel');overlay.tabIndex=-1
  for(const e of [objective,detail,text,overlay,use,jump])e.dir='auto'
  const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
+ const padHelp=`LS  ${t.move}    RS  ${t.turn}    RT  ${uiText.run}    A  ${uiText.use}    Y  ${uiText.light}    B  ${uiText.skip}    ☰  ${t.pause}    ◀ ▶  /  LB RB  →  X`
+ const menuHelp=padHelp+'\n↑ ↓   ·   RS ↕   ·   A  '+uiText.use+'   ·   ☰ / B  '+t.resume
+ make('style',root,'pad-rules','.cr-gamepad .cr-panel :focus{outline:2px solid #98fdfd;outline-offset:3px}body:has(.cr-gamepad) #acknowledgements :focus{outline:2px solid currentColor;outline-offset:3px}')
+ function showMapping(){
+  const active=controller.active()
+  root.classList.toggle('cr-gamepad',active)
+  tip.textContent=active?padHelp:shortcuts+'\n'+uiText.lock
+  const help=overlay.querySelector('.cr-help')
+  if(state==='pause'&&help)help.textContent=active?menuHelp:touch?uiText.touch:tip.textContent
+  light.textContent=active?'Y ◉':'F ◉'
+  sprint.textContent=(active?'RT  ':'')+uiText.run
+  jump.textContent=(active?'B  ':'')+uiText.skip
+  use.textContent=(active?'A  ':touch?'':'E  ')+(verb||uiText.use)
+  hintUntil=elapsed+7
+  labelChoices()
+ }
+ function manual(){
+  if(controller.active()){controller.release(true);showMapping()}
+ }
+ root.addEventListener('pointerdown',manual,{signal,capture:true})
+ window.addEventListener('keydown',manual,{signal,capture:true})
+ function poll(scope:HTMLElement=host){
+  if(!padAvailable||document.hidden||!document.hasFocus())return
+  if(document.activeElement!==document.body&&!scope.contains(document.activeElement)){
+   controller.release();return
+  }
+  const was=controller.active()
+  let stateOfPads:ReadonlyArray<Gamepad|null>
+  try{stateOfPads=navigator.getGamepads()??[]}catch{padAvailable=false;stateOfPads=[]}
+  padPresent=stateOfPads.some(p=>p?.connected&&p.mapping==='standard')
+  const p=controller.read(stateOfPads)
+  if(was!==controller.active()){
+   showMapping()
+   if(was&&state==='play')menu('pause')
+   else if(!was&&state==='play')unlock()
+  }
+  return p
+ }
+ let credits:HTMLDialogElement|undefined,menuTime=0
+ function openCredits(){
+  document.dispatchEvent(new Event('cm:credits'))
+  // The credits are a sibling of #game. Route only the dialog opened
+  // from this menu, and wait for neutral at both sides of the transition.
+  const layer=document.querySelector<HTMLDialogElement>('#acknowledgements[open]')
+  if(!layer||credits)return
+  credits=layer;controller.release()
+  layer.addEventListener('close',()=>{
+   credits=undefined;controller.release()
+   if(controller.active()&&!overlay.hidden)overlay.querySelector<HTMLButtonElement>('.cr-acknowledge')?.focus()
+  },{once:true,signal})
+ }
+ function menuInput(now:number){
+  if(!padAvailable||signal.aborted||state==='play'||overlay.hidden)return
+  const p=poll(credits??host)
+  const dt=clamp(now-menuTime,0,50);menuTime=now
+  if(padPresent)frame=requestAnimationFrame(menuInput)
+  if(!p)return
+  if(credits&&!credits.open)return
+  if(p.lookY){
+   const page=credits?.querySelector<HTMLElement>('#parchment')??overlay
+   page.scrollTop+=p.lookY*dt*.64
+  }
+  if(credits){
+   if(p.pause||p.skip)credits.close()
+   else gamepadMenu(credits,p)
+   return
+  }
+  if(state==='pause'&&(p.pause||p.skip)){resume();return}
+  gamepadMenu(overlay,p)
+ }
+ function checkMenu(){
+  if(!padAvailable||!['pause','end','dead','fail'].includes(state))return
+  cancelAnimationFrame(frame);frame=requestAnimationFrame(menuInput)
+ }
+ window.addEventListener('gamepadconnected',e=>{if(e.gamepad.mapping==='standard')checkMenu()},{signal})
+ window.addEventListener('focus',checkMenu,{signal})
+ window.addEventListener('gamepaddisconnected',e=>{
+  if(!controller.active(e.gamepad.index))return
+  manual()
+  if(state==='play')menu('pause')
+ },{signal})
  root.classList.toggle('cr-touch',touch)
  const pads=[0,1].map(i=>{
   const pad=make('div',ui,'pad');pad.classList.add(i?'cr-right':'cr-left')
@@ -245,10 +341,12 @@ export function run(host:HTMLElement,o:Options){
   }
  },{signal})
  function reset(){
+  controller.release()
   unlock()
   releaseUse();keys.clear();finger=undefined;pressedAt=undefined;held=tap=skip=runFast=false;pads.forEach(f=>f())
  }
  const code=(k:string)=>Number(keys.has(k))
+ const mixAxis=(base:number,axis=0)=>axis?clamp(base+axis,-1,1):base
  window.addEventListener('keydown',e=>{
   if(state==='pause'&&e.code==='KeyP'&&!e.repeat&&host.contains(document.activeElement)){
    e.preventDefault();resume();return
@@ -270,6 +368,7 @@ export function run(host:HTMLElement,o:Options){
  },{signal,capture:true})
  window.addEventListener('keyup',e=>keys.delete(e.code),{signal})
  const suspend=()=>{
+  controller.release()
   if(state==='play')menu('pause')
   else if(state==='loading'&&ashore){ashore.pause();sound.pause()}
  }
@@ -288,7 +387,8 @@ export function run(host:HTMLElement,o:Options){
  function hud(a:string,b='',c=''){
   if(objective.textContent!==a)objective.textContent=a
   if(detail.textContent!==b)detail.textContent=b
-  const label=(touch?'':'E  ')+(c||uiText.use)
+  verb=c
+  const label=(controller.active()?'A  ':touch?'':'E  ')+(c||uiText.use)
   if(use.textContent!==label)use.textContent=label
   use.classList.toggle('cr-live',!!c);root.classList.toggle('cr-beacon',!!c)
  }
@@ -349,7 +449,7 @@ export function run(host:HTMLElement,o:Options){
   if(next==='loading'||next==='lost'){make('p',overlay,'wait','···');return}
   if(next==='pause'){
    btn(overlay,'main',t.resume,resume)
-   make('p',overlay,'help',touch?uiText.touch:tip.textContent!)
+   make('p',overlay,'help',controller.active()?menuHelp:touch?uiText.touch:tip.textContent!)
    row(t.sensitivity,sens,.15,2.4,v=>sens=v)
    row(t.volume,volume,0,1,v=>{volume=v;o.setVolume(v);levels()})
    option(site.music,music,v=>{music=v;levels()})
@@ -377,11 +477,13 @@ export function run(host:HTMLElement,o:Options){
    })
    btn(overlay,'next',t.exit,o.onExit)
   }
-  btn(overlay,'acknowledge',site.credits,()=>document.dispatchEvent(new Event('cm:credits')))
+  btn(overlay,'acknowledge',site.credits,openCredits)
   overlay.querySelector('button')?.focus()
+  if(padAvailable)frame=requestAnimationFrame(menuInput)
  }
  function resume(){
   if(!l||signal.aborted||document.hidden)return
+  cancelAnimationFrame(frame);controller.release()
   if(pendingSize)resize()
   state='play';overlay.hidden=true;pause.hidden=false;ui.hidden=false;last=performance.now()
   canvas.focus({preventScroll:true});sound.resume();clock=sound.now()-elapsed
@@ -531,13 +633,33 @@ export function run(host:HTMLElement,o:Options){
  }
  function draw(now:number){
   if(state!=='play'||!l)return
+  const pad=poll()
+  if(state!=='play')return
+  if(pad?.pause){menu('pause');return}
   const delta=now-last,dt=clamp(delta*.001,0,.05)
   last=now;elapsed=chapter===0?Math.max(elapsed+dt,sound.now()-clock):elapsed+dt
   const next=resolution.sample(delta)
   if(next!==ratio){ratio=next;r.setPixelRatio(next)}
   const horizontal=code('ArrowRight')-code('ArrowLeft'),vertical=code('ArrowDown')-code('ArrowUp')
-  if(!w.cinematic||w.gaze)steer((lookX+horizontal)*dt*610,(lookY+(w.gaze?vertical:0))*dt*500,true)
-  const f={dt,now:performance.now(),pressedAt,mediaDt:clamp(delta*.001,0,.25),time:elapsed,looking:!!finger?.drag,forward:code('KeyW')-code('KeyS')-vertical+walkZ,right:code('KeyD')-code('KeyA')+walkX+(w.driving?horizontal:0),run:runFast||keys.has('ShiftLeft')||keys.has('ShiftRight'),use:tap||held||keys.has('KeyE'),pressed:tap,light:lantern,skip}
+  if(pad){
+   if(pad.light)lantern=!lantern
+   if(pad.skip)skip=true
+   if(pad.pressed)activate()
+   if(w.actions?.length&&w.actions===seenActions){
+    if(pad.choice){choice=(choice+pad.choice+w.actions.length)%w.actions.length;labelChoices()}
+    if(pad.choose){
+     try{w.actions[choice]?.run()}catch(e){console.error(e);menu('fail');return}
+     if(signal.aborted||state!=='play')return
+    }
+   }
+  }
+  if(!w.cinematic||w.gaze)steer((lookX+horizontal+(pad?.lookX??0))*dt*610,(lookY+(w.gaze?vertical:0)+(pad?.lookY??0))*dt*500,true)
+  const f={dt,now:performance.now(),pressedAt,mediaDt:clamp(delta*.001,0,.25),time:elapsed,
+   looking:!!finger?.drag||!!pad?.lookX||!!pad?.lookY,
+   forward:mixAxis(code('KeyW')-code('KeyS')-vertical+walkZ,pad?.forward),
+   right:mixAxis(code('KeyD')-code('KeyA')+walkX+(w.driving?horizontal:0),pad?.right),
+   run:runFast||keys.has('ShiftLeft')||keys.has('ShiftRight')||!!pad?.run,
+   use:tap||held||keys.has('KeyE')||!!pad?.use,pressed:tap,light:lantern,skip}
   pressedAt=undefined;tap=skip=false
   if(elapsed>speech)text.textContent=''
   try{
@@ -593,7 +715,8 @@ export function run(host:HTMLElement,o:Options){
    root.classList.toggle('cr-reading',reading)
    root.classList.toggle('cr-film',w.cinematic)
    if(locked&&(w.cinematic||w.actions||w.driving))unlock()
-   root.classList.toggle('cr-driving',!!w.driving);jump.hidden=!w.cinematic||!!w.driving||reading||(chapter===3&&!!w.actions);tip.hidden=touch||elapsed>7||w.cinematic
+   root.classList.toggle('cr-driving',!!w.driving);jump.hidden=!w.cinematic||!!w.driving||reading||(chapter===3&&!!w.actions)
+   tip.hidden=controller.active()?elapsed>hintUntil||!!w.actions:touch||elapsed>7||w.cinematic
    light.setAttribute('aria-pressed',String(lantern));sprint.setAttribute('aria-pressed',String(f.run))
    bar.style.transform='scaleX('+clamp(w.hp/1200,0,1)+')'
    count.textContent=Math.round(w.hp)+' HP'

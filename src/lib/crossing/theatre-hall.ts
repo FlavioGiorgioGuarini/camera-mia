@@ -25,6 +25,38 @@ function surface(n:number,m:number,point:(u:number,v:number)=>Point){
  return g
 }
 
+// Bake the amber cone, off-centre grazing falloff and moulding reveals once.
+// One opaque plaster layer replaces the stack of additive light cards.
+function acousticShell(high:boolean){
+ const w=high?128:64,h=w*4,pixels=new Uint8ClampedArray(4*w*h)
+ const {exp,min,max,sqrt}=Math
+ let seed=1903
+ for(let j=0;j<h;j++){
+  const y=(j+.5)/h
+  for(let i=0;i<w;i++){
+   const x=(i+.5)/w*2-1,u=abs(x),k=(j*w+i)*4
+   const arch=.832+.115*sqrt(max(0,1-(u/.87)**2))
+   const inset=min((.87-u)*.13,arch-y,y-.063)
+   const penumbra=.6+.4*T.MathUtils.smoothstep(inset,-.016,.031)
+   const relief=inset<-.008?.69:inset<-.004?1.27:inset<.002?.54:inset<.007?1.09:1
+   const feather=.4+.6*T.MathUtils.smoothstep(y,.028,.14)
+   const shade=penumbra*relief*feather*(1-.46*y)
+   const beam=(x-.062*y)/(.19+1.23*y)
+   const light=exp(-beam*beam-((y-.184)**2)*7.3)*shade
+   const flame=exp(-x*x*18-((y-.121)**2)*76)
+   const dust=((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296-.5)*8
+   pixels[k]=151*shade+185*light+42*flame+dust
+   pixels[k+1]=81*shade+133*light+65*flame+dust
+   pixels[k+2]=73*shade+60*light+54*flame+dust
+   pixels[k+3]=255
+  }
+ }
+ const map=new T.DataTexture(new Uint8Array(pixels.buffer),w,h)
+ map.name='IX · Conchiglia acustica';map.colorSpace=T.SRGBColorSpace
+ map.generateMipmaps=true;map.minFilter=T.LinearMipMapLinearFilter;map.magFilter=T.LinearFilter;map.needsUpdate=true
+ return map
+}
+
 export function theatreHall(scene:T.Scene,high:boolean){
  const {hall,maps,finish,ivoryPlaster,gilt,timber,damask,relief,velvet,light,crystal,lit,cube,plane,ball,shaft,bevel,local,place,box,sconce,submit}=workshop(scene,high,'IX · Sala')
  function at(bay:number,r:number,y:number){
@@ -133,10 +165,22 @@ export function theatreHall(scene:T.Scene,high:boolean){
  place(plaques,finish(.45,.2,maps.labels),white,0,0,0)
  // The stage deck ends flush with the two approach ramps at z=-12.
  box(0x301317,0,.597,-18,22,1.19,12)
- const deck=new T.PlaneGeometry(22,12).rotateX(-PI/2)
+ // Falloff towards the wings and the back of the orchestra. Leave both
+ // approach ramps readable, without a shadow pass or more lights.
+ const deck=new T.PlaneGeometry(22,12,high?26:14,high?14:8).rotateX(-PI/2)
  const st=deck.getAttribute('uv')
- for(let i=0;i<st.count;i++)st.setXY(i,st.getX(i)*6,st.getY(i)*8)
- place(deck,timber,0xf3dec9,0,1.2,-18)
+ const wash=new Float32Array(st.count*3)
+ for(let i=0;i<st.count;i++){
+  const u=st.getX(i),v=st.getY(i),x=u*22-11,z=v*12
+  const front=1-.6*T.MathUtils.smoothstep(z,2,9)
+  const pool=Math.exp(-.067*x*x-.163*(z-2.67)**2)
+  const light=front*(.76-.42*T.MathUtils.smoothstep(abs(x),5,10))+.37*pool
+  wash[i*3]=light;wash[i*3+1]=light*.94;wash[i*3+2]=light*.92+.066
+  st.setXY(i,u*6,v*8)
+ }
+ deck.setAttribute('color',new T.BufferAttribute(wash,3))
+ const stageBoards=timber.clone();stageBoards.vertexColors=true
+ place(deck,stageBoards,0xf3dec9,0,1.2,-18)
  box(0x462118,0,.59,-11.99,15.95,1.173,.096)
  const apron=new T.PlaneGeometry(15.94,.85),apronUV=apron.getAttribute('uv')
  for(let i=0;i<apronUV.count;i++)apronUV.setX(i,apronUV.getX(i)*5)
@@ -162,20 +206,29 @@ export function theatreHall(scene:T.Scene,high:boolean){
    box(0x4f1220,s*12.52,i*3+1.4,-11.935,2.43,2.224,.035,velvet)
   }
  }
- local.makeTranslation(0,0,-.249)
- for(let i=-5;i<=5;i++){
-  const x=i*1.98
-  box(abs(i)%2?0xa95949:0x9e4440,x,6.1,-23.957,1.97,9.8,.091)
-  box(0x734234,x,5.97,-23.797,1.55,8.69,.251)
-  box(0xffddb4,x,6.28,-23.655,1.31,7.86,.049)
+ const shell=finish(.79,0,acousticShell(high))
+ // Nine facets turn the reflected sound towards the house. Each bay is
+ // tangent to z=.018x², with shared edges at the midpoints.
+ for(let i=-4;i<=4;i++){
+  const x=i*2.39,yaw=-Math.atan(.036*x),width=2.39/cos(yaw)
+  local.makeRotationY(yaw).setPosition(x,0,-23.77+.018*x*x)
+  box(0x652639,0,6.1,-.068,width+.018,9.8,.134)
+  place(plane,shell,[0xffefdc,0xf0f0f8,0xffdac7,0xeccbbb,0xb0a1a1][abs(i)],0,6.08,.014,width-.12,8.73)
+  box(0x663121,0,1.61,.043,width,.81,.21)
+  box(brass,0,2.035,.119,width,.059,.19,gilt)
   for(const s of [-1,1]){
-   place(shaft,ivoryPlaster,bone,x+s*.687,6.2,-23.576,.205,8.57,.205)
-   for(const y of [2.05,10.36])place(bevel,gilt,gold,x+s*.687,y,-23.577,.35,.29,.35)
+   const a=s*(width*.5-.211)
+   place(shaft,ivoryPlaster,0xc39c7c,a,6.2,.108,.225,8.43,.225)
+   for(const y of [2.148,10.182]){
+    place(bevel,gilt,brass,a,y,.108,.364,.326,.364,0,0,y>6?PI:0)
+    if(high)box(gold,a,y+(y>6?.18:-.18),.108,.407,.072,.414,gilt)
+   }
   }
-  if(high)place(plane,lit,0xffbc75,x,3.6,-23.52,1.65,8.13)
+  box(0xb78a63,0,10.71,.095,width+.04,.65,.557)
+  box(brass,0,10.407,.121,width+.04,.106,.64,gilt)
+  box(gold,0,11.081,.129,width+.04,.117,.827,gilt)
+  if(high)for(let k=-2;k<=2;k++)box(0xddb585,k*width/5,10.944,.412,.153,.213,.186)
  }
- box(0xe4c3a5,0,11.1,-23.572,22,.5,.75)
- box(gold,0,10.758,-23.549,22,.17,.817,gilt)
  local.identity()
  // Pleats curve in depth and spread towards each weighted hem.
  const wave=(u:number)=>sin(tau*u)*.73+sin(tau*2*u+.4)*.23+cos(tau*3*u)*.07

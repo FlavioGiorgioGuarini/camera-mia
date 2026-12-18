@@ -1,0 +1,32 @@
+name: Firefox QA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24.11.1
+          package-manager-cache: false
+      - run: npm ci --no-fund --no-audit
+      - run: ./node_modules/.bin/playwright install firefox
+      - run: npm run build
+      - name: Colosseum exit and MX Master 4 inspection
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          HEADED: '1'
+        run: |
+          ./node_modules/.bin/astro preview --host 127.0.0.1 --port 4321 --background
+          trap './node_modules/.bin/astro preview stop' EXIT
+          curl --retry 10 --retry-delay 1 --retry-connrefused -fsS -o /dev/null http://127.0.0.1:4321/camera-mia/it/
+          xvfb-run -a node scripts/check-visit.mjs firefox

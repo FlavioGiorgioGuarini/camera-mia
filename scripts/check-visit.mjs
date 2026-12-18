@@ -1,0 +1,74 @@
+// Exercise a local Astro preview with an isolated browser context and a test save.
+import assert from 'node:assert/strict'
+import {firefox,chromium,webkit} from 'playwright'
+const engine=process.argv[2]||'firefox'
+const address='http://127.0.0.1:4321/camera-mia/it/'
+const browser=await ({firefox,chromium,webkit})[engine].launch({
+ headless:process.env.HEADED!=='1',
+ executablePath:process.env.BROWSER_PATH||undefined
+})
+try{
+ const ctx=await browser.newContext({viewport:{width:960,height:640},reducedMotion:'reduce'})
+ const p=await ctx.newPage()
+ const errors=[]
+ p.on('pageerror',e=>errors.push(e.message))
+ p.on('response',r=>{if(r.status()>=400)errors.push([r.status(),new URL(r.url()).pathname])})
+ p.on('console',m=>{if(/GL_INVALID|WebGL: INVALID|Error creating WebGL context/i.test(m.text()))errors.push(m.text().slice(0,160))})
+ p.setDefaultTimeout(75000)
+ console.log(engine,browser.version())
+ await p.addInitScript(()=>{
+  if(!localStorage.getItem('cm.crossing.1')){
+   localStorage.setItem('cm.crossing.1',JSON.stringify({chapter:2,data:{area:'vault',food:7,meters:16,count:0,bells:3}}))
+  }
+  window.roomFrames=0
+  const gl=WebGL2RenderingContext.prototype,clear=gl.clear
+  gl.clear=function(...args){
+   if(this.canvas.closest?.('#world'))roomFrames++
+   return clear.apply(this,args)
+  }
+ })
+ await p.goto(address+'?cm-retry=1#domain-2')
+ const opened=p.locator('#card[open] .primary')
+ await opened.waitFor()
+ const epoch=await p.evaluate(()=>performance.timeOrigin)
+ const webgl=await p.evaluate(()=>{
+  const g=document.createElement('canvas').getContext('webgl2')
+  if(!g)return false
+  g.getExtension('WEBGL_lose_context')?.loseContext()
+  return true
+ })
+ assert(webgl,'WebGL2 unavailable on this runner')
+ await opened.click()
+ await p.waitForSelector('.cr-use.cr-live')
+ await p.locator('.cr-nav button').first().click()
+ await p.waitForSelector('.cr-panel .cr-main')
+ await p.locator('.cr-panel [data-graphics]').selectOption('medium')
+ await p.locator('.cr-panel .cr-main').click()
+ await p.locator('.cr-use.cr-live').click()
+ await p.waitForFunction(()=>document.querySelector('.cr-objective')?.textContent.includes('1/12'))
+ await p.keyboard.press('Escape')
+ await p.waitForSelector('html:not([data-arriving]) #visit[open] #menu')
+ await p.waitForFunction(()=>roomFrames>=4)
+ assert.equal(await p.evaluate(()=>performance.timeOrigin),epoch)
+ assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('cm.crossing.1')).data.count),1)
+ assert.equal(await p.evaluate(()=>localStorage.getItem('cm.graphics.1')),'medium')
+ console.log('Colosseum pickup, pause, quality, Esc, save and studio rendering passed')
+ await p.goto(address+'?inspect=mx-master-4')
+ await p.locator('[data-mx-tour=start]').click()
+ const parts=new Set()
+ for(let n=1;n<=4;n++){
+  await p.waitForSelector('[data-mx-guide][data-state=manual][data-step="'+n+'"]')
+  const ids=await p.locator('[data-mx-tour=detail]').evaluateAll(buttons=>buttons.map(b=>b.dataset.part))
+  ids.forEach(id=>parts.add(id))
+  if(n<4)await p.locator('[data-mx-tour=next]').click()
+ }
+ assert.equal(parts.size,12)
+ await p.locator('[data-mx-tour=detail]').first().click()
+ await p.keyboard.press('Escape')
+ await p.waitForSelector('#card[open]',{state:'detached'})
+ await p.waitForSelector('#visit[open] #menu')
+ assert(await p.evaluate(()=>JSON.parse(localStorage.getItem('cm.trophies.2')).earned['room.exploded']>0))
+ assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('cm.crossing.1')).data.count),1)
+ assert.deepEqual(errors,[])
+ console.log('Master 4, four stops, twelve parts, reduced motion, trophy and Esc passed')
+}finally{await browser.close()}
