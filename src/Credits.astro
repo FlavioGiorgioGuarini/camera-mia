@@ -9,6 +9,23 @@ const danceThanks:Record<string,string>={
  ja:'CINE XVII のダンスフロアに命を吹き込んでくれたアーティストの皆さんに感謝します。',ko:'CINE XVII 댄스 플로어에 생명을 불어넣어 주신 아티스트 여러분께 감사드립니다.',
  'zh-Hans':'感谢为 CINE XVII 舞池注入活力的艺术家们。',sw:'Asanteni wasanii mlioleta uhai kwenye ukumbi wa dansi wa CINE XVII.'
 }
+const releaseCredits:Record<string,[string,string,string]>={
+ it:['Conversione e animazione','New York sommersa','Cover strumentale · Produzione e licenza del nuovo master'],
+ en:['Conversion and animation','Drowned New York','Instrumental cover · New master production and licensing'],
+ fr:['Conversion et animation','New York engloutie','Reprise instrumentale · Production et licence du nouvel enregistrement'],
+ es:['Conversión y animación','Nueva York sumergida','Versión instrumental · Producción y licencia de la nueva grabación'],
+ 'pt-BR':['Conversão e animação','Nova York submersa','Versão instrumental · Produção e licença da nova gravação'],
+ pl:['Konwersja i animacja','Zatopiony Nowy Jork','Wersja instrumentalna · Produkcja i licencja nowego nagrania'],
+ uk:['Конвертація та анімація','Затоплений Нью-Йорк','Інструментальна версія · Виробництво та ліцензія на новий запис'],
+ ru:['Конвертация и анимация','Затопленный Нью-Йорк','Инструментальная версия · Производство и лицензия на новую запись'],
+ ar:['التحويل والتحريك','نيويورك الغارقة','نسخة موسيقية · إنتاج التسجيل الجديد وترخيصه'],
+ he:['המרה והנפשה','ניו יורק המוצפת','גרסה אינסטרומנטלית · הפקת ההקלטה החדשה ורישויה'],
+ ja:['変換・アニメーション','水没したニューヨーク','インストゥルメンタルカバー · 新録音源の制作とライセンス'],
+ ko:['변환 및 애니메이션','물에 잠긴 뉴욕','연주곡 커버 · 새 음원 제작 및 라이선스'],
+ 'zh-Hans':['转换与动画制作','沉没的纽约','器乐翻奏 · 新录音制作与授权'],
+ sw:['Ubadilishaji na uhuishaji','New York iliyozama','Toleo la ala · Utayarishaji na leseni ya rekodi mpya']
+}
+const [animation,city,master]=releaseCredits[lang]??releaseCredits.it
 const floorArtists=[
  ['Biped robot', 'Willy Decarpentrie', 'biped-robot-801d2a245e4a4405a0c2152b35b5e486'],
  ['Sci-fi O.B. Robot Unit TH-ICC02 (animated)', 'Jungle Jim', 'sci-fi-ob-robot-unit-th-icc02-animated-6c0764c2bc4c4aaa8e03ba1653f455a6'],
@@ -37,7 +54,7 @@ const floorArtists=[
     <p>Macintosh Classic (1991) · Daniel O’Neil · CC BY 4.0<br/>Old Keyboard · T4iri · CC BY-NC 4.0</p>
     <p data-dyson-credit>
      <a href="https://sketchfab.com/3d-models/dyson-hotcool-fan-f31f9a62d4f64d2293d3e3969a30737e" target="_blank" rel="noopener noreferrer">Dyson Hot+Cool Fan · Mr. Max ↗</a><br/>
-     <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · {lang==='it'?'Conversione e animazione':'Conversion and animation'} · Camera mia
+     <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · <bdi>{animation}</bdi> · <bdi>{t.myRoom}</bdi>
     </p>
     <p>DOMAIN II · <a href="https://pixabay.com/music/phonk-phonk-aggressive-drift-night-573644/" target="_blank" rel="noopener noreferrer">Phonk Aggressive Drift Night · alex-morgan ↗</a></p>
     <p>DOMAIN II · Dodge Challenger SRT Hellcat · Hellcat Mix · 120 BPM<br/>
@@ -56,13 +73,13 @@ const floorArtists=[
      · <a href={base+'licenses.txt'} target="_blank" rel="noopener noreferrer">GLB · {lang==='it'?'colori e animazioni':'colour & animation'} ↗</a>
     </p>
     <p data-flight-artists>
-     DOMAIN IV · {lang==='it'?'New York sommersa':'Drowned New York'}<br/>
-     {lang==='it'?'Grazie a':'Thanks to'} <a href="https://sketchfab.com/3d-models/liberty-chica-04f6472f66e24d128fbef4872cd6abc4" target="_blank" rel="noopener noreferrer">OrangeSauceu · Liberty Chica ↗</a>
+     DOMAIN IV · <bdi>{city}</bdi><br/>
+     <bdi>{t.thanks}</bdi> · <a href="https://sketchfab.com/3d-models/liberty-chica-04f6472f66e24d128fbef4872cd6abc4" target="_blank" rel="noopener noreferrer">OrangeSauceu · Liberty Chica ↗</a>
      · <a href="https://sketchfab.com/3d-models/gojira-b82d93499eca4414b6292f42d72840fa" target="_blank" rel="noopener noreferrer">Ready player mecha · gojira ↗</a>
      · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a><br/>
      <a href="https://www.youtube.com/watch?v=s7ZsYe5Uwg0" target="_blank" rel="noopener noreferrer">Prison Song · System Of A Down ↗</a>
      · Daron Malakian · Serj Tankian<br/>
-     {lang==='it'?'Cover strumentale · Produzione e licenza del nuovo master':'Instrumental cover · New master production and licensing'} · ℗ 2026 Flavio Giorgio Guarini
+     <bdi>{master}</bdi> · ℗ 2026 Flavio Giorgio Guarini
     </p>
     <p data-forest-artists>DOMAIN I · <bdi>{t.thanks}</bdi><br/>
      <a href="https://sketchfab.com/3d-models/gmod-slender-man-pill-pack-model-7e0597c1c8ed4676a0946a6851342015" target="_blank" rel="noopener noreferrer">Gmod Slender Man Pill pack Model · Flimflamspringbonnie ↗</a>

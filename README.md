@@ -4,17 +4,16 @@
 
 ## Avvio
 
-Con Node 24.11.1 e npm, eseguire dalla cartella del progetto
+Usa Node 24.11.1 e npm. `scripts/cm` seleziona la versione indicata in `.nvmrc` se presente in NVM e disattiva la telemetria di Astro per il comando. Al primo avvio o dopo una modifica del lockfile, esegui `scripts/cm exec npm ci --prefer-offline`.
 
 ```sh
-npm ci
-npm run check
-npm run build
-npm test
-npm run preview -- --host 127.0.0.1 --port 4377
+scripts/cm qa
+scripts/cm preview -- --host 127.0.0.1 --port 4377
 ```
 
-Aprire [l’anteprima](http://127.0.0.1:4377/camera-mia/). Per lavorare ai sorgenti usare `npm run dev` e aprire il percorso `/camera-mia/` sulla porta indicata. Non aprire i file direttamente con file://. Il sito è statico, senza backend, telemetria di pagina, account o microfono. La lingua scelta è memorizzata sul dispositivo. I sensori sono facoltativi.
+`qa` esegue controllo TypeScript, build e test una volta. Con una build aggiornata usa `scripts/cm test` oppure `scripts/cm exec node scripts/test-flight.mjs` per il singolo controllo. `scripts/cm status` verifica la scelta permanente dell’utente anche senza le variabili d’ambiente. La configurazione permanente è facoltativa e si imposta con `scripts/cm exec npx --no-install astro telemetry disable`. Per richieste di lettura idempotenti via curl usa `scripts/cm retry curl` senza aggiungere altri tentativi. I guasti di trasporto selezionati ammettono al massimo tre tentativi complessivi.
+
+Aprire [l’anteprima](http://127.0.0.1:4377/camera-mia/). Per lavorare ai sorgenti usare `scripts/cm dev` e aprire il percorso `/camera-mia/` sulla porta indicata. Non aprire i file direttamente con file://. Il sito è statico, senza backend, telemetria di pagina, account o microfono. La lingua scelta è memorizzata sul dispositivo. I sensori sono facoltativi.
 
 ## Visita
 

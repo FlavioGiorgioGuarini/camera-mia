@@ -35,7 +35,15 @@ console.log({astroVersion, persistedEnabled:t.config.get('telemetry.enabled'), d
 if (!t.isDisabled || t.config.get('telemetry.enabled') !== false) process.exitCode = 1
 JS
     ;;
+  firefox)
+    cd "$root"
+    [[ -f dist/it/index.html ]] || { echo "cm: build dist first" >&2; exit 1; }
+    astro preview --host 127.0.0.1 --port 4321 --background
+    trap 'astro preview stop' EXIT
+    "$root/scripts/cm" retry curl --max-time 10 -fsS -o /dev/null http://127.0.0.1:4321/camera-mia/it/
+    xvfb-run -a node scripts/check-visit.mjs firefox
+    ;;
   qa) cd "$root"; npm run check; npm run build; exec npm test ;;
   build|dev|preview|check|test) cd "$root"; exec npm run "$@" ;;
-  *) echo 'Usage: scripts/cm {status|check|build|test|qa|dev|preview|exec CMD...|retry CMD...}' >&2; exit 64 ;;
+  *) echo 'Usage: scripts/cm {status|check|build|test|qa|firefox|dev|preview|exec CMD...|retry CMD...}' >&2; exit 64 ;;
 esac

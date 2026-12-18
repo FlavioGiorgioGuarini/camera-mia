@@ -102,6 +102,11 @@ for(const file of fs.readdirSync(dist,{recursive:true})){
   assert.equal(createHash('sha256').update(img).digest('hex'),'401a470153c7865500d61e5a469b0fcc70eb4ffae8b525ccea3f94275cef1147')
   continue
  }
+ if(file==='crossing/flight/roar.wav'){
+  assert.equal(createHash('sha256').update(fs.readFileSync(dist+file)).digest('hex'),
+   '57fb30d37f6b9c7bc5e142bf08f08cc4b62642b5c06a5e789fca2df34975bcea',file)
+  continue
+ }
  if(file==='crossing/euro-5-specimen.jpg'){
   assert.equal(createHash('sha256').update(fs.readFileSync(dist+file)).digest('hex'),
    '4b9b34aedd9e53ab8e8607d7e590b239c39b2fda614b8e57c122cd1355b0f657')
