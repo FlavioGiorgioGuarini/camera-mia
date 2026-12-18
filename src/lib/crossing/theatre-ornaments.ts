@@ -206,8 +206,17 @@ export function upholstery(scene:T.Scene,high:boolean,chair=false){
    tex.wrapS=tex.wrapT=T.RepeatWrapping
    tex.anisotropy=high?4:1;tex.needsUpdate=true
    const image=new Image()
-   image.onload=()=>{tex.image=image;tex.needsUpdate=true}
-   tex.addEventListener('dispose',()=>{image.onload=null})
+   const detach=()=>{image.onload=image.onerror=null;tex.removeEventListener('dispose',detach)}
+   image.onload=()=>{
+    detach()
+    // TexStorage2D is immutable. A frame on a slow connection may have
+    // already allocated the 1x1 neutral texel. Release that storage before
+    // the full map is uploaded, keeping the shared material bindings.
+    tex.dispose()
+    tex.image=image;tex.needsUpdate=true
+   }
+   image.onerror=detach
+   tex.addEventListener('dispose',detach)
    image.src=base+'crossing/textiles/velour-'+(high?'full':'light')+'-'+layer+'.webp'
    return tex
   }
