@@ -2068,17 +2068,6 @@ const cast:Record<number,Record<string,Cast>>={
     ]
    }
   }
- },
- "4": {
-  "it": {
-   "bank": "dub/cast-4-it-efe0ef3b89",
-   "lines": {
-    "alone": [
-     0.16,
-     2.90113
-    ]
-   }
-  }
  }
 }
 export function chapterDub(chapter:number,lang:string):Cast|undefined{

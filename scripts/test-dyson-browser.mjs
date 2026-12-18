@@ -32,7 +32,7 @@ try{
   assert(response.ok(),path)
   const html=await response.text()
   await response.dispose()
-  assert(!/shonci/i.test(html),'obsolete tribute in '+path)
+  assert(!/shonci|magrinho|chegou\s*3|jMcV_OP8LSw/i.test(html),'obsolete tribute in '+path)
   const entry=html.match(/<p\b[^>]*data-dyson-credit[^>]*>([\s\S]*?)<\/p>/i)?.[1]??''
   assert(/Dyson Hot\+Cool Fan/.test(entry)&&/Mr\. Max/.test(entry)&&/CC BY 4\.0/.test(entry),'Dyson credit in '+path)
  }
