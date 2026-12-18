@@ -39,7 +39,7 @@ for(const lang of ['it','en','fr','pt-BR','es','ja','zh-Hans','ar','he','ko','sw
    }
    continue
   }
-  if(chapter===4&&(recorded||['ja','ko','zh-Hans','ar','pl','ru'].includes(lang))){
+  if(chapter===4&&(recorded||['ja','ko','zh-Hans','ar','he','sw','pl','ru'].includes(lang))){
    assert.equal(file,'plea-'+lang)
    const size=statSync('public/crossing/'+file+'.mp3').size
    assert(size>30000&&size<90000)
