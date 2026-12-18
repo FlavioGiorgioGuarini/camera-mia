@@ -102,3 +102,34 @@ assert.equal(input.value,'T\n+9')
 key('ArrowRight','',false,true);key('KeyB','b')
 assert.equal(input.value,'T\nb9')
 console.log('14 site languages and alternate QWERTZ × 94 switches, 8 notes, modifiers, navigation, accents, kana, Hangul, Unicode clusters OK')
+
+// Vertical moves between lines of different UTF-16 lengths must preserve
+// complete graphemes, including RTL marks, IME commits and pasted emoji.
+for(const lang of Object.keys(sample)){
+ const rtl=lang==='ar'||lang==='he'
+ for(const cluster of ['😀','👩🏽‍💻','🇮🇹','e\u0301','שָ','سُ','か\u3099','한','漢']){
+  const field=new Field()
+  function move(code,shift=false){
+   edit(field,lang,code,'',shift,false,false,false)
+  }
+  field.value='A\n'+cluster+'!'
+  field.setSelectionRange(1,1)
+  move('ArrowDown')
+  assert.equal(field.selectionStart,2+cluster.length)
+  move('Backspace')
+  assert.equal(field.value,'A\n!')
+  field.value=cluster+'!\nA'
+  field.setSelectionRange(field.value.length,field.value.length)
+  move('Numpad8')
+  assert.equal(field.selectionStart,cluster.length)
+  move(rtl?'ArrowRight':'ArrowLeft',true)
+  assert.deepEqual([field.selectionStart,field.selectionEnd,field.selectionDirection],[0,cluster.length,'backward'])
+  move(rtl?'ArrowLeft':'ArrowRight')
+  assert.equal(field.selectionStart,cluster.length)
+  move('Numpad2',true)
+  assert.deepEqual([field.selectionStart,field.selectionEnd],[cluster.length,field.value.length])
+  move('Backspace')
+  assert.equal(field.value,cluster)
+ }
+}
+console.log('M96 grapheme columns, RTL selection and numpad movement OK')

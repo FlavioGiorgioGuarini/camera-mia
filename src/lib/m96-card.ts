@@ -70,7 +70,7 @@ export function keyboardCard(host:HTMLElement,lang:string,preview?:Preview,onPre
  let song=false,composing=false,langMap=keyMap(lang)
  let {num,cap,brightness}=board?.locked()||{num:true,cap:false,brightness:4}
  const sticky=new Set<string>(),physical=new Set<string>()
- const touch=new Map<number,{i:number,x:number,y:number,played:boolean}>()
+ const touch=new Map<number,{i:number,x:number,y:number,played:boolean,used?:boolean}>()
  const pulses=new Map<number,number>()
  const pad:HTMLButtonElement[]=[]
  const focus=()=>{if(matchMedia('(pointer:fine)').matches)area.focus({preventScroll:true})}
@@ -99,6 +99,7 @@ export function keyboardCard(host:HTMLElement,lang:string,preview?:Preview,onPre
    const label=code==='Space'?space:base
    const labelText=(code.startsWith('Numpad')?numLabel+' ':'')+label+
     (base.toUpperCase()!==shift&&base!==shift?' / '+shift:'')+(alt?' / '+alt:'')+(note>=0?' ♫ '+notes[note]:'')
+   b.lang=langMap[i].printable&&note<0?language:lang
    b.textContent=note>=0?notes[note]:base
    b.setAttribute('aria-label',labelText)
    b.title=labelText;b.classList.toggle('note',note>=0)
@@ -131,6 +132,11 @@ export function keyboardCard(host:HTMLElement,lang:string,preview?:Preview,onPre
   if(code==='CapsLock')cap=!cap
   if(code==='Escape'){reset();return}
   if(!song&&!composing){
+   // A thumb can hold Shift while a second finger taps the letter.
+   for(const held of touch.values()){
+    const k=switches[held.i].code
+    if(!held.played&&mod.test(k)){sticky.add(k);held.used=true}
+   }
    const on=(key:string)=>sticky.has(key)||physical.has(key)
    const shift=on('ShiftLeft')||on('ShiftRight'),ctrl=on('ControlLeft')||on('ControlRight')||on('MetaLeft')
    const alt=on('AltRight')||on('AltLeft')
@@ -178,8 +184,10 @@ export function keyboardCard(host:HTMLElement,lang:string,preview?:Preview,onPre
  surface.addEventListener('pointerdown',e=>{
   if(e.button!==0)return
   const i=at(e)
-  if(i<0)return
-  const played=e.pointerType==='mouse'||song||!bank.classList.contains('zoom')
+  if(i<0||composing)return
+  // Touch can turn into a scroll at either zoom level. Commit ordinary
+  // keys only after a tap, while preserving instant notes and mouse input.
+  const played=e.pointerType==='mouse'||song
   if(e.pointerType==='mouse'){e.preventDefault();focus()}
   surface.setPointerCapture(e.pointerId)
   touch.set(e.pointerId,{i,x:e.clientX,y:e.clientY,played})
@@ -187,7 +195,12 @@ export function keyboardCard(host:HTMLElement,lang:string,preview?:Preview,onPre
  },{signal})
  surface.addEventListener('pointermove',e=>{
   const held=touch.get(e.pointerId)
-  if(!held||!song||!held.played)return
+  if(!held)return
+  if(!held.played){
+   if(Math.hypot(e.clientX-held.x,e.clientY-held.y)>9)touch.delete(e.pointerId)
+   return
+  }
+  if(!song)return
   const i=at(e)
   if(i<0||held.i===i)return
   release(held.i);held.i=i;strike(i)
@@ -198,7 +211,7 @@ export function keyboardCard(host:HTMLElement,lang:string,preview?:Preview,onPre
   touch.delete(e.pointerId)
   if(!held.played){
    if(e.type!=='pointerup'||Math.hypot(e.clientX-held.x,e.clientY-held.y)>9)return
-   strike(held.i);typeKey(held.i)
+   strike(held.i);if(!held.used)typeKey(held.i)
   }
   release(held.i)
  }
@@ -208,10 +221,14 @@ export function keyboardCard(host:HTMLElement,lang:string,preview?:Preview,onPre
  area.addEventListener('compositionstart',()=>{composing=true},{signal})
  area.addEventListener('compositionend',()=>{composing=false},{signal})
  area.addEventListener('keydown',e=>{
+  // Some IMEs report 229 on the boundary event even with isComposing false.
+  if(e.isComposing||composing||e.keyCode===229||e.key==='Process'||e.key==='Dead'){
+   if(e.key==='Escape')e.stopPropagation()
+   return
+  }
   const code=nativeCode(e.code),i=indexOfKey(code)
   if(i<0)return
   if(!e.repeat){physical.add(code);strike(i)}
-  if(e.isComposing||composing||e.key==='Process'||e.key==='Dead')return
   if(code==='CapsLock'||code==='NumLock'){
    if(code==='CapsLock')cap=e.getModifierState('CapsLock')
    else num=e.getModifierState('NumLock')

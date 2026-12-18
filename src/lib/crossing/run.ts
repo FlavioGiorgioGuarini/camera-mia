@@ -382,7 +382,16 @@ export function run(host:HTMLElement,o:Options){
   if(w){w.camera.aspect=innerWidth/innerHeight;w.camera.updateProjectionMatrix()}
  }
  window.addEventListener('resize',resize,{signal})
- canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();++serial;menu('lost')},{signal})
+ canvas.addEventListener('webglcontextlost',e=>{
+  e.preventDefault()
+  ++serial
+  // Pause writes the last playable checkpoint. Retire the old GL handles
+  // before Three creates new bindings for this same canvas on restore.
+  menu('lost')
+  l?.dispose?.();l=undefined
+  if(w)release(w.scene)
+  glass.dispose()
+ },{signal})
  canvas.addEventListener('webglcontextrestored',()=>{if(state==='lost')void start(save)},{signal})
  function hud(a:string,b='',c=''){
   if(objective.textContent!==a)objective.textContent=a

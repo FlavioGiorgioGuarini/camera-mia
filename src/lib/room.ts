@@ -53,7 +53,6 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  let env:T.WebGLRenderTarget|undefined
  function lightRoom(){
  const factory=new T.PMREMGenerator(r),lighting=new RoomEnvironment()
- env?.dispose()
  env=factory.fromScene(lighting,.055)
  s.environment=env.texture;s.environmentIntensity=.34
  lighting.dispose();factory.dispose()
@@ -821,7 +820,13 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  const state=()=>{if(document.hidden||document.documentElement.dataset.arriving==='desktop'||document.querySelector('#computer[open],#game[open]:not(.diving,.surfacing)'))pause();else resume()}
  document.addEventListener('visibilitychange',state)
- el.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;clean(false);pause();note(t.lost)})
+ el.addEventListener('webglcontextlost',e=>{
+  e.preventDefault();lost=true;clean(false);pause();note(t.lost)
+  // Release the old environment and postprocessing targets in the lost
+  // context. A resize after restoration must only touch the new targets.
+  s.environment=null;env?.dispose();env=undefined
+  post?.park()
+ })
  el.addEventListener('webglcontextrestored',()=>{lightRoom();reflect.invalidate();lost=false;status.textContent='';state()})
  window.addEventListener('resize',resize);resize();home();motionPath.update(2,c.position,aim,goal,look)
  return {mouseDevice,keyboard,awardsView:()=>wall.viewer(r,()=>s.environment,()=>running,reduced),balcony,cancelView,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}

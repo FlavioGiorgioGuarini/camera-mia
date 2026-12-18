@@ -33,13 +33,37 @@ export function compose(previous:string,key:string,lang:string){
  if(['fr','es','pt-BR','de'].includes(lang)&&marks[previous]&&/^\p{L}$/u.test(key))return (key+marks[previous]).normalize()
 }
 const segments=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):undefined
+function* clusters(s:string){
+ if(segments){
+  for(const entry of segments.segment(s))yield entry.segment
+ }else{
+  // Older WebViews. Keep accent marks, emoji modifiers, flags and ZWJ
+  // sequences together even when the native segmenter is unavailable.
+  const part=/\p{Regional_Indicator}{2}|[\r\n\u2028\u2029]|.[\p{M}\p{Emoji_Modifier}]*(?:\u200d.[\p{M}\p{Emoji_Modifier}]*)*/gu
+  for(const match of s.matchAll(part))yield match[0]
+ }
+}
 function step(s:string,i:number,right:boolean){
  if(!right&&i<=0)return 0
  if(right&&i>=s.length)return s.length
- const cluster=segments?.segment(s).containing(right?i:i-1)
+ const at=right?i:i-1,cluster=segments?.segment(s).containing(at)
  if(cluster)return cluster.index+(right?cluster.segment.length:0)
- const part=right?s.slice(i):s.slice(0,i)
- return i+(right?1:-1)*([...part].at(right?0:-1)?.length||0)
+ let index=0
+ for(const part of clusters(s)){
+  if(at<index+part.length)return right?index+part.length:index
+  index+=part.length
+ }
+ return s.length
+}
+// A column counts whole graphemes. Textarea indices count UTF-16 units.
+function vertical(s:string,from:number,caret:number,to:number,limit:number){
+ const destination=clusters(s.slice(to,limit))
+ for(const _ of clusters(s.slice(from,caret))){
+  const part=destination.next()
+  if(part.done)return limit
+  to+=part.value.length
+ }
+ return to
 }
 export function edit(input:HTMLTextAreaElement,lang:string,key:string,text:string,shift:boolean,ctrl:boolean,num:boolean,fn:boolean){
  const {value:s,selectionStart:l,selectionEnd:r}=input
@@ -77,11 +101,11 @@ export function edit(input:HTMLTextAreaElement,lang:string,key:string,text:strin
   }
   case 'ArrowUp':{
    const begin=s.slice(0,Math.max(0,start-1)).lastIndexOf('\n')+1
-   next=start?Math.min(begin+i-start,start-1):0;break
+   next=start?vertical(s,start,i,begin,start-1):0;break
   }
   case 'ArrowDown':{
    const n=s.indexOf('\n',stop+1)
-   next=Math.min(stop+1+i-start,n===-1?s.length:n);break
+   next=stop===s.length?stop:vertical(s,start,i,stop+1,n===-1?s.length:n);break
   }
   case 'Home':next=ctrl?0:start;break
   case 'End':next=ctrl?s.length:stop;break
