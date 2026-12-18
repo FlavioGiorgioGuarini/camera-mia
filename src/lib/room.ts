@@ -163,7 +163,9 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   else if(id==='bag')goal.set(-.29,.19,-.99)
   else if(id==='fan'){
    p.y+=.31
-   goal.copy(p).add(v(c.aspect<1?.73:.84,.078,c.aspect<1?-.135:-.227))
+   // Look down the outlet axis at rest, clear of the sweep on either side.
+   const offset=c.aspect<1?.52:.615
+   goal.copy(p).add(v(offset,.078,-offset))
   }
   else if(id==='bed'){
    p.y+=.19

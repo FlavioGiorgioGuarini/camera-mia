@@ -25,7 +25,9 @@ export async function loadDyson(){
 export function mountDyson(table:T.Group,model:Promise<T.Group|undefined>,lite:boolean,reduced:boolean){
  const base=new T.Group()
  base.position.set(-.142,0,.298)
- base.rotation.y=2.045
+ // The GLB's wordmark and outlet face local -Z. Bisect the corner so
+ // the full ±35° sweep stays inside the room (+X, -Z).
+ base.rotation.y=-Math.PI/4
  base.scale.setScalar(.89)
  base.name='Dyson Hot+Cool'
  base.userData.id='fan'
@@ -42,7 +44,8 @@ export function mountDyson(table:T.Group,model:Promise<T.Group|undefined>,lite:b
   // Keep the indicator on the control strip, even with reduced motion.
   led=new T.MeshBasicMaterial({color:0x101927})
   const light=new T.Mesh(new T.SphereGeometry(.0036,12,8),led)
-  light.position.set(0,.090,.099)
+  // The power button is on the same side, 14 mm above the pivot.
+  light.position.set(0,.024,-.0975)
   swivel?.add(light)
   base.add(scene)
  })

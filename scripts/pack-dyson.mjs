@@ -35,7 +35,7 @@ let triangles=0
 for(const name of ['Dyson_Fan_Fot','Dyson_Fan_Mid','Dyson_Fan_Top']){
  const part=model.getObjectByName(name)
  const parent=part===foot?root:sweep
- // Metres, Y up. Face the open strip on the air inlet toward +Z.
+ // Metres, Y up. The rear inlet faces +Z, the Dyson wordmark and outlet face -Z.
  const g=part.geometry.clone().applyMatrix4(part.matrixWorld)
  g.rotateY(-Math.PI/2).scale(.01,.01,.01).translate(0,-bottom*.01-parent.position.y,0)
  const uv=g.attributes.uv
