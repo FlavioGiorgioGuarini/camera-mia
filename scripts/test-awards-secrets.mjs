@@ -54,4 +54,4 @@ for(const earned of [false,true]){
   }
  }
 }
-console.log('PASS 364 localized cards: secrets, keyboard selector, screen-reader label, theoretical rarity and replay gate')
+console.log('PASS 448 localized cards: secrets, keyboard selector, screen-reader label, theoretical rarity and replay gate')

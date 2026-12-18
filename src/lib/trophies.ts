@@ -782,6 +782,28 @@ export function trophies(scene:T.Scene,lite:boolean){
      box(mint,x,y-11,12,2,5,2)
     }
     break
+   case 130: // An hourglass with a suspended grain
+    for(const sign of [-1,1]){
+     box(alloy,0,4+sign*20,11,34,4,4)
+     for(const side of [-1,1])rod(steel,1.35,[side*13,4+sign*18,10],[side,4,10])
+    }
+    relief(mint,11,2,[-8,16,8,16,0,7])
+    disc(ivory,0,1,12,1.5,2)
+    relief(gold,11,2,[-11,-13,0,-6,11,-13])
+    break
+   case 131: // A blank face above a black suit and narrow tie
+    relief(alloy,9,3,[-20,-10,-16,-2,-7,3,0,-6,7,3,16,-2,20,-10])
+    oval(ivory,0,13,12,9,12,4)
+    relief(ink,12,2,[-5,0,5,0,2,-4,4,-13,0,-18,-4,-13,-2,-4])
+    break
+   case 132: // Interlocking fangs
+    ring(alloy,0,4,10,19,2,1.13,1)
+    for(const s of [-1,1]){
+     relief(ivory,12,2,[s*19,13,s*9,20,s*13,0])
+     relief(ivory,12,2,[s*8,21,0,22,s*4,11])
+     relief(ivory,12,2,[s*15,-8,s*4,-14,s*7,4])
+    }
+    break
   }
  }
 
@@ -818,7 +840,7 @@ export function trophies(scene:T.Scene,lite:boolean){
    box(steel,0,-1,12,30,20,5)
    disc(ink,0,2,15,3,2)
    box(ink,0,-2,15,3,8,1)
-  }else if(id>=111&&id<=129){
+  }else if(id>=111&&id<=132){
    discovery(id,alloy)
   }else if(id<30){
    const code=numeral[chapter]

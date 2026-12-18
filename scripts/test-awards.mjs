@@ -9,7 +9,7 @@ const load=(file,id='')=>{
 }
 const ssr=await load('awards-game.ts')
 assert.equal(ssr.unlock(1),false)
-assert.equal(ssr.progress().length,130)
+assert.equal(ssr.progress().length,133)
 const memory=new Map()
 let seen=[],storage='ok'
 function browser(){
@@ -147,12 +147,12 @@ assert.deepEqual(seen.filter(id=>id>=109),[109,110])
 // A snapshot from the original Diablo release has none of the new keys.
 // Real actions advance a single best, and imports never play back a fanfare.
 assert.equal(catalog.filter(m=>m.future).length,0)
-assert.equal(catalog.filter(m=>!m.future).length,130)
+assert.equal(catalog.filter(m=>!m.future).length,133)
 assert.equal(catalog.filter(m=>m.chapter===9).length,14)
-assert.equal(second.gallery.length,111)
+assert.equal(second.gallery.length,114)
 assert(second.gallery.every(m=>m.chapter<=9))
 const additions=['keys.scale','phone.reverse','window.open','fan.on','jade','bells','speed','bows','evade']
-const secretKeys=['abyss.dive','abyss.hit','abyss.win','abyss.clean','garage','explode','twingo','gnlc','escape','skyfall']
+const secretKeys=['abyss.dive','abyss.hit','abyss.win','abyss.clean','garage','explode','twingo','gnlc','escape','skyfall','hourglass','seventh','maw']
 assert.deepEqual(catalog.slice(111).map(m=>m.key),[...additions,...secretKeys])
 assert(!second.progress().slice(111).some(Boolean))
 for(const key of ['phone.reverse','window.open','fan.on']){
@@ -190,7 +190,7 @@ assert(second.importProgress(rome))
 assert.equal(second.exportProgress(),all)
 const renewed=await load('awards-game.ts','renewed')
 assert.deepEqual(renewed.states(),second.states())
-assert.equal(seen.filter(id=>id>=111).length,19)
+assert.equal(seen.filter(id=>id>=111).length,22)
 for(const m of second.gallery)assert(second.progress()[m.id],m.key)
 // A pre-change collection must still import, including trophies for chapters
 // no longer on the shelf. Recover the new award only for a complete I–IX.
@@ -219,21 +219,21 @@ for(const mode of ['blocked','quota']){
  const g=await load('awards-game.ts',mode)
  assert(g.unlock(5));assert(!g.unlock(5));assert(g.progress()[5])
 }
-console.log('130 stable slots, 111 active. Event, timing, migration, import, persistence and fallback checks passed.')
+console.log('133 stable slots, 114 active. Event, timing, migration, import, persistence and fallback checks passed.')
 const {awardWords}=await load('awards-words.ts')
 for(const lang of 'it en fr es pt-BR ru uk ar he sw pl zh-Hans ko ja'.split(' ')){
  const w=awardWords(lang)
  if(lang!=='en')assert.notEqual(w.names[108],awardWords('en').names[108])
  if(lang!=='en')assert.notEqual(w.title,awardWords('en').title)
- for(const [items,n] of [[w.names,130],[w.goals,130],[w.rarity,8]]){
+ for(const [items,n] of [[w.names,133],[w.goals,133],[w.rarity,8]]){
   assert.equal(items.length,n,lang)
   assert(items.every(v=>v&&v.trim()===v&&!v.includes('#')&&!v.includes('undefined')),lang)
  }
- assert.equal(new Set(w.names).size,130,lang+' duplicate title')
+ assert.equal(new Set(w.names).size,133,lang+' duplicate title')
  if(lang==='it')assert.deepEqual(w.names.slice(109,111),['Sovraccarico di caffeina','Protocollo Diablo'])
  if(lang==='en')assert.deepEqual(w.names.slice(109,111),['Caffeine Overdrive','Diablo Protocol'])
  else for(const i of [109,110,...catalog.slice(111).map(m=>m.id)])assert.notEqual(w.goals[i],awardWords('en').goals[i])
  assert(w.goals[29].includes('XVII')&&w.goals[62].includes('64')&&w.goals[76].includes('23'))
  for(const key of ['theory','secret','future','partial','all','exportLabel','importLabel','chapter','studio','invalid','merged'])assert(w[key],lang)
 }
-console.log('14 languages with 130 distinct names, 130 goals, 8 rarities and all collection labels.')
+console.log('14 languages with 133 distinct names, 133 goals, 8 rarities and all collection labels.')

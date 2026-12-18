@@ -17,8 +17,14 @@ export function orchestra(lang:string){
  const output=peakGuard(ctx,limiter)
  bus.connect(limiter);output.connect(ctx.destination)
  // Keep user trims separate from score automation and dialogue ducking.
- const scoreTrim=ctx.createGain(),fxTrim=ctx.createGain()
- amb.connect(scoreTrim).connect(mix.music);fx.connect(fxTrim).connect(mix.effects);narrator.connect(mix.input)
+ const scoreTrim=ctx.createGain(),fxTrim=ctx.createGain(),forestBed=ctx.createGain(),forestRoom=ctx.createGain()
+ function forestMix(cue:'voice'|'strike'|'reset'){
+  // Independent of the user's volume, mute and the score's own fades.
+  const voice=cue==='voice'&&!muted(),strike=cue==='strike'
+  ramp(forestBed.gain,voice?.24:strike?.55:1,voice?.019:.22)
+  ramp(forestRoom.gain,voice?.45:1,voice?.019:.045)
+ }
+ amb.connect(scoreTrim).connect(forestBed).connect(mix.music);fx.connect(fxTrim).connect(forestRoom).connect(mix.effects);narrator.connect(mix.input)
  const noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),samples=noise.getChannelData(0)
  for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
  const abort=new AbortController(),active=new Set<AudioScheduledSourceNode>()
@@ -537,5 +543,5 @@ export function orchestra(lang:string){
  }
  function dispose(){clear();cached=undefined;abort.abort();active.forEach(n=>{n.onended=null;n.stop();n.disconnect()});active.clear();output.disconnect();limiter.disconnect();bus.disconnect()}
  levels(0,true)
- return {unavailable,retryVoice,balance,audio:{ctx,fx,musicBus:amb,noise,immersion,stare,raveTime,aperture,face,vocalPower,takeLength,italianCast},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
+ return {unavailable,retryVoice,balance,audio:{ctx,fx,narrator,forestMix,musicBus:amb,noise,immersion,stare,raveTime,aperture,face,vocalPower,takeLength,italianCast},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
 }

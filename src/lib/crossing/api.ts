@@ -19,7 +19,8 @@ export interface World {
   /** An early skip carries no lamp. A completed rescue survives a later skip. */
   beacon?:'amber'|'jade'
   mach?:number; kph?:number; speedLimit?:number; trip?:number; focus?:number; beam?:number; actions?:{label:string;run:()=>void}[]
-  audio?:{musicBus:GainNode;face?:(actor:import('./performance').Role)=>import('./performance').Expression|undefined
+  interference?:number
+  audio?:{musicBus:GainNode;forestMix?:(cue:'voice'|'strike'|'reset')=>void;narrator?:GainNode;face?:(actor:import('./performance').Role)=>import('./performance').Expression|undefined
     italianCast?:()=>boolean;vocalPower?:()=>number;takeLength?:(key?:string)=>number|undefined
     immersion?:(depth:number)=>void;ctx:AudioContext;fx:GainNode;noise:AudioBuffer;raveTime?:()=>number|undefined;stare?:(amount:number)=>void;aperture?:(open:number)=>void}
   ui?:HTMLElement

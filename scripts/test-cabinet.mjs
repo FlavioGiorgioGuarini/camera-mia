@@ -59,7 +59,7 @@ try{
    }
   }
   const physical=x=>wall.hit(wall.root.localToWorld(new T.Vector3(x,225,54)))
-  const total=130
+  const total=133
   const beforeFlags=Array(total).fill(false)
   wall.update(beforeFlags)
   beforeFlags[108]=true
@@ -140,7 +140,7 @@ try{
     }
    }
   }
-  assert.equal(reliefs.size,19)
+  assert.equal(reliefs.size,22)
   viewer.page([], -1,[])
   wall.tick(1)
   assert.equal(viewer.hit(.5,.5),-1)

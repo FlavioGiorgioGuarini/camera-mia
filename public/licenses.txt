@@ -619,3 +619,13 @@ https://sketchfab.com/3d-models/game-cube-mario-party-7-bullet-bill-72b3828b2509
 Converted from FBX with original textures, reoriented and animated in flight.
 Rights in pre-existing characters remain with their respective owners. No endorsement implied.
 Music · Horror Trailer / Apalonbeats · 576252 · supplied MP3, continuous loop
+
+DOMAIN I • Forest
+Gmod Slender Man Pill pack Model by Flimflamspringbonnie (https://sketchfab.com/FlimflamSB)
+https://sketchfab.com/3d-models/gmod-slender-man-pill-pack-model-7e0597c1c8ed4676a0946a6851342015
+GLB licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Original model and Idle animation. CAMERA MIA adds in-engine skeletal posing, hand gesture, lunge and lens effects.
+Synthetic voices by CAMERA MIA using eSpeak NG 1.52.0 (https://github.com/espeak-ng/espeak-ng), with custom sound design.
+Slender The Arrival REMASTERED ALL JUMPSCARES, https://youtu.be/lftvxM65aSs
+Slender · The Arrival — Blue Isle Studios / Parsec Productions. Remastered audio only, 00:19.55–00:23.77.
+This audio excerpt is separate from the model licence. No video frames are included.

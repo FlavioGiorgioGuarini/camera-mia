@@ -1,12 +1,13 @@
 // Shared footprints, in metres. The observer fits under a lintel. The grown
 // organism must take a route around the outside instead.
-type Solid={x:number;z:number;a:number;b:number;r:number;c:number;s:number;overhead:boolean}
+type Solid={x:number;z:number;a:number;b:number;r:number;c:number;s:number;overhead:boolean;broken?:boolean}
 type Point={x:number;z:number}
 export const carAngle=.18,parkedX=.34
 export const trunkRadius=(height:number)=>.143*height+.066
 export const bodyGap=(height:number)=>trunkRadius(height)+.32
 
 function inside(o:Solid,x:number,z:number,pad:number){
+ if(o.broken)return false
  const u=x-o.x,v=z-o.z
  if(o.r)return u*u+v*v<(o.r+pad)**2
  return Math.abs(u*o.c-v*o.s)<o.a+pad&&Math.abs(u*o.s+v*o.c)<o.b+pad
@@ -15,6 +16,7 @@ function inside(o:Solid,x:number,z:number,pad:number){
 // First entry along the segment. Transform into the parked car's frame
 // before clipping, so both corners stay solid when the car has spun.
 function entry(o:Solid,x:number,z:number,dx:number,dz:number,pad:number){
+ if(o.broken)return 1
  const u=x-o.x,v=z-o.z
  if(o.r){
   const rr=o.r+pad,c=u*u+v*v-rr*rr
@@ -45,7 +47,7 @@ export class Ground {
  private key(x:number,z:number){return Math.floor(x/4)+128*Math.floor(z/4)}
  rect(x:number,z:number,w:number,d:number,r=0,angle=0,overhead=false){
   const a=Math.max(r,w*.5),b=Math.max(r,d*.5),c=Math.cos(angle),s=Math.sin(angle)
-  const shape={x,z,a,b,r,c,s,overhead}
+  const shape:Solid={x,z,a,b,r,c,s,overhead}
   const halfX=Math.abs(a*c)+Math.abs(b*s)+2.03,halfZ=Math.abs(b*c)+Math.abs(a*s)+2.03
   this.shapes.push(shape)
   for(let i=this.key(x-halfX,0);i<=this.key(x+halfX,0);i++)
@@ -53,6 +55,7 @@ export class Ground {
     if(!this.buckets.has(i+j))this.buckets.set(i+j,[])
     this.buckets.get(i+j)!.push(shape)
    }
+  return shape
  }
  vehicle(x:number,z:number,angle=0){
   this.rect(x,z,2.01,4.52,0,angle)

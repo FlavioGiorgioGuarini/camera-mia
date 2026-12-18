@@ -22,7 +22,9 @@ export const motifs=[
  // Keys, lens, window, fan, jade, bells, speed, bows and orbital evasion
  '01235','04842','02568','03630','02469','07474','01369','05268','06429',
  // Deep dive, torpedo, Reaper, unscathed, factory, schematic, Twingo, club, zipline, skyfall
- '08630','03851','02479','09579','03268','01635','03689','04264','06359','07542'
+ '08630','03851','02479','09579','03268','01635','03689','04264','06359','07542',
+ // Suspended time, the visitor and the escape
+ '06360','07031','03179'
 ]
 const pentatonic=[0,2,4,7,9]
 const minor=[0,3,5,7,10]

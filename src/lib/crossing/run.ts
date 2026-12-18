@@ -800,7 +800,7 @@ export function run(host:HTMLElement,o:Options){
    }
    injury=Math.max(0,injury-dt*.72);cover.style.opacity=String(injury*(w.mild?.34:.88))
    l.beforeRender?.(r)
-   glass.render(w.scene,w.camera,w.trip??0,elapsed,w.reduced,w.focus)
+   glass.render(w.scene,w.camera,w.trip??0,elapsed,w.reduced,w.focus,w.interference)
    visible()
   }catch(e){console.error(e);menu('fail');return}
   frame=requestAnimationFrame(draw)

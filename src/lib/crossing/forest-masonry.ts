@@ -166,14 +166,18 @@ export function masonry(root:T.Group,high:boolean){
   g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));g.setIndex(indices)
   const mesh=new T.Mesh(g,mat);mesh.name=name;mesh.castShadow=mesh.receiveShadow=true;root.add(mesh)
   pos=[];ns=[];uv=[];rgb=[];indices=[]
+  return mesh
  }
  function wall(x:number,y:number,z:number,w:number,h:number,d:number,t:number,finish:'concrete'|'timber'|'straw'){
   const tile=finish==='timber'?BOARD:finish==='straw'?STRAW:CEMENT
   const a=Math.ceil(w/3.8),b=Math.ceil(d/3.8)
   for(let i=0;i<a;i++)for(let j=0;j<b;j++)box(x+w*((i+.5)/a-.5),y,z+d*((j+.5)/b-.5),w/a,h,d/b,t,tile)
  }
- // Retain a completely open aisle between the tied bales. The three
- // principal rafters sit above the player's head, even on the way out.
+ function sheet(s:number,z:number,tint:number){
+  box(30+s*2.56,6.32,z,6,.16,4.01,tint,IRON,0,0,-.418*s)
+  for(let k=0;k<4;k++)box(30+s*2.56,6.42,z+k-1.6,6,.07,.07,oxide,IRON,0,0,-.418*s)
+ }
+ // The roof bay between the two middle rafters has a separate, breakable skin.
  lights=[[30,3.55,25.15,5],[30,2,18.3,1.8],[30,3.8,13.2,3]]
  function barn(){
   for(const s of [-1,1]){
@@ -186,9 +190,8 @@ export function masonry(root:T.Group,high:boolean){
    for(let j=0;j<3;j++){
     const z=14+4*j
     // Zinc sheets slope away from the ridge. Seams stand proud of the roof.
-    box(30+s*2.56,6.32,z,6,.16,4.01,j===1?0x9d8172:steel,IRON,0,0,-.418*s)
+    if(j!==1)sheet(s,z,steel)
     box(30+s*4.77,3.15,z,.14,.18,4,0xbe936f,BOARD)
-    for(let k=0;k<4;k++)box(30+s*2.56,6.42,z+k-1.6,6,.07,.07,oxide,IRON,0,0,-.418*s)
    }
    for(let j=0;j<4;j++){
     const z=12+j*4
@@ -219,14 +222,34 @@ export function masonry(root:T.Group,high:boolean){
   box(30,5.2,24.194,1.92,.17,.075,brown,BOARD,0,0,-.28)
   box(30,3.71,24.24,10.36,.41,.38,0x926143,BOARD)
   box(30,3.79,24.47,.56,.11,.39,coal)
-  box(30,7.54,18,.28,.21,13.12,oxide)
   // Low conical silo lid, vent cap, weather bands and fill pipe.
   drum(37,4.4,17,1.85,9,0xc4c6bf);drum(37,9.34,17,1.97,1.04,steel,IRON,0,0,true)
   drum(37,9.95,17,.24,.33,oxide);drum(37,10.11,17,.41,.09,coal)
   for(let j=0;j<11;j++)drum(37,.5+j*.8,17,1.88,.073,oxide)
   drum(37,4.42,18.93,.077,8.8,0xc4b197)
   flush('Granaio')
+  for(const s of [-1,1])sheet(s,18,0x9d8172)
+  box(30,7.54,18,.28,.21,13.12,oxide)
+  const intact=flush('Granaio · colmo')
+  const tear=random(842)
+  for(const s of [-1,1]){
+   box(30,7.54,18+s*4.32,.28,.21,4.48,oxide)
+   // Preserve the outer eaves. Curl the torn zinc down into the light.
+   const slope=.418
+   for(let j=0;j<12;j++){
+    const z=18+(j-5.5)/3,edge=2.76+tear()*.56,mid=(edge+5.30)*.5
+    const y=6.32-(mid-2.56)*Math.tan(slope),span=(5.30-edge)/Math.cos(slope)
+    box(30+s*mid,y,z,span,.16,.334,0x9d8172,IRON,0,0,-s*slope)
+    if(j%3===1)box(30+s*mid,y+.1,z,span,.07,.07,oxide,IRON,0,0,-s*slope)
+    const hinge=6.32-(edge-2.56)*Math.tan(slope)
+    const bend=.3+tear()*1.46,len=.34+tear()*.37
+    box(30+s*(edge-.5*len*Math.cos(bend)),hinge-.5*len*Math.sin(bend),z,
+     len,.12,.32,j%3?0x957962:oxide,IRON,0,0,s*bend)
+   }
+  }
+  const torn=flush('Granaio · lamiera squarciata')
   lights=[[-34,2.79,2.86,5.5],[-34,2,-3.96,2.9],[-34,2.6,-8.32,3.1]]
+  return {intact,torn}
  }
  function bunker(){
   for(const s of [-1,1]){
@@ -272,7 +295,28 @@ export function masonry(root:T.Group,high:boolean){
   for(let j=0;j<12;j++)box(-34,.59+j*.186,-9.02,3.57,.118,.24,steel,IRON,-.27)
   for(const x of [-35.74,-34,-32.26])box(x,1.67,-8.91,.1,2.37,.11,oxide)
   flush('Ricovero')
+  wall(-34,3.56,-4,15,.9,12.5,0xb0b1a3,'concrete')
+  const intact=flush('Ricovero · soletta')
+  const chip=random(530)
+  // Four concrete bands form the remaining slab. Exposed rebar and
+  // progressively thinner pieces of aggregate line the fracture.
+  for(const s of [-1,1]){
+   wall(-34+s*5.25,3.56,-4,4.5,.9,12.5,0xb0b1a3,'concrete')
+   wall(-34,3.56,-4+s*4.625,6,.9,3.25,0xb0b1a3,'concrete')
+   for(const axis of [0,1])for(let i=0;i<16;i++){
+    const u=(i-7.5)*.375,d=.32+chip()*.57,h=.5+chip()*.4
+    const emit=(y:number,length:number,width:number,height:number,tint:number,tile:number)=>{
+     const v=s*(3-length*.5)
+     box(-34+(axis?u:v),y,-4+(axis?v:u),length,height,width,tint,tile,
+      0,axis?Math.PI/2:0,(chip()-.5)*.29)
+    }
+    emit(3.57,d,.384,h,0x8c897e,CEMENT)
+    if(i%3===0)emit(3.36,.97,.048,.048,oxide,IRON)
+   }
+  }
+  const torn=flush('Ricovero · ferro esposto')
   lights=[[20,5.59,-32.49,4.6],[20,1.93,-34.86,3.8]]
+  return {intact,torn}
  }
  // Mill service towers. Keep the two summit approaches physically open.
  // Landings and ladder dimensions are shared with the climb and POV rigs.

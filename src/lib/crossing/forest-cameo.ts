@@ -1,0 +1,94 @@
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {visitor} from './forest-visitor'
+import type {World,Frame} from './api'
+import type {interference} from './forest-interference'
+
+function discard(root:T.Group){
+ root.removeFromParent()
+ const resources=new Set<T.BufferGeometry|T.Material|T.Texture|T.Skeleton>()
+ root.traverse(o=>{
+  if(!(o instanceof T.Mesh))return
+  if(o instanceof T.SkinnedMesh)resources.add(o.skeleton)
+  resources.add(o.geometry)
+  for(const mat of Array.isArray(o.material)?o.material:[o.material]){
+   resources.add(mat)
+   for(const v of Object.values(mat))if(v instanceof T.Texture)resources.add(v)
+  }
+ })
+ for(const r of resources){
+  if(r instanceof T.Texture)r.image?.close?.()
+  r.dispose()
+ }
+}
+
+// A single, preloaded rig, staged just in front of the parked coupe.
+export function cameo(w:World,base:string,fx:ReturnType<typeof interference>,lamp:T.PointLight,
+ x:number,y:number,z:number){
+ const request=new AbortController(),c=w.camera
+ const tint=new T.Color(),source=new T.Vector3(),ease=T.MathUtils.smoothstep
+ let actor:ReturnType<typeof visitor>|undefined
+ let started=false,attempts=0,pending=false,wait=0,t=0,fov=0,power=0
+ async function preload(){
+  if(pending||actor||attempts>=2||request.signal.aborted)return
+  pending=true;attempts++
+  let model:T.Group|undefined
+  try{
+   const res=await fetch(base+'slender.glb',{signal:request.signal})
+   if(!res.ok)throw Error(String(res.status))
+   const data=await res.arrayBuffer()
+   if(request.signal.aborted)return
+   const gltf=await new GLTFLoader().parseAsync(data,base)
+   model=gltf.scene
+   if(request.signal.aborted){discard(model);return}
+   actor=visitor(model,gltf.animations)
+   actor.root.position.set(x,y,z)
+  }catch(e){
+   if(model)discard(model)
+   if(!request.signal.aborted)console.warn('Forest visitor',e)
+  }finally{pending=false}
+ }
+ function dispose(){
+  request.abort()
+  if(actor){discard(actor.root);actor=undefined}
+  if(started){
+   c.fov=fov;c.updateProjectionMatrix()
+   lamp.position.copy(source);lamp.color.copy(tint);lamp.intensity=power
+   started=false
+  }
+ }
+ function tick(f:Frame){
+  const dt=f.mediaDt??f.dt
+  if(!actor){
+   void preload()
+   wait+=dt
+   if(wait>9||(!pending&&attempts>=2)||f.skip)return 'unavailable'
+   w.hud('07 / 08','···')
+   return 'waiting'
+  }
+  if(!started){
+   started=true;fov=c.fov;tint.copy(lamp.color);power=lamp.intensity;source.copy(lamp.position)
+   w.hud('');w.say('',0);w.sound('pulse')
+   w.scene.add(actor.root)
+  }
+  if(f.skip)return 'skipped'
+  const calm=w.reduced||w.mild,old=t
+  t+=dt
+  actor.pose(t,calm)
+  const recoil=ease(t,3.65,4.60)*(1-ease(t,5.17,6.41))
+  const narrow=1-ease(c.aspect,.5,1.12)
+  const enter=ease(t,.15,1.1),lunge=ease(t,2.88,3.38),shudder=calm?0:Math.sin(39*t)*lunge*(1-ease(t,3.5,4.1))
+  c.position.set(x-.10*narrow*enter*(1-lunge),y+2.32+.06*enter-.12*lunge,z+3.45-1.5*enter-(calm?.22:.71)*lunge+(calm?.06:.52)*recoil)
+  c.lookAt(x-(.105+.075*narrow)*enter*(1-lunge),y+1.94+.36*enter-.05*lunge,z+.42+.30*lunge)
+  c.rotateZ(.047*shudder)
+  c.fov=55-18*enter+18*narrow*enter+3*lunge;c.updateProjectionMatrix()
+  lamp.position.set(x-.48,y+2.8,z+1.81)
+  lamp.color.setHex(0xb7e6ff);lamp.intensity=3.5+1.1*enter+.5*shudder
+  if(old<1.32&&t>=1.32)fx.say('visitor')
+  if(old<2.37&&t>=2.37)fx.arrival()
+  if(t<2.37)fx.snow(t,.22*(1-ease(t,0,.4)))
+  else fx.signal(t-2.37)
+  return t>=6.59?'finished':'playing'
+ }
+ return {preload,tick,dispose}
+}

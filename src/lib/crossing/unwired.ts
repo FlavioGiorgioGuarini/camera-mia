@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {mutations} from './forest-mutations.ts'
 import type {Reach} from './forest-space'
 import type {NightmareFrame} from './forest-hunt'
 
@@ -58,6 +59,8 @@ function strands(anchor:T.Bone,high:boolean,scalp:boolean){
    }
   }
  }
+ g.setDrawRange(0,indices.length)
+ const unfold=mutations(scalp,high,v,colors,indices)
  const pos=new T.Float32BufferAttribute(v,3)
  pos.setUsage(T.DynamicDrawUsage)
  g.setIndex(indices);g.setAttribute('position',pos);g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals()
@@ -65,9 +68,12 @@ function strands(anchor:T.Bone,high:boolean,scalp:boolean){
  const material=new T.MeshStandardMaterial({vertexColors:true,alphaHash:true,metalness:.25,roughness:.36,side:T.DoubleSide})
  const fringe=new T.Mesh(g,material);anchor.add(fringe);fringe.name=scalp?'Occipital fibres':'Scapular fibres'
  let tick=-1
- return (time:number,bias:number,growth:number,cut:number,far:boolean,drift:number)=>{
-  if(tick>0&&time-tick<(far?.125:high?.025:.051)&&!cut&&material.opacity===1)return
+ let lastForm=-1
+ return (time:number,bias:number,growth:number,cut:number,far:boolean,drift:number,form:number,gape:number)=>{
+  if(tick>0&&form===lastForm&&time-tick<(far?.125:high?.025:.051)&&!cut&&material.opacity===1)return
   tick=time
+  if(form||lastForm>0)unfold(g,pos,form,time,drift,gape)
+  lastForm=form
   material.opacity=1-cut
   for(let i=0;i<n;i++){
    const flow=time*(1.79+.21*sin(i*.36))
@@ -86,7 +92,7 @@ function strands(anchor:T.Bone,high:boolean,scalp:boolean){
 // Bind-space sockets from both editions of the GLB. The two curved patches
 // sink beneath the existing orbital rims. The sculpt, lids and corneas move
 // together even when the head bends around the torso or the body dissolves.
-function corneas(skull:T.Bone,high:boolean,cut:{value:number}){
+function corneas(skull:T.Bone,high:boolean,cut:{value:number},form:{value:number}){
  const points:number[]=[],field:number[]=[],index:number[]=[]
  const nx=high?16:10,ny=high?10:6
  for(const sign of [-1,1]){
@@ -110,6 +116,7 @@ function corneas(skull:T.Bone,high:boolean,cut:{value:number}){
  const state=new T.Vector4(),lids=new T.Vector2()
  wet.onBeforeCompile=s=>{
   s.uniforms.sever=cut
+  s.uniforms.metamorphosis=form
   s.uniforms.ocular={value:state}
   s.uniforms.squeeze={value:lids}
   // The change in viewing direction is evaluated in skull space. It follows
@@ -123,6 +130,7 @@ function corneas(skull:T.Bone,high:boolean,cut:{value:number}){
    `)
   s.fragmentShader=`
    uniform float sever;
+   uniform float metamorphosis;
    uniform vec4 ocular;
    uniform vec2 squeeze;
    varying vec3 vOrbit;
@@ -162,6 +170,9 @@ function corneas(skull:T.Bone,high:boolean,cut:{value:number}){
     float pool=.55+.65*ocular.x+.20*ocular.z;
     float returnLight=iris*(1.-pupil)*(.55+.45*limbus);
     vec3 sheen=vec3(.99,.88,.62)*(.35*returnLight+.115*arch*(1.-pupil))+vec3(.96,.95,.84)*flash;
+    vec3 shine=mix(vec3(.20,.77,.69),vec3(1.,.23,.046),smoothstep(2.,3.,metamorphosis));
+    shine=mix(shine,vec3(1.,.93,.74),smoothstep(3.,4.,metamorphosis));
+    sheen+=shine*min(metamorphosis,1.)*(returnLight+.25*arch)*(1.-pupil);
     float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
     outgoingLight=outgoingLight/(1.+1.18*peak)+sheen*aperture*pool*ocular.w;
     #include <opaque_fragment>
@@ -322,7 +333,15 @@ export function unwired(root:T.Group,glow:T.Texture,high:boolean,mild:boolean,as
  if(!Array.isArray(mesh.material))mesh.material.dispose()
  mesh.material=skin;mesh.castShadow=true;mesh.receiveShadow=high
  mesh.boundingSphere=new T.Sphere(vec(0,1.48,0),2.71)
- const sight=corneas(skull,high,dissolve),crowns=bite(skull,high,dissolve)
+ const form={value:0}
+ let target=0,posed=false
+ function evolve(phase:number){
+  if(!Number.isFinite(phase))return
+  target=clamp(Math.trunc(phase),0,4)
+  // Restore a save with the correct silhouette from its first frame.
+  if(!posed||target<form.value||target>form.value+1)form.value=target
+ }
+ const sight=corneas(skull,high,dissolve,form),crowns=bite(skull,high,dissolve)
  const hair=strands(skull,high,true),fringe=strands(thorax,high,false)
  const feet=['L','R'].map((tag,i)=>{
   const shadow=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:glow,color:0x000000,transparent:true,opacity:.43,depthWrite:false}))
@@ -353,6 +372,8 @@ export function unwired(root:T.Group,glow:T.Texture,high:boolean,mild:boolean,as
   last.copy(body.position)
   const step=reset?0:delta/scale
   const calm=mild||reduced
+  posed=true
+  form.value=Math.min(target,form.value+dt*(target===4?2.8:1.55))
   const launch=state?.launch??0,fall=state?.fall??0,slam=state?.slam??0
   const airborne=smoothstep(state?.rise??0,.001,.89*scale)
   const leap=launch*(1-airborne),dive=fall*airborne
@@ -450,7 +471,8 @@ export function unwired(root:T.Group,glow:T.Texture,high:boolean,mild:boolean,as
   skull.rotation.x+=.085*charge*cos(2*phase-.8)-.46*launch-.27*slam
   skull.rotation.y+=.153*charge*sin(phase-.23)
   skull.rotation.z+=drift*(.29*slam-.23*dive+.21*lunge)
-  const mouth=clamp(.14+.068*inhale+.52*attack+.28*tension+.13*draw+.125*split+.26*alert+(mode==='coil'?.18:0)+snarl*.89,0,1)
+  const hunger=.14*smoothstep(form.value,2,3)+.21*smoothstep(form.value,3,4)
+  const mouth=clamp(.14+hunger+.068*inhale+.52*attack+.28*tension+.13*draw+.125*split+.26*alert+(mode==='coil'?.18:0)+snarl*.89,0,1)
   gasp=damp(gasp,mouth,mouth>gasp?19:6,dt)
   const gape=gasp*(mild?.28:1)
   if(mesh.morphTargetInfluences)mesh.morphTargetInfluences[0]=gape
@@ -577,7 +599,8 @@ export function unwired(root:T.Group,glow:T.Texture,high:boolean,mild:boolean,as
   }
   drag=damp(drag,-.052*lean-.028*walk*cos(phase)-.126*turn-.052*glance+.19*drift*(slam-dive),5.4,dt)
   const flare=spread+drift*(.66*snarl+.17*charge)
-  hair(clock,drag,flare,fade,d>16,drift);fringe(clock,drag*.71,flare,fade,d>16,drift)
+  hair(clock,drag,flare,fade,d>16,drift,form.value,gape)
+  fringe(clock,drag*.71,flare,fade,d>16,drift,form.value,gape)
  }
- return {body,pose,comfort:(v:boolean)=>{mild=v}}
+ return {body,pose,evolve,comfort:(v:boolean)=>{mild=v}}
 }

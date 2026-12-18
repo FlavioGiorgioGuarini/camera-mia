@@ -16,7 +16,10 @@ const symbols:Record<string,string>={
  twingo:'M24 3 8 23h10l-2 14 16-21H22Z M4 10h8M28 30h8',
  gnlc:'M5 26V18a15 15 0 0 1 30 0v8M5 21h7v12H5zM35 21h-7v12h7zM17 18v7m6-11v11',
  escape:'M3 10 37 4M22 13a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM17 18l3 9m-10 2 20-4M14 30l1 5 12-2-1-5',
- skyfall:'M31 4 9 19a8 8 0 1 0 12 11L36 9M24 18l11-12M10 26a4 4 0 1 0 8 0 4 4 0 1 0-8 0'
+ skyfall:'M31 4 9 19a8 8 0 1 0 12 11L36 9M24 18l11-12M10 26a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
+ hourglass:'M7 4h26M7 36h26M10 4v7l10 9 10-9V4M10 36v-7l10-9 10 9v7M14 32l6-4 6 4M15 10h10',
+ seventh:'M20 3C6 3 12 22 20 22S34 3 20 3ZM4 36l2-8 7-5 7 11 7-11 7 5 2 8M18 25h4l-2 4z',
+ maw:'M4 13Q20-3 36 13L30 24l-3-13-7 6-7-6-3 13ZM6 28l7 2 3-7 4 6 4-6 3 7 7-2Q20 42 6 28Z'
 }
 
 // A manual popover lives above whichever dialog is currently playing. It

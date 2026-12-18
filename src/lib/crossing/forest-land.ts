@@ -2,6 +2,7 @@ import {Ground} from './forest-space'
 import {elmSite} from './forest-elm-wood.ts'
 // The drowned grove. Distances in metres, Y up. Geometry is generated locally. See public/licenses.txt for surface maps.
 import {masonry} from './forest-masonry'
+import {roofDamage} from './forest-roof'
 import type {Surfaces} from './forest-surfaces'
 import * as T from 'three'
 
@@ -134,6 +135,7 @@ function terrain(x:number,z:number){
 }
 
 export class Terrain extends Ground {
+  roofs?:ReturnType<typeof roofDamage>
   soil?:T.PlaneGeometry
   floor=terrain
   readonly trunks:{x:number;z:number;r:number;height:number}[]=[]
@@ -548,20 +550,17 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
       for(let j=0;j<3;j++)wall(30+i*3.6,.6,15+j*2.9,1.8,1.23,1.87,0xecd6ac,'straw')
     }
     wall(30,2.5,12,10,5.45,.31,red,'timber')
-    buildings.barn()
-    field.rect(30,18,11,12.5,0,0,true)
+    const barn=buildings.barn()
     beacon(30,3.63,24.48)
     field.rect(37,17,3.7,3.7,1.85)
     wall(-34,1.45,-9.6,14.4,3.25,.84,0xcacbbc)
-    wall(-34,3.56,-4,15,.9,12.5,0xb0b1a3)
     wall(-34,2.85,1.46,14,.62,1.2,0xc3c4b8)
     for(const i of [-1,1]){
       wall(-34+i*6.71,1.5,-4,1.02,3.25,11,0xcacbbc)
       wall(-34+i*4.14,1.5,1.49,5.84,3.27,1.1,0xcacbbc)
       for(let j=0;j<4;j++)wall(-34+i*4.88,.73,-7+j*2.05,1.32,1.46,1.8,0x947758,'timber')
     }
-    buildings.bunker()
-    field.rect(-34,-4,15,12.5,0,0,true)
+    field.roofs=roofDamage(field,root,glow,high,barn,buildings.bunker())
     beacon(-34,2.9,2.13)
     for(const i of [-1,1]){
       const x=20+i*4.2

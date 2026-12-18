@@ -547,6 +547,37 @@ const hiddenRoutes:Record<string,[string,string]>={
  ]
 }
 
+const forestSecrets:Record<string,[string,string]>={
+ it:['Tempo sospeso|Il settimo ospite|Un soffio tra i denti',
+  'Ferma il tempo sulla scala.|Incontra il visitatore senza volto al settimo foglio.|Sfuggi alle fauci del mostro durante la fuga in auto.'],
+ en:['Time suspended|The seventh guest|By a fang',
+  'Stop time on the ladder.|Meet the faceless visitor on the seventh page.|Break free of the monster’s jaws during the car chase.'],
+ fr:['Le temps suspendu|Le septième invité|À un croc près',
+  'Arrête le temps sur l’échelle.|Rencontre le visiteur sans visage à la septième page.|Échappe aux mâchoires du monstre pendant la fuite en voiture.'],
+ es:['Tiempo suspendido|El séptimo invitado|Por un colmillo',
+  'Detén el tiempo en la escalera.|Encuentra al visitante sin rostro al recoger la séptima hoja.|Escapa de las fauces del monstruo durante la huida en coche.'],
+ 'pt-BR':['Tempo suspenso|O sétimo convidado|Por um dente',
+  'Pare o tempo na escada.|Encontre o visitante sem rosto ao pegar a sétima página.|Escape das mandíbulas do monstro durante a fuga de carro.'],
+ ru:['Остановившееся время|Седьмой гость|Между клыками',
+  'Останови время на лестнице.|Встреть безликого гостя, подобрав седьмой лист.|Вырвись из пасти чудовища во время погони на машине.'],
+ uk:['Завмерлий час|Сьомий гість|Між іклами',
+  'Зупини час на драбині.|Зустрінь безликого гостя, підібравши сьомий аркуш.|Вирвися з пащі чудовиська під час погоні на авто.'],
+ pl:['Zastygła klepsydra|Siódmy gość|Między kłami',
+  'Zatrzymaj czas na drabinie.|Spotkaj gościa bez twarzy po zebraniu siódmej kartki.|Wyrwij się z paszczy potwora podczas ucieczki samochodem.'],
+ ar:['زمن معلّق|الضيف السابع|بين الأنياب',
+  'أوقف الزمن على السلّم.|قابل الزائر بلا وجه عند جمع الورقة السابعة.|أفلت من بين فكّي الوحش أثناء الهرب بالسيارة.'],
+ he:['זמן קפוא|האורח השביעי|בין הניבים',
+  'לעצור את הזמן על הסולם.|לפגוש את האורח חסר הפנים עם איסוף הדף השביעי.|להיחלץ ממלתעות המפלצת בזמן הבריחה במכונית.'],
+ sw:['Wakati umesimama|Mgeni wa saba|Kati ya meno',
+  'Simamisha wakati ukiwa kwenye ngazi.|Kutana na mgeni asiye na uso unapookota karatasi ya saba.|Jinasue kutoka kwenye taya za jitu unapotoroka kwa gari.'],
+ ja:['凍りついた砂時計|七人目の客|牙の隙間',
+  'はしごの上で時間を止める。|7枚目の紙片を拾い、顔のない訪問者に出会う。|車で逃走中に怪物の牙から逃れる。'],
+ ko:['멈춰 버린 시간|일곱 번째 손님|송곳니 사이',
+  '사다리에서 시간을 멈추세요.|일곱 번째 종이를 주울 때 얼굴 없는 방문자를 만나세요.|차로 도주하는 중에 괴물의 입에서 빠져나오세요.'],
+ 'zh-Hans':['凝固的时间|第七位客人|獠牙之间',
+  '在梯子上让时间停止。|拾取第七张纸时遇见无脸访客。|驾车逃离时挣脱怪物的巨口。']
+}
+
 const numerals='I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII'.split(' ')
 const devices=['CPU','DDR5 RAM','NVIDIA GPU','Flipper Zero','Flipper One','WiFi Pineapple']
 
@@ -556,6 +587,7 @@ export function awardWords(lang:string){
  const first=book[code]
  const [finds,criteria]=discoveries[code].map(row=>row.split('|'))
  const [bonus,objectives]=hiddenRoutes[code].map(row=>row.split('|'))
+ const [forest,forestGoals]=forestSecrets[code].map(row=>row.split('|'))
  const [caffeine,diablo,coffeeGoal,protocolGoal]=espresso[code]
  const [labels,chapters,objects,gear,catches,sets,gestures,actions,stage,theatreGoals,skills,pattern,future,upcoming]=packs[code].map(row=>row.split('|'))
  const [mythic,anomaly,unique,theory,secret,futureLabel,partial,all,exportLabel,importLabel,chapter,studio,invalid,merged]=labels
@@ -566,12 +598,12 @@ export function awardWords(lang:string){
  // The unit following 1 changes case in the Slavic translations.
  const machOne=code==='ru'?'Разгонись до 1 Маха.':code==='uk'?'Розженися до 1 Маха.':
   code==='pl'?'Osiągnij prędkość 1 macha.':first.goals[10].replace('10','1')
- const names=[...first.names,...chapters,...objects,...catches,...gestures,...stage,...skills,...future,above[code][0],caffeine,diablo,...finds,...bonus]
+ const names=[...first.names,...chapters,...objects,...catches,...gestures,...stage,...skills,...future,above[code][0],caffeine,diablo,...finds,...bonus,...forest]
  const goals=[
   ...first.goals,pattern[0],...numerals.map(n=>fill(1,n)),...targets.map(v=>fill(2,v)),
   ...devices.map(d=>fill(3,d)),...sets,actions[0],actions[1],fill(4,'64'),...actions.slice(2),pattern[5],pattern[6],
   ...theatreGoals,fill(7,'4'),fill(7,'8'),...pattern.slice(8,14),
-  machOne,first.goals[10].replace('10','5'),pattern[14],pattern[15],...upcoming,above[code][1],coffeeGoal,protocolGoal,...criteria,...objectives
+  machOne,first.goals[10].replace('10','5'),pattern[14],pattern[15],...upcoming,above[code][1],coffeeGoal,protocolGoal,...criteria,...objectives,...forestGoals
  ]
  return {...first,names,goals,rarity:[...first.rarity,mythic,anomaly,unique],theory,secret,future:futureLabel,
   partial,all,exportLabel,importLabel,chapter,studio,invalid,merged}

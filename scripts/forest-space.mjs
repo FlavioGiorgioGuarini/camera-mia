@@ -3,6 +3,7 @@ import {registerHooks} from 'node:module'
 import * as T from 'three'
 import {Ground,navigator,verge,trunkRadius,follow,parkedX,carAngle} from '../src/lib/crossing/forest-space.ts'
 import {roots} from '../src/lib/crossing/forest-grip.ts'
+import {roofSite} from '../src/lib/crossing/forest-roof.ts'
 
 const base=new URL('../src/lib/crossing/',import.meta.url)
 const hooks=registerHooks({resolve(name,context,next){
@@ -70,9 +71,41 @@ for(const high of [false,true]){
    assert(!meshCuts.some(b=>b.distanceToPoint(v)<.35),'bracing across a page approach')
   }
  }
- for(const [x,z] of [[30,18],[-34,-4]]){
+ assert.deepEqual(places.map((_,i)=>!!roofSite(i)),[false,false,true,true,false,false,false,false])
+ assert.equal(field.roofs.breakAt(6),false)
+ for(const i of [2,3]){
+  const {x,z,y}=roofSite(i)
+  assert.deepEqual([x,z],[...places[i]])
   assert(field.open(x,z))
   assert(!field.open(x,z,trunkRadius(3),true))
+  const ray=new T.Raycaster(new T.Vector3(x,1.6,z),new T.Vector3(0,1,0),0,y)
+  const overhead=()=>ray.intersectObjects(root.children.filter(o=>o.visible&&o.isMesh&&!o.isInstancedMesh),false)
+  assert(overhead().length,'missing roof before impact')
+  const reach=field.limbs()({x,z},10)
+  assert.equal(reach(1,0,.1),0)
+  if(high)field.roofs.restore(1<<i)
+  else assert(field.roofs.breakAt(i))
+  if(i===2)assert(!field.open(...places[3],.1,true),'only the struck roof can open')
+  assert.equal(field.roofs.breakAt(i),false,'a roof can only collapse once')
+  const rubble=root.children.find(o=>o.name.startsWith(i===2?'Granaio':'Ricovero')&&o.isInstancedMesh)
+  assert(rubble.visible)
+  rubble.getMatrixAt(0,m)
+  assert.equal(m.elements[13]>1,!high,'restored roofs skip falling debris')
+  for(let f=0;f<60;f++)field.roofs.update(1/30)
+  rubble.getMatrixAt(0,m)
+  assert(m.elements[13]<.3,'debris settles')
+  assert.equal(reach(1,0,.1),1)
+  assert(reach(4,0,.1)<.6,'remaining eaves constrain the arms')
+  assert(field.open(x,z,1.75,true))
+  assert(!field.clear(x,z,x,z+3,.1,true))
+  assert(field.clear(x,z,x,z+3))
+  for(let k=0;k<24;k++){
+   const angle=Math.PI*k/12
+   ray.ray.origin.set(x+1.75*Math.cos(angle),1.6,z+1.75*Math.sin(angle))
+   assert.equal(overhead().length,0,'intact polygons across the opening')
+  }
+  ray.ray.origin.set(x+4,1.6,z)
+  assert(overhead().length,'missing eaves after impact')
  }
  assert(!field.open(...car))
  assert(!field.open(-22,-39.15))

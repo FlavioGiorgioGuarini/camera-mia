@@ -1,3 +1,4 @@
+import {formFor} from './forest-escalation.ts'
 import {ambush} from './forest-ambush.ts'
 import {trunkRadius,type Ground} from './forest-space.ts'
 
@@ -263,7 +264,11 @@ export function hunter(){
   const beam=lit&&!burnt
   const sight=f.clear&&d<(f.lit?33+n*1.6:(f.walking?10:4.7)+n*.7)
   const hear=f.walking&&d<(f.running?23+n*2.35:6.7+n*.6)*(f.clear?1:.78)
-  if(sight||hear||f.road)remember(f.x,f.z,6+n*.61)
+  // At two pages the pulse can be tracked even when the player is still
+  // behind cover. It updates a trail, never the clear-line hit test.
+  const form=f.mild||!f.woods||f.road?0:formFor(n)
+  const pulse=form>0&&d<12+form*2.7
+  if(sight||hear||pulse||f.road)remember(f.x,f.z,6+n*.61)
   if(f.road&&phase!=='strike'&&phase!=='recoil')transition('track')
   const change=()=>{
    if(phase==='recoil'){
@@ -312,7 +317,7 @@ export function hunter(){
   wind+=(Number(phase==='coil'||phase==='strike')-wind)*(1-Math.exp(-dt*5.2))
   const strike=phase==='strike'?Math.min(1,age/(f.mild?.91:.64)):phase==='recoil'?Math.max(0,1-age*3.1):0
   breath+=(Math.max(0,1-d/27)-breath)*(1-Math.exp(-dt*3.5))
-  const speed=(f.road?7.2:1.63+n*.51+(f.pressure?1.54:0))*scale*(f.mild?.73:1)*(beam?.28:1)
+  const speed=(f.road?7.2:1.63+n*.51+form*.22+(f.pressure?1.54:0))*scale*(f.mild?.73:1)*(beam?.28:1)
   const plan=action.direct(f,phase,{x,z},h,blind,beam,lit&&burnt,seen,speed)
   if(plan.mode==='shift'||plan.mode==='distort'||plan.dissolve>0){
    hit=false;wind=0;cooldown=Math.max(cooldown,1.3)

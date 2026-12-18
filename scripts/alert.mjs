@@ -44,7 +44,7 @@ for(const locale of locales){
  })
  globalThis.window=Object.assign(new EventTarget(),{chimes:[],setTimeout:fn=>timers.push(fn)})
  medalAlerts(locale,()=>true)
- const recent=catalog.slice(120,130)
+ const recent=catalog.slice(120)
  for(const m of recent)for(let i=0;i<2;i++)window.dispatchEvent(new CustomEvent('cm:trophy',{detail:m.id}))
  assert.equal(outputs.length,1)
  while(timers.length)timers.shift()()
@@ -60,4 +60,4 @@ for(const locale of locales){
  }
  assert.equal(symbols.size,recent.length)
 }
-console.log('PASS · 10 unique secret notifications in 14 languages, with sound, queuing and deduplication')
+console.log('PASS · 13 unique secret notifications in 14 languages, with sound, queuing and deduplication')
