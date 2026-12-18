@@ -53,7 +53,18 @@ const grid=[
  92.557929,92.986562,93.415196,93.84383,94.272464,94.701098,95.129732,95.558366,
  95.987,96.415821,96.844643,97.273464,97.702286,98.131107,98.559929,98.98875
 ]
-export function beat(t:number){
+export type CueSheet=Record<keyof typeof cues,number>
+export type Score={
+ cues:CueSheet
+ grid:readonly number[]
+ loopStart:number
+ loopEnd:number
+ read?:(signal:AbortSignal)=>Promise<ArrayBuffer>
+}
+export const standard:Score={cues,grid,loopStart,loopEnd}
+
+export function beat(t:number,track:Score=standard){
+ const {loopStart,loopEnd,grid}=track
  const pos=t<loopEnd?t:loopStart+(t-loopStart)%(loopEnd-loopStart)
  let lo=0,hi=grid.length
  while(lo<hi){
@@ -66,7 +77,8 @@ export function beat(t:number){
  return Math.exp(-7*f)*(1-f)
 }
 
-function prepare(buffer:AudioBuffer){
+function prepare(buffer:AudioBuffer,track:Score){
+ const {loopStart,loopEnd}=track
  const rate=buffer.sampleRate,start=Math.round(loopStart*rate),end=Math.round(loopEnd*rate)
  const n=Math.round(.006*rate)
  if(!buffer.numberOfChannels||n<2||start<n||buffer.length<end)throw Error('Incomplete Overdrive score')
@@ -81,7 +93,8 @@ function prepare(buffer:AudioBuffer){
  return {buffer,start:start/rate,end:end/rate}
 }
 
-export function overdrive(w:World,offset:number){
+export function overdrive(w:World,offset:number,track:Score=standard){
+ const {cues}=track
  const audio=w.audio,ctx=audio?.ctx,bus=audio?.musicBus
  const abort=new AbortController(),deadline=performance.now()+5000
  let loaded:ReturnType<typeof prepare>|undefined
@@ -91,6 +104,15 @@ export function overdrive(w:World,offset:number){
  let lastGear=0,shift=-1,previousGain=-1,previousEq=0
  async function load(){
   if(!ctx||!bus||ctx.state==='closed')return
+  if(track.read){
+   try{
+    const raw=await track.read(abort.signal)
+    if(abort.signal.aborted)return
+    const decoded=await ctx.decodeAudioData(raw)
+    if(!abort.signal.aborted)loaded=prepare(decoded,track)
+   }catch{/* A missing optional local recording must not block the ride. */}
+   return
+  }
   for(const ext of ['opus','m4a']){
    if(abort.signal.aborted)return
    try{
@@ -99,7 +121,7 @@ export function overdrive(w:World,offset:number){
     const raw=await response.arrayBuffer()
     if(abort.signal.aborted)return
     const decoded=await ctx.decodeAudioData(raw)
-    if(!abort.signal.aborted)loaded=prepare(decoded)
+    if(!abort.signal.aborted)loaded=prepare(decoded,track)
     return
    }catch{/* Unsupported codec, failed request or incomplete decode. */}
   }
@@ -174,7 +196,7 @@ export function overdrive(w:World,offset:number){
   }
   return cursor
  }
- return {ready,tick,time,
+ return {ready,tick,time,cues,
   skip(){if(!finished&&time()<cues.gameplay){release(.018);cursor=cues.gameplay}},
   pause(){release(.012)},dispose(){finishOnce(.015)}}
 }

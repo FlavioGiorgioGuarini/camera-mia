@@ -43,7 +43,7 @@ function artwork(size:number){
  circle(43,pink);circle(25,black);g.translate(-18,-16);circle(12,cream)
  g.restore()
  box(black,114,725,796,113)
- word('NULL  HOUR',801,64,cream)
+ word('GNLC TATOO',801,64,cream)
  for(let i=0;i<25;i++)box(i%2?pink:ice,219+i*24,865,11,14+31*Math.abs(sin(i*3.48)))
  // Printed halftone and the folded edges of each metal blade.
  g.fillStyle='#160b2359'
@@ -79,7 +79,7 @@ export function shutter(parent:T.Group,high:boolean){
  points.setUsage(T.DynamicDrawUsage)
  geo.setIndex(index);geo.setAttribute('position',points);geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({map:artwork(high?1024:512)}))
- mesh.name='NULL HOUR · curtain'
+ mesh.name='GNLC TATOO · curtain'
  mesh.frustumCulled=false;parent.add(mesh)
  const glow=new T.Mesh(new T.PlaneGeometry(3.45,3.8),new T.ShaderMaterial({
   transparent:true,blending:T.AdditiveBlending,depthWrite:false,

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type {World} from './api'
-import {arcades,beads,type diablo} from './rome-diablo'
-import {cues as c,beat} from './rome-overdrive'
+import {arcades,beads} from './rome-diablo'
+import {beat,standard,type Score,type CueSheet} from './rome-overdrive'
 import {fleet,freeCar,loadModel,respray,specs,type Build,type CarId} from './rome-fleet'
 import {overtake} from './rome-overtake'
 
@@ -14,7 +14,7 @@ const visualCap=(id:CarId)=>Number.isFinite(specs[id].cap)?specs[id].cap:specs[i
 
 // A small auxiliary display mounted above the steering hub. The source
 // instrument cluster and its materials stay untouched behind it.
-function display(car:T.Group,eye:T.Vector3,hub:T.Vector3,id:CarId){
+function display(car:T.Group,eye:T.Vector3,hub:T.Vector3,id:CarId,c:CueSheet){
  const surface=document.createElement('canvas')
  surface.width=512;surface.height=152
  const g=surface.getContext('2d')
@@ -68,7 +68,8 @@ function display(car:T.Group,eye:T.Vector3,hub:T.Vector3,id:CarId){
  }
 }
 
-function shots(w:World,car:T.Group,eye:T.Vector3,hub:T.Vector3,rear:T.Vector3,cap:number){
+function shots(w:World,car:T.Group,eye:T.Vector3,hub:T.Vector3,rear:T.Vector3,cap:number,track:Score){
+ const c=track.cues
  const cam=w.camera,p=vec(),q=vec(),side=Math.sign(eye.x)||-1
  const half=Math.abs(rear.x),length=new T.Box3().setFromObject(car).getSize(vec()).z*.5
  let prior=cam.zoom,applied=-1
@@ -142,7 +143,7 @@ function shots(w:World,car:T.Group,eye:T.Vector3,hub:T.Vector3,rear:T.Vector3,ca
   }
   if(t<c.ignition||pass>=0){
    const tan=Math.tan(fov*PI/360)*Math.max(1,1.32/Math.max(.49,cam.aspect))
-   fov=Math.min(103,Math.atan(tan)*360/PI)-beat(t)*quiet*.43
+   fov=Math.min(103,Math.atan(tan)*360/PI)-beat(t,track)*quiet*.43
   }
   cam.position.copy(p).applyQuaternion(car.quaternion).add(car.position)
   cam.lookAt(q.applyQuaternion(car.quaternion).add(car.position))
@@ -170,7 +171,7 @@ function wheels(car:T.Group,id:CarId){
  }
 }
 
-function lights(car:T.Group,id:CarId,env:T.Texture,high:boolean){
+function lights(car:T.Group,id:CarId,env:T.Texture,high:boolean,c:CueSheet){
  const paint:T.MeshStandardMaterial[]=[],windows:T.MeshStandardMaterial[]=[]
  const head:T.MeshStandardMaterial[]=[],tail:T.MeshStandardMaterial[]=[]
  const polished:T.MeshStandardMaterial[]=[],seen=new Set<T.MeshStandardMaterial>()
@@ -219,19 +220,20 @@ function lights(car:T.Group,id:CarId,env:T.Texture,high:boolean){
  }
 }
 
-function rig(w:World,roads:T.Group,car:T.Group,build:Build,others:Map<CarId,T.Group>){
+function rig(w:World,roads:T.Group,car:T.Group,build:Build,others:Map<CarId,T.Group>,track:Score){
+ const c=track.cues
  const {id}=build,env=arcades(w.high),spec=specs[id],cap=visualCap(id)
  const find=(name:string)=>car.getObjectByName(name)
  const eye=find('DriverEye')?.position.clone()??(id==='panda'?vec(-.325,1.234,-.025):vec(-.347,1.165,-.025))
  const steering=find('SteeringWheel')??find('Steering'),lever=find('GearLever'),neutral=lever?.rotation.clone()
  const hub=steering?.position.clone()??eye.clone().add(vec(0,-.305,-.365))
  const doors=[find('DoorL')??find('door_hinge_L_1087'),find('DoorR')??find('door_hinge_R_1145')]
- const roll=wheels(car,id),illuminate=lights(car,id,env,w.high)
- const camera=shots(w,car,eye,hub,find('WheelRR')!.position,cap)
- const meter=display(car,eye,hub,id)
+ const roll=wheels(car,id),illuminate=lights(car,id,env,w.high,c)
+ const camera=shots(w,car,eye,hub,find('WheelRR')!.position,cap,track)
+ const meter=display(car,eye,hub,id,c)
  const gesture=id==='twingo'?overtake(car):null
  const rivals=Array.from(others,([key,root],i)=>{
-  const shine=lights(root,key,env,false),spin=wheels(root,key)
+  const shine=lights(root,key,env,false,c),spin=wheels(root,key)
   root.visible=false;roads.add(root)
   return {root,spin,shine,at:1.5+1.8*i}
  })
@@ -240,7 +242,7 @@ function rig(w:World,roads:T.Group,car:T.Group,build:Build,others:Map<CarId,T.Gr
  function tick(t:number,kph:number,heading:number,steer:number,brake:boolean,gear:number,rpm:number,chase:boolean,dt:number){
   const elapsed=t-c.gameplay,pass=gesture&&elapsed>=0&&elapsed<7?elapsed:-1
   const inside=pass<0&&t>=c.doorClose&&(elapsed<0||!chase)
-  const quiet=w.reduced?0:w.mild?.42:1,pulse=beat(t)*quiet
+  const quiet=w.reduced?0:w.mild?.42:1,pulse=beat(t,track)*quiet
   const on=ease(t,c.ignition,c.acceleration),moving=ease(t,c.acceleration,c.gameplay)
   const ratio=clamp(kph/cap,0,1)
   turn=damp(turn,clamp(steer,-1,1),12,dt)
@@ -279,10 +281,25 @@ function rig(w:World,roads:T.Group,car:T.Group,build:Build,others:Map<CarId,T.Gr
   camera.move(t,kph,turn,chase,pass)
  }
  function hide(){car.visible=false;for(const {root} of rivals)root.visible=false;camera.restore()}
- return {tick,hide,dispose(){hide();env.dispose()}}
+ // Park the same instance, including its garage paint. No shot, engine,
+ // driver animation or audio clock may take over the pedestrian camera.
+ function park(){
+  hide()
+  car.position.set(103.2,.018,-.63)
+  car.rotation.set(0,PI/2+.51,0,'YXZ')
+  for(const hinge of doors)hinge?.rotation.set(0,0,0)
+  if(steering)steering.rotation.z=0
+  if(lever&&neutral)lever.rotation.copy(neutral)
+  roll(distance,0,0,0,0)
+  illuminate(c.gameplay+8,0,false,false,.35)
+  meter(false,0,0,0,0,true)
+  gesture?.tick(9,true)
+  car.visible=true
+ }
+ return {tick,hide,park,dispose(){hide();env.dispose()}}
 }
 
-export function fleetCar(w:World,roads:T.Group,build:Build,carry=new Map<CarId,T.Group>()):ReturnType<typeof diablo>{
+export function fleetCar(w:World,roads:T.Group,build:Build,carry=new Map<CarId,T.Group>(),track:Score=standard,parking=false){
  let state:ReturnType<typeof rig>|undefined,disposed=false,failed=false
  const loaded=new Set<T.Group>(carry.values()),controller=new AbortController()
  function release(){
@@ -301,7 +318,7 @@ export function fleetCar(w:World,roads:T.Group,build:Build,carry=new Map<CarId,T
   if(!car||disposed)return
   respray(car,build)
   const others=new Map<CarId,T.Group>()
-  if(build.id==='twingo'){
+  if(build.id==='twingo'&&!parking){
    const ids=sports.filter(id=>fleet.includes(id))
    for(const id of ids){
     const rival=await load(id)
@@ -309,13 +326,15 @@ export function fleetCar(w:World,roads:T.Group,build:Build,carry=new Map<CarId,T
     others.set(id,rival)
    }
   }
-  state=rig(w,roads,car,build,others)
+  state=rig(w,roads,car,build,others,track)
+  if(parking)state.park()
  }
  void prepare().catch(e=>{if(!disposed){failed=true;release();console.warn('Rome fleet',build.id,e)}})
  return {
   ready:()=>!!state,failed:()=>failed,
-  tick:(...args)=>state?.tick(...args),
-  drawMirrors:()=>false,hide:()=>state?.hide(),
+  park(){parking=true;state?.park()},
+  tick:(...args:Parameters<ReturnType<typeof rig>['tick']>)=>state?.tick(...args),
+  drawMirrors:(_r:T.WebGLRenderer,_t:number,_dt:number)=>false,hide:()=>state?.hide(),
   dispose(){disposed=true;release()}
  }
 }

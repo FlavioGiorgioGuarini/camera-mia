@@ -19,7 +19,7 @@ export function entrance(t:number,eye:number){
  const lean=step((t-.243)/.283)*(1-step((t-.645)/.335))
  const dolly=.61*step((t-.074)/.428)+.39*u
  return {open,x:.96*u-1.62*lean,y:eye+.53*lean,z:4.52-5.54*dolly,
-  yaw:.11*u+glance*(.98-.31*u),pitch:.042-.222*u-.59*glance}
+  yaw:.11*u+glance*(.97-.1*u),pitch:.042-.222*u-.12*glance}
 }
 
 export function approach(t:number,x:number,z:number,yaw:number,pitch:number,final=false){

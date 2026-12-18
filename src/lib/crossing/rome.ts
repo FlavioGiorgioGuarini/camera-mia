@@ -1,9 +1,10 @@
 import {award} from '../awards-game'
 import {garage} from './rome-garage'
 import {fleetCar} from './rome-fleet-car'
-import {fleet,readBuild,specs,type CarId,type Build} from './rome-fleet'
-import {diablo} from './rome-diablo'
+import {readBuild,specs,type CarId,type Build} from './rome-fleet'
+import {retort} from './rome-retort'
 import {overdrive} from './rome-overdrive'
+import {scoreFor} from './rome-drift'
 import {speedCap} from './rome-line'
 import {roadWater} from './rome-water'
 import {crossingAt,releaseAt,throughXII,thresholdTime,unlock} from './rome-entry'
@@ -36,7 +37,7 @@ export const create:Factory=(w,raw)=>{
   let cups=valid(resume?.cups,3)
   const savedHP=valid(resume?.hp,1200)
   if(savedHP)w.hp=savedHP
-  let car:ReturnType<typeof diablo>|undefined,score:ReturnType<typeof overdrive>|undefined
+  let car:ReturnType<typeof fleetCar>|undefined,score:ReturnType<typeof overdrive>|undefined
   let pending=false,loadingSince=0
   let build=readBuild(resume?.build)
   let lift:ReturnType<typeof garage>|undefined
@@ -44,7 +45,7 @@ export const create:Factory=(w,raw)=>{
   // fabricate three espressos in the save or in the achievement engine.
   function vehicle():Build|undefined{
     if(build)return build
-    if(cups===3&&fleet.includes('diablo'))return {id:'diablo',paint:0,tune:0}
+    if(cups===3)return {id:'diablo',paint:0,tune:0}
   }
   function select(selection:Build,carry:Map<CarId,T.Group>){
     car?.dispose();car=undefined
@@ -55,15 +56,44 @@ export const create:Factory=(w,raw)=>{
     w.say('✓ '+specs[build.id].name+'  ·  '+text.pay,3)
   }
   function prepareCar(carry?:Map<CarId,T.Group>){
-    if((!build&&cups!==3)||car||area==='roof'||area==='vault'||s>=Math.floor(street.size))return
     const chosen=vehicle()
-    car=chosen?fleetCar(w,roads,chosen,carry):diablo(w,roads)
-    score=overdrive(w,area==='street'?resume?.score??0:0)
+    if(!chosen||car||area==='roof'||area==='vault')return
+    const atGate=area==='street'&&s>=Math.floor(street.size)
+    const track=scoreFor(chosen.id)
+    car=fleetCar(w,roads,chosen,carry,track,atGate)
+    if(!atGate)score=overdrive(w,area==='street'?resume?.score??0:0,track)
     loadingSince=performance.now()
+  }
+  let title:HTMLElement|undefined,shadow:T.Mesh|undefined
+  function loading(active:boolean){
+    if(!active){title?.remove();title=undefined;return}
+    if(title||!w.ui)return
+    title=document.createElement('div')
+    title.setAttribute('role','status')
+    title.className='rm-ignition'
+    title.style.cssText='position:absolute;inset:0;pointer-events:none;display:grid;place-content:center;justify-items:center;gap:14px;color:#d9ebe4;background:radial-gradient(ellipse at 50% 110%,#163330,#050a0e 68%);font:500 clamp(14px,3vw,26px) system-ui;letter-spacing:.06em'
+    const tag=document.createElement('small'),bar=document.createElement('progress')
+    tag.textContent='ROMA   /   02'
+    tag.style.cssText='color:#88dac9;font:12px monospace;letter-spacing:.3em'
+    const name=specs[vehicle()!.id].name
+    bar.setAttribute('aria-label',name)
+    bar.style.cssText='accent-color:#83dec9;width:min(52vw,265px);height:4px'
+    title.append(tag,name)
+    if(!w.reduced)title.append(bar)
+    w.ui.prepend(title)
+  }
+  function park(){
+    car?.park()
+    if(!car||shadow)return
+    shadow=new T.Mesh(new T.PlaneGeometry(3.55,5.75).rotateX(-pi/2),
+      new T.MeshBasicMaterial({map:a.contact,color:0x050608,transparent:true,opacity:.93,depthWrite:false}))
+    shadow.position.set(103.2,.048,-.63);shadow.rotation.y=pi/2+.51
+    roads.add(shadow)
   }
   let checkpointAt=0,flight=0,damageTimer=0,footfall=0
   const a=new Art(),main=group(scene),shop=group(main),roads=group(main),ruins=group(main)
   ruins.visible=roads.visible=false
+  const reply=retort(w)
   let threshold=-1,closeTime=0
   const glance=new T.Quaternion()
   let vault:Built<ReturnType<typeof amphitheatre>>|undefined
@@ -219,16 +249,17 @@ export const create:Factory=(w,raw)=>{
     }else{
       const track=area==='street'?riding:passage
       pos.copy(track.point(s));w.yaw=track.heading(s)
+      if(area==='vault'&&count>=10)reply.prime()
       if(area==='vault'&&count)guard!.start(Math.max(7.5,s-15))
       checkpointAt=Math.floor(s/385)*385
       if(area==='street'){
         parked=s>=Math.floor(street.size)
         if(parked){
-          s=street.size;pos.copy(street.point(s));w.yaw=street.heading(s)
+          s=street.size;pos.copy(street.point(s));w.yaw=street.heading(s);park()
         }else{
           const chosen=vehicle()
           w.speedLimit=chosen?specs[chosen.id].cap:speedCap(cups)
-          pending=!!chosen||cups===3
+          pending=!!chosen
           if(pending)loadingSince=performance.now()
           if(!pending)ride!.mount(s,chase)
           if(w.touch&&street.size-s>260)w.say(text.stick,6.6)
@@ -303,10 +334,11 @@ export const create:Factory=(w,raw)=>{
   function streetTick(f:Frame){
     if(pending){
       const chosen=vehicle()
-      const name=chosen?specs[chosen.id].name:'DIABLO VT'
+      const name=specs[chosen!.id].name
       if(car?.failed()||(!car?.ready()&&performance.now()-loadingSince>120000)){
         // Keep the paid basket and exact selection. Retry in place without
         // resetting the level or silently replacing the vehicle.
+        loading(false)
         w.hud(name,'↻',w.it?'Riprova':'Retry')
         if(f.pressed){
           car?.dispose();car=undefined;score?.dispose();score=undefined
@@ -314,7 +346,8 @@ export const create:Factory=(w,raw)=>{
         }
         return
       }
-      if(!car?.ready()||!score?.ready()){w.hud(name+' ···');return}
+      if(!car?.ready()||!score?.ready()){loading(true);w.hud('');return}
+      loading(false)
       ride!.mount(s,chase)
       pending=false
       // Present the first frame and upload the full resolution geometry
@@ -353,7 +386,7 @@ export const create:Factory=(w,raw)=>{
       w.sound('chime');w.say(bells===7?text.ward:text.heal,1.82);save()
     }
     if(result.stop){
-      ride!.dismount();parked=true
+      ride!.dismount();parked=true;park()
       pos.copy(street.point(street.size))
       if(score)score.dispose()
       w.yaw=street.heading(street.size);w.pitch=0;w.eye=1.64
@@ -414,17 +447,28 @@ export const create:Factory=(w,raw)=>{
         sound.collect(count);count++;fragment[count-1].visible=false
         if(w.hp>0)award('bones',count)
         if(count===1){dash.visible=false;watcher.begin();watcher.awaken(f)}
+        if(count===10)reply.prime()
         if(count===12)w.say(text.climb,3)
         if(w.hp>0)save()
       }else{
+        if(w.hp<=0)return
         line.ready();w.cinematic=true;flight=.001;dash.visible=false;watcher.reset()
-        travel=sound.travel();w.hud(text.cable,'');w.say(text.view,1.75)
+        travel=sound.travel();w.hud(text.cable,'');w.say(text.view,1.31)
       }
     }
   }
   function fly(f:Frame){
-    flight+=f.dt
-    const r=line.update(f.skip?Infinity:flight)
+    // Keep the trolley rolling under the reverse shot. Reduced motion uses
+    // a locked camera and holds the last portion of the trip for the line.
+    flight+=f.mediaDt??f.dt
+    const start=w.reduced?.24:1.42
+    const t=flight-start
+    const at=w.reduced?Math.max(0,flight-T.MathUtils.clamp(t,0,2.52)):flight
+    const r=line.update(f.skip?Infinity:at)
+    if(!f.skip&&t>=0&&t<2.52){
+      const target=guard!.taunt(t)
+      reply.show(t,target.face)
+    }else if(reply.end())guard!.reset()
     if(!f.skip&&!caught&&r.start>.74){caught=true;sound.latch(-.21)}
     if(!f.skip&&!braked&&r.at>.975){braked=true;sound.latch(.31,true)}
     travel?.roll(r.v,r.at)
@@ -539,8 +583,8 @@ export const create:Factory=(w,raw)=>{
     if(onStreet&&ride)water.behind(()=>ride!.draw(r,clock,frameTime))
     if(area==='store')till?.draw(r)
     else guard?.beforeRender()
-  },pause(){till?.pause();ride?.pause();score?.pause()},dispose(){
+  },pause(){reply.pause();till?.pause();ride?.pause();score?.pause()},dispose(){
     first.return();backlog.return()
-    lift?.dispose();water.dispose();till?.dispose();sound.dispose();ride?.dispose();car?.dispose();score?.dispose()
+    loading(false);reply.dispose();lift?.dispose();water.dispose();till?.dispose();sound.dispose();ride?.dispose();car?.dispose();score?.dispose()
   }}
 }

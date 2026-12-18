@@ -80,7 +80,7 @@ for(const lang of ['',...Object.keys(langs)]){
   assert(url.startsWith('/camera-mia/'),url);assert(fs.existsSync(dist+url.slice(12)),url)
  }
 }
-// Allow only the sixteen reviewed keypad maps in native resolution. Keep other
+// Allow only the reviewed Godot dance atlas and sixteen keypad maps. Keep other
 // PNG exports, unreviewed maps and source material out of the web build.
 const keypadMaps=new Set()
 const keypadDigest=createHash('sha256')
@@ -95,6 +95,13 @@ for(let tile=1001;tile<=1008;tile++)for(const type of ['Base_color','MR']){
 assert.equal(keypadDigest.digest('hex'),'f200bfe8ec267909f510ffa58cba35fed22192291fb1c70885f64c7e7bbe99c5')
 for(const file of fs.readdirSync(dist,{recursive:true})){
  if(keypadMaps.has(file))continue
+ if(file==='crossing/gianluca-dance.png'){
+  const img=fs.readFileSync(dist+file)
+  assert.equal(img.readUInt32BE(16),4*543)
+  assert.equal(img.readUInt32BE(20),724)
+  assert.equal(createHash('sha256').update(img).digest('hex'),'401a470153c7865500d61e5a469b0fcc70eb4ffae8b525ccea3f94275cef1147')
+  continue
+ }
  if(file==='crossing/euro-5-specimen.jpg'){
   assert.equal(createHash('sha256').update(fs.readFileSync(dist+file)).digest('hex'),
    '4b9b34aedd9e53ab8e8607d7e590b239c39b2fda614b8e57c122cd1355b0f657')
@@ -129,7 +136,7 @@ for(const lod of ['room','fine']){
 console.log('PASS · asset paths, 14 locales, GLB structure, private path exclusions')
 
 assert(fs.readFileSync('src/lib/crossing/rome-osm.json').equals(fs.readFileSync(dist+'rome/roma.json')))
-for(const name of 'sea wave forest drive chase rupture store rome catacombs sotto-la-dodicesima-arcata escape rave cinema credits guide'.split(' ')){
+for(const name of 'sea wave forest drive chase rupture store rome catacombs sotto-la-dodicesima-arcata escape hard-core-techno-380591 cinema credits guide'.split(' ')){
  const f=dist+'crossing/'+name+'.mp3'
  assert(fs.statSync(f).size>50000,f)
 }

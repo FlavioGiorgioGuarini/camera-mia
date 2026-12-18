@@ -375,7 +375,7 @@ export const create:Factory=(w,resume)=>{
         w.audio?.aperture?.(view.open)
         night.animate(f.time,0,view.open,0)
         shot(view.x,view.y,view.z,view.yaw,view.pitch)
-        w.hud('III   /   NULL HOUR',copy.overhead)
+        w.hud('III   /   GNLC TATOO',copy.overhead)
         if(t===1){place(view.z,view.yaw,view.pitch);pos.x=view.x;next('rave')}
         break
       }

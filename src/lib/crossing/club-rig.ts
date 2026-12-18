@@ -6,7 +6,7 @@ const {sin,cos,hypot,PI}=Math
 const cyan=0x44fff8,pink=0xff375a,gold=0xffbb60
 
 // The two printed plates run from the same clock as the dancers. The columns
-// are a composed score at 150 BPM, independent of actual audio volume.
+// follow the measured bass and upper band, independent of device volume.
 const plate=`
  varying vec2 q;
  void main(){
@@ -15,7 +15,7 @@ const plate=`
  }`
 const print=`
  varying vec2 q;
- uniform float phase,pulse,level,stop;
+ uniform float phase,pulse,level,stop,low,air;
  const vec3 blue=vec3(.035,.83,.88),red=vec3(.94,.037,.14),ivory=vec3(1.,.78,.42);
  float edge(float x,float at,float aa){return smoothstep(at-aa,at+aa,x);}
  float band(float x,float at,float hw,float aa){return 1.-edge(abs(x-at),hw,aa);}
@@ -54,7 +54,7 @@ const spectrum=print+`
   vec2 cell=(q+.99999)*vec2(33.5,6.);
   float i=floor(cell.x)-33.;
   float signal=.51+.145*sin(.58*i-phase*.43)+.129*cos(1.11*i+phase*.28);
-  signal+=.135*sin(.22*i+phase*.25)+pulse*.093;
+  signal+=.135*sin(.22*i+phase*.25)+pulse*.093+.21*(mix(low,air,abs(i)/33.)-.55);
   float y=cell.y/12.;
   float mask=1.-smoothstep(.26,.46,abs(fract(cell.x)-.5));
   mask*=1.-smoothstep(.26,.49,abs(fract(cell.y)-.5));
@@ -103,7 +103,7 @@ const pool=`
  }`
 
 export function clubRig(parent:T.Group,b:Batch,high:boolean,prefs:Pick<World,'mild'|'reduced'>){
- const uniforms={phase:{value:0},pulse:{value:0},stop:{value:0},level:{value:1},glow:{value:1}}
+ const uniforms={low:{value:0},air:{value:0},phase:{value:0},pulse:{value:0},stop:{value:0},level:{value:1},glow:{value:1}}
  function screen(fragmentShader:string,w:number,h:number,x:number,y:number){
   const shape=fragmentShader===dial?new T.CircleGeometry(w/2,high?72:48):new T.PlaneGeometry(w,h)
   const m=new T.Mesh(shape,new T.ShaderMaterial({vertexShader:plate,fragmentShader,uniforms}))
@@ -153,11 +153,13 @@ export function clubRig(parent:T.Group,b:Batch,high:boolean,prefs:Pick<World,'mi
   pose.updateMatrix()
   shaft.setMatrixAt(i,pose.matrix)
  }
- function update(beat:number,turn:number,gain:number){
+ function update(beat:number,turn:number,gain:number,frame:import('./club-track').ClubFrame){
   const still=prefs.reduced,soft=prefs.mild
   const running=still?0:1-turn
   const wave=still?0:soft?beat*.25:beat
-  const pulse=running*(.5+.5*cos(beat))*(soft?.28:1)
+  const pulse=running*frame.hit*(soft?.28:1)
+  uniforms.low.value=still?.5:frame.low*running
+  uniforms.air.value=still?.5:frame.air*running
   uniforms.level.value=gain*(soft?.56:.84)
   uniforms.glow.value=gain*(soft?.43:.88)*(1+.12*pulse)
   // Hold the print on the last bar while the room turns towards the lens.

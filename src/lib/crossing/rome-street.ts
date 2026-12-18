@@ -1,7 +1,7 @@
 import {laneExtent,speedCap} from './rome-line'
-import {cues,type overdrive} from './rome-overdrive'
+import {standard,type overdrive} from './rome-overdrive'
 import {specs,type Build} from './rome-fleet'
-import type {diablo} from './rome-diablo'
+import type {fleetCar} from './rome-fleet-car'
 import {v12} from './rome-v12'
 import {transmission} from './rome-dials'
 import {roadReverse} from './rome-reverse'
@@ -17,7 +17,7 @@ import {createHorde} from './rome-horde'
 import type labels from './rome-hud.json'
 
 type Copy=typeof labels.it
-type Protocol={cups:number;build?:Build;car?:ReturnType<typeof diablo>;score?:ReturnType<typeof overdrive>}
+type Protocol={cups:number;build?:Build;car?:ReturnType<typeof fleetCar>;score?:ReturnType<typeof overdrive>}
 const cuts=['popUp','doorOpen','doorClose','dashboard','ignition','acceleration'] as const
 const redline=[92,172,278,425,600]
 function ratioAt(kph:number){
@@ -96,6 +96,7 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
   let inRearView=false,keepView=false
   const engineVT=v12(w.audio)
   let build:Build|undefined,firstFrame=true
+  let cues=standard.cues
   let cups=0,car:Protocol['car'],score:Protocol['score'],cutTime=0
   function mount(s:number,chase:boolean){
     const option=protocol()
@@ -103,6 +104,7 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     cups=build?3:option.cups
     car=cups===3?option.car:undefined
     score=cups===3?option.score:undefined
+    cues=score?.cues??standard.cues
     if(cups===3&&(!car||!score))throw Error('Missing Diablo driver')
     active=rig.visible=w.cinematic=w.driving=w.headlight=true
     airborne=-1;wings(-1)
@@ -340,7 +342,7 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     const instructions=w.touch?text.touchRide:text.steer+' · '+text.pedals
     // Keep launch controls with the route, above the wheel and the instruments.
     const pedals=w.touch?text.touchRide:text.pedals
-    const route=car&&age<2.4?(hint?hint+'\n':'')+(build?specs[build.id].name:'DIABLO VT')+'  ·  '+pedals:hint||pedals
+    const route=car&&age<2.4?(hint?hint+'\n':'')+(specs[build!.id].name)+'  ·  '+pedals:hint||pedals
     // Both cutaways occupy obstacle-free stretches. Keep the face clear
     // of labels until the camera is back on the road.
     if(car&&(!launched||automatic))w.hud('')

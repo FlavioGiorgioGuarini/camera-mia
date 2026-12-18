@@ -63,9 +63,10 @@ export function orchestra(lang:string){
    cached={name,buffer}
   return buffer
  }
- function source(buffer:AudioBuffer,dest:GainNode,loop:boolean,at:number){
+ function source(buffer:AudioBuffer,dest:GainNode,loop:boolean,at:number,end=buffer.duration){
   const n=ctx.createBufferSource();n.buffer=buffer;n.loop=loop;n.connect(dest)
-  n.start(0,at%buffer.duration);active.add(n);n.onended=()=>{n.disconnect();active.delete(n)}
+  if(loop)n.loopEnd=end
+  n.start(0,at%end);active.add(n);n.onended=()=>{n.disconnect();active.delete(n)}
   return n
  }
  function fade(duration=.2){
@@ -90,7 +91,7 @@ export function orchestra(lang:string){
  }
  function stare(amount:number){
   if(last!=='rave')return
-  const level=1-.81*Math.max(0,Math.min(1,amount))
+  const level=.7*(1-.81*Math.max(0,Math.min(1,amount)))
   if(raveGain===level)return
   raveGain=level
   if(track&&cue&&track.node.buffer===cue)ramp(track.channel.gain,level,.064)
@@ -108,7 +109,9 @@ export function orchestra(lang:string){
   }else channel.connect(amb)
   if(projection){offset=head;start=ctx.currentTime}
   if(last==='rave')start=ctx.currentTime
-  track={node:source(cue,channel,true,offset),channel}
+  // Close the 122nd bar after the echo. Use the same boundary as the dance grid.
+  const end=last==='rave'?Math.min(cue.duration,8006103/44100):cue.duration
+  track={node:source(cue,channel,true,offset,end),channel}
   ramp(channel.gain,last==='rave'?raveGain:1,projection?.038:last==='rave'?.63:.28)
  }
  function music(name:string){
@@ -117,12 +120,12 @@ export function orchestra(lang:string){
   // Do not let the previous score leak into a slow-loading projection.
   if(projection||film)fade(.035)
   projection=film;holding=false;head=0
-  shutter=undefined;open=0;raveGain=1;last=name;cue=undefined;offset=0;start=ctx.currentTime
+  shutter=undefined;open=0;raveGain=name==='rave'?.7:1;last=name;cue=undefined;offset=0;start=ctx.currentTime
   const key=++id
   levels(vol,enabled,silent)
   if(!name){fade();return}
   if(name==='cinema'&&corridor){cue=corridor;begin();return}
-  void load(name).then(b=>{
+  void load(name==='rave'?'hard-core-techno-380591':name).then(b=>{
    if(key!==id)return
    if(name==='cinema')corridor=b
    cue=b;begin()
@@ -334,7 +337,8 @@ export function orchestra(lang:string){
    if(!cast&&!dubbed&&current!=='tongue'&&!(current==='alone'&&solo))current=''
    else offsetVoice+=ctx.currentTime-saidAt
   }
-  offset+=ctx.currentTime-start;stopped=true;levels(vol,enabled,silent);fade()
+  if(last!=='rave'||cue)offset+=ctx.currentTime-start
+  stopped=true;levels(vol,enabled,silent);fade(last==='rave'?.008:.2)
   voice?.stop();voice=undefined
  }
  function resume(){

@@ -37,7 +37,7 @@ const foyer=new Group()
 const leaves=doors(foyer,false)
 if(original)globalThis.document=original
 else delete globalThis.document
-const mesh=opening.getObjectByName('NULL HOUR · curtain')
+const mesh=opening.getObjectByName('GNLC TATOO · curtain')
 const ray=new Raycaster()
 for(let i=0;i<=240;i++){
  const q=entrance(i/240,eye)

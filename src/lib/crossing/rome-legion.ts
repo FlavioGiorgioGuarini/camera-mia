@@ -13,6 +13,21 @@ const child=(g:T.Group,x=0,y=0,z=0)=>{
 const bone=0xc8aa82,unlit=0x74513c,bronze=0x8c5429,patina=0x37615a,gilt=0xd6a056
 const red=0x811319,wine=0x421014,hide=0x341e19,shade=0x211412
 
+// Keep the bind mesh and its UVs for the chase. Each target has identical
+// ring topology, including the small joint caps, so the fingers stay attached.
+function handPoses(mesh:T.Mesh,poses:Chisel[]){
+  const g=mesh.geometry,bind=g.getAttribute('position'),normal=g.getAttribute('normal')
+  const positions=poses.map(p=>new T.Float32BufferAttribute(p.points,3))
+  const normals=positions.map(p=>{
+    g.setAttribute('position',p);g.deleteAttribute('normal');g.computeVertexNormals()
+    return g.getAttribute('normal')
+  })
+  g.setAttribute('position',bind);g.setAttribute('normal',normal)
+  g.morphAttributes.position=positions;g.morphAttributes.normal=normals
+  mesh.updateMorphTargets()
+  return mesh.morphTargetInfluences!
+}
+
 // Axial sections for bone and trim. Transport the last radial vector through
 // each bend so orbital ribs stay rounded even near the sternum.
 class Chisel {
@@ -258,6 +273,7 @@ export function legion(base:T.Group,high:boolean,head:T.Group){
         [x*1.31,-.651,.019,.042],[x,-1.02,0,.06],[x,-1.106,0,.076]])
       fore.stud(x,-.018,.014,.119,unlit)
     }
+    fore.sweep(unlit,[[0,-1.052,0,.079],[0,-1.109,0,.106,.08],[0,-1.181,.005,.081]])
     // Dark remnants follow the twist of the humerus, wrapping the bony
     // eminences before narrowing into strands between radius and ulna.
     const upperCord=new Chisel(high),lowerCord=new Chisel(high)
@@ -304,20 +320,37 @@ export function legion(base:T.Group,high:boolean,head:T.Group){
       shield.sweep(bronze,[[0,.108,0,.284],[0,.214,-.017,.252],[0,.294,0,.134],[0,.318,0,.054]],12)
       shield.finish(shoulder,metal)
     }
-    // Thumb and four segmented digits. Finger bases move as one articulated fan.
+    // The thumb crosses the folded index. The longest ray is the second
+    // of the four fingers, counting from the thumb side of this hand.
     palm.sweep(bone,[[0,-.018,0,.105,.093],[0,-.124,0,.137,.071],[0,-.23,.024,.141,.064]])
+    const tucked=new Chisel(high)
+    if(side>0){
+      tucked.points=palm.points.slice()
+      tucked.sweep(bone,[[-.071,-.074,.039,.056],[-.151,-.135,.082,.043],
+        [-.168,-.206,.131,.038],[-.091,-.258,.17,.029],[-.012,-.249,.191,.012]])
+    }
     palm.sweep(bone,[[-side*.071,-.074,.039,.056],[-side*.195,-.148,.091,.043],
       [-side*.258,-.224,.161,.038],[-side*.239,-.318,.239,.029],[-side*.181,-.341,.278,.012]])
-    palm.finish(hand,ivory)
-    const knuckles=new Chisel(high)
+    const heel=palm.finish(hand,ivory)
+    const knuckles=new Chisel(high),closed=new Chisel(high),raised=new Chisel(high)
     for(let j=0;j<4;j++){
       const n=(j-1.5)/1.5,x=side*.119*n,length=1-.177*n*n-.157*n
       knuckles.sweep(bone,[[x,0,0,.044],[x*1.13,-.101*length,.027,.029],[x*1.34,-.173*length,.047,.042],
         [x*1.46,-.251*length,.109,.029],[x*1.57,-.289*length,.176,.034],
         [x*1.46,-.317*length,.272,.024],[x*1.33,-.286*length,.353,.011]])
       knuckles.stud(x,-.016,0,.05,unlit)
+      if(side>0){
+        const curl:Knot[]=[[x,0,0,.044],[x*1.04,-.071*length,.084,.029],
+          [x*1.06,-.096*length,.151,.042],[x*1.03,-.038*length,.214,.029],
+          [x,.041*length,.232,.034],[x*.98,.113*length,.182,.024],[x*.96,.137*length,.103,.011]]
+        closed.sweep(bone,curl)
+        raised.sweep(bone,j===1?[[x,0,0,.044],[x,-.101,.006,.029],[x,-.174,.009,.042],
+          [x,-.277,.011,.029],[x,-.354,.004,.034],[x,-.45,.009,.024],[x,-.529,.039,.011]]:curl)
+        for(const target of [closed,raised])target.stud(x,-.016,0,.05,unlit)
+      }
     }
-    knuckles.finish(fingers,ivory)
+    const digits=knuckles.finish(fingers,ivory)
+    const grip=side>0?{thumb:handPoses(heel,[tucked]),digits:handPoses(digits,[closed,raised])}:undefined
     const thigh=child(hip,side*.339,0,0),knee=child(thigh,0,-1.216,0),ankle=child(knee,0,-1.25,0)
     const femur=new Chisel(high),limb=new Chisel(high),boot=new Chisel(high)
     femur.sweep(bone,[[0,0,0,.201],[side*.037,-.22,.011,.132],[side*.041,-.596,.034,.079],[0,-.873,0,.096],
@@ -362,11 +395,13 @@ export function legion(base:T.Group,high:boolean,head:T.Group){
     }
     for(const k of [.139,.324])boot.sweep(bronze,[[-.15,-.065,k,.026],[0,.086,k,.034],[.15,-.065,k,.026]],6)
     boot.finish(ankle,ivory)
-    return {side,shoulder,elbow,hand,fingers,thigh,knee,ankle}
+    return {side,shoulder,elbow,hand,fingers,thigh,knee,ankle,grip}
   })
 
   const ease=(n:number,lo:number,hi:number)=>T.MathUtils.smoothstep(n,lo,hi)
+  const arm=limbs[1],grip=arm.grip!
   function animate(time:number,stride:number,awaken:number,attack:number,mild:boolean,reduced:boolean){
+    grip.thumb[0]=grip.digits[0]=grip.digits[1]=0
     // Touchdowns at every 2.8 rig metres. The support foot slides back
     // locally by exactly the distance travelled before the swing phase.
     const lift=ease(awaken,0,.79),unfold=ease(awaken,.18,.99)
@@ -409,6 +444,30 @@ export function legion(base:T.Group,high:boolean,head:T.Group){
     }
     garment(time*motion,stride*motion,unfold,lean,run,height)
   }
+  const handPoint=vec(),tip=vec()
+  function taunt(t:number,cry:number,mild:boolean,reduced:boolean){
+    const {shoulder,elbow,hand,fingers}=arm
+    const at=reduced?1.33:t,motion=reduced?0:mild?.42:1
+    animate(at,0,1,0,mild,reduced)
+    const fist=ease(at,.07,.49),lift=ease(at,.16,.96),hook=ease(at,.13,.79)
+    const extend=ease(at,.72,1.14),arc=sin(PI*lift),snap=sin(PI*extend)
+    grip.thumb[0]=fist;grip.digits[0]=fist-extend;grip.digits[1]=extend
+    const mix=T.MathUtils.lerp
+    shoulder.rotation.set(mix(shoulder.rotation.x,-1.067,lift)-.095*snap,
+      -.064*lift,.14+.32*arc-.08*lift,'ZXY')
+    elbow.rotation.x=mix(elbow.rotation.x,-1.993,hook)+.045*snap
+    hand.rotation.set(mix(hand.rotation.x,-.14,hook),mix(hand.rotation.y,-.097,lift),mix(hand.rotation.z,.048,lift))
+    fingers.rotation.x=mix(fingers.rotation.x,-.013,hook)
+    // Face the departing rider. Pull the skull back on the intake of breath.
+    cranium.rotation.set(.395-.154*arc+.054*cry+.021*motion*sin(19*at)*cry,
+      .064*lift,-.057*lift+.014*motion*sin(14*at)*cry)
+    fingers.getWorldPosition(handPoint)
+    const length=1-.177/9+.157/3
+    tip.set(-.119/3*mix(1.33,.96,fist),mix(-.286*length,.137*length,fist),mix(.353,.103,fist))
+    if(extend>0)tip.set(-.119/3*mix(.96,1,extend),mix(.137*length,-.529,extend),mix(.103,.039,extend))
+    fingers.localToWorld(tip)
+    return {hand:handPoint,tip}
+  }
   animate(0,0,0,0,false,false)
-  return {rig,animate}
+  return {rig,animate,taunt}
 }

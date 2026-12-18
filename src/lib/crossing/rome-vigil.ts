@@ -72,11 +72,12 @@ export function* vigil(w:World,base:T.Group,a:Art,sound:ReturnType<typeof vaultA
  a.put(shadow,'pool',0x090507,0,0,0,3.8,1,3.15,0,'shade')
  let runner=chase(0),time=-1,glance=0,at=0,stepAt=0,lead=0
  const {camera}=w
- const target=vec()
+ const target=vec(),portrait=vec()
+ let taunting=false
  const check=[{label:text.back,run:()=>{glance=1.38;w.actions=resume}}]
  const resume=[{label:text.ahead,run:()=>{glance=0;w.actions=check}}]
  function reset(){
-  w.actions=undefined;glance=0;time=-1
+  w.actions=undefined;glance=0;time=-1;taunting=false
   rig.visible=shadow.visible=false
   rim.intensity=0
   lead=0;dirt?.(-1);gate(-1)
@@ -153,8 +154,27 @@ export function* vigil(w:World,base:T.Group,a:Art,sound:ReturnType<typeof vaultA
   }
   return {strike,dist}
  }
+ function taunt(seconds:number){
+  const t=Math.max(0,seconds)
+  taunting=true;at=passage.size-2.6
+  rig.visible=shadow.visible=true
+  rig.position.copy(passage.point(at))
+  rig.rotation.y=-Math.PI/2;rig.scale.setScalar(1)
+  shadow.position.copy(rig.position);shadow.position.y+=.031;shadow.rotation.set(0,rig.rotation.y,0)
+  const shout=ease(t,.84,1.16)*(1-ease(t,1.86,2.2))
+  const cry=shout*(w.reduced?1:.94+.06*Math.cos((t-1.16)*22))
+  const {hand,tip}=boss.taunt(t,cry,w.mild,w.reduced)
+  animate(t,1,cry,w.mild,w.reduced)
+  const face=head.getWorldPosition(portrait)
+  return {face,hand,tip,cry}
+ }
  function lights(){
   if(!rig.visible)return
+  if(taunting){
+   rim.position.copy(rig.position).add(vec(-1.92,5.48,1.74))
+   rim.color.setHex(0xff8238);rim.intensity=w.mild?3.6:6.4
+   return
+  }
   const h=passage.heading(at)
   if(time>=0){
    const face=head.getWorldPosition(target)
@@ -176,5 +196,5 @@ export function* vigil(w:World,base:T.Group,a:Art,sound:ReturnType<typeof vaultA
   camera.lookAt(target)
  }
  reset()
- return {begin,awaken,start,follow,reset,lights,beforeRender,playing:()=>time>=0}
+ return {begin,awaken,start,follow,taunt,reset,lights,beforeRender,playing:()=>time>=0}
 }

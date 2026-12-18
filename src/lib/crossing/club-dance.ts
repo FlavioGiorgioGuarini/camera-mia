@@ -1,3 +1,4 @@
+import type {ClubFrame} from './club-track'
 import * as T from 'three'
 import {Plate,soot,steel,bone,brass,foil,cloth,optic,lamp,inkMaterial} from './club-print'
 import {witness} from './club-witness'
@@ -203,12 +204,12 @@ export function dance(parent:T.Group,high:boolean,w:World){
  }
  const moving=[...outfit,...masks,hips,limbs,hands,feet,shadow]
  let staticPose=false
- function move(seconds:number,turn:number,shot:number){
+ function move(seconds:number,turn:number,shot:number,music:ClubFrame){
   const quiet=w.reduced
   const t=quiet?0:seconds
-  const beat=TAU*(quiet?0:(w.audio?.raveTime?.()??seconds)-.04)*2.5
+  const beat=quiet?0:TAU*music.beat
   mat.uniforms.silence.value=turn
-  mat.uniforms.beat.value=quiet?0:(.5+.5*cos(beat))*(1-turn)
+  mat.uniforms.beat.value=quiet?0:music.hit*(1-turn)*(w.mild?.25:1)
   const eye=w.camera.position
   singer(t,shot,quiet,eye)
   // At rest the pre-turn cast has no camera dependence. The soloist
@@ -219,11 +220,11 @@ export function dance(parent:T.Group,high:boolean,w:World){
    const {x,z,height:h,width,reach,style,rest,offset,delay,target,arc,phase,energy,stance,cadence,handed,coat,mask}=crowd[i]
    const {body,head}=wardrobeIndex[i]
    const stop=smooth(turn,delay,.67+delay),watch=smooth(turn,.05+delay,.56+delay)
-   const k=quiet?0:1-stop
+   const k=quiet?0:(1-stop)*music.drive
    // Lock the bounce to the kick. Half- and quarter-time steps, anticipations
    // and delayed shoulders break the unison until the mechanical stop.
    const counter=sin(beat*.0625+phase)
-   const pulse=beat*cadence+offset+.22*counter,sw=sin(pulse),kick=cos(beat+.18*counter)
+   const pulse=beat*cadence+offset+.22*counter,sw=sin(pulse),kick=cos(beat+.18*counter)*(.28+.72*music.low)+.26*music.hit
    const rock=sin(pulse+.9*handed)
    const stepHeight=k*energy
    const angle=Math.atan2(eye.x-x,eye.z-z)
@@ -280,7 +281,7 @@ export function dance(parent:T.Group,high:boolean,w:World){
     const gesture=style===0?1.19+.23*wave:style===1?lead?1.18+.19*wave:.18+.25*wave
      :style===2?.62+.22*rock:style===3?.55+.46*s*sw
      :style===4?.48+.33*wave:lead?.31+.31*rock:.12+.18*wave
-    const lift=k*gesture
+    const lift=k*gesture*(.74+.34*music.air)+k*.08*music.hit
     const ax=tx+cs*.223*width*s,ay=top+h*(.117+roll*.216*s),az=tz-sn*.223*width*s
     const spread=s*(.103+.105*lift+(style===4?.073*stepHeight:0))
     const forward=.076+.105*lift+(style===3?.086*k:0),up=-.29+lift*.385

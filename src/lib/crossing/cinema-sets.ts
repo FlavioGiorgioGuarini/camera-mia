@@ -1,3 +1,5 @@
+import {base} from '../base.ts'
+import {clubFrame,danceCell} from './club-track'
 import {shutter} from './club-passage'
 import {doors} from './cinema-doors'
 import {gateZ,thresholdZ,lobbyExit,side,doorZ,hinge,spans,backZ} from './cinema-camera'
@@ -229,7 +231,20 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
   }
   const rig=clubRig(p,b,high,prefs)
   b.put(0,black,-14.2,-2.36,-9,2,2.5,8)
-  panel(p,-14,.48,-9,5.7,1.18,'NULL   HOUR','#1e0f32','#f3ff60',PI/2)
+  // NOCTURNE's original four-cell AtlasTexture. One plane on the deck,
+  // in front of the clock. The changing UV never moves the soles off stage.
+  const atlas=new T.TextureLoader().load(base+'crossing/gianluca-dance.png')
+  atlas.colorSpace=T.SRGBColorSpace;atlas.repeat.x=.25
+  const guest=new T.Mesh(new T.PlaneGeometry(2.46,3.28),
+    new T.MeshBasicMaterial({map:atlas,alphaTest:.42,toneMapped:false}))
+  guest.name='Gianluca · NOCTURNE'
+  guest.rotation.y=PI/2;guest.position.set(-13.65,.365,-9);p.add(guest)
+  panel(p,-13.6,2.39,-9,3.6,.64,'Gianluca','#160f29','#8affef',PI/2)
+  panel(p,-13.13,-1.58,-9,5.8,.86,'GNLC TATOO','#180d2b','#efff60',PI/2)
+  for(const s of [-1,1]){
+    b.put(1,cyan,-13.14,-1.58,-9+s*2.99,.038,.96,.069)
+    b.put(1,pink,-13.13,-1.15,-9+s*2,.056,.045,3.85)
+  }
   for(let i=0;i<19;i++){
     b.put(1,purple,-2.1-.78*i,-3.54,-10,.036,.034,27)
     b.put(1,purple,-9,-3.54,-23+i*1.47,15,.034,.036)
@@ -260,12 +275,14 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
     }
     entrance(enter)
     doors(leave)
-    const beat=((prefs.audio?.raveTime?.()??seconds)-.04)*2.5*PI,phase=prefs.reduced?0:1-turn
+    const music=clubFrame(prefs.audio?.raveTime?.()??seconds)
+    const beat=music.beat*PI,phase=prefs.reduced?0:(1-turn)*(prefs.mild?.27:1)
+    if(turn<.5)atlas.offset.x=prefs.reduced?.25:danceCell(music.beat)*.25
     sky.intensity=28-24*turn
     wash.color.setRGB(1,.019+.108*turn,.209-.17*turn)
-    wash.intensity=28+10*phase*sin(beat*.5)
-    rig(beat*2,turn,gain)
-    crowd(seconds,turn,shot)
+    wash.intensity=28+phase*(6*music.drive*sin(beat*.5)+4*music.hit)
+    rig(beat*2,turn,gain,music)
+    crowd(seconds,turn,shot,music)
   }
   return {p,animate}
 }
