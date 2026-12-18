@@ -10,7 +10,9 @@ const cup='<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-wid
 export function medalAlerts(lang:string,reduced:()=>boolean){
  const queue:{id:number;audible:boolean}[]=[],seen=new Set<number>()
  let current:HTMLElement|undefined,words:ReturnType<typeof awardWords>|undefined
+ const lifetime=3650
  let timer:number|undefined,deadline=0,remaining=0
+ const timeLeft=()=>timer===undefined?remaining:Math.max(0,deadline-performance.now())
  let concert=false
  const host=()=>document.activeElement?.closest('dialog[open]')??
   document.querySelector('#game[open]')??document.querySelector('#visit[open]')??document.body
@@ -36,6 +38,9 @@ export function medalAlerts(lang:string,reduced:()=>boolean){
   const owner=host()
   if(current.parentNode!==owner){
    size.disconnect();children.disconnect()
+   // Reparenting restarts CSS animations. Seek all three to the toast's
+   // active age, excluding time spent hidden or listening to the concert.
+   current.style.setProperty('--medal-delay',(timeLeft()-lifetime)+'ms')
    owner.append(current)
    size.observe(owner)
    children.observe(owner,{childList:true})
@@ -74,9 +79,10 @@ export function medalAlerts(lang:string,reduced:()=>boolean){
   name.textContent=copy.names[id]
   label.append(meta,name)
   current.append(icon,label)
+  remaining=lifetime
   place()
   observe.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']})
-  remaining=3650;arm()
+  arm()
   if(audible)medalSound(id,rarity,chapter)
  }
  window.addEventListener('cm:trophy',event=>{
@@ -93,8 +99,8 @@ export function medalAlerts(lang:string,reduced:()=>boolean){
   current.style.visibility=concert?'hidden':''
   if(!held){arm();return}
   if(timer===undefined)return
+  remaining=timeLeft()
   window.clearTimeout(timer);timer=undefined
-  remaining=Math.max(0,deadline-performance.now())
  }
  document.addEventListener('visibilitychange',hold)
  window.addEventListener('cm:concert',event=>{

@@ -109,5 +109,30 @@ try{
  await p.keyboard.press('Escape')
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('cm.crossing.1')).data.count),1)
  console.log('Both light inspections counted once without unlocking the cable on lens zoom')
+ // A modal change must not replay the entrance, badge spin or life bar.
+ await p.emulateMedia({reducedMotion:'no-preference'})
+ await p.goto(address+'?inspect=mx-master-4')
+ await pad.waitFor()
+ await p.keyboard.press('Escape')
+ await p.click('#menu')
+ await p.getByRole('button',{name:'Ableton Push 3',exact:true}).last().click()
+ const banner='.medal-alert[data-trophy="32"]'
+ await p.waitForFunction(selector=>{
+  const el=document.querySelector(selector)
+  if(!el||getComputedStyle(el).opacity!=='1')return false
+  const spin=getComputedStyle(el.querySelector('svg')).transform
+  return spin==='none'||new DOMMatrixReadOnly(spin).isIdentity
+ },banner,{timeout:4800})
+ await p.keyboard.press('Escape')
+ await p.waitForSelector('#visit > '+banner,{timeout:2400})
+ const resumed=await p.locator(banner).evaluate(el=>({
+  visible:getComputedStyle(el).opacity,
+  icon:el.querySelector('svg').getAnimations().every(a=>a.playState==='finished'),
+  life:parseFloat(getComputedStyle(el,'::after').animationDelay)
+ }))
+ assert.equal(resumed.visible,'1')
+ assert(resumed.icon)
+ assert(resumed.life<0,'Progress bar started over on Escape')
+ console.log('Trophy animation continued from the Push panel into the room')
  assert.deepEqual(errors,[])
 }finally{await browser.close()}
