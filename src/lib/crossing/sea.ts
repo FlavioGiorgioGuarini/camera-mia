@@ -41,6 +41,30 @@ export const create:Factory=w=>{
   tick(f){active?.tick(f)}
  }
 }
+// The translated lines share start marks. Several recordings continue past
+// the printed end, so keep that same caption and speaker while PCM is active.
+function ferrySpeech(w:World,translation?:string[]){
+ let line=-1,deadline=0
+ return (t:number)=>{
+  const idx=dialogue.findIndex(([a,b])=>t>=+a&&t<+b)
+  if(idx>=0&&idx!==line){
+   line=idx
+   const [,end,who,words]=dialogue[line]
+   // Bound the meter by the next line even when resuming after a long frame.
+   deadline=Math.min(+end+.38,Number(dialogue[line+1]?.[0]??Infinity))
+   w.say((who==='guide'?'CODEX  /  ':'')+(translation?.[line]??words),deadline-t)
+  }
+  if(line<0)return
+  const [,end,who]=dialogue[line]
+  const power=w.audio?.vocalPower?.()??0
+  if(t>=deadline||t>=+end&&power<.045){
+   // Clear once. Repeating the text would restart a local synthesized voice.
+   line=-1;w.say('',0)
+   return
+  }
+  if(who==='guide')return power
+ }
+}
 function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
  const s=w.scene,c=w.camera,copy=ferry(w.lang??(w.it?"it":"en"))
  w.cinematic=true;w.music('sea')
@@ -166,7 +190,8 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
   else if(t<5)w.hud('',copy.look)
   else w.hud('')
  }
- let line=-1,storm=false,hit=false
+ const speech=ferrySpeech(w,copy.speech)
+ let storm=false,hit=false
  const destination=v(0,0,0)
  // Frame both signalling boats even in a portrait viewport or after rotation.
  let lastAspect=0,portrait=0
@@ -201,8 +226,7 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
   if(!entered&&f.dt>0){entered=true;unlock(0)}
   frameSea()
   const t=tm.value=f.time,impact=77.6,sw=w.reduced?.14:1
-  const idx=dialogue.findIndex(([a,b])=>t>=+a&&t<+b)
-  if(idx>=0&&idx!==line){line=idx;const [,end,who,words]=dialogue[idx];w.say((who==='guide'?'CODEX  /  ':'')+(copy.speech?.[idx]??words),+end-t)}
+  const spoken=speech(t)
   if(t>67&&!storm){storm=true;w.music('wave');w.sound('rush',-.6)}
   const under=t-underAt
   foam?.tick(under+6.84,false)
@@ -226,9 +250,8 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
   signals(t,f.dt,f.pressed)
   moon.intensity=2.7-2.27*T.MathUtils.smoothstep(t,65,73)
   g.position.y=1.46+Math.sin(t*1.23)*.045
-  const talking=idx>=0&&dialogue[idx][2]==='guide'
-  const level=talking?w.audio?.vocalPower?.()??0:0
-  pose(t,talking,sw,blade,heel,level)
+  const level=spoken??0
+  pose(t,spoken!==undefined,sw,blade,heel,level)
   orbits.forEach((m,i)=>{m.rotation.x=Math.sin(t*.3+i*8)*.89;m.rotation.y=Math.cos(t*.5+i*2)*.75;m.rotation.z=t*.24*sw})
   blue.intensity=.17+.16*level
   if(t>impact-1.6&&!hit){hit=true;w.sound('rush',.21);w.sound('impact')}

@@ -169,23 +169,32 @@ export function run(host:HTMLElement,o:Options){
  }
  const use=btn(actions,'use','E',activate),jump=btn(actions,'skip',uiText.skip,()=>skip=true)
  const shortcuts=`WASD  ${t.move}    ⇧  ${uiText.run}    E  ${uiText.use}    F  ${uiText.light}    P  ${t.pause}    Esc  ${t.exit}`
- const tip=make('div',ui,'tip',shortcuts+'\n'+uiText.lock)
+ const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
+ const movementHelp=()=>touch?uiText.touch:shortcuts+'\n'+uiText.lock+(chapter===5?'\n'+uiText.etherGuide:'')
+ const tip=make('div',ui,'tip',movementHelp())
  make('i',ui,'aim').setAttribute('aria-hidden','true')
  const overlay=make('section',root,'panel');overlay.tabIndex=-1
  for(const e of [objective,detail,text,overlay,use,jump])e.dir='auto'
- const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
  function padHelp(menu=false){
   const b=controller.labels()
   const help=`LS  ${t.move}    RS  ${t.turn}    ${b.run}  ${uiText.run}    ${b.use}  ${uiText.use}    ${b.light}  ${uiText.light}    ${b.skip}  ${uiText.skip}    ${b.menu}  ${t.pause}    ◀ ▶  /  ${b.prev} ${b.next}  →  ${b.choose}`
   return menu?help+`\n↑ ↓   ·   RS ↕   ·   ${b.use}  ${uiText.use}   ·   ${b.menu} / ${b.skip}  ${t.resume}`:help
  }
  make('style',root,'pad-rules','.cr-gamepad .cr-panel :focus{outline:2px solid #98fdfd;outline-offset:3px}body:has(.cr-gamepad) #acknowledgements :focus{outline:2px solid currentColor;outline-offset:3px}')
+ function pauseHelp(){
+  if(controller.active())return padHelp(true)
+  if(touch)return uiText.touch
+  // Only a cinematic with an interactive gaze uses mouse dragging.
+  if(w.cinematic)return w.gaze?shortcuts+'\n'+uiText.dragLook:shortcuts
+  if(w.actions||w.driving)return shortcuts
+  return movementHelp()
+ }
  function showMapping(){
   const active=controller.active(),b=controller.labels()
   root.classList.toggle('cr-gamepad',active)
-  tip.textContent=active?padHelp():shortcuts+'\n'+uiText.lock
+  tip.textContent=active?padHelp():movementHelp()
   const help=overlay.querySelector('.cr-help')
-  if(state==='pause'&&help)help.textContent=active?padHelp(true):touch?uiText.touch:tip.textContent
+  if(state==='pause'&&help)help.textContent=pauseHelp()
   light.textContent=(active?b.light:'F')+' ◉'
   sprint.textContent=(active?b.run+'  ':'')+uiText.run
   jump.textContent=(active?b.skip+'  ':'')+uiText.skip
@@ -475,7 +484,7 @@ export function run(host:HTMLElement,o:Options){
   if(next==='loading'||next==='lost'){make('p',overlay,'wait','···');return}
   if(next==='pause'){
    btn(overlay,'main',t.resume,resume)
-   make('p',overlay,'help',controller.active()?padHelp(true):touch?uiText.touch:tip.textContent!)
+   make('p',overlay,'help',pauseHelp())
    row(t.sensitivity,sens,.15,2.4,v=>sens=v)
    row(t.volume,volume,0,1,v=>{volume=v;o.setVolume(v);levels()})
    option(site.music,music,v=>{music=v;levels()})
@@ -555,6 +564,7 @@ export function run(host:HTMLElement,o:Options){
   if(completedTicket)try{finalSnapshot=localStorage.getItem(completedTicket)}catch{}
   chapter=visit.chapter;root.classList.toggle('cr-rome',chapter===2);finished=false;save=visit
   root.classList.toggle('cr-theatre',chapter===9)
+  if(!controller.active())tip.textContent=movementHelp()
   // Keep the crossing reward even if the first forest upload forces a reload.
   if(beacon)checkpoint({beacon})
   dial();menu('loading');sound.clear()

@@ -8,6 +8,24 @@ import type {World,Frame} from './api'
 import {bariMap} from './bari-map'
 import {copy} from './beyond'
 
+// Keep the repair responsive when the player starts late. Only an early
+// continuous hold needs to wait for the pilot's line before the next scene.
+function earthRepair(w:World){
+ let voiceUntil=0
+ return (f:Frame,age:number,charge:number,enter:boolean)=>{
+  if(f.skip){
+   voiceUntil=0
+   w.line('',0)
+  }else if(enter){
+   const length=w.audio?.takeLength?.('home')
+   voiceUntil=length?age+length+.12:0
+   w.line('home',Math.max(5,voiceUntil))
+  }
+  const ceiling=age<voiceUntil?age/voiceUntil:1
+  return limit(charge+f.dt*(f.use?.63:-.21),0,ceiling)
+ }
+}
+
 // One luminous strip per side of the cabin. The tabs follow the same target
 // direction, course and repair fraction as the controls and HUD.
 function helm(attic:T.Group,s:number){
@@ -78,6 +96,7 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
  let entryZ=c.aspect<1?-201:-133,frameZ=c.aspect<1?2.16:.32,entrySpeed=0
  const start=resume?.land?3:resume?.earth?2:0
  let phase=start,time=0,charge=0,side=0,count=0,dodges=0,started=false
+ const repair=earthRepair(w)
  w.cinematic=true
  const change=(n:number)=>{
   time=0;phase=n;started=false
@@ -90,7 +109,8 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
   const enter=!started;started=true
   w.driving=phase===1
   if(phase<=2){
-   if(enter&&phase!==1)w.line(phase===0?'save':'home',5)
+   if(enter&&phase===0)w.line('save',5)
+   if(phase===2)charge=repair(f,time,charge,enter)
    const portrait=c.aspect<1
    const frame=portrait?2.16:.32
    c.position.set(0,0,frame);c.lookAt(0,0,-10)
@@ -146,7 +166,6 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
     }
    }else{
     black.visible=false
-    charge=limit(charge+f.dt*(f.use?.63:-.21),0,1)
     earth.split(1-ease(charge,0,1))
     w.hud(t[2],Math.floor(charge*100)+' %',t[3])
     if(charge>=1){change(3);w.sound('chime');w.music('adriatic')}
