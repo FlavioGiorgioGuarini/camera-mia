@@ -343,7 +343,7 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     try{return car.drawMirrors(r,t,dt)}
     finally{giant.visible=visible}
   }
-  return {mount,dismount,tick,waiting,cockpit:model.cockpit,draw,
+  return {mount,dismount,tick,waiting,onStreet:()=>active,cockpit:model.cockpit,draw,
    pause(){sound.pause();engineVT.pause()},
    dispose(){
     dismount();glass.dispose();sound.dispose();engineVT.dispose()

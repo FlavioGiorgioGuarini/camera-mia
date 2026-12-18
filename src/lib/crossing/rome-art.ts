@@ -392,6 +392,62 @@ function frontage(a:Art,g:T.Group,p:T.Vector3,q:T.Vector3,len:number,h:number,n:
   }
 }
 
+// The orbit and all three mirrors see the street behind metre zero.
+// Keep this frontage in the first city chunk, outside the measured route.
+function nightShop(a:Art,block:T.Group,high:boolean){
+  const origin=riding.point(0)
+  const g=group(block,origin.x,0,origin.z)
+  g.rotation.y=riding.heading(0)
+  const box=a.box.bind(a,g)
+  const rng=prng(317)
+  box(0x323742,0,-.063,13.4,39,.117,15,0,'wet')
+  box(0x585559,0,.033,15,36,.18,4,0,'stone')
+  for(let i=-5;i<=5;i++){
+    box(0xcbbfa3,i*1.03,.001,8.35,.48,.002,2.77)
+    box(0x756e66,i*2,.115,13.1,1.98,.125,.26,0,'stone')
+  }
+  box(0x573e34,0,8.8,19.1,38,18,6,0,'wall')
+  for(let floor=0;floor<4;floor++){
+    const y=5.1+floor*3.1
+    box(0xb39c82,0,y,15.92,38,.22,.46,0,'wall')
+    for(let i=-6;i<=6;i++){
+      const x=i*2.7+.35
+      const lit=rng()>.8
+      box(0x1d2121,x,y+1.39,15.96,1.42,2.12,.24)
+      box(lit?0xb97047:0x172532,x,y+1.39,15.8,1.17,1.84,.086,0,lit?'light':'iron')
+      box(0x232226,x,y+1.37,15.69,.062,1.9,.05)
+      box(0x312c29,x,y+1.82,15.69,1.25,.056,.055)
+      box(0x9f8773,x,y+.35,15.71,1.56,.116,.61,0,'stone')
+      if(high)for(const d of [-1,1])box(0x20302a,x+d*.92,y+1.4,15.94,.446,2.11,.22,0,'iron')
+    }
+  }
+  box(0x102529,0,2.37,15.87,14.4,4.54,.59)
+  for(let i=-4;i<=4;i++){
+    const x=i*1.52
+    box(0x274448,x,1.72,15.47,1.44,2.88,.17,0,'light')
+    for(const y of [.56,1.13,1.7]){
+      box(0x0c1519,x,y,15.29,1.39,.086,.14)
+      if(high&&i)for(let k=-4;k<=4;k++){
+        const h=.14+.25*rng()
+        box([0x583835,0x59644d,0x493d26,0x315156][Math.floor(rng()*4)],x+.143*k,y+.04+h/2,15.22,.117,h,.093,0,'light')
+      }
+    }
+    box(0xa6f3df,x,3,15.23,1.3,.049,.112,0,'light')
+  }
+  box(0x191c20,0,3.98,15,14.3,.926,1.76)
+  for(const d of [-1,1]){
+    box(0xe4422b,d*4.86,4.08,14.09,4.53,.129,.072,0,'light')
+    box(0x64ded4,d*4.86,3.85,14.09,4.53,.08,.072,0,'light')
+    box(0x151d21,d*6.99,1.84,14.28,.222,3.66,.25,0,'iron')
+    if(high){
+      halo(g,0xff361b,d*4.91,4.09,14,7.36,.98,.44)
+      halo(g,0x60ece9,d*3.4,3.05,15.01,8.41,3.1,.27)
+      a.put(g,'pool',0x35bcc2,d*3.4,.022,10.64,6.32,1,7,0,'sheen')
+    }
+  }
+  sign(g,'03:17   /   KONBINI',0,4.01,14.085,5.08,.76,'#fff0c8','#102933',pi)
+}
+
 export function* city(a:Art,g:T.Group,high:boolean){
   const rnd=prng(1421),debris=prng(72133),box=a.box.bind(a)
   const plaster=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.8})
@@ -435,6 +491,7 @@ export function* city(a:Art,g:T.Group,high:boolean){
     }
     return chunks.get(id)!
   }
+  nightShop(a,chunk(riding.point(0)),high)
   const horizon=group(g);storm(horizon,high)
   const walls=new Map<T.Group,{vs:number[];uv:number[];rgb:number[]}>()
   for(const row of data.buildings){

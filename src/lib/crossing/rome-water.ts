@@ -78,9 +78,9 @@ export function roadWater(w:World,wet:T.MeshStandardMaterial){
  let last=-1,ready=false,interval=0
  const origin=new T.Vector3(),rotation=new T.Quaternion()
  const hidden:T.Object3D[]=[]
- function draw(r:T.WebGLRenderer,t:number,delta:number){
+ function draw(r:T.WebGLRenderer,t:number,delta:number,onStreet=!!w.driving){
   const c=w.camera
-  if(!w.driving||c.position.y<.14){wetness.value=0;ready=false;return}
+  if(!onStreet||c.position.y<.14){wetness.value=0;ready=false;return}
   if(!w.reduced)clock.value=t
   const turn=Math.abs(rotation.dot(c.quaternion))
   const jump=turn<.982||origin.distanceToSquared(c.position)>49

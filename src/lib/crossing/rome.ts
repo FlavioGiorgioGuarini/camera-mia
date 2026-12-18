@@ -462,7 +462,7 @@ export const create:Factory=(w,raw)=>{
   const first=opening()
   return {opening:first,tick,warmup(r){
     till?.warmup(r)
-    if(w.driving)water.warm(r,scene)
+    if(ride?.onStreet())water.warm(r,scene)
   },beforeRender(r){
     const pending=prepareCity[0]
     if(pending&&pending===ride?.cockpit){
@@ -481,8 +481,11 @@ export const create:Factory=(w,raw)=>{
       }
       mirrorPass=!mirrorPass
     }else if(complete)prepareUniforms(r)
-    water.draw(r,clock,frameTime)
-    if(w.driving&&ride)water.behind(()=>ride!.draw(r,clock,frameTime))
+    // Reflections belong to the street shot, even before the player has control.
+    // Avoid allocating both reflection passes on the launch frame.
+    const onStreet=!!ride?.onStreet()
+    water.draw(r,clock,frameTime,onStreet)
+    if(onStreet&&ride)water.behind(()=>ride!.draw(r,clock,frameTime))
     if(area==='store')till?.draw(r)
     else guard?.beforeRender()
   },pause(){till?.pause();ride?.pause();score?.pause()},dispose(){

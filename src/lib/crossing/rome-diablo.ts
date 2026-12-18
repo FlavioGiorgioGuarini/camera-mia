@@ -295,7 +295,7 @@ function rearView(w:World,car:T.Group){
   if(!active)for(const p of panes)p.mesh.material=p.silver
  }
  function draw(r:T.WebGLRenderer,t:number,dt:number){
-  if(!active||!car.visible||!car.parent?.visible||!w.driving)return false
+  if(!active||!car.visible||!car.parent?.visible)return false
   if(t>=last&&t-last<(w.high&&dt<.033?.1:.145))return false
   if(!plate){
    const width=w.high?432:288
@@ -355,6 +355,35 @@ function optics(car:T.Group){
  }
  return glow.uniforms.power
 }
+// Rain beads stay in the local space of each moving panel. Vary their size
+// and spacing and fade the normal perturbation before it becomes subpixel.
+function beads(paint:T.MeshStandardMaterial){
+ paint.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec3 panelPoint;\n'+shader.vertexShader.replace(
+   '#include <begin_vertex>','#include <begin_vertex>\n panelPoint=position;')
+  shader.fragmentShader='varying vec3 panelPoint;\n'+shader.fragmentShader.replace(
+   '#include <clearcoat_normal_fragment_maps>',`#include <clearcoat_normal_fragment_maps>
+   vec3 gridPoint=panelPoint*71.0;
+   vec3 cellId=floor(gridPoint);
+   vec3 seed=fract(cellId*vec3(.1031,.1030,.0973));
+   seed+=dot(seed,seed.yxz+33.33);
+   vec3 center=fract((seed.xxy+seed.yxx)*seed.zyx);
+   vec3 bead=fract(gridPoint)-.23-.54*center;
+   float radius=.093+.125*center.y;
+   float widthPx=length(fwidth(gridPoint));
+   float dropWeight=(1.-smoothstep(.105,.4,widthPx))*
+    (1.-smoothstep(.47,1.,dot(bead,bead)/(radius*radius)));
+   vec3 dx=dFdx(gridPoint),dy=dFdy(gridPoint);
+   vec2 slope=vec2(dot(bead,dx),dot(bead,dy))/max(vec2(1e-5),vec2(length(dx),length(dy)));
+   vec3 bend=vec3(slope,0.)*(dropWeight*3.1);
+   normal=normalize(normal+bend);
+   roughnessFactor=mix(roughnessFactor,.093,dropWeight);
+   #ifdef USE_CLEARCOAT
+    clearcoatNormal=normalize(clearcoatNormal+bend);
+   #endif
+  `)
+ }
+}
 function rig(w:World,roads:T.Group,car:T.Group){
  const node=(name:string)=>{
   const o=car.getObjectByName(name)
@@ -380,6 +409,7 @@ function rig(w:World,roads:T.Group,car:T.Group){
   return m
  }
  const paint=material('Obsidian'),shield=material('Windscreen'),window=material('SideGlass')
+ if(w.high)beads(paint)
  const stop=material('Stop'),red=material('Reflector'),head=material('Headlight')
  const marks=material('DialGlow'),needles=material('Needle')
  const camera=coverage(w,car,node('DriverEye'))
@@ -463,7 +493,7 @@ function rig(w:World,roads:T.Group,car:T.Group){
   red.emissiveIntensity=tail*(brake?13:5.7)
   head.emissiveIntensity=light*(10+2*pulse)
   halo.value=inside?0:light*(.63+.13*pulse)
-  mirrors.set(inside&&active,inside&&time>=c.dashboard)
+  mirrors.set(inside&&time>=c.dashboard)
   camera.move(time,kph,turn,chase)
  }
  function hide(){
