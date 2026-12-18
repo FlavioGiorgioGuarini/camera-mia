@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {wyrm} from './mars-wyrm.ts'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // A pair of moving, self-lit reliefs. Each articulated piece shares one vertex-colour draw.
@@ -60,82 +61,8 @@ export function vision(root:T.Group,high:boolean){
   }
   return {bead,cord,fan,add,finish}
  }
- const red=0xc3202d,coal=0x29051a,crimson=0x740b22,scale=0xf03d2e,gold=0xffb345,ice=0xffecd4
- const heart=joint(dragon,0,2.52,0),chest=panel(heart)
- chest.bead(crimson,0,.2,0,1.58,1.76,1.05)
- for(let j=0;j<8;j++){
-  const w=.74+.48*Math.sin((j+.15)*.37)
-  chest.bead(j%2?red:scale,0,-1.02+j*.31,.69,w,.29,.49)
- }
- for(const s of [-1,1]){
-  chest.bead(red,s*1.28,-.38,.22,.71,.99,.67,-s*.57)
-  chest.cord(crimson,[[s*1.25,-.6,.38],[s*1.85,-.83,.77],[s*1.57,-1.39,1.1]],.41,.2)
-  for(let i=-1;i<=1;i++)chest.cord(ice,[[s*1.57,-1.37,1.1],[s*(1.55+i*.21),-1.42,1.4],[s*(1.51+i*.25),-1.76,1.66]],.108,.008)
-  for(let i=0;i<5;i++){
-   const y=-.69+.38*i
-   chest.cord(crimson,[[s*.21,y,1.19],[s*.88,y+.2,1.08],[s*1.45,y+.42,.48]],.07,.15)
-  }
- }
- chest.finish()
- const tail=joint(dragon,0,1.78,-.38),lash=panel(tail)
- lash.cord(crimson,[[0,0,0],[-1.85,-1.02,.08],[-3.4,-1.33,.68],[-4.67,-.69,.2],[-4.84,.25,-.1],[-4.12,.92,.17],[-3.44,.62,.06]],.53,.03)
- lash.cord(scale,[[0,.24,.31],[-1.88,-.75,.34],[-3.4,-1.16,.85],[-4.58,-.59,.37],[-4.74,.25,.04],[-4.12,.92,.2]],.075,.008)
- lash.fan(scale,[[-3.9,.63,.1],[-3.14,.28,.09],[-3.42,.97,0],[-3.59,.78,0]])
- lash.finish()
- const wings=[-1,1].map(s=>{
-  const wing=joint(heart,s*.7,.9,-.85),b=panel(wing)
-  const wrist=[s*4.25,4.82,-.6]
-  b.cord(crimson,[[0,0,0],[s*2.52,1.9,-1.12],wrist],.34,.14)
-  const fingers=[[.6,-.85],[2.65,-1.3],[4.32,-1.02],[5.41,.39],[5.92,2.45]]
-  for(let i=0;i<fingers.length;i++){
-   const [x,y]=fingers[i],tip=[s*x,y,.1]
-   if(i){
-    const [a,b0]=fingers[i-1]
-    b.fan(i%2?0x9e1225:0x681123,[wrist,[s*a,b0,.1],[s*(x+a)*.5,(y+b0)*.5+.62,-.54],tip],false)
-   }
-   b.cord(red,[wrist,[s*(x*.5+2.18),y*.5+2.7,-.26],tip],.133,.008)
-  }
-  b.finish();return wing
- })
- const heads=Array.from({length:7},(_,i)=>{
-  const k=i-3,d=Math.abs(k),s=Math.sign(k),x=k*1.57,y=[5.62,4.78,3.8,2.59][d],z=1.6-.42*d
-  const neck=joint(heart,k*.26,.08,0),stem=panel(neck)
-  const bend=[[0,0,0],[x*.45,y*.38,-.22],[x*.98,y*.77,z*.44],[x,y,z]]
-  stem.cord(crimson,bend,.45,.245)
-  stem.cord(scale,bend.map(([a,b,c],j)=>[a,b,c+.36-.045*j]),.17,.105)
-  for(let j=0;j<6;j++){
-   const t=(j+1)/7
-   const [a,b,c]=new T.CatmullRomCurve3(bend.map(([u,v,w])=>V(u,v,w))).getPoint(t).toArray()
-   stem.bead(red,a,b,c,.446-.14*t,.15,.46-.14*t,-s*.3)
-  }
-  stem.finish()
-  const skull=joint(neck,x,y,z),h=panel(skull)
-  h.bead(red,0,0,0,.645,.59,.65)
-  h.bead(crimson,0,-.24,.52,.52,.26,.54)
-  h.bead(coal,0,-.37,.78,.445,.24,.12)
-  h.bead(scale,0,-.12,.85,.48,.16,.3)
-  for(const a of [-1,1]){
-   h.fan(crimson,[[.4*a,.34,.02],[.95*a,.2,0],[.57*a,.04,.06],[.77*a,-.25,0],[.39*a,-.3,0]])
-   h.bead(coal,a*.295,.105,.548,.224,.128,.088,a*.35)
-   h.bead(0xffda49,a*.294,.12,.646,.154,.064,.05,a*.35,false)
-   h.bead(coal,a*.294,.12,.692,.017,.068,.017)
-   h.bead(scale,a*.307,.229,.59,.284,.088,.085,a*.36)
-   h.bead(coal,a*.25,-.08,1.119,.09,.04,.025,a*.2)
-   for(let j=0;j<3;j++)h.cord(ice,[[a*(.36-.126*j),-.21,1.01],[a*(.33-.124*j),-.49+.085*j,.98]],.063,.004)
-  }
-  // Three double-horned heads plus four single-horned heads.
-  for(const a of d<2?[-1,1]:[s])h.cord(0xffb787,[[a*.29,.37,0],[a*.51,.75,-.22],[a*.58,1.07,-.38],[a*.47,1.38,-.34]],.165,.007)
-  h.add(new T.TorusGeometry(.56,.069,7,24).rotateX(pi/2).translate(0,.38,0),gold)
-  for(const a of [-1,0,1]){
-   h.add(new T.OctahedronGeometry(.15).scale(.9,a?1.1:1.55,.65).translate(a*.34,.45,a ? .44 : .566),gold)
-  }
-  h.bead(0xff301e,0,.46,.668,.067,.1,.047,0,false);h.finish()
-  const jaw=joint(skull,0,-.3,.24),j=panel(jaw)
-  j.bead(red,0,-.237,.39,.42,.118,.41)
-  j.bead(0xff4a21,0,-.17,.46,.34,.048,.3,0,false)
-  for(const a of [-1,1])j.cord(ice,[[a*.3,-.245,.64],[a*.277,-.082,.63]],.055,.002)
-  j.finish();return {neck,skull,jaw,k}
- })
+ const gold=0xffb345
+ const moveDragon=wyrm(dragon,high)
  const pearl=0xfff9d8,cerulean=0x9cc8f4,skin=0xffdda3
  const ground=panel(lady),woman=joint(lady),dress=panel(woman)
  const moon=new T.Shape()
@@ -202,18 +129,7 @@ export function vision(root:T.Group,high:boolean){
  sun.finish();ball.dispose()
  function animate(time:number,threat:number){
   const heat=T.MathUtils.clamp(threat,0,1),t=time,breathe=Math.sin(t*1.58)
-  heart.scale.y=1+.016*breathe
-  tail.rotation.z=.022*Math.sin(t*1.5);tail.rotation.y=.176*Math.sin(t*.86)
-  wings.forEach((v,i)=>{v.rotation.y=(i?1:-1)*(.13+.21*Math.sin(t*1.42)+.08*heat)})
-  heads.forEach(({neck,skull,jaw,k})=>{
-   const f=t*1.44+k*1.8
-   neck.rotation.z=-k*.024+(.028+.027*heat)*Math.sin(f)
-   neck.rotation.x=.075*Math.cos(f*.78)+heat*.093
-   skull.rotation.y=-k*.096+.16*Math.sin(f*.94)
-   skull.rotation.z=-neck.rotation.z+.098*Math.cos(f)
-   skull.rotation.x=-.022+.067*Math.sin(f)
-   jaw.rotation.x=.094+(.199+.36*heat)*(.5+.5*Math.sin(f*1.74))**2
-  })
+  moveDragon(t,heat,breathe)
   woman.position.y=.018*breathe
   hand.rotation.z=.033*Math.sin(t*1.226)-.025
   halo.rotation.z=.033*Math.sin(t*.63)

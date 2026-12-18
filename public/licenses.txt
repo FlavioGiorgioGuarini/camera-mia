@@ -495,4 +495,8 @@ https://beatra.ai/en/terms
 Other tracks include local Qwen3-TTS-12Hz-1.7B-VoiceDesign performances.
 https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign
 https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-4bit
+Chapter IV includes original synthetic speech generated locally from text
+with VoxCPM2 (OpenBMB, Apache 2.0) using MLX. No voice samples supplied.
+https://huggingface.co/openbmb/VoxCPM2
+https://huggingface.co/mlx-community/VoxCPM2-4bit
 DOMAIN IX · Fictional theatre, original score, instrumentation and stage design.

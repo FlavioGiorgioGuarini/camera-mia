@@ -183,7 +183,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
    }
   }else if(stage===6){
    c.position.set(0,2.43,3.9);c.lookAt(0,4.97,-13)
-   road.tick(age,false,0,1,0,0,0,w.reduced)
+   road.tick(age,false,0,1,0,0,0,w.reduced,0,c.aspect)
    w.hud(t[23],t[25],t[24])
    if(f.pressed||f.skip)enter(7)
   }else if(stage===7){
@@ -194,7 +194,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
    const phase=limit(lap-round,0,1)
    w.mach=Math.min(10,lap)
    travel+=dt*(18+10*w.mach)
-   road.tick(age,true,travel,lane,side,phase,exit,w.reduced,w.mach)
+   road.tick(age,true,travel,lane,side,phase,exit,w.reduced,w.mach,c.aspect)
    const lean=side*3.48
    c.position.set(lean,1.72,1.97);c.lookAt(lean*.81,1.26,-7)
    if(!w.reduced)c.rotateZ(-.063*side)

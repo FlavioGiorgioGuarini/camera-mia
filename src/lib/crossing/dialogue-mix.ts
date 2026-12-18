@@ -2,7 +2,7 @@ import {chapterDub} from './dub-cast.ts'
 import {seaDubs} from './sea-dubs.ts'
 // The flight has one line. Keep the existing plan as a same-language
 // recovery path if the individual take is unavailable or cannot decode.
-const flightLanguages=['it','en','fr','es','pt-BR','ja','ko','zh-Hans','ru']
+const flightLanguages=['it','en','fr','es','pt-BR','ja','ko','zh-Hans','ar','pl','ru']
 export function flightTake(chapter:number,lang:string){
  if(chapter===4&&!chapterDub(chapter,lang)&&flightLanguages.includes(lang))return 'plea-'+lang
 }

@@ -54,7 +54,7 @@ export function rider(root:T.Group,high:boolean,soil:Awaited<ReturnType<typeof s
  const rings=Array.from({length:4},()=>mesh(g,new T.TorusGeometry(2.64,.077,7,48),aqua))
  dragon.scale.setScalar(100);dragon.position.set(-210,-99,-1350)
  lady.position.set(-2.51,0,-11)
- function tick(t:number,ride:boolean,travel:number,lane:number,side:number,s:number,exit:number,reduced:boolean,mach=0){
+ function tick(t:number,ride:boolean,travel:number,lane:number,side:number,s:number,exit:number,reduced:boolean,mach=0,aspect=1){
   readout?.(ride,mach,lane,side,s)
   floor.position.z=-266+travel%8
   animate(t,ride?.91:.4)
@@ -62,7 +62,12 @@ export function rider(root:T.Group,high:boolean,soil:Awaited<ReturnType<typeof s
   bike.position.set(ride?side*3.48:1.04,.37+(reduced?0:.048*Math.sin(t*5)),ride?0:-2.7)
   bike.rotation.y=ride?0:-.7
   bike.rotation.z=reduced?0:-.13*side
-  dragon.position.set(-86-245*k,-156,-1210-420*k)
+  // Keep the seven silhouettes above the gate on tall displays. Only the
+  // apparition changes framing. Road, rider and gate remain at world scale.
+  const span=Math.min(1,1.35*aspect)
+  const wide=ease(span,.63,1)
+  dragon.scale.setScalar(100*span)
+  dragon.position.set((-86-245*k)*wide,-156+(1-span)*(454-140*k)+(1-k)*(27+350*(1-span)),-1210-420*k)
   dragon.visible=exit<.36
   placeWitness(lady,ride,travel,reduced)
   gate.position.set(ride?0:3,ride?1.84:5,ride?-315+exit*318:-39)
