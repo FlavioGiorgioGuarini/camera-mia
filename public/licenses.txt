@@ -624,7 +624,7 @@ DOMAIN I • Forest
 Gmod Slender Man Pill pack Model by Flimflamspringbonnie (https://sketchfab.com/FlimflamSB)
 https://sketchfab.com/3d-models/gmod-slender-man-pill-pack-model-7e0597c1c8ed4676a0946a6851342015
 GLB licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
-Original model and Idle animation. CAMERA MIA adds in-engine skeletal posing, hand gesture, lunge and lens effects.
+Original model and Idle animation. The lighter web build uses repacked textures and gzip compression. CAMERA MIA adds in-engine skeletal posing, hand gesture, lunge and lens effects.
 Synthetic voices by CAMERA MIA using eSpeak NG 1.52.0 (https://github.com/espeak-ng/espeak-ng), with custom sound design.
 Slender The Arrival REMASTERED ALL JUMPSCARES, https://youtu.be/lftvxM65aSs
 Slender · The Arrival — Blue Isle Studios / Parsec Productions. Remastered audio only, 00:19.55–00:23.77.

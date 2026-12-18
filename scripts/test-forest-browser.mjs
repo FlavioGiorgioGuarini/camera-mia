@@ -25,6 +25,14 @@ async function open(data,play){
     return start.apply(this,args)
    }
   },data)
+  if(data.mask===127&&!data.stage&&process.env.GITHUB_ACTIONS){
+   // A cold restore used to bypass the visitor and expose the player
+   // to the hunter after nine seconds. Keep the network busy longer.
+   await page.route('**/slender-web.glb.gz',async route=>{
+    await new Promise(resolve=>setTimeout(resolve,14000))
+    await route.continue()
+   })
+  }
   await page.goto(new URL('it/?cm-retry=1#domain-1',site).href,{waitUntil:'domcontentloaded'})
   await page.locator('#card[open] .primary').click()
   await page.waitForSelector('.cr-ui:not([hidden])')
@@ -38,7 +46,7 @@ try{
  await open({mask:127,last:6},async(page,loaded)=>{
   await page.locator('.cr-caption').filter({hasText:'Fuck you!'}).waitFor()
   await page.locator('.cr-shell:not(.cr-film) .cr-objective').filter({hasText:'07 / 08'}).waitFor()
-  for(const file of ['slender.glb','arrival.mp3','visitor.mp3','whisper.mp3'])assert(loaded.has(file),file)
+  for(const file of ['slender-web.glb.gz','arrival.mp3','visitor.mp3','whisper.mp3'])assert(loaded.has(file),file)
   const played=await page.evaluate(()=>window.played)
   assert(played.some(t=>Math.abs(t-4.22)<.015),JSON.stringify(played))
   assert(played.some(t=>Math.abs(t-.853)<.04),JSON.stringify(played))
@@ -48,7 +56,7 @@ try{
   await page.locator('.cr-use').filter({hasText:'Liberati'}).waitFor()
   await page.keyboard.press('KeyE')
   await page.locator('.cr-objective').filter({hasText:'08 / 08'}).waitFor()
-  assert(!loaded.has('slender.glb'))
+  assert(!loaded.has('slender.glb')&&!loaded.has('slender-web.glb.gz'))
   console.log('PASS · saved car, new E and eighth sheet')
  })
  await open({mask:79,last:6},async page=>{

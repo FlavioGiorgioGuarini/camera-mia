@@ -1,3 +1,4 @@
+import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import * as T from 'three'
@@ -8,7 +9,18 @@ import {visitor} from '../src/lib/crossing/forest-visitor.ts'
 // stand-in when sampling skin weights in Node without a WebGL context.
 globalThis.self=globalThis
 globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
-const data=readFileSync('public/crossing/night/slender.glb')
+const source=readFileSync('public/crossing/night/slender.glb')
+const packed=readFileSync('public/crossing/night/slender-web.glb.gz')
+assert(packed.length<source.length/4)
+const data=gunzipSync(packed)
+function verifyRig(glb){
+ const end=20+glb.readUInt32LE(12)
+ const {buffers,images,bufferViews,...rig}=JSON.parse(glb.subarray(20,end))
+ const length=bufferViews[images[0].bufferView].byteOffset
+ assert.equal(glb.length,end+8+buffers[0].byteLength)
+ return {rig,bytes:glb.subarray(end+8,end+8+length),layout:bufferViews.slice(0,images[0].bufferView)}
+}
+assert.deepEqual(verifyRig(data),verifyRig(source))
 const {scene,animations}=await new GLTFLoader().parseAsync(Uint8Array.from(data).buffer,'')
 const {root,pose}=visitor(scene,animations)
 const point=name=>root.getObjectByName(name).getWorldPosition(new T.Vector3())

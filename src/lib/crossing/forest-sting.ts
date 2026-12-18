@@ -19,7 +19,7 @@ function resonance(hz:number,width:number){
 // Only noise, oscillators and filters. No decoded samples or file requests.
 function render(ctx:AudioContext,id:Sting){
  const ladder=id==='ladder'
- const buffer=ctx.createBuffer(1,ladder?25200:16560,rate),out=buffer.getChannelData(0)
+ const buffer=ctx.createBuffer(1,ladder?19440:16560,rate),out=buffer.getChannelData(0)
  const mouth=resonance(ladder?1040:570,240),wire=resonance(ladder?2230:1850,350)
  const wash=resonance(3380,1570)
  let seed=out.length,phase=0,sub=0,spit=0,grain=0,peak=.001
