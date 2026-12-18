@@ -183,16 +183,41 @@ function paperCup(root:T.Group,high:boolean){
   }
   c.fillStyle='#b49b77';c.fillRect(170,0,1.5,320)
  })
- const wall=new T.CylinderGeometry(.044,.029,.105,high?48:24,1,true)
- const paper=new T.Mesh(wall,new T.MeshStandardMaterial({map:label,roughness:.87}))
+ // The rim reaches several hundred pixels in the final shot. Bake a soft
+ // contact field on the paper once, then bring it in with the grasp.
+ const sides=high?64:40
+ const wall=new T.CylinderGeometry(.044,.029,.105,sides,high?10:7,true)
+ const points=wall.attributes.position
+ const mask=new Float32Array(points.count)
+ const tint=new T.BufferAttribute(new Float32Array(points.count*3).fill(1),3)
+ wall.setAttribute('color',tint)
+ for(let i=0;i<points.count;i++){
+  const y=points.getY(i)*1000+52.5
+  const a=Math.atan2(points.getZ(i),points.getX(i))
+  const thumb=Math.exp(-((y-72)**2/293+(a-1.11)**2/.42))
+  const heel=Math.exp(-((y-52)**2/1466+a*a/.31))
+  const fingers=ease(y,4,22)*(1-ease(y,80,103))*ease(a,-2.62,-1.89)*(1-ease(a,-.52,.23))
+  mask[i]=Math.min(.48,.43*thumb+.33*heel+.32*fingers)
+ }
+ let previous=0
+ function shade(amount:number){
+  if(amount===previous)return
+  previous=amount
+  for(let i=0;i<points.count;i++){
+   const occlusion=amount*mask[i]
+   tint.setXYZ(i,1-.81*occlusion,1-occlusion,1-occlusion)
+  }
+  tint.needsUpdate=true
+ }
+ const paper=new T.Mesh(wall,new T.MeshStandardMaterial({map:label,roughness:.87,vertexColors:true}))
  paper.position.y=.0525;cup.add(paper)
  const skin=foundry(high)(cup)
- skin.add(new T.CylinderGeometry(.043,.028,.105,high?48:24,1,true).translate(0,.0525,0),0xeeddb9)
+ skin.add(new T.CylinderGeometry(.043,.028,.105,sides,1,true).translate(0,.0525,0),0xeeddb9)
  skin.add(cylinder(.0285,.002).translate(0,.001,0),0xb29978)
- for(const [h,r,t] of [[.105,.0435,.0025],[.003,.029,.0011]])
-  skin.add(torus(r,t).rotateX(pi/2).translate(0,h,0),0xfff0d7)
+ skin.add(new T.TorusGeometry(.0435,.0025,high?9:6,sides).rotateX(pi/2).translate(0,.105,0),0xfff0d7)
+ skin.add(torus(.029,.0011).rotateX(pi/2).translate(0,.003,0),0xfff0d7)
  skin.finish()
- return {cup,level:crema(cup,high)}
+ return {cup,level:crema(cup,high),shade}
 }
 
 export function* brewer(w:World,shop:T.Group){
@@ -292,7 +317,7 @@ export function* brewer(w:World,shop:T.Group){
  const mist=plume(root,w.high),display=lcd(root,w.lang==='ar'||w.lang==='he')
  const text=coffeeLabels(w.lang??(w.it?'it':'en'))
  yield
- const {cup,level}=paperCup(root,w.high)
+ const {cup,level,shade}=paperCup(root,w.high)
  const streams=[-1,1].map(side=>{
   // Narrow the jet as it accelerates. The corkscrew variation travels
   // down the stream, leaving its origin fixed to the outlet.
@@ -367,6 +392,7 @@ export function* brewer(w:World,shop:T.Group){
    }
   }
   const picked=phase==='lift'?ease(age,0,.26):phase==='sip'||phase==='hold'?1:0
+  shade(phase==='lift'?ease(age,.142,.294):picked)
   mist(w.reduced?0:time,tray+height,(1-picked)*ease(t,timing.pour-.14,timing.pour+.55)*(w.reduced?.59:1.04))
  }
  return {root,cup,run,text}

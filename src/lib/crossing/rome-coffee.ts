@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {group,vec,pi} from './rome-art'
-import {foundry} from './rome-horde'
+import {rightHand} from './rome-hand'
 import {ease} from './rome-basket'
 import {coffeeCycle,machine,nearCoffee,timing,type CoffeeFrame} from './rome-coffee-cycle'
 import {brewer,tray,spout,buttonY,buttonZ,press} from './rome-coffee-machine'
@@ -9,65 +9,28 @@ import type {World,Frame} from './api'
 
 type Audio=ReturnType<typeof counterAudio>
 
-// Both gestures have the same jacket, wrist and nail beds as rome-grip.
-// Keeping the palm behind the rim leaves the coffee and crema visible.
-function hands(root:T.Group,cup:T.Group,high:boolean){
- const cast=foundry(high),skin=0xc47a59,light=0xe6a57d,nail=0xf1ba9c
- const reach=group(root),a=cast(reach),hold=group(cup),b=cast(hold)
- function sleeve(model:typeof b,x:number,y:number,z:number){
-  model.cable(skin,[[x,y,z],[x+.026,y+.003,z+.043],[x+.048,y+.001,z+.095]],.033,.036)
-  model.cable(0x26373e,[[x+.018,y+.001,z+.056],[x+.072,y+.026,z+.168],[x+.196,y+.014,z+.484]],.039,.078)
-  for(let i=0;i<5;i++){
-   const h=i*.007
-   model.add(new T.TorusGeometry(.04+i*.00065,.003,5,20).rotateY(.396).translate(x+.021+h*.44,y,z+.064+h),i===0?0x657173:0x344751)
-  }
- }
- // The distal pad contacts the key at local z=0. Other digits flex underneath.
- a.body(skin,.047,-.034,.137,.04,.034,.057,-.51)
- a.cable(light,[[.036,-.018,.117],[.021,-.006,.078],[.018,-.003,.045],[.004,0,.01]],.014,.009)
- a.body(light,.004,0,.01,.009,.009,.01)
- a.body(nail,.006,.008,.015,.006,.0018,.008)
- for(let i=0;i<3;i++){
-  const x=.048+i*.015,y=-.031-i*.013
-  a.cable(skin,[[x,y,.129],[x-.01,y,.087],[x-.014,y-.02,.078],[x-.02,y-.027,.104]],.011-i*.0007,.008-i*.0006)
-  a.body(light,x-.01,y,.087,.011,.01,.013)
- }
- a.cable(skin,[[.035,-.049,.153],[.01,-.048,.13],[.003,-.032,.105]],.018,.012)
- a.body(light,.003,-.032,.105,.012,.013,.012)
- sleeve(a,.062,-.045,.159)
- a.finish()
- b.body(skin,.073,.059,.006,.024,.044,.047,-.22)
- b.body(skin,.083,.05,.034,.028,.034,.043,-.27)
- // Four different lengths around the far wall of the cup. Open out on
- // approach, close from the little finger to the index before lifting.
- const fingers:Array<T.Group>=[]
- for(let i=0;i<4;i++){
-  const joint=group(hold,.061,.084-i*.019,-.017)
-  fingers.push(joint)
-  const d=cast(joint),y=i*.0026,k=i===3?.008:.009
-  const x=-.09+(i===3?.013:0)
-  d.cable(skin,[[.003,0,.009],[-.009,0,-.013],[-.033,.003,-.032+y],[-.062,.003,-.035+y],[x-.002,.002,-.026+y]],k+.002,k)
-  d.body(light,x-.002,.002,-.026+y,k+.001,k,k)
-  d.body(nail,x-.006,.005,-.032+y,k*.64,k*.6,k*.4)
-  d.finish()
- }
- b.cable(light,[[.083,.044,.022],[.061,.049,.048],[.04,.061,.054],[.013,.071,.053]],.02,.012)
- b.body(light,.013,.071,.053,.013,.013,.012)
- b.body(nail,.014,.073,.064,.009,.007,.002)
- sleeve(b,.094,.049,.051)
- b.finish()
+// The index pad follows the physical key. The closing fingers approach
+// perpendicular to the cup so they clear its far wall before wrapping.
+function* hands(root:T.Group,cup:T.Group,high:boolean,quiet:boolean){
+ const reach=group(root),hold=group(cup)
  reach.visible=hold.visible=false
- return (t:number,grab:number)=>{
+ yield
+ const touch=rightHand(reach,high,'press')
+ yield
+ const grip=rightHand(hold,high,'wrap')
+ return (t:number,grab:number,tilt=0,load=0)=>{
   reach.visible=t>.51&&t<1.53
   if(reach.visible){
    const out=1-ease(t,.51,.86)+ease(t,1.14,1.53)
-   reach.position.set(.19*out,buttonY-.214*out,buttonZ+.008-.006*press(t)+.384*out)
+   const depth=press(t)
+   reach.position.set(.19*out,buttonY-.214*out,buttonZ+.008-.006*depth+.384*out)
+   touch(1-out,depth)
   }
   hold.visible=grab>0
   if(hold.visible){
-   const outside=1-ease(grab,0,.92)
-   hold.position.set(.319*outside,.109*outside,.173*outside)
-   fingers.forEach((g,i)=>g.rotation.y=-.67*(1-ease(grab,.58-i*.06,1-i*.034)))
+   const out=1-ease(grab,0,.79)
+   hold.position.set(.319*out,.109*out*out,.173*out*out)
+   grip(ease(grab,.49,.98),quiet?0:.32*load+.68*tilt)
   }
  }
 }
@@ -92,7 +55,7 @@ function soundAt(state:CoffeeFrame,sound:Audio){
 
 export function* coffeeStation(w:World,shop:T.Group,sound:Audio){
  const {root,cup,run,text}=yield* brewer(w,shop)
- const pose=hands(root,cup,w.high),cycle=coffeeCycle()
+ const pose=yield* hands(root,cup,w.high,w.reduced),cycle=coffeeCycle()
  const start=vec(),q=new T.Quaternion(),rot=new T.Quaternion(),point=vec()
  const gaze={
   signal:-1,
@@ -163,7 +126,7 @@ export function* coffeeStation(w:World,shop:T.Group,sound:Audio){
   const z=spout+.189*clear+(eyeZ-forward-spout-.189)*held+(forward-.212)*drink
   cup.visible=lower<1
   cup.position.set(x,y,z);cup.rotation.x=tilt
-  pose(t,ease(lift,0,.31))
+  pose(t,ease(lift,0,.31),drink,held)
   run(state,cups,f.time)
   soundAt(state,sound)
   gaze.signal=phase==='ready'?0:phase==='hold'?1:-1

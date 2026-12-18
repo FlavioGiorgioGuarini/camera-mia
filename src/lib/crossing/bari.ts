@@ -3,6 +3,9 @@ import {traffic} from './bari-traffic'
 import * as T from 'three'
 import {group,mesh,pigment,neon,shape,sky,flare,line,ease,limit,V,random,tau,put} from './orbit'
 import type {World,Frame} from './api'
+import {bronzeFigure} from './bari-bronze'
+import {reliquary} from './bari-case'
+import {grain} from './bari-relief'
 import {bariMap} from './bari-map'
 import {copy} from './beyond'
 
@@ -148,7 +151,9 @@ function courier(parent:T.Group,n:number){
 export async function create(w:World,raw?:{at?:number}){
  const c=w.camera,t=copy(w.lang),scene=w.scene,root=group(scene)
  scene.background=new T.Color(0xffddaa)
- const {route,distance,roads}=await bariMap(root,w.high)
+ const saved=Number(raw?.at),detail=w.high&&!w.touch
+ const finishMap=Number.isFinite(saved)?undefined:grain()
+ const {route,distance,roads}=await bariMap(root,w.high,finishMap?mount=>bronzeFigure(mount,detail,finishMap):undefined)
  const cars=traffic(w,roads)
  const {sky:canopy}=sky(scene,root)
  c.far=2350;c.updateProjectionMatrix();w.cinematic=true
@@ -168,13 +173,10 @@ export async function create(w:World,raw?:{at?:number}){
   obj.rotation.y=yaw
   return p
  }
- const stage=group(c),caseBody=group(stage,0,-.42,-.97)
- const shell=pigment(0x261d1e,.38,.38),rim=pigment(0xc39560,.56,.33),blue=neon(0x5dffff)
- shape(caseBody,shell,0,0,0,.89,.12,.59,true)
- const lid=group(caseBody,0,.081,-.297)
- shape(lid,shell,0,.003,.29,.89,.071,.59,true)
- for(const s of [-1,1])shape(lid,rim,s*.311,.003,.29,.047,.085,.598,true)
- shape(caseBody,rim,0,.065,0,.86,.021,.55,true)
+ const stage=group(c),caseBody=group(stage)
+ const present=finishMap?reliquary(caseBody,detail,finishMap):undefined
+ let caseFit=1
+ const rim=pigment(0xc39560,.56,.33),blue=neon(0x5dffff)
  const crystal=group(stage),light=put(crystal,new T.PointLight(0x28d7ff,.27,1.4))
  const loop=mesh(crystal,new T.TorusKnotGeometry(.073,.008,90,7,2,3),blue)
  const shards=Array.from({length:11},(_,i)=>mesh(crystal,new T.OctahedronGeometry(.034),i%3?rim:blue))
@@ -190,13 +192,13 @@ export async function create(w:World,raw?:{at?:number}){
  const goal=group(scene),beams=Array.from({length:3},(_,i)=>line(goal,blue,.032,[[-.55,.05,i*.46],[0,.05,i*.46-.38],[.55,.05,i*.46]],5))
  const marks=[18,56,112,171,229,286,348,412,476,544,619,669,722,770,819,863,912,948]
  let preloaded=false
- const saved=Number(raw?.at)
  let dist=Number.isFinite(saved)?limit(saved,0,total):0,index=marks.filter(x=>x<dist).length
  let state=Number.isFinite(saved)?2:0,run=Number.isFinite(saved),age=0,side=0,cool=0,attack=0,fall=0
  let progress=0,hit=false,pass=false,spawn=false,hand=1,retreat=0,next=dist+162
  const swing=V(),heading=V(),finish=V(226.5,6.45,739.92)
  const turn=(s:number)=>{state=s;age=0;w.driving=s===2}
  function start(){
+  caseBody.visible=false
   turn(2);w.music('oldtown');w.checkpoint({at:dist})
   w.say(t[9],3.7)
  }
@@ -207,19 +209,19 @@ export async function create(w:World,raw?:{at?:number}){
   age+=dt;cool=Math.max(0,cool-dt);attack=Math.max(0,attack-dt*2.7)
   const p=place(rig,dist,side)
   canopy.position.copy(rig.position)
-  const u=ease(age,0,1)
-  caseBody.visible=state<2;crystal.visible=state===1||state===2
+  caseBody.visible=state<2;crystal.visible=(state===1&&age>.43)||state===2
   goal.visible=state===2;body.visible=false
   if(state<2){
    c.position.set(p.x,1.67,p.z)
    c.lookAt(-14.32,7.36,-14.36)
-   caseBody.position.y=-.54+.176*u
+   const framing=present!(c,dt,age,state===1,w.reduced)
+   caseFit=framing.k
+   c.rotateY(.39*(1-caseFit))
    w.hud('Bari Vecchia  /  '+t[5],p.name||'Piazza San Nicola',state===0?t[6]:'')
    if(state===0&&f.pressed){turn(1);w.sound('click')}
    if(state===1){
     const rise=ease(age,.54,2.4)
-    lid.rotation.x=-1.52*ease(age,0,.85)
-    crystal.position.set(.19*rise,-.31+.16*rise,-.95+.49*rise)
+    crystal.position.set(.19*caseFit*rise,T.MathUtils.lerp(framing.y+.114*caseFit,-.15,rise),-.95+.49*rise)
     if(age>2.65||f.skip)start()
    }
   }else if(state===2){
@@ -306,7 +308,7 @@ export async function create(w:World,raw?:{at?:number}){
   if(crystal.visible){
    const u=state===1?ease(age,.35,1.84):1
    const z=.037+.114*u+.077*attack
-   crystal.scale.setScalar(state===2?(c.aspect<1?.29:.46):.54+.34*u);loop.rotation.set(f.time,2.2*f.time,0)
+   crystal.scale.setScalar(state===2?(c.aspect<1?.29:.46):caseFit*(.54+.34*u)*ease(age,.43,.78));loop.rotation.set(f.time,2.2*f.time,0)
    cast.material.opacity=.29+attack*.45;light.intensity=.39+attack*1.1
    shards.forEach((g,i)=>{
     const a=i/11*tau+f.time*(.4+attack)

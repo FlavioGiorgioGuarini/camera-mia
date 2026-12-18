@@ -262,7 +262,8 @@ function basilica(a:Atelier,data:Data){
 }
 
 // An original, stationary bronze figure using the bishop's traditional attributes.
-function memorial(a:Atelier,data:Data){
+type Figure=(plinth:T.Group)=>void
+function memorial(a:Atelier,data:Data,figure?:Figure){
   a.at('San Nicola Taumaturgo',...data.statue,-2.16)
   const bronze=0x5d503b,oxide=0x445850,light=0x8e754e,gold=0xca9a4f
   const p=(form:Form,c:number,x:number,y:number,z:number,w:number,h:number,d:number,rz=0,rx=0)=>
@@ -272,6 +273,12 @@ function memorial(a:Atelier,data:Data){
     a.add('col',0x635951,0,y,0,w,h,w,'stone')
   }
   a.text('S. NICOLA TAUMATURGO',0,.6,.749,.94,.147)
+  if(figure){
+    const mount=new T.Group()
+    mount.applyMatrix4(a.local);a.root.add(mount)
+    figure(mount)
+    return
+  }
   p('cone',oxide,0,1.79,0,1.13,1.66,.86)
   ball(bronze,0,2.38,0,.98,1.14,.68)
   ball(oxide,0,2.65,-.04,1.2,.53,.73)
@@ -848,7 +855,7 @@ function contains(points:T.Vector2[],x:number,z:number){
   return inside
 }
 
-export async function bariMap(root:T.Group,high:boolean){
+export async function bariMap(root:T.Group,high:boolean,figure?:Figure){
   const base=import.meta.env.BASE_URL
   const response=await fetch(base+(base.endsWith('/')?'':'/')+'bari/bari.json')
   if(!response.ok)throw new Error('Bari OSM '+response.status)
@@ -857,7 +864,7 @@ export async function bariMap(root:T.Group,high:boolean){
   let distance=0
   for(let i=1;i<route.length;i++)distance+=Math.hypot(route[i].x-route[i-1].x,route[i].z-route[i-1].z)
   const a=new Atelier(root,high)
-  towns(a,data,route);boulevard(a,route);basilica(a,data);theatre(a,data);memorial(a,data)
+  towns(a,data,route);boulevard(a,route);basilica(a,data);theatre(a,data);memorial(a,data,figure)
   a.finish()
   return {route,distance,roads:data.roads}
 }
