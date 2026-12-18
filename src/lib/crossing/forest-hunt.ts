@@ -46,9 +46,9 @@ function unseen(woods:Woods,f:Sense,q:Point,h:number){
 // in world space. A turn, a sprint through it or a blocked escape cancels it.
 function crossing(){
  const breach=ambush()
- let pending:Point|undefined,origin:Point|undefined
- let yaw=0,age=0,shift=0,delay=0,dissolve=0,side=1
- function cancel(){pending=origin=undefined;age=shift=0;delay=3.4}
+ let pending:Point|undefined
+ let age=0,shift=0,delay=0,dissolve=0,side=1
+ function cancel(){pending=undefined;age=shift=0;delay=3.4}
  function reset(){
   if(pending)cancel()
   dissolve=0
@@ -67,17 +67,14 @@ function crossing(){
    w.ground.open(p.x,p.z,pad,true)&&w.ground.clear(f.x,f.z,p.x,p.z,.49,true)&&!w.excluded(p.x,p.z)
   const blocked=!allowed||f.pages<3||f.mild||w.reduced||w.blocked||delay>0||dt<=0||
    f.distance<13||!unseen(w,f,w.origin,h)||!!pending&&!fits(pending)
-  const s={x:origin?.x??f.x,z:origin?.z??f.z,yaw:origin?yaw:w.yaw+Math.PI+side*.27,
+  const s={x:f.x,z:f.z,yaw:w.yaw+Math.PI+side*.27,
    angle:f.angle,distance:f.distance,pages:f.pages,height:h,blocked}
-  let choice:Point|undefined
-  const result=breach(dt,s,w.ground,(x,z)=>{
-   choice={x,z};return !fits(choice)
-  })
-  if(result?.signal&&choice){
-   pending=choice;origin={x:f.x,z:f.z};yaw=s.yaw;side*=-1;age=0
+  const result=breach(dt,s,w.ground,(x,z)=>!fits({x,z}))
+  if(result?.signal){
+   pending=result.target;side*=-1;age=0
   }
-  if(pending&&(!result||!result.arrive&&!result.signal&&age>.91))cancel()
-  if(result?.arrive&&pending&&fits(pending)){
+  if(pending&&!result)cancel()
+  if(result?.arrive&&pending){
    shift=.86;dissolve=1
    return 'shift' as const
   }
@@ -98,14 +95,56 @@ type Sense={
  angle:number;pitch:number;baseY?:number;stature?:number;pages:number;mild:boolean;road:boolean
  x:number;z:number;atTrail:boolean;contact:boolean;woods?:Woods
 }
+// From page four the creature reads a sustained lateral run during a coil.
+// Commit once on release: braking or cutting back can wrong-foot it. This
+// affects steering only, never the player's location, the trail or hit range.
+function intercept(){
+ let x=0,z=0,vx=0,vz=0,duration=0,sampling=false
+ let goal:Point|undefined
+ function reset(){goal=undefined;sampling=false;duration=vx=vz=0}
+ function aim(f:Sense,w:Woods,h:number,phase:Phase){
+  if(f.pages<4||f.pages>7||f.mild||w.reduced||w.blocked||!f.clear||f.dt<=0){
+   reset();return
+  }
+  if(phase==='coil'&&f.walking&&f.running){
+   if(sampling){
+    const dx=(f.x-x)/f.dt,dz=(f.z-z)/f.dt
+    // Discard discontinuities such as scripted relocations and re-entry.
+    if(dx*dx+dz*dz>100||dx*vx+dz*vz<0)reset()
+    else{
+     const k=1-Math.exp(-f.dt*10)
+     vx+=(dx-vx)*k;vz+=(dz-vz)*k;duration+=f.dt
+    }
+   }
+   sampling=true;x=f.x;z=f.z
+  }else if(phase==='surge'){
+   if(sampling){
+    sampling=false
+    // Sample the position on the release frame. Basing the lead on the
+    // previous frame would make low-refresh devices artificially easier.
+    if(distance(f,{x,z})>10*f.dt){reset();return}
+    x=f.x;z=f.z
+    const speed=Math.hypot(vx,vz),dx=x-w.origin.x,dz=z-w.origin.z
+    const lateral=Math.abs(vx*dz-vz*dx)
+    if(duration>=.26&&speed>2.2&&lateral>speed*Math.hypot(dx,dz)*.34){
+     const lead=Math.min(.29+.085*(f.pages-4),2.85/speed)
+     const X=x+vx*lead,Z=z+vz*lead,r=trunkRadius(h)+.05
+     if(!w.excluded(X,Z)&&w.ground.clear(x,z,X,Z,.33)&&w.ground.clear(w.origin.x,w.origin.z,X,Z,r,true))goal={x:X,z:Z}
+    }
+   }
+   return goal
+  }else reset()
+ }
+ return {aim,reset}
+}
 // The combat phase remains the source of truth for impact timing. The
 // behaviour layer spends that motion budget on cover, stalking and withdrawal.
 function intent(){
- const gap=crossing()
+ const gap=crossing(),cut=intercept()
  let mode:Nightmare='observe',age=0,clock=0,stare=0,coverAt=0,perch=0,climb=0,distortion=0
  let cover:Cover|undefined,tree:Pine|undefined,last:Pine|undefined,escape:Point|undefined
  function reset(){
-  gap.reset();cover=tree=last=escape=undefined;age=stare=coverAt=perch=climb=distortion=0
+  gap.reset();cut.reset();cover=tree=last=escape=undefined;age=stare=coverAt=perch=climb=distortion=0
   mode='observe'
  }
  function direct(f:Sense,phase:Phase,trail:Point,h:number,blind:number,beam:boolean,spent:boolean,seen:boolean,speed:number){
@@ -117,9 +156,14 @@ function intent(){
     phase==='search'?'search':phase==='still'||phase==='listen'?'observe':'chase'
   let target=trail
   if(w&&!f.road){
+   target=cut.aim(f,w,h,phase)??trail
    const crossing=gap.step(f,w,h,phase==='track'&&blind<1.6&&!beam&&!climb)
    if(crossing){
     next=crossing;speed=0;cover=undefined
+   }else if(gap.dissolve()>0){
+    // A cancelled warning may still have a partially invisible body.
+    // Finish rematerialising before moving or winding up an attack.
+    next='observe';speed=0;cover=undefined
    }else if(phase==='recoil'){
     if(mode!=='retreat'){
      escape=undefined
@@ -178,7 +222,8 @@ function intent(){
   age=changed?0:age+dt;mode=next
   const distortionGoal=!w||f.road||w.reduced||f.mild?0:next==='distort'?(.28+.55*gap.dissolve()):
    next==='shift'?.72*gap.dissolve():n>=5?saturate((23-d)/19)*(seen?.87:.42)*(spent?1.1:beam?.25:1):0
-  distortion+=(distortionGoal-distortion)*(1-Math.exp(-dt*5.7))
+  if(w?.reduced||f.mild)distortion=0
+  else distortion+=(distortionGoal-distortion)*(1-Math.exp(-dt*5.7))
   return {mode,changed,age,seen,distortion,climb,tree,dissolve:gap.dissolve(),landing:gap.landing(),
    speed,x:target.x,z:target.z}
  }
@@ -269,7 +314,7 @@ export function hunter(){
   breath+=(Math.max(0,1-d/27)-breath)*(1-Math.exp(-dt*3.5))
   const speed=(f.road?7.2:1.63+n*.51)*scale*(f.mild?.73:1)*(beam?.28:1)
   const plan=action.direct(f,phase,{x,z},h,blind,beam,lit&&burnt,seen,speed)
-  if(plan.mode==='shift'||plan.mode==='distort'){
+  if(plan.mode==='shift'||plan.mode==='distort'||plan.dissolve>0){
    hit=false;wind=0;cooldown=Math.max(cooldown,1.3)
    if(phase!=='track')transition('track')
   }

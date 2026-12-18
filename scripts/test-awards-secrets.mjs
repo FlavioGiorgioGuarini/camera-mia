@@ -1,0 +1,56 @@
+// Exercise the real card with a minimal DOM in Node 24+. No renderer required.
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {stripTypeScriptTypes} from 'node:module'
+const source=k=>stripTypeScriptTypes(readFileSync(new URL('../src/lib/awards-'+k+'.ts',import.meta.url),'utf8'))
+const url=s=>'data:text/javascript;base64,'+Buffer.from(s).toString('base64')
+const game=url(source('game')),words=url(source('words'))
+const card=url(source('card').replace("'./awards-game'",JSON.stringify(game)).replace("'./awards-words'",JSON.stringify(words)))
+class NodeMock extends EventTarget{
+ children=[];style={setProperty(){}};value='';textContent=''
+ add(option){this.children.push(option)}
+ append(child){this.children.push(child)}
+ replaceChildren(){this.children=[]}
+ setAttribute(k,v){this[k]=v}
+ remove(){}
+ find(key){return this.className===key||this.tag===key?this:this.children.map(n=>n.find?.(key)).find(Boolean)}
+}
+globalThis.document={createElement:tag=>Object.assign(new NodeMock(),{tag})}
+globalThis.Option=class{constructor(text,value){Object.assign(this,{text,value})}}
+globalThis.window=Object.assign(new EventTarget(),{localStorage:{getItem:()=>null,setItem(){}}})
+const {award,catalog}=await import(game),{awardWords}=await import(words),{awardsCard}=await import(card)
+const labels={
+ it:'Rarità teorica',en:'Theoretical rarity',fr:'Rareté théorique',es:'Rareza teórica','pt-BR':'Raridade teórica',
+ ru:'Теоретическая редкость',uk:'Теоретична рідкість',pl:'Rzadkość teoretyczna',ar:'الندرة النظرية',
+ he:'נדירות תאורטית',sw:'Kiwango cha nadra cha kinadharia',ja:'設計上のレア度',ko:'설계상 희귀도','zh-Hans':'理论稀有度'
+}
+for(const earned of [false,true]){
+ if(earned){assert(award('above'));assert(award('diablo'))}
+ for(const [lang,label] of Object.entries(labels)){
+  const w=awardWords(lang)
+  assert.equal(w.theory,label)
+  const percent=new Intl.NumberFormat(lang,{style:'percent',maximumFractionDigits:3})
+  for(const [id,tier,rate,secret] of [[108,3,.03,true],[109,2,.12,false],[110,4,.005,true]]){
+   const hidden=secret&&!earned,name=hidden?w.secret:w.names[id]
+   const body=new NodeMock(),detail=new NodeMock()
+   const view={shelf:new NodeMock(),detail,close(){},page(ids,chosen,flags){
+    assert(ids.includes(id));assert.equal(chosen,id);assert.equal(flags[id],earned)
+   }}
+   let calls=0
+   const close=awardsCard(body,lang,view,id,()=>calls++)
+   assert.equal(catalog[id].secret,secret)
+   assert.equal(body.find('h3').textContent,name)
+   assert.equal(body.find('aw-text').find('p').textContent,hidden?'':w.goals[id])
+   assert(detail['aria-label'].startsWith(name))
+   const pick=body.find('aw-info').find('select')
+   assert.equal(pick.value,String(id))
+   assert(pick.children.find(o=>o.value===pick.value).text.endsWith(name))
+   assert.equal(body.find('aw-data').textContent,[label,w.rarity[tier],percent.format(rate)].join(' · '))
+   const replay=body.find('aw-text').find('button')
+   assert.equal(replay.hidden,!(earned&&id===110))
+   replay.onclick();assert.equal(calls,Number(earned&&id===110))
+   close()
+  }
+ }
+}
+console.log('PASS 84 localized cards: secrets, keyboard selector, screen-reader label, theoretical rarity and replay gate')

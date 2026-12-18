@@ -5,7 +5,7 @@ type Start=(signal:AbortSignal,progress:(percent:number)=>void)=>Promise<boolean
 
 // The Mac and the studio share a modal and one renderer for the whole session.
 // A missing graphics context must never hide the files on the Mac.
-export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resume:()=>void,returnFromGame=false,finale=false){
+export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resume:()=>void,returnFromGame=false,finale=false,inspect?:()=>void){
  const root=document.documentElement
  const meter=visit.querySelector<HTMLElement>('.bootMeter')!
  const number=meter.querySelector<HTMLElement>('#bootCount')!
@@ -83,12 +83,14 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
   if(shown<target)frame=requestAnimationFrame(advance)
   else if(shown===100){
    if(finale&&available){phase('boot');desktop();return}
-   if(returnFromGame&&available){
+   if((returnFromGame||inspect)&&available){
     returnFromGame=false
     visit.dispatchEvent(new Event('classic-release'))
     started=true
     finder(visit,new AbortController().signal,enter)
     phase('enter');finish();resume()
+    inspect?.()
+    inspect=undefined
     return
    }
    visit.dataset.ready=''

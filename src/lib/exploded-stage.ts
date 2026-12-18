@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type {Focus} from './mx-tour.ts'
 
 const ease=T.MathUtils.smoothstep
 type Spot={x:number,y:number,index:number}
@@ -47,12 +48,12 @@ export function blueprint(canvas:HTMLCanvasElement){
  function path(x:number,y:number,u:number,v:number){
   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()
  }
- function paint(progress:number,spots:Spot[],selection:number,zoom:number){
+ function paint(progress:number,spots:Spot[],selection:number,zoom:number,guide?:Focus,blend=1){
   h=canvas.height
   hits.length=0
   ctx.save()
   const small=canvas.clientWidth<555,full=selection<0&&zoom<=1.19
-  const alpha=ease(progress,.62,1)
+  const alpha=ease(progress,.62,1)*ease(blend,.6,1)
   ctx.strokeStyle='#7ed6d9';ctx.lineWidth=2
   // Fixed camera marks frame the orbit without scaling with the model.
   ctx.globalAlpha=.43
@@ -73,6 +74,23 @@ export function blueprint(canvas:HTMLCanvasElement){
    ctx.globalAlpha=.96;ctx.lineWidth=4;path(60,y,stop,y)
    for(const stage of [.2,.44,.69,.9])path(60+(w-120)*stage,y-5,60+(w-120)*stage,y+5)
   }
+  if(guide){
+   // Only the active callouts are tappable. Leave the image unobscured
+   // through the orbit, then fade in the new trio with live anchor points.
+   const fade=ease(guide.mix,.5,1)
+   if(fade>0){
+    const trio=guide.members.map(i=>spots[i]).sort((a,b)=>a.x-b.x)
+    const cut=trio[1].x<.5?2:1
+    for(const right of [false,true]){
+     const bank=(right?trio.slice(cut):trio.slice(0,cut)).sort((a,b)=>a.y-b.y)
+     bank.forEach((s,j)=>{
+      const y=bank.length===1?T.MathUtils.clamp(s.y,.21,.79):.31+j*.38
+      label({...s,text:labels[s.index]||''},y*h,right,fade,small,true)
+     })
+    }
+   }
+   ctx.restore();return
+  }
   if(!alpha||!full){ctx.restore();return}
   // Six slots on each side. Sort projections by height to limit crossings
   // and reflow at every orbit, independent of the order of scene nodes.
@@ -88,7 +106,7 @@ export function blueprint(canvas:HTMLCanvasElement){
   }
   ctx.restore()
  }
- function label(s:Caption,y:number,right:boolean,alpha:number,small:boolean){
+ function label(s:Caption,y:number,right:boolean,alpha:number,small:boolean,guide=false){
   const sign=right?-1:1,hot=active===s.index,color=hot?gold:tint
   const x=right?w-51:51,stub=x+sign*(small?158:358),elbow=stub+sign*56
   const dotX=s.x*w,dotY=s.y*h
@@ -96,7 +114,7 @@ export function blueprint(canvas:HTMLCanvasElement){
   ctx.beginPath();ctx.moveTo(stub,y);ctx.lineTo(elbow,y);ctx.lineTo(dotX,dotY);ctx.stroke()
   ctx.globalAlpha=alpha;ctx.beginPath();ctx.arc(dotX,dotY,hot?8:4.7,0,Math.PI*2);ctx.fill()
   ctx.strokeStyle='#091013';ctx.lineWidth=2;ctx.stroke()
-  const width=small?158:350,height=small?Math.min(158,(h-312)/5-8):71
+  const width=small?158:350,height=small?(guide?158:Math.min(158,(h-312)/5-8)):71
   const l=right?x-width:x
   hits.push({i:s.index,x:l/w,y:(y-height/2)/h,w:width/w,h:height/h})
   ctx.fillStyle=hot?'#2a2a27':'#122328';ctx.strokeStyle=hot?gold:'#2d4d52'

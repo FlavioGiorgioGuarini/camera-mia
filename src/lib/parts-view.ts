@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {mxMaster,mxControlName,mxPartName,type MxControl} from './mx-master.ts'
 import type {Board} from './m96-model'
 import {switches} from './m96-layout.ts'
+import {mxTour} from './mx-tour.ts'
 import {blueprint,workSurface} from './exploded-stage.ts'
 
 type Mouse=ReturnType<typeof mxMaster>
@@ -119,8 +120,19 @@ export function partsView(renderer:T.WebGLRenderer,rig:Mouse|Board,reduced:boole
  const markers=mouse?.parts.map(({id},index)=>({point:mouse.anchor(id),index,x:0,y:0}))
  const projection=new T.Vector3()
  let report:((t:number,silent:boolean)=>void)|undefined
+ let tour:ReturnType<typeof mxTour>
+ const from=new T.Vector3()
+ let startPitch=0,startYaw=0,startZoom=1,returnTime=0,lastWidth=0
+ function capture(){
+  from.copy(model.position);startPitch=model.rotation.x;startYaw=model.rotation.y;startZoom=camera.zoom
+ }
+ function finish(){
+  target=fraction;dirty=true
+  if(fraction===1&&!reduced){capture();returnTime=.38}
+ }
  let instant=false
  function scrub(position:number){
+  tour?.stop();returnTime=0
   target=fraction=T.MathUtils.clamp(position,0,1)
   instant=dirty=true
  }
@@ -129,16 +141,22 @@ export function partsView(renderer:T.WebGLRenderer,rig:Mouse|Board,reduced:boole
  let target=0,fraction=0,selection=-1,xray=false,magnification=1,yaw=0,pitch=0
  let spin=false,dirty=true,last=-1,animated=0
  function reset(){
+  tour?.stop();returnTime=0
   target=fraction=0;selection=-1;xray=spin=false;magnification=1
   yaw=mouse?1.94:-.12;pitch=mouse?.76:1.04;dirty=instant=true
   plate?.hover(-1,-1)
   liftFromDesk?.(false)
  }
  function turn(dx:number,dy:number){
+  tour?.stop()
   yaw+=dx;pitch=T.MathUtils.clamp(pitch+dy,-1.7,1.7);dirty=true
  }
  function draw(dt:number,env:T.Texture|null){
   if(!canvas.isConnected||canvas.closest('[hidden]'))return
+  const touring=tour?.active()===true
+  const shot=tour?.step(dt,reduced||fraction===1)
+  if(tour?.paused())dt=0
+  if(mouse&&lastWidth!==innerWidth){lastWidth=innerWidth;dirty=true}
   const tall=mouse&&innerWidth<=620&&innerHeight>=625
   const depth=tall?1:.6
   if(canvas.height!==canvas.width*depth){
@@ -146,12 +164,13 @@ export function partsView(renderer:T.WebGLRenderer,rig:Mouse|Board,reduced:boole
    camera.top=depth;camera.bottom=-depth;dirty=true
   }
   const phase=board?.version()??0
-  if(!dirty&&!spin&&phase===last&&target===fraction&&animated<=0&&stage.environment===env)return
+  if(!dirty&&returnTime<=0&&(!spin||touring)&&phase===last&&stage.environment===env&&
+     ((target===fraction&&animated<=0)||tour?.paused()))return
   stage.environment=env
   const gl=renderer.domElement,ratio=renderer.getPixelRatio()
   const width=Math.min(gl.width,Math.floor(gl.height/depth),canvas.width),height=Math.floor(width*depth)
   if(!width||!height)return
-  if(spin)yaw+=dt*.42
+  if(spin&&!touring)yaw+=dt*.42
   const delta=target-fraction
   const duration=mouse?(delta>0?4.6:2.6):.88
   fraction=reduced||Math.abs(delta)<=dt/duration?target:fraction+Math.sign(delta)*dt/duration
@@ -170,16 +189,28 @@ export function partsView(renderer:T.WebGLRenderer,rig:Mouse|Board,reduced:boole
   // Present the click plates, then come back to the original annotated
   // angle at full spread. User orbit offsets and the keyboard are unchanged.
   const arc=mouse?k:0
-  model.rotation.set(pitch-.23*k+.08*flight-.14*arc,yaw+(reduced?0:.26*k+.49*flight)-1.26*arc,0)
+  if(shot?.takeoff){capture();returnTime=0}
+  const framePitch=shot?.pitch??(pitch-.23*k+.08*flight-.14*arc)
+  const frameYaw=shot?.yaw??(yaw+(reduced?0:.26*k+.49*flight)-1.26*arc)
+  const blend=shot?.mix??(returnTime>0?1-ease(returnTime,0,.38):1)
+  if(blend<1){
+   const delta=frameYaw-startYaw
+   model.rotation.set(T.MathUtils.lerp(startPitch,framePitch,blend),startYaw+Math.atan2(Math.sin(delta),Math.cos(delta))*blend,0)
+  }else model.rotation.set(framePitch,frameYaw,0)
   model.position.set(0,0,0);model.updateMatrixWorld(true)
   bounds.makeEmpty()
-  for(const {node} of parts)if(node.visible)bounds.expandByObject(node)
+  // Frame the actual three groups, leaving space for the side labels.
+  if(shot){for(const i of shot.members)bounds.expandByObject(parts[i].node)}
+  else for(const {node} of parts)if(node.visible)bounds.expandByObject(node)
   bounds.getCenter(centre);bounds.getSize(size)
   model.position.copy(centre).multiplyScalar(-1)
   if(mouse&&selection<0)model.position.y+=size.y*(.052*flight-.02*(1-lift))
   const layout=mouse?(selection<0?1.84-.08*lift+.06*flight:1.7):1.76
-  const room=mouse&&selection<0?1-.36*ease(fraction,.42,.94):1
-  camera.zoom=layout*magnification/Math.max(.018,size.x/room,size.y/depth)
+  const room=shot?(canvas.clientWidth<555?.74:.59):mouse&&selection<0?1-.36*ease(fraction,.42,.94):1
+  const goal=(shot?1.65:layout*magnification)/Math.max(.018,size.x/room,size.y/depth)
+  if(blend<1)model.position.lerp(from,1-blend)
+  camera.zoom=blend===1?goal:startZoom*Math.pow(goal/startZoom,blend)
+  returnTime=Math.max(0,returnTime-dt)
   camera.updateProjectionMatrix()
   renderer.getViewport(viewport);renderer.getScissor(scissor)
   const test=renderer.getScissorTest()
@@ -192,11 +223,11 @@ export function partsView(renderer:T.WebGLRenderer,rig:Mouse|Board,reduced:boole
      projection.copy(m.point).applyMatrix4(parts[m.index].node.matrixWorld).project(camera)
      m.x=(projection.x+1)*.5;m.y=(1-projection.y)*.5
     }
-    plate.paint(fraction,markers,selection,magnification)
+    plate.paint(fraction,markers,selection,magnification,shot,touring&&!shot?0:blend)
     report?.(fraction,instant||reduced)
     instant=false
    }
-   last=phase;dirty=false;animated-=dt
+   last=phase;dirty=!shot&&blend<1;animated-=dt
   }finally{renderer.setScissorTest(test);renderer.setScissor(scissor);renderer.setViewport(viewport)}
  }
  function pick(x:number,y:number){
@@ -216,6 +247,7 @@ export function partsView(renderer:T.WebGLRenderer,rig:Mouse|Board,reduced:boole
   }
  }
  function hit(control:MxControl,amount=1){
+  tour?.stop()
   if(!mouse)return
   mouse.input(control,amount);animated=1.6
   return mouse.read()
@@ -225,15 +257,20 @@ export function partsView(renderer:T.WebGLRenderer,rig:Mouse|Board,reduced:boole
   parts:mouse?.parts.map(p=>p.id),
   hover(x:number,y:number){if(plate?.hover(x,y))dirty=true},
   connect(lang:string,names:string[],listener?:typeof report){
+   tour?.dispose()
+   tour=mouse&&names.length?mxTour(canvas,lang,names,mouse.parts.map(p=>p.id),reduced,
+    ()=>{dirty=true},finish):undefined
    plate?.configure(lang,names);report=listener;dirty=true
   },
   label:(lang:string,key:MxControl)=>mxControlName(key,lang),
   names:(lang:string,fallback:string[])=>mouse?.parts.map(p=>mxPartName(p.id,lang))??fallback,
   key(i:number){if(board){if(i===switches.length)board.step();else board.strike(i)}},
-  zoom(value:number){magnification=T.MathUtils.clamp(value,1,3);dirty=true},
-  opacity(value:number){ghost.opacity=T.MathUtils.clamp(value,.01,.4);dirty=true},
-  rotate(value:boolean){spin=value;dirty=true},
+  zoom(value:number){tour?.stop();magnification=T.MathUtils.clamp(value,1,3);dirty=true},
+  opacity(value:number){tour?.stop();ghost.opacity=T.MathUtils.clamp(value,.01,.4);dirty=true},
+  rotate(value:boolean){tour?.stop();spin=value;dirty=true},
   show(value:boolean,part=-1,ghosted=false){
+   tour?.stop()
+   if(part>=0)returnTime=0
    liftFromDesk?.(value)
    if(mouse&&value&&part>=0&&fraction<1)scrub(1)
    target=Number(value);selection=value?part:-1;xray=ghosted;dirty=true

@@ -209,6 +209,19 @@ if(typeof window!=='undefined')window.addEventListener('storage',e=>{
  sync()
  const before=JSON.stringify(data)
  merge(data,incoming)
+ // Concurrent tabs may each have saved only their own unlocks. Persist the
+ // union only if it adds something to the latest valid snapshot. Merging
+ // into disk first avoids writeback loops from different key or pad order.
+ try{
+  const raw=window.localStorage.getItem(slot)
+  const disk=raw===e.newValue?incoming:raw===null?undefined:parse(raw)
+  if(disk){
+   if(disk!==incoming)merge(data,disk)
+   const saved=JSON.stringify(disk)
+   merge(disk,data)
+   if(saved!==JSON.stringify(disk))write()
+  }
+ }catch{/* Keep the in-memory union when storage is disabled. */}
  if(before!==JSON.stringify(data))window.dispatchEvent(new Event('cm:trophies'))
 })
 

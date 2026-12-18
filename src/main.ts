@@ -325,7 +325,7 @@ function playedNote(note:number){
  playedKeys.add(note)
  award('keys.scale',playedKeys.size)
 }
-function openObject(id:string){
+function openObject(id:string,fromLink=false){
  if(id==='trophies'&&room){
   panel(awardWords(lang).title,id)
   room.focus(id)
@@ -356,7 +356,7 @@ function openObject(id:string){
   award('object','passport')
   return
  }
- if(visit.open)award('object',id)
+ if(visit.open&&!fromLink)award('object',id)
  const wire=id==='garland'
  if(wire)id='lamp'
  if(id==='cv'){readCV();return}
@@ -419,7 +419,10 @@ function openObject(id:string){
  }
  case 'mouse':{
   let live=true,dispose:(()=>void)|undefined
-  onPanelClose=()=>{live=false;dispose?.()}
+  // A shared link is a preview until the visitor actually uses it.
+  const used=()=>award('object','mouse')
+  if(fromLink)body.addEventListener('click',used,{once:true})
+  onPanelClose=()=>{live=false;body.removeEventListener('click',used);dispose?.()}
   const regular=()=>{slider(t.mouse,speed,v=>{speed=v;room?.speed(v)},.2,2,.1);action(t.move)}
   if(!room||!visit.open){regular();break}
   void import('./lib/parts-card').then(({partsCard})=>{
@@ -735,13 +738,14 @@ let returnFromGame=false,fromFinale=false
 let backToMac:(()=>void)|undefined
 function boot(){
  if(backToMac||redirecting||card.open||game.open)return
+ const inspect=!direct()&&new URLSearchParams(location.search).get('inspect')==='mx-master-4'
  if(location.hash)history.replaceState(history.state,'',location.pathname+location.search)
  backToMac=terminal(visit,enterRoom,()=>{
   hushSea();room?.clean(false)
   if(room?.engaged('fan'))room.act('fan')
   room?.printSign()
   room?.pause()
- },()=>room?.resume(),returnFromGame,fromFinale)
+ },()=>room?.resume(),returnFromGame,fromFinale,inspect?()=>openObject('mouse',true):undefined)
 }
 el('leave').onclick=()=>{playedKeys.clear();backToMac?.()}
 // Repeated native dismissal requests can be non-cancelable. Route Escape
