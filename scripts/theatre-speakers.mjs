@@ -3,6 +3,8 @@ import * as T from 'three'
 import {theatreCamera} from '../src/lib/crossing/theatre-camera.ts'
 import {theatrePlayers} from '../src/lib/crossing/theatre-players.ts'
 import {theatreAudience} from '../src/lib/crossing/theatre-audience.ts'
+import {contacts,aisleTime,distanceRun} from '../src/lib/crossing/theatre-portal.ts'
+import {seats} from '../src/lib/crossing/theatre-map.ts'
 import {articulation,theatreCues} from '../src/lib/crossing/theatre-cues.ts'
 import {chapterDub} from '../src/lib/crossing/dub-cast.ts'
 import text from '../src/lib/crossing/theatre-text.json' with {type:'json'}
@@ -111,5 +113,58 @@ for(const reduced of [false,true]){
  assert.equal(patrons.visible,true)
  assert(patrons.children.some(m=>m.visible))
  assert.deepEqual(counts(),initial)
+
+ // Check the two actual intersections instead of inferring deaths from a
+ // chapter number, and replay the aftermath directly from saved phases.
+ const coats=scene.getObjectByName('IX · Lettori'),paper=scene.getObjectByName('IX · Programmi')
+ const stain=scene.getObjectByName('IX · Tracce'),gate=scene.getObjectByName('IX · Soglia')
+ const through=new Set()
+ for(let frame=0;frame<12*60;frame++){
+  const t=frame/60
+  for(let i=0;i<12;i++){
+   const z=seats[Math.floor(i/2)].z-.274+distanceRun(i,aisleTime(i,t))
+   if(z>=8.83)through.add(i)
+  }
+ }
+ assert.deepEqual([...through],[11,10])
+ for(const [t,count] of [[contacts[1]-.1,12],[contacts[1]+.3,11],[contacts[0]+.3,10],[12,10]]){
+  crowd('incident',t,false,t)
+  assert.equal(coats.count,count)
+  assert.equal(paper.count,24)
+  assert.equal(stain.visible,!reduced&&count<12)
+  assert.equal(gate.visible,true)
+  assert.equal(gate.material.uniforms.age.value,reduced?0:t)
+  for(const node of [...stalls.children,stain])if(node.isInstancedMesh){
+   assert(node.count<=node.instanceMatrix.count)
+   assert(node.instanceMatrix.array.every(Number.isFinite))
+  }
+ }
+ const upload=coats.instanceMatrix.version
+ crowd('search',1,false,0)
+ crowd('search',1500,false,0)
+ assert.equal(coats.instanceMatrix.version,upload,'frozen poses must not upload every frame')
+ crowd('search',1500,false,0,0,undefined,true)
+ assert.equal(stain.visible,false,'low-intensity mode')
+ const aftermath=()=>{
+  crowd('won',0,false,0)
+  assert.equal(gate.visible,false)
+  assert.equal(coats.count,10)
+  assert.equal(stain.visible,!reduced)
+  for(let i=0;i<coats.count;i++){
+   coats.getMatrixAt(i,matrix)
+   assert(Math.abs(matrix.elements[14]-seats[5].z)>.2,'a victim reappeared')
+  }
+ }
+ aftermath()
+ const marks=stain.instanceMatrix.array.slice()
+ crowd('incident',contacts[1]+.26,false,5)
+ aftermath()
+ assert.deepEqual(stain.instanceMatrix.array,marks,'absolute event time survives seeking')
+ crowd('tour',5,false,0,0,undefined,false,true)
+ assert.equal(coats.count,10)
+ crowd('tour',5,false,0)
+ assert.equal(coats.count,12,'standalone tour')
+ assert.equal(stain.visible,false)
 }
+console.log('PASS · theatre portal, ten survivors, two empty chairs, search caching, comfort, seek and standalone tour')
 console.log('PASS · theatre speakers, 14 languages, portrait and landscape, reduced motion and reverse shots')

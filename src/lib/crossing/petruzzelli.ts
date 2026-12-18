@@ -6,6 +6,7 @@ import {theatrePlaza} from './theatre-plaza'
 import {theatreHall} from './theatre-hall'
 import {foyer} from './theatre-foyer'
 import {theatreAudience} from './theatre-audience'
+import {contacts} from './theatre-portal.ts'
 import {theatreVisions} from './theatre-visions'
 import {theatrePlayers} from './theatre-players'
 import {theatreScore} from './theatre-score'
@@ -68,6 +69,9 @@ export function create(w:World,resume?:unknown):Level{
  const openDoors=theatreDoors(entrance,high)
  scene.add(outside,inside,entrance,sky,sun,spill)
  const skyColor=new T.Color(0x967081),night=new T.Color(0x150d16)
+ const footlights=spill.color.clone(),thresholdLight=new T.Color(0x7adfff)
+ const stageMark=spill.position.clone(),doorLight=new T.Vector3(0,1.78,8.62)
+ let aftermath=false
  const stub=ticket(scene)
  let hall:ReturnType<typeof theatreHall>,lobby:ReturnType<typeof foyer>
  let crowd:ReturnType<typeof theatreAudience>,players:ReturnType<typeof theatrePlayers>
@@ -119,7 +123,10 @@ export function create(w:World,resume?:unknown):Level{
   const blend=street?1-approach:0
   sky.intensity=T.MathUtils.lerp(1.55+daylight*.64,1.26,blend)*dim
   sun.intensity=T.MathUtils.lerp(1.17+daylight*1.1,1.68,blend)*dim
-  spill.intensity=(1-blend)*80*dim
+  const pull=p==='incident'?ease(age,2.4,4.87)*(1-ease(age,12,14.2)):0
+  spill.position.lerpVectors(stageMark,doorLight,pull)
+  spill.color.lerpColors(footlights,thresholdLight,pull)
+  spill.intensity=(1-blend)*(80-74*pull)*dim
   scene.background=street?skyColor:night
   if(!inside.visible)return
   const time=w.reduced?0:breath
@@ -132,7 +139,7 @@ export function create(w:World,resume?:unknown):Level{
  function perform(age:number,frustum?:T.Frustum){
   const p=s.phase,empty=p==='tour'&&s.empty
   const cue=cueAt(p,age),voice=cue?articulation(cue,age):0
-  crowd(p,age,empty,audienceTime,cue?.speaker==='stalls'?voice:0,frustum)
+  crowd(p,age,empty,audienceTime,cue?.speaker==='stalls'?voice:0,frustum,w.mild,aftermath)
   const music=p==='concert'?age:p==='seat'||p==='foyer'?0:p==='resolve'?Math.max(0,age-8):15
   players(music,p,age,!empty,cue,voice,frustum)
  }
@@ -180,7 +187,7 @@ export function create(w:World,resume?:unknown):Level{
   shell?.classList.toggle('ix-concert',p==='concert')
   if(p==='concert'||old==='concert')window.dispatchEvent(new CustomEvent('cm:concert',{detail:p==='concert'}))
   shell?.classList.toggle('ix-stand',p==='stand')
-  const tour=()=>{game.tour();put({x:0,y:0,z:10});transition()}
+  const tour=()=>{aftermath=true;game.tour();put({x:0,y:0,z:10});transition()}
   if(p==='ticket')put(doorway)
   if(p==='foyer'&&old)put({x:0,y:0,z:29.9})
   if(p==='centre'&&old)put({x:.67,y:0,z:1.55})
@@ -268,7 +275,15 @@ export function create(w:World,resume?:unknown):Level{
    insert=found;insertAge=0;near=0
    overlay.insert(found,age);save()
   }else if(insert){insertAge+=Math.max(0,age-lastAge);if(insertAge>=.62)insert=0}
-  if(s.phase==='incident'&&age>=12&&lastAge<12)w.sound('pulse')
+  if(s.phase==='incident'){
+   // A restored checkpoint must not replay old impacts together.
+   const crossed=(at:number)=>lastAge<at&&age>=at&&age-at<.42
+   if(crossed(contacts[1]-.85))w.sound('rush')
+   const pan=w.reduced||w.mild?0:.32
+   if(!w.mild&&crossed(contacts[1]))w.sound('impact',-pan)
+   if(!w.mild&&crossed(contacts[0]))w.sound('impact',pan)
+   if(crossed(7.36))w.sound('pulse')
+  }
   lastAge=age
   speech(age);hud(age);render(age)
   score.tick(s.phase,age,s.remaining,s.found.size,found,pace(s.phase,age))

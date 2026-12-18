@@ -4,6 +4,7 @@ import {contact,upholstery} from './theatre-ornaments.ts'
 import {carved} from './theatre-instruments.ts'
 import {head,gaze,hand} from './theatre-players.ts'
 import {seats,seatX} from './theatre-map.ts'
+import {theatrePortal,firstLost,contacts,aisleTime,aisleX,distanceRun} from './theatre-portal.ts'
 
 const {PI,sin,cos,abs,min,max}=Math
 const {smoothstep}=T.MathUtils
@@ -248,40 +249,6 @@ function programme(high:boolean){
  return carved(b)
 }
 
-function threshold(scene:T.Scene){
- const m=new T.ShaderMaterial({
-  uniforms:{age:{value:0}},transparent:true,side:T.DoubleSide,forceSinglePass:true,depthWrite:false,
-  vertexShader:`
-   varying vec2 screen;
-   void main(){
-    screen=uv*2.-1.;
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-   }`,
-  fragmentShader:`
-   uniform float age;varying vec2 screen;
-   void main(){
-    float theta=atan(screen.x,screen.y);
-    float d=length(screen)+.018*sin(theta*7.+age*2.)+.009*cos(theta*13.-age);
-    float fringe=.0035/(.005+abs(d-.826));
-    float seam=sin(d*31.+age+sin(theta*9.+age*.72));
-    vec3 glow=mix(vec3(.24,.76,.98),vec3(1.,.876,.55),.5+.5*seam);
-    float alpha=1.-smoothstep(.85,1.,d);
-    gl_FragColor=vec4(glow*(fringe*2.7+.058*(1.+seam))+.08,alpha);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-   }`
- })
- const iris=new T.Mesh(new T.PlaneGeometry(2.449,3.396),m)
- iris.name='IX · Soglia';iris.position.set(0,1.317,9)
- iris.visible=false;scene.add(iris)
- return (phase:string,t:number)=>{
-  iris.visible=phase==='incident'||phase==='montage'||phase==='search'
-  if(!iris.visible)return
-  const s=phase==='incident'?smoothstep(t,0,.948):1
-  iris.scale.set(s*s,s,1);m.uniforms.age.value=t
- }
-}
-
 // The signature on the printed page is part of the Italian acrostic in every locale.
 function inscription(row:T.Group){
  if(typeof document==='undefined')return
@@ -323,7 +290,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
  const house=new T.Group(),crowd=new T.Group(),row=new T.Group()
  house.name='IX · Platea';crowd.name='Pubblico';row.name='I dodici'
  scene.add(house);house.add(crowd,row)
- const gate=threshold(scene)
+ const gate=theatrePortal(scene,high,reduced)
  const satin=new T.MeshStandardMaterial({roughness:.693,vertexColors:true})
  const cloth=new T.MeshStandardMaterial({roughness:.861})
  const light=new T.Color(),ref=new T.Object3D(),base=new T.Matrix4(),tmp=new T.Vector3(),up=new T.Vector3(0,1,0)
@@ -444,7 +411,9 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
  const b=new Plate()
  b.shell([[-.064,.153,.102],[.038,.169,.132],[.2,.153,.103],[.403,.213,.115],[.464,.218,.092],[.523,.083,.061]],white,0,high?12:8)
  const coat=batch(row,carved(b),12)
+ coat.name='IX · Lettori'
  const paper=batch(row,programme(high),24)
+ paper.name='IX · Programmi'
  const mark=inscription(row)
  const stem=new T.Matrix4(),face=new T.Matrix4(),leaf=new T.Matrix4(),book=new T.Matrix4()
  const wrist=new T.Vector3(),hinge=new T.Matrix4()
@@ -471,51 +440,60 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   }
   base.copy(leaf)
  }
+ // The last two programmes tumble onto the boards only after their
+ // owners disappear. Use one absolute time on pause, skip and re-entry.
  function fall(i:number,t:number){
-  const u=t-12-.042*((i*5)%12)
+  const u=t-contacts[i-firstLost]-.146
   if(u<0)return
-  const lift=i===11?smoothstep(u,2.4,6.6):0
-  if(lift===1)return
-  const progress=min(1,u/(2.4+.3*sin(i))),drift=sin(progress*9+i)*(1-progress)
+  const side=i%2?1:-1
+  const progress=reduced?1:min(1,u/1.76)
+  const drift=sin(progress*9+i)*(1-progress)
   const spiral=cos(u*5+i)*(1-progress)*motion
-  const y=.01+(1.93+.47*cos(i))*(1-progress)+drift*.199+lift*6
-  const x=(i%2?1:-1)*(.232+.181*(i%6))+drift*.213
-  const z=8.85-progress*(.282+.694*Math.floor(i/6)+.119*(i%3))
-  ref.position.set(x,y,z);ref.rotation.set(PI/2+spiral*1.286-lift*2,i*1.612,drift*2*motion,'YXZ')
+  const y=.023+(1.25+.22*cos(i))*(1-progress)+drift*.14
+  const x=side*aisleX+drift*.213
+  const z=8.85-progress*(.619+.248*(i%2))
+  ref.position.set(x,y,z);ref.rotation.set(PI/2+spiral*1.286,i*1.612,drift*2*motion,'YXZ')
   ref.scale.set(1,1,1);ref.updateMatrix();base.copy(ref.matrix)
   openBook(.15*(1-progress),false)
  }
  function spectator(i:number,phase:string,age:number,voice:number){
   const side=i%2?1:-1,r=Math.floor(i/2),style=(i*5+1)%6
   const incident=phase==='incident',resolve=phase==='resolve'
-  const t=incident?age-1-(5-r)*.27-(side<0?.12:0):0
-  const reveal=resolve?smoothstep(age-i*.111,3,3.719):1
-  if(!reveal)return
+  const t=incident?aisleTime(i,age):0
   const rise=smoothstep(t,0,.63),step=smoothstep(t,.517,1.278)
-  const speed=2.27+.024*cos(i)
-  const run=max(0,t-1.131)*speed
+  const run=distanceRun(i,t)
   const x=side*(seatX(0)-1.085*step),z=seats[r].z-.274*rise+run
-  if(z>=9.15)return
-  const through=smoothstep(z,8.77,9.15)
+  if(z>=9.15){fall(i,age);return}
+  const through=smoothstep(z,8.37,9.15)
   const yaw=-side*PI*(1-.5*smoothstep(t,.287,.828)-.5*smoothstep(t,.81,1.307))
   const wave=sin(step*PI*1.74+run*4.003)*rise
   const stature=.951+.08*(.5+.5*cos(i*3.449))
   const hip=.507+rise*(.42+.035*(1-abs(wave)))
   const inhale=.008*sin(1.48*breath.value+i*3.1)*motion
-  const look=i===11?(phase==='seat'?sin(min(2.3,age)*PI/2.3):resolve?smoothstep(age,5,6)*(1-smoothstep(age,8,9)):0):0
+  // The opening lens is beside the last reader. Her neighbour in the
+  // preceding row survives and reveals the signature in the epilogue.
+  const featured=i===9||i===11
+  const look=featured?(phase==='seat'?sin(min(2.3,age)*PI/2.3):resolve?smoothstep(age,5,6)*(1-smoothstep(age,8,9)):0):0
   const alarm=phase==='alarm'?smoothstep(age,13+i*.08,14+i*.08):incident?1-step:0
   const startle=phase==='alarm'?smoothstep(age,.13+r*.093,.51+r*.093)*(1-smoothstep(age,1.08+i*.039,2.42+i*.092)):0
   const recoil=motion*(startle+.49*alarm)
-  const fingers=i===11?look:phase==='concert'?.5+.5*sin(age*.61+i):0
-  base.makeRotationY(yaw).setPosition(x,0,z).scale(tmp.set(1-through,reveal,1-through))
+  const fingers=featured?look:phase==='concert'?.5+.5*sin(age*.61+i):0
+  // The intake catches the shoulders first, then lifts the trailing foot.
+  base.makeRotationY(yaw)
+  if(through>0){
+   base.multiply(hinge.makeRotationZ(side*.36*through*motion))
+   base.multiply(hinge.makeRotationX(.48*through*motion))
+   base.scale(tmp.set(1-.8*through,1-.86*through,1-.82*through))
+  }
+  base.setPosition(x,through*1.15,z)
   stem.copy(base)
-  const lean=.075*rise-.042*recoil
+  const lean=.075*rise-.042*recoil+.095*motion*through
   put(coat,silk[i],0,hip,.012,stature,stature,1,0,lean)
   const cravat=i%3===0,scarf=i%3===1
   put(joint,scarf?lapel[style]:bone,0,hip+.411*stature,.119+.42*lean,scarf?.121:.063,scarf?.069:.11,.017)
   put(joint,lapel[style],cravat?0:scarf?-.056:.085,hip+(scarf?.308:.438)*stature,.137+.41*lean,
    cravat?.054:scarf?.039:.014,scarf?.13:cravat?.02:.014,.014,0,lean,scarf?-.22:.13*sin(i))
-  const fold=i!==11?min(1,.172+.14*sin(i)+.57*rise+.16*recoil):phase==='seat'?smoothstep(age,.17,1.719):resolve?1-smoothstep(age,5.1,8.238):
+  const fold=!featured?min(1,.172+.14*sin(i)+.57*rise+.16*recoil):phase==='seat'?smoothstep(age,.17,1.719):resolve?1-smoothstep(age,5.1,8.238):
    ['arrival','ticket','foyer','prologue','won','tour'].includes(phase)?0:1
   const bookY=hip+.33+inhale-.121*rise+.045*look-.046*recoil+.021*wave
   const bookZ=.282+.04*look+.117*fold-.038*rise
@@ -562,24 +540,33 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   const words=i===0?voice:0
   put(joint,0x6a2c28,0,-.083-.004*words,.095,.019-.004*words,.0028+.009*words+.002*recoil,.006)
   base.copy(stem).multiply(book)
-  openBook(fold,i===11&&((resolve&&age>5)||phase==='won'||phase==='tour'))
+  openBook(fold,i===9&&((resolve&&age>5)||phase==='won'||phase==='tour'))
  }
 
- return (phase:string,age:number,empty:boolean,audienceTime:number,voice=0,view?:T.Frustum)=>{
+ let held=false
+ return (phase:string,age:number,empty:boolean,audienceTime:number,voice=0,view?:T.Frustum,mild=false,aftermath=false)=>{
   for(const m of fixed)m.visible=!view||view.intersectsBox(m.boundingBox!)
-  gate(phase,reduced?(phase==='incident'?min(age,1):1):age)
-  crowd.visible=!empty
-  row.visible=!empty&&!['montage','search','lost'].includes(phase)
+  gate(phase,age,mild,aftermath)
+  crowd.visible=row.visible=!empty
   if(empty)return
+  // Only the ten halted short of the iris rewind into their chairs.
+  // Cache their final pose across the search, which can last 30 minutes.
+  const frozen=phase==='montage'||phase==='search'||phase==='lost'||phase==='incident'&&age>=12
+  const released=phase==='won'||phase==='resolve'||aftermath
+  const still=frozen||phase==='resolve'&&age<3
+  const frost=phase==='incident'?smoothstep(age,7.36,11.86):phase==='resolve'?1-smoothstep(age,3,4.6):+frozen
+  satin.emissive.setRGB(.016*frost,.132*frost,.19*frost)
+  cloth.emissive.copy(satin.emissive)
   reaction.value=motion*(phase==='alarm'?smoothstep(age,14,17):phase==='incident'?1-smoothstep(age,28,34):0)
   flinch.value=phase==='alarm'&&!reduced?smoothstep(age,.15,.87)*(1-smoothstep(age,1.08,2.4)):0
   breath.value=reduced?0:audienceTime
+  if(still&&held)return
+  held=still
   if(mark)mark.visible=false
   for(const m of moving)m.count=0
-  if(!row.visible)return
   for(let i=0;i<12;i++){
-   if(phase==='incident'&&age>=12)fall(i,age)
-   else spectator(i,phase,age,voice)
+   if((still||released)&&i>=firstLost)fall(i,12)
+   else spectator(i,still?'incident':phase,still?12:age,voice)
   }
   for(const m of moving){
    m.instanceMatrix.needsUpdate=true

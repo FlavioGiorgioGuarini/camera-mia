@@ -34,29 +34,38 @@ float weather(vec2 p){
 }
 vec3 passage(vec2 p){
  float t=time*.12;
- float h=p.y+.025;
- vec2 beam=p-vec2(-.30,.084);
+ float h=p.y;
+ vec2 beam=p-vec2(-.081,.043);
  float d=length(beam);
- float glow=exp(-d*3.8);
- vec3 sun=vec3(1.,.51,.21);
- vec3 fog=vec3(.23,.48,.64)*.58+sun*glow*1.39;
- vec3 sky=mix(fog,vec3(.016,.054,.099),smoothstep(.0,.68,h));
+ float glow=exp(-d*10.);
+ vec3 sun=vec3(1.,.43,.115);
+ vec3 rim=vec3(.113,.24,.31)+sun*(glow*1.14+.15);
+ float skyHeight=max(0.,h);
+ vec3 sky=mix(rim,vec3(.003,.012,.034),1.-exp(-skyHeight*11.));
  vec2 wind=vec2(t*.3,t*.15);
- float cloud=weather(p*vec2(2.4,6.1)+wind);
- cloud+=.24*weather(p*vec2(8.,25.)-wind);
- float shade=smoothstep(.35,.68,cloud)*smoothstep(.03,.31,h);
- sky=mix(sky,vec3(.013,.029,.048)+.16*sun*glow,shade);
- sky+=sun*(.048/(.007+d)+2.4*(1.-smoothstep(.04,.053,d)))*(1.-shade);
- if(h>.025)return sky;
- float z=max(.006,-h),v=1./(z+.12);
- vec2 q=vec2(p.x*7.*v,7.8*v);
- float w=weather(q+vec2(0.,-t*3.5));
- float glints=noise2(q*vec2(5.,3.)+vec2(w*7.,t*7.));
- float shine=exp(-abs(beam.x+.13*(w-.47))*4.5/(z+.25));
- vec3 sea=mix(vec3(.006,.021,.033),fog*.74,smoothstep(.34,.79,w));
- sea+=sun*shine*(.68+4.3*smoothstep(.54,.87,glints))*smoothstep(.25,.55,w);
- sea+=vec3(.35,.59,.65)*smoothstep(.77,1.13,w+.28*glints);
- return mix(sea,sky,smoothstep(-.009,.008,h+(w-.5)*.041));
+ if(h>-.004){
+  float cloud=weather(p*vec2(6.7,17.4)+wind);
+  float veil=smoothstep(.35,.68,cloud)*smoothstep(.007,.082,h);
+  sky=mix(sky,vec3(.012,.026,.043)+sun*(.23*glow),veil);
+  sky+=sun*(.013/(.003+d)+6.*(1.-smoothstep(.013,.016,d)))*(1.-veil);
+  // A pair of receding headlands frames the channel to the prologue.
+  float ridge=noise2(vec2(p.x*19.,1.))*.57+noise2(vec2(p.x*59.,4.))*.26;
+  float coast=smoothstep(.065,.24,abs(p.x+.052))*(.007+.045*ridge);
+  sky=mix(vec3(.021,.046,.054)+sun*glow*.21,sky,smoothstep(coast-.002,coast+.002,h));
+  sky*=.29+.71*smoothstep(coast*.44-.003,coast*.44,h);
+  if(h>.002)return sky;
+ }
+ float z=max(.0001,-h);
+ float v=1./(z+.074);
+ vec2 q=vec2(p.x*3.1*v,1.24*v);
+ float w=weather(q+vec2(.01,-t*2.9));
+ float glints=noise2(q*vec2(4.,2.)+vec2(w*7.,t*6.));
+ float shine=exp(-abs(beam.x+.094*(w-.47))*4.3/(z+.052));
+ vec3 sea=mix(vec3(.003,.013,.022),vec3(.11,.24,.34),smoothstep(.31,.77,w));
+ sea+=sun*shine*(.82+4.33*smoothstep(.44,.9,glints))*smoothstep(.27,.53,w);
+ sea+=vec3(.30,.54,.66)*smoothstep(.73,1.03,w+.24*glints);
+ sea=mix(sea,rim*.44,exp(-z*58.));
+ return mix(sea,sky,smoothstep(-.003,.002,h));
 }
 void main(){
  vec2 p=st*vec2(1.,1.83);
@@ -65,9 +74,12 @@ void main(){
  vec2 slope2=slope.xy;
  // Only the smallest capillary waves are finer than the displacement grid.
  float cap=sin(21.*p.x+t+3.*sin(9.*p.y-time));
- slope2+=.031*vec2(cap,cos(27.*p.y-t+cap*1.4));
+ float fade=1.-smoothstep(.82,1.,max(abs(st.x),abs(st.y)));
+ float weave=5.*p.x-t;
+ slope2+=fade*(.017*vec2(cap,cos(27.*p.y-t+cap*1.4))+
+    .00265*cos(29.*p.y+3.7*sin(weave)+1.2*t)*vec2(18.5*cos(weave),29.));
  #ifndef LIGHT
- slope2+=.014*vec2(cos(74.*p.y+time+cap),sin(61.*p.x-t+cap));
+ slope2+=.008*vec2(cos(74.*p.y+time+cap),sin(61.*p.x-t+cap));
  #endif
  float d=0.,drift=0.,band=0.;
  if(dive>.48){
@@ -97,12 +109,12 @@ void main(){
  if(rim<.21&&dive<.92){
   // The scene follows the incident ray in mirror coordinates. Refraction
   // is strongest next to the curled lip and settles towards the centre.
-  vec2 vista=dir.xy/max(.32,-dir.z)*1.8+vec2(0.,.236)+slope2*(.02+.136*smoothstep(-.23,.0,rim));
+  vec2 vista=p*.29+dir.xy/max(.43,-dir.z)*.59+vec2(0.,.022)+slope2*(.006+.066*smoothstep(-.18,.0,rim));
   float window=1.-smoothstep(.64,.92,dive);
   vec3 horizon=passage(vista);
   float mask=1.-smoothstep(-.065,.001,rim);
   color=mix(metal,horizon,window*mask);
-  color+=window*ice*(.21*exp(-abs(rim)*12.)+1.8*exp(-abs(rim)*119.));
+  color+=window*ice*(.21*exp(-abs(rim)*12.)+1.6*exp(-abs(rim)*127.));
   color+=window*gold*.95*exp(-abs(rim-.053)*163.);
  }
  if(dive>.48){

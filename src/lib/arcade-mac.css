@@ -1,0 +1,128 @@
+/* Compact, native-dialog companion to the Macintosh files. */
+#retro #macArcade{
+ --felt:#0c493c;--crt:#072522;--neon:#89ffd0;
+ width:min(760px,96vw);height:min(820px,94dvh);
+ max-width:calc(100vw - 8px - env(safe-area-inset-left) - env(safe-area-inset-right));
+ max-height:calc(100dvh - 8px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+ overflow:auto;overscroll-behavior:contain;color:#111;background:#fffffa;
+ font:600 clamp(14px,1.9vmin,18px)/1.2 var(--system);letter-spacing:0;
+ border:2px solid;box-shadow:4px 4px #111
+}
+#macArcade[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+#macArcade::backdrop{background:#03171299;backdrop-filter:none}
+#macArcade header{
+ border-bottom:2px solid #111;display:grid;grid-template-columns:44px 1fr 44px;
+ align-items:center;background:var(--rule) center/97% 60% no-repeat
+}
+#macArcade header strong{justify-self:center;max-width:100%;text-align:center;overflow-wrap:anywhere;padding:0 12px;background:#fffffa}
+#retro #macArcade button{
+ min-height:44px;min-width:44px;background:white;color:#101613;font:inherit;line-height:1.08;letter-spacing:0;
+ border:2px solid #111;padding:6px 12px;border-radius:4px;box-shadow:1px 1px #111;
+ text-shadow:none;text-transform:none;white-space:normal;overflow-wrap:anywhere
+}
+#retro #macArcade header button{
+ border:0;border-radius:0;box-shadow:none;padding:0;
+ background:#fffffa;font-size:26px
+}
+#retro #macArcade :focus-visible{outline:2px solid #000;outline-offset:1px;box-shadow:0 0 0 5px white}
+#retro #macArcade button:disabled{opacity:.55;cursor:default}
+#retro #macArcade button:not(.arc-card,.arc-icon):enabled:is(:hover,:active){background:#101613;color:white}
+.arc-app{
+ min-height:0;display:grid;grid-template-columns:minmax(0,1fr);
+ grid-template-rows:auto minmax(200px,1fr) auto auto;
+ padding:clamp(6px,1.6vmin,15px);gap:clamp(6px,1.5vmin,12px)
+}
+#macArcade .arc-app[data-arcade=hub]{display:block;background:var(--pattern);padding:clamp(12px,4vmin,36px)}
+.arc-hub{
+ display:grid;height:100%;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(118px,1fr));gap:clamp(10px,2.1vmin,22px)
+}
+#retro #macArcade .arc-icon{
+ position:relative;display:grid;align-content:stretch;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;
+ gap:0;padding:0;background:var(--crt);border-radius:0;box-shadow:3px 3px #111;
+ font-size:clamp(14px,2.35vmin,22px)
+}
+#retro #macArcade .arc-icon canvas{width:100%;height:100%;object-fit:contain;display:block}
+.arc-label{
+ display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;min-height:44px;
+ padding:6px;text-align:center;background:#fffffa;border-top:2px solid #111
+}
+.arc-label small{font:700 .77em var(--cm-mono);color:#545755}
+#retro #macArcade .arc-icon:is(:hover,:focus-visible,:active){outline:3px solid var(--neon);outline-offset:1px}
+#retro #macArcade .arc-icon:is(:hover,:focus-visible,:active) .arc-label{background:var(--neon)}
+.arc-nav,.arc-controls,.arc-pad{display:flex;gap:6px;align-items:center;justify-content:center}
+.arc-nav{justify-content:space-between}
+#retro #macArcade .arc-reset,#retro #macArcade .arc-pad button{padding:0;font:700 23px/1 var(--system)}
+#retro #macArcade .arc-pad button{width:clamp(44px,9vw,67px);touch-action:none}
+.arc-score{font:700 clamp(13px,2.2vmin,18px) var(--cm-mono);white-space:pre-wrap;direction:ltr}
+.arc-field{
+ position:relative;display:grid;place-items:center;min-height:0;min-width:0;
+ background:var(--crt);border:2px solid #111;overflow:hidden;container-type:size
+}
+.arc-screen{display:block;width:min(100cqw,160cqh);touch-action:none}
+[data-arcade=chords] .arc-screen{width:min(100cqw,96.82cqh)}
+.arc-cover{
+ position:absolute;z-index:2;inset:0;background:#06292177;color:white;
+ display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;
+ padding:10px;overflow:auto;text-align:center
+}
+.arc-cover strong{padding:6px 8px;font-size:clamp(18px,4vmin,28px);background:#031712}
+.arc-cover strong:empty{display:none}
+#retro #macArcade .arc-play{padding-inline:26px;background:var(--neon);color:#111;font-size:1.14em}
+.arc-help{text-align:center;line-height:1.35;font-size:clamp(13px,1.9vmin,16px);text-wrap:balance}
+[data-arcade=patience] .arc-field{background:var(--felt)}
+.arc-cards{
+ display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:21% minmax(0,1fr);
+ width:min(100cqw,143cqh);height:min(100cqh,119cqw);gap:min(.7cqw,6px);padding:min(1cqw,8px);
+ align-self:start
+}
+.arc-pile{position:relative;min-width:0}
+.arc-pile[data-pile="7"]{grid-column:4}
+#retro #macArcade .arc-card{
+ position:absolute;inset:0 0 auto;display:flex;flex-direction:column;
+ gap:2px;justify-content:space-between;align-items:start;
+ min-width:0;min-height:0;width:100%;height:100%;
+ font:700 clamp(10px,min(3.55cqw,4.7cqh),25px)/1 Arial,sans-serif;
+ padding:4% 5%;white-space:nowrap;letter-spacing:-.04em;
+ border:1px solid #111;box-shadow:0 1px 0 #111;color:#061a14;background:#fffffb;
+ user-select:none
+}
+#retro #macArcade .arc-pile:nth-child(n+7) .arc-card{height:25%}
+#retro #macArcade .arc-card span{align-self:center;font-size:1.18em}
+#retro #macArcade .arc-card.arc-stock,#retro #macArcade .arc-card.arc-shut{
+ background:repeating-linear-gradient(45deg,#3b475c 0 3px,#23354d 3px 5px);color:white;
+ box-shadow:inset 0 0 0 2px #f7f6df;align-items:center;justify-content:center;
+}
+#retro #macArcade .arc-shut{pointer-events:none}
+#retro #macArcade .arc-card.arc-red{color:#bb2823}
+#retro #macArcade .arc-card.arc-blank{
+ align-items:center;justify-content:center;color:#fff9;background:#082f28;
+ border:1px dashed #fff8;box-shadow:none
+}
+#retro #macArcade .arc-card[aria-pressed=true]{background:#ffde91;box-shadow:inset 0 0 0 2px #825200}
+#retro #macArcade .arc-valid .arc-card:last-child{box-shadow:inset 0 0 0 3px var(--neon)}
+#retro #macArcade .arc-card:focus-visible{z-index:1;outline:3px solid var(--neon);outline-offset:-3px}
+@media (max-width:460px){
+ #retro #macArcade .arc-controls{flex-wrap:wrap}
+ #retro #macArcade .arc-controls button:not(.arc-play),#retro #macArcade .arc-back{padding-inline:6px}
+ .arc-label small{display:none}
+}
+@media (orientation:landscape) and (max-height:530px){
+ #retro #macArcade{height:calc(100dvh - 8px)}
+ #retro #macArcade .arc-app:not([data-arcade=hub]){
+  grid-template-columns:minmax(0,1fr) clamp(176px,35vw,248px);
+  grid-template-rows:auto auto 1fr;gap:6px
+ }
+ .arc-field{grid-area:1/1/-1/2;min-height:190px}
+ .arc-nav,.arc-controls{grid-column:2;gap:4px;flex-wrap:wrap}
+ .arc-help{grid-column:2;font-size:13px;overflow:auto}
+ #retro #macArcade .arc-back,#retro #macArcade .arc-controls button{padding-inline:3px}
+ #retro #macArcade .arc-pad{gap:3px}
+ #retro #macArcade .arc-pad button{width:44px}
+ #retro #macArcade .arc-app[data-arcade=hub]{padding:6px}
+ .arc-hub{gap:7px;grid-template-rows:repeat(2,minmax(87px,1fr))}
+ .arc-label{font-size:14px;min-height:28px;padding-block:2px}
+}
+@media(forced-colors:active){
+ #retro #macArcade .arc-card[aria-pressed=true]{border:3px solid Highlight}
+ #retro #macArcade .arc-shut{background:GrayText}
+}

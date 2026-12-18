@@ -1,5 +1,6 @@
 ---
 import {classicCopy} from './lib/classic-copy'
+import {arcadeCopy} from './lib/arcade-copy'
 import {resumeCopy} from './lib/resume-copy'
 import {routeLabels} from './lib/route-labels'
 import ClassicLetter from './ClassicLetter.astro'
@@ -13,6 +14,7 @@ import './finder.css'
 import {langs,texts,email} from './lib/catalog'
 const {lang}=Astro.props
 const t=texts(lang)
+const games=arcadeCopy[lang][0]
 const m=classicCopy(lang,t.myRoom)
 const ed=await edition(lang)
 const noteName='Grazie zia.txt'
@@ -71,6 +73,7 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
   <div>
    <button aria-controls="specialCommands" aria-expanded="false">{ed.special}</button>
    <div id="specialCommands" class="retroMenu" hidden>
+    <button data-command="arcade" aria-haspopup="dialog">{games}…</button>
     <button data-command="note">{m.note}…</button>
     <button data-command="clock">{m.clock}</button>
     <button data-command="fortune" dir="ltr">ID = 03</button>
@@ -92,6 +95,14 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
     <path fill="#111" d="M12 9H22V11H12ZM12 16H31V18H12ZM12 21H25V23H12ZM13 27H16V29H18V27H21V31H19V33H15V31H13Z"/>
    </svg>
    <bdi>{noteName}</bdi>
+  </button>
+  <button type="button" id="arcadeFile" data-command="arcade" aria-haspopup="dialog">
+   <svg viewBox="0 0 42 40" shape-rendering="crispEdges" aria-hidden="true">
+    <path fill="#111" d="M5 18H15V12H12V5H15V2H23V5H26V12H23V18H28V15H36V18H38V21H41V36H38V39H4V36H1V21H5Z"/>
+    <path fill="white" d="M15 5H23V11H15ZM18 12H20V22H18ZM7 20H15V24H11V26H27V24H23V20H28V23H36V20H37V29H5V22H7ZM4 31H38V36H4Z"/>
+    <path d="M17 7H22V10H20V9H17ZM8 32H12V35H8ZM15 32H19V35H15ZM25 32H35V35H25Z"/>
+   </svg>
+   <bdi>{games}</bdi>
   </button>
   <Trash lang={lang}/>
  </div>
@@ -147,6 +158,10 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
  </div>
  <div id="openHint">{m.hint}<span>{resumeCopy(lang).read}</span></div>
  </div>
+ <dialog id="macArcade" aria-label={games}>
+  <header><button type="button" aria-label={t.close} autofocus>×</button><strong>{games}</strong></header>
+  <div class="arc-app"></div>
+ </dialog>
  <dialog id="macLuck" aria-label={ed.message}>
   <p>
    <svg viewBox="0 0 32 32" width="44" height="44" aria-hidden="true" shape-rendering="crispEdges">

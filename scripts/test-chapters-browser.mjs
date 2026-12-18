@@ -62,7 +62,7 @@ async function open(chapter,won=false){
   if(won){
    await page.locator('.cr-choices button').first().waitFor()
    await page.keyboard.press('Digit1')
-   await page.getByText('I dodici sono tornati',{exact:true}).last().waitFor()
+   await page.getByText('Dieci si salvano. Due posti restano vuoti.',{exact:true}).last().waitFor()
    assert.equal(await page.evaluate(()=>localStorage.getItem('cm.crossing.1')),null)
    console.log('PASS · theatre finale and completed save')
    return

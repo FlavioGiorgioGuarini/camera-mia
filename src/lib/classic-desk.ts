@@ -6,6 +6,7 @@ import {texts} from './catalog'
 import {trash} from './trash'
 import {diskWindow} from './disk'
 import {fx} from './audio'
+import {containTabOrder} from './focus-dialog'
 
 export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void){
  const desk=visit.querySelector<HTMLElement>('#retro')!
@@ -29,6 +30,36 @@ export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void
  const lang=document.documentElement.lang,m=classicCopy(lang,texts(lang).myRoom)
  const key='camera.notebook.1'
  let audio=true
+ const arcade=desk.querySelector<HTMLDialogElement>('#macArcade')!
+ containTabOrder(arcade,signal)
+ arcade.addEventListener('click',e=>e.stopPropagation(),{signal})
+ arcade.addEventListener('keydown',e=>e.stopPropagation(),{signal})
+ const surface=arcade.querySelector<HTMLElement>('.arc-app')!
+ let session:AbortController|undefined
+ function endGame(){
+  session?.abort();session=undefined;surface.replaceChildren()
+ }
+ arcade.addEventListener('close',()=>{
+  endGame()
+  desk.querySelector<HTMLButtonElement>('#arcadeFile')?.focus({preventScroll:true})
+ },{signal})
+ signal.addEventListener('abort',()=>{endGame();arcade.close()},{once:true})
+ arcade.querySelector('button')!.onclick=()=>arcade.close()
+ async function play(){
+  if(arcade.open)return
+  const run=new AbortController()
+  session=run
+  surface.textContent='…'
+  arcade.showModal()
+  try{
+   const {mountArcade}=await import('./arcade-mac')
+   if(arcade.open&&!run.signal.aborted)mountArcade(surface,lang,run.signal,(hz,pan)=>{if(audio)fx(hz,pan,.13)})
+  }catch(error){
+   if(run.signal.aborted)return
+   console.error(error)
+   run.abort();surface.textContent=texts(lang).error
+  }
+ }
  try{notes.value=localStorage.getItem(key)||''}catch{notes.value=''}
  trash(desk,notes,signal)
  const clock=()=>{
@@ -70,6 +101,7 @@ export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void
    case 'disk':case 'zoomDisk':case 'hideDisk':case 'list':case 'icons':
     panel.hidden=true;disk(button);break
    case 'fortune':luck.returnValue='';luck.showModal();break
+   case 'arcade':void play();break
    case 'letter':letter();break
    case 'thanks':thanks();award('object','aunt');break
    case 'resume':resume();break

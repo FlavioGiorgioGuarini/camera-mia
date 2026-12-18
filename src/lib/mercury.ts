@@ -19,73 +19,106 @@ export function impulses(){
  }
 }
 
+// Compute the slope with the wave itself so each touch and crest only
+// needs one evaluation per vertex, including on the low-resolution mesh.
 export const waveVertex=`
  varying vec2 st;
  varying vec3 world,slope,screen;
  uniform float time,approach,dive;
  uniform vec3 wake[4];
- float relief(vec2 uv){
-  vec2 p=uv*vec2(1.,1.83);
-  float r=length(p);
+ vec3 relief(vec2 uv){
+  vec2 aspect=vec2(1.,1.83);
+  vec2 p=uv*aspect;
   float t=.79*time+dive*2.;
-  float freeze=1.-smoothstep(.82,1.,max(abs(uv.x),abs(uv.y)));
-  vec2 q=p+.125*vec2(sin(p.y*4.8+.84*t),cos(p.x*4.35-t));
-  float h=.0084*sin(q.x*6.4+q.y*3.1+1.23*t)+.0045*cos(q.y*8.9-q.x*3.7-t);
-  h+=.0023*cos(15.7*length(q+vec2(.24,-.08))-.93*t);
-  h+=.0013*sin(q.y*29.+3.7*sin(q.x*5.-t)+1.2*t);
-  // A pair of capillary ridges around the living aperture. The second
-  // follows the first with a progressively shorter wavelength.
-  float r0=length(p*vec2(1.,.817));
-  float front=r0-(.165+.42*approach)*(1.-smoothstep(.27,.91,dive));
-  front+=.033*sin(6.7*p.x+t+cos(6.*p.y+t))+.021*cos(9.*p.y-t);
-  h+=.024*exp(-49.*front*front)+.0037*cos(38.*front-t*1.6)*exp(-9.*front*front);
+  vec2 flow=p.yx*vec2(4.8,4.35)+vec2(.84,-1.)*t;
+  vec2 q=p+.125*vec2(sin(flow.x),cos(flow.y));
+  float a=q.x*6.4+q.y*3.1+1.23*t;
+  float b=q.y*8.9-q.x*3.7-t;
+  vec2 offset=q+vec2(.24,-.08);
+  float radius=length(offset);
+  float c=15.7*radius-.93*t;
+  float h=.0061*sin(a)+.0039*cos(b)+.0023*cos(c);
+  vec2 dq=.0061*cos(a)*vec2(6.4,3.1)-.0039*sin(b)*vec2(-3.7,8.9)
+         -(.0023*15.7)*sin(c)*offset/max(radius,.0001);
+  vec2 g=dq+dq.yx*vec2(-.54375*sin(flow.y),.6*cos(flow.x));
+  vec2 ringAxis=vec2(1.,.817);
+  float r=length(p*ringAxis);
+  float front=r-(.165+.42*approach)*(1.-smoothstep(.27,.91,dive));
+  float ripple=6.7*p.x+t+cos(6.*p.y+t);
+  front+=.033*sin(ripple)+.021*cos(9.*p.y-t);
+  vec2 radial=p*ringAxis*ringAxis/max(r,.0001);
+  radial+=.033*cos(ripple)*vec2(6.7,-6.*sin(6.*p.y+t));
+  radial.y-=.189*sin(9.*p.y-t);
+  float crest=.024*exp(-49.*front*front);
+  float cap=.0037*exp(-9.*front*front);
+  #ifdef LIGHT
+   const float kCap=22.;
+   const float kRing=23.;
+  #else
+   const float kCap=31.;
+   const float kRing=32.;
+  #endif
+  float phase=kCap*front-t*1.6;
+  h+=crest+cap*cos(phase);
+  g-=radial*(98.*front*crest+cap*(kCap*sin(phase)+18.*front*cos(phase)));
   for(int i=0;i<4;i++){
    vec3 touch=wake[i];
    if(touch.z>=2.6)continue;
-   float ring=length(p-touch.xy)-1.12*touch.z;
-   h+=.0097*cos(ring*32.)*exp(-44.*ring*ring-1.6*touch.z);
+   vec2 v=p-touch.xy;
+   float d=length(v);
+   float ring=d-1.12*touch.z;
+   float amp=.0097*exp(-44.*ring*ring-1.6*touch.z);
+   h+=amp*cos(ring*kRing);
+   g-=v/max(d,.0001)*amp*(kRing*sin(ring*kRing)+88.*ring*cos(ring*kRing));
   }
-  return freeze*(.008+.031*tanh((h-.008)/.031));
+  float k=tanh((h-.008)/.031);
+  h=.008+.031*k;
+  vec2 border=abs(uv);
+  float w=clamp((max(border.x,border.y)-.82)/.18,0.,1.);
+  vec2 edge=sign(uv)*(border.x>border.y?vec2(1.,0.):vec2(0.,1.));
+  float freeze=1.-w*w*(3.-2.*w);
+  vec2 grad=freeze*(1.-k*k)*g*aspect-h*edge*(6./.18)*w*(1.-w);
+  return vec3(grad/vec2(.306,.56),freeze*h);
  }
  void main(){
   st=uv*2.-1.;
   vec3 p=position;
-  float h=relief(st);
-  p.z+=h;
-  // Metres per UV unit. The same displacement drives the silhouette
-  // and reflected normal, including the wakes of individual touches.
-  vec2 g=(vec2(relief(st+vec2(.003,0.)),relief(st+vec2(0.,.003)))-h)/(.003*vec2(.306,.56));
-  slope=vec3(g,h);
+  slope=relief(st);
+  p.z+=slope.z;
   world=(modelMatrix*vec4(p,1.)).xyz;
   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
   screen=gl_Position.xyw;
  }`
 
-// Strip highlights, a warm horizon, and cool reflected skylight. There is
-// deliberately no rendering of the bedroom or any other user imagery.
+// A softbox, two light strips, dark flags and a warm bounce, all in the
+// reflected direction. Integrate very narrow strips over a pixel footprint
+// so ripples catch light without switching on and off as they move.
 export const silver=`
+float strip(float x,float width,float footprint){
+ float b=inversesqrt(width*width+footprint*footprint);
+ float v=x*b;
+ return width*b/(1.+v*v*(2.5+1.5*v*v));
+}
 vec3 alloy(vec3 dir,vec3 normal,float depth){
  vec3 r=reflect(dir,normal);
- float f=pow(1.-clamp(abs(dot(normal,dir)),0.,1.),4.);
- float y=r.y+.12*r.x+.054*sin(5.*r.x+time*.3);
- vec3 cold=vec3(.39,.69,.97),fire=vec3(1.,.50,.19);
- vec3 steel=mix(vec3(.006,.013,.028),vec3(.047,.075,.106),smoothstep(-.4,.05,y));
- steel+=cold*(.36+.24*r.x)*smoothstep(.055,.105,y)*(1.-smoothstep(.28,.65,y));
- float stripe=smoothstep(.47,.795,y)*(1.-smoothstep(.795,.82,y));
- steel+=cold*(.23*stripe+.12*exp(-abs(r.x-.2)*8.));
- steel*=.4+.68*smoothstep(-.4,.74,r.x);
- steel+=vec3(.39,.8,.99)*.73*exp(-abs(r.x+.31+.25*r.y)*32.)*smoothstep(.42,.93,y);
- steel+=fire*(.36+.33*r.y)*smoothstep(.23,.94,-r.x)*(.5+.4*cos(16.*y));
- steel+=vec3(1.,.98,.93)*.94*exp(-abs(y+.537+.17*r.x)*112.)*smoothstep(-.71,.12,r.x);
- steel+=vec3(.2,.52,.9)*(.28+.26*cos(17.*r.y+6.*r.x))*smoothstep(.25,.82,-r.y);
- float line=abs(y-.147);
- steel+=vec3(.87,.97,1.)*(2.25*exp(-line*74.)+.61*exp(-line*21.));
- steel+=cold*1.4*exp(-abs(y-.54)*104.);
- steel+=fire*(.48+.41*r.x)*exp(-abs(y+.21+.24*r.x)*23.);
- steel+=fire*.71*exp(-abs(y+.262+.24*r.x)*94.);
- steel+=cold*(.83*exp(-abs(r.x-.81)*31.)+1.2*exp(-abs(r.x+.64)*62.))*(.33+.67*abs(y));
- steel+=vec3(.94,.78,.62)*pow(max(0.,dot(r,normalize(vec3(-.69,.2,.91)))),82.)*3.;
- return steel*(.92+smoothstep(-.018,.032,depth)*.33)+cold*(.42*f);
+ float f=pow(1.-clamp(abs(dot(normal,dir)),0.,1.),5.);
+ vec3 cold=vec3(.48,.79,1.),fire=vec3(1.,.44,.125);
+ float x=r.x-.15*r.y;
+ float y=r.y+.19*r.x;
+ vec2 footprint=clamp(fwidth(vec2(x,y))*.91,vec2(.005),vec2(.27));
+ vec3 steel=mix(vec3(.008,.015,.029),vec3(.11,.18,.23),smoothstep(.0,.48,y));
+ steel+=cold*(.16+.2*r.z)*smoothstep(.24,.74,-y);
+ steel+=cold*strip(y-.54,.148,.061+footprint.y)*(.24+.76*smoothstep(-.67,.35,x));
+ steel+=vec3(1.,.97,.91)*2.36*strip(y-.127,.058,footprint.y+.013)*smoothstep(-.25,.1,r.z);
+ steel+=cold*1.16*strip(y-.24,.014,footprint.y+.006);
+ steel*=.16+.84*smoothstep(.03,.065+footprint.x,abs(x-.44));
+ steel+=cold*1.07*strip(x+.65,.072,footprint.x+.033)*smoothstep(-.65,.3,r.y);
+ steel+=fire*(.11+.78*smoothstep(-.67,.22,-x))*strip(y+.34+.22*x,.11,footprint.y+.056);
+ steel+=vec3(1.,.83,.56)*1.95*strip(y+.44+.22*x,.017,footprint.y+.008);
+ steel+=cold*(.72*strip(x-.86,.036,footprint.x)+.61*strip(y+.09,.009,footprint.y));
+ float lamp=max(0.,dot(r,vec3(-.590,.175,.788)));
+ steel+=vec3(.99,.88,.71)*(4.*pow(lamp,78.)+.41*pow(lamp,8.));
+ return steel*(.84+smoothstep(-.018,.032,depth)*.31)+cold*(.27*f);
 }`
 
 export function beads(parent:T.Group,lite:boolean,time:{value:number}){

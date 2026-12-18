@@ -64,7 +64,22 @@ export function theatreCamera(w:World,phase:Phase,t:number,cue=cueAt(phase,t)){
    else lid()
    break
   case 'stand':lid();break
-  case 'incident':shot(.14,1.87,1.2,0,1.12,8.94);break
+  case 'incident':{
+   // Keep the lens between the two files of fleeing readers. The first
+   // cut reveals the threshold, the reverse shot shows the ten returning.
+   if(still)shot(0,1.77,3.98,0,1.18,8.94)
+   else if(t<8.12){
+    const advance=blend(t,2.4,5.9)
+    shot(0,2.25-.86*advance,1.2+(4.91-.96*(wide-1))*advance,0,1.18,8.94)
+   }else if(t<11.86){
+    const rewind=blend(t,8.12,11.86)
+    shot(0,1.47+.79*rewind,8.3-4.1*rewind,0,1.18,2-5*rewind)
+   }else{
+    const away=blend(t,11.86,14.2)
+    shot(.19,1.46,6.42-.41*away,0,.16+.34*away,8.15)
+   }
+   break
+  }
   case 'montage':{
    const i=Math.min(22,Math.floor(t/.35))
    const p=fragments[still?[0,9,14,22][Math.floor(i/6)]:i]

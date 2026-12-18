@@ -17,11 +17,6 @@ function mantle(high:boolean){
   b.tube([s*.102,.96,0],[s*.14,.12,z],.119,black,0,.065,10)
   b.oval(s*.14,.064,z+.042,.083,.064,.157,black)
   b.oval(s*.14,.016,z+.041,.084,.016,.16,carbon)
-  b.tube([s*.222,1.395,0],[s*.304,1.117,-.026],.095,black,0,.068,10)
-  b.oval(s*.305,1.113,-.03,.071,.07,.07,carbon)
-  b.tube([s*.304,1.112,-.026],[s*.306,.862,.088],.069,black,0,.052)
-  b.oval(s*.307,.835,.103,.049,.079,.062,black)
-  for(let i=0;i<4;i++)b.tube([s*.326,.819,.063+i*.024],[s*.302,.727,.072+i*.023],.011,carbon,0,.008,5)
   b.cable([[s*.136,.122,z+.065],[s*.14,.439,z+.082],[s*.104,.89,.103]],.005,carbon)
  }
  b.shell([[.451,.282,.164,-.055],[.502,.279,.162,-.05],[.91,.198,.138],[1.115,.183,.126],[1.29,.223,.126],
@@ -33,12 +28,66 @@ function mantle(high:boolean){
    b.cable([[s*(.099+.2*k),.457,.11-.12*k],[s*(.082+.135*k),.84,.126-.103*k],
     [s*(.065+.127*k),1.08,.111-.093*k]],.007,0x1d1b25)
   }
-  b.cable([[s*.068,1.493,.106],[s*.285,1.366,.078],[s*.376,1.109,-.036],[s*.354,.868,.079]],.006,hem)
+  b.cable([[s*.068,1.493,.106],[s*.173,1.431,.093],[s*.211,1.377,.075]],.006,hem)
  }
  b.tube([0,1.458,0],[0,1.611,0],.118,black,0,.087,16)
  b.hoop(0,1.508,0,.118,.023,carbon,0,PI/2)
  b.hoop(0,1.565,0,.102,.016,carbon,0,PI/2)
  return carved(b)
+}
+
+// Two instanced draws for all four articulated arms. The cuff and fingers
+// follow the forearm, so even the crescent stays attached through a cut.
+function sleeves(cast:T.Group,high:boolean,material:T.Material){
+ const top=new Plate(),cuff=new Plate(),n=high?18:10
+ top.oval(0,0,0,.103,.087,.104,black,0,n)
+ top.shell([[-.288,.067,.067],[-.249,.079,.078],[-.233,.073,.075],[-.15,.087,.087],
+  [-.099,.089,.092],[-.078,.084,.085],[-.026,.105,.104],[.026,.093,.092]],black,0,n)
+ top.oval(0,-.292,0,.071,.07,.07,carbon,0,n)
+ for(const s of side){
+  top.cable([[0,.062,.047],[s*.075,-.02,.068],[s*.063,-.149,.059],[s*.052,-.267,.046]],.004,hem,0,n)
+  cuff.cable([[s*.047,-.01,.058],[s*.05,-.067,.06],[s*.039,-.17,.045],[s*.037,-.23,.04]],.0036,hem,0,n)
+ }
+ cuff.shell([[-.26,.051,.056],[-.23,.057,.058],[-.203,.053,.055],[-.18,.059,.058],
+  [-.159,.056,.058],[-.048,.079,.078],[0,.068,.07]],black,0,n)
+ cuff.hoop(0,-.237,0,.056,.004,hem,0,PI/2,0,n)
+ cuff.hoop(0,-.247,0,.055,.002,gold,0,PI/2,0,n)
+ cuff.oval(0,-.294,.014,.052,.066,.059,black,0,n)
+ for(let i=0;i<4;i++){
+  const x=(i-1.5)*.023
+  cuff.cable([[x,-.285,.044],[x,-.321,.056],[x,-.346,.028],[x,-.329,-.009]],.012,carbon,0,high?9:5,5)
+ }
+ cuff.tube([0,-.33,.031],[0,-.367,.031],.009,gold)
+ const pair=(parts:Plate,name:string)=>{
+  const mesh=new T.InstancedMesh(carved(parts),material,4)
+  mesh.name=name;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.boundingSphere=new T.Sphere(new T.Vector3(0,1.1,0),4.4)
+  cast.add(mesh)
+  return mesh
+ }
+ const jacket=pair(top,'IX · Spalle'),gloves=pair(cuff,'IX · Polsi')
+ const shoulder=new T.Object3D(),elbow=new T.Object3D()
+ elbow.position.set(0,-.292,0)
+ return (figure:T.Group,lowered:T.Mesh,s:number,time:number,phrase:number,voice:number,warning:number)=>{
+  figure.updateMatrix()
+  for(const arm of side){
+   const index=(s<0?0:2)+(arm<0?0:1)
+   const inner=arm!==s
+   const lead=inner?phrase*(.91+.09*cos(time*2.7)):warning*.72+phrase*.17
+   const articulation=lead*(.88+.12*voice)
+   const sway=.035*sin(time*1.41+arm+s)
+   shoulder.position.set(arm*.222,1.395+.012*lead,0)
+   shoulder.rotation.set(.086-.88*articulation+sway,arm*(.13+.47*lead),arm*(.29+.17*lead),'YZX')
+   shoulder.updateMatrix()
+   elbow.rotation.set(-.48-.94*articulation-sway*.5,0,-arm*(.27+.22*lead),'ZXY')
+   elbow.updateMatrix()
+   elbow.matrix.premultiply(shoulder.matrix)
+   if(!inner)lowered.position.set(0,-.36,.031).applyMatrix4(elbow.matrix)
+   jacket.setMatrixAt(index,shoulder.matrix.premultiply(figure.matrix))
+   gloves.setMatrixAt(index,elbow.matrix.premultiply(figure.matrix))
+  }
+  if(s>0)jacket.instanceMatrix.needsUpdate=gloves.instanceMatrix.needsUpdate=true
+ }
 }
 
 function faceplate(high:boolean){
@@ -280,6 +329,7 @@ export function theatreVisions(scene:T.Scene,high:boolean,reduced=false){
  const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.28,metalness:.54})
  const sheen=new T.MeshBasicMaterial({vertexColors:true})
  const body=mantle(high),hand=glove(high),crescent=eclipse(high),{hood,plate,mark,glint}=faceplate(high)
+ const gesture=sleeves(cast,high,satin)
  const lightRing=new T.TorusGeometry(.117,.009,6,high?42:20)
  const contact=new T.CircleGeometry(1,20)
  const shade=new T.MeshBasicMaterial({color:0x100710,transparent:true,opacity:.48,depthWrite:false})
@@ -288,7 +338,6 @@ export function theatreVisions(scene:T.Scene,high:boolean,reduced=false){
   const collar=new T.Mesh(lightRing,new T.MeshStandardMaterial({emissive:s<0?0x71ffe4:0xe392ce,color:0x151d27}))
   const shadow=new T.Mesh(contact,shade)
   const lowered=new T.Mesh(crescent,metal)
-  lowered.position.set(s*.326,.737,.106)
   shadow.rotation.x=-PI/2;shadow.position.y=.008;shadow.scale.set(.32,.23,1)
   figure.position.x=3.2*s;figure.rotation.y=-s*.18
   head.position.y=1.72
@@ -298,7 +347,7 @@ export function theatreVisions(scene:T.Scene,high:boolean,reduced=false){
   const palm=new T.Mesh(hand,satin)
   palm.scale.x=s
   core.add(palm)
-  return {s,robe,head,collar,palm,lowered}
+  return {s,figure,robe,head,collar,palm,lowered}
  })
  const eyes=[-2,-1,0,1,2].map(n=>apparition(n,high))
  core.add(...eyes)
@@ -315,15 +364,20 @@ export function theatreVisions(scene:T.Scene,high:boolean,reduced=false){
   meter(phase,remaining,time)
   const rewind=incident?sin((time%3)*tau/3)*2.1:time
   tick(rewind,found,insert,reduced?1:progress,resolve?ease(age,.35,3.8):0)
-  for(const {s,robe,head,collar,palm,lowered} of players){
+  const warning=incident&&!reduced?ease(age,.32,1.68)*(1-ease(age,7.36,8.91)):0
+  for(const {s,figure,robe,head,collar,palm,lowered} of players){
    const speaking=cue?.speaker===(s<0?'maskLeft':'maskRight')
    const voice=speaking?(reduced?.45:words):0
+   const phrase=speaking&&!reduced?ease(age-cue.start,0,.86)*(1-ease(age-cue.start,2.1,3.54)):0
+   gesture(figure,lowered,s,time,phrase,voice,warning)
    collar.material.emissiveIntensity=.33+voice*1.72
-   head.rotation.y=s*(.057*cos(1.37*time+s)-.08)
-   head.rotation.x=(prologue?.187:.075)+.032*sin(.83*time+s)+voice*.041
+   head.rotation.y=s*(.057*cos(1.37*time+s)-.08+.21*phrase-.084*warning)
+   head.rotation.x=(prologue?.187:.075)+.032*sin(.83*time+s)+voice*.041-.094*warning
+   head.rotation.z=s*(.044*phrase-.084*warning)
    robe.scale.y=1+.0029*sin(2*time+s)
    lowered.visible=!prologue
-   lowered.rotation.z=s*(.247+.032*sin(time*1.3+s))
+   lowered.rotation.z=s*(.116+.032*sin(time*1.3+s)+.17*warning)
+   lowered.rotation.x=-.19*warning-.047*phrase
    lowered.rotation.y=s*.34+.13*sin(time*.8+s)
    palm.visible=prologue&&age<2.9
    if(palm.visible){
