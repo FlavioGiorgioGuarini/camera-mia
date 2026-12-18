@@ -5,12 +5,88 @@ import {group,mesh,pigment,neon,shape,flare,line,ease,limit,V,random,tau,put,shi
 const {cos,sin}=Math
 import type {visitors} from './visitors'
 import type {Expression} from './performance'
+
+// Separate from the distant transit ship. Dimensions in court metres, with
+// the emitter at the local origin so the beam tracks the moving aperture.
+export function interceptor(parent:T.Group,high:boolean){
+ const hull=group(parent),rotor=group(hull),iridium=pigment(0x697683,.61,.32)
+ const graphite=pigment(0x263344,.47,.29),rim=pigment(0xc3966a,.67,.26)
+ const ion=neon(0x8afce6),coils=neon(0xfaa563),segments=high?128:72
+ function turn(owner:T.Group,material:T.Material,profile:number[][],count=1,gap=0){
+  const section=profile.map(([x,y])=>new T.Vector2(x,y))
+  const geometry=new T.LatheGeometry(section,Math.ceil(segments/count),0,tau/count-gap)
+  if(count===1)return mesh(owner,geometry,material)
+  const row=new T.InstancedMesh(geometry,material,count)
+  for(let i=0;i<count;i++)row.setMatrixAt(i,new T.Matrix4().makeRotationY(tau*i/count))
+  owner.add(row);return row
+ }
+ turn(hull,graphite,[[0,.03],[.32,.06],[.72,.23],[1.26,.34],[1.98,.49],[2.46,.65],[2.46,.79],[1.4,.91],[1.1,1],[.7,1.32],[.36,1.41],[0,1.44]])
+ turn(hull,iridium,[[.25,.04],[.36,.026],[.39,.12],[.5,.15],[.65,.24],[.79,.24],[.87,.31]],16,.033)
+ turn(rotor,iridium,[[.84,.26],[.94,.21],[1.15,.22],[1.22,.28],[1.65,.33],[1.92,.41],[2.21,.43],[2.55,.61],[2.57,.65],[2.41,.7]],24,.018)
+ turn(rotor,rim,[[1.31,.282],[1.54,.303],[1.55,.35]],48,.019)
+ turn(hull,iridium,[[2.44,.72],[2.57,.79],[2.51,.85],[1.81,1.03],[1.39,1.08],[1.15,1.19],[.94,1.17]],12,.012)
+ turn(hull,coils,[[.72,1.25],[.8,1.31],[.67,1.37]],24,.052)
+ turn(rotor,coils,[[2.08,.41],[2.18,.414],[2.18,.47]],64,.048)
+ turn(hull,ion,[[2.464,.66],[2.464,.745]],32,.036)
+ turn(hull,ion,[[.57,.17],[.68,.22]],16,.051)
+ turn(hull,ion,[[0,0],[.22,.01],[.23,.08]])
+ const core=flare(hull,0x53ffdc,0,-.04,0,2.4)
+ const light=put(hull,new T.PointLight(0x80e8ff,11,6),0,-.76,0)
+ return {hull,fly(time:number,phase:number,still:boolean){
+  const t=still?0:time
+  hull.position.set(2.94*sin(t*.71),4.98+.14*sin(t*1.57),-4.6+.41*cos(t*.71))
+  hull.rotation.z=-.064*cos(t*.71)
+  rotor.rotation.y=t*.33
+  const charge=ease(phase,.42,1)
+  core.material.opacity=.48+.34*charge
+  light.intensity=10+charge*9
+ }}
+}
+// Four strips between the two independent players, batched by finish.
+function clubMixer(rack:T.Group){
+ const top=group(rack,0,.19,0),cap=pigment(0x899097,.55,.31)
+ const graphite=pigment(0x121921,.33,.41),rubber=pigment(0x202830,.14,.56)
+ const off=new T.Color(0x153439),on=new T.Color(0x63ffe4),hot=new T.Color(0xff9f54)
+ const cursor=new T.Object3D()
+ function bank(g:T.BufferGeometry,m:T.Material,n:number){
+  const inst=new T.InstancedMesh(g,m,n);top.add(inst)
+  let i=0
+  function add(x:number,y:number,z:number,a:number,b:number,c:number,angle=0){
+   cursor.position.set(x,y,z);cursor.scale.set(a,b,c);cursor.rotation.set(0,0,angle)
+   cursor.updateMatrix();inst.setMatrixAt(i++,cursor.matrix)
+  }
+  return {inst,add}
+ }
+ const bar=bank(new T.BoxGeometry(),graphite,8)
+ const knobs=bank(new T.CylinderGeometry(.8,1,1,12),rubber,20)
+ const faders=bank(new T.BoxGeometry(),cap,5)
+ const light=bank(new T.BoxGeometry(),neon(0xffffff),48)
+ bar.add(0,0,0,.78,.14,1.52)
+ for(let i=0;i<4;i++){
+  const x=(i-1.5)*.168
+  for(let k=0;k<5;k++)knobs.add(x,.132,-.617+k*.143,.047,.119,.047)
+  bar.add(x,.078,.253,.023,.02,.428)
+  faders.add(x,.114,.125+.076*(i%3),.109,.064,.061)
+  for(let j=0;j<12;j++)light.add(x+.068,.081,.43-.036*j,.026,.014,.021)
+ }
+ bar.add(0,.084,.61,.58,.022,.021)
+ faders.add(-.073,.122,.61,.058,.068,.134)
+ for(const s of [-1,1])bar.add(.376*s,.073,0,.024,.044,1.52)
+ return (t:number,beat:number)=>{
+  for(let i=0;i<48;i++){
+   const j=i%12,level=4.5+beat*19+2.2*sin(3*t+Math.floor(i/12)*1.76)
+   light.inst.setColorAt(i,j>=level?off:j>8?hot:on)
+  }
+  light.inst.instanceColor!.needsUpdate=true
+ }
+}
 export function assembly(parent:T.Group,high:boolean,model:Awaited<ReturnType<typeof visitors>>){
  const dj=model.actor(parent,0xbeb9ba,false,.86);dj.g.position.set(0,.06,-9.6)
  const dancers=model.dancers(parent,high)
  const rack=group(parent,0,1.22,-9.62),brass=pigment(0xb0753f,.62,.22),onyx=pigment(0x172327,.25,.32)
  const aqua=new T.Color(0x5bffe7),ice=new T.Color(0xc3ebee),rose=new T.Color(0xf96988)
  const tmp=new T.Object3D(),color=new T.Color()
+ const meter=clubMixer(rack)
  const panels=dj.limbs.map(limb=>{
   const {s}=limb
   const deck=group(rack,s*1.04,0,0)
@@ -72,7 +148,10 @@ export function assembly(parent:T.Group,high:boolean,model:Awaited<ReturnType<ty
    hand.rotation.y+=s*.42*k
   }
   rack.visible=k>.01;rack.scale.set(Math.max(.02,k),Math.max(.02,k),Math.max(.02,k))
-  if(rack.visible)for(const play of panels)play(t,k,beat,reduced)
+  if(rack.visible){
+   meter(reduced?0:t,reduced?0:beat)
+   for(const play of panels)play(t,k,beat,reduced)
+  }
   dancers(t,reduced)
  }
  return dance

@@ -120,4 +120,29 @@ for(const channel of [mix.music,mix.effects]){
  assert(channel.gain.events.at(-1).value<=.4)
  assert.equal(channel.gain.events.at(-1).t,28.7)
 }
-console.log('PASS · dialogue routing in 14 languages, alien isolation, phrase gaps and resumed speech')
+// A cast line in the middle of a bank, with a much quieter last word
+// and a soft consonant below the speech detector. Ignore adjacent takes.
+for(const sampleRate of [24000,44100,48000]){
+ const data=new Float32Array(sampleRate*4).fill(.35)
+ data.fill(.18,sampleRate,2*sampleRate)
+ data.fill(.05,2*sampleRate,Math.round(2.4*sampleRate))
+ data.fill(.008,Math.round(2.4*sampleRate),Math.round(2.56*sampleRate))
+ data.fill(0,Math.round(2.56*sampleRate),3*sampleRate)
+ const sample={getChannelData:()=>data,sampleRate}
+ const mixer=dialogueMix({...ctx,currentTime:0},node())
+ const target=(node,t)=>node.gain.events.findLast(e=>e.t<=t).value
+ mixer.play(sample,1,2)
+ const head=target(mixer.input,.7),tail=target(mixer.input,1.3)
+ assert(tail>head*1.5&&tail<=head*1.58)
+ assert.equal(target(mixer.input,1.55),tail)
+ for(const channel of [mixer.music,mixer.effects]){
+  assert(target(channel,1.55)<.4)
+  assert.equal(target(channel,1.8),1)
+ }
+ mixer.play(sample,2.25,.75,'reply',1)
+ assert.equal(target(mixer.input,0),tail)
+ assert.equal(target(mixer.input,.3),tail)
+ mixer.reset()
+ assert.equal(target(mixer.input,.3),1)
+}
+console.log('PASS · dialogue routing in 14 languages, alien isolation, levelled endings, phrase gaps and resumed speech')

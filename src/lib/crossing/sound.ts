@@ -44,7 +44,7 @@ export function orchestra(lang:string){
    if(quiet&&!stopped&&voice?.buffer){
     const from=offsetVoice+ctx.currentTime-saidAt
     const remaining=Math.min(until,voice.buffer.duration)-from
-    if(remaining>0)mix.play(voice.buffer,from,remaining,current)
+    if(remaining>0)mix.play(voice.buffer,from,remaining,current,origin)
    }
   }
  }
@@ -249,8 +249,8 @@ export function orchestra(lang:string){
  function speak(secs:number){
   voice?.stop();voice=undefined
   if(!stopped&&dialogue&&secs<dialogue.duration){
-   offsetVoice=secs;saidAt=ctx.currentTime;until=dialogue.duration
-   if(!silent&&vol>0)mix.play(dialogue,secs,dialogue.duration-secs)
+   origin=0;offsetVoice=secs;saidAt=ctx.currentTime;until=dialogue.duration
+   if(!silent&&vol>0)mix.play(dialogue,secs,dialogue.duration-secs,'',origin)
    voice=source(dialogue,narrator,false,secs)
   }
  }
@@ -277,7 +277,7 @@ export function orchestra(lang:string){
   const pool=cast?(current==='tongue'?alien:dialogue):single??(moment?duet:dialogue)
   if(!pool||offsetVoice>=pool.duration)return
   const span=Math.min(until,pool.duration)-offsetVoice
-  if(!silent&&vol>0)mix.play(pool,offsetVoice,span,current)
+  if(!silent&&vol>0)mix.play(pool,offsetVoice,span,current,origin)
   voice=source(pool,narrator,false,offsetVoice);voice.stop(ctx.currentTime+span)
  }
  function line(key:string,seek=0){

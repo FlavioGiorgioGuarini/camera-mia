@@ -27,8 +27,9 @@ export function faceTime(local:number,duration:number,reference?:number){
 
 // Group breaths into phrases. Music recovers between lines, including inside
 // the long ocean recording. Times refer to the current decoded audio, not RAF.
+type Phrase={start:number;end:number;energy:number;count:number;frames:{at:number;power:number}[]}
 export function voicedSpans(samples:Float32Array,rate:number,from:number,duration:number){
- const result:{start:number;end:number;energy:number;count:number}[]=[]
+ const result:Phrase[]=[]
  const first=Math.round(from*rate),end=Math.min(samples.length,first+Math.round(duration*rate))
  const step=Math.round(.04*rate)
  for(let i=first;i<end;i+=step){
@@ -36,19 +37,43 @@ export function voicedSpans(samples:Float32Array,rate:number,from:number,duratio
   const stop=Math.min(end,i+step)
   for(let j=i;j<stop;j+=4)energy+=samples[j]*samples[j]
   if(4*energy<(stop-i)*.00014)continue
-  const start=Math.max(0,(i-first)/rate-.09),finish=(stop-first)/rate
+  const at=(i-first)/rate,start=Math.max(0,at-.09),finish=(stop-first)/rate
+  const count=Math.ceil((stop-i)/4),frame={at,power:energy/count}
   const last=result.at(-1)
   if(last&&start-last.end<.43){
-   last.end=finish;last.energy+=energy;last.count+=Math.ceil((stop-i)/4)
-  }else result.push({start,end:finish,energy,count:Math.ceil((stop-i)/4)})
+   last.end=finish;last.energy+=energy;last.count+=count;last.frames.push(frame)
+  }else result.push({start,end:finish,energy,count,frames:[frame]})
  }
  return result
 }
 
-// Measure only voiced frames, not the pauses in the performance. Keep the
-// gain constant within a phrase and never boost a breath by more than 5 dB.
+// Establish a baseline from speech only, with up to 5 dB of make-up gain.
 export function phraseGain(span:{energy:number;count:number}){
  return Math.min(1.77,Math.max(1,.178/Math.sqrt(span.energy/span.count)))
+}
+
+// Keep softer words audible within a loud phrase. Anchor 200 ms windows
+// at the last voiced frame so trailing silence cannot dilute the ending.
+// Ignore isolated breaths and limit the extra lift to 4 dB.
+function wordLevels(span:Phrase){
+ const base=phraseGain(span),levels:{at:number;gain:number}[]=[]
+ const frames=span.frames
+ let i=frames.length-1
+ while(i>=0){
+  const last=frames[i].at
+  let power=0,count=0
+  while(i>=0&&last-frames[i].at<.19){
+   power+=frames[i--].power;count++
+  }
+  const rms=Math.sqrt(power/count)
+  // Hold through a trailing consonant. A short loud attack can still
+  // return to baseline before the next sustained vowel.
+  if(rms<.02||(count<3&&rms*base<.14))continue
+  const gain=Math.min(base*1.58,Math.max(base,.14/rms))
+  levels.push({at:Math.max(span.start,frames[i+1].at-.025),gain})
+ }
+ levels.push({at:span.start,gain:base})
+ return levels.reverse().filter((level,i,all)=>!i||level.gain!==all[i-1].gain)
 }
 
 export function scoreLevel(cue:string,under:number){
@@ -103,15 +128,24 @@ export function dialogueMix(ctx:AudioContext,output:AudioNode){
   reset()
   duck(ctx.currentTime,1)
  }
- function play(buffer:AudioBuffer,from:number,duration:number,key=''){
-  const spans=voicedSpans(buffer.getChannelData(0),buffer.sampleRate,from,duration)
+ function play(buffer:AudioBuffer,from:number,duration:number,key='',origin=from){
+  // Reuse the same analysis boundaries on seek, unmute and resume.
+  const skip=from-origin
+  const spans=voicedSpans(buffer.getChannelData(0),buffer.sampleRate,origin,duration+skip)
   const at=ctx.currentTime
   reset()
   const bias=key==='home'?.19:key==='save'?-.19:0
   pan.pan.setTargetAtTime(bias,at,.024)
   for(const s of spans){
-   duck(at+s.start,phraseGain(s))
-   release(at+s.end+.12)
+   // Keep the beds down through quiet consonants below the detector.
+   const end=s.end+.22
+   if(end<=skip)continue
+   const levels=wordLevels(s)
+   let start=0
+   while(start+1<levels.length&&levels[start+1].at<=skip)start++
+   duck(at+Math.max(0,s.start-skip),levels[start].gain)
+   for(const level of levels.slice(start+1))voice.gain.setTargetAtTime(level.gain,at+level.at-skip,.035)
+   release(at+end-skip)
   }
  }
  return {music,effects,input:voice,reset,speech,play}

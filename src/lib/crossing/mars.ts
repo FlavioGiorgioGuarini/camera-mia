@@ -1,11 +1,12 @@
+import {impact} from './mars-impact'
 import {award} from '../awards-game'
 import {meetings} from './mars-meeting'
 import {encounterText} from './mars-lines'
 import {surface} from './mars-surface'
 import {visitors} from './visitors'
 import * as T from 'three'
-import {planet,stars,ship,group,mesh,pigment,neon,shape,flare,line,ease,limit,V,random,tau,put} from './orbit'
-import {assembly,nebula} from './mars-art'
+import {planet,stars,group,mesh,pigment,neon,shape,flare,line,ease,limit,V,random,tau,put} from './orbit'
+import {assembly,interceptor,nebula} from './mars-art'
 import {rider} from './mars-road'
 import {temple} from './mars-temple'
 import type {World,Frame} from './api'
@@ -28,7 +29,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
  const pulse=put(court,new T.PointLight(0x24e6e1,56,35),0,4,-6)
  const counter=put(court,new T.PointLight(0xe64924,70,37),6,9,2)
  const shield=mesh(court,new T.SphereGeometry(3.47,44,24),new T.MeshBasicMaterial({transparent:true,opacity:.18,color:0x65feeb,wireframe:true}),0,1,-9)
- const ark=ship(court);ark.scale.setScalar(2.23)
+ const raid=interceptor(court,w.high),ark=raid.hull
  const arc=neon(0x48ed9c)
  const beam=mesh(court,new T.CylinderGeometry(.13,.13,1,8),arc)
  const target=mesh(court,new T.TorusGeometry(1.7,.079,6,40),arc);target.rotation.x=-1.571
@@ -90,6 +91,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
   if(n===8){w.music('nova');w.sound('rush')}
   if([2,4,5,6,7,8].includes(n))w.checkpoint({stage:n})
  }
+ const crash=impact(w,voids,hall)
  enter(seek)
  function teleport(i:number){w.say('',0);enter(i)}
  const contact=['tongue','haze','reply','open','third','pineal']
@@ -163,7 +165,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
     lane=lanes[round]
     side=limit(side+f.right*dt*2.08,-1,1)
     c.position.set(side*3.86,2.45,7);c.lookAt(0,2.58,-6.7)
-    ark.position.set(3.8*Math.sin(f.time),9.38,-4.14);ark.rotation.y=f.time
+    raid.fly(f.time,phase,w.reduced)
     a.copy(ark.position);b.set(-lane*3.34,.1,3.3)
     if(round===0&&phase<.51)b.set(.1,2.9,-8.5)
     target.visible=beam.visible=flash.visible=true
@@ -211,5 +213,6 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
    c.position.set(0,0,0);c.lookAt(0,0,-1)
    if(age>8.6||f.skip)w.done()
   }
+  crash(stage,age)
  },dispose(){w.actions=undefined;w.trip=w.mach=undefined}}
 }

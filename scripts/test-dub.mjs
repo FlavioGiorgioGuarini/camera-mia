@@ -30,11 +30,13 @@ globalThis.fetch=async(path)=>{
  const face=path.includes('/faces/')
  return {ok:!failed.has(path),arrayBuffer:async()=>path,json:async()=>face?JSON.parse(readFileSync('public'+path,'utf8')):{}}
 }
-const param=()=>({value:0,setTargetAtTime(x){this.value=x},setValueAtTime(x){this.value=x},cancelScheduledValues(){}})
+const param=()=>({value:0,events:[],setTargetAtTime(x,t){this.events.push({x,t});this.value=x},
+ setValueAtTime(x){this.value=x},cancelScheduledValues(t){this.events=this.events.filter(e=>e.t<t)}})
 const node=()=>({connect(n){this.next=n;return n},disconnect(){},gain:param(),pan:param(),frequency:param(),Q:param(),
  threshold:param(),knee:param(),attack:param(),release:param(),ratio:param()})
 const silent=new Float32Array(40000)
 silent.fill(.25)
+silent.fill(.05,3000,3400) // Softer final word in reply.
 const ctx=globalThis.ctx={currentTime:0,sampleRate:1000,createGain:node,createWaveShaper:node,createStereoPanner:node,createDynamicsCompressor:node,
  createBiquadFilter:node,destination:node(),createBuffer:()=>({getChannelData:()=>new Float32Array(100)}),
  createBufferSource:()=>({...node(),start(t,at){this.at=at;played.push(this)},stop(t){this.until=t??ctx.currentTime}}),
@@ -60,6 +62,9 @@ for(const lang of ['it','he']){
  assert.equal(o.line('reply'),'nuova risposta')
  assert.equal(last().buffer.path,'/crossing/'+pack.bank+'.mp3')
  close(last().at,2)
+ const voiceLevel=seconds=>last().next.next.gain.events.findLast(e=>e.t<=ctx.currentTime+seconds).x
+ const tail=voiceLevel(1.25)
+ assert(tail>voiceLevel(.5))
  ctx.currentTime+=.34
  if(lang==='it')assert(o.audio.face('visitor'))
  o.pause()
@@ -67,11 +72,14 @@ for(const lang of ['it','he']){
  o.resume()
  close(last().at,2.34)
  close(last().until-ctx.currentTime,1.06)
+ close(voiceLevel(.91),tail)
  o.levels(1,true,true)
  assert.equal(last().next.gain.value,0)
- ctx.currentTime+=.4
+ close(voiceLevel(.91),1)
+ ctx.currentTime+=.91
  o.levels(1,true,false)
  assert.equal(last().next.gain.value,1)
+ close(voiceLevel(0),tail)
  ctx.currentTime+=1.3
  const before=played.length
  o.pause();o.resume()
