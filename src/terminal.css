@@ -2,7 +2,8 @@
 html[data-arriving],html[data-arriving] body{
  height:100%;overflow:hidden;overscroll-behavior:none;background:#000
 }
-html[data-arriving] #visit>:not(#terminal,#world){visibility:hidden}
+/* A trophy moves back to #visit as soon as its Finder dialog closes. */
+html[data-arriving] #visit>:not(#terminal,#world,.medal-alert){visibility:hidden}
 html[data-arriving] #visit{
  display:block;position:fixed;inset:0;z-index:1000;background:#000;outline:0
 }

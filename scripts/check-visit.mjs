@@ -134,5 +134,24 @@ try{
  assert(resumed.icon)
  assert(resumed.life<0,'Progress bar started over on Escape')
  console.log('Trophy animation continued from the Push panel into the room')
+ // Closing the note moves its toast out of the dialog, onto the Mac desktop.
+ // Keep the 3D controls hidden there, even though the toast remains visible.
+ await p.emulateMedia({reducedMotion:'reduce'})
+ await p.goto(address)
+ await p.waitForSelector('html[data-arriving=ready]')
+ await p.keyboard.press('Enter')
+ await p.click('#thanksFile')
+ const thanks='.medal-alert[data-trophy="68"]'
+ await p.waitForSelector('#macThanks[open] > '+thanks,{timeout:3000})
+ await p.click('#macThanks header button')
+ const desktopToast=p.locator('#visit > '+thanks)
+ await desktopToast.waitFor({state:'visible',timeout:2500})
+ assert.equal(await desktopToast.locator('strong').innerText(),'Un grazie')
+ assert.equal(await p.locator('#menu').isVisible(),false)
+ assert((await keys())['room.aunt']>0)
+ await p.click('#cameraFile')
+ await p.waitForSelector('html:not([data-arriving]) #menu')
+ assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('cm.crossing.1')).data.count),1)
+ console.log('Thank-you trophy stayed visible on the desktop with room controls hidden')
  assert.deepEqual(errors,[])
 }finally{await browser.close()}
