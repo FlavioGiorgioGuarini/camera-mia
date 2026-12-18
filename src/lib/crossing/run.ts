@@ -13,6 +13,7 @@ import {cluster} from './instrument'
 import {parasite} from './wound'
 import * as T from 'three'
 import {follow} from '../look'
+import {allowPhone,phoneInput} from '../phone-look'
 import {orchestra} from './sound'
 import type {World,Level,Frame} from './api'
 import strings from '../../domain-text.json'
@@ -24,7 +25,7 @@ import {printCaption} from './stage-caption'
 import {labels} from './messages'
 import {texts} from '../catalog'
 import {chapters,chapterNumber,checkpointSlot,type Visit} from './chapters'
-type Options={replay?:boolean;hold?:Promise<void>;onVisible?:()=>void;lang:string;lite:boolean;reduced:boolean;low:boolean;volume:number;music:boolean;onExit:()=>void;onMac:()=>void;setVolume:(v:number)=>void;visit:Visit}
+type Options={phoneLook?:boolean;replay?:boolean;hold?:Promise<void>;onVisible?:()=>void;lang:string;lite:boolean;reduced:boolean;low:boolean;volume:number;music:boolean;onExit:()=>void;onMac:()=>void;setVolume:(v:number)=>void;visit:Visit}
 function release(scene:T.Scene){
  const trash=new Set<T.Material|T.Texture|T.BufferGeometry>()
  scene.traverse(o=>{
@@ -298,13 +299,15 @@ export function run(host:HTMLElement,o:Options){
   const drag=(e:PointerEvent)=>{
    if(e.pointerId!==id||state!=='play')return
    const rect=pad.getBoundingClientRect()
+   if(!rect.width||!rect.height){release();return}
    let x=(e.clientX-rect.left-rect.width*.5)/(rect.width*.34),y=(e.clientY-rect.top-rect.height*.5)/(rect.height*.34)
    const d=Math.max(1,Math.hypot(x,y));x/=d;y/=d
    if(i){lookX=x;lookY=y}else{walkX=x;walkZ=-y}
    knob.style.transform='translate('+x*104+'%,'+y*104+'%)'
   }
   const reset=()=>{id=-1;if(i)lookX=lookY=0;else walkX=walkZ=0;knob.style.transform=''}
-  return hold(pad,e=>{id=e.pointerId;drag(e)},reset,drag)
+  const release=hold(pad,e=>{id=e.pointerId;drag(e)},reset,drag)
+  return release
  })
  const releaseUse=hold(use,()=>{held=true;activate()},()=>{held=false})
  use.onclick=e=>{if(e.detail===0)activate()}
@@ -319,6 +322,41 @@ export function run(host:HTMLElement,o:Options){
  }
  let locked=false,restoreMouse=false,freeMouse=false
  const canLook=()=>state==='play'&&!signal.aborted&&!w.cinematic&&!w.actions&&!w.driving
+ let phoneEnabled=!!o.phoneLook,phoneFailed=false,permission=0,noticeUntil=0
+ // Only the ferry invites a look around during a directed shot. Do not
+ // steer a vehicle, choose a PIN digit or move a scripted shot by tilting.
+ const manualLook=()=>!!finger||!!lookX||!!lookY||locked||freeMouse
+ const phoneView=()=>state==='play'&&!signal.aborted&&!w.driving&&!w.actions&&w.hp>0&&
+  (!w.cinematic||chapter===0&&!!w.gaze)
+ const phone=phoneInput(()=>phoneView()&&!manualLook(),()=>{
+  phoneEnabled=false;phoneFailed=true;noticeUntil=elapsed+5
+  tip.textContent=site.motionFail
+ })
+ signal.addEventListener('abort',phone.stop,{once:true})
+ async function togglePhone(enable:boolean){
+  const ticket=++permission
+  const allowed=enable&&await allowPhone()
+  if(signal.aborted||state!=='pause'||ticket!==permission)return phoneEnabled
+  phoneFailed=enable&&!allowed
+  phoneEnabled=allowed
+  return phoneEnabled
+ }
+ function turnPhone(dt:number,otherLook:boolean){
+  if(!phoneEnabled)return false
+  if(!phoneView()){
+   if(phone.active())phone.stop()
+   return false
+  }
+  if(!phone.active())phone.start()
+  if(otherLook||manualLook()){phone.reset();return false}
+  const d=phone.step(dt)
+  if(!d.yaw&&!d.pitch)return false
+  // The room's horizontal angle increases clockwise. Three's YXZ yaw
+  // increases counterclockwise, so pitch alone keeps the same sign.
+  if(w.cinematic)w.gaze?.turn(-d.yaw,d.pitch)
+  else{w.yaw-=d.yaw;w.pitch=clamp(w.pitch+d.pitch,-1.35,1.35)}
+  return true
+ }
  function unlock(){
   locked=freeMouse=false
   if(document.pointerLockElement===canvas)document.exitPointerLock()
@@ -335,7 +373,12 @@ export function run(host:HTMLElement,o:Options){
   }catch{}
  }
  canvas.onpointerdown=e=>{
-  if(state!=='play'||e.button!==0||finger)return
+  if(state!=='play'||e.button!==0)return
+  if(finger){
+   if(e.pointerType==='touch'&&e.pointerId!==finger.id)finger.drag=true
+   return
+  }
+  phone.reset()
   if(document.pointerLockElement===canvas){
    if(!w.cinematic)activate()
    return
@@ -390,6 +433,7 @@ export function run(host:HTMLElement,o:Options){
  },{signal})
  function reset(keepMouse=false){
   controller.release()
+  phone.reset()
   if(!keepMouse)unlock()
   releaseUse();keys.clear();finger=undefined;pressedAt=undefined;held=tap=skip=runFast=false;pads.forEach(f=>f())
  }
@@ -436,6 +480,7 @@ export function run(host:HTMLElement,o:Options){
   if(w){w.camera.aspect=innerWidth/innerHeight;w.camera.updateProjectionMatrix()}
  }
  window.addEventListener('resize',resize,{signal})
+ window.addEventListener('orientationchange',()=>reset(true),{signal})
  canvas.addEventListener('webglcontextlost',e=>{
   e.preventDefault()
   ++serial
@@ -506,6 +551,8 @@ export function run(host:HTMLElement,o:Options){
  }
  function levels(){sound.levels(volume,music,mute)}
  function menu(next:'pause'|'end'|'dead'|'lost'|'loading'|'fail'){
+  ++permission;phone.stop()
+  if(noticeUntil){noticeUntil=0;tip.textContent=movementHelp()}
   restoreMouse=next==='pause'&&(locked||freeMouse)
   if(next!=='loading')visible()
   if(next==='pause'){ashore?.pause();if(drift)drift.hidden=true}
@@ -544,6 +591,7 @@ export function run(host:HTMLElement,o:Options){
   btn(overlay,'acknowledge',site.credits,openCredits)
   if(next==='pause'){
    stageMenu(overlay,{
+    phone:touch||phoneEnabled?{active:phoneEnabled,failed:phoneFailed,words:site,toggle:togglePhone,recenter:resume}:undefined,
     lang:o.lang,help:pauseHelp(),voices:uiText.voices,music:site.music,extra:l?.programme,
     profile:graphicsControl(o.lang,mode=>{
     // Keep the live level intact. Re-budget on resume and use the new
@@ -560,9 +608,11 @@ export function run(host:HTMLElement,o:Options){
  }
  function resume(){
   if(!l||signal.aborted||document.hidden)return
+  ++permission
   cancelAnimationFrame(frame);controller.release()
   if(pendingSize)resize()
   state='play';overlay.hidden=true;pause.hidden=false;ui.hidden=false;last=performance.now()
+  if(phoneEnabled&&phoneView())phone.start()
   wakeAudio()
   canvas.focus({preventScroll:true});sound.resume();clock=sound.now()-elapsed
   l.resume?.(last)
@@ -732,9 +782,12 @@ export function run(host:HTMLElement,o:Options){
     }
    }
   }
-  if(!w.cinematic||w.gaze)steer((lookX+horizontal+(pad?.lookX??0))*dt*610,(lookY+(w.gaze?vertical:0)+(pad?.lookY??0))*dt*500,true)
+  const ax=lookX+horizontal+(pad?.lookX??0),ay=lookY+(w.gaze?vertical:0)+(pad?.lookY??0)
+  const steering=!!(ax||ay)
+  const tilted=turnPhone(Math.max(0,delta)*.001,steering)
+  if(!w.cinematic||w.gaze)steer(ax*dt*610,ay*dt*500,true)
   const f={dt,now:performance.now(),pressedAt,mediaDt:clamp(delta*.001,0,.25),time:elapsed,
-   looking:!!finger?.drag||!!pad?.lookX||!!pad?.lookY,
+   looking:!!finger?.drag||steering||tilted,
    forward:mixAxis(code('KeyW')-code('KeyS')-vertical+walkZ,pad?.forward),
    right:mixAxis(code('KeyD')-code('KeyA')+walkX+(w.driving?horizontal:0),pad?.right),
    run:runFast||keys.has('ShiftLeft')||keys.has('ShiftRight')||!!pad?.run,
@@ -784,10 +837,15 @@ export function run(host:HTMLElement,o:Options){
    root.classList.toggle('cr-reading',reading)
    root.classList.toggle('cm-still-motion',w.reduced)
    root.classList.toggle('cr-film',w.cinematic)
+   if(w.cinematic){
+    pads[1]()
+    if(!w.driving)pads[0]()
+   }
    if((locked||freeMouse)&&!canLook())unlock()
    root.classList.toggle('cr-driving',!!w.driving)
    setHidden(jump,!w.cinematic||!!w.driving||reading||(chapter===3&&!!w.actions))
-   setHidden(tip,controller.active()?elapsed>hintUntil||!!w.actions||!!w.driving:touch||elapsed>7||w.cinematic)
+   if(noticeUntil&&elapsed>=noticeUntil){noticeUntil=0;tip.textContent=movementHelp()}
+   setHidden(tip,!noticeUntil&&(controller.active()?elapsed>hintUntil||!!w.actions||!!w.driving:touch||elapsed>7||w.cinematic))
    setPressed(light,lantern);setPressed(sprint,f.run)
    if(lastHealth!==w.hp){
     lastHealth=w.hp

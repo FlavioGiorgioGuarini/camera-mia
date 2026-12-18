@@ -5,6 +5,66 @@ const rad=Math.PI/180
 const z=new Vector3(0,0,1)
 const shortest=(angle:number)=>Math.atan2(Math.sin(angle),Math.cos(angle))
 
+// Persist only the sensitivity. A fresh visit never enables a sensor.
+const sensitivityKey='cm.phoneSensitivity.1'
+let gain:number|undefined
+export function phoneSensitivity(value?:number){
+ if(value!==undefined&&Number.isFinite(value)){
+  gain=Math.min(200,Math.max(25,Math.round(value)))
+  try{localStorage.setItem(sensitivityKey,String(gain))}catch{/* In-session setting only. */}
+ }
+ if(gain===undefined){
+  gain=100
+  try{
+   const saved=Number(localStorage.getItem(sensitivityKey))
+   if(Number.isInteger(saved)&&saved>=25&&saved<=200)gain=saved
+  }catch{/* Storage is optional. */}
+ }
+ return gain
+}
+
+// Call directly from the user gesture, before any asynchronous loading.
+export async function allowPhone(){
+ try{
+  if(!isSecureContext||!window.DeviceOrientationEvent)return false
+  const api=DeviceOrientationEvent as unknown as {requestPermission?:()=>Promise<string>}
+  return !api.requestPermission||await api.requestPermission()==='granted'
+ }catch{return false}
+}
+
+export function phoneInput(accept:()=>boolean,missing:()=>void,ready?:()=>void){
+ const look=phoneLook()
+ let listener:AbortController|undefined,waiting=0
+ function orient(e:DeviceOrientationEvent){
+  const angle=window.screen.orientation?.angle??window.orientation??0
+  if(look.sample(e,angle)&&waiting){
+   clearTimeout(waiting);waiting=0
+   ready?.()
+  }
+  if(document.hidden||!accept())look.reset()
+ }
+ function stop(){
+  listener?.abort();listener=undefined
+  clearTimeout(waiting);waiting=0;look.reset()
+ }
+ function start(){
+  if(listener)return
+  listener=new AbortController()
+  const options={signal:listener.signal}
+  window.addEventListener('deviceorientation',orient,options)
+  window.addEventListener('orientationchange',look.reset,options)
+  window.screen.orientation?.addEventListener?.('change',look.reset,options)
+  waiting=window.setTimeout(()=>{stop();missing()},3500)
+ }
+ function step(dt:number){
+  const delta=look.step(dt)
+  const multiplier=phoneSensitivity()/100
+  delta.yaw*=multiplier;delta.pitch*=multiplier
+  return delta
+ }
+ return {start,stop,reset:look.reset,active:()=>!!listener,step}
+}
+
 export function phoneLook(){
  const euler=new Euler(),device=new Quaternion(),screenTurn=new Quaternion(),reference=new Quaternion()
  const forward=new Vector3(),delta={yaw:0,pitch:0}

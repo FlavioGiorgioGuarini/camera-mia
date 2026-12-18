@@ -146,7 +146,7 @@ function finale(){
  quit()
  backToMac?.()
 }
-async function cross(music:boolean,visitData:Visit,replay=false){
+async function cross(music:boolean,visitData:Visit,replay=false,phoneLook=false){
  if(isLoading||activeTrip)return
  if(!room){
   const probe=document.createElement('canvas').getContext('webgl2')
@@ -195,7 +195,7 @@ async function cross(music:boolean,visitData:Visit,replay=false){
   const {run}=module
   if(!current())return
   game.replaceChildren()
-  cleanup=run(game,{replay,hold,onVisible,lang,lite:room?.light()??innerWidth<800,reduced:still,low,volume,setVolume,music,onExit:quit,onMac:finale,visit:visitData})
+  cleanup=run(game,{replay,phoneLook,hold,onVisible,lang,lite:room?.light()??innerWidth<800,reduced:still,low,volume,setVolume,music,onExit:quit,onMac:finale,visit:visitData})
  }catch(err){if(current()){console.error(err);quit();panel(t.error)}}
  finally{if(ticket===trip)isLoading=false}
 }
@@ -372,6 +372,8 @@ function openObject(id:string,fromLink=false){
   return
  }
  if(id==='thm'||id==='boot'){void displayCV(id);return}
+ // Focusing the mirror releases the room listener. Pass only an already enabled choice.
+ const phoneLook=id==='mirror'&&!!room?.hasMotion()
  const label=t[gear[id]]||gear[id]||t.settings
  panel(label,id)
  const move=(v?:number)=>room?.act(id,v)
@@ -626,6 +628,7 @@ function openObject(id:string,fromLink=false){
   say(labelsGame.warning)
   let music=true;check(t.low,low,v=>low=v);check(t.still,still,v=>still=v);check(t.music,music,v=>music=v)
   slider(t.volume,volume,v=>volume=v)
+  const playVisit=(v:Visit)=>cross(music,v,false,phoneLook)
   let saved:Visit|undefined,extra:Visit|undefined
   try{
    saved=readVisit(localStorage.getItem(slot))
@@ -633,7 +636,7 @@ function openObject(id:string,fromLink=false){
   }catch{}
   const enter=(chapter:number)=>{
    const preview=chapter===theatreId&&!!saved&&saved.chapter!==chapter
-   return cross(music,{chapter,preview})
+   return playVisit({chapter,preview})
   }
   const direct=Math.max(0,chapterLinks.indexOf(location.hash))
   const sea=location.hash==='#domain-0'
@@ -642,7 +645,7 @@ function openObject(id:string,fromLink=false){
   // Only an explicit retry can put a matching save ahead of the fresh start.
   const resume=consumeRetry()&&direct?saves.find(v=>v.chapter===direct):undefined
   const offer=(v:Visit,primary=false)=>{
-   add(labelsGame.next+' · '+chapterNumber(v.chapter),()=>cross(music,v)).className=primary?'primary':'new-trip'
+   add(labelsGame.next+' · '+chapterNumber(v.chapter),()=>playVisit(v)).className=primary?'primary':'new-trip'
   }
   if(resume)offer(resume,true)
   if(direct)add(chapterNumber(direct)+'   /   '+labelsGame.names[direct],()=>enter(direct)).className=resume?'new-trip':'primary'
@@ -655,7 +658,7 @@ function openObject(id:string,fromLink=false){
   for(const [i,name] of labelsGame.names.entries()){
    select.append(btn(chapterNumber(i)+'   /   '+(i===0?labelsGame.prologue+' · ':'')+name,()=>enter(i)))
   }
-  select.append(btn(labelsGame.theatre.tour,()=>cross(music,{chapter:theatreId,preview:true,data:{tour:true}})))
+  select.append(btn(labelsGame.theatre.tour,()=>playVisit({chapter:theatreId,preview:true,data:{tour:true}})))
   break
  }
  case 'settings':{

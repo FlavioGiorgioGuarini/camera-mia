@@ -7,9 +7,6 @@
  --cm-mono:'IBM Plex Mono',monospace;
  --cm-sans:'Manrope Variable',sans-serif;
  --cm-cut:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%);
- --cm-souvenir:url("/stage/souvenir.webp");
- --cm-props:url("/stage/props.webp");
- --cm-props-b:url("/stage/props-b.webp");
 }
 /* Let two taps activate a control twice. Keep panning and pinch zoom on reading surfaces. */
 :where(*){touch-action:manipulation}

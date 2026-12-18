@@ -22,7 +22,7 @@ import {inspection} from './inspection'
 import {travelCopy} from './travel-copy'
 import {optics} from './optics'
 import {follow} from './look'
-import {phoneLook} from './phone-look'
+import {allowPhone,phoneInput,phoneSensitivity} from './phone-look'
 import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {gear,vision} from './catalog'
@@ -310,59 +310,22 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(!sill.hidden)switchLabels()
   if(!free)stopWalk()
   scroll.hidden=mode!=='guide';dpad.hidden=!free;walk.setAttribute('aria-pressed',String(free));tour.setAttribute('aria-pressed',String(mode==='guide'))}
- const phone=phoneLook()
- const sensitivityKey='cm.phoneSensitivity.1'
- let gain=100
- try{
-  const saved=Number(localStorage.getItem(sensitivityKey))
-  if(Number.isInteger(saved)&&saved>=25&&saved<=200)gain=saved
- }catch{/* Storage is optional. */}
- function phoneSensitivity(value?:number){
-  if(value!==undefined&&Number.isFinite(value)){
-   gain=T.MathUtils.clamp(Math.round(value),25,200)
-   try{localStorage.setItem(sensitivityKey,String(gain))}catch{/* Keep the in-session setting. */}
-  }
-  return gain
- }
- let sensor=false,permission=0,waiting=0
- function calibrate(){phone.reset()}
- function orient(e:DeviceOrientationEvent){
-  if(!sensor||!free||!running||document.hidden||!dialog.open||panel.open||touch||crossing){
-   calibrate();return
-  }
-  const angle=window.screen.orientation?.angle??window.orientation??0
-  if(phone.sample(e,angle)&&waiting){
-   clearTimeout(waiting);waiting=0
-   if(status.textContent===t.motionFail)status.textContent=''
-  }
- }
- function resetSensors(){
-  permission++
-  clearTimeout(waiting);waiting=0;sensor=false;calibrate()
-  window.removeEventListener('deviceorientation',orient)
-  window.removeEventListener('orientationchange',calibrate)
-  window.screen.orientation?.removeEventListener?.('change',calibrate)
- }
+ let permission=0
+ const phone=phoneInput(
+  ()=>free&&running&&dialog.open&&!panel.open&&!touch&&!crossing,
+  ()=>note(t.motionFail),
+  ()=>{if(status.textContent===t.motionFail)status.textContent=''}
+ )
+ const calibrate=phone.reset
+ function resetSensors(){permission++;phone.stop()}
  async function motion(){
-  if(sensor){resetSensors();return false}
+  if(phone.active()){resetSensors();return false}
   const ticket=++permission
-  try{
-   if(!isSecureContext||!window.DeviceOrientationEvent)throw Error()
-   const api=DeviceOrientationEvent as unknown as {requestPermission?:()=>Promise<string>}
-   if(api.requestPermission&&await api.requestPermission()!=='granted')throw Error()
-   if(ticket!==permission||!dialog.open||!panel.open||panel.dataset.item!=='settings')return false
-   setFree();calibrate();sensor=true
-   window.addEventListener('deviceorientation',orient)
-   window.addEventListener('orientationchange',calibrate)
-   window.screen.orientation?.addEventListener?.('change',calibrate)
-   waiting=window.setTimeout(()=>{
-    if(ticket===permission&&sensor){resetSensors();note(t.motionFail)}
-   },3500)
-   return true
-  }catch{
-   if(ticket===permission){resetSensors();note(t.motionFail)}
-   return false
-  }
+  const allowed=await allowPhone()
+  if(ticket!==permission||!dialog.open||!panel.open||panel.dataset.item!=='settings')return false
+  if(!allowed){note(t.motionFail);return false}
+  setFree();phone.start()
+  return true
  }
  function clean(enable:boolean){
   stopWalk()
@@ -484,17 +447,17 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   touch=undefined;hands.clear();stopWalk()
  }
  function beginLook(e:PointerEvent){
-  if(sensor)calibrate()
+  if(phone.active())calibrate()
   touch={id:e.pointerId,x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,drag:false}
  }
  el.onpointerdown=e=>{
   if(e.button!==0||crossing)return
   if(document.activeElement===level.select)level.select.blur()
-  el.setPointerCapture(e.pointerId)
+  try{el.setPointerCapture(e.pointerId)}catch{return}
+  if(touch&&touch.id!==e.pointerId)touch.drag=true
   if(mode==='balcony'){
    // A second finger must never replace a drag and cast on release.
-   if(touch)touch.drag=true
-   else beginLook(e)
+   if(!touch)beginLook(e)
    return
   }
   if(!dialog.classList.contains('clean')){
@@ -552,8 +515,8 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  el.onpointercancel=el.onlostpointercapture=e=>{hands.delete(e.pointerId);if(touch?.id===e.pointerId)touch=undefined}
  el.onpointerup=e=>{
   if(hands.delete(e.pointerId)||touch?.id!==e.pointerId)return
-  const {drag}=touch;touch=undefined
-  if(drag)return
+  const {drag,x,y}=touch;touch=undefined
+  if(drag||Math.hypot(e.clientX-x,e.clientY-y)>5)return
   if(dialog.classList.contains('clean')){clean(false);return}
   if(mode==='balcony'){trip.start();return}
   const hit=pick(e)
@@ -609,6 +572,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(!lite){post??=optics(r,s,c);post.resize(pixel,profile)}
  }
  function resize(){
+  cancelInput()
   const view=composition(innerWidth,innerHeight)
   c.aspect=innerWidth/innerHeight;c.fov=view.fov;c.updateProjectionMatrix()
   targets.sponsor.position.fromArray(view.mount)
@@ -639,14 +603,14 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   }
   if(free){
    if(panel.open||!dialog.open||gap>750)stopWalk()
-   if(sensor){
+   if(phone.active()){
     if(panel.open||!dialog.open||touch||crossing)calibrate()
     else{
      // Keep the walk physics cap independent of the sensor filter.
      // Visibility changes reset the anchor explicitly in pause().
      const d=phone.step(Math.max(0,gap)*.001)
-     yaw+=d.yaw*gain/100
-     pitch=T.MathUtils.clamp(pitch+d.pitch*gain/100,-1.19,1.19)
+     yaw+=d.yaw
+     pitch=T.MathUtils.clamp(pitch+d.pitch,-1.19,1.19)
     }
    }
    const key=(a:string,b?:string)=>Number(directions.has(a)||keys.has(a)||!!b&&keys.has(b))
@@ -925,6 +889,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   post?.park();retireUndercoats()
  })
  el.addEventListener('webglcontextrestored',()=>{lightRoom();reflect.invalidate();lost=false;status.textContent='';state()})
+ window.addEventListener('orientationchange',cancelInput)
  window.addEventListener('resize',resize);resize();home();motionPath.update(2,c.position,aim,goal,look)
  // Start only once the room has its first view. Keep the same downloads
  // alive when the mirror pauses the studio and while navigating Domain.
@@ -938,5 +903,5 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  window.addEventListener('pagehide',()=>warm?.abort())
  window.addEventListener('pageshow',prepareGame)
  prepareGame()
- return {padMotion,padConfirm,mouseDevice,keyboard,awardsView:()=>wall.viewer(r,()=>s.environment,()=>running,reduced),balcony,cancelView,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate,phoneSensitivity,hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
+ return {padMotion,padConfirm,mouseDevice,keyboard,awardsView:()=>wall.viewer(r,()=>s.environment,()=>running,reduced),balcony,cancelView,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate,phoneSensitivity,hasMotion:phone.active,light:()=>lite,speed:(x:number)=>speed=x,home}
 }

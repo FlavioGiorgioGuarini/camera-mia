@@ -2,6 +2,7 @@ import {stageCopy} from './stage-copy'
 import {printCaption} from './stage-caption'
 import {newCaption} from './dub-captions'
 import {graphicsControl} from '../graphics-profile'
+import {phoneSensitivity} from '../phone-look'
 
 const storage='cm.stage.1'
 const initial={effects:1,voices:1,music:1,size:1,subtitles:true,names:true,props:true}
@@ -33,6 +34,7 @@ export function stagePreferences(root:HTMLElement,balance:(fx:number,v:number,m:
 }
 type Options={
  lang:string;voices:string;music:string
+ phone?:{active:boolean;failed:boolean;words:Record<string,string>;toggle:(enable:boolean)=>Promise<boolean>;recenter:()=>void}
  help:string;profile:ReturnType<typeof graphicsControl>['label'];extra?:(panel:HTMLElement)=>void
 }
 function add<K extends keyof HTMLElementTagNameMap>(parent:HTMLElement,tag:K,cls:string,text=''){
@@ -42,6 +44,7 @@ export function stageMenu(overlay:HTMLElement,o:Options,preferences:ReturnType<t
  const t=stageCopy(o.lang),{prefs,update}=preferences
  const [sensitivity,master,music,voice,low,motion]=Array.from(overlay.querySelectorAll<HTMLLabelElement>('.cr-row'))
  const card=add(overlay,'section','cm-card')
+ card.dir=document.documentElement.dir
  const top=add(card,'div','cm-head')
  top.append(overlay.querySelector('.cr-id')!,overlay.querySelector('.cr-title')!)
  const charm=add(card,'button','cm-souvenir')
@@ -127,6 +130,32 @@ export function stageMenu(overlay:HTMLElement,o:Options,preferences:ReturnType<t
  video.append(o.profile,bind(motion,true))
  defaults.set(o.profile.querySelector('select')!,'auto')
  controls.append(bind(sensitivity,1))
+ if(o.phone){
+  const phone=o.phone,words=phone.words
+  const label=add(controls,'label','cr-row',words.motion)
+  const enabled=add(label,'input','cr-check')
+  enabled.type='checkbox';enabled.checked=phone.active;enabled.dataset.phoneLook=''
+  bind(label,false)
+  const failure=add(controls,'p','cm-help',words.motionFail)
+  failure.setAttribute('role','status');failure.hidden=!phone.failed
+  const level=add(controls,'label','cr-row',words.gyroSensitivity)
+  const range=add(level,'input','cr-range')
+  range.type='range';range.min='25';range.max='200';range.step='5'
+  range.value=String(phoneSensitivity());range.dataset.phoneGain=''
+  range.oninput=()=>{phoneSensitivity(range.valueAsNumber)}
+  bind(level,100,1)
+  range.setAttribute('aria-label',words.gyroSensitivity+' · %')
+  level.querySelector('.cm-level')!.classList.add('cm-percent')
+  const calibrate=add(controls,'button','cm-center',words.cal)
+  calibrate.type='button';calibrate.hidden=!phone.active;calibrate.onclick=phone.recenter
+  enabled.onchange=async()=>{
+   const wanted=enabled.checked
+   enabled.disabled=true
+   const active=await phone.toggle(wanted)
+   enabled.disabled=false
+   enabled.checked=active;calibrate.hidden=!active;failure.hidden=!wanted||active
+  }
+ }
  o.extra?.(controls)
  access.append(toggle('subtitles',t.subtitles),toggle('names',t.names),toggle('props',t.props),slider('size',t.size),bind(low,false))
  let current=0
@@ -136,7 +165,7 @@ export function stageMenu(overlay:HTMLElement,o:Options,preferences:ReturnType<t
   for(const [j,{button,page}] of panes.entries()){
    page.hidden=i!==j;button.setAttribute('aria-pressed',String(i===j))
   }
-  options.scrollTop=0;aside.scrollTop=0
+  body.scrollTop=0;options.scrollTop=0;aside.scrollTop=0
   selected.textContent=title;blurb.textContent=description
   demo.hidden=key!=='access';prop.hidden=key==='access'||key==='controls'
   prop.style.backgroundPosition=(id%4*100/3)+'% '+(Math.floor(id/4)*100/3)+'%'

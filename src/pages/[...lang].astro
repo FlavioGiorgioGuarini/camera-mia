@@ -134,6 +134,10 @@ const digest=createHash('sha256').update(entrance).digest('base64')
  <div class="viewerFoot" dir="ltr"><button id="past" aria-label={t.prev}>←</button><div>{Array.from({length:9},(_,i)=><button data-no={i+1}>0{i+1}</button>)}</div><button id="future" aria-label={t.next}>→</button></div>
 </dialog>
 <dialog id="computer" aria-label="CM OS"></dialog>
-<dialog id="game" aria-label="Domain"></dialog>
+<dialog id="game" aria-label="Domain" style={{
+  '--cm-souvenir':`url(${base}stage/souvenir.webp)`,
+  '--cm-props':`url(${base}stage/props.webp)`,
+  '--cm-props-b':`url(${base}stage/props-b.webp)`
+}}></dialog>
 <script src="../main.ts"></script>
 </body></html>

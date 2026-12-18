@@ -18,15 +18,24 @@ try{
   Object.defineProperty(navigator,'connection',{value:{saveData:true}})
   localStorage.setItem('cm.graphics.1','low')
   const gl=WebGL2RenderingContext.prototype,uniform=gl.uniformMatrix4fv,lookup=gl.getUniformLocation
-  const views=new WeakSet()
+  const views=new WeakSet(),models=new WeakSet()
   gl.getUniformLocation=function(program,name){
    const loc=lookup.call(this,program,name)
    if(loc&&name==='viewMatrix')views.add(loc)
+   if(loc&&name==='modelViewMatrix')models.add(loc)
    return loc
   }
   gl.uniformMatrix4fv=function(loc,transpose,m,...args){
    if(views.has(loc)&&this.canvas.closest('#world')&&Math.abs(m[4])<.001){
     window.pose=[Math.atan2(-m[10],-m[2])*180/Math.PI,Math.asin(-m[6])*180/Math.PI]
+   }
+   // The compact shop shaders can omit viewMatrix. Read a world-aligned
+   // batch, identified by its inverse translation at the shop spawn.
+   if(models.has(loc)&&Math.abs(m[4])<.001&&m[5]>.8&&m[10]>.8&&this.canvas.closest('#game')){
+    const position=i=>-(m[i]*m[12]+m[i+1]*m[13]+m[i+2]*m[14])
+    if(Math.hypot(position(0),position(4)-1.64,position(8)-4.92)<.001){
+     window.shopPose=[Math.atan2(-m[10],-m[2])*180/Math.PI,Math.asin(-m[6])*180/Math.PI]
+    }
    }
    return uniform.call(this,loc,transpose,m,...args)
   }
@@ -53,14 +62,14 @@ try{
   assert.equal(await toggle.getAttribute('aria-pressed'),String(wasOn))
   await toggle.tap();await hidden()
  }
- const pose=()=>page.evaluate(()=>window.pose)
+ const pose=()=>page.evaluate(()=>window.shopPose??window.pose)
  const settle=()=>page.evaluate(async()=>{
   let t=performance.now(),elapsed=0
   while(elapsed<360){
    const now=await new Promise(resolve=>requestAnimationFrame(resolve))
    elapsed+=Math.min(180,now-t);t=now
   }
-  return window.pose
+  return window.shopPose??window.pose
  })
  const send=(a,b,g)=>page.evaluate(args=>window.emitAngles(...args),[a,b,g])
  const expectDelta=async(before,x,y,label)=>{
@@ -126,6 +135,88 @@ try{
  await send(100,0,-82)
  await expectDelta(stopped,-10,-8,'landscape')
  assert.equal(await page.evaluate(()=>window.permits),2)
+ // Enter the shop with room motion enabled. It must not ask for permission
+ // again, even if the API exists. No persistent opt-in is written.
+ await page.evaluate(()=>{
+  window.DeviceOrientationEvent.requestPermission=async()=>{++window.permits;return 'denied'}
+  localStorage.setItem('cm.crossing.1',JSON.stringify({chapter:2,data:{area:'store',food:7,meters:0,cups:0,hp:834,bells:0,count:0,score:0}}))
+ })
+ await page.locator('#toDomain').tap()
+ await page.locator('#card[open] .primary').tap()
+ const hud=page.locator('.cr-ui:not([hidden])')
+ await hud.waitFor()
+ assert.equal(await hud.locator('.cr-hp').textContent(),'834 HP')
+ await page.waitForFunction(()=>window.shopPose!==undefined)
+ await send(2,80,0)
+ const shop=await settle()
+ await send(350,87,0)
+ await expectDelta(shop,12,7,'room to shop')
+ assert.equal(await page.evaluate(()=>window.permits),2)
+ const pause=page.locator('.cr-nav .cr-round').first()
+ const overlay=page.locator('.cr-panel[data-scene=pause]:not([hidden])')
+ const controls=overlay.locator('.cm-tab[data-page=controls]')
+ const gyro=overlay.locator('[data-phone-look]')
+ const gain=overlay.locator('[data-phone-gain]')
+ const centre=overlay.locator('.cm-center')
+ const resume=overlay.locator('.cr-main')
+ const paused=await pose()
+ await pause.tap()
+ await controls.tap()
+ assert(await gyro.isChecked())
+ assert.equal(await gain.inputValue(),'100')
+ await page.setViewportSize({width:320,height:568})
+ assert(await resume.evaluate(el=>{
+  const {top,bottom}=el.getBoundingClientRect()
+  return top>=0&&bottom<=innerHeight&&el.closest('.cr-panel').scrollTop===0
+ }),'resume must be visible on a compact phone')
+ assert(await gain.evaluate(el=>el.clientWidth>=200),'compact slider needs room to drag')
+ await page.setViewportSize({width:808,height:393})
+ await send(73,24,0)
+ await gain.evaluate(el=>{
+  el.value='50';el.dispatchEvent(new Event('input',{bubbles:true}))
+ })
+ assert.equal(await page.evaluate(()=>localStorage.getItem('cm.phoneSensitivity.1')),'50')
+ await centre.tap()
+ await hud.waitFor()
+ await send(60,70,0)
+ await expectDelta(paused,0,0,'ignore motion during pause')
+ await send(40,60,0)
+ await expectDelta(paused,10,-5,'shop 50%')
+ const levelled=await pose()
+ await page.setViewportSize({width:390,height:844})
+ await page.evaluate(()=>window.dispatchEvent(new Event('orientationchange')))
+ await send(222,50,12)
+ await expectDelta(levelled,0,0,'shop rotation')
+ await pause.tap();await controls.tap()
+ await gyro.tap()
+ assert(!await gyro.isChecked())
+ await gyro.tap()
+ await overlay.getByText('Motion unavailable',{exact:false}).waitFor()
+ assert(!await gyro.isChecked())
+ await resume.tap()
+ await hud.waitFor()
+ await send(20,83,0);await send(84,62,0)
+ await expectDelta(levelled,0,0,'blocked permission in shop')
+ await pause.tap();await controls.tap()
+ await page.evaluate(()=>{delete window.DeviceOrientationEvent.requestPermission})
+ await gyro.tap()
+ assert(await gyro.isChecked())
+ await overlay.locator('.cm-reset').tap()
+ assert(!await gyro.isChecked())
+ assert.equal(await gain.inputValue(),'100')
+ assert.equal(await page.evaluate(()=>window.permits),3)
+ await resume.tap()
+ await hud.waitFor()
+ const stick=hud.locator('.cr-pad.cr-right')
+ const rect=await stick.boundingBox()
+ assert(rect,'right thumbstick must be visible')
+ await page.mouse.move(rect.x+rect.width*.76,rect.y+rect.height*.5)
+ await page.mouse.down()
+ assert(await stick.evaluate(el=>el.hasAttribute('data-held')))
+ await page.evaluate(()=>window.dispatchEvent(new Event('orientationchange')))
+ assert(await stick.evaluate(el=>!el.hasAttribute('data-held')&&!el.querySelector('i').style.transform))
+ await page.mouse.up()
+ console.log('PASS ·',engine.name(),'mirror handoff, shop pitch/yaw, pause, compact layout, screen change, denied permission, sensitivity, reset and stick release')
  assert.deepEqual(issues,[])
  console.log('PASS ·',engine.name(),'WebGL camera, denied/granted, drag, recalibrate, 50% gain, stop, no permission API and landscape')
 }finally{await browser.close()}
