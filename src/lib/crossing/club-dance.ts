@@ -1,3 +1,4 @@
+import {sceneFetch} from './scene-fetch'
 import type {ClubFrame} from './club-track'
 import * as T from 'three'
 import {inkMaterial} from './club-print'
@@ -202,7 +203,7 @@ export function dance(parent:T.Group,high:boolean,w:World){
   signal.addEventListener('abort',close,{once:true})
   try{
    const url=base+'crossing/club/'+name+'.glb'
-   const r=await fetch(url,{signal:controller.signal})
+   const r=await sceneFetch(url,{signal:controller.signal})
    if(!r.ok)throw Error(name+' '+r.status)
    const reader=r.body?.getReader(),chunks:Uint8Array<ArrayBuffer>[]=[]
    if(reader)for(;;){

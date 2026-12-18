@@ -1,0 +1,121 @@
+import {registerHooks} from 'node:module'
+import {statSync,readFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
+import {chapters} from '../src/lib/crossing/chapters.ts'
+import {primeScene,sceneFetch} from '../src/lib/crossing/scene-fetch.ts'
+const root='/camera-mia/'
+const net=Object.assign(new EventTarget(),{saveData:false,effectiveType:'4g'})
+const hooks=registerHooks({resolve(name,ctx,next){
+ if(name==='./rome-fleet')return next('data:text/javascript,export async function preloadFleet(){}',ctx)
+ if(name==='./takes.json')return next('data:text/javascript;base64,'+Buffer.from('export default '+readFileSync('src/lib/crossing/takes.json')).toString('base64'),ctx)
+ return next(name.startsWith('.')&&!name.includes('.ts')?name+'.ts':name,ctx)
+}})
+Object.defineProperty(navigator,'connection',{value:net})
+globalThis.matchMedia=()=>({matches:false})
+globalThis.innerWidth=1000
+globalThis.document={hidden:false}
+globalThis.requestIdleCallback=fn=>setImmediate(fn)
+for(const route of chapters)route.load=async()=>{}
+let serial=0
+async function capture(saved,active,lang='it'){
+ const {warmGame}=await import('../src/lib/crossing/game-preload.ts?case='+saved+'-'+active+'-'+lang+'-'+(++serial))
+ const urls=[]
+ globalThis.localStorage={getItem:k=>k==='cm.crossing.1'?JSON.stringify(typeof saved==='number'?{chapter:saved}:saved):null}
+ globalThis.fetch=async(url,init)=>{
+  assert(url.startsWith(root))
+  assert.equal(init.priority,'low')
+  urls.push(url.slice(root.length))
+  return new Response('body')
+ }
+ await warmGame(new AbortController().signal,lang,active===undefined?undefined:typeof active==='number'?{chapter:active}:active)
+ return urls
+}
+const bytes=urls=>urls.reduce((n,u)=>n+statSync('public/'+u).size,0)
+const ny=await capture(4)
+const room=await capture(2)
+const playing=await capture(2,2)
+const flight='crossing/flight/'
+const garage='crossing/garage/'
+const audio='crossing/garage-redline.mp3'
+const queue=[garage+'keypad-panel.glb',garage+'elevator.glb',audio,garage+'factory.glb']
+assert.deepEqual(playing.slice(0,4),queue)
+assert.deepEqual(room.slice(0,5),['crossing/store.mp3',...queue])
+assert(bytes(playing.slice(0,3))<5*1024*1024)
+assert(room.includes(garage+'giudizio.mp3'))
+assert(!playing.some(u=>u.includes('giudizio')||u.includes('cast-2-it')))
+assert.deepEqual(ny.filter(u=>u.startsWith(flight)).sort(),['godzilla.glb','liberty.glb','prison-song.mp3','roar.wav'].map(k=>flight+k))
+assert(!(await capture(4,4)).some(u=>u.startsWith(flight)))
+assert(!(await capture(3,3)).some(u=>u.startsWith('crossing/club/')))
+assert(!(await capture(6,6)).some(u=>u.startsWith('guest/take')))
+const vault=await capture(2,{chapter:2,data:{area:'vault'}})
+assert(vault.indexOf('crossing/rome-horse.glb')<vault.indexOf(queue[0]))
+for(const files of [ny,room,playing,vault]){
+ assert.equal(new Set(files).size,files.length)
+ for(const file of files)assert(statSync('public/'+file).size>0,file)
+}
+net.saveData=true
+assert.deepEqual(await capture(1),[])
+net.saveData=false
+net.type='cellular'
+assert.deepEqual(await capture(2),[])
+hooks.deregister()
+console.log('PASS · Rome Factory, bytes ahead',bytes(playing.slice(0,3)),'· room and active chapter priorities, save-data, cellular')
+
+// Claim the same stream before headers or after the first packet. Closing
+// the portfolio must not drop the scene, and exiting the scene must cancel.
+const tick=()=>new Promise(resolve=>setImmediate(resolve))
+async function checkTransfer(mode){
+ const url=root+'test-'+mode+'.glb'
+ const room=new AbortController(),scene=new AbortController()
+ let calls=0,netSignal,sink
+ globalThis.fetch=async (key,{signal})=>{
+  calls++
+  assert.equal(key,url)
+  netSignal=signal
+  return new Response(new ReadableStream({
+   start(c){
+    sink=c
+    c.enqueue(Uint8Array.of(1,2))
+    signal.addEventListener('abort',()=>c.error(signal.reason),{once:true})
+   }
+  }))
+ }
+ const job=primeScene(url,room.signal)
+ if(mode!=='before')await tick()
+ const received=sceneFetch(url,{signal:scene.signal}).then(response=>response.arrayBuffer())
+ await tick()
+ room.abort()
+ assert(!netSignal.aborted)
+ if(mode==='leave'){
+  scene.abort()
+  assert(netSignal.aborted)
+  await Promise.all([assert.rejects(job,{name:'AbortError'}),assert.rejects(received,{name:'AbortError'})])
+ }else{
+  sink.enqueue(Uint8Array.of(3,4))
+  sink.close()
+  await job
+  assert.deepEqual(new Uint8Array(await received),Uint8Array.of(1,2,3,4))
+ }
+ assert.equal(calls,1)
+}
+for(const mode of ['before','during','leave'])await checkTransfer(mode)
+const signal=new AbortController().signal
+let calls=0
+globalThis.fetch=async()=>new Response('valid',{status:++calls===1?503:200})
+await primeScene('failed.mp3',signal)
+assert.equal(await (await sceneFetch('failed.mp3',{signal})).text(),'valid')
+assert.equal(calls,2)
+await sceneFetch('demand.wav',{signal})
+await primeScene('demand.wav',signal)
+assert.equal(calls,3)
+await primeScene('complete.opus',signal)
+await sceneFetch('complete.opus',{signal})
+assert.equal(calls,5)
+const owner=new AbortController()
+globalThis.fetch=async (_,{signal})=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason)))
+const aborting=primeScene('cancel.glb',owner.signal)
+owner.abort()
+globalThis.fetch=async()=>new Response('new')
+assert.equal(await (await sceneFetch('cancel.glb',{signal})).text(),'new')
+await assert.rejects(aborting,{name:'AbortError'})
+console.log('PASS · one GET before headers and mid-stream, full contents, transfer ownership, cancel, HTTP failure and cache release')

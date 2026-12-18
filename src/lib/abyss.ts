@@ -1,3 +1,4 @@
+import {sceneFetch} from './crossing/scene-fetch'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {base} from './base'
@@ -12,7 +13,7 @@ import {abyssWords} from './abyss-words'
 const {smoothstep:step,clamp,damp}=T.MathUtils
 const v=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 async function ammo(signal:AbortSignal){
- const res=await fetch(base+'abyss/bullet.glb',{signal})
+ const res=await sceneFetch(base+'abyss/bullet.glb',{signal})
  if(!res.ok)throw Error('Bullet '+res.status)
  const data=await res.arrayBuffer()
  signal.throwIfAborted()

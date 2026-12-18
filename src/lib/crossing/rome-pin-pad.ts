@@ -1,3 +1,4 @@
+import {sceneFetch} from './scene-fetch'
 import * as T from 'three'
 import {graphics} from '../graphics-profile'
 import {keypadDetail} from './rome-keypad-detail'
@@ -40,7 +41,7 @@ export function entryPad(shop:T.Object3D){
  async function load(){
   const root=base+'crossing/garage/'
   async function bytes(file:string){
-   const response=await fetch(root+file,{signal})
+   const response=await sceneFetch(root+file,{signal})
    if(!response.ok)throw Error('Keypad HTTP '+response.status)
    const data=await response.arrayBuffer()
    signal.throwIfAborted()

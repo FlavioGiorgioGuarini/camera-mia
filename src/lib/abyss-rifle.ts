@@ -1,3 +1,4 @@
+import {sceneFetch} from './crossing/scene-fetch'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {base} from './base'
@@ -5,7 +6,7 @@ import {base} from './base'
 // Camera-space view model. The Blender muzzle points towards +Z in glTF,
 // with the rear display at -2.72 and the tip at +8.04 in authored units.
 export async function loadRifle(signal:AbortSignal,light=false){
- const response=await fetch(base+'abyss/rifle.glb',{signal})
+ const response=await sceneFetch(base+'abyss/rifle.glb',{signal})
  if(!response.ok)throw Error('Rifle '+response.status)
  const data=await response.arrayBuffer()
  signal.throwIfAborted()

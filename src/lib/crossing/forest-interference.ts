@@ -1,3 +1,4 @@
+import {sceneFetch} from './scene-fetch'
 import {arrivalMedia} from './forest-arrival'
 import {sting} from './forest-sting'
 import type {World} from './api'
@@ -18,7 +19,7 @@ export function interference(w:World,base:string){
  let playing:AudioBufferSourceNode|undefined,at=0,offset=0
  let line:Line|undefined
  if(audio)for(const id of ['whisper','visitor'] as const){
-  void fetch(base+id+'.mp3',{signal:signal.signal}).then(response=>{
+  void sceneFetch(base+id+'.mp3',{signal:signal.signal}).then(response=>{
    if(!response.ok)throw Error(response.statusText)
    return response.arrayBuffer()
   }).then(data=>audio.ctx.decodeAudioData(data)).then(buffer=>{

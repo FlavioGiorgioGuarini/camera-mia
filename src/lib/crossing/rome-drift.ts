@@ -1,3 +1,4 @@
+import {sceneFetch} from './scene-fetch'
 import {base} from '../base'
 import type {CarId} from './rome-fleet'
 import {standard,type Score} from './rome-overdrive'
@@ -13,7 +14,7 @@ const intro={
 export function scoreFor(id?:CarId):Score{
  if(id!=='dodge')return standard
  return {cues:intro,grid,loopStart:15.985,loopEnd:79.985,async read(signal){
-  const response=await fetch(base+'crossing/garage/hellcat.mp3',{signal})
+  const response=await sceneFetch(base+'crossing/garage/hellcat.mp3',{signal})
   if(!response.ok)throw Error('Hellcat score unavailable')
   return response.arrayBuffer()
  }}

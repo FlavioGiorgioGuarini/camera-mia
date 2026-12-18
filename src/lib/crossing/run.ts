@@ -601,7 +601,9 @@ export function run(host:HTMLElement,o:Options){
   importFailed=false
   if(state==='play')l?.pause?.()
   l?.dispose?.();l=undefined
-  void import('./game-preload').then(m=>m.warmGame(signal,o.lang,visit.chapter)).catch(()=>{})
+  void import('./game-preload').then(m=>{
+   if(token===serial)return m.warmGame(signal,o.lang,visit)
+  }).catch(()=>{})
   chapter=visit.chapter;root.classList.toggle('cr-rome',chapter===2);finished=false;save=visit
   root.classList.toggle('cr-theatre',chapter===9)
   if(!controller.active())tip.textContent=movementHelp()

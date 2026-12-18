@@ -1,3 +1,4 @@
+import {sceneFetch} from './crossing/scene-fetch'
 import {switchBus,scoreBus,playing,toggle,tide} from './audio'
 import {base} from './base'
 
@@ -25,7 +26,7 @@ export function abyssAudio(signal:AbortSignal){
   if(!music||request||track||signal.aborted)return
   if(!manual&&(attempts>=3||performance.now()<after))return
   after=performance.now()+2500;attempts++
-  request=fetch(base+'abyss/horror-trailer-576252.mp3',{signal}).then(r=>{
+  request=sceneFetch(base+'abyss/horror-trailer-576252.mp3',{signal}).then(r=>{
    if(!r.ok)throw Error('OST '+r.status)
    return r.arrayBuffer()
   }).then(data=>music.ctx.decodeAudioData(data)).then(b=>{

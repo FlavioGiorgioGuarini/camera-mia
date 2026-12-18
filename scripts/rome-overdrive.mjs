@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {stripTypeScriptTypes} from 'node:module'
+const sceneFetch=new URL('../src/lib/crossing/scene-fetch.ts',import.meta.url).href
 const source=fs.readFileSync(new URL('../src/lib/crossing/rome-overdrive.ts',import.meta.url),'utf8')
  .replace("import {base} from '../base'","const base='/camera-mia/'")
+ .replace("'./scene-fetch'",JSON.stringify(sceneFetch))
 const {cues,beat,overdrive}=await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(source)).toString('base64'))
 const timeline=JSON.parse(fs.readFileSync(new URL('../public/crossing/diablo/timeline.json',import.meta.url),'utf8'))
 assert.deepEqual(cues,Object.fromEntries(timeline.cuts.map(({id,time})=>[id,time])))
@@ -128,6 +130,7 @@ console.log('PASS 15 cues, 240 beat markers, stereo loop, 2 codecs, skip, resume
  const drift=fs.readFileSync(new URL('../src/lib/crossing/rome-drift.ts',import.meta.url),'utf8')
   .replace("import {standard,type Score} from './rome-overdrive'","const standard={}")
   .replace("import {base} from '../base'","const base='/camera-mia/'")
+  .replace("'./scene-fetch'",JSON.stringify(sceneFetch))
  const {scoreFor}=await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(drift)).toString('base64'))
  for(const id of ['diablo','panda','ferrari','twingo',undefined])assert(!scoreFor(id).read)
  const w=world(),local=scoreFor('dodge')

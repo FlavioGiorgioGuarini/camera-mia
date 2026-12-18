@@ -1,3 +1,4 @@
+import {sceneFetch} from './scene-fetch'
 import * as T from 'three'
 import {base} from '../base'
 import type {World} from './api'
@@ -11,7 +12,7 @@ export function retort(w:World){
  function prime(){
   if(!audio||requested)return
   requested=true
-  void fetch(base+'crossing/legion-reply.mp3',{signal:abort.signal}).then(async res=>{
+  void sceneFetch(base+'crossing/legion-reply.mp3',{signal:abort.signal}).then(async res=>{
    if(!res.ok)return
    const decoded=await audio.ctx.decodeAudioData(await res.arrayBuffer())
    if(!abort.signal.aborted)buffer=decoded

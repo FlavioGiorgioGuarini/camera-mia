@@ -1,3 +1,4 @@
+import {sceneFetch} from './scene-fetch'
 import * as T from 'three'
 import {landing,sill} from './rome-landing'
 import {base} from '../base'
@@ -48,7 +49,7 @@ export function cabinFile(){
   const expire=()=>controller.abort()
   let timer=setTimeout(expire,90000)
   try{
-   const response=await fetch(base+'crossing/garage/elevator.glb',{signal:controller.signal,priority:'high'})
+   const response=await sceneFetch(base+'crossing/garage/elevator.glb',{signal:controller.signal,priority:'high'})
    if(!response.ok||!response.body)throw Error('Elevator HTTP '+response.status)
    // The GLB length counts decoded bytes even if HTTP compression is enabled.
    const header=new Uint8Array(12),view=new DataView(header.buffer)

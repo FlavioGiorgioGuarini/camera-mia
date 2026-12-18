@@ -1,7 +1,8 @@
 import {base} from '../base'
 import {graphics,compactDevice} from '../graphics-profile'
 import {lightScene} from './quality'
-import {chapters,readVisit,slot} from './chapters'
+import {chapters,readVisit,slot,type Visit} from './chapters'
+import {primeScene} from './scene-fetch'
 import {voicePlan} from './dialogue-mix'
 import {chapterDub} from './dub-cast'
 import takes from './takes.json'
@@ -15,15 +16,18 @@ function limited(){
   /2g|3g/.test(net?.effectiveType??'')||(net?.downlink??10)<2
 }
 
-function resume(){
- try{return readVisit(localStorage.getItem(slot))?.chapter??0}catch{return 0}
+function resume():Visit{
+ try{return readVisit(localStorage.getItem(slot))??{chapter:0}}catch{return {chapter:0}}
 }
 
 // Use the game's URLs, including its language fallback. The normal HTTP
 // cache can serve these straight to Three and the mixer, without decoding
 // a single image, mesh or audio buffer while the portfolio is on screen.
-function plan(first:number,lang:string,lite:boolean){
- const start=first===2?[3,2]:[first,first+1]
+function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
+ const {chapter:first,data}=visit
+ const area=(data as {area?:unknown}|undefined)?.area
+ const shopping=first===2&&area!=='street'&&area!=='vault'&&area!=='roof'
+ const start=[first,first+1]
  const order=[...new Set([...start,...chapters.map((_,id)=>id)])]
   .filter(id=>id>=0&&id<chapters.length)
  const files=new Set<string>()
@@ -32,36 +36,58 @@ function plan(first:number,lang:string,lite:boolean){
  }
  const add=(...paths:string[])=>paths.forEach(path=>files.add(path))
  const club=()=>add('crossing/gianluca-dance.png','crossing/hard-core-techno-380591.mp3','crossing/club/ob-lod.glb')
- // CINE XVII starts as soon as the player leaves Rome. Its preview rig
- // and audio intro ship inside the route, so prepare that route first.
- if(first===2||first===3){
+ const garage=()=>{
+  add('crossing/garage/keypad-panel.glb','crossing/garage/elevator.glb')
+  audio('garage-redline')
+  add('crossing/garage/factory.glb')
+  audio('garage/hellcat')
+  add('crossing/diablo/drift-night.opus')
+ }
+ // The store is the only place where the PIN can be entered. Keep the
+ // cabin, score and hall ahead of later chapters, including on a fresh game.
+ if(shopping){
+  if(!playing)audio('store')
+  garage()
+ }else if(first===2){
+  audio('sotto-la-dodicesima-arcata')
+  if(area==='vault')add('crossing/rome-horse.glb','crossing/rome-encore.mp3')
   club()
-  add('crossing/club/biped.glb','crossing/club/mf-doom.glb')
  }
  for(const id of order){
+  const active=playing&&id===first
   const voice=voicePlan(id,lang,Object.hasOwn(takes,lang))
-  audio(voice.bank,voice.duet,voice.martian)
+  if(!active)audio(voice.bank,voice.duet,voice.martian)
   switch(id){
    case 0:audio('sea','wave');break
    case 1:
-    audio('forest','drive','chase','rupture')
-    for(const file of ['unwired','dermis','pores','grain'])
+    audio('forest','night/whisper','night/visitor','night/arrival')
+    if(!active)for(const file of ['unwired','dermis','pores','grain'])
      add('crossing/night/'+file+(lite?'-lite':'')+(file==='unwired'?'.glb':'.webp'))
+    if(typeof DecompressionStream!=='undefined')add('crossing/night/slender-web.glb.gz')
+    audio('drive','chase','rupture')
     break
    case 2:
-    audio('rome','garage/giudizio','legion-reply','escape')
-    add('crossing/garage/keypad-panel.glb','crossing/garage/elevator.glb')
+    if(!active)audio('store','garage/giudizio')
+    if(first!==2||shopping)garage()
+    audio('rome','sotto-la-dodicesima-arcata','legion-reply','escape')
+    add('crossing/rome-horse.glb','crossing/rome-encore.mp3')
     break
-   case 3:club();audio('cinema');break
+   case 3:
+    if(!active){
+     club()
+     if(first===2||first===3)add('crossing/club/biped.glb','crossing/club/mf-doom.glb')
+    }
+    audio('cinema');break
    case 4:
     // The active flight already requests its cast and soundtrack at high priority.
-    if(first===4)break
+    if(active)break
     add('crossing/flight/godzilla.glb','crossing/flight/liberty.glb','crossing/flight/roar.wav')
     audio('flight/prison-song');break
    case 5:audio('fold','white');break
    case 6:
     audio('descent','temple','nova')
-    add('guest/take1.mp3','guest/take2.mp3','orbit/grey.glb','orbit/skiff.glb','orbit/Diffuse.webp','orbit/nor_gl.webp','orbit/Displacement.webp')
+    if(!active)add('guest/take1.mp3','guest/take2.mp3')
+    add('orbit/grey.glb','orbit/skiff.glb','orbit/Diffuse.webp','orbit/nor_gl.webp','orbit/Displacement.webp')
     break
    case 7:audio('repair');break
    case 8:audio('adriatic','oldtown');add('bari/bari.json');break
@@ -71,10 +97,10 @@ function plan(first:number,lang:string,lite:boolean){
  // Larger subsequent assets cannot delay the initial cue of another level.
  for(const id of order){
   if(id===2){
-   add('crossing/garage/factory.glb','crossing/garage/bruno.glb')
-   audio('garage-redline','garage/hellcat')
+   garage()
+   add('crossing/garage/bruno.glb')
   }
-  if(id===3){
+  if(id===3&&!(playing&&first===3)){
    for(const name of ['biped','mf-doom','glitched-skull','doom-eternal-slayer'])add('crossing/club/'+name+'.glb')
    if(!lite)add('crossing/club/ob.glb')
   }
@@ -82,21 +108,6 @@ function plan(first:number,lang:string,lite:boolean){
  }
  add('abyss/horror-trailer-576252.mp3','abyss/bullet.glb','abyss/reaper.glb','abyss/rifle.glb')
  return {order,files}
-}
-
-async function prime(file:string,signal:AbortSignal){
- const network=new AbortController(),cancel=()=>network.abort()
- signal.addEventListener('abort',cancel,{once:true})
- let timer=setTimeout(cancel,18000)
- try{
-  const response=await fetch(base+file,{priority:'low',signal:network.signal})
-  if(!response.ok){await response.body?.cancel();return}
-  if(!response.body){await response.arrayBuffer();return}
-  const reader=response.body.getReader()
-  while(!(await reader.read()).done){
-   clearTimeout(timer);timer=setTimeout(cancel,18000)
-  }
- }finally{clearTimeout(timer);signal.removeEventListener('abort',cancel)}
 }
 
 function idle(){
@@ -136,9 +147,9 @@ function session(){
   owners.delete(this)
   if(!owners.size)stop.abort()
  }
- function join(owner:AbortSignal,lang:string,chapter:number){
-  const {order,files}=plan(chapter,lang,lightScene(graphics(),compactDevice()))
-  routes=order.filter(i=>!visited.has(i))
+ function join(owner:AbortSignal,lang:string,visit?:Visit){
+  const {order,files}=plan(visit??resume(),!!visit,lang,lightScene(graphics(),compactDevice()))
+  routes=order.filter(i=>i!==visit?.chapter&&!visited.has(i))
   assets=[...files].filter(path=>!visited.has(path))
   if(owners.has(owner)||!work&&!routes.length&&!assets.length)return work
   owners.add(owner);owner.addEventListener('abort',release,{once:true})
@@ -147,7 +158,7 @@ function session(){
    work=Promise.allSettled([
     preloadFleet(signal),
     process(()=>routes.shift(),i=>chapters[i].load()),
-    process(()=>assets.shift(),file=>prime(file,signal))
+    process(()=>assets.shift(),file=>primeScene(base+file,signal))
    ]).then(finished)
   }
   return work
@@ -156,8 +167,8 @@ function session(){
 }
 
 let active:ReturnType<typeof session>|undefined
-export async function warmGame(signal:AbortSignal,lang:string,chapter=resume()){
+export async function warmGame(signal:AbortSignal,lang:string,visit?:Visit){
  if(signal.aborted||limited())return
  if(!active||active.signal.aborted)active=session()
- return active.join(signal,lang,chapter)
+ return active.join(signal,lang,visit)
 }

@@ -1,3 +1,4 @@
+import {sceneFetch} from './scene-fetch'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {base} from '../base'
@@ -22,7 +23,7 @@ export function cast(w:World,boss:T.Group,pedestal:T.Group,map:T.Texture){
   const url=base+'crossing/flight/'+file
   for(let i=0;;i++){
    try{
-    const response=await fetch(url,{signal,priority:'high',cache:i?'reload':'default'})
+    const response=await sceneFetch(url,{signal,priority:'high',cache:i?'reload':'default'})
     if(!response.ok)throw Error('New York '+response.status+' '+file)
     return await response.arrayBuffer()
    }catch(error){

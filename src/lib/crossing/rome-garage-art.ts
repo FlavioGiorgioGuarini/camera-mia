@@ -1,3 +1,4 @@
+import {sceneFetch} from './scene-fetch'
 import * as T from 'three'
 import travel from './rome-lift-travel.json'
 import {base} from '../base'
@@ -50,7 +51,7 @@ export function garageArt(w:World,file?:ReturnType<typeof cabinFile>){
  async function load(){
   const [{GLTFLoader},response]=await Promise.all([
    import('three/addons/loaders/GLTFLoader.js'),
-   fetch(base+'crossing/garage/factory.glb',{signal:controller.signal})
+   sceneFetch(base+'crossing/garage/factory.glb',{signal:controller.signal})
   ])
   if(!response.ok)throw Error('Factory HTTP '+response.status)
   const data=await response.arrayBuffer()

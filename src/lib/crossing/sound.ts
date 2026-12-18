@@ -1,3 +1,4 @@
+import {sceneFetch} from './scene-fetch'
 import {chapterDub} from './dub-cast'
 import {newCaption} from './dub-captions'
 import {dialogueMix,faceTime,peakGuard,scoreLevel,voicePlan} from './dialogue-mix'
@@ -83,7 +84,7 @@ export function orchestra(lang:string){
   owner.addEventListener('abort',cancel,{once:true})
   const timer=setTimeout(cancel,limit)
   try{
-   const response=await fetch(base+path+'.mp3',{signal:request.signal,priority})
+   const response=await sceneFetch(base+path+'.mp3',{signal:request.signal,priority})
    if(!response.ok)throw Error('Missing audio '+path)
    const bytes=await response.arrayBuffer()
    request.signal.throwIfAborted()

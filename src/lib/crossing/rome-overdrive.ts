@@ -1,3 +1,4 @@
+import {sceneFetch} from './scene-fetch'
 import type {World} from './api'
 import {base} from '../base'
 
@@ -116,7 +117,7 @@ export function overdrive(w:World,offset:number,track:Score=standard){
   for(const ext of ['opus','m4a']){
    if(abort.signal.aborted)return
    try{
-    const response=await fetch(base+'crossing/diablo/drift-night.'+ext,{signal:abort.signal})
+    const response=await sceneFetch(base+'crossing/diablo/drift-night.'+ext,{signal:abort.signal})
     if(!response.ok)continue
     const raw=await response.arrayBuffer()
     if(abort.signal.aborted)return

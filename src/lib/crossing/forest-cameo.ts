@@ -1,3 +1,4 @@
+import {sceneFetch} from './scene-fetch'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {visitor} from './forest-visitor'
@@ -32,7 +33,7 @@ export function cameo(w:World,base:string,fx:ReturnType<typeof interference>,lam
  let loaded=0,total=0
  async function download(){
   const packed=attempts===1&&typeof DecompressionStream!=='undefined'
-  const res=await fetch(base+(packed?'slender-web.glb.gz':'slender.glb'),{signal:request.signal})
+  const res=await sceneFetch(base+(packed?'slender-web.glb.gz':'slender.glb'),{signal:request.signal})
   if(!res.ok)throw Error(String(res.status))
   total=Number(res.headers.get('content-length'))||0
   loaded=0

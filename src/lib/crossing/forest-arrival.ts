@@ -1,3 +1,4 @@
+import {sceneFetch} from './scene-fetch'
 import type {World} from './api'
 
 // Only the mastered audio excerpt is used. All visuals are rendered by the game.
@@ -6,7 +7,7 @@ export function arrivalMedia(w:World,base:string){
  let clip:AudioBuffer|undefined,playing:AudioBufferSourceNode|undefined,gain:GainNode|undefined
  let at=0,offset=0
  if(bus){
-  void fetch(base+'arrival.mp3',{signal:signal.signal}).then(response=>{
+  void sceneFetch(base+'arrival.mp3',{signal:signal.signal}).then(response=>{
    if(!response.ok)throw Error(response.statusText)
    return response.arrayBuffer()
   }).then(data=>bus.ctx.decodeAudioData(data)).then(buffer=>{

@@ -1,3 +1,4 @@
+import {sceneFetch} from './scene-fetch'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {base} from '../base'
@@ -36,7 +37,7 @@ export function encore(w:World,seen:boolean,onSeen:()=>void,restore:()=>void){
    abort.signal.addEventListener('abort',cancel,{once:true})
    const limit=setTimeout(cancel,i?16000:9000)
    try{
-    const response=await fetch(base+'crossing/'+file,{signal:ac.signal,cache:i?'reload':'default'})
+    const response=await sceneFetch(base+'crossing/'+file,{signal:ac.signal,cache:i?'reload':'default'})
     if(!response.ok)throw Error(file+' '+response.status)
     return await response.arrayBuffer()
    }catch(error){if(i||abort.signal.aborted)throw error}
