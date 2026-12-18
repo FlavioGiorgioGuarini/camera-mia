@@ -16,12 +16,6 @@ const floorArtists=[
  ['Doom Eternal Slayer', 'Devin Briggs', 'doom-eternal-slayer-bd2e6094f85041798066ee4824313e4d'],
  ['glitched skull', 'Lagst', 'glitched-skull-1302c57527d147e893fa0e8ae3786f93'],
 ]
-const tribute:Record<string,string>={
- it:"Un ringraziamento speciale a shonci & Mc Magrinho",en:"Special thanks to shonci & Mc Magrinho",es:"Un agradecimiento especial a shonci & Mc Magrinho",
- fr:"Un merci tout particulier à shonci & Mc Magrinho","pt-BR":"Agradecimento especial a shonci & Mc Magrinho",pl:"Szczególne podziękowania dla shonci & Mc Magrinho",
- uk:"Особлива подяка shonci & Mc Magrinho",ru:"Особая благодарность shonci & Mc Magrinho",ar:"شكر خاص إلى shonci & Mc Magrinho",he:"תודה מיוחדת ל־shonci & Mc Magrinho",
- ja:"shonci & Mc Magrinho に特別な感謝を",ko:"shonci & Mc Magrinho에게 특별한 감사를 전합니다","zh-Hans":"特别感谢 shonci & Mc Magrinho",sw:"Shukrani za pekee kwa shonci & Mc Magrinho"
-}
 ---
  <div id="parchment">
   <svg class="grain" width="100%" height="100%" aria-hidden="true">
@@ -40,24 +34,16 @@ const tribute:Record<string,string>={
   <details class="thank">
    <summary>{t.thanks} <span aria-hidden="true">＋</span></summary>
    <div class="imprintList" dir="ltr">
-    <p><bdi>{tribute[lang]??tribute.en}</bdi><br/>
-     <a href="https://www.youtube.com/watch?v=jMcV_OP8LSw" target="_blank" rel="noopener noreferrer">CHEGOU 3 · shonci &amp; Mc Magrinho ↗</a>
-    </p>
     <p>Macintosh Classic (1991) · Daniel O’Neil · CC BY 4.0<br/>Old Keyboard · T4iri · CC BY-NC 4.0</p>
+    <p data-dyson-credit>
+     <a href="https://sketchfab.com/3d-models/dyson-hotcool-fan-f31f9a62d4f64d2293d3e3969a30737e" target="_blank" rel="noopener noreferrer">Dyson Hot+Cool Fan · Mr. Max ↗</a><br/>
+     <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · {lang==='it'?'Conversione e animazione':'Conversion and animation'} · Camera mia
+    </p>
     <p>DOMAIN II · <a href="https://pixabay.com/music/phonk-phonk-aggressive-drift-night-573644/" target="_blank" rel="noopener noreferrer">Phonk Aggressive Drift Night · alex-morgan ↗</a></p>
     <p>DOMAIN II · Dodge Challenger SRT Hellcat · Hellcat Mix · 120 BPM<br/>
      <a href="https://www.youtube.com/watch?v=_KztNIg4cvE" target="_blank" rel="noopener noreferrer">Crystal Waters · Gypsy Woman (She’s Homeless) ↗</a><br/>
      <a href="https://www.youtube.com/watch?v=RrBpFBy6yys" target="_blank" rel="noopener noreferrer">Basile Daudet · Korg M1 ↗</a>
      · <a href="https://www.youtube.com/watch?v=SMunb33gkvU" target="_blank" rel="noopener noreferrer">Vrxti · 2002 Drift ↗</a>
-    </p>
-    <p data-flight-artists>
-     DOMAIN IV · {lang==='it'?'New York sommersa':'Drowned New York'}<br/>
-     {lang==='it'?'Grazie a':'Thanks to'} <a href="https://sketchfab.com/3d-models/liberty-chica-04f6472f66e24d128fbef4872cd6abc4" target="_blank" rel="noopener noreferrer">OrangeSauceu · Liberty Chica ↗</a>
-     · <a href="https://sketchfab.com/3d-models/gojira-b82d93499eca4414b6292f42d72840fa" target="_blank" rel="noopener noreferrer">Ready player mecha · gojira ↗</a>
-     · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a><br/>
-     <a href="https://www.youtube.com/watch?v=s7ZsYe5Uwg0" target="_blank" rel="noopener noreferrer">Prison Song · System Of A Down ↗</a>
-     · Daron Malakian · Serj Tankian<br/>
-     {lang==='it'?'Cover strumentale · Produzione e licenza del nuovo master':'Instrumental cover · New master production and licensing'} · ℗ 2026 Flavio Giorgio Guarini
     </p>
     <p>GNLC TATOO · Gianluca · NOCTURNE</p>
     <p>DOMAIN III · CINE XVII · <a href="https://pixabay.com/music/techno-trance-hard-core-techno-380591/" target="_blank" rel="noopener noreferrer">Hard core Techno · DJDoblina ↗</a></p>
@@ -68,6 +54,15 @@ const tribute:Record<string,string>={
      </span>)}
      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0 ↗</a>
      · <a href={base+'licenses.txt'} target="_blank" rel="noopener noreferrer">GLB · {lang==='it'?'colori e animazioni':'colour & animation'} ↗</a>
+    </p>
+    <p data-flight-artists>
+     DOMAIN IV · {lang==='it'?'New York sommersa':'Drowned New York'}<br/>
+     {lang==='it'?'Grazie a':'Thanks to'} <a href="https://sketchfab.com/3d-models/liberty-chica-04f6472f66e24d128fbef4872cd6abc4" target="_blank" rel="noopener noreferrer">OrangeSauceu · Liberty Chica ↗</a>
+     · <a href="https://sketchfab.com/3d-models/gojira-b82d93499eca4414b6292f42d72840fa" target="_blank" rel="noopener noreferrer">Ready player mecha · gojira ↗</a>
+     · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a><br/>
+     <a href="https://www.youtube.com/watch?v=s7ZsYe5Uwg0" target="_blank" rel="noopener noreferrer">Prison Song · System Of A Down ↗</a>
+     · Daron Malakian · Serj Tankian<br/>
+     {lang==='it'?'Cover strumentale · Produzione e licenza del nuovo master':'Instrumental cover · New master production and licensing'} · ℗ 2026 Flavio Giorgio Guarini
     </p>
     <p data-forest-artists>DOMAIN I · <bdi>{t.thanks}</bdi><br/>
      <a href="https://sketchfab.com/3d-models/gmod-slender-man-pill-pack-model-7e0597c1c8ed4676a0946a6851342015" target="_blank" rel="noopener noreferrer">Gmod Slender Man Pill pack Model · Flimflamspringbonnie ↗</a>

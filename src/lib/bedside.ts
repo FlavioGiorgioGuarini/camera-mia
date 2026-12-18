@@ -1,17 +1,14 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {mountDyson} from './dyson'
 
-// The scan shows an oval air outlet on a short base, a pile of books
-// and several bottles. Labels and the controls on the base are original.
 type Vec=[number,number,number]
 const {sin,cos,PI}=Math
-export function bedside(table:T.Group,holder:T.Group,lite:boolean,reduced:boolean){
+export function bedside(table:T.Group,holder:T.Group,lite:boolean,reduced:boolean,model:Promise<T.Group|undefined>){
  const paint=(color:number,metalness=0,roughness=.63)=>new T.MeshStandardMaterial({color,metalness,roughness})
  const enamel=paint(0xe4e1d8,.1,.32),silver=paint(0xc8bfa9,.83,.3)
  const ink=paint(0x171820,.21,.43),gloss=paint(0x43575a,.33,.22)
  const paper=paint(0xe6d6be),russet=paint(0x8e452a,.055,.69)
- const lamp=new T.MeshBasicMaterial({color:0xff9e4f})
- const indicator=new T.MeshBasicMaterial({color:0x15191a})
  function mesh(p:T.Object3D,g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number){
   const item=new T.Mesh(g,m);item.position.set(x,y,z);item.castShadow=item.receiveShadow=true;p.add(item)
   return item
@@ -30,40 +27,7 @@ export function bedside(table:T.Group,holder:T.Group,lite:boolean,reduced:boolea
   const child=new T.Group();child.position.set(x,y,z);child.rotation.y=angle;p.add(child);return child
  }
  const top=part(table,0,.217,0)
- const base=part(top,-.102,0,.286,1.26)
- base.userData.id='bed'
- cylinder(base,ink,0,.008,0,.092,.015)
- cylinder(base,enamel,0,.082,0,.093,.139,.088)
- cylinder(base,silver,0,.152,0,.089,.009)
- cylinder(base,enamel,0,.162,0,.088,.013,.081)
- // Air intakes on the rear, with a solid strip at the front for controls.
- const holes=document.createElement('canvas');holes.width=512;holes.height=96
- const draw=holes.getContext('2d')!
- draw.fillStyle='#ccc9c1';draw.fillRect(0,0,512,96)
- for(let y=3;y<96;y+=6)for(let x=1;x<512;x+=6){
-  if(x<42||x>470)continue
-  draw.fillStyle='#413d39';draw.beginPath();draw.arc(x+(y%12===3?0:3),y,1.9,0,PI*2);draw.fill()
- }
- const grille=new T.CanvasTexture(holes);grille.colorSpace=T.SRGBColorSpace;grille.anisotropy=4
- const screen=new T.MeshStandardMaterial({map:grille,roughness:.6})
- mesh(base,new T.CylinderGeometry(.0918,.0936,.051,lite?24:48,1,true),screen,0,.048,0)
- cylinder(base,ink,0,.116,.087,.019,.005).rotation.x=PI/2
- cylinder(base,indicator,0,.116,.090,.012,.003).rotation.x=PI/2
- box(base,silver,0,.089,.09,.019,.003,.003)
- const head=part(base,0,.168,0)
- head.name='oscillation'
- cylinder(head,enamel,0,.017,0,.071,.037,.046)
- // Closed oval lip. Front slot, trim and inner wall travel together.
- function loop(rx:number,ry:number,z:number,r:number,m:T.Material){
-  const pts=Array.from({length:48},(_,i)=>new T.Vector3(rx*cos(PI*i/24),ry*sin(PI*i/24),0))
-  mesh(head,new T.TubeGeometry(new T.CatmullRomCurve3(pts,true),lite?42:76,r,lite?6:9,true),m,0,.239,z)
- }
- loop(.106,.212,0,.028,enamel)
- loop(.105,.211,.024,.007,silver)
- loop(.101,.207,.027,.005,ink)
- loop(.092,.198,.023,.006,enamel)
- loop(.087,.193,.018,.0025,lamp)
- loop(.104,.21,-.022,.008,enamel)
+ const fan=mountDyson(top,model,lite,reduced)
  cord(table,ink,.003,[[-.184,.235,.269],[-.273,.22,.337],[-.365,.218,.36],[-.363,.045,.36],[-.364,-.134,.25]])
  // Three differently bound pocket notebooks with exposed page blocks.
  for(let i=0;i<3;i++){
@@ -121,9 +85,5 @@ export function bedside(table:T.Group,holder:T.Group,lite:boolean,reduced:boolea
  bottle(top,-.079,-.403,.89,1)
  bottle(top,-.20,-.23,.72,2)
  bottle(part(holder,.061,.019,0),0,0,1.14,3)
- return {base,head,update:(dusk:number,running:boolean,time:number)=>{
-  head.rotation.y=reduced?0:Math.sin(time*1.67)*.54
-  indicator.color.setHex(running?0x4fe6dc:0x262525)
-  lamp.color.setRGB(.43+dusk*2.7,.36+dusk*.51,.298+dusk*.04)
- }}
+ return fan
 }

@@ -416,7 +416,8 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   badge.style.setProperty('--vinyl',tone.wash)
  }
  function choose(id:string){
-  if(id==='credits')document.dispatchEvent(new Event('cm:credits'))
+  if(id==='fan'){change('fan');focus('fan')}
+  else if(id==='credits')document.dispatchEvent(new Event('cm:credits'))
   else if(id==='logo'){award('object','logo');window.open(vision,'_blank','noopener,noreferrer')}
   else open(id)
  }

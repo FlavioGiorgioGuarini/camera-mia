@@ -649,3 +649,10 @@ https://www.youtube.com/watch?v=s7ZsYe5Uwg0
 New instrumental game recording · production and master licensing · ℗ 2026 Flavio Giorgio Guarini.
 Synthesized guitars, bass and drums. No samples of the original recording or vocals.
 For synchronization in Camera mia. The underlying work remains with its rightsholders.
+
+Camera mia · bedside table
+Dyson Hot+Cool Fan · Mr. Max
+https://sketchfab.com/3d-models/dyson-hotcool-fan-f31f9a62d4f64d2293d3e3969a30737e
+Creative Commons Attribution 4.0 · https://creativecommons.org/licenses/by/4.0/
+Converted from the supplied FBX to GLB, repacked material maps, corrected normal coordinates,
+added oscillation and on/off feedback. Dyson is a trademark of its respective owner.

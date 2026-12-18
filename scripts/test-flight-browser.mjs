@@ -1,19 +1,9 @@
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
+import {shot} from './qa-shot.mjs'
 const site=new URL(process.argv[2]||'http://127.0.0.1:4321/camera-mia/')
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
 const issues=[]
-async function shot(page,name){
- if(process.env.FLIGHT_EVIDENCE){
-  const jpg=await page.screenshot({type:'jpeg',quality:86})
-  if(process.env.FLIGHT_EVIDENCE==='ci'){
-   for(const chunk of jpg.toString('base64').match(/.{1,4096}/g))console.log('FLIGHT_FRAME '+name+' '+chunk)
-  }else{
-   const {writeFile}=await import('node:fs/promises')
-   await writeFile(process.env.FLIGHT_EVIDENCE+'/'+name+'.jpg',jpg)
-  }
- }
-}
 async function run(phase,viewport){
  const page=await browser.newPage({locale:'it-IT',viewport,serviceWorkers:'block',hasTouch:phase===2})
  page.setDefaultTimeout(90000)

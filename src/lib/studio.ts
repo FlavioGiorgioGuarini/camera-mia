@@ -1,3 +1,4 @@
+import {loadDyson} from './dyson'
 import {cvDisplay} from './cv-display'
 import {portalFrame} from './portal-frame'
 import {surface as finishSurface} from './finish'
@@ -38,6 +39,7 @@ import {adapters} from './adapter'
 type V=[number,number,number]
 type Mat=T.Material|number
 export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Record<string,string>,progress?:(percent:number)=>void){
+ const dyson=loadDyson()
  const studio=new T.Group();studio.rotation.y=-Math.PI/2;studio.position.set(1.55,0,0);scene.add(studio)
  const targets:Record<string,T.Group>={},materials=new Map<number,T.Material>()
  function mat(color:Mat){
@@ -171,7 +173,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  const sponsor=group('sponsor',scene,1.87,.55,1.288);sponsor.rotation.y=-Math.PI/2
  const spin=marquee(sponsor,t,lite,reduced)
  group('bed',scene,-1.17,.08,.05);group('rack',scene,1.79,.032,1.68)
- const furnishings=await interior(scene,targets,lite,reduced,mix,progress)
+ const furnishings=await interior(scene,targets,lite,reduced,mix,dyson,progress)
  progress?.(85)
  const orangeLight=new T.PointLight(0xff4a02,.13,.69),under=new T.PointLight(0x0822ff,.68,1.58)
  orangeLight.position.set(.29,.262,-.29);under.position.set(.12,-.32,-.23);studio.add(orangeLight,under)

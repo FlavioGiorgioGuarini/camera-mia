@@ -36,7 +36,7 @@ export function interiorMaps(lite:boolean){
 }
 
 // Calibration from the scan: room coordinates in metres, origin at desk surface.
-export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite:boolean,reduced:boolean,mix:T.Vector3,progress?:(percent:number)=>void){
+export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite:boolean,reduced:boolean,mix:T.Vector3,model:Promise<T.Group|undefined>,progress?:(percent:number)=>void){
  const house=new T.Group();scene.add(house)
  const [oak,norm,rough,weave,thread]=interiorMaps(lite)
  const color=(c:number,props:T.MeshStandardMaterialParameters={})=>new T.MeshStandardMaterial({color:c,...props})
@@ -125,7 +125,7 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  const holder=group(-1.78,-.31,-.85)
  box(holder,paper,0,0,0,.395,.039,.249,.012)
  for(const d of [-1,1])box(holder,nickel,d*.161,-.211,0,.021,.416,.197)
- const fan=bedside(night,holder,lite,reduced)
+ const fan=bedside(night,holder,lite,reduced,model)
  targets.fan=fan.base
  // Cantilever chairs, garments, shoes and cases visible in the reverse angles.
  for(const d of [-1,1]){
@@ -157,12 +157,12 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
   [0,2,3.8,.088,.56],[0,-2,3.8,.088,.56],[1.986,0,.112,3.8,.59],[-2.13,0,.114,3.8,.54]
  ],512)
  contact(night,0,.217,0,.683,.985,[
-  [-.102,.286,.169,.142,.86],[-.137,.295,.176,.198,.39],[.11,.107,.173,.124,.74,-.21],
+  [-.142,.298,.188,.188,.86],[-.151,.298,.202,.198,.39],[.11,.107,.173,.124,.74,-.21],
   [-.239,-.363,.083,.073,.74],[-.079,-.403,.064,.071,.73],[-.20,-.23,.061,.057,.69]
  ])
  contact(holder,0,.0195,0,.388,.239,[[.061,0,.087,.08,.84]],128)
  contact(seat,0,.001,0,.84,.83,[[0,0,.365,.36,.53]],128)
- const fixed=[house,windowFrame,...shutter.moving,seat,bed,stand,fan.base,fan.head]
+ const fixed=[house,windowFrame,...shutter.moving,seat,bed,stand,fan.base]
  for(const root of fixed){
   root.updateWorldMatrix(true,true)
   const sets=new Map<T.Material,T.Mesh[]>()
@@ -186,15 +186,13 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  const blue=new T.Color(0x6199ff),day=new T.Color(0xcce7ff)
  const reading=new T.PointLight(0xff7734,0,2.1,1.8)
  reading.position.set(-1.667,.105,1.59);house.add(reading)
- let initial=true,dusk=0,phase=0,spin=0
+ let initial=true,dusk=0
  function update(dt:number,c:T.Camera,dark:boolean,running:boolean,lowered:boolean,ajar:boolean){
   const toward=(a:number,b:number)=>reduced?b:T.MathUtils.damp(a,b,4,dt)
-  spin=toward(spin,Number(running))
-  if(!reduced&&spin>.003)phase=(phase+dt*spin)%(2*Math.PI/1.67)
   dusk=toward(dusk,Number(dark))
   const shade=shutter.tick(dt,c,dusk,lowered,ajar)
   daylight.value=(1-dusk)*(1-.72*shade)
-  fan.update(dusk,running,phase)
+  fan.update(dusk,running,dt)
   outside.color.lerpColors(day,blue,dusk)
   outside.intensity=(3.88-2.85*dusk)*(1-.92*shade)
   reading.intensity=.575*dusk
@@ -209,5 +207,8 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
   initial=false
   return shade
  }
+ // The room can still open on a slow connection. Keep loading the fan
+ // in the background when its transfer outlasts the other furniture.
+ await Promise.race([fan.ready,new Promise<void>(resolve=>setTimeout(resolve,350))])
  return Object.assign(update,{reflect:shutter.reflect})
 }

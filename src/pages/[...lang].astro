@@ -93,7 +93,7 @@ const digest=createHash('sha256').update(entrance).digest('base64')
 <template id="profiles">{Object.entries(site.links).filter(([,url])=>new URL(url).protocol==='https:').map(([name,url])=><a href={url} target="_blank" rel="noopener noreferrer">{name} ↗</a>)}</template>
 <dialog id="acknowledgements" aria-label={t.credits}>
  <button class="dismiss" aria-label={t.close}>×</button>
- <Credits t={t} base={base}/>
+ <Credits t={t} base={base} lang={lang}/>
 </dialog>
 <dialog id="visit" aria-label={t.room}>
  <Terminal room={t.myRoom} base={base} lang={lang}/>
