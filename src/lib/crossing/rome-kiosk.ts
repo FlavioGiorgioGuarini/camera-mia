@@ -20,9 +20,17 @@ function dispenser(w:World,root:T.Group){
   inlet.box(steel,0,.019*s,-.013,.152,.025,.026)
   inlet.box(rubber,0,.009*s,-.007,.142,.006,.014)
   inlet.box(black,.072*s,0,-.01,.012,.021,.02)
+  inlet.box(0x818b93,0,.03*s,.0005,.143,.001,.001)
+  for(const x of [-.066,.066]){
+   inlet.add(new T.CylinderGeometry(.003,.003,.001,8).rotateX(pi/2).translate(x,.02*s,.0005),0xb9c0c6)
+   inlet.box(black,x,.02*s,.001,.004,.00075,.0005,s*.66)
+  }
+  for(let i=-6;i<=6;i++)inlet.box(steel,i*.0088,.009*s,.00016,.002,.004,.0006)
  }
- inlet.box(0x50f1ac,0,-.015,.001,.116,.002,.001,0,true)
+ inlet.box(0x163a31,0,-.015,.0005,.118,.004,.001)
  inlet.finish()
+ const status=new T.Mesh(new T.PlaneGeometry(.116,.0026),new T.MeshBasicMaterial({color:0x50f1ac}))
+ gate.add(status)
  const pinch=group(gate),hand=foundry(w.high)(pinch)
  // Pinch at the right corner. Under the paper the index curves back
  // towards the wrist, leaving the rest of the engraving unobstructed.
@@ -67,6 +75,12 @@ function dispenser(w:World,root:T.Group){
  // the others stay compressed against the stop until the next roller pulse.
  return (time:number,count:number,settled:number)=>{
   const age=time-kiosk.start,active=!w.reduced&&age>=0&&settled<count
+  // The slot lights up from the left as each sheet clears the gate.
+  // Keep the full-width static signal in reduced motion.
+  const scan=active?ease(age,kiosk.feed-.349+settled*kiosk.step,kiosk.feed+settled*kiosk.step):1
+  status.scale.x=.22+.78*scan
+  status.position.set((status.scale.x-1)*.058,-.015,.0012)
+  status.material.color.setHex(active?0xc1ffdf:0x50f1ac)
   const lift=1-ease(age,0,.443),release=ease(age,.477,.757)
   const rise=.493*(1-ease(age,0,.235))
   const lateral=lift*.022
@@ -106,7 +120,13 @@ function receipt(unit:T.Group,cost:(n:number)=>string){
  const ink=printMap(256,512,()=>{})
  const geo=new T.PlaneGeometry(.079,.156,1,16)
  const v=geo.getAttribute('position') as T.BufferAttribute,uv=geo.getAttribute('uv') as T.BufferAttribute
- const slip=new T.Mesh(geo,new T.MeshBasicMaterial({map:ink,side:T.DoubleSide}))
+ const tint=new T.BufferAttribute(new Float32Array(v.count*3),3)
+ for(let j=0;j<=16;j++){
+  const ambient=.69+.31*(1-Math.exp(-j*.68))
+  for(let i=0;i<2;i++)tint.setXYZ(j*2+i,ambient,ambient,ambient)
+ }
+ geo.setAttribute('color',tint)
+ const slip=new T.Mesh(geo,new T.MeshBasicMaterial({map:ink,vertexColors:true,side:T.DoubleSide}))
  slip.position.copy(printer);slip.name='TM-T20II';slip.visible=false
  geo.boundingSphere=new T.Sphere(vec(0,-.06,.04),.13)
  unit.add(slip)
@@ -171,6 +191,12 @@ export function register(w:World,shop:T.Group,a:Art){
  round(rubber,-.106,.704,.244,.102,.069,.021,.006)
  round(steel,-.106,.669,.256,.108,.013,.033,.004)
  body.box(0x444950,-.106,.735,.256,.094,.009,.006)
+ for(let j=-5;j<=5;j++)body.box(steel,-.106+j*.008,.696,.255,.002,.032,.002)
+ body.box(0x90959a,-.106,.674,.273,.097,.001,.001)
+ for(const x of [-.163,-.049])for(const y of [.755,.955]){
+  body.add(new T.CylinderGeometry(.0032,.0032,.002,8).rotateX(pi/2).translate(x,y,.242),steel)
+  body.box(rubber,x,y,.243,.004,.001,.0005,1.1)
+ }
  round(steel,mouth.x,.891,.204,.167,.136,.047,.012)
  round(black,mouth.x,.875,.226,.155,.066,.028,.007)
  body.box(0x1d2129,mouth.x,.848,.241,.136,.004,.005)
@@ -188,6 +214,13 @@ export function register(w:World,shop:T.Group,a:Art){
  round(shell,.043,1.399,0,.24,.805*scale,.102,.016)
  // Large, gusseted side bracket on the SelfPay cabinet.
  round(shell,.354,.951,.012,.327,.023,.321,.008)
+ // Support the printer stack across the gap above the cantilever.
+ body.box(steel,.285,.968,0,.141,.011,.158)
+ body.box(shell,.285,1.055,0,.116,.165,.138)
+ body.box(0x8e999e,.285,1.137,0,.119,.006,.144)
+ for(const dir of [-1,1]){
+  for(let j=-3;j<=3;j++)body.box(0x687780,.285+.058*dir,1.055+j*.012,0,.001,.002,.088)
+ }
  for(const s of [-1,1]){
   const z=s*.146
   body.panel(0xc9d2db,[[.198,.908,z],[.508,.94,z],[.198,.94,z]])
@@ -235,6 +268,8 @@ export function register(w:World,shop:T.Group,a:Art){
   }
   body.box(black,.285,1.439,.206*s,.097,.022,.008)
   body.box(0x878d9e,.285,1.427,.207*s,.096,.003,.004)
+  for(let j=-3;j<=3;j++)body.box(black,.285+j*.013,1.539,.2055*s,.008,.003,.0015)
+  body.box(0xc3cdd1,.285,1.461,.206*s,.116,.0015,.002)
   if(s<0){
    body.box(0x535960,.285,1.439,-.211,.092,.017,.003)
    const rear=group(unit,.285,1.386,-.206)
@@ -260,9 +295,35 @@ export function register(w:World,shop:T.Group,a:Art){
    const canvas=map.image as HTMLCanvasElement
    const c=canvas.getContext('2d')!,{width:b,height:h}=canvas
    const blue=c.createLinearGradient(0,0,b,h)
-   blue.addColorStop(0,'#2747f1');blue.addColorStop(1,paid?'#006a58':'#075aef')
+   blue.addColorStop(0,paid?'#052e41':'#112b84')
+   blue.addColorStop(.58,paid?'#006a58':'#1152d4')
+   blue.addColorStop(1,paid?'#005643':'#0a368c')
    c.fillStyle=blue;c.fillRect(0,0,b,h)
-   c.fillStyle='#ffffff49';c.beginPath();c.moveTo(b*.74,0);c.lineTo(b,0);c.lineTo(b,h);c.lineTo(0,h);c.lineTo(0,h*.51);c.fill()
+   const glass=c.createLinearGradient(0,0,b*.66,h*.49)
+   glass.addColorStop(0,'#c6ebff32');glass.addColorStop(.36,'#d7f0ff08')
+   glass.addColorStop(.381,'#d7f0ff17');glass.addColorStop(.41,'#d7f0ff17')
+   glass.addColorStop(.422,'#d7f0ff07');glass.addColorStop(1,'#c1dfff00')
+   c.fillStyle=glass;c.fillRect(0,0,b,h)
+   c.strokeStyle='#020c271f';c.lineWidth=7;c.strokeRect(0,0,b,h)
+   c.fillStyle='#bddbff70'
+   c.fillRect(b*.16,h*(large?.58:.19),b*.68,1)
+   if(large){
+    // A three-leaf receipt pictogram needs no new localized labels.
+    const y=h*.288
+    c.save();c.translate(b*.5,y)
+    c.lineWidth=4;c.lineCap='round';c.lineJoin='round'
+    c.strokeStyle='#d5efff';c.beginPath()
+    c.arc(0,0,66,0,2*pi);c.stroke()
+    if(paid){
+     c.lineWidth=7;c.beginPath();c.moveTo(-26,0);c.lineTo(-8,18);c.lineTo(28,-20);c.stroke()
+    }else{
+     c.strokeRect(-25,-36,50,72)
+     for(let j=-2;j<=2;j++){
+      c.beginPath();c.moveTo(-13,j*11);c.lineTo(j===2?3:14,j*11);c.stroke()
+     }
+    }
+    c.restore()
+   }
    c.fillStyle='white';c.textAlign='center'
    c.font='900 '+(large?32:17)+'px sans-serif'
    c.fillText('CASHMATIC',b*.5,h*(large?.444:.905))

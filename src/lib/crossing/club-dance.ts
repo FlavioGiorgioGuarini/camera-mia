@@ -42,6 +42,8 @@ export function dance(parent:T.Group,high:boolean,w:World){
  const limb=new Plate().tube([0,0,0],[0,1,0],1,soot,foil,.68,6)
  limb.tube([0,.087,0],[0,.55,0],1.11,0xffffff,cloth,.96,6)
  const limbs=many(limb,total*8)
+ // Plate.tube runs from y=0 to 1. bar() places each shaft at its midpoint.
+ limbs.geometry.translate(0,-.5,0)
  const feet=many(new Plate().box(0,0,.033,.158,.115,.286,soot).box(0,-.033,.044,.168,.034,.268,0xffffff,cloth),total*2)
  const hands=many(new Plate().oval(0,0,0,.076,.114,.065,steel,foil,6),total*2)
  const hips=many(new Plate().box(0,0,0,.355,.182,.225,steel,foil),total)
@@ -88,7 +90,10 @@ export function dance(parent:T.Group,high:boolean,w:World){
    const {x,z,height:h,style,rest,offset,delay}=crowd[i]
    const stop=smooth(turn,delay,.67+delay),watch=smooth(turn,.05+delay,.56+delay)
    const k=quiet?0:1-stop
-   const pulse=beat*.5+offset,sw=sin(pulse),kick=cos(pulse*2)
+   // Weight alternates on the half beat. A slower counterphrase passes
+   // through the rows while the gaze still locks onto the viewer on cue.
+   const counter=sin(beat*.0625+offset*.39)
+   const pulse=beat*.5+offset+.16*counter,sw=sin(pulse),kick=cos(pulse*2)
    const angle=Math.atan2(eye.x-x,eye.z-z)
    const rise=Math.atan2(eye.y-floor-1.6,Math.hypot(eye.x-x,eye.z-z))
    // Pick a turn direction once for each row so a moving camera cannot
@@ -96,11 +101,13 @@ export function dance(parent:T.Group,high:boolean,w:World){
    const arc=angle-rest-(z< -15.53?2*PI:0)
    const yaw=rest+arc*stop+.174*sin(t*.71+i)*k
    const C=cos(yaw),S=sin(yaw)
-   const sway=.115*k*sw,hip=floor+h*(.822+(.073*kick-.056)*k)
+   const sway=(.112*sw+.032*counter)*k,hip=floor+h*(.822+(.073*kick-.056)*k)
    const X=x+sway*C,Z=z-sway*S,top=hip+.412*h
    put(hips,i,X,hip,Z,yaw,0,sw*.1*k,h)
    const tx=X+C*sway*.38+S*.054*k,tz=Z-S*sway*.38+C*.054*k
-   put(chest,i,tx,top,tz,yaw+.21*k*sw,.16*k-.18*rise*stop,-.14*k*sw,h)
+   const twist=yaw+.215*k*sin(pulse-.4)+.083*k*counter
+   const cs=cos(twist),sn=sin(twist)
+   put(chest,i,tx,top,tz,twist,.16*k-.18*rise*stop,-.14*k*sw,h)
    const pitch=.2*k*sin(pulse*2-.48)-rise*watch
    put(heads,i,tx+S*.038,top+.443*h,tz+C*.038,rest+arc*watch+.28*k*sw,pitch,.17*offset*watch/PI+.18*k*sw,h)
    for(let j=0;j<2;j++){
@@ -112,22 +119,30 @@ export function dance(parent:T.Group,high:boolean,w:World){
     put(feet,index,fx,fy,fz,toe+s*.13,0,0,1)
     const hx=X+C*s*.126,hz=Z-S*s*.126
     const l2=(hx-fx)**2+(hip-fy)**2+(hz-fz)**2
-    const bent=Math.sqrt(Math.max(.004,(h*.471)**2-l2*.25))
-    const mx=(fx+hx)*.5+S*bent,mz=(fz+hz)*.5+C*bent,my=(hip+fy)*.5
+    // Both shins have equal reach. Project the knee pole onto the plane
+    // normal to the hip-to-sole vector before bending it on the turn.
+    const dot=(S*(hx-fx)+C*(hz-fz))/l2
+    const bent=Math.sqrt(Math.max(0,(h*.471)**2-l2*.25)/Math.max(.05,1-dot*dot*l2))
+    const mx=(fx+hx)*.5+(S-dot*(hx-fx))*bent,mz=(fz+hz)*.5+(C-dot*(hz-fz))*bent
+    const my=(hip+fy)*.5-dot*(hip-fy)*bent
     bar(index*4,.083,hx,hip,hz,mx,my,mz)
     bar(index*4+1,.069,mx,my,mz,fx,fy,fz)
-    const wave=sin(pulse+s*.71)
+    const wave=sin(pulse+s*.71-.24*counter)
     const highHand=style===0||(style===1&&s>0)
-    const lift=k*(highHand?1.14+.26*wave:style===2?.55+.46*wave:.22+.31*wave)
-    const ax=tx+C*.236*s,ay=top+.117,az=tz-S*.236*s
-    const spread=.19+.116*lift,forward=.112+.094*lift
-    const ex=ax+C*s*spread+S*forward,ez=az-S*s*spread+C*forward,ey=ay-.294+lift*.337
-    const extend=.113+k*(highHand?.036:.152)
-    const px=ex+S*extend-C*.128*s*lift,pz=ez+C*extend+S*.128*s*lift
-    const py=ey-.285+.519*smooth(lift,.012,.825)
+    const lift=k*(highHand?1.13+.28*wave:style===2?.55+.46*wave:.22+.31*wave)
+    const ax=tx+cs*.223*h*s,ay=top+h*(.117-.036*sw*s*k),az=tz-sn*.223*h*s
+    const spread=s*(.127+.102*lift),forward=.097+.098*lift,up=-.29+lift*.385
+    const upper=h*.329/Math.sqrt(spread*spread+forward*forward+up*up)
+    const ex=ax+(cs*spread+sn*forward)*upper,ez=az+(-sn*spread+cs*forward)*upper,ey=ay+up*upper
+    const fold=lift+.128*k*sin(pulse-.62+s)
+    const cross=-s*(.038+.128*fold),extend=.09+k*(highHand?.039:.155)
+    const raise=-.267+.58*smooth(fold,.024,.923)
+    const fore=h*.305/Math.sqrt(cross*cross+extend*extend+raise*raise)
+    const px=ex+(sn*extend+cs*cross)*fore,pz=ez+(cs*extend-sn*cross)*fore
+    const py=ey+raise*fore
     bar(index*4+2,.067,ax,ay,az,ex,ey,ez)
     bar(index*4+3,.063,ex,ey,ez,px,py,pz)
-    put(hands,index,px,py,pz,yaw,.28,0,h)
+    put(hands,index,px,py,pz,twist,.28-.5*fold,s*.35*fold,h)
    }
   }
   for(const m of [chest,hips,heads,limbs,hands,feet])m.instanceMatrix.needsUpdate=true

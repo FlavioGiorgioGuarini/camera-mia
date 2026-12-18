@@ -1,10 +1,42 @@
 import {award} from '../awards-game'
 import {visitors} from './visitors'
+import {consoleReach} from './night-reach'
 import * as T from 'three'
 import {planet,stars,sky,ship,group,shape,line,flare,mesh,put,neon,pigment,tau,V,ease,limit} from './orbit'
 import type {World,Frame} from './api'
 import {bariMap} from './bari-map'
 import {copy} from './beyond'
+
+// One luminous strip per side of the cabin. The tabs follow the same target
+// direction, course and repair fraction as the controls and HUD.
+function helm(attic:T.Group,s:number){
+ const panel=group(attic,s*2.28,-.835,-2.14)
+ panel.rotation.y=-s*.48
+ const bars=new T.InstancedMesh(new T.BoxGeometry(),neon(0xffffff),35)
+ const tmp=new T.Object3D(),color=new T.Color(),ice=new T.Color(0x86edf2),warm=new T.Color(0xffc890)
+ panel.add(bars)
+ function key(i:number,x:number,z:number,width:number,depth:number,angle=0){
+  tmp.position.set(s*x,.022,z);tmp.rotation.set(0,angle*s,0)
+  tmp.scale.set(width,.042,depth);tmp.updateMatrix()
+  bars.setMatrixAt(i,tmp.matrix);bars.setColorAt(i,ice)
+ }
+ for(let i=0;i<21;i++)key(i,-1.34+.084*i,.28,.044,i%5?.101:.223)
+ for(let i=0;i<8;i++){
+  const a=i*tau/8
+  key(21+i,-.82+.104*Math.cos(a),.544+.104*Math.sin(a),.052,.036,-a)
+ }
+ for(let i=0;i<6;i++)key(29+i,-.21+.068*(i%3),.52+(i<3?-1:1)*.063*(1-(i%3)*.33),.062,.04)
+ return {panel,show(phase:number,dir:number,course:number,charge:number,voice:number){
+  const called=phase===1&&dir===s,correct=course*s>.25
+  for(let i=0;i<21;i++){
+   const on=phase===2?i<Math.round(21*charge):phase===1?i<11+Math.round(course*s*10):i<4+voice*16
+   bars.setColorAt(i,color.copy(called&&!correct?warm:ice).multiplyScalar(on?.81:.105))
+  }
+  for(let i=0;i<8;i++)bars.setColorAt(21+i,color.copy(ice).multiplyScalar(phase===2&&i<charge*8?.98:.21))
+  for(let i=29;i<35;i++)bars.setColorAt(i,color.copy(correct?ice:warm).multiplyScalar(called?.95:.085))
+  bars.instanceColor!.needsUpdate=true
+ }}
+}
 
 export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
  const {scene,camera:c}=w,t=copy(w.lang)
@@ -20,21 +52,25 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
  put(space,new T.HemisphereLight(0xb9c9ff,0xd58455,.51))
  flare(space,0xb7d2ff,72,48,-217,158)
  const black=ship(space);black.position.set(53,0,-112)
- const shell=pigment(0x222632,.44),silver=pigment(0x74777b,.29),eye=pigment(0x080c10,.39,.09),led=neon(0x84f6ff)
+ const shell=pigment(0x222632,.44),silver=pigment(0x74777b,.29),led=neon(0x84f6ff)
  const arch=mesh(attic,new T.TorusGeometry(3.43,.17,12,120),shell,0,0,-3.9)
  arch.scale.x=1.8
  for(const s of [-1,1]){
   line(attic,shell,.14,[[s*4,-3.2,-4],[s*4.3,1,-4],[s*2.7,3.8,-4]])
   const dash=shape(attic,shell,s*2.28,-1.62,-2.14,3.14,1.52,1.4,true);dash.rotation.y=-s*.48
-  for(let j=0;j<21;j++)shape(dash,j%4?led:eye,-.38+.039*j,.507,Math.cos(j*2.5)*.17,.022,.005,.08,true)
  }
  const grey=await visitors()
  const hosts=[-1,1].map(s=>{
   const host=grey.actor(attic,s>0?0xc1bcb4:0xacaabf,false,s*.94)
   host.g.scale.setScalar(.91+s*.028)
-  return {...host,s}
+  const {panel,show}=helm(attic,s)
+  const tap=consoleReach(host.limbs[s>0?1:0],panel)
+  return {...host,s,show,tap}
  })
- put(attic,new T.PointLight(0x8ab2f7,7,5),0,.41,.13)
+ const consoleLight=put(attic,new T.PointLight(0x8ab2f7,7,5),0,.41,.13)
+ const turns=[1,-1,1,-1]
+ const cold=new T.Color(0x8ab2f7),whole=new T.Color(0x98f1da)
+ let shoulder=0
  const crack=flare(space,0xff682c,0,0,-82,28)
  crack.scale.set(27,128,1)
  const rings=Array.from({length:7},(_,i)=>mesh(space,new T.TorusGeometry(2,.032,5,50),i%2?led:silver))
@@ -61,11 +97,20 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
    black.rotation.y=f.time*.88
    black.position.z=-45;black.position.x=phase===1?ease(time,0,8)*-61+34:27
    black.position.y=8+Math.sin(time)*2;black.scale.setScalar(phase===1?3.5:1.55)
-   hosts.forEach(({animate,g,s},i)=>{
+   const dir=turns[count]??0
+   shoulder=T.MathUtils.damp(shoulder,Number(phase===1),8,f.dt)
+   consoleLight.color.copy(cold).lerp(whole,charge)
+   consoleLight.position.x=w.reduced?0:side*.31*shoulder
+   hosts.forEach(({animate,g,s,tap,show,skull},i)=>{
+    const voice=w.audio?.face?.(i===0?'greyA':'greyB')
+    const stress=voice?.stress??0,gain=w.reduced?0:1
     g.position.set(s*(portrait?1.03:1.55),-2.17,-2.36)
-    const turn=-s*(.53+(phase===1?1.54:.175*Math.sin(f.time+i)))
-    g.rotation.y=turn
-    animate(f.time+i*1.72,0,w.audio?.face?.(i===0?'greyA':'greyB'),-s*.18)
+    g.rotation.y=-s*(.53+1.54*shoulder+.175*Math.sin(f.time+i)*(1-shoulder)*gain)
+    g.rotation.z=.049*side*shoulder*gain
+    animate(f.time*gain+i*1.72,0,voice,-s*.18+.24*dir*shoulder*gain)
+    skull.rotation.x+=.12*charge-.052*stress*gain
+    show(phase,dir,side,charge,stress)
+    tap(-s*.82,.09+.041*(1-charge),.544,.61+.39*Math.max(charge,shoulder))
    })
    rings.forEach((g,i)=>{
     g.visible=phase===1
@@ -77,7 +122,6 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
     w.hud(t[0],t[1])
     if(time>=6||f.pressed||f.skip){w.line('',0);change(1)}
    }else if(phase===1){
-    const dir=[1,-1,1,-1][count]
     side=limit(side+f.dt*f.right*2.26,-1,1)
     if(!w.reduced)c.rotateZ(-.13*side)
     const span=w.mild?3.7:2.63

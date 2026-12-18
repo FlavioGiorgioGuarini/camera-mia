@@ -16,6 +16,11 @@ https://www.ingv.it/stampa-urp/ufficio-stampa/news/etna-i-dati-sismici-dell-etna
 
 Third party software and typefaces retain their own licences.
 
+Theatre upholstery · Velour Velvet · Poly Haven · CC0 1.0
+https://polyhaven.com/a/velour_velvet · https://polyhaven.com/license
+OpenGL normals and packed occlusion, roughness and albedo variation derived
+from the 2K scans. WebP at two resolutions for the seats, tiers and drapes.
+
 
 three
 The MIT License

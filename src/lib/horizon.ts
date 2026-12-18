@@ -4,6 +4,26 @@ import {windSea,windSlopes} from './sea-slope.ts'
 // A fictional coastline. The sea is in the same metre coordinate system as
 // the boats, so a change of viewpoint moves the waterline against the pier.
 export const tide=-4.5
+// Keep the float and the displaced vertices on the very same wave trains.
+const trains=[
+ [.36,1.24,1.75,.064],[-.72,.67,1.04,.031],
+ [.82,2.98,2.64,.017],[1.67,-4.16,2.87,.008]
+]
+export function waterline(x:number,z:number,t:number){
+ let level=0
+ for(let i=0;i<trains.length;i++){
+  const k=trains[i]
+  level+=k[3]*Math.sin(k[0]*x+k[1]*z+k[2]*t)
+ }
+ return level
+}
+// One disturbance per window. No extra pass or transparent coplanar ring.
+const floats=new WeakMap<T.Object3D,T.Vector4>()
+export function floatWake(frame:T.Object3D){
+ let v=floats.get(frame)
+ if(!v){v=new T.Vector4(0,0,0,0);floats.set(frame,v)}
+ return v
+}
 function grain(){
  const dim=256,data=new Uint8Array(dim*dim*4)
  let seed=812
@@ -95,6 +115,7 @@ const waves=common+windSlopes+`
 varying vec2 tilt;
 varying vec4 projected;
 uniform sampler2D reflection;
+uniform vec4 wake;
 void main(){
  vec3 ray=world-cameraPosition;
  vec3 view=normalize(ray);
@@ -107,15 +128,39 @@ void main(){
  choppy+=.26*(texture2D(field,(p*13.9-drift*9.3)/256.).ra-.5);
  // Preserve the procedural surface behind a slow or unavailable image.
  if(waveReady)choppy=mix(choppy,chopNormal(xy,time),.84);
- vec3 normal=normalize(vec3(tilt.x+.193*choppy.x,1.,tilt.y+.249*choppy.y));
+ // Filter the narrowest glints at grazing angles. The float launches
+ // two trains of capillary waves when it lands and as the line goes taut.
+ float footprint=length(fwidth(xy));
+ vec2 slope=tilt+vec2(.193,.249)*choppy;
+ float froth=0.;
+ if(wake.w>0.&&dot(xy-wake.xy,xy-wake.xy)<10.){
+  vec2 delta=xy-wake.xy;
+  float dist=length(delta);
+  float q=dist+.023*choppy.y;
+  vec2 gap=q-vec2(.04,.018)-vec2(.98,1.19)*vec2(wake.z,wake.z-.84);
+  float radius=.052+min(.065,.65*footprint);
+  vec2 rings=exp(-abs(gap)*2.65)*smoothstep(vec2(-.84),vec2(-.05),gap);
+  rings.y*=smoothstep(.84,.9,wake.z);
+  float ripple=dot(sin(43.*gap),rings)*wake.w;
+  slope+=.14*ripple*delta/max(.04,dist);
+  vec2 foam=1.-smoothstep(vec2(0.),vec2(radius),abs(gap));
+  froth=wake.w*dot(foam,rings)*clamp(.65+choppy.x,.15,.96);
+ }
+ vec3 normal=normalize(vec3(slope.x,1.,slope.y));
  vec3 r=reflect(view,normal);
- float fresnel=.063+.92*pow(1.-clamp(dot(-view,normal),.0,1.),4.);
+ float fresnel=.021+.963*pow(1.-clamp(dot(-view,normal),.0,1.),5.);
  float caustic=.45+.35*choppy.y+.15*n(xy*.43);
  vec3 water=mix(vec3(.016,.253,.309)*caustic,vec3(.003,.012,.033),dusk);
+ // Backlit crests take on more of the colour of the shallow water.
+ float crest=smoothstep(.011,.102,world.y-origin.y+4.5);
+ float back=clamp(dot(view,sun),0.,1.);
+ water+=vec3(.01,.106,.101)*crest*(.36+back*back)*(1.-.94*dusk);
  vec3 c=mix(water,.47*sky(r)*vec3(.59,.87,1.),fresnel);
  float a=length(r-sun);
  vec3 glitter=mix(vec3(8.5,4.23,1.64),vec3(1.09,1.96,2.86),dusk);
- c+=glitter*(exp(-a*16.)*.34+smoothstep(.928,1.,1.-a)*1.91);
+ float blur=smoothstep(.04,.7,footprint);
+ float glint=1.-smoothstep(.003,.073+.058*blur,a);
+ c+=glitter*(exp(-a*16.)*.34+glint*mix(1.91,.73,blur));
  // Broadband reflections of the sea wall and of the revolving harbour light.
  float x=xy.x*(37./max(1.,-xy.y))+choppy.x*1.34;
  float jetty=(1.-smoothstep(-7.9,-6.2,x))*smoothstep(-42.,-33.,xy.y);
@@ -129,6 +174,7 @@ void main(){
  float sheen=.52*(1.-smoothstep(.97,1.,glare))*(1.-smoothstep(-2.,-.3,xy.y));
  c=c*(1.-pier.a*sheen)+pier.rgb*sheen*.87;
  c+=vec3(1.85,.56,.11)*dusk*jetty*(.65+blink)*tower*max(.0,choppy.y+.18);
+ c=mix(c,mix(vec3(1.09,1.42,1.38),vec3(.12,.23,.27),dusk),froth);
  c=mix(c,mix(vec3(.61,.73,.77),vec3(.017,.044,.08),dusk),smoothstep(74.,230.,length(ray)));
  gl_FragColor=vec4(c,1.);
 `+output
@@ -148,13 +194,10 @@ const swell=`
  void main(){
   vec3 p=position;
   tilt=vec2(0.);
-  swell(p,vec2(.36,1.24),1.75,.064);
-  swell(p,vec2(-.72,.67),1.04,.031);
-  swell(p,vec2(.82,2.98),2.64,.017);
-  swell(p,vec2(1.67,-4.16),2.87,.008);
+  ${trains.map(([x,z,rate,a])=>`swell(p,vec2(${x},${z}),${rate},${a});`).join('\n  ')}
 `+finish+'projected=gl_Position;}'
 export function horizon(root:T.Group,lite:boolean,reflection:T.Texture){
- const uniforms={...windSea(lite),reflection:{value:reflection},time:{value:0},dusk:{value:0},field:{value:grain()},origin:{value:root.getWorldPosition(new T.Vector3())}}
+ const uniforms={...windSea(lite),wake:{value:floatWake(root.parent??root)},reflection:{value:reflection},time:{value:0},dusk:{value:0},field:{value:grain()},origin:{value:root.getWorldPosition(new T.Vector3())}}
  function surface(geometry:T.BufferGeometry,fragment:string,vertex:string){
   const material=new T.ShaderMaterial({uniforms,fragmentShader:fragment,
    vertexShader:'varying vec3 world; uniform float time;'+vertex})

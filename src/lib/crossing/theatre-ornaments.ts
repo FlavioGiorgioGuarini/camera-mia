@@ -1,8 +1,29 @@
 import * as T from 'three'
+import {base} from '../base.ts'
 
 const {PI,sin,cos}=Math
 const tau=2*PI
 type Brush=CanvasRenderingContext2D
+
+// Two instanced batches, shared falloff. The apron and the steps are at
+// different heights. Keep the footprints on each supporting plane.
+const feet=new WeakMap<T.Scene,T.MeshBasicMaterial>()
+export function contact(scene:T.Scene){
+ let material=feet.get(scene)
+ if(!material){
+  const n=32,rgba=new Uint8Array(n*n*4).fill(255)
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+   const d=Math.hypot((x+.5)/n*2-1,(y+.5)/n*2-1)
+   rgba[(y*n+x)*4+3]=Math.round(171*(1-T.MathUtils.smoothstep(d,.18,1)))
+  }
+  const map=new T.DataTexture(rgba,n,n)
+  map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipMapLinearFilter
+  map.generateMipmaps=true;map.needsUpdate=true
+  material=new T.MeshBasicMaterial({map,color:0x110810,transparent:true,depthWrite:false})
+  feet.set(scene,material)
+ }
+ return material
+}
 
 // All gilding, inlay and plaster are drawn on the device. The studies stay private.
 function theatrePaint(high:boolean){
@@ -169,6 +190,48 @@ function theatrePaint(high:boolean){
  return {boards,frieze,panels,sky,clock,labels,halo}
 }
 
+// One pair of maps per visit, shared across every tier and seat. Start with
+// neutral texels so a slow request can't black out the auditorium.
+const fabrics=new WeakMap<T.Scene,{surface:T.Texture;normal:T.Texture}>()
+export function upholstery(scene:T.Scene,high:boolean,chair=false){
+ const material=new T.MeshStandardMaterial({roughness:.96,vertexColors:chair,side:chair?T.FrontSide:T.DoubleSide})
+ if(typeof Image==='undefined'||typeof document==='undefined')return material
+ let maps=fabrics.get(scene)
+ if(!maps){
+  const load=(layer:string,neutral:string)=>{
+   const c=document.createElement('canvas');c.width=c.height=1
+   const ctx=c.getContext('2d')!
+   ctx.fillStyle=neutral;ctx.fillRect(0,0,1,1)
+   const tex=new T.Texture<HTMLCanvasElement|HTMLImageElement>(c)
+   tex.wrapS=tex.wrapT=T.RepeatWrapping
+   tex.anisotropy=high?4:1;tex.needsUpdate=true
+   const image=new Image()
+   image.onload=()=>{tex.image=image;tex.needsUpdate=true}
+   tex.addEventListener('dispose',()=>{image.onload=null})
+   image.src=base+'crossing/textiles/velour-'+(high?'full':'light')+'-'+layer+'.webp'
+   return tex
+  }
+  maps={surface:load('surface','#ffe6aa'),normal:load('normal','#8080ff')}
+  fabrics.set(scene,maps)
+ }
+ material.normalMap=maps.normal;material.normalScale.setScalar(.81)
+ material.roughnessMap=maps.surface
+ // R = cavity, G = roughness, B = dyed pile variation. Isolate the red
+ // upholstery by pigment to keep the seat's carved wood and brass distinct.
+ material.onBeforeCompile=s=>{
+  s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+   #include <roughnessmap_fragment>
+   float pile=smoothstep(.002,.012,diffuseColor.b-diffuseColor.g);
+   float napShade=(.74+.39*texelRoughness.b)*(.68+.32*texelRoughness.r);
+   diffuseColor.rgb*=mix(1.,napShade,pile);
+   roughnessFactor=mix(.5,roughnessFactor,pile);`)
+  .replace('#include <opaque_fragment>',`
+   float rim=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
+   outgoingLight+=diffuseColor.rgb*(.08+.81*rim*rim)*pile;
+   #include <opaque_fragment>`)
+ }
+ return material
+}
 const painted=new WeakMap<T.Scene,ReturnType<typeof theatrePaint>>()
 export function workshop(scene:T.Scene,high:boolean,name:string){
  const hall=new T.Group();hall.name=name;scene.add(hall)
@@ -182,13 +245,7 @@ export function workshop(scene:T.Scene,high:boolean,name:string){
  relief.bumpMap=maps.frieze;relief.bumpScale=.009
  timber.bumpMap=maps.boards;timber.bumpScale=.004
  timber.roughnessMap=maps.boards
- const velvet=finish(.96)
- velvet.onBeforeCompile=s=>{
-  s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
-   float nap=1.0-abs(dot(normal,normalize(vViewPosition)));
-   outgoingLight+=vec3(.132,.031,.023)*nap*nap;
-   #include <opaque_fragment>`)
- }
+ const velvet=upholstery(scene,high)
  const light=new T.MeshBasicMaterial({color:0xfff2c9,toneMapped:false})
  const crystal=new T.MeshStandardMaterial({roughness:.21,metalness:.1,transparent:true,opacity:.27,depthWrite:false,emissive:0xffb762,emissiveIntensity:.7})
  const lit=new T.MeshBasicMaterial({map:maps.halo,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.54,side:T.DoubleSide,forceSinglePass:true})

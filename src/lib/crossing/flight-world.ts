@@ -140,7 +140,9 @@ varying float id;
 void main(){
   vec4 p=instanceMatrix*vec4(position,1.);
   vec3 size=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
-  pane=uv*vec2((abs(normal.x)>.5?size.z:size.x)*1.17,size.y*.97);
+  vec2 span=vec2(abs(normal.x)>.5?size.z:size.x,size.y);
+  float type=fract(float(gl_InstanceID)*.618034);
+  pane=uv*max(vec2(1.),floor(span*vec2(.53+.45*type,.48+.14*type)+.5));
   world=(modelMatrix*p).xyz;
   norm=normal;
   id=float(gl_InstanceID);
@@ -161,22 +163,59 @@ void main(){
   float height=clamp(world.y/78.,0.,1.);
   vec3 wall=mix(vec3(.042,.039,.043),vec3(.056,.136,.181),individuality);
   wall*=.39+height*.42;
-  vec2 cell=fract(pane);
-  float light=hash(floor(pane)+vec2(id,3.54*id));
-  float rib=step(.24,cell.x)*step(.26,cell.y)*step(cell.y,.87)*step(cell.x,.88);
-  float power=step(.63+.14*individuality,light);
+  vec2 cell=fract(pane),room=floor(pane);
+  vec2 aa=clamp(fwidth(pane),.001,.48);
+  float office=smoothstep(.35,.67,individuality);
+  vec2 border=mix(vec2(.19,.21),vec2(.052,.09),office);
+  vec2 edge=min(cell,1.-cell);
+  vec2 paneMask=smoothstep(border-aa*.5,border+aa*.5,edge);
+  float rib=paneMask.x*paneMask.y;
+  float light=hash(room+vec2(id,3.54*id));
+  float storey=hash(vec2(room.y,id+4.3));
+  float power=smoothstep(.55,.65,mix(light,storey,.36*office));
   vec3 v=normalize(cameraPosition-world);
-  float sunset=pow(max(0.,dot(reflect(-v,norm),normalize(vec3(-.6,.24,-1.)))),12.);
-  vec3 tint=mix(vec3(1.,.47,.1),vec3(.34,.62,.89),step(.8,individuality));
-  vec3 windows=power*tint*(.16+.64*light)+wall*.39+vec3(.58,.25,.07)*sunset;
-  vec3 color=mix(wall,windows,rib*.9);
-  color+=float(norm.y>.5)*.084;
+  vec3 ray=reflect(-v,norm);
+  float sunset=pow(max(0.,dot(ray,normalize(vec3(-.6,.24,-1.)))),12.);
+  float facing=abs(dot(v,norm));
+  float interior=cell.x+.135*dot(v,cross(norm,vec3(0,1,0)))/max(.26,facing);
+  float curtain=mix(.18,1.,smoothstep(.65*fract(17.*light)-.08,.65*fract(17.*light)+.05,interior));
+  float shade=(.35+.65*cell.y)*mix(curtain,1.,office*.45);
+  float ledge=1.-smoothstep(.02,.04+aa.y,edge.y);
+  float fin=1.-smoothstep(.015,.05+aa.x,edge.x);
+  wall*=.64+.44*abs(norm.x)+.31*storey;
+  wall+=vec3(.027,.031,.04)*(ledge+.63*fin);
+  vec3 tint=mix(vec3(1.,.45,.115),vec3(.36,.65,.95),smoothstep(.64,.84,.71*individuality+.29*storey));
+  vec3 glass=vec3(.083,.136,.208)*(.19+.58*office+.29*height)*(.8+ray.y-.5*facing);
+  glass+=vec3(.49,.24,.12)*sunset*(1.-.7*night);
+  vec3 windows=power*tint*shade*(.19+.78*light)+wall*.23+max(glass,vec3(.002));
+  float coverage=(1.-2.*border.x)*(1.-2.*border.y);
+  vec3 color=mix(wall,windows,mix(rib,coverage,smoothstep(.23,.48,max(aa.x,aa.y))));
+  if(norm.y>.5)color=vec3(.085,.091,.115);
   float haze=smoothstep(54.,320.,distance(world,cameraPosition));
   color=mix(color,mix(vec3(.52,.26,.177),vec3(.126,.095,.15),night),haze);
   #ifdef MIRROR
     color*=.54;
   #endif
   gl_FragColor=vec4(color,1.);
+  #include <colorspace_fragment>
+}`
+// Rain-darkened quay slabs with expansion joints and a wet waterline.
+const quayFrag=`
+varying vec3 world,norm;
+uniform float night;
+${flow}
+void main(){
+  vec2 p=abs(norm.y)>.5?world.xz:vec2(world.x+world.z,world.y*2.);
+  p*=vec2(.32,.54);
+  vec2 gap=abs(fract(p)-.5);
+  float joint=smoothstep(.456,.49,max(gap.x,gap.y));
+  float pool=noise(p*.57+4.*noise(p*.23));
+  vec3 wet=mix(vec3(.032,.025,.027),vec3(.085,.108,.142),smoothstep(.45,.7,pool));
+  float grain=hash(floor(p+.5));
+  vec3 color=wet*(.66+.36*grain+.17*noise(p*7.))*(1.-.65*joint);
+  color*=.34+.66*smoothstep(.17,1.3,world.y);
+  color+=vec3(.075,.035,.01)*pool*(1.-night);
+  gl_FragColor=vec4(mix(color,vec3(.12,.098,.133),smoothstep(70.,290.,distance(world,cameraPosition))),1.);
   #include <colorspace_fragment>
 }`
 class Strip{
@@ -215,15 +254,21 @@ export function harbour(scene:T.Scene,high:boolean,map:T.Texture){
   const skyLit=attach(scene,new T.HemisphereLight(0xffebdb,0x354465,1.53))
   const sun=attach(scene,new T.DirectionalLight(0xffad63,2.77),-30,55,-50)
   const rand=dice(9537),low=lamp(0xff994d)
-  const towers=new Strip(),wharves=new Strip(),struts=new Strip(),bulbs=new Strip()
+  const towers=new Strip(),wharves=new Strip(),quays=new Strip(),struts=new Strip(),bulbs=new Strip()
   for(let z=70;z> -1480;z-=15){
     for(const side of [-1,1]){
       const bay=9*Math.sin(z*.038+side*2)+7*Math.cos(z*.051)
       const x0=38+bay
       const island=Math.sin(z*.058+side*.8)+.5*Math.sin(z*.12)
       if(island>-.36){
-        wharves.add(side*(x0+42),.59,z,94,1.29,15.2)
-        for(let l=0;l<6;l++)bulbs.add(side*(x0-5.06),1.43,z+l*2.52-6.6,.16,.17,.24)
+        const edge=side*(x0-5)
+        quays.add(side*(x0+42),.59,z,94,1.29,15)
+        struts.add(edge,1.32,z,.3,.2,15)
+        if(high)struts.add(edge,1.94,z,.056,.067,15)
+        for(let l=0;l<6;l++){
+          if(high)struts.add(edge,1.65,z+l*2.52-6.6,.114,.64,.114)
+          bulbs.add(edge,high?2.03:1.47,z+l*2.52-6.6,.16,.17,.24)
+        }
       }
       for(let j=0;j<(high?8:5);j++){
         if(j<3&&island<=-.36||j===0&&rand()<.37)continue
@@ -292,6 +337,7 @@ export function harbour(scene:T.Scene,high:boolean,map:T.Texture){
   towers.flush(city,new T.ShaderMaterial({uniforms:u,vertexShader:towerVert,fragmentShader:towerFrag}))
   if(high)towers.flush(city,new T.ShaderMaterial({uniforms:u,defines:{MIRROR:1},side:T.BackSide,vertexShader:towerVert,fragmentShader:towerFrag}))
   struts.flush(city,steel);wharves.flush(city,stone);bulbs.flush(city,low)
+  quays.flush(city,new T.ShaderMaterial({uniforms:u,vertexShader:towerVert,fragmentShader:quayFrag}))
   return (z:number,clock:number,aspect:number,night:number,escape:number,lens:number,ending:number)=>{
     u.clock.value=clock;u.aspect.value=aspect;u.night.value=night
     u.escape.value=escape;u.lens.value=lens;u.ending.value=ending

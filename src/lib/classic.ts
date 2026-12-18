@@ -7,21 +7,39 @@ function tube(){
  return new T.ShaderMaterial({
   uniforms:{reveal:{value:0}},
   vertexShader:`varying vec2 coord;
-   void main(){coord=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   varying vec3 eyeRay;
+   void main(){
+    coord=uv;
+    vec4 point=modelViewMatrix*vec4(position,1.);
+    eyeRay=-point.xyz;
+    gl_Position=projectionMatrix*point;
+   }`,
   fragmentShader:`varying vec2 coord;
+   varying vec3 eyeRay;
    uniform float reveal;
    void main(){
     vec2 p=coord*2.-1.;
     float edge=dot(p*p,p*p);
-    float sheen=smoothstep(.57,1.12,p.y-.065*p.x*p.x);
+    // A broad light above the desk, reflected by curved, smoked CRT glass.
+    vec3 n=normalize(vec3(.157*p.x,.179*p.y,1.));
+    vec3 bounce=reflect(-normalize(eyeRay),n);
+    float arc=bounce.y-.36*bounce.x*bounce.x;
+    float sheen=smoothstep(.352,.535,arc);
+    float strip=exp(-abs(arc-.415)*68.)*exp(-abs(bounce.x+.086)*4.);
+    float rim=smoothstep(.84,1.,max(abs(p.x),abs(p.y)));
     vec3 glass=vec3(.006,.018,.021)+vec3(.013,.083,.05)*exp(-dot(p,p));
     glass+=vec3(.16,.18,.2)*sheen*(1.-.75*p.x*p.x);
-    glass+=vec3(.019,.023,.023)*smoothstep(.85,1.05,edge);
+    glass+=vec3(.075,.085,.094)*strip;
+    glass+=vec3(.012,.026,.031)*smoothstep(.85,1.05,edge);
+    glass*=1.-.52*rim;
     float grain=step(.5,fract((floor(gl_FragCoord.x/2.)+floor(gl_FragCoord.y/2.))*.5));
     vec3 image=mix(vec3(.38,.41,.38),vec3(.76,.78,.74),grain);
-    float lines=sin(gl_FragCoord.y*2.7)*.034;
+    // Wires are bonded to the display. Fade raster lines below Nyquist.
+    float raster=coord.y*342.;
+    float lines=sin(raster*6.283185)*.062*(1.-smoothstep(.24,.52,fwidth(raster)));
     vec3 light=mix(glass,image,smoothstep(.42,.64,reveal));
-    gl_FragColor=vec4(light*(1.+(lines-.17*edge)*(1.-smoothstep(.45,.94,reveal))),1.);
+    float power=1.-smoothstep(.45,.94,reveal);
+    gl_FragColor=vec4(light*(1.+(lines-.155*min(edge,1.))*power),1.);
    }`
  })
 }

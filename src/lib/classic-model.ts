@@ -32,8 +32,8 @@ function escutcheon(){
  const plate=document.createElement('canvas');plate.width=1024;plate.height=144
  const c=plate.getContext('2d')!
  c.fillStyle='#41403c';c.font='500 92px Helvetica, Arial, sans-serif'
- c.fillText('Macintosh',143,105)
- c.font='400 84px Helvetica, Arial, sans-serif';c.fillText('Classic',586,105)
+ c.fillText('Macintosh',143,105,414)
+ c.font='400 84px Helvetica, Arial, sans-serif';c.fillText('Classic',586,105,423)
  // A six-band signal meter, referencing the portfolio's own mark.
  for(let i=0;i<6;i++){
   const h=[48,78,111,85,62,38][i]
@@ -57,13 +57,24 @@ export function classicModel(crt:T.ShaderMaterial){
    vec3 chord=fract(vec3(floor(g).xyx)*vec3(.1031,.1029,.1099));
    chord+=dot(chord,chord.yzx+33.33);
    float grain=fract((chord.x+chord.y)*chord.z)-.5;
-   diffuseColor.rgb*=1.+grain*.142*(1.-smoothstep(.75,2.1,length(fwidth(g))));
-   float proximity=length(max(abs((point-vec2(0.,228.))/vec2(94.,69.5))-1.,0.));
-   totalEmissiveRadiance+=vec3(.001,.043,.018)*exp(-9.*proximity);
+   float resin=grain*(1.-smoothstep(.52,1.67,length(fwidth(g))));
+   vec2 rim=abs(casing.xy-vec2(0.,228.))-vec2(94.,69.5);
+   float rimDistance=length(max(rim,0.));
+   float rolloff=smoothstep(-3.,12.,rimDistance);
+   float lip=1.-smoothstep(0.,5.,rimDistance);
+   float edge=1.-smoothstep(.1,2.3,abs(rimDistance-8.1));
+   float foot=1.-smoothstep(43.,56.,casing.y);
+   vec2 bay=abs(casing.xy-vec2(46.,96.))-vec2(50.,4.);
+   float shadow=1.-smoothstep(.35,2.4,length(max(bay,0.)));
+   diffuseColor.rgb*=vec3(1.,.992,.972)+resin*.155;
+   diffuseColor.rgb*=1.-lip*.135+edge*.047-foot*.12-shadow*.32;
+   totalEmissiveRadiance+=vec3(.001,.049,.021)*(1.-rolloff);
+  `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+   roughnessFactor=clamp(roughnessFactor+.12*resin-.052*edge,.32,.71);
   `)
  }
  const box=(x:number,y:number,z:number,w:number,h:number,d:number,r:number,color:number)=>{
-  const mesh=new T.Mesh(r?new RoundedBoxGeometry(w,h,d,3,r):new T.BoxGeometry(w,h,d),
+  const mesh=new T.Mesh(r?new RoundedBoxGeometry(w,h,d,r<1?1:3,r):new T.BoxGeometry(w,h,d),
    new T.MeshStandardMaterial({color,roughness:.58}))
   mesh.position.set(x,y,z);group.add(mesh);return mesh
  }
@@ -83,10 +94,12 @@ export function classicModel(crt:T.ShaderMaterial){
  box(0,22,-136,241,43,246,4,0xb7af9c)
  box(0,40,-129,236,4,238,1,0x49453b)
  box(0,3,-126,233,6,218,2,0x302e29)
- for(const x of [-1,1]){
-  for(let i=0;i<12;i++)
-   box(121*x,279,-93-i*8,1,53,3.8,.47,0x554f44)
- }
+ // The moulded vents share a draw, including on the first frame.
+ const grille=new T.InstancedMesh(new RoundedBoxGeometry(1,53,3.8,1,.47),
+  new T.MeshStandardMaterial({color:0x554f44,roughness:.7}),24)
+ const vent=new T.Matrix4()
+ for(let n=0;n<24;n++)grille.setMatrixAt(n,vent.makeTranslation(n<12?-121:121,279,-93-(n%12)*8))
+ group.add(grille)
  // The bezel carries its own recessed disk mouth and eject pin.
  box(0,101,-.12,242,.85,.58,.21,0x5c584c)
  box(0,100,-.19,242,.72,.54,.19,0xe5e0cf)
@@ -130,6 +143,11 @@ export function classicModel(crt:T.ShaderMaterial){
     float bounce=exp(-dot(p/vec2(334.,406.),p/vec2(334.,406.)));
     float contact=ao(p-vec2(0.,-121.),vec2(112.,115.),33.)*ao(p-vec2(-6.,238.),vec2(179.,71.),18.);
     contact*=ao(p-vec2(231.,255.),vec2(24.,38.),16.);
+    // The coiled lead and mouse cord cast narrow, soft-edged contact shadows.
+    float lead=-231.-9.2*sin(clamp((177.-p.y)/147.,0.,1.)*3.14159);
+    contact*=ao(p-vec2(lead,103.),vec2(4.,66.),8.);
+    float mouse=242.-.00146*pow(max(124.-p.y,0.),2.);
+    contact*=ao(p-vec2(mouse,102.),vec2(1.6,60.),5.6);
     float falloff=1.-smoothstep(220.,365.,abs(p.x)*1260./max(100.,1260.-p.y));
     falloff*=1.-smoothstep(323.,349.,p.y);
     vec3 surface=vec3(.008,.0157,.0235)+vec3(.196,.213,.206)*bounce*contact*falloff;

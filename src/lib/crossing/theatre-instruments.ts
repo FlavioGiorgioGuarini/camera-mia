@@ -20,7 +20,7 @@ function cut(path:T.Shape,depth:number,high:boolean,bevel=.004){
 }
 
 // Local Y follows the fingerboard. The same luthier's outline is scaled down for violins.
-export function bowed(high:boolean){
+export function bowed(high:boolean,solo=false){
  const b=new Plate(),path=new T.Shape()
  path.moveTo(0,-.37)
  path.bezierCurveTo(-.21,-.37,-.29,-.23,-.163,-.09)
@@ -29,23 +29,73 @@ export function bowed(high:boolean){
  path.bezierCurveTo(.155,.35,.195,.25,.169,.126)
  path.bezierCurveTo(.102,.1,.079,-.04,.163,-.09)
  path.bezierCurveTo(.29,-.23,.21,-.37,0,-.37)
- b.put(cut(path,.12,high,.008),0x6a2b17,0,0,0,-.06)
- b.put(cut(path,.008,high),0xc96027,0,0,0,.066)
- b.oval(0,0,.072,.107,.316,.024,0xbc5021,0,high?12:7)
+ b.put(cut(path,.12,high,.008),0x612311,0,0,0,-.06)
+ // Crown the spruce table with rings of increasing height. A single convex
+ // ellipsoid would cut through the sound holes and leave a lip at the waist.
+ const rim=path.getPoints(solo?9:high?5:3).slice(0,-1)
+ const vertices:number[]=[],triangles:number[]=[],n=rim.length
+ const levels=solo?[1.026,1.022,.991,.976,.93,.8,.58,.34,.12,.001]:[1.02,1.014,.82,.39,.001]
+ for(const [j,r] of levels.entries())for(const [k,v] of rim.entries()){
+  vertices.push(v.x*r,v.y*r,j===0?.054:.072+.022*(1-r*r))
+  const u=j*n+k,w=j*n+(k+1)%n
+  if(j)triangles.push(u-n,u,w-n,w-n,u,w)
+ }
+ const board=new T.BufferGeometry()
+ board.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+ board.setIndex(triangles);board.computeVertexNormals()
+ b.put(board,0xd66f2e)
+ const color=board.getAttribute('pigment'),hue=new T.Color()
+ for(let i=0;i<levels.length;i++)for(let j=0;j<n;j++){
+  const grain=1+.082*sin(rim[j].x*489)+.056*sin(rim[j].y*32)
+  hue.setHex(!i?0x742f19:i===1?0xf0af68:solo&&i===3?0x351711:i<levels.length*.51?0x983513:0xd66d2e)
+  hue.multiplyScalar(grain)
+  color.setXYZ(i*n+j,hue.r,hue.g,hue.b)
+ }
  b.tube([0,.27,.005],[0,.76,.045],.033,0x74311c,0,.028)
- b.tube([0,.025,.096],[0,.626,.071],.041,ebony,0,.024)
+ b.put(new T.BoxGeometry(.077,.617,.022),ebony,0,0,.311,.101,-.073)
  b.oval(0,.758,.047,.036,.051,.041,0xc1652c)
  b.tube([0,-.35,.067],[0,-.213,.109],.016,ebony,0,.032)
- b.box(0,-.079,.11,.089,.033,.071,0xfed299)
+ if(solo){
+  const bridge=new T.Shape()
+  bridge.moveTo(-.05,.094);bridge.lineTo(-.027,.094);bridge.bezierCurveTo(-.02,.12,.02,.12,.027,.094)
+  bridge.lineTo(.05,.094);bridge.lineTo(.038,.11);bridge.lineTo(.047,.128)
+  bridge.quadraticCurveTo(0,.165,-.047,.128);bridge.lineTo(-.038,.11);bridge.closePath()
+  for(const s of [-1,1]){
+   const hole=new T.Path()
+   hole.absellipse(s*.021,.126,.008,.009,0,2*PI,true,0);bridge.holes.push(hole)
+   b.box(s*.038,-.064,.094,.03,.021,.006,glint)
+   b.tube([s*.034,.005,.111],[s*.034,.608,.065],.002,0x564339,0,.0013,4)
+   b.cable([[s*.068,.058,.093],[s*.084,.047,.092],[s*.074,-.028,.091],[s*.085,-.097,.09],[s*.105,-.099,.088]],.0066,black,0,18,6)
+   b.oval(s*.068,.059,.093,.011,.011,.004,black)
+   b.oval(s*.104,-.098,.088,.012,.012,.004,black)
+   b.box(s*.073,-.03,.095,.03,.004,.003,ebony,0,s*.18)
+   for(const at of [.645,.706]){
+    b.oval(s*.066,at+s*.012,.057,.013,.022,.018,ebony)
+    b.oval(s*.075,at+s*.012,.062,.007,.008,.008,glint,0,6)
+   }
+  }
+  b.put(cut(bridge,.012,high,.001),0xf1c381,0,0,-.057,0,PI/2)
+  b.cable(Array.from({length:17},(_,j)=>{
+   const a=j*.56,r=.035-.0017*j
+   return [cos(a)*r,.759+sin(a)*r,.084]
+  }),.0045,0x80381e,0,32,5)
+  b.box(0,.61,.094,.06,.008,.013,0xffddb4)
+  b.tube([0,-.343,.088],[0,-.201,.121],.01,0x35201a,0,.013,6)
+ }else b.box(0,-.064,.12,.083,.012,.05,0xfed299)
  for(const s of [-1,1]){
-  b.cable([[s*.067,.065,.08],[s*.085,.054,.079],[s*.072,-.02,.08],[s*.087,-.098,.079],[s*.104,-.098,.079]],.006,ebony,0,high?11:5,4)
+  if(!solo)b.cable([[s*.067,.065,.09],[s*.085,.054,.09],[s*.072,-.02,.09],[s*.087,-.098,.09],[s*.104,-.098,.09]],.006,ebony,0,high?11:5,4)
   for(const y of [.64,.701])b.tube([0,y,.057],[s*.061,y+s*.012,.057],.007,ebony,0,.014,5)
-  if(high)b.cable([[0,-.36,.074],[s*.166,-.307,.073],[s*.206,-.208,.073],[s*.144,-.091,.074],[s*.105,.042,.074],[s*.157,.142,.074],[s*.145,.276,.074],[0,.351,.074]],.0033,0x51221d,0,22,3)
  }
- for(let i=0;i<(high?4:2);i++){
-  const x=(i/(high?3:1)-.5)*.043
+ const count=solo||high?4:2
+ for(let i=0;i<count;i++){
+  const x=(i/(count-1)-.5)*.049
+  if(solo){
+   b.tube([x,-.243,.116],[x,-.203,.125],.0032,brass,0,.003,5)
+   b.oval(x,-.243,.119,.006,.007,.006,iron,0,6)
+  }
   b.tube([x,-.21,.119],[x,-.064,.146],.0019,paper,0,.0019,3)
-  b.tube([x,-.064,.146],[x*.69,.69,.083],.00155,paper,0,.00155,3)
+  b.tube([x,-.064,.146],[x*.69,.614,.098],.00155,paper,0,.00155,3)
+  if(solo)b.tube([x*.69,.614,.098],[Math.sign(x)*.013,i%2?.706:.645,.06],.0015,iron,0,.0015,4)
  }
  return carved(b)
 }
@@ -60,7 +110,10 @@ export function wind(kind:'horn'|'flute'|'reed'|'drum',high:boolean){
   for(let i=0;i<3;i++){
    p.tube([.04,-.139,.13+i*.04],[.04,.032,.13+i*.04],.014,glint)
    p.tube([.04,.032,.13+i*.04],[.04,.072,.13+i*.04],.004,iron,0,.013)
+   if(high)p.tube([.04,.071,.13+i*.04],[.04,.077,.13+i*.04],.016,paper,0,.016,8)
   }
+  p.tube([0,0,-.013],[0,0,.043],.015,brass,0,.008)
+  if(high)p.cable([[-.006,-.028,.116],[-.087,-.049,.239],[-.121,-.086,.199],[-.109,-.101,.086],[.055,-.068,.09]],.008,glint)
  }else if(kind==='drum'){
   p.put(new T.LatheGeometry([[.02,.27],[.134,.294],[.248,.402],[.327,.57],[.33,.81],[.362,.83]].map(([r,y])=>new T.Vector2(r,y)),high?20:12),0xaf5427)
   p.tube([0,.814,0],[0,.848,0],.354,paper,0,.354,high?20:12)
@@ -68,16 +121,18 @@ export function wind(kind:'horn'|'flute'|'reed'|'drum',high:boolean){
   for(let j=0;j<8;j++){
    const x=cos(PI*j/4),z=sin(PI*j/4)
    p.tube([x*.315,.545,z*.315],[x*.369,.842,z*.369],.009,iron)
+   if(high)p.tube([x*.369,.827,z*.369],[x*.369,.86,z*.369],.016,glint,0,.012,6)
    if(!(j%2))p.tube([x*.32,0,z*.32],[x*.244,.447,z*.244],.013,black)
   }
  }else{
   const flute=kind==='flute'
   p.tube([0,0,0],[0,.63,0],flute?.014:.01,flute?0xd4d3c7:ebony,0,flute?.014:.028)
+  if(high)p.tube([.02,.107,.019],[.022,.579,.019],.0035,glint,0,.0035,5)
   if(!flute)p.tube([0,.567,0],[0,.68,0],.024,iron,0,.061)
   for(let i=0;i<9;i++){
    const y=.082+i*.056
    p.tube([0,y,0],[0,y+.008,0],flute?.018:.028,glint,0,flute?.018:.028,6)
-   if(high)p.box(.014,y,.014,.018,.016,.018,paper)
+   if(high)p.tube([.012,y,.015],[.012,y,.025],.013,paper,0,.011,7)
   }
  }
  return carved(p)
@@ -91,7 +146,11 @@ export function stand(high:boolean){
  b.box(0,.751,-.086,.416,.012,.069,iron)
  for(const s of [-1,1]){
   b.put(new T.BoxGeometry(.184,.278,.008),paper,0,s*.094,.909,-.014,.37,-s*.05)
-  if(high)for(let i=0;i<7;i++)b.box(s*.094,.82+i*.03,-.076+i*.0115,.15,.003,.001,ebony)
+  if(high)for(let i=0;i<5;i++){
+   const y=.813+i*.045
+   for(const k of [-1,0,1])b.box(s*.094,y+.006*k,-.025+(y-.909+.006*k)*.388,.151,.0014,.001,ebony)
+   for(const k of [-1,1])b.box(s*.094+k*.042,y+.004*sin(i),-.026+(y-.909)*.388,.009,.006,.003,ebony)
+  }
  }
  return carved(b)
 }
@@ -123,6 +182,9 @@ export function grand(parent:T.Group,high:boolean){
  body.put(cut(path,.304,high,.008),black,0,0,lid,0,PI/2)
  body.put(cut(path,.021,high),brass,0,0,lid+.004,0,PI/2)
  body.box(.147,.666,0,.354,.085,1.43,black)
+ body.box(.254,.759,0,.021,.113,1.26,ebony)
+ body.box(.241,.804,0,.008,.007,1.25,glint)
+ body.box(.238,.772,0,.014,.012,1.25,0x7d1a2e)
  for(const s of [-1,1]){
   body.box(.118,.768,s*.666,.282,.211,.085,black)
   body.box(.13,.852,s*.709,.29,.012,.013,brass)
@@ -136,6 +198,22 @@ export function grand(parent:T.Group,high:boolean){
  body.box(.222,.082,0,.1,.073,.237,black)
  for(let i=-1;i<=1;i++)body.tube([.221,.057,i*.051],[.04,.042,i*.051],.012,glint,0,.021)
  body.tube([.577,lid,.456],[.637,2.124,-.026],.017,black)
+ // Cast frame, felt, tuning pins and lid hinges, all part of one static draw.
+ for(const x of [.44,1.08,1.83]){
+  body.tube([x-.056,lid,-.719],[x+.056,lid,-.719],.014,brass)
+  body.box(x,lid+.014,-.68,.112,.006,.061,glint)
+ }
+ for(const [z,x] of [[-.61,2.38],[-.19,2.19],[.19,1.73],[.55,.97]]){
+  body.tube([.329,1.013,z],[x,1.015,z-.42*(z+.61)],.022,brass,0,.013,6)
+  body.tube([.329,1.031,z],[x,1.026,z-.42*(z+.61)],.004,glint,0,.002,5)
+ }
+ body.box(.372,1.004,0,.027,.014,1.289,0x891c2b)
+ body.box(.301,.998,0,.04,.019,1.31,0x391e19)
+ if(high)for(let i=0;i<52;i++){
+  const z=(i-25.5)*.0236,x=.319+.019*(i%2)
+  body.tube([x,.988,z],[x,1.021,z],.005,iron,0,.006,5)
+  body.box(x,1.022,z,.007,.006,.007,glint)
+ }
  for(let j=0;j<(high?42:19);j++){
   const z=j/(high?41:18)*1.246-.636
   body.tube([.338,.999,z],[2.398-.74*(z+.61)**2,.999,z-.42*(z+.61)],.0027,glint,0,.0027,3)
@@ -162,31 +240,37 @@ export function grand(parent:T.Group,high:boolean){
  const piano=new T.Mesh(carved(body),new T.MeshStandardMaterial({vertexColors:true,metalness:.22,roughness:.19}))
  origin.add(piano)
  // An impossible reflection on the underside of the lid. No downloaded type or clock asset.
- const clock=new Plate()
- for(const [i,digit] of [3,0,-1,0,0].entries()){
-  const x=(i-2)*.295
-  if(digit===-1){
-   for(const s of [-1,1])clock.oval(x,.079*s,0,.02,.02,.01,0xdafff4)
-   continue
+ const digits=(sequence:number[])=>{
+  const clock=new Plate()
+  for(const [i,digit] of sequence.entries()){
+   const x=(i-(sequence.length-1)/2)*.295
+   if(digit===-1){
+    for(const s of [-1,1])clock.oval(x,.079*s,0,.02,.02,.01,0xdafff4)
+    continue
+   }
+   for(const s of [-1,1]){
+    clock.box(x,.192*s,0,.203,.025,.009,0xbafbea)
+    clock.box(x+.105*(digit===2?s:1),.096*s,0,.024,.17,.009,0xe3fff5)
+    if(digit===0)clock.box(x-.105,.096*s,0,.024,.17,.009,0xe3fff5)
+   }
+   if(digit)clock.box(x,0,0,.199,.025,.009,0xc1fffd)
   }
-  for(const s of [-1,1]){
-   clock.box(x,.192*s,0,.203,.025,.009,0xbafbea)
-   clock.box(x+.105,.096*s,0,.024,.17,.009,0xe3fff5)
-   if(digit===0)clock.box(x-.105,.096*s,0,.024,.17,.009,0xe3fff5)
-  }
-  if(digit===3)clock.box(x,0,0,.199,.025,.009,0xc1fffd)
+  const glow=new T.Mesh(carved(clock),new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}))
+  glow.rotation.x=PI/2-1.06
+  glow.visible=false;origin.add(glow)
+  return glow
  }
- const reflection=new T.Mesh(carved(clock),new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}))
- reflection.rotation.x=PI/2-1.06
- origin.add(reflection)
+ const cipher=digits([2,3]),clock=digits([3,0,-1,0,0])
  let last=-1
- return (beat:number,press:number,show:number,time:number)=>{
+ return (beat:number,press:number,show:number,time:number,timer=false)=>{
   const note=pianoNote(beat)
   if(note!==last&&last>=0)strike(last,0)
   strike(note,press);last=note;keyboard.instanceMatrix.needsUpdate=true
-  reflection.visible=show>.001
+  cipher.visible=show>.001&&!timer
+  clock.visible=show>.001&&timer
+  const reflection=timer?clock:cipher
   reflection.material.opacity=show*(.84+.08*sin(time*2.7))
   const across=.727+sin(time*1.53)*.014
-  reflection.position.set(1.265+.024*sin(time*1.14),lid+across*sin(1.06)-.031,-.716+across*cos(1.06)+.056)
+  reflection.position.set(1.265+(timer?.024:.154)*sin(time*1.14),lid+across*sin(1.06)-.031,-.716+across*cos(1.06)+.056)
  }
 }

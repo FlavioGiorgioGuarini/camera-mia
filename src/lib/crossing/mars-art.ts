@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {consoleReach} from './night-reach'
 import {group,mesh,pigment,neon,shape,flare,line,ease,limit,V,random,tau,put,ship} from './orbit'
 const {cos,sin}=Math
 import type {visitors} from './visitors'
@@ -7,20 +9,62 @@ export function assembly(parent:T.Group,high:boolean,model:Awaited<ReturnType<ty
  const dj=model.actor(parent,0xbeb9ba,false,.86);dj.g.position.set(0,.06,-9.6)
  const dancers=model.dancers(parent,high)
  const rack=group(parent,0,1.22,-9.62),brass=pigment(0xb0753f,.62,.22),onyx=pigment(0x172327,.25,.32)
- const aqua=neon(0x5bffe7),fire=neon(0xff782f)
- const panels=[-1,1].map(s=>{
+ const aqua=new T.Color(0x5bffe7),ice=new T.Color(0xc3ebee),rose=new T.Color(0xf96988)
+ const tmp=new T.Object3D(),color=new T.Color()
+ const panels=dj.limbs.map(limb=>{
+  const {s}=limb
   const deck=group(rack,s*1.04,0,0)
   shape(deck,onyx,0,0,0,2,.29,1.65,true)
   const disc=mesh(deck,new T.CylinderGeometry(.61,.65,.131,54),brass,0,.19,0)
   mesh(disc,new T.CylinderGeometry(.49,.51,.151,54),onyx)
-  for(let j=0;j<16;j++)shape(disc,j%4?fire:aqua,.445*cos(j*tau/16),.087,.445*sin(j*tau/16),.066,.022,.037,true).rotation.y=-j*tau/16
-  for(let j=0;j<9;j++)shape(deck,j%3?fire:aqua,s*.836,.18,-.642+.158*j,.122,.066,.094,true)
-  for(let j=0;j<7;j++)line(deck,j%2?aqua:brass,.019,[[0,0,.26],[s*.86,-.65,.43],[s*.63,-1.16,j*.07]],8)
-  return {deck,disc,s}
+  const lamps=new T.InstancedMesh(new T.BoxGeometry(),neon(0xffffff),49)
+  lamps.instanceMatrix.setUsage(T.DynamicDrawUsage);deck.add(lamps)
+  function led(i:number,c:T.Color,x:number,y:number,z:number,a:number,b:number,d:number,angle=0){
+   tmp.position.set(x,y,z);tmp.rotation.set(0,angle,0);tmp.scale.set(a,b,d)
+   tmp.updateMatrix();lamps.setMatrixAt(i,tmp.matrix);lamps.setColorAt(i,c)
+  }
+  for(let j=0;j<9;j++)led(16+j,aqua,s*.836,.18,-.642+.158*j,.122,.066,.094)
+  // Braided, tapered sight line from the central harness into each platter.
+  const cables=Array.from({length:7},(_,j)=>{
+   const path=new T.CatmullRomCurve3([
+    V(-s*.97,.34,.026*j),V(-s*.79,.09,.13+.033*j),V(-s*.65,-.31,.16+.043*j),
+    V(-s*.24+.034*j,-.45,.4),V(-s*.18+.035*j,-.08,.22)
+   ])
+   return new T.TubeGeometry(path,high?13:8,.013,high?6:4,false)
+  })
+  mesh(deck,mergeGeometries(cables),brass)
+  cables.forEach(g=>g.dispose())
+  const reach=consoleReach(limb,deck)
+  function play(t:number,k:number,beat:number,reduced:boolean){
+   const gain=reduced?0:1,travel=t*gain
+   deck.rotation.z=s*(1-k)*1.51;deck.rotation.x=.37
+   deck.position.y=.065*beat*gain
+   const cue=.5+.5*sin(travel*1.73+s*.78)
+   const detent=ease(cue,.63,.94)
+   const spin=travel*3*s-.74*s*detent
+   disc.rotation.y=spin
+   for(let j=0;j<16;j++){
+    const a=j*tau/16-spin
+    color.copy(j%4?rose:ice).multiplyScalar(j%4?.44:.81)
+    led(j,color,.445*cos(a),.28,.445*sin(a),.066,.021,.037,-a)
+   }
+   for(let j=0;j<9;j++){
+    const mix=1-ease(Math.abs(j-cue*8),0,1.35)
+    lamps.setColorAt(16+j,color.copy(j%3?aqua:rose).multiplyScalar(.22+.64*mix))
+   }
+   // Two opposed banks show the actual beat supplied by the chapter mixer.
+   for(let j=0;j<24;j++){
+    const h=.025+.042*(.5+.5*cos(j*2.35+travel*4))+.126*beat*gain
+    led(25+j,j<18?aqua:rose,(j-11.5)*.053,.168,.72,.036,.032,h)
+   }
+   lamps.instanceMatrix.needsUpdate=true;lamps.instanceColor!.needsUpdate=true
+   reach(-s*(.237+cue*.206),.33+.045*beat*gain,.234-.263*detent,ease(k,.89,1))
+  }
+  return play
  })
  function dance(t:number,k:number,beat:number,reduced:boolean,face?:Expression){
-  dj.animate(t,0,face);dj.g.scale.set(1+.12*k,1-.21*k,1)
-  dj.g.position.y=.09+.13*k;dj.g.rotation.y=tau*k
+  dj.animate(reduced?0:t,0,face);dj.g.scale.set(1+.12*k,1-.21*k,1)
+  dj.g.position.y=.09+.13*k;dj.g.rotation.y=reduced?0:tau*k
   for(const {arm,elbow,hand,s} of dj.limbs){
    arm.rotation.z+=s*k*.94
    elbow.rotation.x-=.65*k
@@ -28,10 +72,7 @@ export function assembly(parent:T.Group,high:boolean,model:Awaited<ReturnType<ty
    hand.rotation.y+=s*.42*k
   }
   rack.visible=k>.01;rack.scale.set(Math.max(.02,k),Math.max(.02,k),Math.max(.02,k))
-  for(const {deck,disc,s} of panels){
-   deck.rotation.z=s*(1-k)*1.51;deck.rotation.x=.37;disc.rotation.y=t*3*s
-   deck.position.y=.17*beat
-  }
+  if(rack.visible)for(const play of panels)play(t,k,beat,reduced)
   dancers(t,reduced)
  }
  return dance

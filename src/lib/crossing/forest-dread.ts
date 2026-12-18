@@ -7,7 +7,7 @@ interface Reaction {
  mode:string;changed:boolean;age:number;distortion:number;seen:boolean
  dissolve:number;landing?:{x:number;z:number};beam:boolean;spent:boolean
 }
-type Point={x:number;z:number}
+type Point={x:number;z:number;y?:number}
 const ease=T.MathUtils.smoothstep,clamp=T.MathUtils.clamp
 const TAU=Math.PI*2
 const durations={brush:.41,step:.63,breath:1.55,whisper:1.32,thread:.68,snap:.82}
@@ -66,29 +66,58 @@ function spatial(audio:NonNullable<World['audio']>,high:boolean){
  // local coordinates. Distance rolloff is applied exactly once, by gate.
  let head:PannerNode|undefined
  if(high&&typeof ctx.createPanner==='function'){
-  const p=ctx.createPanner()
+  let p:PannerNode|undefined
   try{
-   if(p.positionX){p.panningModel='HRTF';p.rolloffFactor=0;head=p}
+   p=ctx.createPanner()
+   if(p.positionX){
+    p.panningModel='HRTF';p.rolloffFactor=0
+    if(p.panningModel==='HRTF')head=p
+   }
   }catch{/* Older WebViews expose only equal-power panning. */}
-  if(!head)p.disconnect()
+  if(!head)p?.disconnect()
  }
  const stereo=head?undefined:ctx.createStereoPanner()
  const ear=head??stereo!
  filter.connect(ear);ear.connect(gate)
+ // Reflections from two staggered stands of trees. Finite, feed-forward
+ // paths keep the forest dry compared with the vaulted theatre. Both taps
+ // are downstream of occlusion, upstream of the existing pause/FX gate.
+ const echoes:{delay:DelayNode;pan:StereoPannerNode;gain:GainNode}[]=[]
+ if(high&&typeof ctx.createDelay==='function'){
+  for(const ms of [23,51]){
+   const delay=ctx.createDelay(.09),pan=ctx.createStereoPanner(),gain=ctx.createGain()
+   delay.delayTime.value=ms*.001;gain.gain.value=0
+   filter.connect(delay);delay.connect(pan);pan.connect(gain);gain.connect(gate)
+   echoes.push({delay,pan,gain})
+  }
+ }
  const playing=new Map<Cue,{source:AudioBufferSourceNode;gain:GainNode}>()
  let last=-1
- function place(time:number,side:number,front:number,pitch:number,vol:number,clear:boolean,lit:boolean,force:boolean){
+ function place(time:number,side:number,front:number,pitch:number,vol:number,clear:boolean,lit:boolean,force:boolean,
+  distance:number,ground:number,height:number,safe:boolean){
   if(!force&&time-last<.034&&time>=last)return
   last=time
   const now=ctx.currentTime
   const behind=Math.max(0,-front),c=Math.cos(pitch),s=Math.sin(pitch)
+  const far=clamp((distance-2)/30,0,1)
+  // Keep the footfalls down among the leaves and lift the whispered air
+  // to the growing chest. The single panner follows the dominant sound.
+  const step=(playing.has('step')||playing.has('brush'))&&!playing.has('whisper')&&!playing.has('breath')
+  const up=clamp((ground+(step?.13:height))/Math.max(.7,distance),-1.6,1.6)
+  const spread=safe?.59:1
   if(head){
-   head.positionX.setTargetAtTime(side,now,.022)
-   head.positionY.setTargetAtTime(.14*c-front*s,now,.022)
-   head.positionZ.setTargetAtTime(-front*c-.14*s,now,.022)
-  }else stereo!.pan.setTargetAtTime(clamp(side,-1,1),now,.022)
-  filter.frequency.setTargetAtTime((clear?(lit?8100:5650):890)*(1-.55*behind),now,.047)
-  gate.gain.setTargetAtTime(vol*(clear?1:.42),now,.031)
+   head.positionX.setTargetAtTime(side*spread,now,.032)
+   head.positionY.setTargetAtTime((up*c-front*s)*spread,now,.051)
+   head.positionZ.setTargetAtTime(safe?-.86:-front*c-up*s,now,.032)
+  }else stereo!.pan.setTargetAtTime(clamp(side*spread,-1,1),now,.032)
+  const air=(lit?9800:7800)*(1-.58*far)
+  filter.frequency.setTargetAtTime((clear?air:1160-420*far)*(1-.5*behind)*(safe?.72:1),now,.047)
+  gate.gain.setTargetAtTime(vol*(clear?1:.42)*(1-.13*behind),now,.031)
+  for(let i=0;i<echoes.length;i++){
+   const tap=echoes[i]
+   tap.pan.pan.setTargetAtTime((i?.51:-.49)-side*.28,now,.07)
+   tap.gain.gain.setTargetAtTime(safe?0:(i?.052:.094)*(1+.44*far)*(clear?1:.57),now,.045)
+  }
  }
  function end(cue:Cue){
   const voice=playing.get(cue)
@@ -118,7 +147,11 @@ function spatial(audio:NonNullable<World['audio']>,high:boolean){
   for(const name of playing.keys())end(name)
   gate.gain.cancelScheduledValues(ctx.currentTime);gate.gain.value=0;last=-1
  }
- function dispose(){silence();gate.disconnect();ear.disconnect();filter.disconnect();bank.clear()}
+ function dispose(){
+  silence();gate.disconnect();ear.disconnect();filter.disconnect()
+  for(const {delay,pan,gain} of echoes){delay.disconnect();pan.disconnect();gain.disconnect()}
+  echoes.length=0;bank.clear()
+ }
  return {place,play,end,silence,dispose}
 }
 
@@ -206,7 +239,7 @@ function periphery(woods:T.Group){
 }
 
 export function forestDread(w:World,woods:T.Group){
- const audio=w.audio?spatial(w.audio,w.high):undefined
+ const audio=w.audio?spatial(w.audio,w.high&&!w.touch&&!w.mild&&!w.reduced):undefined
  const soil=wake(woods),edge=periphery(woods)
  let disposed=false,quiet=0,stir=0,shock=0,clock=0,recovery=0,foot=0,breath=2.1,steps=0
  let charged=false,activeJump=false,folding=false,lastZoom=1,leftTrace=false
@@ -283,7 +316,9 @@ export function forestDread(w:World,woods:T.Group){
    }
   }
   const strength=foldingNow||arrival?.95:near*(1-.66*quiet)
-  audio?.place(f.time,side,front,w.pitch,(safe?.34:1)*strength,clear||foldingNow,lit,entry)
+  const ground=(boss.y??w.pos.y)-w.pos.y-(w.eye??1.64)
+  audio?.place(f.time,side,front,w.pitch,(safe?.34:1)*strength,clear||foldingNow,lit,entry,
+    d,ground,(3+pages)*.58,safe)
   const fade=safe?0:clamp(s.dissolve,0,1)
   const trace=leftTrace&&s.age<.49
   const intensity=safe?0:Math.min(1,stir+pressure*.8+(foldingNow?.5:0))

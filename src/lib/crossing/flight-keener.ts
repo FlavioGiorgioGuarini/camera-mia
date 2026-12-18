@@ -42,6 +42,7 @@ attribute vec3 dye;
 attribute vec2 alloy;
 attribute vec4 joint;
 uniform vec2 grasp;
+uniform float blink;
 varying vec3 tint,N,incident;
 varying vec2 coat,grain;
 void main(){
@@ -52,14 +53,27 @@ void main(){
   float lengthY=abs(joint.w);
   float fist=joint.w>0.?grasp.x:grasp.y;
   float phalanx=(position.y-joint.y)/lengthY;
+  // The little finger starts closing first. The lower-set thumb rotates
+  // across the palm around its own root instead of bending in parallel.
+  bool thumb=joint.y<45.;
+  float lead=thumb?-.24:.008*joint.x;
+  fist=clamp(fist+lead*fist*(1.-fist),0.,1.);
   for(int j=2;j>=0;j--){
    float k=j==2?.745:(j==1?.426:0.);
-   float angle=(j==2?.91:(j==1?1.1:.88))*fist*smoothstep(k-.10,k+.095,phalanx);
+   float angle=(thumb?(j==2?0.:.68):(j==2?.91:(j==1?1.1:.88)))*fist*smoothstep(k-.10,k+.095,phalanx);
    vec2 pivot=joint.yz+vec2(lengthY*k,k*k*7.);
    mat2 twist=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
    p.yz=pivot+twist*(p.yz-pivot);
    n.yz=twist*n.yz;
   }
+  if(thumb){
+   float a=-.98*fist*smoothstep(-.1,.24,phalanx);
+   mat2 oppose=mat2(cos(a),sin(a),-sin(a),cos(a));
+   p.xy=joint.xy+oppose*(p.xy-joint.xy);
+   n.xy=oppose*n.xy;
+  }
+ }else if(joint.z<0.){
+  p.yz=mix(p.yz,joint.xy,blink);
  }
  grain=(position.xy+position.z*vec2(.48,-.77))*.008;
  tint=dye;
@@ -221,7 +235,7 @@ function countenance(head:T.Group,high:boolean,mat:T.Material){
   return clamp(1-.94*dent(a-33,y-20,26,17)-.53*dent(a-50,y+19,16,19)
    -.45*dent(a-10,y+9,7,5)-.24*dent(a-63,y-42,14,51)+.055*sin(x*.51+y),.035,1.08)
  })
- const stare=block(head),shut=block(head,0,20,67),eyes=new Cast(high),lids=new Cast(high)
+ const stare=block(head),eyes=new Cast(high),lids=new Cast(high)
  for(const s of [-1,1]){
   const scar=(skin:Skin,knots:[number,number][],r:number,lift=1.1)=>{
    skull.rail(skin,knots.map(([x,y],i)=>[s*x,y,face(s*x,y)+lift,i===0||i===knots.length-1?.14:r]),3)
@@ -246,7 +260,8 @@ function countenance(head:T.Group,high:boolean,mat:T.Material){
    const dx=(2*u-1)*15,k=Math.max(.001,1-wave(dx,15))
    return [cx+dx,cy+(v-.47)*14*Math.pow(k,.72)+dx*s*.05,74+7*k*(1-wave(v-.5,.82))]
   }
-  eyes.grid(film,high?27:16,high?11:6,optical,false)
+  // The sclera is fixed to the socket, only the iris follows the gaze.
+  skull.grid(film,high?27:16,high?11:6,optical,false)
   for(const [r,z,c,x,y] of [[6.5,81.3,graphite,0,0],[5.3,81.7,amber,0,0],[3.6,82.1,pit,0,0],[1.27,82.55,glint,-1.7,2.1]] as [number,number,Skin,number,number][]){
    eyes.grid(c,high?25:13,4,(u,v)=>[cx+x+r*v*cos(u*TAU),cy+y+r*v*sin(u*TAU),z+.34*(1-v*v)])
   }
@@ -257,11 +272,18 @@ function countenance(head:T.Group,high:boolean,mat:T.Material){
     edge.push([x,y,z+.48,j===0||j===10?.65:side?2.45:1.55])
    }
    skull.rail(side?graphite:lip,edge,2)
+   // Lower lid rises less than the upper one descends. Their edges meet
+   // below the pupil, following a convex cap over the cornea at full blink.
+   lids.grid(side?iron:lip,high?22:14,side?3:2,(u,v)=>{
+    const [x,y,z]=optical(u,side),[,closeY]=optical(u,.38)
+    const span=1-wave(2*u-1,2.1)
+    const rise=(side?1:-1)*1.2*(1-v)
+    const top=side?1:-1
+    const edgeZ=84.2-9*Math.pow(abs(2*u-1),4)
+    lids.joint=[y+(closeY-y)*v+rise-.3*top*v,Math.max(z+.71,edgeZ+.45*v),-1,0]
+    return [x,y+rise-.21*top*v*span,Math.max(z+.71,edgeZ-.71*v)]
+   },false)
   }
-  lids.grid(iron,high?22:14,5,(u,v)=>{
-   const [x,y,z]=optical(u,1)
-   return [x,y-20+12*v,z-65+sin(v*PI)*.92-3*v]
-  },false)
 
   // Skull anchors and braided bundles pulled back through the temples.
   skull.arc(steel,s*73,6,-3,9,31,3.8)
@@ -279,7 +301,7 @@ function countenance(head:T.Group,high:boolean,mat:T.Material){
  skull.rail(pit,cut.map(([x,y])=>[x,y,face(x,y)+1,1.6]),4)
  for(const [x,y] of cut.slice(1,-1))skull.rail(pearl,[[-4+x,y-2,face(x-4,y-2)+2,1.4],[x,y,face(x,y)+3.6,1.6],[4+x,y+2,face(x+4,y+2)+1,1.4]])
  eyes.mesh(stare,mat)
- lids.mesh(shut,mat)
+ lids.mesh(head,mat)
 
  const mandible=block(head,0,-28,3),jaw=new Cast(high)
  const throat=block(head,0,-29,0),voids=new Cast(high)
@@ -307,7 +329,7 @@ function countenance(head:T.Group,high:boolean,mat:T.Material){
  skull.mesh(head,mat)
  jaw.mesh(mandible,mat)
  voids.mesh(throat,mat)
- return {stare,shut,mandible,throat}
+ return {stare,mandible,throat}
 }
 
 function shell(chest:T.Group,high:boolean,mat:T.Material,map:T.Texture){
@@ -433,22 +455,35 @@ function limb(root:T.Group,side:number,high:boolean,mat:T.Material){
  const mesh=palm.mesh(hand,mat)
  // The bent silhouettes can leave the bind-pose bounds.
  mesh.frustumCulled=false
- const origin=V(176,100,0),elbow=V(),wrist=V(),delta=V(),up=V(0,1,0)
- function point(g:T.Group,a:T.Vector3,b:T.Vector3,n:number){
+ const origin=V(176,100,0),elbow=V(),wrist=V(),delta=V(),up=V(0,1,0),axis=V(),pole=V()
+ function point(g:T.Group,a:T.Vector3,b:T.Vector3){
   g.position.copy(a)
   delta.subVectors(b,a)
-  g.scale.y=delta.length()/n
   g.quaternion.setFromUnitVectors(up,delta.normalize())
  }
- return (t:number,reach:number,phase:number,breath:number,cry:number)=>{
-  const lunge=reach*(.88+.12*sin(t*2+side)),twist=sin(.91*t+side*2)
-  elbow.set(347+64*lunge,-69+165*lunge+twist*17,56+57*lunge)
-  wrist.set(298+47*twist-52*lunge,-22+162*lunge+39*side*breath,241+81*lunge+27*phase)
-  point(upper,origin,elbow,245)
-  point(radius,elbow,wrist,232)
+ let follow=0,curl=0
+ return (t:number,reach:number,phase:number,breath:number,cry:number,dt:number,gain:number)=>{
+  const lunge=reach*(.88+.12*sin(t*2+side)),twist=sin(.91*t+side*2+.38*sin(.63*t))
+  const leading=phase<1?side===1:side===-1
+  follow=T.MathUtils.damp(follow,lunge,leading?10:6,dt)
+  const impulse=(lunge-follow)*gain
+  const push=lunge*.62+follow*.38
+  wrist.set(Math.max(236,298+47*twist-52*push),-22+162*push+39*side*breath+32*impulse,241+81*push+27*phase)
+  // The elbow moves on the intersection of two spheres. The eccentric pole
+  // keeps the arm outside the central aperture during a change of lead.
+  const length=axis.subVectors(wrist,origin).length()
+  axis.multiplyScalar(1/length)
+  const along=(245*245-232*232+length*length)/(2*length)
+  pole.set(.91,-.94+.49*push,-.18+.16*twist)
+  pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+  elbow.copy(origin).addScaledVector(axis,along).addScaledVector(pole,sqrt(Math.max(0,245*245-along*along)))
+  point(upper,origin,elbow)
+  point(radius,elbow,wrist)
   hand.position.copy(wrist)
-  hand.rotation.set(.03+lunge*.81+twist*.19,-.45-.32*lunge,.06+.42*lunge+twist*.18,'YXZ')
-  return clamp(.19+.15*twist+.53*lunge+.14*cry+.05*phase,.045,1)
+  hand.rotation.set(.03+follow*.81+twist*.19,-.45-.32*push,.06+.42*follow+twist*.18-.25*impulse,'YXZ')
+  const grip=clamp(.19+.15*twist+.53*push+.14*cry+.05*phase-.42*impulse,.045,1)
+  curl=T.MathUtils.damp(curl,grip,grip>curl?13:7,dt)
+  return curl
  }
 }
 
@@ -456,12 +491,12 @@ export function keener(scene:T.Group,map:T.Texture,high=true){
  const body=block(scene),frame=block(body),chest=block(frame),head=block(frame,0,314,54)
  frame.scale.setScalar(.001)
  head.name='Keener · face'
- const grasp=new T.Vector2(),cry={value:0}
+ const grasp=new T.Vector2(),cry={value:0},blink={value:0}
  const mat=new T.ShaderMaterial({
-  uniforms:{hideMap:{value:patina(high)},grasp:{value:grasp},cry},
+  uniforms:{hideMap:{value:patina(high)},grasp:{value:grasp},cry,blink},
   vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide
  })
- const {stare,shut,mandible,throat}=countenance(head,high,mat)
+ const {stare,mandible,throat}=countenance(head,high,mat)
  const {heart,pulse}=shell(chest,high,mat,map)
  const {halo,fins}=crown(chest,high,mat)
  const left=limb(chest,-1,high,mat),right=limb(chest,1,high,mat)
@@ -470,23 +505,35 @@ export function keener(scene:T.Group,map:T.Texture,high=true){
  frame.add(debris)
  const slivers=Array.from({length:debris.count},()=>[TAU*random(),random()-.5,1.4+random()**3*9,360+random()*161])
  const m=new T.Object3D()
- let last=-1,voiceLevel=0
+ let last=-1,voiceLevel=0,jaw=0,neck=0,throatOpen=0,gaze=0,gazeLag=0,brace=0
  function pose(clock:number,phase:number,reach:number,freeze:number,death:number,reduced:boolean,voice=0){
   const gain=reduced?.27:1,beat=clock*gain
   const dt=last<0||clock<last?1:clamp(clock-last,0,.1)
   last=clock
   voiceLevel=T.MathUtils.damp(voiceLevel,clamp(voice,0,1),voice>voiceLevel?43:16,dt)
-  const strain=voiceLevel*(reduced?.54:1),breath=sin(clock*1.52)*gain
+  const strain=voiceLevel*(reduced?.54:1),breath=sin(clock*1.52+.46*sin(clock*.63))*gain
   const stress=clamp(.05+.18*reach+.26*freeze+.12*phase+.68*strain+.036*breath,0,1.12)
   cry.value=stress
   // The head counter-rotates as the lower jaw falls. The throat stretches
   // from its fixed upper attachment without scaling the teeth.
-  head.rotation.set(.195+.15*reach-.092*strain+.025*breath,.086*breath,.04*breath+.147*reach-.06*freeze)
-  head.position.y=314+breath*4-12*reach-5*phase
-  mandible.rotation.x=.025+.48*stress
-  throat.scale.y=.74+.57*stress
-  stare.position.set(-1.6*breath,-1.7+.83*sin(beat*.68),0)
-  shut.rotation.x=.055+.96*Math.max(0,cos(1.31*beat+.54*sin(beat)))**174-.07*stress
+  const damp=T.MathUtils.damp
+  jaw=damp(jaw,stress,stress>jaw?38:17,dt)
+  throatOpen=damp(throatOpen,jaw,11,dt)
+  neck=damp(neck,strain,6,dt)
+  brace=damp(brace,reach,7,dt)
+  const accent=(strain-neck)*gain
+  const lock=clamp(reach+freeze+.57*strain,0,1)
+  const survey=sin(beat*1.41+.71*sin(beat*.87))+.25*sin(beat*2.7)
+  gaze=damp(gaze,clamp(survey*3,-1,1)*(1-lock)*gain,19,dt)
+  gazeLag=damp(gazeLag,gaze,3.8,dt)
+  head.rotation.set(.195+.15*reach-.092*neck-.066*accent+.025*breath,
+   .086*breath+.093*gazeLag,.04*breath+.147*brace-.06*freeze-.046*gazeLag)
+  head.position.y=314+breath*4-12*brace-5*phase-3.1*accent
+  mandible.rotation.set(.025+.48*jaw,.038*(jaw-throatOpen),-.017*accent)
+  throat.scale.y=.74+.57*throatOpen
+  stare.position.set(-.71*breath+2.42*gaze-1.6*gazeLag,-.96+.64*sin(beat*.68)-.94*lock,0)
+  const blinkCycle=1.38*beat+.48*sin(beat*.69)+.15*sin(beat*1.89)
+  blink.value=clamp(.06+.16*strain+Math.max(0,cos(blinkCycle+2.4))**141*(1-.83*lock),0,1)
   chest.scale.set(1+breath*.017,1+.019*breath+.034*strain,1+.02*breath)
   heart.scale.setScalar(1+breath*.022+.07*stress)
   heart.rotation.z=.08*beat+.1*stress
@@ -499,7 +546,7 @@ export function keener(scene:T.Group,map:T.Texture,high=true){
    v.rotation.z=s*(.11+.12*sin(beat*.62+i))
    v.rotation.y=s*(.1+.18*breath)
   })
-  grasp.set(right(beat,reach,phase,breath,strain),left(beat,reach,phase,breath,strain))
+  grasp.set(right(beat,reach,phase,breath,strain,dt,gain),left(beat,reach,phase,breath,strain,dt,gain))
   for(let i=0;i<slivers.length;i++){
    const [a,h,r,d]=slivers[i],q=a+beat*(i%2?.56:-.32)
    // Debris stays outside the central approach, even as the wings open.

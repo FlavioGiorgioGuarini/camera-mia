@@ -7,7 +7,34 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 // Separate pivots are reserved for the reel, rod and three impellers.
 type Pt=[number,number,number]
 const v=(p:Pt)=>new T.Vector3(...p)
-export function workshop(light=false){
+// Hardware is batched, with two bytes per vertex for the local finish.
+// A gold edge contact and the solder mask beside it share a draw, not a BRDF.
+function response(color:number):[number,number]{
+ switch(color){
+  case gold:return [242,64]
+  case zinc:case 0x626e74:case 0xa6b6b9:return [231,78]
+  case 0x627273:case 0x757e80:case 0x4c5c61:return [195,97]
+  case 0x79f0be:case emerald:return [0,37]
+  case 0x344c50:return [81,48]
+  case green:return [13,85]
+  case black:return [5,157]
+  case 0x39464d:return [16,110]
+  default:return [39,122]
+ }
+}
+function faceted(m:T.MeshStandardMaterial){
+ m.onBeforeCompile=shader=>{
+  shader.vertexShader='attribute vec2 finishPair; varying vec2 localFinish;\n'+
+   shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n localFinish=finishPair;')
+  shader.fragmentShader='varying vec2 localFinish;\n'+
+   shader.fragmentShader.replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
+    metalnessFactor=localFinish.x;
+    roughnessFactor=clamp(roughnessFactor*localFinish.y/.32,.115,.85);
+    if(localFinish.y<.15)totalEmissiveRadiance+=diffuseColor.rgb*.36;
+   `)
+ }
+}
+export function workshop(light=false,fitted=false){
  const pieces:T.BufferGeometry[]=[]
  const put=(raw:T.BufferGeometry,color:number,x:number,y:number,z:number,rx=0,ry=0,rz=0)=>{
   const g=raw.index?raw.toNonIndexed():raw
@@ -19,6 +46,11 @@ export function workshop(light=false){
    a[i*3]=c.r*k;a[i*3+1]=c.g*k;a[i*3+2]=c.b*k
   }
   g.setAttribute('color',new T.BufferAttribute(a,3))
+  if(fitted){
+   const [metal,rough]=response(color),values=new Uint8Array(2*n.count)
+   for(let j=0;j<values.length;j+=2){values[j]=metal;values[j+1]=rough}
+   g.setAttribute('finishPair',new T.BufferAttribute(values,2,true))
+  }
   pieces.push(g)
  }
  function box(c:number,x:number,y:number,z:number,w:number,h:number,d:number,r=0,a=0){
@@ -40,9 +72,21 @@ export function workshop(light=false){
   const g=mergeGeometries(pieces)
   for(const p of pieces)p.dispose()
   const o=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,metalness:metal,roughness,envMapIntensity:1.55}))
+  if(fitted)faceted(o.material)
   o.raycast=()=>{};o.layers.set(1);parent.add(o);return o
  }
- return {box,shaft,disc,hoop,finish}
+ // Sweep each GPU vane backwards and twist it as it widens towards the rim.
+ function vane(a:number){
+  const g=new T.RingGeometry(.045,.136,4,5,-.17,.34),p=g.attributes.position
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i),y=p.getY(i),r=Math.hypot(x,y),u=(r-.045)/.091
+   const theta=Math.atan2(y,x),turn=theta-.43*u*u
+   p.setXYZ(i,r*Math.cos(turn),r*Math.sin(turn),.125+.034*theta+.002*Math.sin(Math.PI*u))
+  }
+  g.computeVertexNormals()
+  put(g,0x39464d,0,0,0,0,0,a)
+ }
+ return {box,shaft,disc,hoop,finish,vane}
 }
 
 const iron=0x203036,zinc=0xd4e1df,black=0x10161b,emerald=0x32eca6,green=0x075546,gold=0xd9bf78
@@ -105,9 +149,9 @@ export function catchModel(parent:T.Group,index:number){
  const item=new T.Group()
  parent.add(item)
  item.name=names[index]
- const {box,disc,shaft,hoop,finish}=workshop(),rotors:T.Object3D[]=[]
+ const {box,disc,shaft,hoop,finish}=workshop(false,true),rotors:T.Object3D[]=[]
  const screws=(x:number,y:number,z:number)=>{for(const a of [-x,x])for(const b of [-y,y]){
-  disc(zinc,a,b,z,.011,.008);box(iron,a,b,z+.004,.014,.003,.002,0,.51)
+  disc(zinc,a,b,z,.011,.008);box(iron,a,b,z+Math.sign(z)*.004,.014,.003,.002,0,.51)
  }}
  if(index===0){
   box(green,0,0,0,.755,.755,.049,.036)
@@ -116,6 +160,12 @@ export function catchModel(parent:T.Group,index:number){
    box(gold,k,side*.347,.027,.018,.024,.004)
    box(gold,side*.347,k,.027,.024,.018,.004)
    for(let j=0;j<11;j++)box(gold,k,(j+.5)*side*.032,-.026,.021,.021,.006)
+  }
+  for(const d of [-1,1]){
+   for(let i=-5;i<=5;i++){
+    box(0x627273,i*.034,d*.312,.026,.023,.011,.003)
+    box(zinc,i*.034-.007,d*.312,.028,.004,.011,.002)
+   }
   }
   box(0x626e74,0,0,.045,.597,.597,.061,.013)
   box(zinc,0,0,.081,.575,.575,.071,.037)
@@ -135,6 +185,13 @@ export function catchModel(parent:T.Group,index:number){
    }
   }
   for(let i=0;i<72;i++)if(i!==39)box(gold,(i-35.5)*.0133,-.117,0,.011,.044,.045)
+  for(let j=0;j<8;j++){
+   const x=(j-3.5)*.117
+   for(const g of [-1,1]){
+    box(gold,x+.035*g,.09,.023,.011,.006,.003)
+    box(0x627273,x+.019*g,.09,.024,.01,.006,.005)
+   }
+  }
   box(iron,0,.127,0,.983,.049,.079,.006)
   box(emerald,0,.149,0,.934,.017,.065,.006)
  }else if(index===2){
@@ -144,17 +201,21 @@ export function catchModel(parent:T.Group,index:number){
   for(const x of [-.31,0,.31]){
    disc(black,x,0,.101,.148,.025)
    hoop(zinc,x,0,.12,.143,.005)
-   const w=workshop()
-   for(let j=0;j<11;j++){
-    const u=j*Math.PI*2/11
-    w.box(0x39464d,.088*Math.cos(u),.088*Math.sin(u),.123,.097,.027,.016,.005,u+.36)
-   }
+   const w=workshop(false,true)
+   for(let j=0;j<11;j++)w.vane(j*Math.PI*2/11)
    w.disc(iron,0,0,.134,.05,.024);w.disc(emerald,0,0,.149,.032,.006)
-   const rotor=w.finish(item);rotor.position.x=x;rotors.push(rotor)
+   w.disc(black,0,0,.153,.028,.004)
+   w.box(zinc,.007,0,.156,.014,.003,.002)
+   const rotor=w.finish(item,.38,.32);rotor.position.x=x;rotors.push(rotor)
   }
   box(emerald,0,.181,.1,.79,.012,.013)
   box(zinc,-.502,.01,0,.016,.473,.187)
   box(gold,-.211,-.206,-.071,.41,.035,.01)
+  for(let i=0;i<35;i++)box(black,-.409+.0116*i,-.211,-.071,.002,.025,.011)
+  for(let i=0;i<3;i++){
+   box(black,-.511,.157-.109*i,0,.009,.079,.049,.004)
+   box(zinc,-.516,.157-.109*i,0,.003,.054,.007)
+  }
   for(let i=0;i<9;i++)box(black,(i-4)*.067,0,-.085,.024,.245,.005,.002,-.37)
   screws(.479,.17,.1)
  }else if(index===3||index===4){
@@ -162,7 +223,16 @@ export function catchModel(parent:T.Group,index:number){
   box(light?0xe1e6e2:iron,0,0,0,.886,.454,.23,.093)
   box(black,-.138,.014,.115,.475,.288,.042,.02)
   box(0x79f0be,-.138,.014,.136,.407,.22,.006,.003)
-  for(let i=0;i<15;i++)box(green,-.3+.023*i,.015,.142,.017,.023+.102*(.5+.5*Math.sin(i*1.13)),.003)
+  // Contrasting scope and spectrum displays. No raster labels or locale text.
+  for(let i=0;i<21;i++){
+   const wave=Math.sin(i*.68)*Math.cos(i*.32)
+   box(green,-.308+.017*i,light?.017+.06*wave:-.024+.031*wave,.142,.012,light?.024:.085+.059*wave,.003)
+  }
+  box(green,-.294,.099,.142,.049,.008,.003)
+  for(let i=0;i<4;i++)box(green,-.039+.014*i,.094+.002*i,.142,.009,.006+.005*i,.003)
+  for(let i=0;i<6;i++)box(black,.024+.028*i,-.01,-.116,.012,.141,.005)
+  box(black,-.21,.002,-.116,.212,.129,.006,.003)
+  for(let i=0;i<4;i++)box(0x627273,-.215,.034-.022*i,-.12,.154-i*.022,.006,.003)
   disc(black,.241,.043,.118,.123,.039)
   disc(0x38826d,.241,.043,.138,.093,.027)
   disc(emerald,.241,.043,.154,.038,.019)
@@ -174,12 +244,22 @@ export function catchModel(parent:T.Group,index:number){
   for(const side of [-1,1])for(let i=0;i<2;i++){
    const x=side*(.139+.16*i),dx=(i===0?.025:.135)*side
    shaft(zinc,[x,.04,0],[x,.12,0],.032)
+   shaft(gold,[x,.088,0],[x,.104,0],.033)
    shaft(iron,[x,.11,0],[x+dx,.594-.039*i,0],.027,.017)
+  }
+  for(let j=0;j<3;j++){
+   const x=-.174+.174*j
+   box(black,x,-.116,-.102,.141,.103,.008,.004)
+   for(let k=0;k<8;k++)box(gold,x-.043+.0125*k,-.106,-.107,.005,.041,.002)
   }
   for(let j=0;j<16;j++)box(0x4c5c61,(j-7.5)*.031,-.117,.102,.008,.165,.012)
   for(let j=0;j<4;j++)disc(emerald,-.204+.038*j,-.244,.101,.009,.009)
  }
- finish(item,.38,.32)
- surface(item,index===0||index===2?'steel':'grain')
+ const body=finish(item,.38,.32)
+ const steel=index===0||index===2
+ surface(item,steel?'steel':'grain')
+ // The catch can be examined within half a metre. Avoid coarse bumps on glass.
+ body.material.normalScale.setScalar(steel?.26:.48)
+ for(const rotor of rotors)if(rotor instanceof T.Mesh)rotor.material.normalScale.setScalar(.23)
  return {item,rotors}
 }

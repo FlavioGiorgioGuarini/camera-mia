@@ -184,7 +184,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  fill.position.set(.33,1.46,-1.75);fill.target.position.set(1.37,-.06,0);scene.add(fill.target);fill.castShadow=true
  fill.shadow.mapSize.set(lite?1024:2048,lite?1024:2048)
  Object.assign(fill.shadow.camera,{left:-2.75,right:2.75,top:2.25,bottom:-2.25,near:.05,far:6})
- fill.shadow.radius=3.25;fill.shadow.camera.updateProjectionMatrix();fill.shadow.bias=-.0002;fill.shadow.normalBias=.003
+ fill.shadow.radius=2.7;fill.shadow.camera.updateProjectionMatrix();fill.shadow.bias=-.00017;fill.shadow.normalBias=.0021
  scene.add(ambient,fill)
  // Separate connector barrels, strain reliefs, vents and front-panel markings.
  wire(desk,black,[[.137,.045,.182],[.145,.027,.235],[.236,.028,.252],[.203,.025,-.05],[.181,.037,-.147],[.091,.046,-.125],[.095,.043,-.021],[.095,.043,.024]],.0033)
@@ -297,7 +297,9 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   if(['ath','aiaiai','mouse'].includes(id))lift=lift===id?'':id
   if(id==='mac'||id==='monitor'){left.emissiveIntensity=1.22;right.emissiveIntensity=1.22}
  }
- const sunTint=ambient.color.clone(),moonTint=new T.Color(0x8097fc)
+ const sunTint=ambient.color.clone(),moonTint=new T.Color(0x8499de)
+ const oakBounce=new T.Color(0xb29c8f),nightBounce=new T.Color(0x534e77)
+ const warmRay=fill.color.clone(),coolRay=new T.Color(0xabc8ff)
  let dusk=0
  const lcdBounds=new T.Frustum(),viewProjection=new T.Matrix4()
  const ease=(a:number,b:number,dt:number)=>reduced?b:T.MathUtils.damp(a,b,9,dt)
@@ -315,8 +317,13 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   if(Math.abs(thread-levels.garland)<.0001)thread=levels.garland
   fairy.update(dt,thread,previewLights);previewLights=false
   blue.color.setRGB(.12*mix.y,.27*mix.y,mix.y)
+  // Re-use the existing lights. Warm oak returns a softer colour from
+  // below in daylight, while closing the blind also subdues reflected light.
   ambient.color.lerpColors(sunTint,moonTint,dusk)
+  ambient.groundColor.lerpColors(oakBounce,nightBounce,dusk)
+  fill.color.lerpColors(warmRay,coolRay,dusk)
   const shade=furnishings(dt,c,night,running,lowered,ajar)
+  scene.environmentIntensity=(.34-.14*dusk)*(1-.28*shade)
   ambient.intensity=(1.62-1.2*dusk)*(1-.63*shade)
   fill.intensity=(1.27-1.17*dusk)*(1-.96*shade)
   orangeLight.position.set(.234+.065*mix.z,.15,-.174)

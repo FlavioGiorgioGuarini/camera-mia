@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {Plate} from './club-print.ts'
+import {contact} from './theatre-ornaments.ts'
 import {bowed,carved,grand,noteZ,pit,podium,stand,wind} from './theatre-instruments.ts'
 import {codaStart,pianoNote,quarter} from './theatre-score.ts'
 
@@ -22,16 +23,28 @@ function chair(){
  }
  return carved(p)
 }
-function jacket(high:boolean){
+function jacket(high:boolean,solo=false){
  const b=new Plate()
  b.shell([[.392,.103,.08],[.438,.183,.134],[.599,.157,.115],[.797,.146,.114,.01],[.894,.195,.114,.02],[.968,.213,.088,.012],[1.025,.082,.07]],0x26232a,0,high?13:8)
- b.tube([0,.787,.116],[0,1.016,.098],.005,shirt,0,.075)
+ b.tube([0,.765,.127],[0,1.016,.091],.008,solo?0x4b3546:shirt,0,.077)
  for(const s of [-1,1]){
-  b.tube([s*.006,.761,.136],[s*.128,.974,.075],.009,lapel,0,.033)
-  b.tube([0,.971,.154],[s*.057,.968,.147],.012,ink,0,.024)
-  b.tube([s*.036,.991,.139],[s*.108,1.026,.018],.02,shirt)
+  b.tube([s*.006,.761,.136],[s*.128,.974,.075],.009,solo?0x41323e:lapel,0,.033,6)
+  if(solo){
+   b.cable([[0,.771,.146],[s*.074,.894,.133],[s*.134,.967,.104],[s*.09,1.006,.059]],.0026,0xcfa26e,0,9,4)
+   b.cable([[0,.96,.175],[s*.048,.978,.159],[s*.075,1.029,.064],[s*.058,1.061,.012]],.0028,brass,0,11,4)
+   b.oval(s*.16,.945,.083,.061,.041,.018,0x382d3a,0,7)
+  }else{
+   b.tube([0,.971,.154],[s*.057,.968,.147],.012,ink,0,.024,5)
+   b.tube([s*.036,.991,.139],[s*.108,1.026,.018],.02,shirt,0,.014,5)
+  }
  }
- b.box(-.127,.864,.111,.063,.017,.024,shirt)
+ if(solo){
+  b.oval(0,.944,.176,.009,.018,.006,0xc7e3cf,0,8)
+  b.hoop(0,.944,.172,.013,.002,brass,0,0,0,9)
+ }else{
+  b.box(-.119,.869,.113,.053,.015,.017,shirt,0,.091)
+  b.box(-.119,.859,.117,.077,.012,.02,lapel,0,.091)
+ }
  for(let i=0;i<3;i++)b.box(0,.66+i*.054,.121,.011,.011,.014,brass)
  return carved(b)
 }
@@ -47,15 +60,43 @@ function lower(standing:boolean){
  }
  return carved(b)
 }
-export function head(style:number,high:boolean){
- const b=new Plate(),tone=skins[style],mane=hair[style],n=high?12:8
+// One continuous scalp from the nape, around the temples and up over the
+// crown. In the stalls the main camera sees mostly these back profiles.
+export function coiffure(b:Plate,tone:number,style:number,high:boolean,portrait:boolean){
+ const n=portrait?(high?30:18):high?10:7
+ const long=style===2||style===4,sweep=style%2===0?1:-1
+ const p:number[]=[],tri:number[]=[]
+ for(let row=0;row<4;row++)for(let j=0;j<n;j++){
+  const a=j*tau/n,s=sin(a),c=cos(a),back=(1-c)*.5
+  const wave=.004*sin(3*a+style*2.7)+.003*cos(5*a+style)
+  const cut=.061+.022*sweep*s-.182*back+(long?-.075:0)*back**2+wave
+  const radius=row===0?.077+back*(long?.025:-.015):row===1?.097:row===2?.077:.018
+  const y=row===0?cut:row===1?.086-.109*back:row===2?.129-.046*back:.148
+  const x=s*radius+(row>1?(row-1)*.007*sweep:0)
+  const z=row===0?c*(.1-.044*back)-back*(long?.04:.012):c*(radius+.015)-.013
+  p.push(x,y+wave,z)
+  if(row){
+   const k=(row-1)*n+j,l=(row-1)*n+(j+1)%n
+   tri.push(k,l,k+n,l,l+n,k+n)
+  }
+ }
+ for(let j=1;j<n-1;j++)tri.push(3*n,3*n+j,3*n+j+1)
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(tri);g.computeVertexNormals()
+ b.put(g,tone)
+ const color=g.getAttribute('pigment'),base=new T.Color(tone)
+ for(let j=0;j<color.count;j++){
+  const shade=(.53+.22*Math.floor(j/n))*(1+.19*sin((j%n)*4.18+style))
+  color.setXYZ(j,base.r*shade,base.g*shade,base.b*shade)
+ }
+}
+export function head(style:number,high:boolean,portrait=false){
+ const b=new Plate(),tone=skins[style],mane=hair[style],n=portrait?(high?24:16):high?11:8
  const jaw=[.063,.051,.056,.064,.053,.054][style]
  b.shell([[-.141,.017,.027,.056],[-.114,jaw,.059,.028],[-.073,.076,.084,.013],[-.029,.085,.098,.005],
   [.008,.081,.099,0],[.045,.086,.102],[.096,.076,.085,-.004],[.125,.032,.05,-.012],[.13,.001,.005]],tone,0,n)
- b.tube([0,-.211,-.01],[0,-.068,-.01],.054,tone,0,.049)
- b.oval(0,.073,-.03,.095,.073,.107,mane,0,n)
- b.oval(0,.015,-.069,.092,.109,.068,mane,0,n)
- b.oval(.019,.087,.038,.071,.035,.057,mane,0,n)
+ b.tube([0,-.241,-.01],[0,-.068,-.01],.054,tone,0,.049)
+ coiffure(b,mane,style,high,portrait)
  if(style===1||style===4)b.oval(-.008,.051,-.144,.078,.073,.063,mane)
  if(style===0||style===5)b.oval(0,-.112,.044,jaw,.041,.045,mane)
  b.tube([0,.014,.09],[0,-.05,.118],.008,tone,0,.016,7)
@@ -68,34 +109,97 @@ export function head(style:number,high:boolean){
   if(high&&style===0)b.hoop(s*.036,-.006,.102,.027,.0026,brass,0,0,s*.15,12)
  }
  if(high&&style===0)b.box(0,-.003,.104,.022,.003,.004,brass)
+ if(portrait){
+  const warm=style===0?0xba7657:style===1?0xaf5946:0x763e32
+  for(const s of [-1,1]){
+   b.oval(s*.089,-.026,.012,.007,.022,.009,warm,0,7)
+   b.oval(s*.011,-.053,.114,.006,.003,.007,0x64352c,0,6)
+   b.cable([[s*.014,.011,.1],[s*.029,.017,.097],[s*.051,.019,.088],[s*.065,.012,.075]],.0033,mane,0,7,4)
+   b.cable([[s*.013,-.009,.099],[s*.029,-.002,.101],[s*.044,-.004,.098],[s*.054,-.009,.091]],.0018,mane,0,6,4)
+   b.cable([[0,-.079,.099],[s*.006,-.077,.098],[s*.018,-.08,.096],[s*.025,-.083,.091]],.0026,warm,0,6,5)
+   if(style===0)b.tube([s*.064,.002,.095],[s*.083,.003,-.012],.0023,brass,0,.002,6)
+   if(style===1){
+    b.tube([s*.085,-.067,.01],[s*.086,-.087,.01],.0018,brass)
+    b.oval(s*.086,-.092,.01,.0045,.008,.0045,shirt)
+   }
+   // Locks follow the crown from the parting to the ear, then disappear
+   // into the bun. Vary their width so the ridges do not read as a grid.
+   for(let j=0;j<(high?7:4);j++){
+    const t=j/(high?7:4)
+    b.cable([[.014-.028*t,.112,.069-.033*t],[s*.059,.109,.045-.077*t],
+     [s*.083,.074,.005-.072*t],[s*.081,.027,-.058-.025*t],[s*.032,.001,-.127]],
+     .005+.005*cos(j*2.35)**2,j%2?mane:[0x49302a,0x834326,0x392c2b][style]??mane,0,high?13:8,5)
+   }
+  }
+  b.oval(0,-.089,.094,.015,.004,.004,warm,0,8)
+  // Warm shadow under cheekbones and chin, without a second skin pass.
+  const g=carved(b),c=g.getAttribute('color'),p=g.getAttribute('position')
+  const skin=new T.Color(tone)
+  for(let i=0;i<c.count;i++){
+   if(Math.abs(c.getX(i)-skin.r)>.001||Math.abs(c.getY(i)-skin.g)>.001)continue
+   const y=p.getY(i),x=Math.abs(p.getX(i)),z=p.getZ(i)
+   const blush=Math.exp(-((x-.053)**2+(y+.043)**2)*1300)
+   const bounce=(.78+.22*ease(y,-.154,-.035))*(.91+.09*ease(z,-.02,.08))
+   c.setXYZ(i,skin.r*bounce,skin.g*bounce*(1-.19*blush),skin.b*bounce*(1-.17*blush))
+  }
+  return g
+ }
  return carved(b)
 }
 export function gaze(){
  const b=new Plate()
  for(const s of [-1,1]){
   b.oval(s*.034,0,0,.017,.006,.008,0xe6d7c1,0,6)
-  b.oval(s*.034,0,.006,.006,.006,.003,0x201617,0,6)
+  b.oval(s*.034,0,.006,.006,.006,.003,0x342622,0,6)
+  b.box(s*.034-.002,.002,.009,.0026,.0026,.0015,shirt)
  }
  return carved(b)
 }
-function hand(high:boolean){
+export function hand(sign:number,detail:boolean,grip=false){
  const p=new Plate()
- p.oval(0,0,0,.037,.026,.057,0xffffff,0,high?9:6)
- p.oval(-.027,.001,.023,.016,.018,.041,0xffe6d9,0,6)
- if(high)for(let j=0;j<4;j++)p.tube([(j-1.5)*.016,0,.025],[(j-1.5)*.017,-.022,.08-.01*Math.abs(j-1)],.009,0xffefe3,0,.0078,5)
+ p.oval(0,0,0,.039,.024,.047,0xffffff,0,detail?9:6)
+ p.oval(-sign*.032,-.005,.018,.014,.017,.033,0xffeadf,0,6)
+ if(detail){
+  p.tube([-sign*.035,-.01,.025],[-sign*.029,-.03,.047],.012,0xf9dfcb,0,.009,6)
+  for(let j=0;j<4;j++){
+   const x=(j-1.5)*.0167*sign,z=[.071,.079,.072,.062][j]
+   p.tube([x,.004,.021],[x*1.04,-.003,z-.015],.009,0xffefe3,0,.008,6)
+   p.tube([x*1.04,-.003,z-.015],[x,grip?-.038:-.021,z],.0083,0xffede0,0,.0073,6)
+   p.oval(x,grip?-.039:-.022,z,.0072,.007,.007,0xf7dfd1,0,5)
+  }
+ }else p.box(0,-.004,.044,.061,.022,.044,0xfff0e2)
  return carved(p)
 }
 function horsehair(){
  const b=new Plate()
- b.tube([-.069,0,.022],[.689,0,.013],.006,0x683824,0,.0037)
+ b.cable([[-.069,0,.022],[.094,0,.019],[.494,0,.012],[.671,0,.02],[.688,0,.004]],.0048,0x683824,0,9,4)
  b.tube([.005,0,0],[.684,0,0],.0033,0xfff0ce)
  b.box(.013,0,.01,.062,.015,.022,0x241815)
  b.box(.684,0,.009,.012,.009,.019,shirt)
  b.box(-.048,0,.022,.032,.012,.012,brass)
+ b.box(.013,.0076,.01,.007,.002,.007,shirt)
+ b.box(.054,0,.017,.024,.012,.012,lapel)
  return carved(b)
 }
 
-export function theatrePlayers(scene:T.Scene,high:boolean){
+// Score times, in quarter notes at 80 bpm. Each interval describes a single
+// bow stroke. The phase is continuous across the changes of direction.
+const bassPhrases=[4,5.5,6,7,8,10,11,12,13.75,14,16,20]
+const treblePhrases=[12,14,15,16,18,20]
+const reprise=[20,22,25]
+function bowPhase(beat:number,low:boolean){
+ const marks=beat>=20?reprise:low?bassPhrases:treblePhrases
+ let j=0
+ while(j<marks.length-2&&beat>marks[j+1])j++
+ return j+clamp((beat-marks[j])/(marks[j+1]-marks[j]),0,1)
+}
+// One envelope per sentence, including the break between the two addresses.
+function lips(t:number,start:number,end:number){
+ const u=t-start
+ const closure=ease(t,start,start+.11)*(1-ease(t,end-.14,end))
+ return closure*(.21+.53*sin(u*13)**2+.26*sin(u*21+.73)**2)
+}
+export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const stage=new T.Group(),cast=new T.Group()
  stage.name='Orchestra · D A E F';cast.name='Interpreti'
  scene.add(stage);stage.add(cast)
@@ -149,6 +253,8 @@ export function theatrePlayers(scene:T.Scene,high:boolean){
  }
  const risers=new T.Mesh(carved(tiers),satin)
  risers.position.y=pit;stage.add(risers)
+ const footprints=batch('Appoggio',new T.PlaneGeometry(1.22,1.1).rotateX(-PI/2),players.length,cast,contact(scene),false)
+ for(const p of players)place(footprints,p.space,0,.008,.075)
  const n=players.length
  const chairs=batch('Sedie',chair(),n,stage,satin,false)
  const desks=batch('Leggii',stand(high),n,stage,satin,false)
@@ -171,14 +277,18 @@ export function theatrePlayers(scene:T.Scene,high:boolean){
  podium(stage,polished)
  const piano=grand(stage,high)
  const shells=batch('Vestiti di scena',jacket(high),n)
+ const silk=batch('Primo violino · seta',jacket(high,true),1)
  const faces=skins.map((_,i)=>batch('Ritratti · '+(i+1),head(i,high),Math.ceil(n/6)))
+ const soloists=[0,1].map(i=>batch(i?'Primo violino':'Primo violoncello',head(i,high,true),1))
  const eyes=batch('Sguardi',gaze(),n)
  const mouths=batch('Labiale',new T.SphereGeometry(1,6,4),n,cast,warm)
- const hands=batch('Mani',hand(high),n*2)
+ const hands=[-1,1].map(s=>batch('Mani',hand(s,false),n))
+ const fingers=[-1,1].map(s=>batch('Diteggiatura',hand(s,true,true),5))
  const cloth=batch('Maniche',new T.CylinderGeometry(.79,1,1,high?9:6),n*4,cast,warm)
  const cuffs=batch('Polsini',new T.CylinderGeometry(1,1,1,6),n*2,cast,warm)
  const joints=batch('Gomiti',new T.SphereGeometry(1,6,4),n*2,cast,warm)
  const strings=batch('Archi',bowed(high),n,stage,polished)
+ const principal=batch('Archi · tavola armonica',bowed(high,true),2,stage,polished)
  const bows=batch('Archetti',horsehair(),n,stage,polished)
  const winds={
   flute:batch('Flauti',wind('flute',high),4,stage,polished),
@@ -197,7 +307,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean){
   put(mesh,basis.multiplyMatrices(space,local.matrix),color)
  }
  // Solve each pair of rigid arm bones backwards from the key, bow frog or baton.
- function arm(space:T.Matrix4,s:number,y:number,z:number,skin:number,palm:number){
+ function arm(space:T.Matrix4,s:number,y:number,z:number,skin:number,palm:number,near:boolean,turn=0){
   shoulder.set(s*.192,y,z)
   axis.subVectors(wrist,shoulder)
   const reach=axis.length()
@@ -209,7 +319,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean){
   bone(cloth,space,elbow,sleeve,.063,ink)
   bone(cuffs,space,sleeve,wrist,.043,shirt)
   place(joints,space,elbow.x,elbow.y,elbow.z,0,0,0,.062,.063,.061,ink)
-  place(hands,space,wrist.x,wrist.y,wrist.z,palm,0,s*.087,1,1,1,skin)
+  place((near?fingers:hands)[s<0?0:1],space,wrist.x,wrist.y,wrist.z,palm,turn,s*.087,1,1,1,skin)
  }
  let parked=false
  return (seconds:number,phase:string,age:number,visible:boolean)=>{
@@ -224,7 +334,10 @@ export function theatrePlayers(scene:T.Scene,high:boolean){
   const hit=beat%1
   const press=playing?(beat>=19&&beat<20||beat>=24?1:1-ease(hit,.38,.72)):0
   const show=phase==='concert'?ease(seconds,13.2,14.37):frozen?1:0
-  piano(beat,press,show,time)
+  piano(beat,press,show,reduced?0:time,alarm&&age>=37.5)
+  const movement=reduced?.26:1
+  const reply=alarm?lips(age,9.52,10.18)+lips(age,10.62,12.01)+lips(age,12.53,13.41):
+   phase==='incident'?lips(age,28.09,31.03)+lips(age,31.56,35.22):0
   for(const mesh of dynamic)mesh.count=0
   for(const p of players){
    const {role,index,space,style,lift}=p
@@ -249,7 +362,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean){
     }
     if(lead)place(sticks,space,0,.765,.236,0,0,PI/2,1,.35,1,shirt)
    }
-   const t=(lead&&frozen?15:time)+p.phase,wave=sin(t*1.62)*.006
+   const t=(lead&&frozen?15:time)+p.phase,wave=sin(t*1.62)*.006*movement
    const entry=keys||lead?0:low?4:role==='violin'?12:role==='horn'||drum?16:8
    const lag=p.phase*.014
    const start=returning?1-ease(age,codaStart+3.41,codaStart+4.4):ease(beat,entry-.34+lag,entry+lag)
@@ -258,30 +371,34 @@ export function theatrePlayers(scene:T.Scene,high:boolean){
    const energy=playing?start:frozen&&!keys?1-stop:returning&&(bow||lead)?.24:0
    const pulse=sin((beat-lag)*PI)
    const raised=index===0?(phase==='seat'?ease(age,.33,1.75):phase==='concert'?1-ease(beat,3.47,4):phase==='resolve'?sin(PI*clamp(age/1.76,0,1)):0):0
-   const glance=index===1?(alarm?-.99*ease(age,6,7.23)+1.62*ease(age,8.52,9.49)-.63*ease(age,13.4,15):phase==='incident'?-.47*ease(age,26,28):0):0
-   const talking=index===1&&((alarm&&age>=9.5&&age<13.5)||(phase==='incident'&&age>=28&&age<35))
-   const forward=wave+(keys?.059:bow?.017:.01)+pulse*.014*energy
+   const glance=index===1?(alarm?-.99*ease(age,6,7.23)+1.37*ease(age,8.52,9.49)-1.17*ease(age,10.22,10.97)+.79*ease(age,13.43,14.4):
+     phase==='incident'?.32*ease(age,26,28)-1.01*ease(age,30.74,31.78)+.43*ease(age,34.2,35.17):0):
+     lead&&alarm?.86*ease(age,.46,1.08)-1.59*ease(age,4.76,6.11):0
+   const words=index===1?reply:0
+   const forward=wave+(keys?.059:bow?.017:.01)+pulse*.014*energy*movement
    const stretch=lead&&playing?.047*ease(beat,7.27,7.88)*(1-ease(beat,8,8.35)):0
    const h=lift+stretch
    if(visible){
-    place(shells,space,0,h,forward,0,0,0,style%2?.94:1,1,1)
-    const nod=.067+(keys?.212:0)+pulse*.061*energy
-    const turn=(bow&&!low?.16:0)+sin(t*.72)*.045+glance*1.008
-    place(faces[style],space,0,1.246+h,.047+forward,nod,turn,bow&&!low?-.21:0)
+    place(index===1?silk:shells,space,0,h,forward,0,0,0,style%2?.94:1,1,1)
+    const nod=.067+(keys?.212:0)+(pulse*.061*energy+words*.051)*movement
+    const turn=(bow&&!low?.16*energy:0)+sin(t*.72)*.045*movement+glance*(reduced?.57:1)
+    place(index<2?soloists[index]:faces[style],space,0,1.246+h,.047+forward,nod,turn,bow&&!low?-.062-.148*energy:0)
     headSpace.copy(basis)
-    const blink=Math.abs(sin((t+p.phase)*.784))
-    place(eyes,headSpace,.001*sin(t),-.009,.093,0,0,0,1,.07+.93*ease(blink,0,.074),1)
-    place(mouths,headSpace,0,-.083,.095,0,0,0,.019,talking?.005+.008*Math.abs(sin(age*14)):.0028,.006,0x6a2c28)
+    const blink=Math.abs(sin((t+p.phase)*.784+.29*sin(t*.61)))
+    place(eyes,headSpace,.001*sin(t)+.002*glance,-.009,.093,0,0,0,1,.07+.93*ease(blink,0,.074),1)
+    place(mouths,headSpace,0,-.083-.004*words,.095,0,0,0,.019-.004*words,.0028+.009*words,.006,0x5e2725)
    }
    if(bow){
     const size=low?(lift?1.46:1):.466
-    const y=low?.579+1.05*lift:1.074
-    const yaw=low?-.08:.578+PI
-    const pitch=low?(lift?-.144:-.224):-1.543
-    place(strings,space,low?0:.117,y,low?(lift?.238:.339):.19,pitch,yaw,low?-.066:.012,size,size,size)
+    const release=(alarm?stop:phase==='incident'?1:0)*(low?0:1)
+    const y=low?.579+1.05*lift:1.074-.178*release
+    const yaw=low?-.08:.578+PI-.222*release
+    const pitch=low?(lift?-.144:-.224):-1.543-.13*release
+    place(index<2?principal:strings,space,low?0:.117,y,low?(lift?.238:.339):.19+.075*release,pitch,yaw,low?-.066:.012,size,size,size)
     mount.copy(basis)
-    const stroke=alarm?cos(PI*(20+age/quarter-lag)):cos(PI*(beat-lag))
-    const travel=.311+.135*stroke*energy
+    const bowBeat=bowPhase(beat,low)
+    const stroke=alarm?cos(PI*(bowPhase(19.999,low)+age/quarter-lag)):cos(PI*(bowBeat-lag))
+    const travel=.298+.145*stroke*energy*(reduced?.44:1)
     const into=.146+raised*.08
     const tilt=.046-raised*.68+energy*pulse*.039
     if(!visible){
@@ -292,11 +409,11 @@ export function theatrePlayers(scene:T.Scene,high:boolean){
     place(bows,mount,frog,-.045-tilt*travel/size,into,0,0,low?Math.atan(tilt):PI-Math.atan(tilt),1/size,1/size,1/size)
     for(const s of [-1,1]){
      if(s<0)wrist.set(frog,-.045-tilt*travel/size,into)
-     else wrist.set(.022,.49+.04*pulse*energy,.076)
+     else wrist.set(.022,.49+energy*(.058*sin(bowBeat*1.74)+.005*sin(time*35)),.076)
      wrist.applyMatrix4(mount)
      const x=wrist.x-space.elements[12],z=wrist.z-space.elements[14]
      wrist.set(x*space.elements[0]+z*space.elements[2],wrist.y-space.elements[13],x*space.elements[8]+z*space.elements[10])
-     arm(space,s,.925+h,forward,skins[style],.36)
+     arm(space,s,.925+h,forward,skins[style],s<0?.36:-.97,index<5,s<0?-.29:-.33)
     }
    }else if(role==='flute'||role==='reed'||role==='horn'){
     const flute=role==='flute',reed=role==='reed'
@@ -306,16 +423,19 @@ export function theatrePlayers(scene:T.Scene,high:boolean){
      if(flute)wrist.set(s<0?-.094:.33,y-.014,.206+forward)
      else if(reed)wrist.set(s*.025,y-(s<0?.352:.193),.248+forward)
      else wrist.set(s*.045,y-.063,(s<0?.355:.251)+forward)
-     arm(space,s,.925+h,forward,skins[style],.61)
+     arm(space,s,.925+h,forward,skins[style],.61,false)
     }
    }else if(visible){
     for(const s of [-1,1]){
      if(lead){
-      const anticipated=beat+.165,stroke=cos(anticipated*tau)
-      const reach=energy*(.147*(1-stroke)+.036*sin(anticipated*PI))
-      wrist.set(s*(.29+energy*.138*sin(anticipated*PI/2)),1.28+reach+(s<0?.074:0),.341+.066*stroke)
+      const anticipated=beat+.12,stroke=cos(anticipated*tau)
+      const figure=sin(anticipated*PI/2),force=energy*(reduced?.45:1)
+      const reach=force*(.121*(1-stroke)+.045*sin(anticipated*PI)+.061*figure)
+      // Baton marks the ictus. The free hand shapes the phrase and cues the winds.
+      if(s<0)wrist.set(-.27+force*(.141*figure-.047*sin(anticipated*PI)),1.365+reach,.316+.063*stroke)
+      else wrist.set(.259+.094*force*cos(PI*beat/2),1.236+.14*force*(1-sin(beat*PI/4)),.33+.053*figure)
       if(s<0){
-       tip.set(wrist.x+.153,wrist.y+.19+reach*.44,wrist.z+.251)
+       tip.set(wrist.x+.127+.058*figure,wrist.y+.221+reach*.37-.091*stroke*force,wrist.z+.251)
        bone(sticks,space,wrist,tip,1,shirt)
       }
      }else if(keys){
@@ -326,13 +446,16 @@ export function theatrePlayers(scene:T.Scene,high:boolean){
       const contact=strike?press:0
       wrist.set(x+(target-x)*ease(hit,.63,1),.827-.024*contact,.474)
      }else if(drum){
-      const stroke=(1+s*sin(beat*tau))*.5*energy
-      wrist.set(s*.179,1.272+stroke*.132,.275)
-      tip.set(s*.104,1.101+stroke*.395,.497)
+      const distance=beat-(returning?22:s<0?16:18.5)
+      const strike=playing&&(!returning||s<0)?ease(distance,-.22,0)*(1-ease(distance,0,.25)):0
+      const bounce=playing?ease(distance,-.64,-.25)*(1-ease(distance,-.25,.04)):0
+      const stroke=.139*(1-strike)+.167*bounce*movement
+      wrist.set(s*.179,1.212+stroke*.49,.275)
+      tip.set(s*.104,1.095+stroke,.497)
       bone(sticks,space,wrist,tip,1,brass)
       place(felt,space,tip.x,tip.y,tip.z,0,0,0,1,1,1,shirt)
      }
-     arm(space,s,.925+h,forward,skins[style],keys?.39:.18)
+     arm(space,s,.925+h,forward,skins[style],keys?.21:.18,index<5,-s*.13)
     }
    }
   }

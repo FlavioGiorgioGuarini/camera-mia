@@ -105,23 +105,101 @@ const colour:Record<Section,[number,number,number,number[]]>={
  timpani:[.12,.007,.41,[1,.066,.029]]
 }
 
-function band(ctx:BaseAudioContext,out:AudioNode){
+// Centres of the six sections in theatre-players. Positions are transformed
+// into camera space below, leaving the shared Web Audio listener untouched.
+const stations:Record<Section,[number,number,number]>={
+ piano:[-3.74,2.18,-14.63],cello:[2.38,2.12,-14.87],winds:[-.92,2.75,-18.91],
+ strings:[-2.27,2.32,-16.14],brass:[3.69,2.82,-19.49],timpani:[.56,2.73,-19.8]
+}
+type Listener=Pick<World,'camera'|'high'|'touch'|'reduced'|'mild'>
+function positioner(ctx:BaseAudioContext,part:Section,detailed:boolean){
+ // Only two direct sources use a head model. The other four are wider
+ // ensembles, each with a single stereo panner shared by all its notes.
+ if(detailed&&(part==='cello'||part==='piano')&&typeof ctx.createPanner==='function'){
+  let head:PannerNode|undefined
+  try{
+   head=ctx.createPanner()
+   head.rolloffFactor=0
+   head.panningModel='HRTF'
+   if(head.positionX&&head.panningModel==='HRTF')return head
+  }catch{/* Some mobile WebViews only implement equal-power panning. */}
+  head?.disconnect()
+ }
+ return ctx.createStereoPanner()
+}
+function band(ctx:BaseAudioContext,out:AudioNode,listener?:Listener){
+ const detailed=!listener||listener.high&&!listener.touch&&!listener.mild&&!listener.reduced
  const blend=ctx.createGain(),room=ctx.createConvolver(),wet=ctx.createGain()
  const active=new Set<AudioScheduledSourceNode>(),waves=new Map<Section,PeriodicWave>()
  let seed=230923
  const air=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648-1)
- const impulse=ctx.createBuffer(2,Math.round(ctx.sampleRate*1.52),ctx.sampleRate)
+ // One shared stereo impulse. Side walls, balcony fronts and dome give
+ // different arrival times. High frequencies decay before the warm tail.
+ const decay=detailed?1.52:.79
+ const impulse=ctx.createBuffer(2,Math.round(ctx.sampleRate*decay),ctx.sampleRate)
  for(let c=0;c<2;c++){
   const data=impulse.getChannelData(c)
-  let low=0
+  let low=0,velvet=0
   for(let i=0;i<data.length;i++){
    const t=i/ctx.sampleRate
-   low+=.35*(air()-low)
-   if(t>.027)data[i]=low*Math.exp(-4.3*t)
+   const hiss=air()
+   low+=.33*(hiss-low)
+   velvet+=.079*(low-velvet)
+   if(t>.031)data[i]=(velvet+.47*low*Math.exp(-5*t))*Math.exp(-6.5*t/decay)
+  }
+  for(const [ms,energy] of [[17+c*4,.94],[36-c*6,-.76],[59+c*5,.64],[91-c*5,-.51],[128+c*3,.27]]){
+   const at=Math.round(ctx.sampleRate*ms/1000)
+   for(let j=0;j<20;j++)data[at+j]+=energy*Math.exp(-j*.32)
   }
  }
- room.buffer=impulse;wet.gain.value=.29
+ room.buffer=impulse;wet.gain.value=detailed?.235:.145
  blend.connect(out);blend.connect(room).connect(wet).connect(out)
+ const lanes=new Map<Section,{air:BiquadFilterNode;seat:PannerNode|StereoPannerNode;gain:GainNode}>()
+ for(const part of sections){
+  const air=ctx.createBiquadFilter(),gain=ctx.createGain()
+  const seat=positioner(ctx,part,!!listener&&detailed)
+  air.type='lowpass';air.frequency.value=Math.min(17000,ctx.sampleRate*.46)
+  if(air.Q)air.Q.value=-2
+  if('pan' in seat)seat.pan.value=colour[part][0]
+  air.connect(seat).connect(gain).connect(blend)
+  lanes.set(part,{air,seat,gain})
+ }
+ const local=listener?.camera.position.clone(),inverse=listener?.camera.quaternion.clone()
+ let lastPosition=-1
+ function spatial(now:number){
+  if(!listener||!local||!inverse||now-lastPosition<(detailed?.032:.063))return
+  const {camera,mild,reduced}=listener
+  const {x,y,z}=camera.position,comfort=mild||reduced
+  inverse.copy(camera.quaternion).invert()
+  // Apertures correspond to theatre-map.ts. Close the direct sound behind
+  // the foyer wall, but leave a softer, diffuse return from the auditorium.
+  const arch=Math.min(1,Math.max(0,(Math.abs(x)-.85)/1.35))
+  const lobby=Math.min(1,Math.max(0,(z-13.25)/1.6))
+  const wall=z>31.95||z< -26||Math.abs(x)>19?.94:z< -21.4?.55:
+   Math.max(lobby*(.5+.43*arch),y>3&&Math.hypot(x,Math.max(0,z))>12.55?.34:0)
+  const target=(p:AudioParam,v:number)=>{
+   if(lastPosition<0)p.setValueAtTime(v,now)
+   else p.setTargetAtTime(v,now,comfort?.11:.044)
+  }
+  for(const [part,{air,seat,gain}] of lanes){
+   const [sx,sy,sz]=stations[part]
+   local.set(sx,sy,sz).sub(camera.position).applyQuaternion(inverse)
+   const d=Math.max(.45,local.length()),behind=Math.max(0,local.z/d)
+   const width=comfort?.55:.94
+   if('pan' in seat)target(seat.pan,width*local.x/d)
+   else{
+    target(seat.positionX,width*local.x/d)
+    target(seat.positionY,width*local.y/d)
+    target(seat.positionZ,comfort?-.88:local.z/d)
+   }
+   const presence=1/(1+.022*Math.max(0,d-3))
+   const cutoff=(2600+13900*presence**2)*(1-.83*wall)*(1-.42*behind)
+   target(air.frequency,Math.min(ctx.sampleRate*.46,cutoff))
+   target(gain.gain,(.52+.53*presence)*(1-.48*wall)*(1-.12*behind))
+  }
+  target(wet.gain,(comfort?.104:detailed?.194:.144)+.083*wall)
+  lastPosition=now
+ }
  // The felt, bow attack and breath use short coloured transients. Synthesise
  // them once per scene so no sample request can delay the first downbeat.
  const attackNoise=new Map<Section,AudioBuffer>()
@@ -138,14 +216,13 @@ function band(ctx:BaseAudioContext,out:AudioNode){
  }
  function voice(n:Note,origin:number){
   const {part,at,end,midi,level,reverse}=n
-  const [pan,attack,fade,harmonics]=colour[part]
+  const [,attack,fade,harmonics]=colour[part]
   const now=ctx.currentTime,start=Math.max(now,origin+at),finish=origin+end
   if(finish-start<.009)return
   const pitch=440*2**((midi-69)/12),duration=end-at
   const struck=part==='piano'||part==='timpani',hold=duration>100
-  const shape=ctx.createGain(),seat=ctx.createStereoPanner()
-  seat.pan.value=pan+.061*Math.cos(midi)
-  shape.connect(seat).connect(blend)
+  const shape=ctx.createGain()
+  shape.connect(lanes.get(part)!.air)
   const lowpass=ctx.createBiquadFilter()
   lowpass.connect(shape)
   lowpass.frequency.setValueAtTime(struck?pitch*(reverse?2.3:19):pitch*14,start)
@@ -199,7 +276,20 @@ function band(ctx:BaseAudioContext,out:AudioNode){
   for(const source of active){source.stop();source.disconnect()}
   active.clear()
  }
- return {voice,silence,dispose(){silence();blend.disconnect();wet.disconnect();room.disconnect()}}
+ function pause(){
+  silence()
+  if(listener){
+   wet.gain.cancelScheduledValues(ctx.currentTime)
+   wet.gain.setTargetAtTime(0,ctx.currentTime,.009)
+   lastPosition=-1
+  }
+ }
+ return {voice,silence,spatial,pause,dispose(){
+  silence()
+  for(const {air,seat,gain} of lanes.values()){air.disconnect();seat.disconnect();gain.disconnect()}
+  lanes.clear();attackNoise.clear();waves.clear()
+  blend.disconnect();wet.disconnect();room.disconnect()
+ }}
 }
 
 // Offline QA can send each section through the exact live signal path, one
@@ -210,27 +300,37 @@ export function scheduleTheatreStem(ctx:OfflineAudioContext,part?:Section,phase:
  return orchestra.dispose
 }
 
-export function theatreScore(audio:World['audio']){
- let orchestra=audio?band(audio.ctx,audio.musicBus):undefined
- let last='',origin=0,index=0,list:Note[]=[],holdAt=0
+export function theatreScore(audio:World['audio'],listener?:Listener){
+ let orchestra=audio?band(audio.ctx,audio.musicBus,listener):undefined
+ let last='',origin=0,index=0,list:Note[]=[],holdAt=0,lastTime=0
  function pause(){
-  orchestra?.silence();last=''
+  orchestra?.pause();last=''
  }
- function tick(phase:string,age:number,remaining:number,found:number,taken:number){
+ function tick(phase:string,age:number,remaining:number,found:number,taken:number,stretch=1){
   if(!audio||!orchestra)return
   const now=audio.ctx.currentTime,waiting=phase==='stand'||phase==='centre'
+  orchestra.spatial(now)
   if(waiting&&last!=='hold')holdAt=now
   const elapsed=Math.max(0,1800-remaining/1000)
   const bar=Math.floor(elapsed/3)
   const key=waiting?'hold':phase==='search'?'search-'+bar:phase
   const time=waiting?now-holdAt:phase==='search'?elapsed-bar*3:age
-  if(last!==key||Math.abs(now-origin-time)>.16){
+  // Narration can slow down the shot. Use the same tempo for music and
+  // musicians instead of restarting a sustained note every 160 ms of drift.
+  const voiced=phase==='alarm'||phase==='incident'||phase==='resolve'
+  const rate=voiced?Math.max(1,stretch):1
+  if(last!==key||time<lastTime-.05||!voiced&&Math.abs(now-origin-time)>.16){
    // A shard picked up near the end of a search bar rings across the barline.
    if(phase!=='search'||last!=='search-'+(bar-1))orchestra.silence()
    list=phase==='search'?search(bar,found):scores[key]??[]
    last=key;index=0;origin=now-time
   }
-  while(index<list.length&&list[index].at<time+.34)orchestra.voice(list[index++],origin)
+  lastTime=time
+  while(index<list.length&&list[index].at<time+.34/rate){
+   const event=list[index++]
+   if(voiced)orchestra.voice({...event,at:event.at*rate,end:event.end*rate},now-time*rate)
+   else orchestra.voice(event,origin)
+  }
   if(taken>0){
    const part=sections[(taken-1)%5],pitch=motif[(taken-1)%4]+12+(taken%2)*12
    orchestra.voice(note(part,0,1.11,pitch,.121),now)

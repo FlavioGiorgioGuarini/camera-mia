@@ -63,7 +63,7 @@ export function create(w:World,resume?:unknown):Level{
   const length=takes[voiceId(p,k)]?.[1]??0
   return Math.max(1,(length+.23)/gap)
  }
- const game=performanceState(resume,pace),s=game.state,score=theatreScore(w.audio)
+ const game=performanceState(resume,pace),s=game.state,score=theatreScore(w.audio,w)
  const overlay=theatreHud(w,s,copy)
  const shell=w.ui?.parentElement
  const outside=new T.Group(),inside=new T.Group()
@@ -100,8 +100,8 @@ export function create(w:World,resume?:unknown):Level{
   yield
   openingGroup(()=>{hall=theatreHall(scene,high)});yield
   openingGroup(()=>{lobby=foyer(scene,high)});yield
-  openingGroup(()=>{crowd=theatreAudience(scene,high)});yield
-  openingGroup(()=>{players=theatrePlayers(scene,high)});yield
+  openingGroup(()=>{crowd=theatreAudience(scene,high,w.reduced)});yield
+  openingGroup(()=>{players=theatrePlayers(scene,high,w.reduced)});yield
   openingGroup(()=>{visions=theatreVisions(scene,high,w.reduced)});yield
   openingGroup(()=>{shards=theatreFragments(scene,high,copy,w.lang??'en')})
   render(s.age/1000)
@@ -271,8 +271,8 @@ export function create(w:World,resume?:unknown):Level{
   }else if(insert){insertAge+=Math.max(0,age-lastAge);if(insertAge>=.62)insert=0}
   if(s.phase==='incident'&&age>=12&&lastAge<12)w.sound('pulse')
   lastAge=age
-  speech(age);score.tick(s.phase,age,s.remaining,s.found.size,found)
-  hud(age);render(age)
+  speech(age);hud(age);render(age)
+  score.tick(s.phase,age,s.remaining,s.found.size,found,pace(s.phase,age))
   if(now-savedAt>=5000){save();savedAt=now}
  }
  return {

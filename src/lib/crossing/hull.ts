@@ -12,7 +12,15 @@ export function hull(boat:T.Group,base:string,high:boolean){
   let released=false,bitmap:ImageBitmap|undefined
   map.addEventListener('dispose',()=>{released=true;bitmap?.close()})
   pending.push(new Promise(resolve=>{
-   image.onerror=()=>resolve(null)
+   image.onerror=()=>{
+    // Failed maps must not black out a hull or reverse its normals.
+    if(!released&&typeof ImageData!=='undefined'){
+     const neutral=new ImageData(1,1)
+     neutral.data.set(layer==='normal'?[128,128,255,255]:[238,238,238,255])
+     map.image=neutral;map.needsUpdate=true
+    }
+    resolve(null)
+   }
    image.onload=async()=>{
     if(released)return resolve(null)
     // Decode off the upload path. ImageBitmap ignores Texture.flipY,
@@ -46,8 +54,43 @@ export function hull(boat:T.Group,base:string,high:boolean){
  const bronze=new T.MeshStandardMaterial({color:0xa96a38,metalness:.48,roughness:.37})
  const seams=new T.MeshStandardMaterial({color:0x100e0b,roughness:.77,side:T.DoubleSide})
  const yarn=new T.MeshStandardMaterial({color:0x87674c,roughness:.84})
+ // Three twisted strands and a finer ply, continuous at both UV seams.
+ // Generate the small linear texture once, then let its mipmaps filter it.
+ const n=64,thread=new Uint8Array(n*n*4)
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const lay=6*Math.PI*(j-i)/n
+  const shade=Math.round(185+48*Math.cos(lay)+15*Math.sin(2*lay)+7*Math.cos(2*Math.PI*(i*11+j*16)/n))
+  thread.set([shade,shade,shade,255],4*(i+n*j))
+ }
+ const twist=new T.DataTexture(thread,n,n)
+ twist.generateMipmaps=true
+ twist.minFilter=T.LinearMipmapLinearFilter;twist.magFilter=T.LinearFilter
+ twist.wrapS=twist.wrapT=T.RepeatWrapping
+ twist.repeat.set(91,1);twist.anisotropy=high?4:2;twist.needsUpdate=true
+ yarn.map=twist
+ if(high){yarn.bumpMap=twist;yarn.bumpScale=.0006}
+ const strakes=wood.clone()
+ strakes.vertexColors=true
  const layers=new Map<T.Material,T.BufferGeometry[]>()
  function add(m:T.Material,g:T.BufferGeometry){
+  if(m===wood){
+   // Bake the bilge patina and plank variation only on the joined hull.
+   // The oar and signal mast share the original, unshaded wood material.
+   m=strakes
+   const v=g.attributes.position
+   const tint=new Float32Array(v.count*3)
+   const cut=.97+.115*Math.sin(71*v.getX(0)+45*v.getY(0)+27*v.getZ(0))
+   for(let i=0;i<v.count;i++){
+    const x=Math.abs(v.getX(i)),y=v.getY(i),z=v.getZ(i)
+    const wet=(1-T.MathUtils.smoothstep(y,.1,.38))*(.6+.4*T.MathUtils.smoothstep(x,.34,.7))
+    const edge=T.MathUtils.smoothstep(y,.63,.74)
+    const shade=cut*(.83+.28*edge+.09*g.attributes.normal.getY(i))
+    tint[i*3]=shade*(1-.41*wet)
+    tint[i*3+1]=shade*(1-.29*wet)
+    tint[i*3+2]=shade*(1-.17*wet+.025*Math.cos(11*z))
+   }
+   g.setAttribute('color',new T.BufferAttribute(tint,3))
+  }
   const group=layers.get(m)??[]
   group.push(g)
   layers.set(m,group)
@@ -64,8 +107,11 @@ export function hull(boat:T.Group,base:string,high:boolean){
  }
  for(let i=-5;i<=5;i++)plank(i*.13,.066,0,.127,4.58-.075*i*i)
  const ribs=[-2.4,-1.84,-1.2,-.55,.1,.84,1.5,2.12]
- const rail=(m:T.Material,r:number,pts:T.Vector3[],segments=24)=>
-  add(m,new T.TubeGeometry(new T.CatmullRomCurve3(pts),segments,r,high?10:6))
+ const rail=(m:T.Material,r:number,pts:T.Vector3[],segments=24)=>{
+  const path=new T.CatmullRomCurve3(pts)
+  add(m,new T.TubeGeometry(path,segments,r,high?10:6))
+  return path
+ }
  for(const dir of [-1,1]){
   const side=(z:number,k:number)=>V(dir*breadth(z)*(.67+.056*k),k*.113-.092+.022*z*z,z)
   for(let i=0;i<7;i++){
@@ -81,9 +127,10 @@ export function hull(boat:T.Group,base:string,high:boolean){
   }
   for(const z of ribs){
    const x=breadth(z)*dir
-   rail(tar,.036,[V(x*.56,.07,z),V(x*.83,.39,z),V(x*1.03,.695+z*z*.022,z)])
-   for(const k of [.31,.59]){
-    add(bronze,new T.SphereGeometry(.014,8,6).translate(x*(.56+.86*(k-.07))-dir*.032,k+.022*z*z,z))
+   const brace=rail(tar,.036,[V(x*.56,.07,z),V(x*.83,.39,z),V(x*1.03,.695+z*z*.022,z)])
+   for(const k of [.39,.815]){
+    const p=brace.getPointAt(k)
+    add(bronze,new T.SphereGeometry(.014,8,6).scale(.64,1,1).translate(p.x-dir*.036,p.y,z))
    }
   }
   rail(wood,.041,Array.from({length:18},(_,i)=>side((i/17-.5)*5.3,7.08)),56)
@@ -96,7 +143,10 @@ export function hull(boat:T.Group,base:string,high:boolean){
   const half=breadth(z)*.922
   plank(0,.462,z,half*2,.33)
   for(const dir of [-1,1])for(const offset of [-.114,.114]){
-   add(bronze,new T.CylinderGeometry(.011,.013,.005,10).translate(dir*(half-.053),.501,z+offset))
+   const x=dir*(half-.053)
+   add(tar,new T.CylinderGeometry(.015,.016,.002,12).translate(x,.5002,z+offset))
+   add(bronze,new T.CylinderGeometry(.011,.013,.005,10).translate(x,.501,z+offset))
+   add(seams,new T.BoxGeometry(.016,.0007,.002).rotateY(7*x+21*z).translate(x,.5035,z+offset))
   }
  }
  // One continuous coiled line. The tail leaves the last turn and runs

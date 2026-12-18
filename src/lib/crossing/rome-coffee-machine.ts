@@ -105,26 +105,62 @@ function crema(parent:T.Group,high:boolean){
    c.fillStyle=rand()<.48?'#3e170f62':'#ffe6b557'
    c.beginPath();c.arc(128+Math.cos(a)*r,128+Math.sin(a)*r,rand()*2.9+.3,0,tau);c.fill()
   }
-  for(const x of [78,165]){
-   c.strokeStyle='#e7b77d87';c.lineWidth=4
-   c.beginPath();c.ellipse(x,128,22,47,.44,.03,4.52);c.stroke()
+  // Two eddies of lighter crema spread from the jets and feather out.
+  for(const x of [78,178]){
+   for(let j=0;j<52;j++){
+    const angle=rand()*tau,radius=rand()*38+4
+    c.strokeStyle=j%3?'#ffe9b528':'#5f2d1649'
+    c.lineWidth=.5+rand()*2.2
+    c.beginPath();c.ellipse(x,128,radius,radius*1.52,.38,angle,angle+rand()*2.8);c.stroke()
+   }
+   for(let j=0;j<36;j++){
+    const a=rand()*tau,r=16+rand()*33,u=x+r*Math.cos(a),v=128+1.4*r*Math.sin(a),q=.4+rand()*2.4
+    c.fillStyle='#52261490'
+    c.beginPath();c.arc(u,v,q,0,tau);c.fill()
+    c.strokeStyle='#ffedbbac';c.lineWidth=.8
+    c.beginPath();c.arc(u,v,q,2.9,4.76);c.stroke()
+   }
   }
  })
- const disk=new T.CircleGeometry(1,n).rotateX(-pi/2)
+ // Separate the meniscus from the body. Share seam vertices to avoid a
+ // bright spoke in the reflected strip when the cup rolls towards the eye.
+ const bands=[.39,.92,1]
+ const disk=new T.BufferGeometry(),indices:number[]=[]
+ const v=new T.BufferAttribute(new Float32Array((1+bands.length*n)*3),3).setUsage(T.DynamicDrawUsage)
+ const uv=new T.BufferAttribute(new Float32Array(v.count*2),2)
+ uv.setXY(0,.5,.5)
+ const rays=Array.from({length:n},(_,j)=>{
+  const a=tau*j/n,x=Math.cos(a),z=Math.sin(a)
+  for(let k=0;k<bands.length;k++){
+   const h=1+k*n,i=h+j,next=h+(j+1)%n
+   uv.setXY(i,.5+.5*bands[k]*x,.5-.5*bands[k]*z)
+   if(k===0)indices.push(0,next,i)
+   else indices.push(i-n,next,i,i-n,next-n,next)
+  }
+  return {a,x,z}
+ })
+ disk.setIndex(indices);disk.setAttribute('position',v);disk.setAttribute('uv',uv)
  const liquid=new T.Mesh(disk,new T.MeshPhongMaterial({map,color:map?0xffefe0:0xa87048,specular:0xf2c992,shininess:78,side:T.DoubleSide}))
- const v=disk.getAttribute('position')
  liquid.frustumCulled=false;parent.add(liquid)
+ let last=-1,angle=0
  return (height:number,tilt:number,time:number,wave:number)=>{
   liquid.visible=height>.003
   if(!liquid.visible)return
+  if(!wave&&last===height&&angle===tilt)return
+  last=wave?-1:height;angle=tilt
   const slope=Math.tan(tilt)
   v.setXYZ(0,0,height,0)
-  for(let j=0;j<=n;j++){
-   const a=tau*j/n,r=cupRadius(height)/(1+.1425*Math.sin(a)*slope)
-   const z=r*Math.sin(a)
-   const y=T.MathUtils.clamp(height+z*slope+.0016*wave*Math.sin(time*16+a*4),.002,.101)
-   const radius=cupRadius(y)
-   v.setXYZ(j+1,radius*Math.cos(a),y,radius*Math.sin(a))
+  for(let j=0;j<n;j++){
+   const {a,x,z}=rays[j]
+   const edge=cupRadius(height)/(1-.1425*z*slope)
+   const top=T.MathUtils.clamp(height+edge*z*slope+.00072+.001*wave*Math.sin(time*16+a*4),.002,.101)
+   const r=cupRadius(top)
+   for(let k=0;k<bands.length;k++){
+    const d=r*bands[k]
+    const ripple=.00085*wave*Math.sin(time*18-k*3.1+a*2)
+    const y=k===2?top:T.MathUtils.clamp(height+d*z*slope+ripple,.0016,.101)
+    v.setXYZ(1+k*n+j,d*x,y,d*z)
+   }
   }
   v.needsUpdate=true;disk.computeVertexNormals()
  }
@@ -180,20 +216,35 @@ export function* brewer(w:World,shop:T.Group){
   for(let j=0;j<10;j++)body.box(nickel,.175*s,.13+j*.017,-.2,.002,.005,.159)
   body.add(cylinder(.009,.058,16).translate(.016*s,.265,spout),steel)
   body.add(cylinder(.006,.004,12).translate(.016*s,.235,spout),black)
+  body.add(cylinder(.012,.009,12).translate(.016*s,.286,spout),nickel)
+  body.add(cylinder(.014,.004).translate(.016*s,.281,spout),steel)
+  body.add(cylinder(.0097,.0014).translate(.016*s,.244,spout),gold)
+  body.add(cylinder(.0097,.0014).translate(.016*s,.248,spout),nickel)
   body.add(cylinder(.033,.014,24).rotateX(pi/2).translate(.111*s,.386,.19),nickel)
   body.add(cylinder(.029,.006,24).rotateX(pi/2).translate(.111*s,.386,.199),black)
   for(let j=0;j<=8;j++){
    const a=j*.56-.64
    body.body(j===8?0xb33037:0xbdb6a4,.111*s+.022*Math.cos(a),.386+.022*Math.sin(a),.203,.0018,.0018,.001)
   }
-  body.box(gold,.111*s-.005,.391,.204,.023,.002,.002,-.76)
+  for(let j=0;j<16;j++){
+   if(j%2===0)continue
+   const a=j*.28-.64
+   body.box(0xebe6d9,.111*s+.022*Math.cos(a),.386+.022*Math.sin(a),.203,.003,.0007,.001,a)
+  }
+  body.add(torus(.029,.001).translate(.111*s,.386,.202),gold)
+  body.add(cylinder(.004,.003,12).rotateX(pi/2).translate(.111*s,.386,.204),steel)
  }
  body.add(cylinder(.041,.011).rotateX(pi/2).translate(0,buttonY,.191),steel)
  body.add(cylinder(.035,.007).rotateX(pi/2).translate(0,buttonY,.196),black)
  body.box(nickel,0,.199,-.019,.31,.259,.014)
  body.box(black,0,.195,-.01,.285,.23,.004)
  body.add(housing(.316,.009,.221,.004).translate(0,.0635,.083),steel)
- for(let i=-9;i<=9;i++)body.box(black,.0158*i,.068,.084,.007,.0008,.183)
+ for(let i=-9;i<=9;i++){
+  const x=.0158*i
+  body.box(black,x,.068,.084,.007,.0008,.183)
+  body.box(nickel,x+.0038,.068,.084,.0008,.0006,.183)
+ }
+ for(const z of [.018,.15])body.box(steel,0,.0682,z,.305,.0005,.006)
  body.add(housing(.211,.041,.14).translate(0,.316,.098),nickel)
  body.add(housing(.179,.007,.109,.002).translate(0,.292,.106),black)
  for(const s of [-1,1])body.box(0xffecc0,.069*s,.287,.122,.025,.002,.033,0,true)
@@ -217,6 +268,12 @@ export function* brewer(w:World,shop:T.Group){
   seeds.box(0x291716,x,y+.006,z,.016,.001,.001)
  }
  seeds.finish()
+ const needles=[-1,1].map(s=>{
+  const pivot=group(root,.111*s,.386,.204),needle=cast(pivot)
+  needle.box(gold,.007,0,0,.024,.0016,.001)
+  needle.finish()
+  return pivot
+ })
  const button=group(root,0,buttonY,buttonZ),key=cast(button)
  key.add(cylinder(.029,.016).rotateX(pi/2),wine)
  key.add(torus(.018,.0014).translate(0,0,.008),0xfeeed3,true)
@@ -237,11 +294,36 @@ export function* brewer(w:World,shop:T.Group){
  yield
  const {cup,level}=paperCup(root,w.high)
  const streams=[-1,1].map(side=>{
-  const stream=new T.Mesh(new T.CylinderGeometry(.0029,.0019,1,8),new T.MeshPhongMaterial({color:0x87502b,specular:0xd9a761,shininess:78}))
+  // Narrow the jet as it accelerates. The corkscrew variation travels
+  // down the stream, leaving its origin fixed to the outlet.
+  const sides=7,rows=w.high?13:7
+  const mesh=new T.CylinderGeometry(.00255,.00155,1,sides,rows,true)
+  const verts=mesh.getAttribute('position'),rest=verts.clone()
+  const tone=new Float32Array(verts.count*3)
+  for(let i=0;i<verts.count;i++){
+   const grain=.84+.16*Math.sin(tau*(i%(sides+1))/sides*3)
+   tone.set([grain,grain,grain],3*i)
+  }
+  mesh.setAttribute('color',new T.BufferAttribute(tone,3))
+  const stream=new T.Mesh(mesh,new T.MeshPhongMaterial({vertexColors:true,specular:0xd9a761,shininess:78}))
+  const dark=new T.Color(0x512612),blond=new T.Color(0xc88549)
+  function pour(fill:number,time:number,wave:number){
+   stream.material.color.copy(dark).lerp(blond,fill)
+   for(let j=0;j<=rows;j++){
+    const u=j/rows,p=14*u-19*time+side
+    const r=1+wave*.1*Math.sin(p*1.36),wobble=wave*u*.00086
+    const dx=Math.cos(p)*wobble,dz=Math.sin(p)*wobble
+    for(let k=0;k<=sides;k++){
+     const i=j*(sides+1)+k
+     verts.setXYZ(i,rest.getX(i)*r+dx,rest.getY(i),rest.getZ(i)*r+dz)
+    }
+   }
+   verts.needsUpdate=true
+  }
   stream.position.set(side*.016,0,spout);root.add(stream);stream.visible=false
   const drop=new T.Mesh(new T.SphereGeometry(.003,10,7),stream.material)
   drop.visible=false;root.add(drop)
-  return {stream,drop}
+  return {stream,drop,pour}
  })
 
  function run(state:CoffeeFrame,cups:number,time:number){
@@ -262,16 +344,19 @@ export function* brewer(w:World,shop:T.Group){
   grinder.rotation.y=w.reduced?0:1.28*ease(t,timing.grind,timing.pour)
   dew.visible=t>timing.pour
   const wave=w.reduced?0:pouring?1:phase==='lift'?.49:0
+  const extraction=ease(t,timing.pour-.28,timing.pour+.33)*(1-ease(t,timing.cut-.06,timing.ready))
+  needles[0].rotation.z=3.63-2.85*extraction+.027*wave*Math.sin(time*16)
+  needles[1].rotation.z=2.22-1.11*ease(t,timing.grind,timing.pour)
   level(height,cup.rotation.x,time,wave)
-  for(const [i,{stream,drop}] of streams.entries()){
+  for(const [i,{stream,drop,pour}] of streams.entries()){
    const from=timing.pour+.036*i
    const length=.233-(tray+height)
    const top=.233-length*ease(t,timing.cut,timing.cut+.077)
    const bottom=.233-length*ease(t,from,from+.088)
    stream.visible=top>bottom+.0001
    if(stream.visible){
-    const thickness=1+wave*.11*Math.sin(36*time+i)
-    stream.scale.set(thickness,top-bottom,thickness)
+    pour(fill,time,wave)
+    stream.scale.y=top-bottom
     stream.position.y=(top+bottom)*.5
    }
    const fall=(t-timing.cut-.091-.12*i)/.145

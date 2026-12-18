@@ -58,15 +58,21 @@ export function ferryman(boat:T.Group,body:T.Group,head:T.Group,wood:T.Material,
  for(let i=0;i<6;i++)loop(lens,[graphite,brassDark,reflection,brass,graphite,mint][i],.091-i*.007,i===5?.0018:.006,.0042*i)
  rod(lens,V(0,0,-.026),V(0,0,.019),.096,graphite,.057)
  part(lens,new T.SphereGeometry(.044,24,16),graphite,0,0,.012).scale.z=.51
- const blades=high?28:18
+ const blades=high?28:18,diaphragm=group(iris)
  for(let i=0;i<blades;i++){
   const a=tau*i/blades,k=V(.053*Math.cos(a),.053*Math.sin(a),0),q=V(.028*Math.cos(a+.48),.028*Math.sin(a+.48),.008)
-  rod(iris,k,q,.0027,i%4===0?mint:reflection,.0016)
+  rod(diaphragm,k,q,.0027,i%4===0?mint:reflection,.0016)
  }
- const pupil=part(iris,new T.SphereGeometry(.023,24,12),mint,0,0,.014)
+ combine(diaphragm)
+ // A moving optical carriage sits inside the fixed brass bearing.
+ const optic=group(iris)
+ const pupil=part(optic,new T.SphereGeometry(.023,24,12),mint,0,0,.014)
  pupil.scale.z=.52
- const aperture=part(iris,new T.CircleGeometry(.014,32),graphite,0,0,.027)
- part(iris,new T.SphereGeometry(.0036,12,8),lights,-.012,.011,.029)
+ const aperture=part(optic,new T.CircleGeometry(.014,32),graphite,0,0,.027)
+ const glint=part(optic,new T.SphereGeometry(.0036,12,8),lights,-.012,.011,.029)
+ // A radial shutter closes over the glass. The lens barrel stays rigid.
+ const shutter=part(iris,new T.RingGeometry(.03,.032,32),graphite,0,0,.033)
+ const rim=shutter.geometry.getAttribute('position')
  // Jaw grille and thin cheek inlays, with brass retaining clips.
  const voice=group(head,0,-.101,.14)
  const bars=Array.from({length:11},(_,i)=>{
@@ -111,7 +117,7 @@ export function ferryman(boat:T.Group,body:T.Group,head:T.Group,wood:T.Material,
  const blade=part(scull,paddle,wood,1.6);blade.scale.set(.442,.028,.125)
  rod(scull,V(1.2,0,0),V(1.91,0,0),.031,wood,.024)
  const hand=group(scull,-.735,.033,0)
- const left=group(boat)
+ const left=group(boat),digits:T.Group[]=[]
  function fingers(p:T.Group,grip:boolean){
   const palm=part(p,new T.SphereGeometry(.062,18,14),steel)
   palm.scale.set(1,.51,1.12)
@@ -120,7 +126,15 @@ export function ferryman(boat:T.Group,body:T.Group,head:T.Group,wood:T.Material,
    const x=i*.021
    const a=V(x,.002,thumb?-.012:.039),b=V(x*1.14,grip?-.021:.007,thumb?-.048:reach)
    const tip=V(x*1.22,grip?-.074:.018,thumb?-.061:grip?.049:reach+.047)
-   rod(p,a,b,.012,brass,.009);rod(p,b,tip,.01,steel,.008)
+   rod(p,a,b,.012,brass,.009)
+   if(grip)rod(p,b,tip,.01,steel,.008)
+   else{
+    const joint=group(p,b.x,b.y,b.z)
+    const end=tip.sub(b)
+    rod(joint,V(),end,.0095,steel,.007)
+    part(joint,new T.SphereGeometry(.0071,8,6),steel,end.x,end.y,end.z)
+    digits.push(joint);combine(joint)
+   }
    part(p,new T.SphereGeometry(.012,10,8),graphite,...b.toArray())
   }
   combine(p)
@@ -179,13 +193,27 @@ export function ferryman(boat:T.Group,body:T.Group,head:T.Group,wood:T.Material,
   const ask=(beat(t,31.9,33)-beat(t,35,36))+(beat(t,59,61)-beat(t,65,66.7))
   left.position.set(-.295-.13*ask,.588+.49*ask+Math.sin(t*.57)*.032,-.732+.16*ask)
   left.rotation.set(-.2-ask*.86,.31,pi*ask)
+  // The thumb opposes the palm. Release the other fingers in sequence
+  // during the two invitations, with a much smaller arc in reduced motion.
+  const offer=ask*(.22+.78*motion)
+  for(let i=0;i<digits.length;i++){
+   const open=beat(offer,i*.036,.79+i*.04)
+   digits[i].rotation.x=(i===0?1:-1)*(.13+(.47+.06*i)*(1-open)+.04*motion*Math.sin(t*1.72+i))
+  }
   links.forEach(apply=>apply())
   head.rotation.y=(.13*Math.sin(t*.58)+.28*(beat(t,9,10.5)-beat(t,12.7,14))-.35*(beat(t,46,48)-beat(t,51,53)))*motion
   head.rotation.x=.021+motion*(.055*Math.cos(t*1.56)+hush*.19+level*.019)
   const blink=Math.exp(-Math.pow((t%5.34-1.11)/.081,2))
-  lens.scale.y=1-.67*blink
-  aperture.scale.setScalar(.81+.22*Math.sin(t*.9)+.23*hush)
-  iris.rotation.z=.51*Math.sin(t*.85)
+  shutter.visible=blink*motion>.016
+  if(shutter.visible){
+   const opening=.03*(1-.996*blink*motion)
+   for(let i=0;i<=32;i++)rim.setXY(i,opening*Math.cos(i*tau/32),opening*Math.sin(i*tau/32))
+   rim.needsUpdate=true
+  }
+  optic.position.set(-head.rotation.y*.013,.002*Math.cos(t*1.56)*motion,0)
+  glint.position.x=-.011-.003*motion*Math.sin(sweep)
+  aperture.scale.setScalar(.81+motion*(.22*Math.sin(t*.9)+.23*hush-.17*ask))
+  diaphragm.rotation.z=motion*(.51*Math.sin(t*.85)+.3*blink)
   bars.forEach((b,i)=>b.scale.y=(.49+(speaking?level*(1.15+.56*Math.sin(16*t+i*.74)):0))*(1.1-.08*Math.abs(i-5)))
  }
 }

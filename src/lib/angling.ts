@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {catchModel,workshop} from './landing'
-import {tide} from './horizon'
+import {floatWake,tide,waterline} from './horizon'
 
 const {smoothstep,lerp}=T.MathUtils
 const {sin,cos,PI}=Math
@@ -53,15 +53,21 @@ export function tackle(scene:T.Scene,eye:T.PerspectiveCamera,frame:T.Group,reduc
  const float=workshop()
  float.shaft(0xf6f5db,[0,-.077,0],[0,.079,0],.029,.026)
  float.shaft(0x1be794,[0,.016,0],[0,.085,0],.031,.02)
- float.shaft(0x073631,[0,.085,0],[0,.157,0],.008)
+ // Stepped lacquer, brass collar, graphite stem and a high-contrast tip.
+ float.shaft(0x073631,[0,.085,0],[0,.157,0],.008,.005)
+ float.shaft(0xd0b473,[0,-.041,0],[0,-.035,0],.0295)
+ float.shaft(0x152125,[0,-.076,0],[0,-.106,0],.029,.008)
+ float.shaft(0x152125,[0,.073,0],[0,.082,0],.023)
+ float.shaft(0xf1ffd1,[0,.117,0],[0,.147,0],.008)
+ float.shaft(0x3eebad,[0,.148,0],[0,.161,0],.008)
+ float.hoop(chrome,0,.168,0,.008,.0018)
  const bobber=float.finish(base,.04)
  const vertices=new Float32Array(33*3)
  const buffer=new T.BufferGeometry()
  buffer.setAttribute('position',new T.BufferAttribute(vertices,3).setUsage(T.DynamicDrawUsage))
  const line=new T.Line(buffer,new T.LineBasicMaterial({color:0xe8fff7,transparent:true,opacity:.83,depthWrite:false}))
  line.frustumCulled=false;line.raycast=()=>{};line.layers.set(1);base.add(line)
- const splash=new T.Mesh(new T.RingGeometry(.975,1,72),new T.MeshBasicMaterial({color:0xf2fff9,transparent:true,opacity:.72,depthWrite:false,side:T.DoubleSide}))
- splash.rotation.x=-PI/2;splash.layers.set(1);base.add(splash)
+ const wake=floatWake(frame)
  let dragSpin=0,previous=0
  const models=new Map<number,ReturnType<typeof catchModel>>()
  const tip=new T.Vector3(),land=new T.Vector3(),end=tip.clone(),pivot=tip.clone(),sea=tip.clone(),back=tip.clone(),aim=tip.clone()
@@ -77,6 +83,7 @@ export function tackle(scene:T.Scene,eye:T.PerspectiveCamera,frame:T.Group,reduc
  }
  function paint(t:number,index:number,spin:number,fade:number){
   base.visible=fade>0
+  wake.w=0
   if(!base.visible)return
   const idle=index<0,complete=t>=duration
   const paid=idle?0:smoothstep(t,.28,1.12)
@@ -103,7 +110,10 @@ export function tackle(scene:T.Scene,eye:T.PerspectiveCamera,frame:T.Group,reduc
   tip.applyMatrix4(rod.matrixWorld)
   const u=land.x-centre.x,z=land.z-centre.z
   sea.copy(land)
-  sea.y+=.075+.064*sin(.36*u+1.24*z+1.75*phase)+.031*sin(-.72*u+.67*z+1.04*phase)
+  const level=waterline(u,z,phase)
+  const impact=Math.max(0,t-1.12)
+  const bob=reduced?0:-.068*sin(impact*17)*Math.exp(-5.3*impact)
+  sea.y+=.014+level+bob
   if(idle){
    end.copy(tip);end.y-=.162
    if(!reduced)end.x+=.016*sin(phase*1.73)
@@ -114,12 +124,15 @@ export function tackle(scene:T.Scene,eye:T.PerspectiveCamera,frame:T.Group,reduc
   bobber.position.copy(end)
   bobber.scale.setScalar(idle?.34:lerp(.34,1,paid))
   bobber.visible=haul===0
-  splash.visible=!idle&&paid===1&&haul===0&&!reduced
-  if(splash.visible){
-   const u=smoothstep(t,1.12,1.97)
-   splash.scale.setScalar(.06+u*.88)
-   splash.material.opacity=.88*(1-u)
-   splash.position.copy(sea);splash.position.y+=.045
+  if(bobber.visible){
+   const tilt=reduced||idle?0:paid
+   bobber.rotation.set(tilt*7*(waterline(u,z+.08,phase)-level),0,
+    -tilt*7*(waterline(u+.08,z,phase)-level))
+   // Terminate on the eyelet rather than through the painted body.
+   end.set(0,.176,0);bobber.localToWorld(end)
+  }
+  if(!idle&&!reduced&&paid===1){
+   wake.set(u,z,impact,(1-.48*smoothstep(impact,.17,.76))*(1-smoothstep(impact,1.04,1.94)))
   }
   for(const entry of models.values())entry.item.visible=false
   const dt=Math.max(0,Math.min(.075,phase-previous));previous=phase
@@ -143,11 +156,12 @@ export function tackle(scene:T.Scene,eye:T.PerspectiveCamera,frame:T.Group,reduc
    item.localToWorld(end)
   }
   const sag=idle?.005:complete?.024:.065+sin(PI*paid)*.41
+  const wind=reduced?0:sag*.27*sin(phase*1.14)
   for(let i=0;i<33;i++){
    const k=i/32
-   buffer.attributes.position.setXYZ(i,lerp(tip.x,end.x,k),lerp(tip.y,end.y,k)-sag*4*k*(1-k),lerp(tip.z,end.z,k))
+   buffer.attributes.position.setXYZ(i,lerp(tip.x,end.x,k)+wind*4*k*(1-k),lerp(tip.y,end.y,k)-sag*4*k*(1-k),lerp(tip.z,end.z,k))
   }
   buffer.attributes.position.needsUpdate=true
  }
- return {target,paint,hide:()=>{base.visible=false}}
+ return {target,paint,hide:()=>{base.visible=false;wake.w=0}}
 }

@@ -6,6 +6,88 @@ import type {World,Frame} from './api'
 import {bariMap} from './bari-map'
 import {copy} from './beyond'
 
+// A pressed apron with a raised central seam, shallow side ducts and a
+// rubber edge. Each station gives height, half width, depth and rake.
+function fairing(paint:T.Color){
+ const stations=[
+  [.304,.13,.048,.42],[.357,.245,.096,.46],[.49,.288,.114,.495],
+  [.61,.251,.14,.53],[.777,.263,.143,.54],[.897,.318,.138,.513],
+  [.951,.302,.117,.49],[1.012,.228,.088,.465],[1.028,.154,.038,.45]
+ ]
+ const pos:number[]=[],tint:number[]=[],tri:number[]=[],n=32
+ const rubber=new T.Color(0x171b23),alloy=new T.Color(0x87939b),tone=new T.Color()
+ stations.forEach(([y,width,depth,z],i)=>{
+  for(let j=0;j<n;j++){
+   const a=tau*j/n,x=Math.sin(a),front=Math.cos(a)
+   const fold=Math.exp(-((Math.abs(x)-.61)**2)*71)*Math.max(front,0)
+   const ridge=front>0?.034*Math.exp(-x*x*57)-fold*.047:0
+   pos.push(width*x,y,.02+z+depth*front+ridge)
+   tone.copy(i===0||i===8?rubber:i===6?alloy:paint)
+   if(i>1&&i<6)tone.lerp(rubber,fold*.85)
+   tint.push(tone.r,tone.g,tone.b)
+   if(i){
+    const b=i*n+j,c=i*n+(j+1)%n
+    tri.push(b-n,c-n,b,c-n,c,b)
+   }
+  }
+ })
+ const top=(stations.length-1)*n
+ for(let j=1;j<n-1;j++)tri.push(0,j+1,j,top,top+j,top+j+1)
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ g.setAttribute('color',new T.Float32BufferAttribute(tint,3))
+ g.setIndex(tri);g.computeVertexNormals()
+ return g
+}
+
+// One continuous sleeve, two fixed-length links. The cuff follows a real
+// handlebar socket through the steering and leans, then releases on impact.
+function sleeve(spine:T.Group,bar:T.Group,s:number,coat:T.Material,leather:T.Material){
+ const shoulder=V(s*.161,.51,0),elbow=V(s*.34,.29,.119),grip=V(s*.39,.19,.4)
+ const path=new T.CatmullRomCurve3([shoulder,elbow,grip])
+ const steps=14,sides=8
+ const fabric=new T.TubeGeometry(path,steps,.067,sides,false)
+ mesh(spine,fabric,coat).frustumCulled=false
+ const glove=shape(spine,leather,0,0,0,.063,.058,.071)
+ const pos=fabric.attributes.position,normal=fabric.attributes.normal
+ const along=V(),axis=V(),pole=V(),tangent=V(),u=V(),v=V(),p=V()
+ const wide=V(s*.604,.149,.374)
+ const profile=Array.from({length:sides+1},(_,i)=>[-Math.cos(tau*i/sides),Math.sin(tau*i/sides)])
+ return (release:number)=>{
+  bar.localToWorld(grip.set(s*.39,0,0))
+  spine.worldToLocal(grip).lerp(wide,release)
+  const d=axis.subVectors(grip,shoulder).length()
+  axis.multiplyScalar(1/d)
+  const mid=(.335**2-.323**2+d*d)/(2*d)
+  pole.set(s*.83,-1,-.28)
+  pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+  elbow.copy(shoulder).addScaledVector(axis,mid).addScaledVector(pole,Math.sqrt(Math.max(0,.335**2-mid*mid)))
+  glove.position.copy(grip);glove.rotation.z=s*(.17+.59*release)
+  tangent.subVectors(grip,elbow)
+  const fore=tangent.length()
+  tangent.normalize()
+  along.subVectors(elbow,shoulder).normalize()
+  for(let i=0;i<=steps;i++){
+   const t=i/steps
+   path.getPoint(t,p)
+   const a=ease(t,.34,.64)
+   u.copy(along).lerp(tangent,a).normalize()
+   v.set(0,1,0).cross(u)
+   if(v.lengthSq()<.001)v.set(1,0,0)
+   v.normalize()
+   const n=axis.crossVectors(u,v)
+   const r=.068+.012*Math.sin(Math.PI*t)-.018*t+.004*Math.sin(30*t+fore)
+   for(let j=0;j<=sides;j++){
+    const [c,h]=profile[j],k=i*(sides+1)+j
+    const x=c*v.x+h*n.x,y=c*v.y+h*n.y,z=c*v.z+h*n.z
+    pos.setXYZ(k,p.x+r*x,p.y+r*y,p.z+r*z)
+    normal.setXYZ(k,x,y,z)
+   }
+  }
+  pos.needsUpdate=normal.needsUpdate=true
+ }
+}
+
 // Adult couriers from the other timeline. The riders separate from the
 // scooters on impact and the frame slides to a stop on the paving.
 function courier(parent:T.Group,n:number){
@@ -23,11 +105,13 @@ function courier(parent:T.Group,n:number){
  })
  shape(bike,paint,0,.51,-.47,.31,.29,.61);shape(bike,tyre,0,.746,-.31,.246,.094,.502)
  shape(bike,steel,0,.31,0,.44,.085,.99,true)
- shape(bike,paint,0,.71,.535,.33,.41,.19).rotation.x=.17
+ const metal=paint.clone();metal.vertexColors=true;metal.color.setHex(0xffffff)
+ mesh(bike,fairing(paint.color),metal)
  shape(bike,steel,0,.99,.43,.115,.23,.105)
- shape(bike,tyre,0,1.12,.42,1.01,.058,.081,true)
- shape(bike,light,0,1.08,.56,.153,.102,.056)
- flare(bike,0xffd996,0,1.08,.72,1.72,.66)
+ const bar=group(bike,0,1.12,.42)
+ shape(bar,tyre,0,0,0,1.01,.058,.081,true)
+ shape(bar,light,0,-.04,.14,.153,.102,.056)
+ flare(bar,0xffd996,0,-.04,.3,1.72,.66)
  const spine=group(rider,0,.117,.03),head=group(spine,0,.736,.045)
  shape(spine,coat,0,.31,0,.257,.368,.171)
  shape(head,flesh,0,.005,.015,.119,.157,.124)
@@ -35,15 +119,30 @@ function courier(parent:T.Group,n:number){
  shape(head,flesh,0,-.014,.134,.029,.042,.032)
  shape(head,tyre,0,.008,.111,.14,.042,.039)
  shape(head,paint,0,.063,-.022,.151,.138,.157)
- for(const s of [-1,1]){
-  line(bike,steel,.014,[[s*.34,1.11,.47],[s*.41,1.3,.51],[s*.49,1.32,.56]])
-  shape(bike,tyre,s*.49,1.31,.56,.099,.056,.031)
-  line(spine,coat,.067,[[s*.161,.51,0],[s*.34,.29,.119],[s*.387,.19,.376]])
-  shape(spine,chin,s*.391,.19,.399,.063,.058,.071)
+ const arms=[-1,1].map(s=>{
+  line(bar,steel,.014,[[s*.34,-.01,.05],[s*.41,.18,.09],[s*.49,.2,.14]])
+  shape(bar,tyre,s*.49,.19,.14,.099,.056,.031)
   line(rider,tyre,.094,[[s*.136,.13,-.04],[s*.251,.128,.39],[s*.217,-.328,.261]])
   shape(rider,chin,s*.228,-.329,.304,.104,.081,.177)
+  return sleeve(spine,bar,s,coat,chin)
+ })
+ let spin=0
+ function pose(t:number,dt:number,hand:number,collapse:number,speed:number,reduced:boolean){
+  const lean=reduced?0:(1-collapse)*(.091*Math.sin(t*3.1)+.048*hand)
+  const release=ease(collapse,0,.26),jump=Math.sin(collapse*Math.PI)
+  spin=(spin+dt*speed*(1-.89*collapse)/.278)%tau
+  for(const hub of wheels)hub.rotation.x=spin
+  wheels[1].rotation.order='YXZ'
+  wheels[1].rotation.y=bar.rotation.y=lean*.8
+  bike.rotation.z=-hand*collapse*1.38+lean
+  bike.position.set(-hand*.42*collapse,.166*collapse,.48*collapse)
+  rider.position.set(hand*collapse*1.13-lean*.7,.7+.64*jump-.51*collapse,-.09-collapse)
+  rider.rotation.z=hand*collapse*1.54+lean
+  spine.rotation.x=.21-.97*jump+(reduced?0:.027*Math.sin(t*7))
+  head.rotation.set(.04-.17*jump,-.14*hand-.76*lean,-hand*.12-.6*collapse-lean*.6)
+  for(const arm of arms)arm(release)
  }
- return {pivot,bike,rider,wheels,spine,head}
+ return pose
 }
 
 export async function create(w:World,raw?:{at?:number}){
@@ -172,15 +271,8 @@ export async function create(w:World,raw?:{at?:number}){
     if(fall)fall+=dt
     const reach=2.23+15*(1-Math.min(1,progress))**1.36
     place(body,dist+reach-(hit?0:fall*11),hand*.53)
-    const b=bike
-    b.wheels.forEach(v=>v.rotation.x=f.time*33)
     const collapse=hit?ease(fall,0,.61):0
-    b.rider.position.set(hand*collapse*1.13,.7+.64*Math.sin(collapse*Math.PI)-.51*collapse,-.09-collapse)
-    b.rider.rotation.z=hand*collapse*1.54
-    b.bike.rotation.z=-hand*collapse*1.38
-    b.bike.position.set(-hand*.42*collapse,.166*collapse,.48*collapse)
-    b.spine.rotation.x=.21-.97*Math.sin(collapse*Math.PI)
-    b.head.rotation.z=-hand*.12-.6*collapse
+    bike(f.time,dt,hand,collapse,8+20.4/span*(1-Math.min(1,progress))**.36,w.reduced)
     blood.visible=hit&&!w.mild&&fall<.91
     if(blood.visible){
      drops.forEach((v,i)=>{

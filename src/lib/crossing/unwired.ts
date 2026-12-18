@@ -62,15 +62,16 @@ function strands(anchor:T.Bone,high:boolean,scalp:boolean){
  const material=new T.MeshStandardMaterial({vertexColors:true,alphaHash:true,metalness:.25,roughness:.36,side:T.DoubleSide})
  const fringe=new T.Mesh(g,material);anchor.add(fringe);fringe.name=scalp?'Occipital fibres':'Scapular fibres'
  let tick=-1
- return (time:number,bias:number,growth:number,cut:number,far:boolean)=>{
-  if(tick>0&&time-tick<(far?.125:high?.025:.051)&&!cut)return
+ return (time:number,bias:number,growth:number,cut:number,far:boolean,drift:number)=>{
+  if(tick>0&&time-tick<(far?.125:high?.025:.051)&&!cut&&material.opacity===1)return
   tick=time
   material.opacity=1-cut
   for(let i=0;i<n;i++){
-   const lateral=.094*sin(2*time+i)+bias,displace=.044*cos(time*2.7+.44*i)
+   const flow=time*(1.79+.21*sin(i*.36))
+   const lateral=drift*.094*sin(flow+i)+bias,displace=drift*.044*cos(flow*1.35+.44*i)
    const sign=i%2?1:-1
    for(let j=1;j<=steps;j++){
-    const start=(i*(steps+1)+j)*sides,q=weights[start],wave=sin(j*.32-time*2.1+i)*.047
+    const start=(i*(steps+1)+j)*sides,q=weights[start],wave=sin(j*.32-flow+i)*.047*drift
     for(let k=start;k<start+sides;k++)
      pos.setXYZ(k,v[k*3]+q*(lateral+sign*growth*.18+wave),v[k*3+1]+q*(displace+growth*(scalp?.16:.53)+cut*.42),v[k*3+2]+q*(wave-.15*growth))
    }
@@ -99,11 +100,14 @@ export function unwired(root:T.Group,glow:T.Texture,high:boolean,mild:boolean,as
  skin.onBeforeCompile=s=>{
   s.uniforms.sever=dissolve
   s.fragmentShader='uniform float sever;\n'+s.fragmentShader.replace('#include <alphahash_fragment>',`
-   float fray = fract(sin(dot(floor(vViewPosition*73.),vec3(19.21,17.32,3.98)))*157.291);
-   if(sever>0. && fray < sever) discard;
+   if(sever>0.){
+    float fray = fract(sin(dot(floor(vViewPosition*73.),vec3(19.21,17.32,3.98)))*157.291);
+    if(fray < sever) discard;
+   }
   `).replace('#include <opaque_fragment>',`
    float rim = pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-   outgoingLight += rim * diffuseColor.rgb * vec3(.24,.105,.068);
+   // Grazing light separates the cold outer shell from bare warm fibres.
+   outgoingLight += rim * diffuseColor.rgb * mix(vec3(.24,.105,.068),vec3(.105,.205,.29),smoothstep(.06,.22,diffuseColor.g));
    float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
    outgoingLight *= .94/(1.+.92*peak);
    #include <opaque_fragment>
@@ -116,9 +120,15 @@ export function unwired(root:T.Group,glow:T.Texture,high:boolean,mild:boolean,as
  const feet=['L','R'].map((tag,i)=>{
   const shadow=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:glow,color:0x000000,transparent:true,opacity:.43,depthWrite:false}))
   shadow.rotation.x=-PI/2;shadow.scale.set(.73,1.02,1);body.add(shadow)
-  return {tag,s:i?1:-1,foot:bones['foot'+tag],leg:bones['femur'+tag],knee:bones['tibia'+tag],shadow,plant:vec(),lift:vec(),target:vec(),progress:1,ready:false}
+  const foot=bones['foot'+tag],knee=bones['tibia'+tag]
+  const a=knee.position,b=foot.position
+  return {tag,s:i?1:-1,foot,leg:bones['femur'+tag],knee,shadow,plant:vec(),lift:vec(),target:vec(),progress:1,ready:false,
+   upper:Math.hypot(a.y,a.z),lower:Math.hypot(b.y,b.z),offset:a.x+b.x,
+   thighRest:-atan2(a.z,-a.y),shinRest:-atan2(b.z,-b.y),grip:0,carry:0}
  })
  const last=vec(),tip=vec(),goal=vec()
+ const pelvisInverse=new T.Quaternion(),ankle=new T.Quaternion(),toe=new T.Euler(0,0,0,'YXZ')
+ let previousYaw=0,turn=0,drive=0,weight=0,gasp=0,drag=0,glance=0
  let clock=0,gait=0,breath=0,crouch=0,climb=0,jerk=0,freeze=0,tilt=0,lean=0,alert=0,plant=0
  function pose(dt:number,h:number,moving:boolean,attack:number,tension:number,running:boolean,still:boolean,d:number,
      floor?:(x:number,z:number)=>number,road=false,eye?:T.Vector3,beam=false,spent=false,limit?:Reach,state?:Pick<NightmareFrame,'climb'|'dissolve'|'mode'> & Partial<Pick<NightmareFrame,'tree'>>,pages=0,reduced=false){
@@ -139,7 +149,19 @@ export function unwired(root:T.Group,glow:T.Texture,high:boolean,mild:boolean,as
   crouch=damp(crouch,crawl?.92:attack*.82+tension*.27,6,dt)
   climb=damp(climb,state?.climb??0,7,dt)
   jerk=calm?0:sin(clock*61)*smoothstep(sin(clock*2.89+.51*sin(clock*4)),.956,1)*.067
-  const phase=gait,walk=moving?1:0
+  const phase=gait,drift=calm?.22:1
+  const yaw=body.rotation.y-previousYaw
+  previousYaw=body.rotation.y
+  if(reset){turn=drag=weight=drive=0;for(const k of feet)k.grip=k.carry=0}
+  turn=damp(turn,reset?0:drift*clamp(atan2(sin(yaw),cos(yaw))/(dt*4),-1,1),8,dt)
+  drive=damp(drive,moving?clamp(step/dt*.59,.54,1.08):0,10,dt)
+  const walk=drive*(1-freeze)
+  // Transfer weight over the opposite planted foot. Footfalls drive the
+  // shoulders and wrists rather than resetting every time AI changes state.
+  weight=damp(weight,drift*(sin(PI*feet[0].progress)-sin(PI*feet[1].progress)),15,dt)
+  const scan=mode==='search'||mode==='observe'
+  const notice=sin(clock*1.83+.67*sin(clock*.93))+.29*sin(clock*.77)
+  glance=damp(glance,scan&&!beam?drift*clamp(notice*2.7,-1,1):0,9,dt)
   const co=cos(body.rotation.y),si=sin(body.rotation.y)
   const aim=eye?atan2(eye.x-body.position.x,eye.z-body.position.z)-body.rotation.y:0
   const track=clamp(atan2(sin(aim),cos(aim)),-1.05,1.05)
@@ -152,16 +174,20 @@ export function unwired(root:T.Group,glow:T.Texture,high:boolean,mild:boolean,as
   const change=smoothstep(pages,5.7,7)
   const lift=climb*Math.min(1.7,(state?.tree?.height??h*2)/scale*.5)
   const sag=.044+.055*walk+.39*crouch+.035*sin(2*gait)*walk
-  hips.position.set(.03*sin(phase)*walk,1.51-sag+lift,-.066*crouch)
-  hips.rotation.set(.08*crouch,.12*sin(phase)*walk,.034*sin(phase)*walk)
-  lumbar.rotation.set(.13+.44*crouch+.22*attack+.112*tension+.012*inhale,.075*sin(clock*.51),-.074+.065*cos(phase)*walk)
-  thorax.rotation.set(.18+.58*crouch+.27*attack+.17*change,.22*lean-.162*sin(phase)*walk,.098-.15*change+.014*inhale)
+  hips.position.set(.024*sin(phase)*walk+.061*weight,1.51-sag+lift,-.066*crouch)
+  hips.rotation.set(.08*crouch,.12*sin(phase)*walk-.082*turn,.034*sin(phase)*walk+.041*weight)
+  lumbar.rotation.set(.13+.44*crouch+.22*attack+.112*tension+.012*inhale,.075*sin(clock*.51)-.082*turn,-.074+.065*cos(phase)*walk-.084*weight)
+  thorax.rotation.set(.18+.58*crouch+.27*attack+.17*change,.22*lean-.162*sin(phase)*walk-.106*drift*attack,.098-.15*change+.014*inhale+.057*turn)
   thorax.scale.set(1+.018*inhale+.155*change,1+.012*inhale,1+.038*inhale)
-  throat.rotation.set(.12-.52*crouch-.18*change,.24*lean+.09*alert,-.16+tilt*.46)
-  skull.rotation.set(-.19-.5*crouch-.32*attack+clamp((h*.86-1.6)/Math.max(d,2),0,.46)+jerk+.042*inhale,.53*lean+jerk,tilt-.084-.15*alert+jerk)
-  if(mesh.morphTargetInfluences)mesh.morphTargetInfluences[0]=clamp((.14+.068*inhale+.52*attack+.28*tension+.26*alert)*(mild?.28:1),0,1)
+  throat.rotation.set(.12-.52*crouch-.18*change,.24*lean+.09*alert+.096*turn,-.16+tilt*.46)
+  skull.rotation.set(-.19-.5*crouch-.32*attack+clamp((h*.86-1.6)/Math.max(d,2),0,.46)+jerk+.042*inhale,
+   .53*lean+jerk+.218*glance+.092*turn,tilt-.084-.15*alert+jerk-.081*glance)
+  const mouth=clamp(.14+.068*inhale+.52*attack+.28*tension+.26*alert+(mode==='coil'?.18:0),0,1)
+  gasp=damp(gasp,mouth,mouth>gasp?19:6,dt)
+  if(mesh.morphTargetInfluences)mesh.morphTargetInfluences[0]=gasp*(mild?.28:1)
   const reach=clamp((d-.58)/scale,0,1.7)
   if(attack>.2&&reach<1.33)hips.position.z-=attack*(1.33-reach)*.65
+  pelvisInverse.copy(hips.quaternion).invert()
   for(const [index,k] of feet.entries()){
    const {s,tag,shadow}=k
    const x=.191*s,z=-.052+.072*s
@@ -187,26 +213,39 @@ export function unwired(root:T.Group,glow:T.Texture,high:boolean,mild:boolean,as
    shadow.position.set(tip.x,ground+.012,tip.z)
    shadow.material.opacity=.52*(1-fade)*(1-climb)*(1-.92*sin(k.progress*PI))
    if(climb>.001)tip.lerp(goal.set(.21*s,lift+.56+.22*s*sin(clock*3.1),.29),climb)
-   // Two-link sagittal solve, with a separate hip abduction correction.
-   const dy=hips.position.y-tip.y,fore=tip.z-hips.position.z-.004
-   const angle=Math.acos(clamp(Math.hypot(dy,fore)/1.403,.1,1))
-   const thigh=-atan2(fore,dy)-angle+.073,bend=angle*2-.218
-   k.leg.rotation.set(thigh,-s*.042,clamp((tip.x-.117*s)/1.35,-.34,.34))
-   k.knee.rotation.x=bend;k.foot.rotation.x=-thigh-bend-.08*crouch
-   const swing=sin(phase+.6)*s*walk
+   // Solve in pelvis space using the GLB's non-collinear bind axes. First
+   // align the limb plane with the ankle, then bend in that plane.
+   tip.sub(hips.position).applyQuaternion(pelvisInverse).sub(k.leg.position)
+   const side=clamp(atan2(tip.x,-tip.y)-Math.asin(clamp(k.offset/Math.max(.1,Math.hypot(tip.x,tip.y)),-1,1)),-.43,.43)
+   const down=tip.x*sin(side)-tip.y*cos(side)
+   const a=k.upper,b=k.lower,len=clamp(Math.hypot(down,tip.z),.14,a+b)
+   const hipAngle=Math.acos(clamp((len*len+a*a-b*b)/(2*len*a),-1,1))
+   const kneeAngle=Math.acos(clamp((len*len-a*a-b*b)/(2*a*b),-1,1))
+   k.leg.rotation.set(-atan2(tip.z,down)-hipAngle-k.thighRest,0,side,'ZXY')
+   k.knee.rotation.x=kneeAngle+k.thighRest-k.shinRest
+   // During contact cancel all inherited rotation. Roll off the toe, then
+   // lift it for the landing. The shadow is still at the original target.
+   toe.set(.23*sin(2*PI*k.progress)*drift+.31*climb,.064*s,0)
+   k.foot.quaternion.copy(hips.quaternion).multiply(k.leg.quaternion).multiply(k.knee.quaternion).invert().multiply(ankle.setFromEuler(toe))
+   const swing=sin(phase+.6)*s*walk+.26*weight
    const grip=attack*(s===1?1:.59)
-   bones['arm'+tag].rotation.set(-.39+.29*swing-1.32*grip-.29*change-climb*(1.79+.32*s*sin(clock*3.1))-.5*crouch,-.16*s+.12*inhale,s*(.066+.23*tension+.32*change+.17*crouch))
-   bones['ulna'+tag].rotation.set(-.22-.38*tension-.32*swing-.64*climb-.32*crouch,.11*s,.07*s)
-   bones['palm'+tag].rotation.set(.3-.52*grip+.18*cos(breath+s),-.24*s,s*.16)
+   k.grip=damp(k.grip,grip,grip>k.grip?24:7,dt)
+   k.carry=damp(k.carry,swing+.64*turn*s,9,dt)
+   const trail=drift*(k.carry-swing),reachArm=Math.max(grip,k.grip)
+   bones['arm'+tag].rotation.set(-.39+.29*swing-1.32*reachArm-.29*change-climb*(1.79+.32*s*sin(clock*3.1))-.5*crouch,
+    -.16*s+.12*inhale-.14*turn,s*(.066+.23*tension+.32*change+.17*crouch+.1*trail))
+   bones['ulna'+tag].rotation.set(-.22-.38*tension-.32*k.carry-.64*climb-.32*crouch,.11*s+.15*trail,.07*s)
+   bones['palm'+tag].rotation.set(.3-.52*k.grip+.18*cos(breath+s)+.28*trail,-.24*s,s*.16-.086*trail)
    for(let digit=0;digit<5;digit++){
     const name='digit'+tag+digit
-    const curl=.22+.19*sin(clock*1.6+s+digit*.6)+.49*tension-.23*grip+.09*s
-    bones[name].rotation.set(curl,0,(digit-2)*s*(.026+.071*attack))
+    const thumb=digit===0
+    const curl=(.22+.19*sin(clock*1.6+s+digit*.6)+.49*tension-.23*grip+.09*s+.062*digit*k.grip)*(thumb?.52:1)
+    bones[name].rotation.set(curl,thumb?s*(.36+.32*k.grip):0,(digit-2)*s*(.026+.071*attack))
     bones[name+'b'].rotation.x=.12+curl*.94+jerk
    }
   }
-  const lag=-.052*lean-.028*walk*cos(phase)
-  hair(clock,lag,change,fade,d>16);fringe(clock,lag,change,fade,d>16)
+  drag=damp(drag,-.052*lean-.028*walk*cos(phase)-.126*turn-.052*glance,5.4,dt)
+  hair(clock,drag,change,fade,d>16,drift);fringe(clock,drag*.71,change,fade,d>16,drift)
  }
  return {body,pose,comfort:(v:boolean)=>{mild=v}}
 }

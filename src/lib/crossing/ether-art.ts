@@ -133,7 +133,7 @@ function glove(camera:T.Camera,sign:number){
   })
   const tmp=new T.Object3D(),color=new T.Color()
   const sphere=new T.InstancedMesh(new T.SphereGeometry(1,12,9),material,66)
-  const block=new T.InstancedMesh(new T.BoxGeometry(),material,24)
+  const block=new T.InstancedMesh(new T.BoxGeometry(),material,25)
   const barrel=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,20),material,24)
   for(const m of [sphere,block,barrel]){m.count=0;m.frustumCulled=false;m.renderOrder=81;joints.add(m)}
   function part(m:T.InstancedMesh,c:number,x:number,y:number,z:number,X:number,Y:number,Z:number,rx=0,rz=0){
@@ -147,55 +147,92 @@ function glove(camera:T.Camera,sign:number){
   part(sphere,carbon,-.002,.015,-.016,.057,.06,.025)
   part(block,edge,0,.015,.029,.072,.062,.015)
   for(let i=0;i<5;i++)part(block,light,0,.041-i*.011,.037,.066,.007,.005)
-  for(let j=0;j<4;j++){
-    const x=(j-1.5)*.026,len=[.078,.086,.079,.062][j]
-    const fan=(j-1.5)*.107
-    for(let i=0;i<3;i++){
-      const u=(i+.45)/3
-      part(sphere,i===2?carbon:light,x+fan*len*u,.051+u*len,-.009-u*u*.041,.0146-i*.001,len*.259,.014,-.28-.31*u,-fan)
-      if(i<2)part(sphere,edge,x+fan*len*u,.059+u*len,.005-u*u*.041,.011,.003,.004,0,-fan)
+  // Keep the cuff static. Only the phalanges move as the fingers close
+  // around a page. Each segment starts at the end of the previous one.
+  const knuckles=sphere.count,lengths=[.078,.086,.079,.062]
+  sphere.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  let flex=-1,lit=-1
+  function grip(amount:number,kept:number){
+    if(lit!==kept){
+      lit=kept
+      for(let j=0;j<17;j++)block.setColorAt(8+j,color.setHex(j<kept?mint:edge))
+      block.instanceColor!.needsUpdate=true
     }
-    part(sphere,light,x,.05,.016,.013,.017,.013)
+    const bend=Math.round(amount*48)/48
+    if(bend===flex)return
+    flex=bend;sphere.count=knuckles
+    for(let j=0;j<4;j++){
+      let x=(j-1.5)*.026,y=.051,z=-.009
+      const fan=(j-1.5)*(.107-.051*bend)
+      const close=bend*(.33+.14*j)
+      for(let i=0;i<3;i++){
+        const a=-.28-.17*i-close*(.38+.53*i)
+        const length=lengths[j]*(i===0?.406:.297)
+        const dx=length*sin(fan),dy=length*cos(fan)*cos(a),dz=length*cos(fan)*sin(a)
+        part(sphere,i===2?carbon:light,x+dx*.5,y+dy*.5,z+dz*.5,.0146-i*.001,length*.728,.014,a,-fan)
+        x+=dx;y+=dy;z+=dz
+        if(i<2)part(sphere,edge,x,y-.012*sin(a),z+.012*cos(a),.011,.003,.004,a,-fan)
+      }
+      part(sphere,light,(j-1.5)*.026,.05,.016,.013,.017,.013)
+    }
+    part(sphere,light,-.052,.011,-.006,.021,.036,.023,0,.6)
+    part(sphere,light,-.071,.038,-.015+.016*bend,.018,.024,.021,-.45+.53*bend,.52)
+    part(sphere,carbon,-.078+.006*bend,.058,-.029+.038*bend,.015,.021,.017,-.62+.92*bend,.21)
+    sphere.instanceMatrix.needsUpdate=true
   }
-  part(sphere,light,-.052,.011,-.006,.021,.036,.023,0,.6)
-  part(sphere,light,-.071,.038,-.015,.018,.024,.021,-.45,.52)
-  part(sphere,carbon,-.078,.058,-.029,.015,.021,.017,-.62,.21)
   part(block,carbon,0,-.087,.069,.112,.069,.021)
   part(block,teal,0,-.087,.082,.086,.035,.01)
-  for(let k=0;k<8;k++)part(block,edge,-.038+k*.01,-.087,.09,.003,.022,.006)
-  return root
+  for(let k=0;k<17;k++)part(block,edge,-.038+k*.00475,-.087,.09,.003,.022,.006)
+  grip(0,0)
+  return {root,grip}
 }
 
 export function pressureSuit(w:World,t:Script){
   const {camera}=w
   const hands=[glove(camera,-1),glove(camera,1)]
   const {ctx,map}=face(w.high?768:576,w.high?1024:768)
-  const leaf=new T.Mesh(new T.PlaneGeometry(.75,1,1,1),new T.MeshBasicMaterial({map,fog:false,depthTest:false,depthWrite:false,transparent:true}))
+  const paper=new T.PlaneGeometry(.75,1,w.high?14:7,2)
+  const coords=paper.attributes.position,grain=new T.BufferAttribute(new Float32Array(coords.count*3),3)
+  paper.setAttribute('color',grain)
+  const leaf=new T.Mesh(paper,new T.MeshBasicMaterial({map,vertexColors:true,fog:false,depthTest:false,depthWrite:false,transparent:true}))
   leaf.renderOrder=80;leaf.visible=false;camera.add(leaf)
-  let index=-1
+  let index=-1,hold=0,previous=0,turn=0
   function read(id:number){
     index=id;leaf.visible=id>=0
-    if(id>=0){print(ctx,id,t);map.needsUpdate=true}
+    if(id>=0){print(ctx,id,t);map.needsUpdate=true;turn=1}
   }
   function update(time:number,show:boolean,power:number,kept:number){
     const halfY=.47*Math.tan(camera.fov*PI/360),halfX=halfY*camera.aspect
-    const reading=index>=0
+    const reading=index>=0,drift=w.reduced?0:1
     const size=Math.min(halfY*1.11,halfX*1.94)
+    const dt=T.MathUtils.clamp(time-previous,0,.1)
+    previous=time
+    hold=w.reduced?Number(reading):T.MathUtils.damp(hold,Number(reading),15,dt)
+    turn=w.reduced?0:Math.max(0,turn-dt*3.4)
     if(reading){
-      leaf.position.set(.007*sin(time*1.36),-.033*halfY,-.47)
-      leaf.rotation.set(.012*sin(time),.034*cos(time),.012*sin(time*.95))
+      leaf.position.set(drift*.007*sin(time*1.36),-.033*halfY,-.47-.029*turn)
+      leaf.rotation.set(drift*.012*sin(time),drift*.034*cos(time)+.142*turn,drift*.012*sin(time*.95))
       leaf.scale.setScalar(size)
+      for(let i=0;i<coords.count;i++){
+        const x=coords.getX(i)/.375,v=coords.getY(i)+.5
+        const bow=.019*x*x+turn*.12*v*Math.max(0,x)**2
+        coords.setZ(i,bow)
+        const l=.99-.094*x*x-.14*turn*v*Math.max(0,x)
+        grain.setXYZ(i,l,l*.991,l*.968)
+      }
+      coords.needsUpdate=grain.needsUpdate=true
     }
     const ratio=T.MathUtils.clamp(halfX/.49,.43,1.21)
-    hands.forEach((h,j)=>{
+    hands.forEach(({root:h,grip},j)=>{
       const s=j===0?-1:1
       h.visible=show
-      const t=time*1.55+j*2.9
-      h.scale.setScalar(ratio*(reading?.81:1))
-      h.position.set(s*(reading?size*.496:halfX*.733)+ratio*.009*sin(t),
-        (reading?-size*.311:-halfY*.815)+ratio*(.014*cos(t)+.031*power),
-        -.47+ratio*(.022*sin(t*.71)-.019*power))
-      h.rotation.set(-.37+.089*cos(t*.85),s*(reading?-.42:-.25),s*(reading?.23:.59)+.043*sin(t+kept*.1))
+      grip(T.MathUtils.clamp(hold+(1-hold)*power*.23,0,1),kept)
+      const t=time*1.55+j*2.9,sway=drift*(1-.65*hold)
+      h.scale.setScalar(ratio*(1-.19*hold))
+      h.position.set(s*T.MathUtils.lerp(halfX*.733,size*.418,hold)+ratio*sway*.009*sin(t),
+        T.MathUtils.lerp(-halfY*.815,-size*.311,hold)+ratio*sway*(.014*cos(t)+.031*power),
+        -.47+ratio*sway*(.022*sin(t*.71)-.019*power))
+      h.rotation.set(-.37+sway*.089*cos(t*.85),-s*(.25+.17*hold),s*(.59-.36*hold)+sway*.043*sin(t+kept*.1))
     })
   }
   return {read,update}
