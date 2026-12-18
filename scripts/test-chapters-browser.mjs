@@ -16,6 +16,28 @@ async function open(chapter,won=false){
  try{
   await page.addInitScript(({chapter,won})=>{
    Object.defineProperty(navigator,'connection',{value:{saveData:true}})
+   if(chapter===2||chapter===6){
+    // Keep guest clips in flight until the first playable frame. In Rome
+    // release the main cast when the scene calls music('store') on entry.
+    const request=window.fetch.bind(window)
+    const probe=window.entryProbe={guests:0,parallel:false,expired:false}
+    let built
+    const scene=new Promise(resolve=>{built=resolve})
+    const guests=new Promise(resolve=>{window.releaseGuests=resolve})
+    window.fetch=async(input,init)=>{
+     const path=new URL(input.url??input,location.href).pathname
+     if(path.endsWith('/crossing/garage/giudizio.mp3')||/\/guest\/take[12]\.mp3$/.test(path)){
+      probe.guests++
+      init?.signal?.addEventListener('abort',()=>{probe.expired=true;window.releaseGuests()},{once:true})
+      await guests
+     }else if(path.includes('/crossing/dub/cast-2-it-')){
+      let timeout
+      probe.parallel=await Promise.race([scene,new Promise(resolve=>{timeout=setTimeout(resolve,6800,false)})])
+      clearTimeout(timeout)
+     }else if(path.endsWith('/crossing/store.mp3'))built(true)
+     return request(input,init)
+    }
+   }
    localStorage.setItem('cm.graphics.1','low')
    if(won)localStorage.setItem('cm.crossing.1',JSON.stringify({chapter,data:{
     v:1,phase:'won',found:Array.from({length:23},(_,i)=>i+1),concertComplete:true
@@ -48,6 +70,13 @@ async function open(chapter,won=false){
   await page.waitForSelector('.cr-ui:not([hidden])')
   await page.waitForTimeout(600)
   await page.waitForFunction(()=>window.peak()>1e-6,null,{timeout:12000,polling:100})
+  if(chapter===2||chapter===6){
+   const probe=await page.evaluate(()=>{window.releaseGuests();return window.entryProbe})
+   assert.equal(probe.guests,chapter===2?1:2)
+   assert(!probe.expired,'Guest request timed out before the scene started')
+   if(chapter===2)assert(probe.parallel,'Rome waited for the cast before constructing the shop')
+   console.log('PASS ·',chapter,'started with guest requests still pending')
+  }
   assert.equal(await page.locator('.cr-ui:not([hidden])').count(),1)
   console.log('PASS ·',chapter,chapters[chapter].key,'HUD and audio signal')
  }finally{await page.close()}

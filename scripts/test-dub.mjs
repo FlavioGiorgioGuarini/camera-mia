@@ -20,12 +20,13 @@ function url(name){
  return 'data:text/javascript;base64,'+Buffer.from(code).toString('base64')
 }
 const packs=globalThis.packs=new Map()
-const requests=[],played=[],failed=new Set()
+const requests=[],played=[],failed=new Set(),held=new Map()
 globalThis.captions={reply:'nuova risposta',first:'nuova domanda',third:'nuova terza frase',newKey:'chiave aggiunta'}
 globalThis.synthCalls=0
 let delay
-globalThis.fetch=async(path)=>{
+globalThis.fetch=async(path,{signal}={})=>{
  requests.push(path)
+ if(held.has(path))await new Promise(resolve=>held.set(path,{resolve,signal}))
  if(path.includes('slow'))await new Promise(r=>delay=r)
  const face=path.includes('/faces/')
  return {ok:!failed.has(path),arrayBuffer:async()=>path,json:async()=>face?JSON.parse(readFileSync('public'+path,'utf8')):{}}
@@ -187,6 +188,61 @@ await o.narration(3);o.resume()
 assert.equal(o.line('stare'),'Guardano!')
 assert.equal(requests.length,requestsBefore)
 o.dispose()
+
+// Neither the Rome witness nor the two Mars guests should hold the first
+// frame hostage. Stall real request paths independently of the cast bank.
+const settle=()=>new Promise(resolve=>setImmediate(resolve))
+for(const [chapter,id,path] of [[2,'witness','/crossing/garage/giudizio.mp3'],[6,'guest1','/guest/take1.mp3']]){
+ const test=orchestra('it')
+ if(chapter===2)packs.set('2-it',{bank:'dub/cast-2-it-test',lines:{reply:[2,1.4]}})
+ held.set(path,null)
+ const ready=test.narration(chapter)
+ assert.equal(await Promise.race([ready.then(()=>true),settle().then(()=>false)]),true,
+  'Guest audio blocked chapter '+chapter)
+ test.levels(1,true);test.resume()
+ const before=played.length
+ assert(test.line(id,0,3))
+ assert.equal(played.length,before)
+ ctx.currentTime+=.35
+ if(chapter===6){test.pause();ctx.currentTime+=17}
+ held.get(path).resolve();await settle()
+ if(chapter===6){assert.equal(played.length,before);test.resume()}
+ assert.equal(last().buffer.path,path)
+ close(last().at,.35)
+ close(last().until-ctx.currentTime,2.65)
+ test.clear()
+ await test.narration(chapter)
+ test.resume();test.line(id,0,2)
+ const prior=played.length
+ ctx.currentTime+=2.1
+ held.get(path).resolve();await settle()
+ assert.equal(played.length,prior,'Expired line revived')
+ test.clear()
+ await test.narration(chapter)
+ test.resume();test.line(id,0,2)
+ test.clear()
+ assert(held.get(path).signal.aborted)
+ held.get(path).resolve();await settle()
+ assert.equal(played.length,prior,'Stale chapter revived')
+ held.delete(path)
+ test.dispose()
+}
+console.log('PASS · Rome and Mars enter with stalled guests, join on cue, expire and cancel')
+{
+ const scores=orchestra('it')
+ scores.levels(1,true);scores.resume()
+ const shop='/crossing/store.mp3'
+ held.set(shop,null)
+ scores.music('store')
+ scores.music('rome')
+ assert(held.get(shop).signal.aborted)
+ held.get(shop).resolve()
+ await settle()
+ assert.equal(last().buffer.path,'/crossing/rome.mp3')
+ held.delete(shop)
+ scores.dispose()
+ console.log('PASS · A superseded score cannot interrupt the current track')
+}
 
 // Use the real offline voice selector, with no browser or network.
 delete fixture['./local-voice']

@@ -646,13 +646,10 @@ export function run(host:HTMLElement,o:Options){
     if(token===serial&&!signal.aborted)importFailed=true
     throw error
    })
-   // Start the wood and rigging while the guide's voice is decoding.
-   // A missing recording still leaves subtitles and local speech available.
+   // Overlap scene construction, first uploads and voice decoding. The
+   // mixer stays paused until resume(), including lines queued on entry.
    const voice=sound.narration(chapter).catch(()=>{})
-   // The theatre also builds independently of the cast download. On a
-   // checkpoint inside dialogue, wait for the bank before starting the clock.
-   const parallel=chapter===0||chapter===9
-   const module=parallel?await code:(await Promise.all([code,voice]))[0]
+   const module=await code
    if(token!==serial||signal.aborted)return
    const factory=chapter===1&&supplies?supplies:module
    const level:Level=await factory.create(w,visit.data)
@@ -700,10 +697,8 @@ export function run(host:HTMLElement,o:Options){
      if(!valid())return
     }
    }
-   if(parallel){
-    await voice
-    if(token!==serial||signal.aborted||r.getContext().isContextLost())return
-   }
+   await voice
+   if(token!==serial||signal.aborted||r.getContext().isContextLost())return
    if(o.hold){
     await o.hold
     if(token!==serial||signal.aborted)return

@@ -77,17 +77,27 @@ export function orchestra(lang:string){
    }
   }
  }
- const load=async(name:string,signal=abort.signal)=>{
-  const response=await fetch(base+'crossing/'+name+'.mp3',{signal,priority:name==='hard-core-techno-380591'||name==='garage-redline'?'high':'auto'})
-  if(!response.ok)throw Error('Missing audio '+name)
-  return ctx.decodeAudioData(await response.arrayBuffer())
+ async function clip(path:string,owner:AbortSignal,priority:RequestPriority='auto',limit=30000){
+  owner.throwIfAborted()
+  const request=new AbortController(),cancel=()=>request.abort()
+  owner.addEventListener('abort',cancel,{once:true})
+  const timer=setTimeout(cancel,limit)
+  try{
+   const response=await fetch(base+path+'.mp3',{signal:request.signal,priority})
+   if(!response.ok)throw Error('Missing audio '+path)
+   const bytes=await response.arrayBuffer()
+   request.signal.throwIfAborted()
+   return await ctx.decodeAudioData(bytes)
+  }finally{
+   clearTimeout(timer);owner.removeEventListener('abort',cancel)
+  }
  }
  // Retain at most one decoded dialogue bank for quick checkpoint re-entry.
  // Music and other languages never enter this cache.
  let cached:{name:string;buffer:AudioBuffer}|undefined
- async function bank(name:string,k:number,signal=abort.signal){
+ async function bank(name:string,k:number,signal:AbortSignal,limit:number){
   if(cached?.name===name)return cached.buffer
-  const buffer=await load(name,signal)
+  const buffer=await clip('crossing/'+name,signal,'high',limit)
   if(k===token&&(name.startsWith('voice-')||name.startsWith('dub/cast-'))&&buffer.length*buffer.numberOfChannels*4<=24*1024*1024)
    cached={name,buffer}
   return buffer
@@ -147,8 +157,14 @@ export function orchestra(lang:string){
   track={node:source(cue,channel,true,offset,end),channel}
   ramp(channel.gain,last==='rave'?raveGain:1,join?.015:projection?.038:last==='rave'?.17:.28)
  }
+ let scoreRequest:AbortController|undefined,retryMusic:ReturnType<typeof setTimeout>|undefined
+ function cancelScore(){
+  clearTimeout(retryMusic)
+  scoreRequest?.abort();scoreRequest=undefined
+ }
  function music(name:string,lead?:string){
   if(last===name)return
+  cancelScore()
   const film=name.startsWith('reel-')
   // Do not let the previous score leak into a slow-loading projection.
   if(projection||film)fade(.035)
@@ -168,21 +184,27 @@ export function orchestra(lang:string){
     intro=cue=b;begin()
    }).catch(()=>{})
   }
-  async function play(attempt=0){
+  const controller=new AbortController()
+  scoreRequest=controller
+  const urgent=name==='rave'||name==='garage-redline'
+  async function play(attempt=1){
    if(key!==id||abort.signal.aborted)return
    try{
-    const b=await load(name==='rave'?'hard-core-techno-380591':name)
+    const b=await clip('crossing/'+(name==='rave'?'hard-core-techno-380591':name),controller.signal,urgent?'high':'auto')
     if(key!==id)return
     if(name==='cinema')corridor=b
     const join=!!intro
     if(join)offset=raveTime()??0
     intro=undefined
     cue=b;begin(join)
-   }catch{
+   }catch(error){
     if(key!==id||abort.signal.aborted)return
-    if((name==='rave'||name==='garage-redline')&&attempt<3)
-     window.setTimeout(()=>void play(attempt+1),1000*2**attempt)
-    else if(!cue)fade()
+    if(urgent&&attempt<3)
+     retryMusic=setTimeout(()=>void play(attempt+1),1000*attempt)
+    else{
+     if(!cue)fade()
+     console.warn('Score unavailable',name,error)
+    }
    }
   }
   void play()
@@ -238,24 +260,21 @@ export function orchestra(lang:string){
  }
  // Loading a chapter and giving up on a recording have different deadlines.
  // A slow file can join the active line, including after a checkpoint or pause.
- let loadingCast:AbortController|undefined,pending:Promise<void>|undefined
+ let recordings=new AbortController(),pending:Promise<void>|undefined
  let retryAt=0
  function cancelCast(){
-  loadingCast?.abort();loadingCast=undefined;pending=undefined;retryAt=0
+  recordings.abort();pending=undefined;retryAt=0
  }
  function retryVoice(){
   if(!cast||dialogue||abort.signal.aborted)return
   if(pending)return pending
   const name=cast.bank,k=token
-  const controller=loadingCast=new AbortController()
+  const controller=recordings
   pending=(async()=>{
    for(let attempt=0;attempt<2;attempt++){
     if(controller.signal.aborted||k!==token)return
-    const request=new AbortController(),cancel=()=>request.abort()
-    const timer=setTimeout(cancel,attempt?30000:18000)
-    controller.signal.addEventListener('abort',cancel,{once:true})
     try{
-     const pack=await bank(name,k,request.signal)
+     const pack=await bank(name,k,controller.signal,attempt?30000:18000)
      if(controller.signal.aborted||k!==token)return
      dialogue=pack
      if(!stopped&&!voice&&current&&cast&&Object.hasOwn(cast.lines,current)){
@@ -265,17 +284,17 @@ export function orchestra(lang:string){
      return
     }catch{
      if(controller.signal.aborted||k!==token)return
-    }finally{
-     clearTimeout(timer);controller.signal.removeEventListener('abort',cancel)
     }
    }
    retryAt=ctx.currentTime+15
-  })().finally(()=>{if(loadingCast===controller){pending=undefined;loadingCast=undefined}})
+  })().finally(()=>{if(recordings===controller)pending=undefined})
   return pending
  }
  const unavailable=()=>!!cast&&!dialogue&&!pending&&!muted()
  async function narration(chapter:number){
   cancelCast()
+  recordings=new AbortController()
+  const {signal}=recordings
   const k=++token
   endUtterance();mix.reset();voice?.stop();voice=undefined
   faces={};current='';italian=false;stage=cast=local=dialogue=duet=alien=reference=undefined
@@ -283,35 +302,38 @@ export function orchestra(lang:string){
   if(chapter===4)return // No dialogue, speech synthesis or face bank in New York.
   if(chapter===2||chapter===6){
    const lines=chapter===2?[['witness','crossing/garage/giudizio']]:[['guest1','guest/take1'],['guest2','guest/take2']]
-   await Promise.all(lines.map(async ([id,file])=>{
-    try{
-     const response=await fetch(base+file+'.mp3',{signal:abort.signal})
-     if(!response.ok)return
-     const clip=await ctx.decodeAudioData(await response.arrayBuffer())
-     if(k===token)takesGuest[id]=clip
-    }catch{/* Subtitles remain available if a particular clip is missing. */}
-   }))
-   if(k!==token)return
+   // The guest may appear much later. Join an active line at its game
+   // timestamp, never restart it after a pause, skip or scene change.
+   for(const [id,file] of lines)void clip(file,signal,'low').then(buffer=>{
+    if(k!==token)return
+    takesGuest[id]=buffer
+    if(current!==id)return
+    until=Math.min(until,buffer.duration)
+    if(!stopped){
+     offsetVoice+=Math.max(0,ctx.currentTime-saidAt)
+     perform()
+    }
+   }).catch(()=>{/* A missing guest still has captions. */})
   }
   cast=chapterDub(chapter,lang)
   if(chapter===9&&!cast){
    // Resolve the cast before the first checkpoint tick. The local language
    // stays in the captions even when no matching offline voice is installed.
    const selected=engine&&typeof SpeechSynthesisUtterance==='function'
-    ?await localVoiceFor(engine,lang,720,abort.signal).catch(()=>undefined):undefined
+    ?await localVoiceFor(engine,lang,720,signal).catch(()=>undefined):undefined
    if(k!==token)return
    if(selected){local=selected;return}
    cast=chapterDub(9,'it');italian=!!cast
   }
   if(!cast&&![0,6,7,8].includes(chapter)){
    // Only on-device voices in the selected language. Don't delay the level.
-   void localVoiceFor(engine,lang,720,abort.signal).then(selected=>{
+   void localVoiceFor(engine,lang,720,signal).then(selected=>{
     if(k===token)local=selected
    }).catch(()=>{})
    return
   }
   function facial(sheet:string,omitGreeting=false){
-   void fetch(base+'crossing/faces/'+sheet+'.json',{signal:abort.signal})
+   void fetch(base+'crossing/faces/'+sheet+'.json',{signal})
     .then(r=>r.ok?r.json():undefined).then(raw=>{
      if(k!==token)return
      const track=validatedTrack(raw)
@@ -326,7 +348,7 @@ export function orchestra(lang:string){
   if(cast){
    const pack=retryVoice()
    // Alien greeting is independent of the human-language voice bank.
-   const greeting=plan.martian?load(plan.martian).then(clip=>{
+   const greeting=plan.martian?clip('crossing/'+plan.martian,signal).then(clip=>{
     if(k===token)alien=clip
    }).catch(()=>{}):undefined
    let timer:ReturnType<typeof setTimeout>|undefined
@@ -335,12 +357,12 @@ export function orchestra(lang:string){
    }finally{clearTimeout(timer)}
    return
   }
-  const selected=dubbed||(chapter===0&&plan.bank)?undefined:await localVoiceFor(engine,lang,720,abort.signal)
+  const selected=dubbed||(chapter===0&&plan.bank)?undefined:await localVoiceFor(engine,lang,720,signal)
   if(k!==token)return
   local=selected
   if(!plan.bank)return
   if(plan.duet){
-   void load(plan.duet).then(buffer=>{
+   void clip('crossing/'+plan.duet,signal).then(buffer=>{
     if(k!==token)return
     duet=buffer
     if(!stopped&&!voice&&phrases.some(p=>p===current)){
@@ -349,7 +371,7 @@ export function orchestra(lang:string){
     }
    }).catch(()=>{})
   }
-  try{const buffer=await bank(plan.bank,k);if(k===token)dialogue=buffer}catch{if(k===token)dialogue=undefined}
+  try{const buffer=await bank(plan.bank,k,signal,12000);if(k===token)dialogue=buffer}catch{if(k===token)dialogue=undefined}
  }
  function speak(secs:number){
   voice?.stop();voice=undefined
@@ -417,6 +439,7 @@ export function orchestra(lang:string){
   const idx=keys.indexOf(current)
   const moment=phrases.find(key=>key===current)
   const single=takesGuest[current]
+  if(!single&&Object.hasOwn(captionsGuest,current))return
   if(!cast&&!single&&local&&moment)return sayLocal(encounter[moment])
   if(!cast&&!single&&local&&idx>=0&&current!=='tongue')return sayLocal(dict[idx])
   if(!cast&&!single&&!dubbed&&current!=='tongue')return
@@ -432,11 +455,9 @@ export function orchestra(lang:string){
   reference=undefined
   if(!key||key==='alone')return ''
   if(Object.hasOwn(captionsGuest,key)){
-   const buffer=takesGuest[key]
-   if(buffer){
-    current=key;origin=0;offsetVoice=Math.max(0,seek);until=buffer.duration
-    perform()
-   }
+   current=key;origin=0;offsetVoice=Math.max(0,seek)
+   until=Math.min(takesGuest[key]?.duration??Infinity,offsetVoice+(secondsLeft??Infinity))
+   perform()
    return captionsGuest[key]
   }
   const caption=(key==='tongue'?undefined:newCaption(lang,key))??(idx>=0?encounter[phrases[idx]]:dict[keys.indexOf(key)]??'')
@@ -490,7 +511,7 @@ export function orchestra(lang:string){
   if(current){
    // A system utterance has no seek position. Don't replay an old line
    // after a later pause if it was already spoken or only captioned.
-   if(!stage&&!takesGuest[current]&&!cast&&!dubbed&&current!=='tongue')current=''
+   if(!stage&&!Object.hasOwn(captionsGuest,current)&&!cast&&!dubbed&&current!=='tongue')current=''
    else offsetVoice+=ctx.currentTime-saidAt
   }
   if(last!=='rave'||cue)offset+=ctx.currentTime-start
@@ -501,7 +522,7 @@ export function orchestra(lang:string){
   if(!stopped)return
   stopped=false;start=ctx.currentTime;levels(vol,enabled,silent);begin();perform()
  }
- function clear(){cancelCast();pause();takesGuest={};italian=false;stage=cast=alien=reference=local=undefined;faces={};under=0;endUtterance();current='';token++;id++;last='';dialogue=duet=cue=corridor=intro=undefined;offset=head=0;projection=holding=false}
+ function clear(){cancelCast();cancelScore();pause();takesGuest={};italian=false;stage=cast=alien=reference=local=undefined;faces={};under=0;endUtterance();current='';token++;id++;last='';dialogue=duet=cue=corridor=intro=undefined;offset=head=0;projection=holding=false}
  const sound:World['sound']=(kind,pan=0)=>{
   if(stopped||abort.signal.aborted||vol<=0)return
   const [hz,length,amp,cut]={
