@@ -1,6 +1,6 @@
 import {chapterDub} from './dub-cast'
 import {newCaption} from './dub-captions'
-import {dialogueMix,faceTime,flightTake,peakGuard,scoreLevel,voicePlan} from './dialogue-mix'
+import {dialogueMix,faceTime,peakGuard,scoreLevel,voicePlan} from './dialogue-mix'
 import {expression,faceFile,intensity,validatedTrack,type Role,type Track} from './performance'
 import {encounterText} from './mars-lines'
 import {localVoiceFor} from './local-voice'
@@ -207,20 +207,18 @@ export function orchestra(lang:string){
  const dict=speech(lang),encounter=encounterText(lang)
  const phrases=['first','afterFirst','second','afterSecond'] as const
  let duet:AudioBuffer|undefined
- let solo:AudioBuffer|undefined
  let cast:ReturnType<typeof chapterDub>,alien:AudioBuffer|undefined,reference:number|undefined
  function takeLength(key='alone'){
   if(cast&&dialogue&&Object.hasOwn(cast.lines,key)){
    const [start,duration]=cast.lines[key]
    if(start>=0&&duration>0&&start+duration<=dialogue.duration+.025)return duration
   }
-  if(key==='alone')return solo?.duration
  }
  let takesGuest:Record<string,AudioBuffer|undefined>={}
  const captionsGuest:Record<string,string>={witness:'Questo è il sapore di un bugiardo.',guest1:'Ehi! Chi ha portato la palude su Marte?',guest2:"What's up, G?!"}
  const jaw=[0.05,0.406,0.904,0.988,0.867,0.427,0.057,0.0,0.0,0.04,0.329,0.713,0.676,0.512,0.292,0.042,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.116,0.746,0.723,0.411,0.064,0.0,0.181,0.843,0.77,0.127,0.056,0.437,0.919,1.0,1.0,0.962,0.763,0.788,0.65,0.514,0.615,0.74,0.776,0.77,0.839,0.732,0.764,0.883,0.705,0.256,0.262,0.876,0.973,0.974,0.987,0.935,0.859,0.589,0.402,0.403,0.797,0.685,0.56,0.5,0.327,0.049,0.0,0.0,0.0,0.0,0.0]
  function vocalPower(){
-  if(stopped||!voice?.buffer||(current&&current!=='alone'&&!takesGuest[current]))return 0
+  if(stopped||!voice?.buffer||(current&&!takesGuest[current]))return 0
   const at=offsetVoice+ctx.currentTime-saidAt
   if(current==='witness')return jaw[Math.floor(at*25)]??0
   return at<until?intensity(voice.buffer,at):0
@@ -280,8 +278,9 @@ export function orchestra(lang:string){
   cancelCast()
   const k=++token
   endUtterance();mix.reset();voice?.stop();voice=undefined
-  faces={};current='';italian=false;stage=cast=local=solo=dialogue=duet=alien=reference=undefined
+  faces={};current='';italian=false;stage=cast=local=dialogue=duet=alien=reference=undefined
   takesGuest={}
+  if(chapter===4)return // No dialogue, speech synthesis or face bank in New York.
   if(chapter===2||chapter===6){
    const lines=chapter===2?[['witness','crossing/garage/giudizio']]:[['guest1','guest/take1'],['guest2','guest/take2']]
    await Promise.all(lines.map(async ([id,file])=>{
@@ -304,28 +303,12 @@ export function orchestra(lang:string){
    if(selected){local=selected;return}
    cast=chapterDub(9,'it');italian=!!cast
   }
-  if(!cast&&![0,4,6,7,8].includes(chapter)){
+  if(!cast&&![0,6,7,8].includes(chapter)){
    // Only on-device voices in the selected language. Don't delay the level.
    void localVoiceFor(engine,lang,720,abort.signal).then(selected=>{
     if(k===token)local=selected
    }).catch(()=>{})
    return
-  }
-  const file=flightTake(chapter,lang)
-  if(file){
-   const request=new AbortController(),cancel=()=>request.abort()
-   const timer=setTimeout(cancel,4200)
-   abort.signal.addEventListener('abort',cancel,{once:true})
-   try{
-    const clip=await load(file,request.signal)
-    if(k!==token)return
-    if(clip.duration>1&&clip.duration<6){solo=clip;return}
-   }catch{
-    // A missing file must not strand the chapter or change languages.
-   }finally{
-    clearTimeout(timer);abort.signal.removeEventListener('abort',cancel)
-   }
-   if(k!==token||abort.signal.aborted)return
   }
   function facial(sheet:string,omitGreeting=false){
    void fetch(base+'crossing/faces/'+sheet+'.json',{signal:abort.signal})
@@ -433,7 +416,7 @@ export function orchestra(lang:string){
   }
   const idx=keys.indexOf(current)
   const moment=phrases.find(key=>key===current)
-  const single=current==='alone'?solo:takesGuest[current]
+  const single=takesGuest[current]
   if(!cast&&!single&&local&&moment)return sayLocal(encounter[moment])
   if(!cast&&!single&&local&&idx>=0&&current!=='tongue')return sayLocal(dict[idx])
   if(!cast&&!single&&!dubbed&&current!=='tongue')return
@@ -447,7 +430,7 @@ export function orchestra(lang:string){
   endUtterance();stage=undefined;mix.reset();voice?.stop();voice=undefined;current=''
   const idx=phrases.findIndex(k=>k===key)
   reference=undefined
-  if(!key)return ''
+  if(!key||key==='alone')return ''
   if(Object.hasOwn(captionsGuest,key)){
    const buffer=takesGuest[key]
    if(buffer){
@@ -491,9 +474,7 @@ export function orchestra(lang:string){
    return caption
   }
   current=key
-  if(key==='alone'&&solo){
-   origin=offsetVoice=0;until=solo.duration
-  }else if(dubbed){
+  if(dubbed){
    const table=takes[lang as keyof typeof takes] as Record<string,number[]>
    const [offset,length]=table[key]
    origin=offsetVoice=offset;until=offset+length+.016
@@ -509,7 +490,7 @@ export function orchestra(lang:string){
   if(current){
    // A system utterance has no seek position. Don't replay an old line
    // after a later pause if it was already spoken or only captioned.
-   if(!stage&&!takesGuest[current]&&!cast&&!dubbed&&current!=='tongue'&&!(current==='alone'&&solo))current=''
+   if(!stage&&!takesGuest[current]&&!cast&&!dubbed&&current!=='tongue')current=''
    else offsetVoice+=ctx.currentTime-saidAt
   }
   if(last!=='rave'||cue)offset+=ctx.currentTime-start
@@ -520,7 +501,7 @@ export function orchestra(lang:string){
   if(!stopped)return
   stopped=false;start=ctx.currentTime;levels(vol,enabled,silent);begin();perform()
  }
- function clear(){cancelCast();pause();takesGuest={};italian=false;stage=cast=alien=reference=local=undefined;faces={};under=0;endUtterance();current='';token++;id++;last='';solo=dialogue=duet=cue=corridor=intro=undefined;offset=head=0;projection=holding=false}
+ function clear(){cancelCast();pause();takesGuest={};italian=false;stage=cast=alien=reference=local=undefined;faces={};under=0;endUtterance();current='';token++;id++;last='';dialogue=duet=cue=corridor=intro=undefined;offset=head=0;projection=holding=false}
  const sound:World['sound']=(kind,pan=0)=>{
   if(stopped||abort.signal.aborted||vol<=0)return
   const [hz,length,amp,cut]={

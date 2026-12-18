@@ -138,17 +138,19 @@ close(last().until-ctx.currentTime,2.51)
 o.clear()
 packs.set('7-it',{bank:'dub/cast-7-it-slow',lines:{save:[2,2]}})
 const waiting=o.narration(7);o.clear()
+const noVoice=requests.length,noLine=played.length
 await o.narration(4)
 delay();await waiting
-o.resume();o.line('alone')
-assert.equal(last().buffer.path,'/crossing/plea-it.mp3')
-close(o.audio.takeLength(),3.43)
-assert.equal(o.audio.takeLength('ada.1'),undefined)
+o.resume()
+assert.equal(o.line('alone'),'')
+assert.equal(o.audio.takeLength(),undefined)
 o.clear()
+// Legacy language packs cannot revive the old speech during the escape.
 packs.set('4-it',{bank:'dub/cast-4-it-new',lines:{alone:[1.2,2.99]}})
-await o.narration(4);o.resume();o.line('alone')
-assert.equal(last().buffer.path,'/crossing/dub/cast-4-it-new.mp3')
-close(o.audio.takeLength(),2.99)
+await o.narration(4);o.resume()
+assert.equal(o.line('alone'),'')
+assert.equal(requests.length,noVoice)
+assert.equal(played.length,noLine)
 o.clear()
 packs.set('12-it',{bank:'dub/cast-12-it-test',lines:{'ada.1':[.16,7.4],'ada.2':[8,4.2],'ada.3':[39,5]}})
 await o.narration(12);o.resume()
@@ -343,4 +345,4 @@ for(const [lang,book] of Object.entries(script)){
  }
  test.dispose();assert(!system.active)
 }
-console.log('PASS · chapter banks, local and Italian theatre, mute, pause, checkpoints, late events, mixer trims, face timing and published sea/flight')
+console.log('PASS · chapter banks, local and Italian theatre, mute, pause, checkpoints, late events, mixer trims, face timing and sea and speech-free flight')

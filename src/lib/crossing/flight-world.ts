@@ -235,7 +235,7 @@ class Strip{
   }
 }
 
-export function harbour(scene:T.Scene,high:boolean,map:T.Texture){
+export function harbour(scene:T.Scene,high:boolean,map:T.Texture,monument:T.Group){
   const u={clock:{value:0},night:{value:0},escape:{value:0},lens:{value:0},ending:{value:0},aspect:{value:1}}
   const sky=piece(scene,new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     uniforms:u,depthWrite:false,depthTest:false,
@@ -323,17 +323,12 @@ export function harbour(scene:T.Scene,high:boolean,map:T.Texture){
       }
     }
   }
-  const copper=new T.MeshStandardMaterial({color:0x5da28c,roughness:.82})
-  const monument=block(city,23,0,-46)
+  attach(city,monument,21,0,-49)
+  // Soft blue light from the river separates the face from the sunset.
+  const fill=attach(scene,new T.DirectionalLight(0xb9e8ff,1.58),24,24,46)
   piece(monument,new T.CylinderGeometry(11,15,2,11),stone,0,.9)
   piece(monument,new T.CylinderGeometry(4,6,6,4),stone,0,4)
-  piece(monument,new T.CylinderGeometry(1.57,3.36,12,15),copper,0,13)
-  piece(monument,new T.SphereGeometry(1.28,12,10),copper,0,20)
-  for(let j=-3;j<=3;j++)piece(monument,new T.ConeGeometry(.19,2.7,6),copper,1.6*Math.sin(j*.47),20+.98*Math.cos(j*.47)).rotation.z=-j*.47
-  piece(monument,new T.CylinderGeometry(.63,1.09,7.6,12),copper,-2.14,21).rotation.z=.34
-  piece(monument,new T.BoxGeometry(1.82,3.4,1.4),copper,1.96,17,1.4).rotation.z=-.42
-  piece(monument,new T.SphereGeometry(.97,12,12),low,-3.45,25)
-  glow(monument,map,0xff9f40,-3.45,25.3,0,7,.89)
+  piece(monument,new T.CylinderGeometry(4.44,4.7,.54,8),steel,0,6.73)
   towers.flush(city,new T.ShaderMaterial({uniforms:u,vertexShader:towerVert,fragmentShader:towerFrag}))
   if(high)towers.flush(city,new T.ShaderMaterial({uniforms:u,defines:{MIRROR:1},side:T.BackSide,vertexShader:towerVert,fragmentShader:towerFrag}))
   struts.flush(city,steel);wharves.flush(city,stone);bulbs.flush(city,low)
@@ -342,6 +337,11 @@ export function harbour(scene:T.Scene,high:boolean,map:T.Texture){
     u.clock.value=clock;u.aspect.value=aspect;u.night.value=night
     u.escape.value=escape;u.lens.value=lens;u.ending.value=ending
     sea.position.z=z
+    fill.intensity=1.53+night*.61
+    // Keep her torch inside the narrower portrait frustum on approach.
+    monument.position.x=aspect<.82?Math.max(14.5,26*aspect):21
+    monument.position.z=aspect<.82?-64:-49
+    monument.visible=z>monument.position.z-22
     city.visible=escape<1
     skyLit.intensity=1.53+escape*.58
     sun.intensity=2.77-night*1.23

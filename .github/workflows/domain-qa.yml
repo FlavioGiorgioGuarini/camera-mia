@@ -40,6 +40,7 @@ jobs:
           tests="garage-browser domain-return hud-browser chapters-browser"
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-garage ]]; then tests="garage-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-forest ]]; then tests="forest-browser"; fi
+          if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-flight ]]; then tests="flight-browser"; export FLIGHT_EVIDENCE=ci; fi
           for test in $tests; do
             node "scripts/test-$test.mjs" || result=1
           done

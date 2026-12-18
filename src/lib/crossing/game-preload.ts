@@ -2,7 +2,7 @@ import {base} from '../base'
 import {graphics,compactDevice} from '../graphics-profile'
 import {lightScene} from './quality'
 import {chapters,readVisit,slot} from './chapters'
-import {flightTake,voicePlan} from './dialogue-mix'
+import {voicePlan} from './dialogue-mix'
 import {chapterDub} from './dub-cast'
 import takes from './takes.json'
 import {preloadFleet} from './rome-fleet'
@@ -40,7 +40,7 @@ function plan(first:number,lang:string,lite:boolean){
  }
  for(const id of order){
   const voice=voicePlan(id,lang,Object.hasOwn(takes,lang))
-  audio(flightTake(id,lang)??voice.bank,voice.duet,voice.martian)
+  audio(voice.bank,voice.duet,voice.martian)
   switch(id){
    case 0:audio('sea','wave');break
    case 1:
@@ -53,7 +53,9 @@ function plan(first:number,lang:string,lite:boolean){
     add('crossing/garage/keypad-panel.glb','crossing/garage/elevator.glb')
     break
    case 3:club();audio('cinema');break
-   case 4:audio('flight');break
+   case 4:
+    add('crossing/flight/godzilla.glb','crossing/flight/liberty.glb','crossing/flight/roar.wav')
+    audio('flight/prison-song');break
    case 5:audio('fold','white');break
    case 6:
     audio('descent','temple','nova')

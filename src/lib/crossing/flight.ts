@@ -1,7 +1,7 @@
 import {award,unlock} from '../awards-game'
 import * as T from 'three'
 import {attach,block,dice,harbour,haze,lamp,piece,TAU,V} from './flight-world'
-import {keener} from './flight-keener'
+import {cast} from './flight-cast'
 import {aircraft} from './flight-craft'
 import {phrases} from './flight-text'
 import type {Factory} from './api'
@@ -63,11 +63,12 @@ function breach(root:T.Group){
 export const create:Factory=(w,resume)=>{
   const t=phrases(w.lang,w.it)
   const map=haze(),world=block(w.scene)
-  const plane=aircraft(world,map),colossus=keener(world,map,w.high),gate=breach(world)
-  const city=harbour(w.scene,w.high,map),jet=plane.root,boss=colossus.body,c=w.camera
+  const plane=aircraft(world,map),boss=block(world),pedestal=new T.Group(),gate=breach(world)
+  const city=harbour(w.scene,w.high,map,pedestal),jet=plane.root,c=w.camera
+  const actors=cast(w,boss,pedestal,map)
   const stage=Number.isInteger(resume?.phase)?clamp(resume.phase,0,3):0
   let phase=stage,segment=0,age=0,clock=0,distance=stage*407
-  let x=0,y=0,bank=0,vx=0,vy=0,freeze=false,ready=false,ended=false,spoken=false
+  let x=0,y=0,bank=0,vx=0,vy=0,freeze=false,ready=false,ended=false,called=false
   let warning=false,flightTime=0,glance=0,flare=0
   const aim=V(),forward=V()
   const pitch0=c.fov
@@ -77,15 +78,17 @@ export const create:Factory=(w,resume)=>{
     warning=freeze=ready=false
     gate.rig.visible=false
     w.cinematic=true;w.driving=next<3
-    w.music(next===3?'horizon':'flight')
+    called=false
     if(next===3)w.sound('rush')
-    else{
-      if(next===0||next===stage)w.say(t.help,4.7)
-      if(next)w.sound('growl',next===1?-.7:.7)
-    }
     if(next!==stage)w.checkpoint({phase:next})
   }
   start(stage)
+  function call(){
+    if(!called&&age>=(phase===0?.34:.12)){
+      called=true
+      actors.roar(phase%2===1)
+    }
+  }
   function frame(dt:number,z:number,orbit:number,distort:number,final:number){
     const small=c.aspect<.95
     const scale=small?.78:1
@@ -102,15 +105,16 @@ export const create:Factory=(w,resume)=>{
     plane.jet(clock,glance+orbit)
     const progress=phase===3?2:Math.min(2,Math.max(0,phase-1+smoothstep(flightTime,0,3.66)))
     const reach=phase===3?Math.max(0,1-orbit):smoothstep(age/descent[phase],.13,.56)*(1-smoothstep(age/descent[phase],.7,.98))
-    const jump=phase===3?0:reach*(progress+1)*(w.reduced?3.5:10)
-    const expand=1+progress*.61
-    const size=(66*expand+17*reach)*scale*(1+orbit*.47)
-    const gap=135+progress*26-jump+orbit*21
-    boss.position.set(Math.sin(clock*.41)*7+orbit*5.7,size*.29+orbit*20,z-gap)
-    boss.rotation.set(.052+.04*reach,.12*Math.sin(clock*.43),.029*Math.sin(clock*.25))
+    // The dinosaur is grounded at its feet, with the snout half a body
+    // length ahead of the hips. Keep the nose behind the navigable ring.
+    const jump=phase===3?0:reach*(progress+1)*(w.reduced?2:6)
+    const size=(75+progress*16+reach*3)*scale
+    const gap=146+progress*14-jump+orbit*34
+    boss.position.set(Math.sin(clock*.41)*5+orbit*5.7,-size*(.32+.045*progress)+orbit*12,z-gap)
+    boss.rotation.set(.017*reach,.19*Math.sin(clock*.43+.65),.012*Math.sin(clock*.25))
     boss.scale.setScalar(size*(1-.997*distort))
     boss.visible=distort<.992
-    colossus.pose(clock,progress,reach,freeze?1:0,distort,w.reduced,w.audio?.vocalPower?.()??0)
+    actors.pose(clock)
     flame.position.set(x,altitude+y,z-4)
     flame.intensity=flare*34
     flare=Math.max(0,flare-dt*3)
@@ -127,7 +131,6 @@ export const create:Factory=(w,resume)=>{
     x=damp(x,0,2,dt);y=damp(y,0,2,dt)
     vx=vy=0;bank=damp(bank,0,5,dt)
     w.hud(rise<.92?t.orbit:t.horizon,'')
-    if(!spoken&&age>.56){spoken=true;w.line('alone',Math.max(3.2,w.audio?.takeLength?.()??5))}
     if(age>6.04&&!warning){
       warning=true;w.sound('rush',-.19)
       if(stage!==3&&w.hp>0)unlock(8)
@@ -136,10 +139,12 @@ export const create:Factory=(w,resume)=>{
     if(!ended&&(age>14.55||skip)){ended=true;w.done()}
   }
   return {
+    ready:actors.ready.then(textures=>{if(textures.length)frame(0,-distance,0,0,0);return textures}),
+    resume:actors.resume,pause:actors.pause,
     tick(f){
       if(ended)return
       const dt=f.dt
-      age+=dt;flightTime+=dt
+      age+=dt;flightTime+=dt;call()
       if(phase===3){finish(dt,f.skip);return}
       const path=itinerary[phase],symbol=path[segment],[sx,sy]=arrows[symbol]
       const limit=descent[phase]+(w.mild?.42:0)
@@ -166,9 +171,10 @@ export const create:Factory=(w,resume)=>{
       const z=-distance
       const gap=(1-advance)*102
       if(!ready){ready=true;w.sound('click',sx*.75)}
-      if(!warning&&u>.65){warning=true;w.sound(active?'chime':'growl',sx*.61)}
+      if(!warning&&u>.65){warning=true;w.sound(active?'chime':'pulse',sx*.61)}
       let note=stopped?t.stopped:active?'✓':t.incoming
       if(glance>.21)note=t.skim
+      if(phase===0&&segment===0&&!active&&u<.55&&!w.touch)note=t.help
       w.hud(t.phase[phase]+'   '+(segment+1)+' / '+path.length,
         symbol+'   '+Math.max(.1,Math.ceil((limit-age)*10)/10).toFixed(1)+' s   ·   '+note)
       gate.draw(clock,tx,altitude+ty,z-gap,radius,height,active,w.mild?.52:.83)
@@ -187,6 +193,6 @@ export const create:Factory=(w,resume)=>{
         }
       }
     },
-    dispose(){w.driving=w.cinematic=false;c.fov=pitch0}
+    dispose(){actors.dispose();w.driving=w.cinematic=false;c.fov=pitch0}
   }
 }
