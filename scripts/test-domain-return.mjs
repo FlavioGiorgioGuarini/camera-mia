@@ -47,7 +47,7 @@ try{
   assert.equal(await page.locator('#game .cr-shell>canvas').count(),1)
   if(i===2)await page.evaluate(()=>document.querySelector('#game').close())
   else if(i%2)await page.keyboard.press('Escape')
-  else await page.locator('.cr-nav button').last().click()
+  else await page.locator('.cr-nav .cr-round').nth(1).click()
   await page.waitForSelector(room)
   await page.waitForSelector('#game .cr-shell',{state:'detached'})
   await check(1)

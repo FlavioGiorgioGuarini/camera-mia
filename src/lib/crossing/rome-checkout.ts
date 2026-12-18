@@ -164,11 +164,17 @@ export function* nightShop(w:World,a:Art,shop:T.Group,text:typeof labels.it,buy?
   return ['↑','↖','←','↙','↓','↘','→','↗'][(8+Math.round(Math.atan2(Math.sin(angle),Math.cos(angle)) * 8/tau))%8]
  }
  let queued=false,delay=0,hits=0
- function tick(f:Frame,food:number,streetReady:boolean,cups=0){
+ function tick(f:Frame,food:number,streetReady:boolean,cups=0,atPad?:()=>boolean){
   lacquer.tick(f.dt)
   const {pos,camera}=w
   if(!paying){
    if(!bar.active())w.move(f,canShop,3.2,5.1)
+   if(!bar.active()&&atPad?.()){
+    queued=false
+    items.stow();items.tick(f.dt,food)
+    slide(food,0,f.dt,0)
+    return {food,leave:false,beam:1.04,panel:true}
+   }
    const drink=bar.update(f,cups)
    if(drink.captured){
     queued=false

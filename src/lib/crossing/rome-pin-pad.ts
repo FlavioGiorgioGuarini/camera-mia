@@ -106,6 +106,14 @@ export function entryPad(shop:T.Object3D){
   }
  }
  const ray=new T.Raycaster(),ndc=new T.Vector2()
+ const intersection=new T.Vector3()
+ const wall=new T.Plane(new T.Vector3(-1,0,0),panel.x)
+ function aimed(camera:T.Camera,x:number,y:number){
+  camera.updateWorldMatrix(true,false)
+  ray.setFromCamera(ndc.set(x,y),camera)
+  const hit=ray.ray.intersectPlane(wall,intersection)
+  return !!hit&&Math.abs(hit.y-panel.y)<.86&&Math.abs(hit.z-panel.z)<.65
+ }
  function pick(camera:T.Camera,x:number,y:number):string|undefined{
   if(signal.aborted||!keys.size||Math.abs(x)>1||Math.abs(y)>1)return
   camera.updateWorldMatrix(true,false)
@@ -128,5 +136,5 @@ export function entryPad(shop:T.Object3D){
   freeCar(pad)
   pad.clear()
  }
- return {dispose,press,tick,pick,focus,blur}
+ return {dispose,press,tick,pick,aimed,focus,blur}
 }

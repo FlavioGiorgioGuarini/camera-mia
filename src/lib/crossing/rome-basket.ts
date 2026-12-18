@@ -7,8 +7,13 @@ export const groceries=[
 ] as const
 export const aisle=(i:number)=>(i-1)*3.25
 export const panel={x:4.69,y:1.53,z:3.64}
-export function nearPanel(x:number,z:number){
- return z>=2.99&&Math.hypot(x-panel.x,z-panel.z)<1.76
+// The whole cross aisle has a clear sight line to B/02. In front of
+// the last shelf, only take priority if the player is aiming at the pad.
+export function nearPanel(x:number,z:number,yaw=0){
+ if(z<2||x<-.25)return false
+ const dx=x-panel.x,dz=z-panel.z,d=Math.hypot(dx,dz)
+ if(z>=2.99&&d<=3.25)return true
+ return d<=5.2&&dx*Math.sin(yaw)+dz*Math.cos(yaw)>=.89*d
 }
 export function canShop(x:number,z:number){
  if(x>4.35&&Math.abs(z-panel.z)<.87)return false

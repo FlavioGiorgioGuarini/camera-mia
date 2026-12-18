@@ -334,9 +334,9 @@ export const create:Factory=(w,raw)=>{
     // On very slow hardware the cashier can be reached before the street
     // batches finish. Keep the final interaction, including a one-frame tap.
     lift?.approach()
-    const bill=till!.tick(f,food,!!updateCity,cups)
+    const bill=till!.tick(f,food,!!updateCity,cups,lift?.near)
     food=bill.food;shopBeam=bill.beam??0
-    if(!w.cinematic&&!bill.coffee&&!bill.leave&&lift?.near()){
+    if(bill.panel&&lift){
       w.hud('B / 02   ·   GARAGE',build?'✓ '+specs[build.id].name:'••••••',build?'GARAGE':'PIN')
       if(f.pressed){lift.open();return}
     }

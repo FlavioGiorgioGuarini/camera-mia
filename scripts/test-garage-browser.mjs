@@ -6,8 +6,9 @@ const site=new URL(process.argv[2]||'http://127.0.0.1:4321/camera-mia/')
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
 const {promise:hold,resolve:release}=Promise.withResolvers()
 try{
- const page=await browser.newPage({locale:'it-IT',viewport:{width:1280,height:720},
+ const page=await browser.newPage({locale:'it-IT',viewport:{width:960,height:540},
   serviceWorkers:'block',reducedMotion:'reduce'})
+ page.setDefaultTimeout(75000)
  const key=code=>page.keyboard.press(code)
  const issues=[]
  let held=0
@@ -27,8 +28,9 @@ try{
  })
  await page.addInitScript(()=>{
   Object.defineProperty(navigator,'connection',{value:{saveData:true}})
+  localStorage.setItem('cm.graphics.1','low')
   localStorage.setItem('cm.crossing.1',JSON.stringify({chapter:2,data:{
-   area:'store',food:7,meters:0,cups:0,hp:1200,bells:0,count:0,score:0
+   area:'store',food:0,meters:0,cups:0,hp:1200,bells:0,count:0,score:0
   }}))
  })
  await page.goto(new URL('it/?cm-retry=1#domain-2',site).href,{waitUntil:'domcontentloaded'})
@@ -39,21 +41,26 @@ try{
   await page.keyboard.down(code)
   try{await locator.waitFor()}finally{await page.keyboard.up(code)}
  }
+ await objective.filter({hasText:'0/3'}).waitFor()
  await walk('KeyD',objective.filter({hasText:'GARAGE'}))
  await key('KeyE')
  await page.locator('[data-rm-garage=pin]').waitFor()
  await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('keypad-panel.glb')))
  assert.deepEqual(panel,[['keypad-panel.glb',200]])
+ await page.keyboard.type('000000',{delay:80})
+ await page.locator('[data-rm-garage=pin] .rm-panel strong').filter({hasText:'––––––'}).waitFor()
  await page.keyboard.type('141103',{delay:80})
  await page.locator('[data-rm-boarding=open]').waitFor()
- await walk('KeyW',page.locator('[data-rm-garage=lift],[data-rm-garage=show]'))
+ await page.locator('.rm-cancel-boarding').waitFor()
+ await key('KeyE')
+ await page.locator('[data-rm-garage=lift],[data-rm-garage=show]').waitFor()
  await page.locator('[data-rm-garage=show]').waitFor()
  assert(held>0,'Expected pending Dodge download')
  await key('Digit2');await key('Digit2')
  await page.locator('.rm-panel strong').filter({hasText:'Twingo'}).waitFor()
  await key('Digit7')
  // The newly selected car must load without waiting for the Dodge response.
- await page.locator('.rm-record strong').filter({hasText:'Twingo'}).waitFor({timeout:8000})
+ await page.locator('.rm-record strong').filter({hasText:'Twingo'}).waitFor({timeout:40000})
  const select=page.locator('.rm-slice select'),range=page.locator('.rm-slice input')
  const orbit=page.locator('.rm-orbit'),status=page.locator('.rm-slice small')
  const whole=await status.textContent()

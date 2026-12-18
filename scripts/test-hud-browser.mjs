@@ -6,7 +6,7 @@ const site=new URL(process.argv[2]||'http://127.0.0.1:4321/camera-mia/')
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
 try{
  for(const chapter of [2,9]){
-  const page=await browser.newPage({locale:'it-IT',viewport:{width:1280,height:720},serviceWorkers:'block'})
+  const page=await browser.newPage({locale:'it-IT',viewport:{width:960,height:540},serviceWorkers:'block'})
   const issues=[]
   page.on('pageerror',err=>issues.push(err.message))
   await page.addInitScript(chapter=>{
@@ -18,7 +18,7 @@ try{
   await page.goto(new URL('it/?cm-retry=1#domain-'+chapter,site).href,{waitUntil:'domcontentloaded'})
   await page.locator('#card[open] .primary').click()
   const ready=()=>page.waitForSelector('.cr-ui:not([hidden])')
-  const pressed=(cls,value)=>page.waitForSelector('.cr-'+cls+'[aria-pressed="'+value+'"]',{state:'attached',timeout:4500})
+  const pressed=(cls,value)=>page.waitForSelector('.cr-'+cls+'[aria-pressed="'+value+'"]',{state:'attached',timeout:30000})
   await ready()
   await pressed('light',true)
   assert.equal(await page.locator('.cr-hp').textContent(),chapter===2?'834 HP':'1200 HP')

@@ -41,10 +41,10 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  let cabin:ReturnType<typeof cabinFile>|undefined
  function approach(){
   if(!pad)pad=entryPad(shop)
-  if(!cabin&&w.pos.x>1.3&&w.pos.z>2.3)cabin=cabinFile()
+  if(!cabin&&(near()||w.pos.x>1.3&&w.pos.z>2.3))cabin=cabinFile()
  }
  function releasePad(){pad?.dispose();pad=undefined;cabin?.dispose();cabin=undefined}
- const near=()=>fleet.length>0&&nearPanel(w.pos.x,w.pos.z)
+ const near=()=>stage==='off'&&!w.cinematic&&fleet.length>0&&nearPanel(w.pos.x,w.pos.z,w.yaw)
  type Stage='off'|'pin'|'call'|'lift'|'show'
  let walk:ReturnType<typeof boarding>|undefined
  let stage:Stage='off',pin='',age=0,unlocked=!!initial,session=0
@@ -69,7 +69,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  feedback.className='rm-transfer';feedback.hidden=true
  feedback.setAttribute('aria-live','off');feedback.append(meter,detail)
  meter.setAttribute('aria-label','Garage')
- info.append(theme,tag,title,stats,feedback)
+ info.append(tag,title,stats,feedback)
  const transfer=new Map<CarId,[number,number]>()
  function progress(){
   if(stage!=='show'&&stage!=='lift')return
@@ -92,9 +92,10 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   stage=next
   if(!ui)return
   if(next==='off'){
-   info.remove();colors.remove();delete ui.dataset.rmGarage
+   theme.remove();info.remove();colors.remove();delete ui.dataset.rmGarage
   }else{
    ui.dataset.rmGarage=next
+   if(!theme.isConnected)ui.append(theme)
    if(!info.isConnected)ui.append(info)
    if(next==='show')ui.append(colors)
   }
@@ -113,8 +114,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   hidden.length=0
   camera.position.copy(position);camera.quaternion.copy(rotation)
   w.cinematic=prevCine;w.actions=prevActions;w.headlight=prevLight;w.gaze=prevGaze
-  window.removeEventListener('keydown',keyboard,true)
-  window.removeEventListener('pointerdown',point,true)
+  cancel.remove()
  }
  function update(){
   if(stage!=='show')return
@@ -283,7 +283,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   w.music('garage-redline')
   tag.textContent='ROMA  /  B02';title.textContent='✓  GARAGE';stats.textContent=''
   w.actions=[{label:back,run:close}]
-  walk=boarding(w,shop,art,back)
+  walk=boarding(w,shop,art)
  }
  function approachCabin(f:Frame){
   if(!art||!walk)return
@@ -313,8 +313,12 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
    void previews(session)
   }
   const done=walk.tick(f)
-  if(done==='cancel'){close();return}
-  if(!done)return
+  if(!done){
+   if(ui?.dataset.rmBoarding==='open'&&!cancel.isConnected)ui.append(cancel)
+   else if(ui?.dataset.rmBoarding!=='open')cancel.remove()
+   return
+  }
+  cancel.remove()
   walk.restore();walk=undefined
   enterCabin()
   display('lift');title.textContent='↓   −15 m';stats.textContent=''
@@ -353,7 +357,17 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   camera.lookAt(px,y,z)
  }
  function point(e:PointerEvent){
-  if(stage!=='pin'||!ui||ui.hidden||e.button!==0||(e.target as Element)?.closest('button'))return
+  if(!ui||ui.hidden||e.button!==0||(e.target as Element)?.closest('button'))return
+  if(stage==='off'){
+   if(!pad||!near()||!(e.target instanceof HTMLCanvasElement)||e.target.parentElement!==ui.parentElement)return
+   const rect=e.target.getBoundingClientRect()
+   const x=document.pointerLockElement?0:(e.clientX-rect.left)*2/rect.width-1
+   const y=document.pointerLockElement?0:1-(e.clientY-rect.top)*2/rect.height
+   if(!pad.aimed(camera,x,y))return
+   e.preventDefault();e.stopPropagation();open()
+   return
+  }
+  if(stage!=='pin')return
   const r=ui.getBoundingClientRect()
   const key=pad?.pick(camera,(e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height)
   if(key){e.preventDefault();e.stopPropagation();digit(key)}
@@ -362,11 +376,17 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   if(ui?.hidden||e.altKey||e.ctrlKey||e.metaKey)return
   if(bench){bench.key(e);return}
   if(e.repeat)return
-  if(e.key==='Escape')close()
+  const number=/^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1]
+  if(stage==='off'){
+   if(!pad||!near()||!ui?.isConnected||!number||unlocked)return
+   open()
+  }
+  if(stage==='pin'&&number){
+   e.preventDefault();e.stopImmediatePropagation();digit(number);return
+  }
+  if(e.key==='Escape'){e.stopImmediatePropagation();close()}
   else if(stage==='show'&&e.code==='KeyX')enqueue('inspect')
   else if(stage==='pin'&&e.key==='Backspace')digit('⌫')
-  // 1–9 are dispatched by the engine's w.actions listener.
-  else if(stage==='pin'&&/^(Digit0|Numpad[0-9])$/.test(e.code))digit(e.code.slice(-1))
   else if(stage==='show'&&(e.code==='ArrowLeft'||e.code==='ArrowRight'))scroll(e.code==='ArrowLeft'?-1:1)
   else if(stage==='show'&&e.key==='Enter'&&document.activeElement?.tagName!=='BUTTON')enqueue('drive')
   else return
@@ -378,8 +398,6 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   prevActions=w.actions;prevGaze=w.gaze;prevCine=w.cinematic;prevLight=w.headlight
   position.copy(camera.position);rotation.copy(camera.quaternion)
   w.cinematic=true;w.gaze=undefined;w.say('',0)
-  window.addEventListener('keydown',keyboard,true)
-  window.addEventListener('pointerdown',point,true)
   if(unlocked){callLift();return}
   display('pin')
   tag.textContent='ROMA   /   PIN';title.textContent='––––––';stats.textContent=clue
@@ -420,5 +438,14 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   art.tick(age,index+shift,f.dt)
   stills?.align(camera)
  }
- return {active:()=>stage!=='off',near,open,tick,approach,dispose(){close();releasePad()}}
+ const cancel=document.createElement('button')
+ cancel.type='button';cancel.textContent=back;cancel.className='rm-cancel-boarding'
+ cancel.onclick=close
+ window.addEventListener('keydown',keyboard,true)
+ window.addEventListener('pointerdown',point,true)
+ return {active:()=>stage!=='off',near,open,tick,approach,dispose(){
+  window.removeEventListener('keydown',keyboard,true)
+  window.removeEventListener('pointerdown',point,true)
+  close();releasePad()
+ }}
 }

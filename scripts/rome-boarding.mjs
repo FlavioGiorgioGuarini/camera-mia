@@ -18,10 +18,15 @@ const hooks=registerHooks({
   return {format:'module',shortCircuit:true,source}
  }
 })
+const {nearPanel}=await import('../src/lib/crossing/rome-basket.ts')
 const {boarding}=await import('../src/lib/crossing/rome-boarding.ts')
 const {canBoard,enteredAt,sill}=await import('../src/lib/crossing/rome-landing.ts')
 hooks.deregister()
 
+assert(nearPanel(2.2,3.64))
+assert(nearPanel(3.7,2.65,Math.atan2(3.7-4.69,2.65-3.64)))
+assert(!nearPanel(3.7,2.65,0)&&!nearPanel(0,4.92,0))
+assert(!nearPanel(4.5,1.98,-Math.PI/2))
 // Exercise the actual axis sliding at the narrow doorway without starting WebGL.
 const engine=readFileSync(new URL('../src/lib/crossing/run.ts',import.meta.url),'utf8')
 const movement=engine.match(/ function move\(f:Frame,[\s\S]+?\n \}/)?.[0]
@@ -48,7 +53,7 @@ function visit(reduced=false){
   assert(wall>=0&&wall<=1&&doors>=0&&doors<=1)
   this.wall=wall;this.doors=doors
  }}
- const trip=boarding(w,shop,art,'Indietro')
+ const trip=boarding(w,shop,art)
  const tick=(input={})=>trip.tick({dt:1/60,forward:0,right:0,run:false,pressed:false,skip:false,...input})
  const state=()=>ui.dataset.rmBoarding
  function restore(){
@@ -80,8 +85,8 @@ for(const mode of ['ordinary','skip','reduced']){
  assert(!w.cinematic&&!w.actions&&!w.ui.dataset.rmGarage)
  assert.deepEqual(sounds,['rush','chime'])
  for(let i=0;i<360;i++)assert.equal(tick({skip}),false)
- assert(w.pos.equals(origin));assert.equal(state(),'open')
- assert.equal(w.prompt[2],'Indietro')
+ near(w.pos.x,0);near(w.pos.z,2.77);assert.equal(state(),'open')
+ assert.equal(w.prompt[2],'Entra in ascensore')
  for(let i=0;i<240&&state()==='open';i++){
   const done=tick({forward:1})
   // Reduced motion completes the turn on the frame that crosses the sill.
@@ -111,13 +116,15 @@ for(const mode of ['ordinary','skip','reduced']){
  tick({skip:true})
  tick({forward:1})
  assert(!w.pos.equals(origin))
- assert.equal(tick({pressed:true}),'cancel')
+ assert.equal(tick({pressed:true}),false)
  assert.equal(state(),'open')
+ for(let i=0;i<150&&state()==='open';i++)tick()
+ assert.equal(state(),'closing')
  restore()
 }
 for(const [x,z,pressed,expected] of [
  [0,enteredAt-.001,false,'open'],[0,enteredAt,false,'closing'],
- [.649,sill-.53,true,'closing'],[.65,sill-.53,true,'cancel'],[0,sill-.531,true,'cancel']
+ [.649,sill-.53,true,'closing'],[.65,sill-.53,true,'closing'],[0,sill-.531,true,'closing']
 ]){
  const {w,tick,state,restore}=visit()
  tick({skip:true})

@@ -177,3 +177,10 @@
  #game .cr-ui[data-rm-garage=show] .cr-choice{font-size:11px}
  #game:has([data-inspect]) .medal-alert{flex-direction:row;width:auto;max-width:40vw;top:max(60px,env(safe-area-inset-top))}
 }
+
+.cr-shell .cr-ui[data-rm-boarding="open"] .rm-cancel-boarding {
+ position:absolute;right:var(--m);top:calc(var(--m) + 60px);min-height:44px;
+ padding:8px 14px;cursor:pointer;pointer-events:auto;font:600 13px var(--mono);
+ background:#001812e8;color:#adffe0;border:1px solid #68ffbd
+}
+.cr-shell .rm-cancel-boarding:is(:hover,:focus-visible) {background:#68ffbd;color:#001812}

@@ -93,7 +93,7 @@ export async function returns(p,shot,data,go){
    }
    const saved=await snap()
    if(n===6)await p.evaluate(()=>document.querySelector('#game').close())
-   else if(n===11)await p.click('.cr-nav button:last-child')
+   else if(n===11)await p.click('.cr-nav .cr-round:nth-child(2)')
    else await esc()
    await p.waitForSelector('#game .cr-shell',{state:'detached',timeout:6500})
    if(n===0||n===5)for(let k=0;k<5;k++)await esc()
@@ -123,7 +123,7 @@ export async function returns(p,shot,data,go){
  await p.goto(go+'?direct#domain-4')
  await p.click('#body .primary')
  await p.waitForSelector('.cr-ui')
- await p.locator('.cr-nav button').last().click()
+ await p.locator('.cr-nav .cr-round').nth(1).click()
  await p.waitForSelector(room);await meter()
  await p.evaluate(async()=>{await meters[0].context.close();meters.length=0})
  await p.click('#menu');await esc();await p.waitForSelector(room);await meter()

@@ -11,13 +11,14 @@ const instructions:Record<string,string>={
 const {smoothstep,lerp}=T.MathUtils
 const arrows=['↑','↖','←','↙','↓','↘','→','↗']
 
-export function boarding(w:World,shop:T.Object3D,art:ReturnType<typeof garageArt>,back:string){
+export function boarding(w:World,shop:T.Object3D,art:ReturnType<typeof garageArt>){
  const {pos,camera,ui}=w
  const origin=pos.clone(),yaw=w.yaw,pitch=w.pitch
  const initial=camera.position.clone(),q=camera.quaternion.clone()
  const destination=new T.Vector3(),goal=new T.Quaternion()
  const label=instructions[w.lang??'']??instructions.en
  const bearing=()=>Math.atan2(pos.x,pos.z-sill)
+ let assisted=false
  let age=0,mode:'reveal'|'walk'|'close'='reveal'
  function marker(v:string){if(ui)ui.dataset.rmBoarding=v}
  marker('waiting')
@@ -45,7 +46,10 @@ export function boarding(w:World,shop:T.Object3D,art:ReturnType<typeof garageArt
   if(mode==='reveal'){
    const t=w.reduced||f.skip?3:age
    if(first){
-    w.yaw=bearing();w.pitch=-.079
+    // Track back through the clear cross aisle to frame BOTH real doors.
+    // The operator stays in the shop until they choose to walk in.
+    pos.set(0,origin.y,2.77)
+    w.yaw=Math.PI;w.pitch=-.079
     destination.copy(pos);destination.y+=w.eye
     goal.setFromEuler(new T.Euler(w.pitch,w.yaw,0,'YXZ'))
     w.sound('rush',-.34)
@@ -60,14 +64,20 @@ export function boarding(w:World,shop:T.Object3D,art:ReturnType<typeof garageArt
    return false
   }
   if(mode==='walk'){
-   w.move(f,canBoard,2.7,4.1)
+   if(f.forward||f.right)assisted=false
+   if(f.pressed)assisted=true
+   if(assisted){
+    const target=Math.atan2(pos.x,pos.z-enteredAt-.1)
+    w.yaw+=Math.atan2(Math.sin(target-w.yaw),Math.cos(target-w.yaw))
+    w.pitch=-.079
+    w.move({...f,forward:1,right:0},canBoard,2.7,4.1)
+   }else w.move(f,canBoard,2.7,4.1)
    const d=Math.hypot(pos.x,pos.z-sill)
    const delta=bearing()-w.yaw
    const arrow=arrows[(8+Math.round(Math.atan2(Math.sin(delta),Math.cos(delta))*4/Math.PI))%8]
    const near=Math.abs(pos.x)<.65&&pos.z>=sill-.53
-   w.hud(label,arrow+'   '+d.toFixed(1)+' m   ·   B / 02',near?'↓  GARAGE':back)
+   w.hud(label,arrow+'   '+d.toFixed(1)+' m   ·   B / 02',near?'↓  GARAGE':label)
    if(pos.z>=enteredAt||near&&f.pressed)board()
-   else if(f.pressed)return 'cancel'
    else return false
   }
   const t=w.reduced||f.skip?2.36:age
