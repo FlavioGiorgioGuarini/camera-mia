@@ -19,6 +19,12 @@ function cut(path:T.Shape,depth:number,high:boolean,bevel=.004){
  return g
 }
 
+// The bridge has a shallow crown. The bow and the stopped notes share these
+// coordinates with the strings, including the gradual flattening at the nut.
+export const rise=.0045
+export function stringZ(y:number,string=0){
+ return .098+(.048-rise*string*string)*(.614-y)/.678
+}
 // Local Y follows the fingerboard. The same luthier's outline is scaled down for violins.
 export function bowed(high:boolean,solo=false){
  const b=new Plate(),path=new T.Shape()
@@ -34,7 +40,7 @@ export function bowed(high:boolean,solo=false){
  // ellipsoid would cut through the sound holes and leave a lip at the waist.
  const rim=path.getPoints(solo?9:high?5:3).slice(0,-1)
  const vertices:number[]=[],triangles:number[]=[],n=rim.length
- const levels=solo?[1.026,1.022,.991,.976,.93,.8,.58,.34,.12,.001]:[1.02,1.014,.82,.39,.001]
+ const levels=solo?[1.026,1.022,.987,.975,.947,.818,.63,.424,.21,.001]:[1.02,1.014,.85,.46,.001]
  for(const [j,r] of levels.entries())for(const [k,v] of rim.entries()){
   vertices.push(v.x*r,v.y*r,j===0?.054:.072+.022*(1-r*r))
   const u=j*n+k,w=j*n+(k+1)%n
@@ -44,11 +50,16 @@ export function bowed(high:boolean,solo=false){
  board.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  board.setIndex(triangles);board.computeVertexNormals()
  b.put(board,0xd66f2e)
- const color=board.getAttribute('pigment'),hue=new T.Color()
+ const color=board.getAttribute('pigment'),hue=new T.Color(),heart=new T.Color(0xe29043)
  for(let i=0;i<levels.length;i++)for(let j=0;j<n;j++){
-  const grain=1+.082*sin(rim[j].x*489)+.056*sin(rim[j].y*32)
-  hue.setHex(!i?0x742f19:i===1?0xf0af68:solo&&i===3?0x351711:i<levels.length*.51?0x983513:0xd66d2e)
-  hue.multiplyScalar(grain)
+  // Shaded varnish follows the long axis of the wood. Preserve the thin
+  // purfling on the soloists without drawing dark concentric bands at a distance.
+  const x=rim[j].x*levels[i],y=rim[j].y*levels[i]
+  const edge=x*x*23+y*y*6,grain=1+.066*sin(x*293+.42*sin(y*13))+.034*sin(y*71)
+  hue.setHex(0x631c0b).lerp(heart,Math.max(0,1.04-edge)**1.55)
+  if(i<2||solo&&i===3)hue.setHex(i===1?0xe09b54:i?0x331612:0x662115)
+  const shadow=Math.max(0,1-Math.abs(x)*20)*(Math.abs(y)>.07?.39:.18)
+  hue.multiplyScalar(grain*(1-shadow))
   color.setXYZ(i*n+j,hue.r,hue.g,hue.b)
  }
  b.tube([0,.27,.005],[0,.76,.045],.033,0x74311c,0,.028)
@@ -81,20 +92,21 @@ export function bowed(high:boolean,solo=false){
   }),.0045,0x80381e,0,32,5)
   b.box(0,.61,.094,.06,.008,.013,0xffddb4)
   b.tube([0,-.343,.088],[0,-.201,.121],.01,0x35201a,0,.013,6)
- }else b.box(0,-.064,.12,.083,.012,.05,0xfed299)
+ }else b.box(0,-.064,.119,.083,.012,.045,0xecc17e)
  for(const s of [-1,1]){
   if(!solo)b.cable([[s*.067,.065,.09],[s*.085,.054,.09],[s*.072,-.02,.09],[s*.087,-.098,.09],[s*.104,-.098,.09]],.006,ebony,0,high?11:5,4)
   for(const y of [.64,.701])b.tube([0,y,.057],[s*.061,y+s*.012,.057],.007,ebony,0,.014,5)
  }
- const count=solo||high?4:2
+ const count=4
  for(let i=0;i<count;i++){
   const x=(i/(count-1)-.5)*.049
   if(solo){
    b.tube([x,-.243,.116],[x,-.203,.125],.0032,brass,0,.003,5)
    b.oval(x,-.243,.119,.006,.007,.006,iron,0,6)
   }
-  b.tube([x,-.21,.119],[x,-.064,.146],.0019,paper,0,.0019,3)
-  b.tube([x,-.064,.146],[x*.69,.614,.098],.00155,paper,0,.00155,3)
+  const z=stringZ(-.064,x/.0245)
+  b.tube([x,-.21,.119],[x,-.064,z],.0019,paper,0,.0019,3)
+  b.tube([x,-.064,z],[x*.69,.614,.098],.00155,paper,0,.00155,3)
   if(solo)b.tube([x*.69,.614,.098],[Math.sign(x)*.013,i%2?.706:.645,.06],.0015,iron,0,.0015,4)
  }
  return carved(b)

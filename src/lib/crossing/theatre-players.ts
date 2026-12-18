@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {Plate} from './club-print.ts'
 import {contact} from './theatre-ornaments.ts'
-import {bowed,carved,grand,noteZ,pit,podium,stand,wind} from './theatre-instruments.ts'
+import {bowed,carved,grand,noteZ,pit,podium,stand,wind,rise,stringZ} from './theatre-instruments.ts'
 import {codaStart,pianoNote,quarter} from './theatre-score.ts'
 
 const {sin,cos,PI}=Math,tau=PI*2
@@ -170,6 +170,36 @@ export function hand(sign:number,detail:boolean,grip=false){
  }else p.box(0,-.004,.044,.061,.022,.044,0xfff0e2)
  return carved(p)
 }
+// Both grips are defined in the instrument's local frame. Sleeve IK ends
+// at the heel of each palm, leaving the fingertips on the frog and strings.
+function frogGrip(high:boolean){
+ const p=new Plate()
+ p.oval(.009,.036,.006,.048,.023,.034,0xfff6ec,0,high?9:6)
+ p.tube([-.031,.043,-.021],[.005,.034,.002],.028,0xfff3e7,0,.032,7)
+ p.cable([[.036,.033,-.006],[.054,.022,-.007],[.055,.005,.006],[.046,-.005,.013]],.0095,0xf0cfbd,0,5,5)
+ for(let i=0;i<4;i++){
+  const x=.05-.019*i,y=i===3?.002:-.008+i*.002
+  p.cable([[x-.012,.039,.013],[x,.033,.031],[x+.004,.014,.036],[x+.004,y,.028]],.0083,0xffebdc,0,high?5:4,high?5:4)
+  p.oval(x+.004,y,.028,.0079,.008,.008,0xfbdacb,0,high?5:3)
+ }
+ return carved(p)
+}
+function neckGrip(high:boolean){
+ const p=new Plate()
+ p.oval(.067,-.007,-.021,.021,.051,.041,0xfff6ec,0,high?9:6)
+ p.tube([.077,-.044,-.061],[.066,-.019,-.034],.028,0xfff3e7,0,.032,7)
+ p.cable([[.066,.015,-.039],[.055,.009,-.071],[.032,.002,-.096],[.002,0,-.106]],.012,0xf0cfbd,0,high?7:4,5)
+ p.oval(.002,0,-.106,.013,.012,.012,0xffe6d9,0,6)
+ return carved(p)
+}
+// One instanced phalanx chain per stopping finger. The origin is at the
+// contact patch, so changing the span never slides a planted fingertip.
+function stoppingFinger(high:boolean){
+ const p=new Plate()
+ p.cable([[.064,0,-.006],[.055,0,.018],[.027,0,.031],[.007,0,.024],[0,0,.008]],.0085,0xffeadb,0,high?6:4,high?5:4)
+ p.oval(0,0,.008,.008,.0081,.008,0xf8d5c4,0,high?5:4)
+ return carved(p)
+}
 function horsehair(){
  const b=new Plate()
  b.cable([[-.069,0,.022],[.094,0,.019],[.494,0,.012],[.671,0,.02],[.688,0,.004]],.0048,0x683824,0,9,4)
@@ -187,6 +217,26 @@ function horsehair(){
 const bassPhrases=[4,5.5,6,7,8,10,11,12,13.75,14,16,20]
 const treblePhrases=[12,14,15,16,18,20]
 const reprise=[20,22,25]
+// La, Re, Sol and Do run across the bridge from -1 to +1. The cello
+// cues mirror overture() and the two notes of the answer in theatre-score.
+const course=[-1,-1/3,-1/3,-1/3,-1/3,1/3,1/3,1/3,1/3,-1/3,1/3,1/3,1]
+const interval=[57,55,53,52,50,49,48,46,48,50,45,45,38].map((pitch,i)=>pitch-(57-10.5*(course[i]+1)))
+const stopped=interval.map(n=>n===0?-1:Math.min(3,n-1))
+const stopY=interval.map((n,i)=>n ? .678*2**(-n/12)-.064-(1.5-stopped[i])*.019 : .527)
+const stringsAcross=[-1,-1/3,1/3,1]
+const contactY=-.022,crown=rise*(.614-contactY)/.678
+const spacing=.0245*(1-.31*(contactY+.064)/.678)
+function crossingHeight(slope:number,tilt:number,scale:number){
+ // The strings converge at the nut. Solve the four projected intersections
+ // and take the outermost contact, even halfway between two adjacent strings.
+ const stretch=Math.sqrt(1+slope*slope)
+ let offset=0
+ for(const s of stringsAcross){
+  const x=s*spacing/(1+s*.0245*.31/.678*tilt*stretch)
+  offset=Math.max(offset,stringZ(contactY+x*tilt*stretch,s)+x*slope)
+ }
+ return offset+(.00155+.0033/scale)*stretch
+}
 function bowPhase(beat:number,low:boolean){
  const marks=beat>=20?reprise:low?bassPhrases:treblePhrases
  let j=0
@@ -269,7 +319,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
   if(role==='drum')place(percussion,space,0,0,.494,0,0,0,1,1.26,1)
   else if(role!=='piano'&&index>1&&index%2===0)place(desks,space,role==='maestro'?0:.349,0,role==='maestro'?.313:.626,0,-.22)
   if(role==='cello'||role==='bass'){
-   const height=lift?.562:.294
+   const height=lift?.562:.219
    place(pins,space,0,height/2,lift?.314:.418,0,0,0,1,height,1,0x88868b)
   }
   place(seats,space,0,.006,.07,-PI/2,0,0,.34,.47,1)
@@ -284,6 +334,9 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const mouths=batch('Labiale',new T.SphereGeometry(1,6,4),n,cast,warm)
  const hands=[-1,1].map(s=>batch('Mani',hand(s,false),n))
  const fingers=[-1,1].map(s=>batch('Diteggiatura',hand(s,true,true),5))
+ const frogs=batch('Violoncello · presa',frogGrip(high),10)
+ const grips=batch('Violoncello · pollice',neckGrip(high),10)
+ const stops=batch('Violoncello · dita',stoppingFinger(high),40)
  const cloth=batch('Maniche',new T.CylinderGeometry(.79,1,1,high?9:6),n*4,cast,warm)
  const cuffs=batch('Polsini',new T.CylinderGeometry(1,1,1,6),n*2,cast,warm)
  const joints=batch('Gomiti',new T.SphereGeometry(1,6,4),n*2,cast,warm)
@@ -299,7 +352,8 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const felt=batch('Feltri',new T.SphereGeometry(.027,7,5),8,stage,warm)
  const up=new T.Vector3(0,1,0),axis=new T.Vector3(),elbow=new T.Vector3(),bend=new T.Vector3()
  const shoulder=new T.Vector3(),sleeve=new T.Vector3(),wrist=new T.Vector3(),tip=new T.Vector3()
- const headSpace=new T.Matrix4(),mount=new T.Matrix4()
+ const headSpace=new T.Matrix4(),mount=new T.Matrix4(),frogSpace=new T.Matrix4()
+ const endPin=new T.Vector3(),lean=new T.Euler(0,0,0,'YXZ')
  function bone(mesh:T.InstancedMesh,space:T.Matrix4,a:T.Vector3,b:T.Vector3,r:number,color:number){
   axis.subVectors(b,a)
   local.position.lerpVectors(a,b,.5);local.scale.set(r,axis.length()+.003,r)
@@ -307,7 +361,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
   put(mesh,basis.multiplyMatrices(space,local.matrix),color)
  }
  // Solve each pair of rigid arm bones backwards from the key, bow frog or baton.
- function arm(space:T.Matrix4,s:number,y:number,z:number,skin:number,palm:number,near:boolean,turn=0){
+ function arm(space:T.Matrix4,s:number,y:number,z:number,skin:number,palm:number,near:boolean,turn=0,gripped=false){
   shoulder.set(s*.192,y,z)
   axis.subVectors(wrist,shoulder)
   const reach=axis.length()
@@ -319,7 +373,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
   bone(cloth,space,elbow,sleeve,.063,ink)
   bone(cuffs,space,sleeve,wrist,.043,shirt)
   place(joints,space,elbow.x,elbow.y,elbow.z,0,0,0,.062,.063,.061,ink)
-  place((near?fingers:hands)[s<0?0:1],space,wrist.x,wrist.y,wrist.z,palm,turn,s*.087,1,1,1,skin)
+  if(!gripped)place((near?fingers:hands)[s<0?0:1],space,wrist.x,wrist.y,wrist.z,palm,turn,s*.087,1,1,1,skin)
  }
  let parked=false
  return (seconds:number,phase:string,age:number,visible:boolean)=>{
@@ -378,11 +432,15 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
    const forward=wave+(keys?.059:bow?.017:.01)+pulse*.014*energy*movement
    const stretch=lead&&playing?.047*ease(beat,7.27,7.88)*(1-ease(beat,8,8.35)):0
    const h=lift+stretch
+   const cello=role==='cello'
+   const phrase=cello?sin((beat-lag)*PI*.5)*energy*movement:0
+   const watch=cello?(1-ease(beat,3.8,4.7)+ease(beat,15.2,16.3))*(1-stop):0
    if(visible){
     place(index===1?silk:shells,space,0,h,forward,0,0,0,style%2?.94:1,1,1)
-    const nod=.067+(keys?.212:0)+(pulse*.061*energy+words*.051)*movement
-    const turn=(bow&&!low?.16*energy:0)+sin(t*.72)*.045*movement+glance*(reduced?.57:1)
-    place(index<2?soloists[index]:faces[style],space,0,1.246+h,.047+forward,nod,turn,bow&&!low?-.062-.148*energy:0)
+    const nod=.067+(keys?.212:0)+(pulse*.061*energy+words*.051)*movement+(cello?.12*(1-watch)+.042*phrase:0)
+    const turn=(bow&&!low?.16*energy:0)+sin(t*.72)*.045*movement+glance*(reduced?.57:1)+(cello?.14-.38*watch:0)
+    const cant=cello?.06+.051*phrase:bow&&!low?-.062-.148*energy:0
+    place(index<2?soloists[index]:faces[style],space,cello?-.019-.012*phrase:0,1.246+h,.047+forward,nod,turn,cant)
     headSpace.copy(basis)
     const blink=Math.abs(sin((t+p.phase)*.784+.29*sin(t*.61)))
     place(eyes,headSpace,.001*sin(t)+.002*glance,-.009,.093,0,0,0,1,.07+.93*ease(blink,0,.074),1)
@@ -394,26 +452,58 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
     const y=low?.579+1.05*lift:1.074-.178*release
     const yaw=low?-.08:.578+PI-.222*release
     const pitch=low?(lift?-.144:-.224):-1.543-.13*release
-    place(index<2?principal:strings,space,low?0:.117,y,low?(lift?.238:.339):.19+.075*release,pitch,yaw,low?-.066:.012,size,size,size)
+    if(cello){
+     // Turn the shoulders of the instrument about the foot, clearing the
+     // face behind its scroll without letting the endpin skate on stage.
+     lean.set(-.303+.015*phrase,yaw+.046*phrase,-.223-.009*(index%3)+.018*phrase)
+     endPin.set(0,.37,0).applyEuler(lean)
+     place(index<2?principal:strings,space,endPin.x,.211+endPin.y,.418+endPin.z,lean.x,lean.y,lean.z)
+    }else place(index<2?principal:strings,space,low?0:.117,y,low?.238:.19+.075*release,pitch,yaw,low?-.066:.012,size,size,size)
     mount.copy(basis)
     const bowBeat=bowPhase(beat,low)
     const stroke=alarm?cos(PI*(bowPhase(19.999,low)+age/quarter-lag)):cos(PI*(bowBeat-lag))
     const travel=.298+.145*stroke*energy*(reduced?.44:1)
-    const into=.146+raised*.08
-    const tilt=.046-raised*.68+energy*pulse*.039
     if(!visible){
      place(bows,mount,.032,-.275,.153,0,0,PI/2,1/size,1/size,1/size)
      continue
     }
+    // Anticipate a string crossing by a small fraction of a beat. Set the
+    // hair tangent to the bridge crown and keep it there through reversals.
+    const note=beat>=20?11+bowBeat:bowBeat
+    const next=Math.min(12,Math.floor(note+.5)),prev=Math.max(0,next-1)
+    const change=ease(note,next-.18,next+.005)
+    const string=cello?T.MathUtils.lerp(course[prev],course[next],change):0
+    const slope=2*crown*string/spacing,roll=Math.atan(slope)
+    const tilt=.046-raised*.68+energy*pulse*.039
+    const into=crossingHeight(slope,tilt,size)+raised*.08
     const frog=(low?-1:1)*travel/size
-    place(bows,mount,frog,-.045-tilt*travel/size,into,0,0,low?Math.atan(tilt):PI-Math.atan(tilt),1/size,1/size,1/size)
+    const frogY=contactY-tilt*travel/size
+    place(bows,mount,frog*cos(roll),frogY,into-frog*sin(roll),0,roll,low?Math.atan(tilt):PI-Math.atan(tilt),1/size,1/size,1/size)
+    frogSpace.copy(basis)
+    const shift=T.MathUtils.lerp(stopY[prev],stopY[next],change)+.002*energy*movement*sin(time*33+p.phase)
+    const neckZ=stringZ(shift)
+    if(cello){
+     put(frogs,frogSpace,skins[style])
+     place(grips,mount,0,shift,neckZ,0,0,0,1,1,1,skins[style])
+     for(let i=0;i<4;i++){
+      const down=T.MathUtils.lerp(Number(stopped[prev]===i),Number(stopped[next]===i),change)
+      const y=shift+(1.5-i)*.019,x=string*.0245*(1-.31*(y+.064)/.678)
+      const lift=(1-down)*(.01+.003*(i%2))
+      place(stops,mount,x,y,stringZ(y,string)+lift,0,lift/.064,0,1-x/.064,1,1,skins[style])
+     }
+    }
     for(const s of [-1,1]){
-     if(s<0)wrist.set(frog,-.045-tilt*travel/size,into)
-     else wrist.set(.022,.49+energy*(.058*sin(bowBeat*1.74)+.005*sin(time*35)),.076)
-     wrist.applyMatrix4(mount)
+     if(cello){
+      if(s<0)wrist.set(-.031,.043,-.021).applyMatrix4(frogSpace)
+      else wrist.set(.077,shift-.044,neckZ-.061).applyMatrix4(mount)
+     }else{
+      if(s<0)wrist.set(frog,frogY,into)
+      else wrist.set(.022,.49+energy*(.058*sin(bowBeat*1.74)+.005*sin(time*35)),.076)
+      wrist.applyMatrix4(mount)
+     }
      const x=wrist.x-space.elements[12],z=wrist.z-space.elements[14]
      wrist.set(x*space.elements[0]+z*space.elements[2],wrist.y-space.elements[13],x*space.elements[8]+z*space.elements[10])
-     arm(space,s,.925+h,forward,skins[style],s<0?.36:-.97,index<5,s<0?-.29:-.33)
+     arm(space,s,.925+h,forward,skins[style],s<0?.36:-.97,index<5,s<0?-.29:-.33,cello)
     }
    }else if(role==='flute'||role==='reed'||role==='horn'){
     const flute=role==='flute',reed=role==='reed'
