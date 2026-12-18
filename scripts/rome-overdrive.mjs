@@ -6,7 +6,14 @@ const source=fs.readFileSync(new URL('../src/lib/crossing/rome-overdrive.ts',imp
 const {cues,beat,overdrive}=await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(source)).toString('base64'))
 const timeline=JSON.parse(fs.readFileSync(new URL('../public/crossing/diablo/timeline.json',import.meta.url),'utf8'))
 assert.deepEqual(cues,Object.fromEntries(timeline.cuts.map(({id,time})=>[id,time])))
-for(const t of timeline.beats)assert.equal(beat(t),1)
+assert.equal(timeline.beats.length,240)
+assert.equal(timeline.drop,cues.gameplay)
+assert.ok(timeline.loop.start<cues.gameplay)
+for(const cut of timeline.cuts)if(cut.beat)assert.equal(cut.time,timeline.beats[cut.beat])
+for(const t of timeline.beats.filter(t=>t<timeline.loop.end)){
+ assert.equal(beat(t),1)
+ if(t>=timeline.loop.start)assert.ok(beat(t+5*(timeline.loop.end-timeline.loop.start))>.9999)
+}
 assert.ok(beat(.15)>0&&beat(.15)<.1)
 const near=(x,y)=>assert.ok(Math.abs(x-y)<1e-8, x+' != '+y)
 const flush=()=>new Promise(resolve=>setImmediate(resolve))
@@ -51,7 +58,7 @@ const tick=(p,dt=0,finish=0)=>p.tick(dt,180,4,true,finish,true)
  assert.equal(p.ready(),false)
  await flush()
  assert.equal(p.ready(),true)
- assert.deepEqual(gets,['/camera-mia/crossing/diablo/diablo.opus','/camera-mia/crossing/diablo/diablo.m4a'])
+ assert.deepEqual(gets,['/camera-mia/crossing/diablo/drift-night.opus','/camera-mia/crossing/diablo/drift-night.m4a'])
  assert.equal(w.starts.length,0)
  near(tick(p),0)
  const {node,at,pos}=w.starts[0]
@@ -62,8 +69,8 @@ const tick=(p,dt=0,finish=0)=>p.tick(dt,180,4,true,finish,true)
  for(let c=0;c<2;c++){
   const a=b.getChannelData(c)
   for(let j=0;j<a.length;j++){
-   const k=j-(end-65),g=k>=0&&k<65?.5-.5*Math.cos(Math.PI*k/64):0
-   const expected=g?Math.fround(before[c][j]*(1-g)+before[c][start-65+k]*g):before[c][j]
+   const k=j-(end-6),g=k>=0&&k<6?.5-.5*Math.cos(Math.PI*k/5):0
+   const expected=g?Math.fround(before[c][j]*(1-g)+before[c][start-6+k]*g):before[c][j]
    assert.equal(a[j],expected)
   }
  }
@@ -115,4 +122,4 @@ const tick=(p,dt=0,finish=0)=>p.tick(dt,180,4,true,finish,true)
  near(tick(q,2),4)
  assert.equal(w.starts.length,2)
 }
-console.log('PASS 15 cues, 324 beats, stereo loop, 2 codecs, skip, resume, long laps, late/failed audio, interrupt, finish and dispose')
+console.log('PASS 15 cues, 240 beat markers, stereo loop, 2 codecs, skip, resume, long laps, late/failed audio, interrupt, finish and dispose')

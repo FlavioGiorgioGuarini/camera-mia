@@ -1,26 +1,74 @@
 import type {World} from './api'
 import {base} from '../base'
 
-// DIABLO OVERDRIVE. Seconds from the original 175 BPM, 4/4 master.
-// Keep the cut list in code so the sequence works without network or Web Audio.
+// Phonk Aggressive Drift Night. The audio and render clocks share one
+// timeline, including the 50-bar loop. Keep the two codecs on identical cuts.
 export const cues={
- silhouette:0,macro:1.371429,paint:2.742857,orbit:4.114286,rims:5.485714,
- tailLights:6.857143,popUp:8.228571,doorOpen:10.971429,enter:13.714286,
- doorClose:16.457143,dashboard:17.828571,needles:19.2,ignition:21.942857,
- acceleration:22.285714,gameplay:23.314286
+ silhouette:0,
+ macro:1.736786,
+ paint:2.593429,
+ orbit:3.450071,
+ rims:4.306683,
+ tailLights:5.163295,
+ popUp:6.019906,
+ doorOpen:6.876518,
+ enter:8.591335,
+ doorClose:10.306152,
+ dashboard:11.16142,
+ needles:12.016687,
+ ignition:12.871955,
+ acceleration:13.299589,
+ gameplay:13.727223
 } as const
-const loopEnd=109.714286
+const loopStart=13.71322917,loopEnd=99.40604167
 const bounded=(n:number)=>Math.max(0,Math.min(1,n))
+const grid=[
+ 0.0235,0.451821,0.880143,1.308464,1.736786,2.165107,2.593429,3.02175,
+ 3.450071,3.878377,4.306683,4.734989,5.163295,5.5916,6.019906,6.448212,
+ 6.876518,7.305222,7.733926,8.162631,8.591335,9.020039,9.448743,9.877448,
+ 10.306152,10.733786,11.16142,11.589054,12.016687,12.444321,12.871955,13.299589,
+ 13.727223,14.155834,14.584444,15.013055,15.441665,15.870276,16.298886,16.727497,
+ 17.156107,17.584694,18.013281,18.441868,18.870455,19.299042,19.727629,20.156217,
+ 20.584804,21.013359,21.441915,21.870471,22.299027,22.727583,23.156138,23.584694,
+ 24.01325,24.44215,24.871049,25.299949,25.728848,26.157748,26.586647,27.015547,
+ 27.444446,27.872846,28.301246,28.729645,29.158045,29.586444,30.014844,30.443243,
+ 30.871643,31.299941,31.728239,32.156537,32.584835,33.013133,33.441431,33.869729,
+ 34.298027,34.726559,35.155092,35.583624,36.012156,36.440689,36.869221,37.297753,
+ 37.726286,38.154748,38.58321,39.011672,39.440134,39.868596,40.297058,40.72552,
+ 41.153982,41.582335,42.010688,42.43904,42.867393,43.295746,43.724098,44.152451,
+ 44.580804,45.009539,45.438275,45.86701,46.295746,46.724481,47.153217,47.581952,
+ 48.010688,48.43936,48.868033,49.296706,49.725379,50.154052,50.582725,51.011398,
+ 51.440071,51.868143,52.296214,52.724286,53.152357,53.580429,54.0085,54.436571,
+ 54.864643,55.293121,55.721598,56.150076,56.578554,57.007031,57.435509,57.863987,
+ 58.292464,58.720692,59.14892,59.577147,60.005375,60.433603,60.86183,61.290058,
+ 61.718286,62.146732,62.575179,63.003625,63.432071,63.860518,64.288964,64.717411,
+ 65.145857,65.574405,66.002953,66.431501,66.860049,67.288597,67.717145,68.145693,
+ 68.574241,69.002945,69.43165,69.860354,70.289058,70.717762,71.146467,71.575171,
+ 72.003875,72.432548,72.861221,73.289894,73.718567,74.14724,74.575913,75.004586,
+ 75.433259,75.861198,76.289136,76.717075,77.145013,77.572952,78.000891,78.428829,
+ 78.856768,79.285136,79.713504,80.141873,80.570241,80.998609,81.426978,81.855346,
+ 82.283714,82.712395,83.141076,83.569757,83.998437,84.427118,84.855799,85.28448,
+ 85.713161,86.140693,86.568225,86.995758,87.42329,87.850823,88.278355,88.705887,
+ 89.13342,89.561483,89.989547,90.41761,90.845674,91.273738,91.701801,92.129865,
+ 92.557929,92.986562,93.415196,93.84383,94.272464,94.701098,95.129732,95.558366,
+ 95.987,96.415821,96.844643,97.273464,97.702286,98.131107,98.559929,98.98875
+]
 export function beat(t:number){
- const phase=Math.max(t,0)*175/60
- // JSON cut times round to microseconds on either side of the beat.
- const f=phase-Math.floor(phase)
- return f<.000002||f>.999998?1:Math.exp(-7*f)*(1-f)
+ const pos=t<loopEnd?t:loopStart+(t-loopStart)%(loopEnd-loopStart)
+ let lo=0,hi=grid.length
+ while(lo<hi){
+  const mid=(lo+hi)>>>1
+  if(grid[mid]<=pos+.000001)lo=mid+1
+  else hi=mid
+ }
+ if(!lo)return 0
+ const f=bounded((pos-grid[lo-1])/((grid[lo]??loopEnd)-grid[lo-1]))
+ return Math.exp(-7*f)*(1-f)
 }
 
 function prepare(buffer:AudioBuffer){
- const rate=buffer.sampleRate,start=Math.round(cues.ignition*rate),end=Math.round(loopEnd*rate)
- const n=Math.round(.065*rate)
+ const rate=buffer.sampleRate,start=Math.round(loopStart*rate),end=Math.round(loopEnd*rate)
+ const n=Math.round(.006*rate)
  if(!buffer.numberOfChannels||n<2||start<n||buffer.length<end)throw Error('Incomplete Overdrive score')
  // Bake the pre-roll once into a private decoded buffer. No shortening the lap.
  for(let c=0;c<buffer.numberOfChannels;c++){
@@ -35,7 +83,7 @@ function prepare(buffer:AudioBuffer){
 
 export function overdrive(w:World,offset:number){
  const audio=w.audio,ctx=audio?.ctx,bus=audio?.musicBus
- const abort=new AbortController(),deadline=performance.now()+1650
+ const abort=new AbortController(),deadline=performance.now()+5000
  let loaded:ReturnType<typeof prepare>|undefined
  let settled=!ctx||!bus,finished=false
  let cursor=Number.isFinite(offset)?Math.max(0,offset):0
@@ -46,7 +94,7 @@ export function overdrive(w:World,offset:number){
   for(const ext of ['opus','m4a']){
    if(abort.signal.aborted)return
    try{
-    const response=await fetch(base+'crossing/diablo/diablo.'+ext,{signal:abort.signal})
+    const response=await fetch(base+'crossing/diablo/drift-night.'+ext,{signal:abort.signal})
     if(!response.ok)continue
     const raw=await response.arrayBuffer()
     if(abort.signal.aborted)return
@@ -113,7 +161,7 @@ export function overdrive(w:World,offset:number){
   // The shared music bus handles voice ducking, mute and user volume.
   const clutch=bounded(1-(cursor-shift)/.24)
   const ignition=bounded(1-Math.abs(cursor-cues.ignition-.2)/.73)
-  const drive=chase?(.46+.14*speed-(throttle?.038:0)):.55
+  const drive=chase?(.38+.12*speed-(throttle?.035:0)):.55
   const gain=drive*(1-.33*ignition-.22*clutch)*Math.cos(bounded(finish)*Math.PI/2)
   const notch=-4*ignition-(chase?1+2*speed+(throttle?1.2:0)+clutch:0)
   if(Math.abs(gain-previousGain)>.002){

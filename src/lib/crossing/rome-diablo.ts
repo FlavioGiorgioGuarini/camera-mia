@@ -197,7 +197,13 @@ function coverage(w:World,car:T.Object3D,eye:T.Object3D){
    p.y+=.014+.002*sin(t*34)*rush
    p.z+=.077*advance+.038*quiet*sin(PI*advance)
    q.set(-.397+advance*(.19+steer*.43),mix(.61,.31,advance),mix(-.333,-6.76,advance))
-   fov=cam.fov-7*(1-advance)+6*rush
+   // Settle into the driver's eye on the downbeat. The launch impulse
+   // decays independently of steering, frame rate and subsequent bass hits.
+   const burst=Math.max(0,t-c.gameplay)
+   const kick=quiet*Math.exp(-burst*6)*ease(t,c.acceleration,c.gameplay)
+   p.z+=.038*kick
+   q.y+=.16*kick
+   fov=cam.fov-7*(1-advance)+6*rush+3.1*kick
   }
   if(cinema){
    const tan=Math.tan(fov*PI/360)*Math.max(1,1.32/Math.max(.49,cam.aspect))
@@ -424,11 +430,12 @@ function rig(w:World,roads:T.Group,car:T.Group){
    a.wheel.rotation.x=-roll/a.radius
   }
   for(const {hinge,lamp,side} of doors){
-   const lift=ease(time,c.doorOpen,c.doorOpen+1.12)*(1-ease(time,c.doorClose,c.doorClose+.96))
+   const lift=ease(time,c.doorOpen,c.enter-.24)*(1-ease(time,c.doorClose,c.dashboard))
    hinge.rotation.set(-1.15*lift,side*.16*lift,-side*.05*lift,'YXZ')
    lamp.rotation.x=.52*light
   }
-  const test=ease(time,c.needles,c.needles+.97)*(1-ease(time,c.needles+1.25,c.ignition))
+  const travel=ease(time,c.needles,c.ignition)
+  const test=Math.sin(PI*travel)
   speed.rotation.z=-4.65*Math.max(test,speedRatio*moving)
   rev.rotation.z=-4.65*Math.max(test,clamp(rpm/9000,0,1)*on)
   oil.rotation.z=-2.6*on;gas.rotation.z=-3.48*awake
@@ -441,12 +448,12 @@ function rig(w:World,roads:T.Group,car:T.Group){
   const gearSide=clamp(Math.ceil(shift/2)-2,-1,1)
   lever.rotation.set((shift%2?-.25:.25)*on*ease(elapsed,.124,.23),0,-gearSide*.215*on*ease(elapsed,.08,.2))
   knob.set(0,.154,0).applyQuaternion(lever.quaternion).add(lever.position)
-  const reach=ease(time,c.doorClose+.27,c.dashboard)
+  const reach=ease(time,c.doorClose+.09,c.dashboard)
   for(const move of hands)move(reach,grabbing,knob)
   wiper.rotation.z=w.reduced?0:-1.73*(.5-.5*cos(2*PI*clamp((Math.max(0,time-c.ignition)%2.86)/1.07,0,1)))
   const lightUp=ease(time,c.silhouette,c.macro)
   paint.envMapIntensity=.09+lightUp*(.54+.18*pulse)
-  const reflectionYaw=.94*sin(time*.78)*quiet*(1-moving)+.04*roll*quiet
+  const reflectionYaw=.94*sin(time*.78)*quiet*(1-moving)+.04*roll*quiet+.017*pulse
   for(const m of polished)m.envMapRotation.y=reflectionYaw
   shield.opacity=inside?.046:.181;window.opacity=inside?.185:.31
   marks.emissiveIntensity=.08+awake*(1.33+.13*pulse)
