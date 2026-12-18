@@ -1,6 +1,7 @@
 import {arena,pilot} from './mars-raid'
 import {impact} from './mars-impact'
 import {award} from '../awards-game'
+import {appearances} from './mars-guests'
 import {meetings} from './mars-meeting'
 import {encounterText} from './mars-lines'
 import {surface} from './mars-surface'
@@ -23,8 +24,8 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
  const globe=planet(voids,true,w.high)
  const sun=put(s,new T.DirectionalLight(0xffcab0,2.7),54,69,20)
  const ambient=put(s,new T.HemisphereLight(0xffcfb2,0x6a4650,1.33))
- const [model,soil,craft]=await Promise.all([visitors(),surface(w.high),pilot()])
- const updateHall=temple(court,w.high),dance=assembly(court,w.high,model)
+ const [model,soil,craft,attach]=await Promise.all([visitors(),surface(w.high),pilot(),appearances(w)])
+ const updateHall=temple(court,w.high),dance=await assembly(court,w.high,model)
  const visitor=model.actor(hall,0xb6beb5)
  const dialogues=encounterText(w.lang)
  const pulse=put(court,new T.PointLight(0x24e6e1,56,35),0,4,-6)
@@ -39,7 +40,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
  let age=0,stage=-1,index=0,song=0,beatTime=0,effect=0,strength=0,lane=0,side=0
  let charge=0,reported=0,called=-1,travel=0,round=0
  const seek=Object.hasOwn(raw??{},'stage')&&[1,2,4,5,6,7,8].includes(raw!.stage??-1)?raw!.stage!:0
- const guests=meetings(court,w,model,left=>{
+ const guests=meetings(court,w,model,attach,left=>{
   effect=left;strength=left===6?.52:.94
   // Resume the floor without immediately switching to the raid during a conversation.
   beatTime%=60/170

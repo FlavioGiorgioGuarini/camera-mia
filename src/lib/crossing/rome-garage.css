@@ -118,10 +118,3 @@
  .cr-shell .rm-paints {inset:auto var(--rm-right) calc(var(--rm-edge) + 53px) auto;display:grid;grid-template-columns:repeat(2,44px)}
  .cr-shell .cr-ui[data-rm-garage="show"] .cr-choice {font-size:11px}
 }
-
-.cr-shell .rm-panel .rm-track:not([hidden]) {
- pointer-events:auto;cursor:pointer;touch-action:manipulation;min-height:36px;
- border:1px solid #9de7dc88;border-radius:4px;padding:5px 10px;
- background:#04111ae6;color:#befbf1;font:600 clamp(11px,1.3vw,14px)/1.3 var(--mono)
-}
-.cr-shell .rm-panel .rm-track:focus-visible { outline:2px solid #ffdb93;outline-offset:3px }

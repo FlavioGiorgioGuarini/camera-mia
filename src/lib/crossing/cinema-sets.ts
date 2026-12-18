@@ -155,7 +155,7 @@ function ravePoster(parent:T.Group,high:boolean){
   for(let i=0;i<6;i++)dot(0,0,117-i*10,i%2?warm:cream,5)
   dot(-14,28,21,cream)
   g.restore()
-  type('N U L L    H O U R      /      E N D    O F    S I G N A L',768,721,33,ice)
+  type('G N L C    T A T O O      /      E N D    O F    S I G N A L',768,721,33,ice)
   g.fillStyle=warm;g.fillRect(31,35,1474,8)
   const mat=new T.MeshBasicMaterial({map})
   const backdrop=new T.Mesh(new T.PlaneGeometry(13.18,6.59),mat)
@@ -282,9 +282,9 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
     wash.color.setRGB(1,.019+.108*turn,.209-.17*turn)
     wash.intensity=28+phase*(6*music.drive*sin(beat*.5)+4*music.hit)
     rig(beat*2,turn,gain,music)
-    crowd(seconds,turn,shot,music)
+    crowd.move(seconds,turn,shot,music)
   }
-  return {p,animate}
+  return {p,animate,start:crowd.start,dispose:crowd.dispose}
 }
 export {doorZ,side}
 export function lobby(parent:T.Scene,copy:CinemaText,high:boolean){

@@ -12,6 +12,7 @@ import {theatreScore} from './theatre-score'
 import {theatreFragments} from './theatre-fragments'
 import {guide} from './theatre-guide'
 import {theatreCamera} from './theatre-camera'
+import {theatreCues,articulation} from './theatre-cues.ts'
 import {theatreHud} from './theatre-hud'
 import {theatreCopy} from './theatre-copy'
 import {theatreAward} from '../awards-game'
@@ -20,8 +21,6 @@ import {performanceState,duration,searchAid,frieze,type Phase} from './theatre-s
 import {areaAt,floor,reach,fragments,type Point} from './theatre-map.ts'
 
 const tau=2*Math.PI
-const alarm=[0,9.5,13.5,24,33]
-const incident=[0,14.2,20,28]
 const threshold={x:0,y:0,z:9}
 const centre={x:0,y:0,z:0}
 const seat={x:.53,y:0,z:.48}
@@ -50,19 +49,8 @@ function ticket(scene:T.Scene){
 export function create(w:World,resume?:unknown):Level{
  const {scene,pos,high}=w
  const copy=theatreCopy(w.lang??'en')
- const takes=chapterDub(9,w.lang??'en')?.lines
- const timelineFor=(p:Phase)=>p==='alarm'?alarm:p==='incident'?incident:p==='resolve'?[.18]:undefined
- const voiceId=(p:Phase,k:number)=>'theatre.'+String((p==='alarm'?1:p==='incident'?6:10)+k).padStart(2,'0')
- function pace(p:Phase,age:number){
-  const marks=timelineFor(p)
-  if(!marks||!takes)return 1
-  let k=marks.length-1
-  while(k>=0&&marks[k]>age)k--
-  if(k<0)return 1
-  const gap=(marks[k+1]??(duration[p]??0)/1000)-marks[k]
-  const length=takes[voiceId(p,k)]?.[1]??0
-  return Math.max(1,(length+.23)/gap)
- }
+ const cueAt=theatreCues(chapterDub(9,w.lang??'en')?.lines)
+ const pace=(p:Phase,age:number)=>cueAt(p,age)?.pace??1
  const game=performanceState(resume,pace),s=game.state,score=theatreScore(w.audio,w)
  const overlay=theatreHud(w,s,copy)
  const shell=w.ui?.parentElement
@@ -80,7 +68,7 @@ export function create(w:World,resume?:unknown):Level{
  let hall:ReturnType<typeof theatreHall>,lobby:ReturnType<typeof foyer>
  let crowd:ReturnType<typeof theatreAudience>,players:ReturnType<typeof theatrePlayers>
  let visions:ReturnType<typeof theatreVisions>,shards:ReturnType<typeof theatreFragments>
- let last:Phase|undefined,insert=0,insertAge=1,lastCue=-1,savedAt=0,breath=0,audienceTime=0
+ let last:Phase|undefined,insert=0,insertAge=1,lastCue='',savedAt=0,breath=0,audienceTime=0
  let active=false,won=false,stepX=0,stepZ=0,lastAge=0,near=0
  let speed=3.4,aid=0
  const pose=()=>({x:pos.x,y:pos.y,z:pos.z,yaw:w.yaw,pitch:w.pitch})
@@ -108,8 +96,10 @@ export function create(w:World,resume?:unknown):Level{
  }
  function render(age:number){
   const {phase:p}=s
+  const cue=cueAt(p,age)
+  const voice=cue?articulation(cue,age):0
   w.cinematic=!!duration[p]||p==='stand'||p==='won'||p==='lost'
-  if(w.cinematic)theatreCamera(w,p,age,insert)
+  if(w.cinematic)theatreCamera(w,p,age,cue)
   const closeup=p==='prologue'&&age>=4.64&&!w.reduced
   const street=p==='arrival'||p==='ticket'||closeup||p==='tour'&&(pos.z>=31.96||Math.abs(pos.x)>21.3||pos.z< -39)
   const approach=p==='tour'?1-ease(Math.hypot(pos.x,pos.z-31.42),1.85,4):0
@@ -129,10 +119,10 @@ export function create(w:World,resume?:unknown):Level{
   if(!inside.visible)return
   const time=w.reduced?0:breath
   hall(time,daylight);lobby(time)
-  crowd(p,age,p==='tour'&&s.empty,audienceTime)
+  crowd(p,age,p==='tour'&&s.empty,audienceTime,cue?.speaker==='stalls'?voice:0)
   const music=p==='concert'?age:p==='seat'||p==='foyer'?0:p==='resolve'?Math.max(0,age-8):15
-  players(music,p,age,!(p==='tour'&&s.empty))
-  visions(p,age,s.found,insert,Math.min(1,insertAge/.62),s.remaining)
+  players(music,p,age,!(p==='tour'&&s.empty),cue,voice)
+  visions(p,age,s.found,insert,Math.min(1,insertAge/.62),s.remaining,cue,voice)
   shards(p,age,s.found,near,w.reduced)
  }
  function move(f:Frame){
@@ -154,18 +144,12 @@ export function create(w:World,resume?:unknown):Level{
   }
  }
  function speech(age:number){
-  const {phase:p}=s
-  const timeline=timelineFor(p)
-  if(!timeline)return
-  let k=timeline.length-1
-  while(k>=0&&timeline[k]>age)k--
-  if(k<0||lastCue===k)return
-  lastCue=k
-  const next=timeline[k+1]??(duration[p]??0)/1000
-  const stretch=pace(p,age)
+  const cue=cueAt(s.phase,age)
+  if(!cue||lastCue===cue.key)return
+  lastCue=cue.key
   // On checkpoint re-entry the camera and score already seek to this age.
-  const seek=(age-timeline[k])*stretch
-  w.line(voiceId(p,k),Math.max(.5,(next-age)*stretch-.12),seek>.18?seek:0)
+  const seek=(age-cue.start)*cue.pace
+  w.line(cue.key,Math.max(.5,(cue.end-age)*cue.pace-.12),seek>.18?seek:0)
  }
  let hint:ReturnType<typeof guide>,nextHint=0
  function direction(age:number){
@@ -179,7 +163,7 @@ export function create(w:World,resume?:unknown):Level{
  function transition(){
   const p=s.phase,old=last
   if(old===p)return
-  last=p;lastCue=-1;lastAge=0;near=0;hint=undefined
+  last=p;lastCue='';lastAge=0;near=0;hint=undefined
   stepX=stepZ=0;speed=3.4
   w.line('',0);w.actions=undefined
   shell?.classList.toggle('ix-concert',p==='concert')

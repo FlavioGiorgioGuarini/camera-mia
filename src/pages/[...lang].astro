@@ -44,6 +44,12 @@ const entrance=`(()=>{
   const still=document.createElement('link')
   still.rel='preload';still.as='image';still.href=${JSON.stringify(base+'entry/classic.webp')}
   document.head.append(still)
+  for(const name of ['classic','keyboard']){
+   const model=document.createElement('link')
+   model.rel='preload';model.as='fetch';model.crossOrigin='anonymous'
+   model.href=${JSON.stringify(base+'entry/')}+name+'.glb'
+   document.head.append(model)
+  }
   window.addEventListener('click',e=>{
    if(root.dataset.arriving!==''||!e.target.closest?.('#macWake'))return
    if(root.hasAttribute('data-stalled'))location.reload()

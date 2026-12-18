@@ -3,6 +3,7 @@ import {base} from '../base.ts'
 import {Plate} from './club-print.ts'
 import {carved} from './theatre-instruments.ts'
 import {budgetMs,displayTime} from './theatre-state.ts'
+import type {TheatreCue} from './theatre-cues.ts'
 
 const {sin,cos,PI}=Math,tau=2*PI
 const {smoothstep:ease}=T.MathUtils
@@ -297,7 +298,7 @@ export function theatreVisions(scene:T.Scene,high:boolean,reduced=false){
  core.add(...eyes)
  const tick=orrery(core,high,metal)
  const meter=timepiece(core,high,reduced)
- return (phase:string,age:number,found:Set<number>,insert:number,progress:number,remaining=budgetMs)=>{
+ return (phase:string,age:number,found:Set<number>,insert:number,progress:number,remaining=budgetMs,cue?:TheatreCue,words=0)=>{
   const prologue=phase==='prologue',alarm=phase==='alarm',incident=phase==='incident',resolve=phase==='resolve'
   cast.visible=prologue||alarm&&age>=13.5||incident||phase==='montage'||phase==='search'||resolve&&age<4
   if(!cast.visible)return
@@ -309,8 +310,8 @@ export function theatreVisions(scene:T.Scene,high:boolean,reduced=false){
   const rewind=incident?sin((time%3)*tau/3)*2.1:time
   tick(rewind,found,insert,reduced?1:progress,resolve?ease(age,.35,3.8):0)
   for(const {s,robe,head,collar,palm,lowered} of players){
-   const speaking=alarm?(s<0?age<24||age>=33:age>=24&&age<33):incident&&s>0&&age>=17&&age<28
-   const voice=speaking?Math.abs(sin(16*time+s)*cos(8.7*time)):0
+   const speaking=cue?.speaker===(s<0?'maskLeft':'maskRight')
+   const voice=speaking?(reduced?.45:words):0
    collar.material.emissiveIntensity=.33+voice*1.72
    head.rotation.y=s*(.057*cos(1.37*time+s)-.08)
    head.rotation.x=(prologue?.187:.075)+.032*sin(.83*time+s)+voice*.041

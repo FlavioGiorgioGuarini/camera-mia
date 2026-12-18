@@ -1,4 +1,3 @@
-import {localSoundtrack} from './rome-drift'
 import {entryPad} from './rome-pin-pad'
 import * as T from 'three'
 import type {World,Frame} from './api'
@@ -48,11 +47,9 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  stats.dir='auto'
  const colors=document.createElement('div')
  colors.className='rm-paints';colors.setAttribute('role','group');colors.setAttribute('aria-label',paint)
- const song=localSoundtrack(w.lang??(w.it?'it':'en'))
- info.append(theme,tag,title,stats,song.button,song.input)
+ info.append(theme,tag,title,stats)
  function display(next:Stage){
   stage=next
-  if(next!=='show')song.show(false)
   if(!ui)return
   if(next==='off'){
    info.remove();colors.remove();delete ui.dataset.rmGarage
@@ -80,7 +77,6 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  function update(){
   if(stage!=='show')return
   const b=builds[index],car=specs[b.id],ready=models.has(b.id)
-  song.show(b.id==='dodge')
   const badge=b.id==='dodge'?favourite:b.id==='panda'?'Super Maria Car':''
   const speed=Number.isFinite(car.cap)?String(car.cap):'∞'
   tag.textContent='ROMA  /  '+(index+1)+' · '+fleet.length+(badge?'   /   '+badge:'')
@@ -145,7 +141,6 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  function accept(){
   if(stage!=='show')return
   const b=builds[index]
-  if(b.id==='dodge'&&song.busy())return
   if(!models.has(b.id)){
    if(failed.delete(b.id)){update();void previews(session)}
    return

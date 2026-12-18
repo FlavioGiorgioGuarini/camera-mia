@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import './theatre-speakers.mjs'
 import {performanceState,budgetMs,frieze,displayTime,searchAid,quickMs} from '../src/lib/crossing/theatre-state.ts'
 import {theatreMenu} from '../src/lib/crossing/theatre-menu.ts'
 import {floor,fragments,reach} from '../src/lib/crossing/theatre-map.ts'

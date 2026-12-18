@@ -110,7 +110,7 @@ export function overdrive(w:World,offset:number,track:Score=standard){
     if(abort.signal.aborted)return
     const decoded=await ctx.decodeAudioData(raw)
     if(!abort.signal.aborted)loaded=prepare(decoded,track)
-   }catch{/* A missing optional local recording must not block the ride. */}
+   }catch{/* Keep driving if the exclusive score is offline. */}
    return
   }
   for(const ext of ['opus','m4a']){

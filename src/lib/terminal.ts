@@ -110,12 +110,27 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
   clearTimeout(watchdog)
   if(!document.hidden)watchdog=window.setTimeout(unavailable,25000)
  }
- function progress(value:number){
+ function update(value:number){
   if(loading.signal.aborted||value<=target)return
   if(value===100)available=true
   guard()
   target=value
   if(!frame)frame=requestAnimationFrame(advance)
+ }
+ function progress(value:number){
+  if(value!==100||returnFromGame||inspect||finale||!visit.hasAttribute('data-classic-pending')){
+   update(value);return
+  }
+  // An early click is already queued. Give the imported parts a frame
+  // before zooming, but keep the Mac usable on a stalled connection.
+  update(97)
+  const deadline=window.setTimeout(painted,2500)
+  function painted(){
+   clearTimeout(deadline)
+   visit.removeEventListener('classic-painted',painted)
+   update(100)
+  }
+  visit.addEventListener('classic-painted',painted)
  }
  document.addEventListener('visibilitychange',guard)
  visit.addEventListener('keydown',e=>{

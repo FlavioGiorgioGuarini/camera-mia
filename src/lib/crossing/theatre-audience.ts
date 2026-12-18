@@ -197,7 +197,7 @@ function seated(high:boolean,style:number){
 // The camera sits just behind reader twelve. Comb their hair in curved
 // sections from crown to nape. Bake the ridges and comb into the same draw.
 function reader(style:number,high:boolean){
- const g=head(style,high,style===2)
+ const g=head(style,high,style===2||style===1)
  if(style!==2)return g
  const b=new Plate(),col=g.getAttribute('color')
  g.deleteAttribute('color');b.put(g,white);g.setAttribute('pigment',col)
@@ -471,7 +471,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   ref.scale.set(1,1,1);ref.updateMatrix();base.copy(ref.matrix)
   openBook(.15*(1-progress),false)
  }
- function spectator(i:number,phase:string,age:number){
+ function spectator(i:number,phase:string,age:number,voice:number){
   const side=i%2?1:-1,r=Math.floor(i/2),style=(i*5+1)%6
   const incident=phase==='incident',resolve=phase==='resolve'
   const t=incident?age-1-(5-r)*.27-(side<0?.12:0):0
@@ -545,12 +545,13 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   put(portraits[style],white,0,0,0)
   const blink=reduced?1:.086+.914*smoothstep(abs(sin(breath.value*1.116+i*2.881)),0,.098)
   put(eyes,white,.002*turn,-.009-.003*look,.093,1,blink,1)
-  put(joint,0x6a2c28,0,-.083,.095,.019,.0028+.008*alarm+.004*recoil,.006)
+  const words=i===0?voice:0
+  put(joint,0x6a2c28,0,-.083-.004*words,.095,.019-.004*words,.0028+.009*words+.002*recoil,.006)
   base.copy(stem).multiply(book)
   openBook(fold,i===11&&((resolve&&age>5)||phase==='won'||phase==='tour'))
  }
 
- return (phase:string,age:number,empty:boolean,audienceTime:number)=>{
+ return (phase:string,age:number,empty:boolean,audienceTime:number,voice=0)=>{
   gate(phase,reduced?(phase==='incident'?min(age,1):1):age)
   crowd.visible=!empty
   row.visible=!empty&&!['montage','search','lost'].includes(phase)
@@ -563,7 +564,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   if(!row.visible)return
   for(let i=0;i<12;i++){
    if(phase==='incident'&&age>=12)fall(i,age)
-   else spectator(i,phase,age)
+   else spectator(i,phase,age,voice)
   }
   for(const m of moving){
    m.instanceMatrix.needsUpdate=true

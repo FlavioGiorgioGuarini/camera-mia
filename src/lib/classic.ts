@@ -54,7 +54,7 @@ export function classic(r:T.WebGLRenderer,visit:HTMLDialogElement,reduced:boolea
  const material=tube(),{scene,casework,keyboard}=classicModel(material),cam=new T.PerspectiveCamera(20,1,1,12000)
  const projected=new T.Vector3(),start=performance.now()
  const welcome=visit.querySelector<HTMLElement>('#macWelcome')!
- let frame=0,ended=false
+ let frame=0,ended=false,modelsSettled=false,firstPaint:number|undefined
  let lastWidth=0,lastHeight=0,settled=false
  const invalidate=()=>{settled=false}
  r.domElement.addEventListener('webglcontextrestored',invalidate)
@@ -70,6 +70,7 @@ export function classic(r:T.WebGLRenderer,visit:HTMLDialogElement,reduced:boolea
   document.removeEventListener('visibilitychange',invalidate)
   visit.removeEventListener('classic-release',dispose)
   delete visit.dataset.classic
+  delete visit.dataset.classicPending
   glass.removeAttribute('style')
   welcome.removeAttribute('style')
   free(scene)
@@ -93,9 +94,9 @@ export function classic(r:T.WebGLRenderer,visit:HTMLDialogElement,reduced:boolea
  }
  // The curved tube and boot overlay stay live even if either GLB fails.
  const loader=new GLTFLoader()
- function upgrade(name:string,original:T.Group){
-  loader.load(base+'entry/'+name+'.glb',({scene:model})=>{
-   if(ended||visit.dataset.dive||!original.parent){free(model);return}
+ async function upgrade(name:string,original:T.Group){
+   const {scene:model}=await loader.loadAsync(base+'entry/'+name+'.glb')
+   if(ended||!original.parent){free(model);return}
    model.traverse(part=>{
     if(!(part instanceof T.Mesh))return
     const m=part.material as T.MeshStandardMaterial
@@ -122,14 +123,22 @@ export function classic(r:T.WebGLRenderer,visit:HTMLDialogElement,reduced:boolea
    original.removeFromParent()
    free(original)
    invalidate()
-  },undefined,()=>{/* The locally generated part is already mounted. */})
  }
- upgrade('classic',casework)
- upgrade('keyboard',keyboard)
+ // Failed requests leave their independently generated parts mounted.
+ visit.dataset.classicPending=''
+ void Promise.allSettled([upgrade('classic',casework),upgrade('keyboard',keyboard)]).then(()=>{
+  if(ended)return
+  modelsSettled=true
+  invalidate()
+ })
  function paint(now:number,live:boolean){
   if(ended)return
   const w=innerWidth,h=innerHeight,unit=Math.min(w,1.16*h)/740
   const dive=visit.dataset.dive
+  // Keep the still of the imported pair while the decoder finishes. A
+  // stalled download can delay the live view only briefly.
+  if(!modelsSettled&&!dive&&now-start<2000)return
+  firstPaint??=now
   if(!dive&&settled&&w===lastWidth&&h===lastHeight&&(!live||visit.hasAttribute('data-ready')))return
   lastWidth=w;lastHeight=h
   const flight=dive?Math.max(0,(now-Number(dive))/1720):0
@@ -148,7 +157,7 @@ export function classic(r:T.WebGLRenderer,visit:HTMLDialogElement,reduced:boolea
   material.uniforms.reveal.value=flight
   // Off-axis lens shift keeps the verticals straight. A portrait display
   // travels farther to get the same full-bleed final field of view.
-  const approach=reduced?0:smooth((now-start)/1600)
+  const approach=reduced?0:smooth((now-firstPaint)/1600)
   settled=reduced||approach===1
   const focus=smooth(flight/.83),pull=smooth(flight*1.14)
   const z0=1260/(1+approach*.028)
@@ -165,13 +174,27 @@ export function classic(r:T.WebGLRenderer,visit:HTMLDialogElement,reduced:boolea
   cam.projectionMatrix.elements[9]=2*(centre-cy)*focal/(h*z)
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
   cam.updateMatrixWorld()
+  // The live stage covers the canvas. Project the tube into that same
+  // viewport, independently of the framing of the initial photograph.
   projected.set(0,screenY,-9).project(cam)
-  glass.style.left=50+projected.x*w/(2*unit*740)*100+'%'
-  glass.style.top=50-projected.y*h/(2*unit*516)*100+'%'
-  glass.style.transform='translate(-50%,-50%) scale('+1269/(z+9)+')'
+  const scale=focal/(z+9)
+  glass.style.left=(1+projected.x)*50+'%'
+  glass.style.top=(1-projected.y)*50+'%'
+  glass.style.width=100*screenW*unit/w+'%'
+  glass.style.height=100*screenH*unit/h+'%'
+  glass.style.transform='translate(-50%,-50%) scale('+scale/unit+')'
   glass.style.opacity=String(1-smooth((flight-.33)/.14))
+  if(dive){
+   // The welcome pane and its desktop pattern grow inside the same tube.
+   const fit=Math.min(1,.93*scale*Math.min(screenW/w,screenH/h))
+   welcome.style.transform=fit<1?'translate('+projected.x*50+'%,'+(-projected.y*50)+'%) scale('+fit+')':'none'
+  }
   r.render(scene,cam)
   if(!visit.hasAttribute('data-classic'))visit.dataset.classic=''
+  if(modelsSettled&&visit.hasAttribute('data-classic-pending')){
+   delete visit.dataset.classicPending
+   visit.dispatchEvent(new Event('classic-painted'))
+  }
  }
  function waiting(now:number){
   try{paint(now,false)}catch{dispose();return}

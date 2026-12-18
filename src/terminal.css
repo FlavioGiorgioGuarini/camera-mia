@@ -20,9 +20,12 @@ html[data-arriving] #visit[data-classic] #terminal{background:transparent}
  width:min(100vw,116dvh);aspect-ratio:740/516;
  background:var(--first-frame) center / 100% 100% no-repeat
 }
-#visit[data-classic] .machineStage{background-image:none}
+#visit[data-classic] .machineStage{background-image:none;width:100%;height:100%;aspect-ratio:auto}
+/* The still has its own framing. Its glass spans x=585..895, y=225..453
+   in the 1480 × 1032 image. Use those bounds until the first WebGL paint. */
 .bootGlass{
- position:absolute;left:50%;top:27.73%;width:25.23%;height:26.74%;transform:translate(-50%,-50%);
+ position:absolute;left:50%;top:calc(33900% / 1032);
+ width:calc(31000% / 1480);height:calc(22800% / 1032);transform:translate(-50%,-50%);
  container-type:inline-size;display:flex;align-items:center;justify-content:center
 }
 .bootMain{width:78%;font-size:5.25cqw}

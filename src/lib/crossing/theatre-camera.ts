@@ -1,12 +1,14 @@
 import type {World} from './api'
-import {fragments} from './theatre-map.ts'
+import {fragments,seats,seatX} from './theatre-map.ts'
 import type {Phase} from './theatre-state.ts'
+import {flavioMark,theatreCues} from './theatre-cues.ts'
 
+const cueAt=theatreCues()
 const blend=(t:number,a:number,b:number)=>{
  const f=Math.min(1,Math.max(0,(t-a)/(b-a)))
  return f*f*(3-2*f)
 }
-export function theatreCamera(w:World,phase:Phase,t:number,shard=0){
+export function theatreCamera(w:World,phase:Phase,t:number,cue=cueAt(phase,t)){
  const lens=w.camera,wide=Math.max(1,Math.min(1.7,.91/lens.aspect))
  const still=w.reduced
  function shot(x:number,y:number,z:number,tx:number,ty:number,tz:number){
@@ -14,10 +16,26 @@ export function theatreCamera(w:World,phase:Phase,t:number,shard=0){
  }
  const detail=(x:number,y:number,z:number,distance:number)=>shot(x+.08,y+.05,z+distance*wide,x,y,z)
  const hall=()=>shot(0,1.9,5,0,4,-14)
- const stage=()=>shot(0,2.1,-6,0,2.7,-14)
  const lid=()=>shot(-3.04,2.89,-12.63,-3.23,2.77,-14.81)
- const violin=()=>detail(-1.29,2.44,-14.94,.97)
- const reader=()=>shot(.96,1.13,-2.03,1.54,.86,-1.45)
+ // Reduced motion holds each portrait still and retains the speaker cuts.
+ if(cue){
+  const u=still?.5:blend(t,cue.start,cue.end)
+  const distance=(.74-.12*u)*Math.sqrt(wide)
+  switch(cue.speaker){
+   case 'flavio':{
+    const {x,y,z}=flavioMark
+    const offset=phase==='incident'?-.17:phase==='resolve'?.08:.18
+    return shot(x+offset,y-.06,z-distance,x,y-.1,z)
+   }
+   case 'stalls':{
+    const x=-seatX(0),z=seats[0].z
+    return shot(x+.19,1.26,z-distance,x,1.19,z)
+   }
+   case 'violinist':return shot(-1.09,2.45,-14.94+distance,-1.29,2.351,-14.94)
+   case 'maskLeft':return detail(-3.2,2.79,-13.27,1.03)
+   case 'maskRight':return detail(3.2,2.79,-13.27,1.03)
+  }
+ }
  switch(phase){
   case 'arrival':{
    const u=still?.23:blend(t,0,4.2)
@@ -46,19 +64,7 @@ export function theatreCamera(w:World,phase:Phase,t:number,shard=0){
    else lid()
    break
   case 'stand':lid();break
-  case 'alarm':
-   if(still||t<6.2)stage()
-   else if(t<9.5)lid()
-   else if(t<13.5)violin()
-   else if(t<24||t>=33)detail(-3.2,2.85,-13.27,1.13)
-   else detail(3.2,2.85,-13.27,1.04)
-   break
-  case 'incident':
-   if(t<16||still)shot(.14,1.87,1.2,0,1.12,8.94)
-   else if(t<17)hall()
-   else if(t<28)detail(3.2,2.84,-13.27,.96)
-   else violin()
-   break
+  case 'incident':shot(.14,1.87,1.2,0,1.12,8.94);break
   case 'montage':{
    const i=Math.min(22,Math.floor(t/.35))
    const p=fragments[still?[0,9,14,22][Math.floor(i/6)]:i]
@@ -68,13 +74,7 @@ export function theatreCamera(w:World,phase:Phase,t:number,shard=0){
    shot(p.x+(dir?-dir*1.65:slide),p.y+1.26,p.z+(dir?slide:reverse?-1.65:1.65),p.x,p.y+1.14,p.z)
    break
   }
-  case 'resolve':
-   if(still)hall()
-   else if(t<2.5||shard)detail(0,2,-13.38,.93)
-   else if(t<5)hall()
-   else if(t<8.5)reader()
-   else shot(2.35,2.58,-13.04,2.04,2.2,-14.82)
-   break
+  case 'resolve':detail(0,2,-13.38,.93);break
   case 'won':hall();break
   case 'lost':shot(0,1.65,5,0,1.31,9);break
  }

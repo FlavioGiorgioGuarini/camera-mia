@@ -7,7 +7,8 @@ import {group,put,ease,V,random} from './orbit'
 import type {World,Frame} from './api'
 import type {visitors} from './visitors'
 
-export function meetings(court:T.Group,w:World,model:Awaited<ReturnType<typeof visitors>>,done:(t:number)=>void){
+import type {appearances} from './mars-guests'
+export function meetings(court:T.Group,w:World,model:Awaited<ReturnType<typeof visitors>>,attach:Awaited<ReturnType<typeof appearances>>,done:(t:number)=>void){
  const lines=encounterText(w.lang)
  const root=group(court,0,0,-6.36),camera=w.camera
  const cast=[false,true].map(smoke=>{
@@ -16,6 +17,7 @@ export function meetings(court:T.Group,w:World,model:Awaited<ReturnType<typeof v
   item.g.visible=false
   return {person,item,smoke}
  })
+ const cameo=attach(root)
  const hand=glove(root,w.high)
  hand.g.visible=false
  const lamp=put(root,new T.PointLight(0xffe6c1,0,4),.34,2.4,1.3)
@@ -29,6 +31,7 @@ export function meetings(court:T.Group,w:World,model:Awaited<ReturnType<typeof v
  const grip=V(),eye=V(),held=V(),look=V(),source=V()
  const easeIn=(x:number)=>ease(x,0,1)
  function reset(){
+  cameo.reset()
   cast.forEach(({person,item},k)=>{
    person.g.visible=true;person.g.position.set(k?2.16:-2.16,0,0)
    item.g.visible=false
@@ -95,7 +98,7 @@ export function meetings(court:T.Group,w:World,model:Awaited<ReturnType<typeof v
    w.say(smoke?lines.second:lines.first,Number.POSITIVE_INFINITY)
   }
   if(!transfer&&pass>=1.32){transfer=true;w.sound(smoke?'click':'chime',.13)}
-  if(!responded&&pass>=3.55){responded=true;w.line(smoke?'afterSecond':'afterFirst',3.3)}
+  if(!responded&&pass>=3.55){responded=true;w.line(smoke?'guest2':'guest1',smoke?2.45:3.3)}
   const speaking=w.audio?.face?.(smoke?'smoke':'prism')
   person.g.position.set((smoke?-1:1)*.39*(1-arrive),0,-.47*(1-arrive))
   person.g.rotation.y=(smoke?.44:-.44)*(1-arrive)+.027*Math.sin(t*.92)
@@ -140,6 +143,7 @@ export function meetings(court:T.Group,w:World,model:Awaited<ReturnType<typeof v
   edge.intensity=(smoke?6.7:5.82)*(.86+.14*Math.sin(t*1.6))
   dust.rotation.y=t*.049;dust.position.y=.065*Math.sin(t*.7)
   w.hud(smoke?'VESPER':'NACRE',smoke?lines.smoke:lines.prism)
+  if(transfer)cameo.display(index,pass,person.g)
   if(pass>=7.05||phase==='decline'&&time>=1.05)finish()
   return true
  }

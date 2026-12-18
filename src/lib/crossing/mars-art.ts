@@ -1,6 +1,8 @@
 import * as T from 'three'
-import {player} from './mars-decks'
-import {group,mesh,pigment,neon,flare,ease,random,tau,put,ship} from './orbit'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {base} from '../base'
+import {consoleReach} from './night-reach'
+import {group,mesh,pigment,neon,flare,ease,V,random,tau,put,ship} from './orbit'
 const {cos,sin}=Math
 import type {visitors} from './visitors'
 import type {Expression} from './performance'
@@ -42,65 +44,69 @@ export function interceptor(parent:T.Group,high:boolean){
   light.intensity=10+charge*9
  }}
 }
-// Four strips between the two independent players, batched by finish.
-function clubMixer(rack:T.Group){
- const top=group(rack,0,.075,.111),cap=pigment(0x899097,.55,.31)
- const graphite=pigment(0x121921,.33,.41),rubber=pigment(0x202830,.14,.56)
- const off=new T.Color(0x153439),on=new T.Color(0x63ffe4),hot=new T.Color(0xff9f54)
- const cursor=new T.Object3D()
- function bank(g:T.BufferGeometry,m:T.Material,n:number,parent=top){
-  const inst=new T.InstancedMesh(g,m,n);parent.add(inst)
-  let i=0
-  function add(x:number,y:number,z:number,a:number,b:number,c:number,tilt=0){
-   cursor.position.set(x,y,z);cursor.scale.set(a,b,c);cursor.rotation.set(tilt,0,0)
-   cursor.updateMatrix();inst.setMatrixAt(i++,cursor.matrix)
-  }
-  return {inst,add}
- }
- top.scale.z=.87
- const bar=bank(new T.BoxGeometry(),graphite,8)
- const knobs=bank(new T.CylinderGeometry(.8,1,1,12),rubber,20)
- const faders=bank(new T.BoxGeometry(),cap,5)
- const light=bank(new T.BoxGeometry(),neon(0xffffff),48)
- // Counter-rotate the stand so the feet rest squarely on the stone.
- const frame=bank(new T.BoxGeometry(),graphite,8,rack)
- frame.inst.rotation.x=-rack.rotation.x
- frame.add(0,-.196,.03,3.54,.12,.32,rack.rotation.x)
- frame.add(0,-.876,.018,1.76,.11,.14)
- for(const s of [-1,1]){
-  frame.add(s*.89,-.705,.018,.167,.97,.189)
-  frame.add(s*.89,-1.175,.018,.312,.09,.898)
-  frame.add(s*.89,-.24,.018,.346,.106,.61,rack.rotation.x)
- }
- bar.add(0,-.075,0,.78,.29,1.52)
- for(let i=0;i<4;i++){
-  const x=(i-1.5)*.168
-  for(let k=0;k<5;k++)knobs.add(x,.132,-.617+k*.143,.047,.119,.047)
-  bar.add(x,.078,.253,.023,.02,.428)
-  faders.add(x,.114,.125+.076*(i%3),.109,.064,.061)
-  for(let j=0;j<12;j++)light.add(x+.068,.081,.43-.036*j,.026,.014,.021)
- }
- bar.add(0,.084,.61,.58,.022,.021)
- faders.add(-.073,.122,.61,.058,.068,.134)
- for(const s of [-1,1])bar.add(.376*s,.073,0,.024,.044,1.52)
- return (t:number,beat:number)=>{
-  for(let i=0;i<48;i++){
-   const j=i%12,level=4.5+beat*19+2.2*sin(3*t+Math.floor(i/12)*1.76)
-   light.inst.setColorAt(i,j>=level?off:j>8?hot:on)
-  }
-  light.inst.instanceColor!.needsUpdate=true
+// Private study from the supplied model. Keep this variant outside the public tree.
+function grip(limb:Parameters<typeof consoleReach>[0],desk:T.Group){
+ const {hand,s}=limb,reach=consoleReach(limb,desk)
+ const basis=new T.Matrix4(),rotation=new T.Quaternion(),x=V(),y=V(),z=V()
+ return (cue:number,k:number)=>{
+  const weight=ease(k,.89,1)
+  if(weight<=0)return
+  const vinyl=s<0
+  reach(s*(vinyl?.59+.052*cue:.635+.048*cue),vinyl?1.526:1.442,
+   vinyl?-.302+.108*cue:-.275+.062*cue,weight)
+  hand.parent!.updateWorldMatrix(true,false)
+  basis.copy(hand.parent!.matrixWorld).invert().multiply(desk.matrixWorld)
+  y.set(-s*.76,.052,-.65).transformDirection(basis)
+  x.set(0,s,0).transformDirection(basis)
+  z.crossVectors(x,y).normalize();x.crossVectors(y,z)
+  rotation.setFromRotationMatrix(basis.makeBasis(x,y,z))
+  hand.quaternion.slerp(rotation,weight)
  }
 }
-export function assembly(parent:T.Group,high:boolean,model:Awaited<ReturnType<typeof visitors>>){
+
+function signals(desk:T.Group){
+ const lights=new T.InstancedMesh(new T.BoxGeometry(),neon(0xffffff),72)
+ const marker=new T.Object3D(),idle=new T.Color(0x102529),live=new T.Color(0x6fffba),hot=new T.Color(0xff904d)
+ desk.add(lights)
+ for(let channel=0;channel<4;channel++){
+  for(let i=0;i<18;i++){
+   const j=channel*18+i
+   if(channel<2){
+    marker.position.set((i-8.5)*.0113,1.411,.392+channel*.014)
+    marker.scale.set(.008,.003,.009)
+   }else{
+    const x=(channel-2.5)*.057,z=(i-8.5)*.0106
+    marker.position.set(.995+.97*x+.241*z,1.376,.188-.241*x+.97*z)
+    marker.scale.set(.022,.003,.008)
+    marker.rotation.y=.244
+   }
+   marker.updateMatrix();lights.setMatrixAt(j,marker.matrix)
+  }
+ }
+ return (t:number,beat:number)=>{
+  for(let i=0;i<72;i++){
+   const j=i%18,level=7+22*beat+3*sin(3*t+1.4*Math.floor(i/18))
+   lights.setColorAt(i,j>=level?idle:j>13?hot:live)
+  }
+  lights.instanceColor!.needsUpdate=true
+ }
+}
+
+export async function assembly(parent:T.Group,high:boolean,model:Awaited<ReturnType<typeof visitors>>){
+ const booth=await new GLTFLoader().loadAsync(base+'orbit/booth106.glb').then(g=>g.scene).catch(()=>undefined)
+ if(!booth){
+  const crowd=model.dancers(parent,high)
+  return (t:number,_k:number,_beat:number,reduced:boolean)=>crowd(t,reduced)
+ }
+ const rack=booth
+ const spindle=rack.getObjectByName('Spindle')!
  const dj=model.actor(parent,0xbeb9ba,false,.86);dj.g.position.set(0,.06,-9.6)
  const dancers=model.dancers(parent,high)
- // The entire console shares one tilted surface, forward of the torso.
- const rack=group(parent,0,1.22,-8.88)
- rack.rotation.x=.30
- const meter=clubMixer(rack)
- const panels=dj.limbs.map(limb=>player(rack,limb,high))
+ rack.position.set(0,0,-8.97);parent.add(rack)
+ const meter=signals(rack),hands=dj.limbs.map(limb=>grip(limb,rack))
  function dance(t:number,k:number,beat:number,reduced:boolean,face?:Expression){
-  dj.animate(reduced?0:t,0,face);dj.g.scale.set(1+.12*k,1-.21*k,1)
+  const time=reduced?0:t
+  dj.animate(time,0,face);dj.g.scale.set(1+.12*k,1-.21*k,1)
   dj.g.position.y=.09+.13*k;dj.g.rotation.y=reduced?0:tau*k
   for(const {arm,elbow,hand,s} of dj.limbs){
    arm.rotation.z+=s*k*.94
@@ -108,10 +114,13 @@ export function assembly(parent:T.Group,high:boolean,model:Awaited<ReturnType<ty
    hand.rotation.x-=.46*k
    hand.rotation.y+=s*.42*k
   }
-  rack.visible=k>.01;rack.scale.set(Math.max(.02,k),Math.max(.02,k),Math.max(.02,k))
+  rack.visible=k>.01;rack.scale.setScalar(Math.max(.02,k))
   if(rack.visible){
-   meter(reduced?0:t,reduced?0:beat)
-   for(const play of panels)play(reduced?0:t,k,reduced?0:beat)
+   const cue=.5+.5*sin(time*1.73-.78)
+   spindle.rotation.y=-time*tau*33.333/60+1.45*ease(cue,.63,.94)
+   meter(time,reduced?0:beat)
+   hands[0](cue,k)
+   hands[1](.5+.5*sin(time*2.7+.61),k)
   }
   dancers(t,reduced)
  }

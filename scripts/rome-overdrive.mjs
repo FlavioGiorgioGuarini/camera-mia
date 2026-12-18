@@ -127,7 +127,7 @@ console.log('PASS 15 cues, 240 beat markers, stereo loop, 2 codecs, skip, resume
  gets=[]
  const drift=fs.readFileSync(new URL('../src/lib/crossing/rome-drift.ts',import.meta.url),'utf8')
   .replace("import {standard,type Score} from './rome-overdrive'","const standard={}")
-  .replace('let chosen:Blob|undefined','let chosen:Blob|undefined=new Blob(["local"])')
+  .replace("import {base} from '../base'","const base='/camera-mia/'")
  const {scoreFor}=await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(drift)).toString('base64'))
  for(const id of ['diablo','panda','ferrari','twingo',undefined])assert(!scoreFor(id).read)
  const w=world(),local=scoreFor('dodge')
@@ -142,6 +142,6 @@ console.log('PASS 15 cues, 240 beat markers, stereo loop, 2 codecs, skip, resume
  near(w.starts[0].node.loopEnd,79.985)
  p.skip();near(p.time(),16)
  assert.equal(beat(16+64*8,local),1)
- assert.equal(gets.length,0)
+ assert.deepEqual(gets,['/camera-mia/crossing/garage/hellcat.mp3'])
  p.dispose()
 }

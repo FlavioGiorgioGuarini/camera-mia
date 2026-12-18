@@ -553,3 +553,54 @@ Hard core Techno — DJDoblina, Pixabay 380591
 https://pixabay.com/music/techno-trance-hard-core-techno-380591/
 https://pixabay.com/service/license-summary/
 Integrated with reactive choreography, synchronised stage lighting and interactive sound design.
+
+DOMAIN III · CINE XVII · Dance floor
+Thank you to the five artists who made this floor possible.
+All five models are credited under Creative Commons Attribution 4.0.
+https://creativecommons.org/licenses/by/4.0/
+Converted from FBX to glTF with packed textures and stage poses.
+Both robots have beat-synced skeletal overlays, colour variants and instanced
+rendering. The Biped ground is omitted. O.B. has a second level of detail.
+MF DOOM and the skull retime the artists' clips. The skull floats in time
+with the bass. The Slayer has new poses and choreography on the supplied rig.
+
+Biped robot · Willy Decarpentrie
+https://sketchfab.com/3d-models/biped-robot-801d2a245e4a4405a0c2152b35b5e486
+
+Sci-fi O.B. Robot Unit TH-ICC02 (animated) · Jungle Jim
+https://sketchfab.com/3d-models/sci-fi-ob-robot-unit-th-icc02-animated-6c0764c2bc4c4aaa8e03ba1653f455a6
+
+MF DOOM · Joppe Min
+https://sketchfab.com/3d-models/mf-doom-036cb46190414cf8bb3b40b3ffeba345
+
+Doom Eternal Slayer · Devin Briggs
+https://sketchfab.com/3d-models/doom-eternal-slayer-bd2e6094f85041798066ee4824313e4d
+
+glitched skull · Lagst
+https://sketchfab.com/3d-models/glitched-skull-1302c57527d147e893fa0e8ae3786f93
+
+DOMAIN II · Roma
+Fiat Panda II 2003-2012 · Merc_TV (@szymonpasterczyk) · CC BY 4.0
+https://sketchfab.com/3d-models/fiat-panda-ii-2003-2012-9b95c482bd6a4bbd8a5d1a64002af0f8
+Bruno Bucciarati · Final Fantasy Sonic X (@Yugiohfan, formerly Marik in real life) · CC BY 4.0
+https://sketchfab.com/3d-models/bruno-bucciarati-853532e25b4c48b8a889a58d8afaa51d
+old factory FREE · dasy444 · Sketchfab Free Standard
+https://sketchfab.com/3d-models/old-factory-free-9d0acdbe78944c098689c0d34853e57b
+GLB conversion and staging, vehicle rig and paint options, character posing, gaze and jaw animation.
+Dodge Challenger SRT Hellcat only · Gypsy Woman (She's Homeless), Crystal Waters
+Hellcat Mix · new instrumental performance for CAMERA MIA, 120 BPM.
+No audio from the reference recordings was sampled. The composition remains the property of its rightsholders.
+
+DOMAIN VI · Mars
+Super Star Kartz - Shrek (reupload) · amogusstrikesback2 · CC BY 4.0
+https://sketchfab.com/3d-models/super-star-kartz-shrek-reupload-abdfb9ae16e44a82a91fc8243a4e9334
+OG Snoop Collection - The Dogg · Jacob.Ssendagire · CC BY 4.0
+https://sketchfab.com/3d-models/og-snoop-collection-the-dogg-d938e29ff50e4360b167b2fa26270d32
+Splatoon 3 DJ Booth · StinkySkunk12 (@Bearfnf) · Sketchfab Free Standard
+https://sketchfab.com/3d-models/splatoon-3-dj-booth-08d69a340cad4d16a3a3653f8e77d664
+https://models.spriters-resource.com/nintendo_switch/splatoon3/asset/361358/
+GLB conversion, mesh and texture optimization, skeletal poses and animation.
+The booth adds animated deck controls, meters and hand contact.
+The guest lines on Mars and at Porta XII are new synthetic voices made locally with Qwen3-TTS VoiceDesign. No involvement or endorsement by the depicted individuals is implied.
+https://creativecommons.org/licenses/by/4.0/
+https://sketchfab.com/licenses

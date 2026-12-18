@@ -52,7 +52,8 @@ export function theatreHud(w:World,s:State,c:Copy){
   card.hidden=!search||age>=until
   arrow.hidden=!search||!s.hints||direction===undefined
   if(!arrow.hidden)arrow.style.transform='rotate('+direction+'rad)'
-  paper.hidden=!(s.phase==='won'||s.phase==='resolve'&&age>8.6)
+  // Leave the centre of the frame clear for Flavio's closing address.
+  paper.hidden=s.phase!=='won'
   if(!paper.hidden&&!head.textContent)reveal()
   if(!search)return
   const digits=displayTime(s.remaining)

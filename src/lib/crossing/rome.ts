@@ -1,3 +1,4 @@
+import {witness} from './rome-bruno'
 import {award} from '../awards-game'
 import {garage} from './rome-garage'
 import {fleetCar} from './rome-fleet-car'
@@ -101,6 +102,8 @@ export const create:Factory=(w,raw)=>{
   let till:Built<ReturnType<typeof nightShop>>|undefined
   let guard:Built<ReturnType<typeof vigil>>|undefined
   let line:ReturnType<typeof rigLine>
+  let guest:ReturnType<typeof witness>|undefined
+  let arrival=0,spokenTime=-1,gateRequested=false,finished=false
   const exit=vec(-149,15,0)
   const sun=new T.DirectionalLight(0xffcbae,1.22),fill=new T.HemisphereLight(0x9abde4,0x684239,1.25)
   sun.position.set(1,1.95,-1.7)
@@ -180,6 +183,7 @@ export const create:Factory=(w,raw)=>{
     yield* a.flush()
     // The cashier may have sent us outside while these batches were built.
     guard.reset()
+    if(area==='street'||area==='store')guest=witness(ruins)
     vault=model
     showArena()
   }
@@ -255,7 +259,12 @@ export const create:Factory=(w,raw)=>{
       if(area==='street'){
         parked=s>=Math.floor(street.size)
         if(parked){
-          s=street.size;pos.copy(street.point(s));w.yaw=street.heading(s);park()
+          s=street.size;pos.copy(street.point(s));w.yaw=street.heading(s)
+          // A cold checkpoint can finish building the gate before the GLB
+          // is decoded. Keep the street covered until the car is in place.
+          pending=!!car&&!car.ready()
+          if(pending)loading(true)
+          else park()
         }else{
           const chosen=vehicle()
           w.speedLimit=chosen?specs[chosen.id].cap:speedCap(cups)
@@ -346,13 +355,14 @@ export const create:Factory=(w,raw)=>{
         }
         return
       }
-      if(!car?.ready()||!score?.ready()){loading(true);w.hud('');return}
+      if(!car?.ready()||(!parked&&!score?.ready())){loading(true);w.hud('');return}
       loading(false)
-      ride!.mount(s,chase)
       pending=false
+      if(parked){park();return}
+      ride!.mount(s,chase)
       // Present the first frame and upload the full resolution geometry
       // before advancing the shared audio clock.
-      if(chosen&&s===0&&score.time()===0){
+      if(chosen&&s===0&&score?.time()===0){
         car.tick(0,0,riding.heading(0),0,false,0,0,false,0)
         w.hud('')
         return
@@ -360,8 +370,37 @@ export const create:Factory=(w,raw)=>{
     }
     if(parked){
       if(!vault){w.hud(text.colosseum+' · XII',district(street.size));return}
+      gateRequested ||= f.pressed
+      const step=f.mediaDt??f.dt
+      arrival+=step
+      if(!finished){
+        if(spokenTime<0&&guest?.ready()&&arrival>.43){
+          spokenTime=0
+          w.line('witness',3.24)
+        }else if(spokenTime>=0)spokenTime+=step
+        if(spokenTime>=0&&spokenTime<3.32&&!f.skip){
+          if(!w.reduced){
+            w.cinematic=true
+            const t=T.MathUtils.smoothstep(spokenTime,0,3.23)
+            const inset=w.camera.aspect<1?.29:0
+            w.camera.position.set(95.49+inset-.40*t,1.51+.055*t,.60+.56*t)
+            w.camera.lookAt(94.35,1.53+.10*t,1.20+.12*t)
+          }
+          w.hud(text.colosseum+' · XII')
+          return
+        }
+        if(spokenTime<0&&arrival<3.1){
+          w.hud(text.colosseum+' · XII',district(street.size),gateRequested?'…':text.open)
+          return
+        }
+        if(f.skip&&spokenTime>=0)w.line('',0)
+        finished=true
+        w.cinematic=false
+        w.camera.position.copy(pos);w.camera.position.y+=w.eye
+        w.camera.rotation.set(w.pitch,w.yaw,0,'YXZ')
+      }
       w.hud(text.colosseum+' · XII',district(street.size),text.open)
-      if(f.pressed){
+      if(gateRequested){
         glance.copy(w.camera.quaternion)
         w.cinematic=true;threshold=0
         w.hud(text.colosseum+' · XII')
@@ -559,6 +598,7 @@ export const create:Factory=(w,raw)=>{
     if(ride?.onStreet())water.warm(r,scene)
   },beforeRender(r){
     if(lift?.active())return
+    if(area==='street'&&ruins.visible)guest?.tick(clock,w.camera,w.reduced,w.audio?.vocalPower?.()??0)
     const pending=prepareCity[0]
     if(pending&&pending===ride?.cockpit){
       // These objects are always omitted from both reflection passes.
@@ -584,7 +624,7 @@ export const create:Factory=(w,raw)=>{
     if(area==='store')till?.draw(r)
     else guard?.beforeRender()
   },pause(){reply.pause();till?.pause();ride?.pause();score?.pause()},dispose(){
-    first.return();backlog.return()
+    guest?.dispose();first.return();backlog.return()
     loading(false);reply.dispose();lift?.dispose();water.dispose();till?.dispose();sound.dispose();ride?.dispose();car?.dispose();score?.dispose()
   }}
 }

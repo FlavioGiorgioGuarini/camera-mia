@@ -12,7 +12,7 @@ export const specs={
  twingo:{name:'Renault Twingo',base:150,cap:Infinity,paint:'#1982f7'}
 } satisfies Record<CarId,{name:string;base:number;cap:number;paint:string}>
 export const paints=['','#de2b35','#1557dd','#8dd91e','#ffc33d','#e3edf8']
-export const fleet:CarId[]=['ferrari','dodge','diablo','twingo']
+export const fleet:CarId[]=['ferrari','diablo','dodge','panda','twingo']
 
 export function readBuild(input:unknown):Build|undefined{
  if(!input||typeof input!=='object')return

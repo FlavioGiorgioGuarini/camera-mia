@@ -3,6 +3,7 @@ import {Plate} from './club-print.ts'
 import {contact} from './theatre-ornaments.ts'
 import {bowed,carved,grand,noteZ,pit,podium,stand,wind,rise,stringZ} from './theatre-instruments.ts'
 import {codaStart,pianoNote,quarter} from './theatre-score.ts'
+import {flavioMark,type TheatreCue} from './theatre-cues.ts'
 
 const {sin,cos,PI}=Math,tau=PI*2
 const {smoothstep:ease,clamp}=T.MathUtils
@@ -23,13 +24,16 @@ function chair(){
  }
  return carved(p)
 }
-function jacket(high:boolean,solo=false){
+function jacket(high:boolean,solo=false,guest=false){
  const b=new Plate()
  b.shell([[.392,.103,.08],[.438,.183,.134],[.599,.157,.115],[.797,.146,.114,.01],[.894,.195,.114,.02],[.968,.213,.088,.012],[1.025,.082,.07]],0x26232a,0,high?13:8)
- b.tube([0,.765,.127],[0,1.016,.091],.008,solo?0x4b3546:shirt,0,.077)
+ b.tube([0,.765,.127],[0,1.016,.091],.008,guest?0x175659:solo?0x4b3546:shirt,0,.077)
  for(const s of [-1,1]){
   b.tube([s*.006,.761,.136],[s*.128,.974,.075],.009,solo?0x41323e:lapel,0,.033,6)
-  if(solo){
+  if(guest){
+   b.cable([[0,.771,.146],[s*.074,.894,.133],[s*.134,.967,.104],[s*.09,1.006,.059]],.0026,0x68b4ac,0,9,4)
+   b.tube([s*.028,.981,.153],[s*.089,1.038,.029],.017,0x214949,0,.022,6)
+  }else if(solo){
    b.cable([[0,.771,.146],[s*.074,.894,.133],[s*.134,.967,.104],[s*.09,1.006,.059]],.0026,0xcfa26e,0,9,4)
    b.cable([[0,.96,.175],[s*.048,.978,.159],[s*.075,1.029,.064],[s*.058,1.061,.012]],.0028,brass,0,11,4)
    b.oval(s*.16,.945,.083,.061,.041,.018,0x382d3a,0,7)
@@ -38,7 +42,10 @@ function jacket(high:boolean,solo=false){
    b.tube([s*.036,.991,.139],[s*.108,1.026,.018],.02,shirt,0,.014,5)
   }
  }
- if(solo){
+ if(guest){
+  b.hoop(.134,.936,.115,.014,.0024,brass,0,0,0,12)
+  b.oval(.134,.936,.116,.008,.008,.005,0x6cdac6)
+ }else if(solo){
   b.oval(0,.944,.176,.009,.018,.006,0xc7e3cf,0,8)
   b.hoop(0,.944,.172,.013,.002,brass,0,0,0,9)
  }else{
@@ -333,8 +340,8 @@ function stageHair(b:Plate,style:number,high:boolean){
  }
  if(bun)b.oval(-.008,.046,-.139,.067,.061,.057,hair[style],0,high?12:8)
 }
-function stagePortrait(style:number,high:boolean){
- const b=new Plate(),tone=skins[style],dark=hair[style],jaw=[.063,.051,.056,0,0,.054][style]
+function stagePortrait(style:number,high:boolean,guest=false){
+ const b=new Plate(),tone=skins[style],dark=hair[style],jaw=guest?.055:[.063,.051,.056,0,0,.054][style]
  const beard=style===0||style===5
  // Rows from chin to cranium. Keep the nose bridge, nostrils, eye sockets,
  // cheekbones and lip groove on the same shaded surface to preserve profiles.
@@ -404,7 +411,7 @@ function stagePortrait(style:number,high:boolean){
   b.oval(s*.09,-.027,.007,.007,.018,.009,blush,0,6)
   b.cable([[s*.091,-.045,.007],[s*.095,-.024,.012],[s*.093,-.005,.006],[s*.087,-.001,-.011]],.0039,tone,0,6,4)
   b.cable([[0,-.079,.099],[s*.006,-.077,.098],[s*.018,-.08,.096],[s*.024,-.083,.09]],.0026,blush,0,6,4)
-  if(style===0){
+  if(style===0&&!guest){
    b.hoop(s*.036,-.006,.105,.026,.00175,brass,0,0,s*.17,high?18:12)
    b.tube([s*.062,.002,.1],[s*.085,.003,-.012],.00195,brass,0,.0015,5)
   }
@@ -413,7 +420,12 @@ function stagePortrait(style:number,high:boolean){
    b.oval(s*.086,-.082,.008,.0045,.008,.0045,shirt,0,5)
   }
  }
- if(style===0)b.box(0,-.002,.108,.023,.002,.003,brass)
+ if(style===0&&!guest)b.box(0,-.002,.108,.023,.002,.003,brass)
+ if(guest)for(let i=0;i<5;i++){
+  const d=i*.009
+  b.cable([[.044-d,.117,.052],[-.008-d,.105,.093],[-.046-d*.45,.072,.095-d*.4],
+   [-.031-d*.7,.044+d*.3,.095-d*.4]],.0054,i%2?dark:0x432821,0,10,5)
+ }
  b.oval(0,-.088,.095,.014,.0038,.004,blush,0,6)
  return carved(b)
 }
@@ -530,16 +542,70 @@ function bowPhase(beat:number,low:boolean){
  while(j<marks.length-2&&beat>marks[j+1])j++
  return j+clamp((beat-marks[j])/(marks[j+1]-marks[j]),0,1)
 }
-// One envelope per sentence, including the break between the two addresses.
-function lips(t:number,start:number,end:number){
- const u=t-start
- const closure=ease(t,start,start+.11)*(1-ease(t,end-.14,end))
- return closure*(.21+.53*sin(u*13)**2+.26*sin(u*21+.73)**2)
+// A speaking double for the first-person player. The reverse shot uses the
+// same aisle mark without changing the saved or playable camera position.
+export function theatreFlavio(parent:T.Object3D,high:boolean,reduced:boolean){
+ const root=new T.Group(),face=new T.Group()
+ root.name='IX · Flavio';face.name='Flavio · volto'
+ root.position.set(flavioMark.x,0,flavioMark.z)
+ root.rotation.y=PI;root.visible=false;parent.add(root);root.add(face)
+ const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.72})
+ const skin=cloth.clone();skin.color.setHex(skins[0])
+ function part(parent:T.Object3D,geometry:T.BufferGeometry,material=cloth){
+  const mesh=new T.Mesh(geometry,material);parent.add(mesh);return mesh
+ }
+ part(face,stagePortrait(0,high,true))
+ part(root,jacket(high,false,true)).position.y=.501
+ const mouth=part(face,new T.SphereGeometry(1,10,6),new T.MeshStandardMaterial({color:0x5e2725}))
+ mouth.name='Flavio · labiale'
+ const leg=lower(true),eye=iris(high),lid=lashes(high)
+ const top=sleeveShape(false,high),cuff=sleeveShape(true,high)
+ const sides=[-1,1].map(s=>{
+  const iris=part(face,eye),lashes=part(face,lid,skin)
+  iris.position.set(s*.034,eyeY,eyeZ);lashes.position.copy(iris.position)
+  part(root,leg).position.set(s*.108,0,s*.029)
+  const upper=part(root,top),lower=part(root,cuff),palm=part(root,hand(s,true),skin)
+  return {s,iris,lashes,upper,lower,palm}
+ })
+ const up=new T.Vector3(0,1,0),axis=new T.Vector3()
+ const shoulder=new T.Vector3(),elbow=new T.Vector3(),wrist=new T.Vector3()
+ function sleeve(mesh:T.Mesh,a:T.Vector3,b:T.Vector3,width:number){
+  axis.subVectors(b,a)
+  mesh.position.lerpVectors(a,b,.5)
+  mesh.scale.set(width,axis.length(),width)
+  mesh.quaternion.setFromUnitVectors(up,axis.normalize())
+ }
+ return (cue:TheatreCue|undefined,age:number,voice:number)=>{
+  root.visible=cue?.speaker==='flavio'
+  if(!root.visible||!cue)return
+  const t=reduced?0:age-cue.start,calling=cue.phase==='alarm',pleading=cue.phase==='incident'
+  const gesture=reduced?0:ease(t,.08,.56)*(1-ease(t,calling?2:3,calling?3:4.7))
+  const direction=calling?-.12:pleading?.17:-.05
+  const blink=reduced?1:ease(Math.abs(sin(t*.94+.62)),0,.091)
+  face.position.set(0,flavioMark.y+.004*sin(t*2.7),.018+.016*gesture)
+  face.rotation.set(-.065+.027*sin(t*3.1)+(reduced?0:.044*voice),direction+.055*sin(t*1.52),.029*sin(t*2.39),'YXZ')
+  mouth.position.set(0,-.083-.004*voice,.095)
+  mouth.scale.set(.019-.004*voice,.0028+.009*voice,.006)
+  for(const {s,iris,lashes,upper,lower,palm} of sides){
+   iris.rotation.set(-.087,s*.107+.034*sin(t*1.74),0,'YXZ')
+   lashes.rotation.set(.454-.864*blink,s*.3,0,'YXZ')
+   // One raised palm to stop the music, both palms open in the appeal.
+   const lift=gesture*(pleading?.73:s<0?1:.19)
+   const pitch=.2+lift*.98,bend=.26+lift*1.86
+   shoulder.set(s*.188,1.427,0)
+   elbow.set(s*.075,-.3*cos(pitch),.3*sin(pitch)).add(shoulder)
+   wrist.set(-s*.064*lift,-.293*cos(bend),.293*sin(bend)).add(elbow)
+   sleeve(upper,shoulder,elbow,.072);sleeve(lower,elbow,wrist,.064)
+   palm.position.copy(wrist)
+   palm.rotation.set(PI/2-bend,s*.13,s*(pleading?.5:.23))
+  }
+ }
 }
 export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const stage=new T.Group(),cast=new T.Group()
  stage.name='Orchestra · D A E F';cast.name='Interpreti'
  scene.add(stage);stage.add(cast)
+ const flavio=theatreFlavio(stage,high,reduced)
  const satin=new T.MeshStandardMaterial({vertexColors:true,roughness:.72})
  const polished=new T.MeshStandardMaterial({vertexColors:true,roughness:.27,metalness:.22})
  const warm=new T.MeshStandardMaterial({roughness:.59})
@@ -680,7 +746,8 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
   if(!gripped)place(near?fingers[s<0?0:1]:hands,space,wrist.x,wrist.y,wrist.z,palm,turn,s*.087+(!near&&s<0?PI:0),1,1,1,skin)
  }
  let parked=false
- return (seconds:number,phase:string,age:number,visible:boolean)=>{
+ return (seconds:number,phase:string,age:number,visible:boolean,cue?:TheatreCue,voice=0)=>{
+  flavio(cue,age,voice)
   if(parked&&!visible)return
   parked=!visible
   cast.visible=visible
@@ -695,8 +762,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
   const show=phase==='concert'?ease(seconds,13.2,14.37):frozen?1:0
   piano(beat,press,show,reduced?0:time,alarm&&age>=37.5)
   const movement=reduced?.26:1
-  const reply=alarm?lips(age,9.52,10.18)+lips(age,10.62,12.01)+lips(age,12.53,13.41):
-   phase==='incident'?lips(age,28.09,31.03)+lips(age,31.56,35.22):0
+  const reply=cue?.speaker==='violinist'?voice:0
   for(const mesh of dynamic)mesh.count=0
   for(const p of players){
    const {role,index,space,style,lift}=p

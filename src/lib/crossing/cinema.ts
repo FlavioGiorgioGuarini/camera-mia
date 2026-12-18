@@ -364,7 +364,7 @@ export const create:Factory=(w,resume)=>{
     shot(0,w.eye,4.52,0,.042)
     night.animate(0,0,0,0)
   }
-  return {ready:Promise.resolve([]),dispose(){theatreSound?.silence();reel?.silence();mechanisms.dispose();motor.dispose()},tick(f:Frame){
+  return {ready:night.p.visible?night.start():Promise.resolve([]),dispose(){night.dispose();theatreSound?.silence();reel?.silence();mechanisms.dispose();motor.dispose()},tick(f:Frame){
     since+=f.dt
     const skip=f.skip||w.reduced
     switch(phase){
