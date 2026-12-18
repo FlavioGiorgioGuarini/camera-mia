@@ -1,0 +1,41 @@
+#!/bin/bash
+# Project-local launcher. No installation or changes to shell startup files.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd -P)
+node_bin="${NVM_DIR:-$HOME/.nvm}/versions/node/$(cat "$root/.nvmrc")/bin"
+local_bin="$root/node_modules/.bin"
+if [[ -x "$node_bin/node" ]]; then local_bin="$node_bin:$local_bin"; fi
+case "$PATH" in "$local_bin":*) ;; *) PATH="$local_bin:$PATH";; esac
+export PATH ASTRO_TELEMETRY_DISABLED=1
+case "${1:-}" in
+  exec) shift; [[ $# -gt 0 ]] || exit 64; exec "$@" ;;
+  retry)
+    # Opt in only for idempotent transfers, with no inner retries.
+    shift
+    [[ $# -gt 0 ]] || exit 64
+    for attempt in 1 2 3; do
+      if "$@"; then exit 0; else status=$?; fi
+      case "$status" in 5|6|7|18|28|35|52|55|56|92) ;; *) exit "$status" ;; esac
+      if ((attempt == 3)); then
+        echo "cm: $1 failed 3/3 (exit $status). Stop, inspect diagnostics and change strategy." >&2
+        exit "$status"
+      fi
+      echo "cm: $1 failed $attempt/3 (exit $status), retrying in ${attempt}s" >&2
+      sleep "$attempt"
+    done ;;
+  status)
+    cd "$root"
+    echo "Node $(node -v) · ASTRO_TELEMETRY_DISABLED=$ASTRO_TELEMETRY_DISABLED"
+    env -u ASTRO_TELEMETRY_DISABLED -u TELEMETRY_DISABLED node --input-type=module <<'JS'
+import { AstroTelemetry } from '@astrojs/telemetry'
+import { readFileSync } from 'node:fs'
+const astroVersion = JSON.parse(readFileSync('node_modules/astro/package.json','utf8')).version
+const t = new AstroTelemetry({astroVersion})
+console.log({astroVersion, persistedEnabled:t.config.get('telemetry.enabled'), disabled:t.isDisabled, byVariable:Boolean(t.ASTRO_TELEMETRY_DISABLED || t.TELEMETRY_DISABLED)})
+if (!t.isDisabled || t.config.get('telemetry.enabled') !== false) process.exitCode = 1
+JS
+    ;;
+  qa) cd "$root"; npm run check; npm run build; exec npm test ;;
+  build|dev|preview|check|test) cd "$root"; exec npm run "$@" ;;
+  *) echo 'Usage: scripts/cm {status|check|build|test|qa|dev|preview|exec CMD...|retry CMD...}' >&2; exit 64 ;;
+esac

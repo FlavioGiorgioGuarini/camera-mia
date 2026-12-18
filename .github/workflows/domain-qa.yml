@@ -22,18 +22,16 @@ jobs:
         if: steps.source.outcome == 'failure'
         run: |
           set -euo pipefail
-          curl --proto '=https' --retry 3 --retry-all-errors --max-time 180 -fsSL \
+          curl --proto '=https' --retry 2 --max-time 180 -fsSL \
             "https://codeload.github.com/${GITHUB_REPOSITORY}/tar.gz/${GITHUB_SHA}" -o "$RUNNER_TEMP/qa-src.tar.gz"
           test "$(gzip -cd "$RUNNER_TEMP/qa-src.tar.gz" | git get-tar-commit-id)" = "$GITHUB_SHA"
           tar -xzf "$RUNNER_TEMP/qa-src.tar.gz" --strip-components=1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: 24.11.1
+          node-version-file: '.nvmrc'
           package-manager-cache: false
       - run: npm ci --no-fund --no-audit
-      - run: npm run check
-      - run: npm run build
-      - run: npm test
+      - run: scripts/cm qa
       - name: Record release fingerprints
         run: |
           cd dist

@@ -7,6 +7,11 @@ import {flightAudio} from './flight-audio'
 import {glow} from './flight-world'
 import type {World} from './api'
 
+function closeImage(texture:T.Texture){
+ const image=texture.image
+ if(typeof ImageBitmap!=='undefined'&&image instanceof ImageBitmap)image.close()
+}
+
 export function cast(w:World,boss:T.Group,pedestal:T.Group,map:T.Texture){
  const controller=new AbortController(),{signal}=controller
  const textures=new Set<T.Texture>()
@@ -34,7 +39,7 @@ export function cast(w:World,boss:T.Group,pedestal:T.Group,map:T.Texture){
    for(const material of Array.isArray(obj.material)?obj.material:[obj.material]){
     for(const entry of Object.values(material)){
      if(!(entry instanceof T.Texture))continue
-     if(signal.aborted)entry.image?.close?.()
+     if(signal.aborted)closeImage(entry)
      else textures.add(entry)
     }
    }
@@ -63,7 +68,7 @@ export function cast(w:World,boss:T.Group,pedestal:T.Group,map:T.Texture){
  function dispose(){
   controller.abort()
   mix?.dispose();mix=undefined
-  for(const entry of textures)entry.image?.close?.()
+  for(const entry of textures)closeImage(entry)
   textures.clear()
  }
  function pose(time:number){
