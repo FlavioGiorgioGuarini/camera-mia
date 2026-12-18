@@ -48,13 +48,26 @@ export const create:Factory=(w,raw)=>{
     if(build)return build
     if(cups===3)return {id:'diablo',paint:0,tune:0}
   }
+  let queuedScore:ReturnType<typeof overdrive>|undefined,dodgeMix=false
+  function prepared(id:CarId){
+    if(!queuedScore||dodgeMix!==(id==='dodge')){
+      queuedScore?.dispose()
+      dodgeMix=id==='dodge'
+      queuedScore=overdrive(w,0,scoreFor(id))
+    }
+    return !!updateCity&&!!ride&&queuedScore.ready()
+  }
   function select(selection:Build,carry:Map<CarId,T.Group>){
     car?.dispose();car=undefined
     score?.dispose();score=undefined
     build={...selection}
-    save()
     prepareCar(carry)
-    w.say('✓ '+specs[build.id].name+'  ·  '+text.pay,3)
+    // The secret exit bypasses the register, including the checkout award.
+    lift?.dispose();lift=undefined
+    w.say('',0)
+    enter('street')
+    w.cinematic=true
+    w.hud('')
   }
   function prepareCar(carry?:Map<CarId,T.Group>){
     const chosen=vehicle()
@@ -62,7 +75,10 @@ export const create:Factory=(w,raw)=>{
     const atGate=area==='street'&&s>=Math.floor(street.size)
     const track=scoreFor(chosen.id)
     car=fleetCar(w,roads,chosen,carry,track,atGate)
-    if(!atGate)score=overdrive(w,area==='street'?resume?.score??0:0,track)
+    if(!atGate){
+      score=carry&&queuedScore?queuedScore:overdrive(w,area==='street'?resume?.score??0:0,track)
+      if(carry)queuedScore=undefined
+    }
     loadingSince=performance.now()
   }
   let title:HTMLElement|undefined,shadow:T.Mesh|undefined
@@ -213,7 +229,7 @@ export const create:Factory=(w,raw)=>{
   function* opening(){
     prepareCar()
     if(area==='store'){
-      lift=garage(w,main,build,select)
+      lift=garage(w,main,build,select,prepared)
       till=yield* nightShop(w,a,shop,text,items=>{food=items;save()})
       yield* a.flush()
     }else{
@@ -530,13 +546,17 @@ export const create:Factory=(w,raw)=>{
     travel?.roll(r.v,r.at)
     if(r.done){
       travel?.finish();travel=undefined
-      enter('roof');w.sound('impact')
+      enter('roof');w.sound('impact');award('escape')
     }
   }
   function tick(f:Frame){
     clock=f.time;frameTime=f.mediaDt??f.dt
     if(!complete&&f.time>.10)complete=portion(backlog,high?2.35:1.75)
-    if(lift?.active()){lift.tick(f);return}
+    if(lift?.active()){
+      lift.tick(f)
+      if(!lift&&area==='street')streetTick({...f,dt:0,pressed:false})
+      return
+    }
     footfall+=f.dt;damageTimer-=f.dt;breath-=f.dt
     if(threshold>=0)cross(f)
     else if(flight)fly(f)
@@ -641,7 +661,7 @@ export const create:Factory=(w,raw)=>{
     if(area==='store')till?.draw(r)
     else guard?.beforeRender()
   },pause(){reply.pause();till?.pause();ride?.pause();score?.pause()},dispose(){
-    guest?.dispose();first.return();backlog.return()
+    queuedScore?.dispose();guest?.dispose();first.return();backlog.return()
     loading(false);reply.dispose();lift?.dispose();water.dispose();till?.dispose();sound.dispose();ride?.dispose();car?.dispose();score?.dispose()
   }}
 }

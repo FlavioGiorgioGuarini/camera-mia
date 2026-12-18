@@ -6,7 +6,12 @@ export const groceries=[
  {word:'ONIGIRI',mark:'米',dark:'#182454',color:'#5580cc',light:'#e2f1ff',ink:0x86caff}
 ] as const
 export const aisle=(i:number)=>(i-1)*3.25
+export const panel={x:4.69,y:1.53,z:3.64}
+export function nearPanel(x:number,z:number){
+ return z>=2.99&&Math.hypot(x-panel.x,z-panel.z)<1.76
+}
 export function canShop(x:number,z:number){
+ if(x>4.35&&Math.abs(z-panel.z)<.87)return false
  if(Math.abs(x)>=4.71||Math.abs(z)>=5.33)return false
  if(Math.abs(z)<1.99&&groceries.some((_,i)=>Math.abs(x-aisle(i))<1.193))return false
  // Leave the central approach, escape route and cross aisle unobstructed.

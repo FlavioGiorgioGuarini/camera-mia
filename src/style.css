@@ -1,15 +1,15 @@
 :root{
- --cm-board:url("/stage/board.webp");
- --cm-tape:url("/stage/tape.webp");
- --cm-pink:url("/stage/pink.webp");
- --cm-grey:url("/stage/grey.webp");
- --cm-cassette:url("/stage/cassette.webp");
+ --cm-green:#57ffac;
+ --cm-ink:#041411;
+ --cm-panel:#061b18f5;
+ --cm-line:#328267;
+ --cm-text:#e3fff2;
+ --cm-mono:'IBM Plex Mono',monospace;
+ --cm-sans:'Manrope Variable',sans-serif;
+ --cm-cut:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%);
  --cm-souvenir:url("/stage/souvenir.webp");
  --cm-props:url("/stage/props.webp");
  --cm-props-b:url("/stage/props-b.webp");
- --cm-rose:url("/stage/rose.webp");
- --cm-cyan:url("/stage/cyan.webp");
- --cm-navy:url("/stage/navy.webp");
 }
 /* Let two taps activate a control twice. Keep panning and pinch zoom on reading surfaces. */
 :where(*){touch-action:manipulation}

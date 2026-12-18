@@ -1,4 +1,4 @@
-import {catalog,states,exportProgress,importProgress} from './awards-game'
+import {catalog,gallery,states,exportProgress,importProgress} from './awards-game'
 import {awardWords} from './awards-words'
 import type {trophies} from './trophies'
 
@@ -19,7 +19,7 @@ const controls:Record<string,string>={
  ko:'상태|진행률|이전 페이지|다음 페이지|트로피 선택|왼쪽으로 회전|오른쪽으로 회전|축소|확대|처음 보기|조건에 맞는 트로피가 없습니다|드래그하여 회전|필터 지우기',
  'zh-Hans':'状态|进度|上一页|下一页|选择奖杯|向左旋转|向右旋转|缩小|放大|恢复初始视角|没有符合筛选条件的奖杯|拖动旋转|清除筛选'
 }
-const numerals='00 I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII'.split(' ')
+const numerals='00 I II III IV V VI VII VIII IX'.split(' ')
 const shades=['#c0d8dd','#83dfb0','#78c8ff','#e1b4ff','#ffd998','#ff9fc6','#a0fff8','#fff1d8']
 
 // panel(awardWords(lang).title,'trophies')
@@ -31,9 +31,9 @@ export function awardsCard(body:HTMLElement,lang:string,view:Viewer,initialIndex
  const rtl=locale==='ar'||locale==='he'
  const pc=new Intl.NumberFormat(locale,{style:'percent',maximumFractionDigits:3})
  const date=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'})
- const pad=(id:number)=>String(id+1).padStart(3,'0')
+ const pad=(id:number)=>String(gallery.indexOf(catalog[id])+1).padStart(3,'0')
  const chapter=(n:number)=>n<0?w.studio:w.chapter+' '+numerals[n]
- const count=catalog.filter(m=>!m.future).length
+ const count=gallery.length
  const stateNames={earned:w.earned,partial:w.partial,locked:w.locked,future:w.future}
  const abort=new AbortController(),{signal}=abort
  function el<K extends keyof HTMLElementTagNameMap>(parent:HTMLElement,tag:K,cls='',text=''){
@@ -71,8 +71,8 @@ export function awardsCard(body:HTMLElement,lang:string,view:Viewer,initialIndex
   return select
  }
  const rarity=filter(w.theory,w.rarity.map((name,i)=>[String(i),name]))
- const area=filter(w.chapter,Array.from({length:19},(_,i)=>[String(i-1),chapter(i-1)]))
- const state=filter(status,Object.entries(stateNames))
+ const area=filter(w.chapter,Array.from({length:numerals.length+1},(_,i)=>[String(i-1),chapter(i-1)]))
+ const state=filter(status,Object.entries(stateNames).filter(([id])=>id!=='future'))
  const part=filter(completion,[['0',pc.format(0)],['1',pc.format(.01)+'–'+pc.format(.49)],['2',pc.format(.50)+'–'+pc.format(.99)],['3',pc.format(1)]])
  const clearButton=button(filters,'×',clear,()=>{
   for(const select of [rarity,area,state,part])select.value=''
@@ -150,12 +150,12 @@ export function awardsCard(body:HTMLElement,lang:string,view:Viewer,initialIndex
  const name=(id:number)=>secret(id)?w.secret:w.names[id]
  function refresh(prefer:number){
   data=states()
-  const earned=data.filter(d=>d.unlocked).length
+  const earned=gallery.filter(m=>data[m.id].unlocked).length
   total.textContent=w.earned+' · '+earned+' / '+count
   bar.value=earned;percentage.textContent=pc.format(earned/count)
   clearButton.disabled=![rarity,state,area,part].some(s=>s.value)
   filtered=[]
-  for(const m of catalog){
+  for(const m of gallery){
    const d=data[m.id],r=d.current/d.target
    const bracket=d.unlocked?3:r>=.5?2:r>0?1:0
    if((!rarity.value||m.rarity===Number(rarity.value))&&(!area.value||m.chapter===Number(area.value))&&

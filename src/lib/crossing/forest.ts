@@ -3,6 +3,9 @@ import {climb} from './forest-climb'
 import {award,unlock} from '../awards-game'
 import {hollow} from './forest-elm'
 import {hunter,pursuit as roadChase} from './forest-hunt'
+import {skyfall} from './forest-breach'
+import {scars} from './forest-crater'
+import {forestShrieks} from './forest-shrieks'
 import {forestSound} from './forest-sound'
 import * as T from 'three'
 import type {World,Frame,Level} from './api'
@@ -73,13 +76,16 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
   const path=roadStart?((_x:number,_z:number,x:number,z:number)=>[x,z]):navigator(field)
   const vehicle=coupe(root,map,w.high),chassis=vehicle.body,beam=vehicle.beam.intensity
   const climbway=climb(w,()=>award('above'))
+  const sky=skyfall(),horror=forestShrieks(w)
+  const earth=roadStart?undefined:scars(woods,field,w.high,false,maps.earth),asphalt=scars(road,field,w.high,true,maps.road)
   const monster=unwired(root,map,w.high,w.mild,skin)
   const dread=roadStart?undefined:forestDread(w,woods)
   const limbs=roadStart?undefined:forestRungs(w,climbway.sample)
   const sway=roadStart?undefined:bridge(woods,maps,w.high)
   let above=0,recover=0,ascent=0,wallSide=0
   const ambushPoint=vec(),deathView=vec(),socket=vec()
-  let fallen=0
+  let fallen=0,clench=2,shock=2,ghost=false,busy=false
+  const forward=vec(),attacker=new T.Quaternion(),rotation=new T.Matrix4()
   const jaw=monster.body
   const reserved=(x:number,z:number)=>places.some(([u,v])=>hypot(u-x,v-z)<2.25)||hypot(car[0]-x,car[1]-z)<3.3
   const quake=collapse(root,road,map,siteBase,w.high),rewind=rewindAudio(w.audio)
@@ -111,7 +117,7 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
     const j=jaw.position,p=w.pos
     if(end&&z>roadEnd-1||!ground.open(x,z)||!ground.clear(p.x,p.z,x,z))return false
     const gap=(x-j.x)**2+(z-j.z)**2
-    if(gap<bodyGap(stature)**2&&gap<=(p.x-j.x)**2+(p.z-j.z)**2)return false
+    if(!ghost&&gap<bodyGap(stature)**2&&gap<=(p.x-j.x)**2+(p.z-j.z)**2)return false
     for(let i=0;i<letters.length;i++){
       const sign=letters[i]?.base
       if(sign?.visible&&(x-sign.position.x)**2+(z-sign.position.z)**2<.47**2)return false
@@ -131,7 +137,12 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
     c.position.set(b.x+offset*(1-.56*narrow),w.reduced?3:2.1+3.1*close,b.z+7.61+1.6*narrow)
     c.lookAt(b.x,1,b.z-5.3)
   }
+  function resetAttack(){
+    sky.reset();ghost=busy=false;shock=clench=2
+    earth?.update(0,undefined,true);asphalt.update(0,undefined,true)
+  }
   function stageTo(s:Stage){
+    resetAttack()
     if(s!=='woods'){layers?.silence();dread?.silence();limbs?.silence()}
     stage=s;elapsed=0;w.driving=s==='chase'
     hands.root.visible=wet.rig.visible=w.driving
@@ -229,6 +240,8 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
   function collect(i:number){
     const entry=letters[i]!
     elm?.pause();layers?.silence();dread?.silence();limbs?.silence()
+    horror.silence();resetAttack()
+    jaw.position.y=stage==='woods'?field.floor(jaw.position.x,jaw.position.z):0
     reading=i
     w.cinematic=true
     entry.base.visible=false
@@ -266,7 +279,34 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
     let targetAngle=facing(j.x,j.z)
     const active=rest<=0&&elapsed>(end?.45:1.75)
     const r=1.08+.121*h,trail=brain.trail()
+    clench+=f.dt;shock+=f.dt
+    const shot=sky.update({dt:f.dt,player:p,origin:j,height:h,ground,yaw:w.yaw,pages:count,
+      road:end,reduced:w.reduced,mild:w.mild,excluded:reserved,busy,
+      blocked:(!active&&!end)||tuning>=0||w.hp<=0})
+    ;(end?asphalt:earth)?.update(f.dt,shot,w.reduced)
+    ghost=!!shot?.ghost
+    if(shot){
+      if(shot.cue){
+        horror.play(shot.cue)
+        brain.signal(p.x,p.z);layers?.silence();dread?.silence()
+        if(shot.cue==='impact'){
+          shock=0
+          if(shot.hit){w.hurt(115+12*count);horror.play('hurt')}
+          else if(w.hp>0)award('skyfall')
+        }
+      }
+      if(shot.move){j.x=shot.move.x;j.z=shot.move.z}
+      j.y=(end?.045:field.floor(j.x,j.z))+shot.rise
+      d=hypot(p.x-j.x,p.z-j.z)
+      jaw.rotation.y=Math.atan2(p.x-j.x,p.z-j.z)
+      monster.pose(f.dt,h,false,shot.slam,shot.launch,false,false,d,end?undefined:field.floor,end,p,false,false,
+        track.reach(j,h),{...shot,mode:shot.slam?'attack':'coil'},count,w.reduced)
+      red.position.copy(j);red.position.y+=Math.min(h*.45,3)
+      red.intensity=(1-shot.dissolve)*(.38+shot.slam*3.5)
+      return {near:ghost?0:clamp(1-d/26,0,1),beam:false,d,warning:shot.warn?text.warnings[2]:''}
+    }
     const result=brain.step({
+      pressure:sky.aggressive(),
       dt:active?f.dt:0,distance:d,clear,walking,running:f.run,lit:f.light,angle:targetAngle,pitch:w.pitch,
       baseY:(end?0:field.floor(j.x,j.z))-p.y-w.eye,stature:h,
       pages:count,mild:w.mild,road:end,x:p.x,z:p.z,atTrail:hypot(trail.x-j.x,trail.z-j.z)<.79,contact:d<r+1.08,
@@ -274,8 +314,10 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
         view:Math.atan(1/w.camera.projectionMatrix.elements[0]),reduced:w.reduced,
         blocked:!active||tuning>=0||w.hp<=0,excluded:reserved}
     })
+    busy=['strike','surge','coil','recoil'].includes(result.phase)||result.dissolve>0||result.climb>0
     if(result.mode==='shift'&&result.changed&&result.landing){
       const {x,z}=result.landing
+      horror.play('blink')
       j.set(x,field.floor(x,z),z)
       jaw.rotation.y=Math.atan2(p.x-x,p.z-z)
       d=hypot(p.x-j.x,p.z-j.z);clear=ground.clear(j.x,j.z,p.x,p.z,.12);targetAngle=facing(j.x,j.z)
@@ -294,15 +336,19 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
     const delta=yaw-jaw.rotation.y
     jaw.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-f.dt*(search?2.45:9)))
     if(active&&entry&&!quiet){
+      if(phase==='strike')horror.play('rush')
       if(phase==='coil'||phase==='strike')w.sound('rush',pan)
       if(phase==='surge'||phase==='listen'&&d<19)w.sound('growl',pan)
     }
     if(result.hit&&active){
       const damage=(w.mild?63:137)+count*(w.mild?7:22)
-      w.hurt(damage);w.sound('impact',pan)
+      clench=0
+      w.hurt(damage);w.sound('impact',pan);horror.play('hurt')
     }
     rest-=f.dt
-    monster.pose(f.dt,h,moving,attack,tension,phase==='surge',phase==='listen'||phase==='still'||quiet,d,field.floor,end,p,beam,spent,track.reach(j,h),result,count,w.reduced)
+    const pounce=Math.max(ease(attack,.54,.97),1-ease(clench,.14,.45))
+    monster.pose(f.dt,h,moving,attack,tension,phase==='surge'||sky.aggressive(),phase==='listen'||phase==='still'||quiet,
+      d,end?undefined:field.floor,end,p,beam,spent,track.reach(j,h),{...result,pounce},count,w.reduced)
     red.position.copy(j);red.position.y+=Math.min(h*.49,3.5)
     red.intensity=(.1+.15*result.breath+attack*.85+tension*.4)*(w.mild?.54:1)*(1-result.dissolve)*(quiet?.23:1)
     const near=clamp(1-d/26,0,1)
@@ -368,7 +414,7 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
     const end=stage==='verge',p=w.pos
     if(!end&&climbway.tick(f)){
       const upper=climbway.state
-      if(!above){layers?.silence();dread?.silence();ambushPoint.copy(jaw.position);ascent=0;wallSide=upper.side}
+      if(!above){resetAttack();horror.silence();jaw.position.y=field.floor(jaw.position.x,jaw.position.z);layers?.silence();dread?.silence();ambushPoint.copy(jaw.position);ascent=0;wallSide=upper.side}
       limbs?.update(f,upper)
       // Slip behind the tanks while the visitor climbs. The old ground
       // hitbox is kept out of the platform controller until dismount.
@@ -493,29 +539,33 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
       // The car travels along -Z. Independent of steering, keep the approach
       // on the shoulder until the figure is safely clear of the bonnet.
       const ahead=ease(-runner.z,4.6,10.2)
-      const reach=ahead*(w.mild?.21:.73)
+      const snatch=w.reduced||w.mild?0:ease(ahead,.72,1)*ease(b.z-roadEnd,16,24)
+      const reach=ahead*(w.mild?.21:.73)+.21*snatch
       const x=runner.x*(1-.82*reach)+b.x*.77*reach
-      const z=runner.z+2.6*reach
+      const z=runner.z+2.6*reach+4.4*snatch
       const rush=Math.max(runner.rush,ahead)
       const face=Math.atan2(b.x-.382-x,-z)
       const twist=ease(-runner.z,1.3,9)
       const arc=face-runner.turn
       const turn=runner.turn+twist*Math.atan2(Math.sin(arc),Math.cos(arc))
       if(ahead>.85&&!startled){
-        startled=true;w.sound(w.mild?'rush':'growl',clamp((x-b.x)*.34,-1,1))
+        startled=true;horror.play('rush');w.sound(w.mild?'rush':'growl',clamp((x-b.x)*.34,-1,1))
       }else if(ahead<.1)startled=false
-      stalker.position.set(x,0,b.z+z)
+      const takeoff=w.mild||w.reduced?0:1-ease(b.z-roadEnd,11,19)
+      if(takeoff>0&&stalker.position.y===0)horror.play('launch')
+      stalker.position.set(x,18*takeoff,b.z+z)
       stalker.rotation.y=turn
       red.position.set(x+.85,4.4,stalker.position.z-1.6+3.6*twist)
       red.color.setHex(w.mild?0xf38352:0x9eb7c8)
-      red.intensity=(w.mild?1.5:5.7)*rush*(1+1.6*reach)
-      monster.pose(f.dt,5.75,true,rush*.55,rush,true,false,Math.max(3,z),undefined,true,b,false,false,undefined,undefined,7,w.reduced)
+      red.intensity=(w.mild?1.5:5.7)*rush*(1+1.6*reach)*(1-takeoff)
+      monster.pose(f.dt,5.75,true,rush*.55,rush,true,false,Math.max(3,hypot(x-b.x,z)),undefined,true,b,false,false,undefined,
+        {pounce:snatch,glass:true,launch:takeoff,rise:stalker.position.y,dissolve:ease(takeoff,.55,.88)},7,w.reduced)
       if(hit>=0){
         gates.hit(hit,lanes[hit],w.reduced)
         w.sound('impact',-lanes[hit])
       }else if(pass>=0)w.sound('rush',-lanes[pass])
       if(damage){
-        w.hurt(damage)
+        w.hurt(damage);horror.play('hurt')
         if(state.done)w.sound('impact')
       }
       const straight=next===detour.length
@@ -560,7 +610,7 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
       const stop=Math.min(9,Math.max(0,anchor.z+135))
       roadHunt.step(jaw.position,h,anchor.x,anchor.z-stop,surge>0&&surge<1?stop*f.dt*6*(t-.14)*(2.28-t)/2.14**3:0,f.time,false)
       const reach=Math.min(6.7,Math.max(.5,jaw.position.z+141))
-      monster.pose(f.dt,h,surge>0&&surge<1,.73*surge,1-lift,false,false,reach,undefined,true,undefined,false,false,roadHunt.reach(jaw.position,h))
+      monster.pose(f.dt,h,surge>0&&surge<1,.73*surge,1-lift,false,false,reach,undefined,true,undefined,false,false,roadHunt.reach(jaw.position,h),undefined,7,w.reduced)
     }else{
       if(!orbital){
         road.visible=chassis.visible=jaw.visible=atmosphere.visible=false
@@ -597,11 +647,33 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
       w.camera.lookAt(aim);w.camera.rotateZ(-.32*k)
     },
     beforeRender(r){
+      // Clear only the centre and the readouts. Keep movement, pause and exit live.
+      w.ui?.classList.toggle('cr-snared',clench<.39&&!w.cinematic&&!above&&!w.mild&&!w.reduced)
+      // The main loop sets the walk camera after tick. Frame the real head
+      // here without taking away control or changing the next movement yaw.
+      if((stage==='woods'||stage==='verge')&&w.hp>0&&!w.cinematic&&!above&&!w.reduced&&!w.mild){
+        const c=w.camera
+        if(clench<.49){
+          const node=jaw.getObjectByName('skull')!
+          const k=ease(clench,0,.074)*(1-ease(clench,.17,.49))
+          node.localToWorld(socket.set(-.02,.108,.125))
+          node.getWorldDirection(forward)
+          aim.copy(socket).addScaledVector(forward,.37*stature/3)
+          attacker.setFromRotationMatrix(rotation.lookAt(aim,socket,c.up))
+          c.position.lerp(aim,k)
+          c.quaternion.slerp(attacker,k);c.rotateZ(-.13*k)
+        }
+        if(shock<.49){
+          const k=(1-shock/.49)**2
+          c.position.y-=.14*k*Math.cos(shock*48)
+          c.rotateZ(.047*k*Math.sin(shock*32))
+        }
+      }
       if(stage==='chase')rear.draw(r)
       else if(stage==='verge'||stage==='rupture')quake.maps.warm(r)
     },
-    pause(){elm?.pause();layers?.silence();dread?.silence();limbs?.silence()},
-    dispose(){elm?.dispose();dread?.dispose();limbs?.dispose();quake.maps.close();rewind.dispose();layers?.dispose();engine?.dispose();rear.dispose();leaf.dispose()},
+    pause(){horror.silence();elm?.pause();layers?.silence();dread?.silence();limbs?.silence()},
+    dispose(){w.ui?.classList.remove('cr-snared');horror.dispose();elm?.dispose();dread?.dispose();limbs?.dispose();quake.maps.close();rewind.dispose();layers?.dispose();engine?.dispose();rear.dispose();leaf.dispose()},
     tick(f){
       if(lastMild!==w.mild){
         lastMild=w.mild

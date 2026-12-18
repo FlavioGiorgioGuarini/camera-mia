@@ -1,3 +1,4 @@
+import {createFleetCache} from './rome-fleet-cache'
 import * as T from 'three'
 import {base} from '../base'
 
@@ -53,20 +54,6 @@ export function freeCar(root:T.Group){
  }
 }
 const dir=base+'crossing/garage/'
-async function request(path:string,signal?:AbortSignal){
- const res=await fetch(dir+path,{signal})
- if(!res.ok)throw Error(path+' HTTP '+res.status)
- return res
-}
-async function bytes(path:string,signal?:AbortSignal){
- return (await request(path,signal)).arrayBuffer()
-}
-async function inflate(id:CarId,signal?:AbortSignal){
- const parts=[]
- for(const n of [1,2])parts.push(await bytes('full-'+id+'.glb.gz.part0'+n,signal))
- const stream=new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))
- return new Response(stream).arrayBuffer()
-}
 // Byte lengths from stat on public/crossing/garage, in download order.
 // Update these when replacing a model. Each pair forms a single gzip stream.
 const partSizes:Record<CarId,number[]>={
@@ -74,56 +61,72 @@ const partSizes:Record<CarId,number[]>={
  diablo:[15_214_308],panda:[42_082_256],twingo:[1_061_232]
 }
 type Progress=(received:number,total:number)=>void
-async function trackedBytes(id:CarId,signal:AbortSignal|undefined,report:Progress){
- const sizes=partSizes[id],total=sizes.reduce((a,b)=>a+b,0)
- const split=sizes.length>1
- signal?.throwIfAborted()
- report(0,total)
- let received=0,written=0
- const meter=new TransformStream<Uint8Array<ArrayBuffer>,Uint8Array<ArrayBuffer>>({
-  transform(chunk,out){
-   signal?.throwIfAborted()
-   received+=chunk.byteLength
-   if(received>total)throw Error('Unexpected download size '+id)
-   report(received,total)
-   out.enqueue(chunk)
-  }
- })
- // Feed each response into the same stream with backpressure. No joined
- // compressed blob or retained chunk list while the GLB is being decoded.
- async function transfer(){
-  try{
-   for(let i=0;i<sizes.length;i++){
-    signal?.throwIfAborted()
-    const path=split?'full-'+id+'.glb.gz.part0'+(i+1):id+'.glb'
-    const res=await request(path,signal)
-    if(!res.body)throw Error('Missing response body '+path)
-    await res.body.pipeTo(meter.writable,{preventClose:true,signal})
-   }
-   await meter.writable.close()
-  }catch(error){
-   await meter.writable.abort(error).catch(()=>{})
-   throw error
-  }
+function parts(id:CarId){
+ const sizes=partSizes[id]
+ return sizes.map((size,i)=>({path:sizes.length===1?id+'.glb':'full-'+id+'.glb.gz.part0'+(i+1),size}))
+}
+let store:ReturnType<typeof createFleetCache>|undefined
+function binaries(){return store??=createFleetCache(dir)}
+export function preloadFleet(signal:AbortSignal){
+ const order:CarId[]=['dodge','diablo','twingo','panda','ferrari']
+ return binaries().warm(order.flatMap(parts),signal)
+}
+let preview:AbortController|undefined
+export async function prioritizeVehicle(id:CarId,signal?:AbortSignal){
+ if(!fleet.includes(id)||signal?.aborted)return
+ preview?.abort()
+ const controller=preview=new AbortController(),storage=binaries()
+ const abort=()=>controller.abort()
+ signal?.addEventListener('abort',abort,{once:true})
+ try{
+  await storage.foreground(async()=>{
+   for(const part of parts(id))await storage.read(part,controller.signal)
+  })
+ }catch{/* The model loader reports any persistent network error. */}
+ finally{
+  if(preview===controller)preview=undefined
+  signal?.removeEventListener('abort',abort)
  }
- // Uncompressed lengths from the GLB headers, checked against gzip ISIZE.
- const data=new Uint8Array(id==='ferrari'?177_435_208:id==='dodge'?107_762_988:total)
- const decoded=split?meter.readable.pipeThrough(new DecompressionStream('gzip'),{signal}):meter.readable
+}
+async function trackedBytes(id:CarId,signal?:AbortSignal,report?:Progress){
+ const list=parts(id),total=list.reduce((sum,p)=>sum+p.size,0),storage=binaries()
+ signal?.throwIfAborted()
+ report?.(0,total)
+ const first=await storage.read(list[0],signal,n=>report?.(n,total))
+ if(list.length===1)return first.buffer
+ signal?.throwIfAborted()
+ // Feed the two compressed parts into one decoder. Never cache or join the
+ // full expanded GLBs. Byte lengths match the GLB headers and gzip ISIZE.
+ const data=new Uint8Array(id==='ferrari'?177_435_208:107_762_988)
+ const stream=new DecompressionStream('gzip'),writer=stream.writable.getWriter()
+ let written=0
  const sink=new WritableStream<Uint8Array>({
   write(chunk){data.set(chunk,written);written+=chunk.byteLength}
  })
- await Promise.all([decoded.pipeTo(sink,{signal}),transfer()])
- if(received!==total||written!==data.length)throw Error('Incomplete GLB '+id)
+ async function expand(){
+  try{
+   await writer.write(first)
+   const next=await storage.read(list[1],signal,n=>report?.(list[0].size+n,total))
+   await writer.write(next);await writer.close()
+  }catch(error){
+   await writer.abort(error).catch(()=>{})
+   throw error
+  }
+ }
+ await Promise.all([stream.readable.pipeTo(sink,{signal}),expand()])
+ if(written!==data.length)throw Error('Incomplete GLB '+id)
  return data.buffer
 }
 export async function loadModel(id:CarId,signal?:AbortSignal,report?:Progress){
  if(!fleet.includes(id))throw Error('Unavailable vehicle')
  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js')
- const split=id==='dodge'||id==='ferrari'
- const data=report?await trackedBytes(id,signal,report):split?await inflate(id,signal):await bytes(id+'.glb',signal)
+ const data=await binaries().foreground(()=>trackedBytes(id,signal,report))
  signal?.throwIfAborted()
  const view=new DataView(data)
- if(view.getUint32(0,true)!==0x46546c67||view.getUint32(8,true)!==data.byteLength)throw Error('Incomplete GLB '+id)
+ if(view.getUint32(0,true)!==0x46546c67||view.getUint32(8,true)!==data.byteLength){
+  await binaries().drop(parts(id))
+  throw Error('Incomplete GLB '+id)
+ }
  const {scene}=await new GLTFLoader().parseAsync(data,'')
  if(signal?.aborted){freeCar(scene);signal.throwIfAborted()}
  return scene

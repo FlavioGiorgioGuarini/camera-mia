@@ -93,7 +93,7 @@ export type Phase='still'|'listen'|'track'|'search'|'coil'|'surge'|'strike'|'rec
 type Sense={
  dt:number;distance:number;clear:boolean;walking:boolean;running:boolean;lit:boolean
  angle:number;pitch:number;baseY?:number;stature?:number;pages:number;mild:boolean;road:boolean
- x:number;z:number;atTrail:boolean;contact:boolean;woods?:Woods
+ x:number;z:number;atTrail:boolean;contact:boolean;woods?:Woods;pressure?:boolean
 }
 // From page four the creature reads a sustained lateral run during a coil.
 // Commit once on release: braking or cutting back can wrong-foot it. This
@@ -157,7 +157,7 @@ function intent(){
   let target=trail
   if(w&&!f.road){
    target=cut.aim(f,w,h,phase)??trail
-   const crossing=gap.step(f,w,h,phase==='track'&&blind<1.6&&!beam&&!climb)
+   const crossing=gap.step(f,w,h,phase==='track'&&blind<1.6&&!beam&&!climb&&!f.pressure)
    if(crossing){
     next=crossing;speed=0;cover=undefined
    }else if(gap.dissolve()>0){
@@ -181,7 +181,7 @@ function intent(){
      speed=2.8*smooth((t-.11)/.26)*(1-smooth((t-1.05)/.42))
     }
    }else if((phase==='track'||phase==='search'&&cover&&blind<4.2)){
-    const cautious=n<4&&d>4.5
+    const cautious=!f.pressure&&n<4&&d>4.5
     const limit=n===0?18.5:n===1?13:n===2?8.6:6.3
     if(blind>.67&&!cover){next='search';cover=undefined}
     else if(cautious&&n<2&&d<limit&&!cover){next='observe';speed=0}
@@ -312,7 +312,7 @@ export function hunter(){
   wind+=(Number(phase==='coil'||phase==='strike')-wind)*(1-Math.exp(-dt*5.2))
   const strike=phase==='strike'?Math.min(1,age/(f.mild?.91:.64)):phase==='recoil'?Math.max(0,1-age*3.1):0
   breath+=(Math.max(0,1-d/27)-breath)*(1-Math.exp(-dt*3.5))
-  const speed=(f.road?7.2:1.63+n*.51)*scale*(f.mild?.73:1)*(beam?.28:1)
+  const speed=(f.road?7.2:1.63+n*.51+(f.pressure?1.54:0))*scale*(f.mild?.73:1)*(beam?.28:1)
   const plan=action.direct(f,phase,{x,z},h,blind,beam,lit&&burnt,seen,speed)
   if(plan.mode==='shift'||plan.mode==='distort'||plan.dissolve>0){
    hit=false;wind=0;cooldown=Math.max(cooldown,1.3)

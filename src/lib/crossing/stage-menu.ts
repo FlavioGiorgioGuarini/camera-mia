@@ -47,11 +47,21 @@ export function stageMenu(overlay:HTMLElement,o:Options,preferences:ReturnType<t
  const charm=add(card,'button','cm-souvenir')
  charm.type='button'
  add(charm,'span','cm-pin').setAttribute('aria-hidden','true')
- charm.setAttribute('aria-label',t.props+' · Flavio')
- const expand=(on:boolean)=>charm.setAttribute('aria-expanded',String(on))
+ charm.setAttribute('aria-label',t.props+' · Flavio / Maria')
+ const signature=add(charm,'span','cm-signature','Maria')
+ signature.setAttribute('aria-hidden','true')
+ const expand=(on:boolean)=>{
+  charm.setAttribute('aria-expanded',String(on))
+  for(const area of card.children)if(area instanceof HTMLElement&&area!==charm)area.inert=on
+ }
  expand(false)
  charm.onclick=()=>expand(charm.getAttribute('aria-expanded')!=='true')
  charm.onblur=()=>expand(false)
+ charm.onkeydown=e=>{
+  if(e.key==='Escape'&&charm.getAttribute('aria-expanded')==='true'){
+   e.preventDefault();e.stopPropagation();expand(false)
+  }
+ }
  const tabs=add(card,'div','cm-tabs')
  tabs.setAttribute('role','group');tabs.setAttribute('aria-label',top.textContent??'')
  const body=add(card,'div','cm-body')
@@ -85,7 +95,11 @@ export function stageMenu(overlay:HTMLElement,o:Options,preferences:ReturnType<t
   if(field.type==='range'){
    const v=add(row,'span','cm-level')
    v.setAttribute('aria-hidden','true')
-   const read=()=>{v.textContent=String(Math.round(field.valueAsNumber*scale))}
+   const read=()=>{
+    v.textContent=String(Math.round(field.valueAsNumber*scale))
+    const part=(field.valueAsNumber-Number(field.min))/(Number(field.max)-Number(field.min))
+    field.style.setProperty('--filled',100*part+'%')
+   }
    read();field.addEventListener('input',read)
   }
   return row

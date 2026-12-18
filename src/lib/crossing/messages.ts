@@ -1,6 +1,3 @@
-import {tideText} from './tide-copy.ts'
-import {chapters as echoChapters} from './echo-copy.ts'
-import {libretto} from './filo-copy.ts'
 import {chapters as campaign} from './chapters.ts'
 import {theatreMenu} from './theatre-menu.ts'
 const rows:Record<string,string[]>={
@@ -154,9 +151,6 @@ export function labels(lang:string){
  const {warning,...more}=extension[lang]??extension.en
  const {dragLook,etherGuide}=mouseHints[lang]??mouseHints.en
  const theatre=theatreMenu(lang)
- const [tide,print,bindery]=tideText(lang).titles
- const [roofs,rail,choir]=echoChapters(lang)
- const {room:copy,thread,tail}=libretto(lang)
- const titles={sea,forest,rome,cinema,...more,theatre:theatre.title,tide,print,bindery,roofs,rail,choir,copy,thread}
- return {warning,next,chapters,names:campaign.map(({key})=>titles[key]),light,run,use,skip,voices,retry,end:thread,final:tail,error,lock,dragLook,etherGuide,touch,theatre,prologue,startSea,restartSea}
+ const titles={sea,forest,rome,cinema,...more,theatre:theatre.title}
+ return {warning,next,chapters,names:campaign.map(({key})=>titles[key]),light,run,use,skip,voices,retry,end:theatre.title,final:theatre.won,error,lock,dragLook,etherGuide,touch,theatre,prologue,startSea,restartSea}
 }

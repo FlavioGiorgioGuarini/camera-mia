@@ -4,6 +4,7 @@ import {fx,tide,touchSound} from './audio'
 import {duration,tackle} from './angling'
 import {names} from './landing'
 import './balcony.css'
+import {secret} from './abyss-launch'
 
 const copy:Record<string,string[]>={
  it:['Esci sul balcone','Rientra','Pesca','Recupero…','Trascina per guardarti intorno','Trascina per ruotare'],
@@ -24,7 +25,7 @@ const copy:Record<string,string[]>={
 const {sin}=Math
 const {smoothstep,clamp,damp}=T.MathUtils
 export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.PerspectiveCamera,frame:T.Group,reduced:boolean,
- labels:Record<string,string>,engaged:(id:string)=>boolean,act:(id:string)=>void,inside:()=>void){
+ labels:Record<string,string>,engaged:(id:string)=>boolean,act:(id:string)=>void,inside:()=>void,light:()=>boolean){
  const [title,back,cast,wait,look,rotate]=copy[document.documentElement.lang]||copy.en
  const ui=document.createElement('div')
  ui.id='balcony';ui.hidden=true;ui.tabIndex=-1
@@ -63,6 +64,10 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
  let arrived=0,leaving=false,index=-1,next=0,t=0,yaw=0,pitch=0,spin=0,lean=0,turn=0
  const startAt=new T.Vector3(),from=new T.Quaternion(),home=frame.getWorldPosition(new T.Vector3()),view=new T.Vector3()
  const pose=new T.Quaternion(),euler=new T.Euler(0,0,0,'YXZ')
+ const abyss=secret(dialog,ui,fish,hint,reduced,light,()=>{
+  arrived=2.45;index=-1;turn=lean=yaw=pitch=0
+  hint.textContent=look;readout.textContent='';fish.textContent=cast
+ })
  function change(id:string){act(id);touchSound(id,engaged(id),148)}
  function enter(){
   if(!ui.hidden)return
@@ -70,6 +75,7 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
   startAt.copy(eye.position);from.copy(eye.quaternion)
   arrived=t=yaw=pitch=spin=turn=lean=0
   leaving=false;index=-1;restore()
+  if(caught.size>=3)abyss.prepare()
   if(engaged('window'))change('window')
   if(!engaged('sash'))change('sash')
   tide('balcony')
@@ -80,16 +86,19 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
  }
  function stop(){
   if(ui.hidden)return
-  rig?.hide();ui.hidden=true;dialog.classList.remove('atSea')
+  abyss.release();rig?.hide();ui.hidden=true;dialog.classList.remove('atSea')
   tide(engaged('sash')?'window':'inside')
  }
  function exit(){
   if(ui.hidden||leaving)return
+  if(abyss.active()){abyss.cancel();return}
   leaving=true;fish.disabled=true
   if(reduced||arrived<=1.17)inside()
  }
  function start(){
+  if(abyss.active()){abyss.confirm();return}
   if(ui.hidden||leaving||fish.disabled)return
+  if(caught.size===names.length){abyss.insist();return}
   // A disabled button loses focus, taking the dialogue's arrow keys with it.
   ui.focus({preventScroll:true})
   index=next;spin=t=0;fish.disabled=true
@@ -99,6 +108,7 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
  const ready=()=>index>=0&&t>=duration
  function drag(x:number,y:number){
   if(ui.hidden||leaving)return
+  if(abyss.active()){abyss.drag(x,y);return}
   if(ready())spin+=x*2.7
   else{
    yaw=clamp(yaw-x,-.62,.62)
@@ -107,6 +117,7 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
  }
  function advance(dt:number,keys:Set<string>,aim:T.Vector3){
   if(!rig||ui.hidden||!(dt>0))return
+  if(abyss.active()){rig.hide();abyss.fall(dt,eye,aim,home);return}
   const side=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'))
   const vertical=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'))
   if(side||vertical)drag(dt*side,dt*vertical)
@@ -138,6 +149,7 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
    if(t===duration){
     next=(index+1)%names.length
     if(!caught.has(index)){caught.add(index);award('catch',index);tally()}
+    if(caught.size===3)abyss.prepare()
     readout.textContent=names[index]
     hint.textContent=rotate;fish.textContent=cast;fish.disabled=false
     fx(587.33,.06,.36)
@@ -146,5 +158,5 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
   }
   rig.paint(t,index,spin,visible)
  }
- return {enter,stop,advance,exit,start,drag,title}
+ return {enter,stop,advance,exit,start,drag,title,render:abyss.render,diving:abyss.active}
 }

@@ -20,7 +20,9 @@ export const motifs=[
  // Cable bridge, espresso and Diablo
  '05279','03757','07469',
  // Keys, lens, window, fan, jade, bells, speed, bows and orbital evasion
- '01235','04842','02568','03630','02469','07474','01369','05268','06429'
+ '01235','04842','02568','03630','02469','07474','01369','05268','06429',
+ // Deep dive, torpedo, Reaper, unscathed, factory, schematic, Twingo, club, zipline, skyfall
+ '08630','03851','02479','09579','03268','01635','03689','04264','06359','07542'
 ]
 const pentatonic=[0,2,4,7,9]
 const minor=[0,3,5,7,10]
@@ -28,10 +30,11 @@ const turn=2*Math.PI
 export function fanfare(id:number,rarity:number,chapter:number,rate=24000){
  const score=motifs[id]
  if(!score)throw new RangeError('Missing medal score')
- const night=chapter===1||chapter===2||id===68
+ const abyss=id>=120&&id<=123
+ const night=abyss||chapter===1||chapter===2||id===68
  const scale=night?minor:pentatonic
- const fish=id>=50&&id<=56,keys=id>=60&&id<=66||id===111,brass=id===110
- const root=brass?130.81:fish?392:keys?293.66:night?220:chapter===9?261.63:329.63
+ const fish=id>=50&&id<=56,keys=id>=60&&id<=66||id===111||id===127,brass=id===110||id>=124&&id<=126
+ const root=abyss?196:brass?130.81:fish?392:keys?293.66:night?220:chapter===9?261.63:329.63
  const step=id===109?.057:brass?.11:.069+Math.min(rarity,4)*.009
  const out=new Float32Array(Math.ceil((step*score.length+.75)*rate))
  // Sub impact and air, then resonant strikes with a soft stereo-ready tail.
@@ -47,7 +50,7 @@ export function fanfare(id:number,rarity:number,chapter:number,rate=24000){
   const degree=Number(score[n]),last=n===score.length-1
   const f=root*2**(Math.floor(degree/5)+scale[degree%5]/12)
   const at=Math.round((.03+n*step+(n===2&&!keys?.017:0))*rate)
-  const decay=last?8:16,metal=fish?2.002:brass?1.496:chapter===9?2.71:2.39
+  const decay=last?8:16,metal=abyss?2.012:fish?2.002:brass?1.496:chapter===9?2.71:2.39
   for(let i=at;i<out.length;i++){
    const t=(i-at)/rate,x=t*turn*f
    const body=Math.sin(x+(fish?-.75:.34)*Math.exp(-t*48))

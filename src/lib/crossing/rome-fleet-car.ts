@@ -3,6 +3,7 @@ import type {World} from './api'
 import {arcades,beads} from './rome-diablo'
 import {beat,standard,type Score,type CueSheet} from './rome-overdrive'
 import {fleet,freeCar,loadModel,respray,specs,type Build,type CarId} from './rome-fleet'
+import {fitKit} from './rome-kit'
 import {overtake} from './rome-overtake'
 
 const {sin,cos,PI}=Math
@@ -320,7 +321,7 @@ export function fleetCar(w:World,roads:T.Group,build:Build,carry=new Map<CarId,T
  async function prepare(){
   const car=await load(build.id)
   if(!car||disposed)return
-  respray(car,build)
+  respray(car,build);fitKit(car,build)
   const others=new Map<CarId,T.Group>()
   if(build.id==='twingo'&&!parking){
    const ids=sports.filter(id=>fleet.includes(id))

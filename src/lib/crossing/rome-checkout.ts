@@ -6,7 +6,7 @@ import {glaze} from './rome-glaze'
 import * as T from 'three'
 import {group,pi,prng,tau,vec,type Art} from './rome-art'
 import {counterAudio} from './rome-counter-sound'
-import {cart,counter,aisle,ease,groceries,canShop,payout,kiosk} from './rome-basket'
+import {cart,counter,aisle,ease,groceries,canShop,payout,kiosk,panel} from './rome-basket'
 import {fixtures} from './rome-market'
 import {groceries3d,printMap} from './rome-pantry'
 import {foundry} from './rome-horde'
@@ -189,8 +189,12 @@ export function* nightShop(w:World,a:Art,shop:T.Group,text:typeof labels.it,buy?
     }).join('   '):''
    const hint=drink.near&&cups>=3?bar.text[6]:cups<3&&pos.z<2.1&&!pay&&!guide
     ?direction(pos.x-machine.x,pos.z-machine.z)+' '+bar.text[0]+' · '+cups+'/3':''
+   // The optional exit lies behind the Onigiri aisle. Guide along the
+   // crossing corridor instead of pointing through solid shelves.
+   const garage=(units===3||pos.z>=3||pos.x>3.1&&pos.z>2)&&!pay&&!drink.near
+    ?'\n'+direction(pos.z<2.1?0:pos.x-panel.x,pos.z-panel.z)+' B / 02  ·  PIN':''
    if(coffee)w.hud(bar.text[0]+' · '+cups+'/3',text.shop+' '+units+'/3',bar.text[1])
-   else w.hud(text.shop+' '+units+'/3',detail+guide+(hint?'\n'+hint:''),action)
+   else w.hud(text.shop+' '+units+'/3',detail+guide+(hint?'\n'+hint:'')+garage,action)
    if(!pay||coffee)queued=false
    if(coffee){items.tick(f.dt,food);slide(food,0,f.dt,0);return {food,leave:false,beam:1.04}}
    if(f.pressed&&item>=0){

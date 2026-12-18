@@ -1,5 +1,4 @@
-import {award,finishJourney} from '../awards-game'
-import {readMemory,rememberChoice} from './filo-memory'
+import {award} from '../awards-game'
 import {hold} from '../hold'
 import {gamepad,gamepadMenu} from './gamepad'
 import {prepare} from './staging'
@@ -23,7 +22,7 @@ import {stagePreferences,stageMenu} from './stage-menu'
 import {printCaption} from './stage-caption'
 import {labels} from './messages'
 import {texts} from '../catalog'
-import {chapters,chapterNumber,checkpointSlot,journeySlot,readVisit,type Visit} from './chapters'
+import {chapters,chapterNumber,checkpointSlot,type Visit} from './chapters'
 type Options={replay?:boolean;hold?:Promise<void>;onVisible?:()=>void;lang:string;lite:boolean;reduced:boolean;low:boolean;volume:number;music:boolean;onExit:()=>void;onMac:()=>void;setVolume:(v:number)=>void;visit:Visit}
 function release(scene:T.Scene){
  const trash=new Set<T.Material|T.Texture|T.BufferGeometry>()
@@ -585,7 +584,7 @@ export function run(host:HTMLElement,o:Options){
   }
  }
  let land:ReturnType<typeof shore>|undefined
- async function start(visit:Visit,washedAshore=false,completedTicket?:string){
+ async function start(visit:Visit,washedAshore=false){
   const token=++serial
   const beacon=chapter===0&&visit.chapter===1?w?.beacon:undefined
   requested=false
@@ -594,10 +593,7 @@ export function run(host:HTMLElement,o:Options){
   importFailed=false
   if(state==='play')l?.pause?.()
   l?.dispose?.();l=undefined
-  // The theatre writes its last snapshot on pause. Keep it until the
-  // successor is safely stored, and never delete another tab's newer visit.
-  let finalSnapshot:string|null=null
-  if(completedTicket)try{finalSnapshot=localStorage.getItem(completedTicket)}catch{}
+  void import('./game-preload').then(m=>m.warmGame(signal,o.lang,visit.chapter)).catch(()=>{})
   chapter=visit.chapter;root.classList.toggle('cr-rome',chapter===2);finished=false;save=visit
   root.classList.toggle('cr-theatre',chapter===9)
   if(!controller.active())tip.textContent=movementHelp()
@@ -706,11 +702,6 @@ export function run(host:HTMLElement,o:Options){
     o.hold=undefined
    }
    if(!visit.data&&chapter>0&&save===visit)checkpoint(undefined)
-   if(completedTicket&&finalSnapshot)try{
-    const next=readVisit(localStorage.getItem(journeySlot))
-    if(next?.chapter===chapter&&localStorage.getItem(completedTicket)===finalSnapshot)
-     localStorage.removeItem(completedTicket)
-   }catch{}
    if(document.hidden)menu('pause');else resume()
   }catch(e){if(token===serial&&!signal.aborted){console.error(e);menu('fail')}}
  }
@@ -766,25 +757,11 @@ export function run(host:HTMLElement,o:Options){
    injuryView?.render(dt,w.mild,w.reduced)
    choices();screening();dial(chapter===6&&w.driving&&w.hp>0?w.mach:undefined,chapter===2&&w.hp>0?w.kph:undefined,w.speedLimit)
    if(finished){
-    if(chapter>=10&&w.hp>0){
-     rememberChoice(chapter,save.data)
-     finishJourney(chapter,chapter===17?readMemory()?.ending:undefined)
-     w.finishChapter?.()
-    }
     if(chapter<9&&w.hp>0&&(chapter!==0||!f.skip))award('chapter',chapter)
     if(chapter===chapters.length-1){
      menu('end')
      const slot=checkpointSlot(save)
      if(slot)try{localStorage.removeItem(slot)}catch{}
-    }else if(chapter===9&&save.preview){
-     // Continue the separate journey without replacing either the original
-     // campaign or a later chapter already reached through a side ticket.
-     const previous=checkpointSlot(save)
-     let onward:Visit|undefined
-     try{
-      onward=readVisit(localStorage.getItem(journeySlot))
-     }catch{}
-     void start(onward&&onward.chapter>chapter?{...onward,preview:true}:{chapter:chapter+1,preview:true},false,previous)
     }else void start({chapter:chapter+1,preview:save.preview},chapter===0&&elapsed>=78&&!f.skip)
     return
    }

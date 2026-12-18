@@ -1,6 +1,3 @@
-import {tideCaption,tideText} from './tide-copy.ts'
-import {phrases} from './echo-copy.ts'
-import {libretto} from './filo-copy.ts'
 import text from './theatre-text.json' with {type:'json'}
 
 // Keep the stage directions and speaker labels in the original theatre script.
@@ -23,18 +20,6 @@ const captions:Record<string,string[]>={
  "sw":["Nasikia sauti yangu kwenye kifaa cha kuongoza gari. “Usigeuke.”","Ardhi ilipasuka. Wakati ukabaki mzima.","Ni nani aliyewaamsha wanajeshi?","Nasikia mdundo wa besi upande wa pili.","Subiri… wote wananitazama mimi?","Wewe ndiye uliyekuwa tiketi.","Hiki ni chumba changu… Lakini ni kipi kati ya hivi?","Nitapeleka Mirihi ukurasa waliotaka kuufuta.","Tulikuwa na majina.","Waliuza muda wetu.","Bado tuko hapa."]
 }
 export function newCaption(lang:string,key:string):string|undefined{
- // Finale cues share the exact text already displayed in each chapter.
- switch(key){
-  case 'tide.roof':return tideText(lang).water[4]
-  case 'tide.dawn':return tideText(lang).press[5]
-  case 'echo.current':return phrases(lang)[4]
-  case 'echo.hour':return phrases(lang)[13]
-  case 'echo.masks':return phrases(lang)[19]
-  case 'filo.portal':return libretto(lang).portal
-  case 'filo.alone':return libretto(lang).alone
-  case 'filo.together':return libretto(lang).together
- }
- if(key.startsWith('ada.'))return tideCaption(lang,key)
  if(/^theatre\.(0[1-9]|10)$/.test(key))
   return Object.hasOwn(text,lang)?text[lang as keyof typeof text].lines[Number(key.slice(8))-1]:undefined
  const i=keys.indexOf(key)

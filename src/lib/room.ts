@@ -47,7 +47,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const el=r.domElement,host=dialog.querySelector<HTMLElement>('#world')!,tags=dialog.querySelector<HTMLElement>('#tags')!,buttons=dialog.querySelector<HTMLElement>('#controls')!
  host.append(el)
  let intro:ReturnType<typeof classic>|undefined
- if(progress&&document.documentElement.hasAttribute('data-arriving')){
+ if(progress&&!dialog.hasAttribute('data-returning')&&document.documentElement.hasAttribute('data-arriving')){
   try{intro=classic(r,dialog,reduced,()=>{intro=undefined})}
   catch{delete dialog.dataset.classic}
  }
@@ -279,7 +279,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const sash=button('',()=>change('sash')),shade=button('',()=>change('window')),hour=button('',()=>change('lamp'))
  const trip=fishing(dialog,s,c,targets.window,reduced,t,engaged,moveStudio,()=>{
   cancelInput();focus('window');terrace.focus({preventScroll:true})
- })
+ },()=>lite)
  function balcony(){
   if(mode==='balcony'||crossing)return
   dismissWalkTip();resetSensors();cancelInput()
@@ -529,6 +529,8 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(e.key==='Escape'&&e.repeat){e.preventDefault();return}
   if(e.target===level.select)return
   const k=e.key.toLowerCase(),hidden=dialog.classList.contains('clean')
+  if(mode==='balcony'&&trip.diving()&&e.code==='KeyH')return
+  if(mode==='balcony'&&e.code==='Enter'&&e.repeat){e.preventDefault();return}
   if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.code==='KeyH'||(hidden&&(e.code==='Enter'||e.code==='Space')))){
    e.preventDefault();if(!e.repeat)clean(!hidden);return
   }
@@ -655,6 +657,10 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   }else if(mode==='balcony'){
    if(sticks)trip.drag(dt*(sticks.right+sticks.lookX),dt*(sticks.forward-sticks.lookY))
    trip.advance(dt,keys,aim)
+   if(trip.render(r,c.aspect,dt,keys)){
+    if(running)frame=requestAnimationFrame(draw)
+    return
+   }
   }else if(free||reduced){
    c.position.lerp(goal,reduced?1:1-Math.exp(-dt*24))
    aim.copy(look)
@@ -866,5 +872,17 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  })
  el.addEventListener('webglcontextrestored',()=>{lightRoom();reflect.invalidate();lost=false;status.textContent='';state()})
  window.addEventListener('resize',resize);resize();home();motionPath.update(2,c.position,aim,goal,look)
+ // Start only once the room has its first view. Keep the same downloads
+ // alive when the mirror pauses the studio and while navigating Domain.
+ let warm:AbortController|undefined
+ function prepareGame(){
+  if(warm&&!warm.signal.aborted)return
+  warm=new AbortController()
+  const {signal}=warm
+  void import('./crossing/game-preload').then(({warmGame})=>warmGame(signal,document.documentElement.lang)).catch(()=>{})
+ }
+ window.addEventListener('pagehide',()=>warm?.abort())
+ window.addEventListener('pageshow',prepareGame)
+ prepareGame()
  return {padMotion,padConfirm,mouseDevice,keyboard,awardsView:()=>wall.viewer(r,()=>s.environment,()=>running,reduced),balcony,cancelView,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
 }

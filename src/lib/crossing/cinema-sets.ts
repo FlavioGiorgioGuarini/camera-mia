@@ -5,6 +5,7 @@ import {doors} from './cinema-doors'
 import {gateZ,thresholdZ,lobbyExit,side,doorZ,hinge,spans,backZ} from './cinema-camera'
 import {puppet} from './cinema-puppet'
 import {dance} from './club-dance'
+import {entrySprite} from './club-preview.ts'
 import {clubRig} from './club-rig'
 import * as T from 'three'
 import {festival,number,paint} from './cinema-films'
@@ -233,12 +234,40 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
   b.put(0,black,-14.2,-2.36,-9,2,2.5,8)
   // NOCTURNE's original four-cell AtlasTexture. One plane on the deck,
   // in front of the clock. The changing UV never moves the soles off stage.
-  const atlas=new T.TextureLoader().load(base+'crossing/gianluca-dance.png')
-  atlas.colorSpace=T.SRGBColorSpace;atlas.repeat.x=.25
+  let closed=false
+  const loader=new T.TextureLoader()
+  function prepare(t:T.Texture){
+    t.colorSpace=T.SRGBColorSpace;t.repeat.x=.25
+    t.magFilter=T.NearestFilter
+    return t
+  }
+  let atlas=prepare(new T.Texture())
   const guest=new T.Mesh(new T.PlaneGeometry(2.46,3.28),
     new T.MeshBasicMaterial({map:atlas,alphaTest:.42,toneMapped:false}))
   guest.name='Gianluca · NOCTURNE'
   guest.rotation.y=PI/2;guest.position.set(-13.65,.365,-9);p.add(guest)
+  async function original(){
+    for(let i=0;i<2&&!closed;i++){
+      try{
+        const full=prepare(await loader.loadAsync(base+'crossing/gianluca-dance.png'))
+        if(closed){full.dispose();return}
+        full.offset.copy(atlas.offset)
+        const old=atlas
+        guest.material.map=atlas=full
+        old.dispose();return
+      }catch{if(i===0&&!closed)await new Promise(ok=>setTimeout(ok,1100))}
+    }
+  }
+  async function start(){
+    // Both boot assets are embedded in this chapter. The original sprite
+    // replaces the small atlas at the exact same cell when it is decoded.
+    const [small]=await Promise.all([loader.loadAsync(entrySprite),crowd.start()])
+    if(closed){small.dispose();return []}
+    atlas.dispose()
+    guest.material.map=atlas=prepare(small)
+    void original()
+    return [small]
+  }
   panel(p,-13.6,2.39,-9,3.6,.64,'Gianluca','#160f29','#8affef',PI/2)
   panel(p,-13.13,-1.58,-9,5.8,.86,'GNLC TATOO','#180d2b','#efff60',PI/2)
   for(const s of [-1,1]){
@@ -284,7 +313,7 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
     rig(beat*2,turn,gain,music)
     crowd.move(seconds,turn,shot,music)
   }
-  return {p,animate,start:crowd.start,dispose:crowd.dispose}
+  return {p,animate,start,dispose(){closed=true;crowd.dispose()}}
 }
 export {doorZ,side}
 export function lobby(parent:T.Scene,copy:CinemaText,high:boolean){

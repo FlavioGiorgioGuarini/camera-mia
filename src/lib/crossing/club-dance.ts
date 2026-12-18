@@ -6,6 +6,7 @@ import type {World} from './api'
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js'
 import {base} from '../base.ts'
 import {choreography,paintShader,poseBank} from './club-pose.ts'
+import {entryRig} from './club-preview.ts'
 const {cos,sin,PI}=Math
 const TAU=2*PI
 const smooth=T.MathUtils.smoothstep
@@ -101,7 +102,20 @@ function instances(parent:T.Group,gltf:GLTF,kind:'biped'|'ob',dancers:Dancer[],h
   }
   for(const part of parts)part.instanceMatrix.needsUpdate=true
  }
- return {update,dispose:bank.dispose}
+ if(!parts.length)throw Error('Missing club mesh')
+ function replace(spots:Dancer[]){
+  // Keep the other instances on screen until their own exact GLB is ready.
+  const taken=new Set(spots)
+  dancers=dancers.filter(d=>!taken.has(d))
+  locked=false
+  for(const p of parts){
+   p.count=dancers.length
+   dancers.forEach((v,i)=>p.setColorAt(i,new T.Color(v.color)))
+   if(p.instanceColor)p.instanceColor.needsUpdate=true
+   p.visible=p.count>0
+  }
+ }
+ return {update,replace,dispose:bank.dispose}
 }
 
 function guest(parent:T.Group,model:GLTF,name:string){
@@ -179,33 +193,61 @@ export function dance(parent:T.Group,high:boolean,w:World){
  let music:ClubFrame={beat:0,low:0,air:0,hit:0,drive:0},turn=0
  const still={...music}
  const drive=()=>w.reduced?0:music.drive*(1-turn)
+ let preview:ReturnType<typeof instances>|undefined
  async function load(name:string,spots?:Dancer[]){
   const signal=cancel.signal
   const controller=new AbortController(),close=()=>controller.abort()
-  const timeout=window.setTimeout(()=>controller.abort(),30000)
+  // Count idle time, not the duration of a healthy transfer on a slow link.
+  let timeout=window.setTimeout(close,18000)
   signal.addEventListener('abort',close,{once:true})
   try{
    const url=base+'crossing/club/'+name+'.glb'
    const r=await fetch(url,{signal:controller.signal})
    if(!r.ok)throw Error(name+' '+r.status)
-   const model=await loader.parseAsync(await r.arrayBuffer(),'')
+   const reader=r.body?.getReader(),chunks:Uint8Array<ArrayBuffer>[]=[]
+   if(reader)for(;;){
+    const {value,done}=await reader.read()
+    if(done)break
+    clearTimeout(timeout);timeout=window.setTimeout(close,18000)
+    chunks.push(value as Uint8Array<ArrayBuffer>)
+   }
+   const bytes=reader?await new Blob(chunks).arrayBuffer():await r.arrayBuffer()
+   chunks.length=0
+   clearTimeout(timeout)
+   if(signal.aborted)return
+   const model=await loader.parseAsync(bytes,'')
    if(signal.aborted){discard(model.scene);return}
    const part=spots?instances(parent,model,name==='biped'?'biped':'ob',spots,high):guest(parent,model,name)
    parts.push(part);part.update(music,turn,drive())
-   if(spots)footprints(parent,spots)
+   if(spots){preview?.replace(spots);preview?.update(music,turn,drive())}
    else if(name!=='glitched-skull')footprints(parent,[guests[name==='mf-doom'?0:1]])
-  }catch(e){if(!signal.aborted)console.warn('CINE XVII',name,e)}
+   return true
+  }catch(e){if(!signal.aborted)console.warn('CINE XVII',name,e);return false}
   finally{clearTimeout(timeout);signal.removeEventListener('abort',close)}
  }
- let limit=0
- function start(){
-  // No club transfer on a cinema checkpoint. Keep the entrance playable
-  // on a slow connection and allow the remaining models to stream in.
-  const jobs=[load('biped',robots),load('ob-lod',high?heavy.slice(3):heavy),
-    load('glitched-skull'),load('mf-doom'),load('doom-eternal-slayer')]
-  if(high)jobs.push(load('ob',heavy.slice(0,3)))
-  const done=Promise.all(jobs).then(()=>{clearTimeout(limit)})
-  return Promise.race([done,new Promise<void>(ok=>{limit=window.setTimeout(ok,8000)})]).then(()=>[])
+ async function start(){
+  // The actual Biped skeleton, reduced geometry and source animation ship
+  // with the chapter. No network request can leave the dance floor empty.
+  const bytes=Uint8Array.from(atob(entryRig),c=>c.charCodeAt(0))
+  const rig=await loader.parseAsync(bytes.buffer,'')
+  if(cancel.signal.aborted){discard(rig.scene);return []}
+  preview=instances(parent,rig,'biped',dancers,high)
+  preview.update(music,turn,drive())
+  footprints(parent,dancers)
+  const jobs:[string,Dancer[]?][]=[['ob-lod',high?heavy.slice(3):heavy],['biped',robots],
+    ['mf-doom'],['glitched-skull'],['doom-eternal-slayer']]
+  if(high)jobs.push(['ob',heavy.slice(0,3)])
+  const retried=new Set<string>()
+  async function stream(){
+   while(jobs.length&&!cancel.signal.aborted){
+    const row=jobs.shift()!
+    if(!await load(...row)&&!retried.has(row[0])){
+     retried.add(row[0]);jobs.push(row)
+    }
+   }
+  }
+  void stream();void stream()
+  return []
  }
  function move(seconds:number,amount:number,shot:number,frame:ClubFrame){
   turn=amount
@@ -216,8 +258,9 @@ export function dance(parent:T.Group,high:boolean,w:World){
   if(turn===1)stopped??=frame
   else stopped=undefined
   music=w.reduced?still:stopped??frame
+  preview?.update(music,turn,drive())
   for(const part of parts)part.update(music,turn,drive())
  }
- function dispose(){cancel.abort();clearTimeout(limit);for(const part of parts)part.dispose()}
+ function dispose(){cancel.abort();preview?.dispose();for(const part of parts)part.dispose()}
  return {start,move,dispose}
 }

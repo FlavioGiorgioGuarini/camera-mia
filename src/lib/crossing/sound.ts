@@ -68,7 +68,7 @@ export function orchestra(lang:string){
   }
  }
  const load=async(name:string,signal=abort.signal)=>{
-  const response=await fetch(base+'crossing/'+name+'.mp3',{signal})
+  const response=await fetch(base+'crossing/'+name+'.mp3',{signal,priority:name==='hard-core-techno-380591'||name==='garage-redline'?'high':'auto'})
   if(!response.ok)throw Error('Missing audio '+name)
   return ctx.decodeAudioData(await response.arrayBuffer())
  }
@@ -92,8 +92,12 @@ export function orchestra(lang:string){
   if(!track)return
   const {channel,node}=track;ramp(channel.gain,0,duration);node.stop(ctx.currentTime+duration*5.5);track=undefined
  }
+ let intro:AudioBuffer|undefined
  function raveTime(){
-  if(last==='rave'&&cue)return offset+(stopped?0:ctx.currentTime-start)
+  if(last==='rave'&&cue){
+   const seconds=offset+(stopped?0:ctx.currentTime-start)
+   return cue===intro?seconds%cue.duration:seconds
+  }
  }
  function cutoff(){
   return Math.min(ctx.sampleRate*.48,245*Math.pow(86,open))
@@ -115,9 +119,9 @@ export function orchestra(lang:string){
   raveGain=level
   if(track&&cue&&track.node.buffer===cue)ramp(track.channel.gain,level,.064)
  }
- function begin(){
+ function begin(join=false){
   if(stopped||holding||!cue)return
-  fade(projection?.035:.2)
+  fade(join?.015:projection?.035:.2)
   const channel=ctx.createGain();channel.gain.value=0
   if(last==='rave'){
    // Muffle the music behind the closed slats. A slow decode or a resumed
@@ -131,24 +135,47 @@ export function orchestra(lang:string){
   // Close the 122nd bar after the echo. Use the same boundary as the dance grid.
   const end=last==='rave'?Math.min(cue.duration,8006103/44100):cue.duration
   track={node:source(cue,channel,true,offset,end),channel}
-  ramp(channel.gain,last==='rave'?raveGain:1,projection?.038:last==='rave'?.63:.28)
+  ramp(channel.gain,last==='rave'?raveGain:1,join?.015:projection?.038:last==='rave'?.17:.28)
  }
- function music(name:string){
+ function music(name:string,lead?:string){
   if(last===name)return
   const film=name.startsWith('reel-')
   // Do not let the previous score leak into a slow-loading projection.
   if(projection||film)fade(.035)
   projection=film;holding=false;head=0
   shutter=undefined;open=0;raveGain=name==='rave'?.7:1;last=name;cue=undefined;offset=0;start=ctx.currentTime
+  intro=undefined
   const key=++id
   levels(vol,enabled,silent)
   if(!name){fade();return}
   if(name==='cinema'&&corridor){cue=corridor;begin();return}
-  void load(name==='rave'?'hard-core-techno-380591':name).then(b=>{
-   if(key!==id)return
-   if(name==='cinema')corridor=b
-   cue=b;begin()
-  }).catch(()=>{if(key===id)fade()})
+  // The actual first 16 beats travel with the club chunk. No request or
+  // extra user gesture is needed if the 182 s recording takes time to arrive.
+  if(name==='rave'&&lead?.startsWith('data:')){
+   const bytes=Uint8Array.from(atob(lead.slice(lead.indexOf(',')+1)),c=>c.charCodeAt(0))
+   void ctx.decodeAudioData(bytes.buffer).then(b=>{
+    if(key!==id||cue)return
+    intro=cue=b;begin()
+   }).catch(()=>{})
+  }
+  async function play(attempt=0){
+   if(key!==id||abort.signal.aborted)return
+   try{
+    const b=await load(name==='rave'?'hard-core-techno-380591':name)
+    if(key!==id)return
+    if(name==='cinema')corridor=b
+    const join=!!intro
+    if(join)offset=raveTime()??0
+    intro=undefined
+    cue=b;begin(join)
+   }catch{
+    if(key!==id||abort.signal.aborted)return
+    if((name==='rave'||name==='garage-redline')&&attempt<3)
+     window.setTimeout(()=>void play(attempt+1),1000*2**attempt)
+    else if(!cue)fade()
+   }
+  }
+  void play()
  }
  // The projector stops while the viewer is turned away. Seek on a late
  // decode, after a pause or after a long frame on a slower phone.
@@ -483,7 +510,7 @@ export function orchestra(lang:string){
   if(!stopped)return
   stopped=false;start=ctx.currentTime;levels(vol,enabled,silent);begin();perform()
  }
- function clear(){cancelCast();pause();takesGuest={};italian=false;stage=cast=alien=reference=local=undefined;faces={};under=0;endUtterance();current='';token++;id++;last='';solo=dialogue=duet=cue=corridor=undefined;offset=head=0;projection=holding=false}
+ function clear(){cancelCast();pause();takesGuest={};italian=false;stage=cast=alien=reference=local=undefined;faces={};under=0;endUtterance();current='';token++;id++;last='';solo=dialogue=duet=cue=corridor=intro=undefined;offset=head=0;projection=holding=false}
  const sound:World['sound']=(kind,pan=0)=>{
   if(stopped||vol<=0)return
   const [hz,length,amp,cut]={

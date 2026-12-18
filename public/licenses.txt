@@ -604,3 +604,18 @@ The booth adds animated deck controls, meters and hand contact.
 The guest lines on Mars and at Porta XII are new synthetic voices made locally with Qwen3-TTS VoiceDesign. No involvement or endorsement by the depicted individuals is implied.
 https://creativecommons.org/licenses/by/4.0/
 https://sketchfab.com/licenses
+
+CAMERA MIA / ABYSS
+Model credits as listed on Sketchfab, CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Reaper Leviathan · patrat623 · Subnautica / Unknown Worlds
+https://sketchfab.com/3d-models/reaper-leviathan-dfbe936f6fcb40f79bef4d0de6d83a27
+Converted from the supplied FBX to glTF. Additional movement layered on its rig.
+Sci Fi Weapon. Gameready Gun / Rifle. · gbarzu
+https://sketchfab.com/3d-models/sci-fi-weapon-gameready-gun-rifle-eca46c628f49410081eb73391c62b4ca
+Converted from the supplied Blender source, maps packed for WebGL and new recoil animation.
+Game Cube - Mario Party 7 - Bullet Bill · siouxsiepikachu · Nintendo / Hudson Soft
+https://sketchfab.com/3d-models/game-cube-mario-party-7-bullet-bill-72b3828b25094cb596b7c1417ac24628
+Converted from FBX with original textures, reoriented and animated in flight.
+Rights in pre-existing characters remain with their respective owners. No endorsement implied.
+Music · Horror Trailer / Apalonbeats · 576252 · supplied MP3, continuous loop

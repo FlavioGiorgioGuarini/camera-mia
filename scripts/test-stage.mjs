@@ -45,10 +45,7 @@ const roles={
     smoke:'second afterSecond mirror',lady:'way',pilot:'mach1 mach2 mach3 mach4 mach5 mach6 mach7 mach8 mach9 mach10',
     guest1:'guest1',guest2:'guest2'},
  7:{greyA:'save echo',greyB:'home'},
- 8:{curtain:'door'},
- 10:{traveller:'tide.roof'},11:{traveller:'tide.dawn'},12:{ada:'ada.1 ada.2 ada.3 ada.4'},
- 13:{traveller:'echo.current'},14:{traveller:'echo.hour'},15:{traveller:'echo.masks'},
- 16:{traveller:'filo.portal'},17:{traveller:'filo.alone filo.together'}
+ 8:{curtain:'door'}
 }
 const ix='flavio violin mask1 mask2 mask1 stalls flavio mask2 violin flavio'.split(' ')
 const sheets=[
@@ -85,7 +82,7 @@ function testLocale(lang){
  for(const field of menu)assert.ok(copy[field]?.trim(),lang+' '+field)
  assert.equal(copy.names,names)
  assert.equal(tagName(lang,'traveller'),traveller)
- assert.ok(newCaption(lang,'ada.4').includes(tagName(lang,'ada')),lang)
+ assert.equal(newCaption(lang,'ada.4'),undefined)
  const cast=new Map(),lines=speech(lang),meeting=encounterText(lang)
  for(const [id,byRole] of Object.entries(roles)){
   const chapter=Number(id),coverage=new Set()
@@ -100,7 +97,7 @@ function testLocale(lang){
   }
   for(const key of Object.keys(chapterDub(chapter,lang)?.lines??{}))assert.ok(coverage.has(key),lang+' '+key)
  }
- assert.equal(cast.size,20);assert.equal(new Set(cast.values()).size,20,lang)
+ assert.equal(cast.size,19);assert.equal(new Set(cast.values()).size,19,lang)
  check(lang,2,'','VAFFANCULO!','legion',cast.get('legion'))
  const sea=ferry(lang).speech
  for(const [i,[,,who,en]] of dialogue.entries()){
@@ -128,7 +125,7 @@ globalThis.document={createElement(type){
 }}
 try{
  for(const lang of Object.keys(domain))testLocale(lang)
- assert.equal(props.size,26);assert.equal(new Set(props.values()).size,26)
+ assert.equal(props.size,25);assert.equal(new Set(props.values()).size,25)
  printCaption(el,9,'','Plain text','en')
  assert.equal(el.textContent,'Plain text');assert.equal(el.children.length,0)
  printCaption(el,9,'','','en');assert.equal(el.textContent,'')
@@ -139,4 +136,4 @@ try{
  if(original===undefined)delete globalThis.document
  else globalThis.document=original
 }
-console.log('PASS ·',checked,'captions, 14 locales, 26 distinct props, both masks, voice labels and stage menus')
+console.log('PASS ·',checked,'captions, 14 locales, 25 distinct props, both masks, voice labels and stage menus')

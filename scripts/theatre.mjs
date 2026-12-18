@@ -6,7 +6,7 @@ import {floor,fragments,reach} from '../src/lib/crossing/theatre-map.ts'
 import {labels} from '../src/lib/crossing/messages.ts'
 import {chapters,chapterLinks,entryLinks,chapterNumber,readVisit,checkpointSlot,slot,theatreSlot,sideVisit} from '../src/lib/crossing/chapters.ts'
 
-assert.equal(chapterNumber(10),'10')
+assert.equal(chapterNumber(9),'09')
 assert.equal(new Set(chapters.map(c=>c.key)).size,chapters.length)
 assert.equal(chapterLinks[0],'#domain')
 assert.equal(chapters[8].key,'bari')
@@ -17,12 +17,16 @@ for(const bad of ['#domain-0','#domain-09','#domain--9','#domain-18','#domain-1x
 for(const bad of [null,'{','{"chapter":-1}','{"chapter":18}','{"chapter":"9"}'])assert.equal(readVisit(bad),undefined)
 assert.deepEqual(readVisit('{"chapter":8,"data":{"at":267}}'),{chapter:8,data:{at:267}})
 assert(entryLinks.includes('#domain-0'))
-assert(entryLinks.includes('#domain-10'))
-assert(entryLinks.includes('#domain-17'))
-assert(!entryLinks.includes('#domain-18'))
-assert.equal(chapters.length,18)
-assert.notEqual(checkpointSlot({chapter:10,preview:true}),slot)
-assert.notEqual(checkpointSlot({chapter:10,preview:true}),theatreSlot)
+assert.equal(chapters.length,10)
+assert.equal(chapters.at(-1).key,'theatre')
+for(let chapter=10;chapter<=18;chapter++){
+ assert(!entryLinks.includes('#domain-'+chapter))
+ const raw=JSON.stringify({chapter,data:{v:1}})
+ assert.equal(readVisit(raw),undefined)
+ assert.equal(sideVisit(raw),undefined)
+ assert.equal(checkpointSlot({chapter}),undefined)
+ assert.equal(checkpointSlot({chapter,preview:true}),undefined)
+}
 assert.equal(checkpointSlot({chapter:9}),slot)
 assert.equal(checkpointSlot({chapter:9,preview:true,data:{tour:true}}),undefined)
 assert.equal(checkpointSlot({chapter:5,preview:true}),undefined)
@@ -134,6 +138,8 @@ for(const [lang,t] of Object.entries(script)){
  const copy=labels(lang)
  assert.equal(copy.names.length,chapters.length,lang)
  assert.equal(copy.names[9],theatreMenu(lang).title,lang)
+ assert.equal(copy.end,theatreMenu(lang).title,lang)
+ assert.equal(copy.final,theatreMenu(lang).won,lang)
  assert(copy.startSea&&copy.restartSea&&copy.prologue)
  assert(t.lines.every(line=>line.split(' · ')[1]?.trim()),lang)
  assert.match(theatreMenu(lang).warning,/2026/,lang)

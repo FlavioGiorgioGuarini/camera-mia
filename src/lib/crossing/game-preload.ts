@@ -1,0 +1,159 @@
+import {base} from '../base'
+import {graphics,compactDevice} from '../graphics-profile'
+import {lightScene} from './quality'
+import {chapters,readVisit,slot} from './chapters'
+import {flightTake,voicePlan} from './dialogue-mix'
+import {chapterDub} from './dub-cast'
+import takes from './takes.json'
+import {preloadFleet} from './rome-fleet'
+
+type Network=EventTarget&{saveData?:boolean;type?:string;effectiveType?:string;downlink?:number}
+const connection=()=> (navigator as Navigator&{connection?:Network}).connection
+function limited(){
+ const net=connection()
+ return navigator.onLine===false||net?.saveData||net?.type==='cellular'||
+  /2g|3g/.test(net?.effectiveType??'')||(net?.downlink??10)<2
+}
+
+function resume(){
+ try{return readVisit(localStorage.getItem(slot))?.chapter??0}catch{return 0}
+}
+
+// Use the game's URLs, including its language fallback. The normal HTTP
+// cache can serve these straight to Three and the mixer, without decoding
+// a single image, mesh or audio buffer while the portfolio is on screen.
+function plan(first:number,lang:string,lite:boolean){
+ const start=first===2?[3,2]:[first,first+1]
+ const order=[...new Set([...start,...chapters.map((_,id)=>id)])]
+  .filter(id=>id>=0&&id<chapters.length)
+ const files=new Set<string>()
+ const audio=(...songs:(string|undefined)[])=>{
+  for(const name of songs)if(name)files.add('crossing/'+name+'.mp3')
+ }
+ const add=(...paths:string[])=>paths.forEach(path=>files.add(path))
+ const club=()=>add('crossing/gianluca-dance.png','crossing/hard-core-techno-380591.mp3','crossing/club/ob-lod.glb')
+ // CINE XVII starts as soon as the player leaves Rome. Its preview rig
+ // and audio intro ship inside the route, so prepare that route first.
+ if(first===2||first===3){
+  club()
+  add('crossing/club/biped.glb','crossing/club/mf-doom.glb')
+ }
+ for(const id of order){
+  const voice=voicePlan(id,lang,Object.hasOwn(takes,lang))
+  audio(flightTake(id,lang)??voice.bank,voice.duet,voice.martian)
+  switch(id){
+   case 0:audio('sea','wave');break
+   case 1:
+    audio('forest','drive','chase','rupture')
+    for(const file of ['unwired','dermis','pores','grain'])
+     add('crossing/night/'+file+(lite?'-lite':'')+(file==='unwired'?'.glb':'.webp'))
+    break
+   case 2:
+    audio('rome','garage/giudizio','legion-reply','escape')
+    add('crossing/garage/keypad.glb','crossing/garage/elevator.glb')
+    break
+   case 3:club();audio('cinema');break
+   case 4:audio('flight');break
+   case 5:audio('fold','white');break
+   case 6:
+    audio('descent','temple','nova')
+    add('guest/take1.mp3','guest/take2.mp3','orbit/grey.glb','orbit/skiff.glb','orbit/Diffuse.webp','orbit/nor_gl.webp','orbit/Displacement.webp')
+    break
+   case 7:audio('repair');break
+   case 8:audio('adriatic','oldtown');add('bari/bari.json');break
+   case 9:audio('curtain',!voice.bank?chapterDub(9,'it')?.bank:undefined);break
+  }
+ }
+ // Larger subsequent assets cannot delay the initial cue of another level.
+ for(const id of order){
+  if(id===2){
+   add('crossing/garage/factory.glb','crossing/garage/bruno.glb')
+   audio('garage-redline','garage/hellcat')
+  }
+  if(id===3){
+   for(const name of ['biped','mf-doom','glitched-skull','doom-eternal-slayer'])add('crossing/club/'+name+'.glb')
+   if(!lite)add('crossing/club/ob.glb')
+  }
+  if(id===6)add('guest/shrk.glb','guest/dog.glb','orbit/booth106.glb')
+ }
+ add('abyss/horror-trailer-576252.mp3','abyss/bullet.glb','abyss/reaper.glb','abyss/rifle.glb')
+ return {order,files}
+}
+
+async function prime(file:string,signal:AbortSignal){
+ const network=new AbortController(),cancel=()=>network.abort()
+ signal.addEventListener('abort',cancel,{once:true})
+ let timer=setTimeout(cancel,18000)
+ try{
+  const response=await fetch(base+file,{priority:'low',signal:network.signal})
+  if(!response.ok){await response.body?.cancel();return}
+  if(!response.body){await response.arrayBuffer();return}
+  const reader=response.body.getReader()
+  while(!(await reader.read()).done){
+   clearTimeout(timer);timer=setTimeout(cancel,18000)
+  }
+ }finally{clearTimeout(timer);signal.removeEventListener('abort',cancel)}
+}
+
+function idle(){
+ return new Promise<void>(resolve=>{
+  if(typeof requestIdleCallback==='function')requestIdleCallback(()=>resolve(),{timeout:1300})
+  else setTimeout(resolve,80)
+ })
+}
+
+// Room and chapter entry share one job. A chapter jump reorders unstarted
+// files only. In-flight downloads keep their place and no scenes are built.
+function session(){
+ const stop=new AbortController(),{signal}=stop,owners=new Set<AbortSignal>()
+ let routes:number[]=[],assets:string[]=[],work:Promise<void>|undefined
+ const visited=new Set<number|string>()
+ const net=connection()
+ function check(){if(limited())stop.abort()}
+ async function process<T extends number|string>(next:()=>T|undefined,load:(key:T)=>Promise<unknown>){
+  while(!signal.aborted){
+   await idle()
+   if(signal.aborted||limited())return
+   if(document.hidden){await new Promise(r=>setTimeout(r,950));continue}
+   const key=next()
+   if(key===undefined)return
+   if(visited.has(key))continue
+   visited.add(key)
+   try{await load(key)}catch{/* The normal route can retry. */}
+  }
+ }
+ const finished=()=>{
+  net?.removeEventListener?.('change',check)
+  work=undefined
+  for(const owner of owners)owner.removeEventListener('abort',release)
+  owners.clear()
+ }
+ function release(this:AbortSignal){
+  owners.delete(this)
+  if(!owners.size)stop.abort()
+ }
+ function join(owner:AbortSignal,lang:string,chapter:number){
+  const {order,files}=plan(chapter,lang,lightScene(graphics(),compactDevice()))
+  routes=order.filter(i=>!visited.has(i))
+  assets=[...files].filter(path=>!visited.has(path))
+  if(owners.has(owner)||!work&&!routes.length&&!assets.length)return work
+  owners.add(owner);owner.addEventListener('abort',release,{once:true})
+  if(!work){
+   net?.addEventListener?.('change',check)
+   work=Promise.allSettled([
+    preloadFleet(signal),
+    process(()=>routes.shift(),i=>chapters[i].load()),
+    process(()=>assets.shift(),file=>prime(file,signal))
+   ]).then(finished)
+  }
+  return work
+ }
+ return {join,signal}
+}
+
+let active:ReturnType<typeof session>|undefined
+export async function warmGame(signal:AbortSignal,lang:string,chapter=resume()){
+ if(signal.aborted||limited())return
+ if(!active||active.signal.aborted)active=session()
+ return active.join(signal,lang,chapter)
+}

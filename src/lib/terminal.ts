@@ -20,6 +20,9 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
  let available=false,started=false
  delete root.dataset.wake
  delete root.dataset.stalled
+ // A direct chapter link has no studio renderer to resume. Show only the
+ // room progress until its first frame, without rebooting the Mac on Esc.
+ if(returnFromGame&&!finale)visit.dataset.returning=''
  root.dataset.arriving='active'
  if(!visit.open)visit.showModal()
  visit.focus({preventScroll:true})
@@ -34,6 +37,7 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
   clearTimeout(watchdog)
   desk.hidden=true
   delete root.dataset.arriving
+  delete visit.dataset.returning
   visit.focus({preventScroll:true})
  }
  function enter(){
@@ -100,6 +104,7 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
  }
  function unavailable(){
   if(root.dataset.arriving!=='active'||target===100)return
+  delete visit.dataset.returning
   loading.abort()
   visit.dispatchEvent(new Event('classic-release'))
   target=100

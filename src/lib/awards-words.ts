@@ -182,7 +182,7 @@ const packs:Record<string,string[]>={
   "Mezza storia|Ultima pagina|Mezzo scheletro|Luce in sala|Oltre la metà|Prima schivata|Tre assalti|Costellazione|Muro del suono|Volo ipersonico|Senza un graffio|Per un soffio",
   "Completa il prologo.|Completa il capitolo #.|Esamina «#» nella stanza.|Pesca # dal balcone.|Suona # pad diversi del Push.|Apri il passaporto di scena.|Attiva la vista esplosa.|Raccogli # fogli nella selva.|Raccogli sei ossa del gigante.|Visita una sala del cinema.|Visita nove sale del cinema.|Supera la prima fase sul caccia.|Supera le tre fasi sul caccia.|Raccogli nove fogli nel vuoto.|Arriva al Petruzzelli con 1200 HP.|Arriva al Petruzzelli con 120 HP o meno.",
   "Cartografo dell’eco|Ore restituite|Tracce di mani|Sole condiviso|Compagno di ieri|Passa la bacchetta|Fuori sincrono|Tema ritrovato|Assolo|Tutti insieme|Cerchio chiuso|Due destini",
-  "Guida la barca seguendo gli echi.|Restituisci tempo alla squadra della tipografia.|Collega gli strumenti alle voci di chi li ha creati.|Bilancia la luce tra i quartieri.|Collabora con la tua eco in stazione.|Cedi la direzione al coro.|Sfuggi alla copia che ti anticipa.|Ricomponi il tema nella stanza.|Ottieni il finale solista.|Ottieni il finale corale.|Completa i capitoli da I a XVII.|Scopri entrambi i finali."
+  "Guida la barca seguendo gli echi.|Restituisci tempo alla squadra della tipografia.|Collega gli strumenti alle voci di chi li ha creati.|Bilancia la luce tra i quartieri.|Collabora con la tua eco in stazione.|Cedi la direzione al coro.|Sfuggi alla copia che ti anticipa.|Ricomponi il tema nella stanza.|Ottieni il finale solista.|Ottieni il finale corale.|Completa i capitoli da I a IX.|Scopri entrambi i finali."
  ],
  "en":[
   "Mythic|Anomaly|Unique|Theoretical rarity|Secret trophy|Coming soon|In progress|All|Export|Import|Chapter|Room|Invalid progress file|Progress merged",
@@ -198,7 +198,7 @@ const packs:Record<string,string[]>={
   "Half the story|Last page|Half a skeleton|House lights|Past halfway|First dodge|Three strikes|Constellation|Sound barrier|Hypersonic|Not a scratch|By a thread",
   "Finish the prologue.|Complete chapter #.|Inspect “#” in the room.|Fish up # from the balcony.|Play # different Push pads.|Open the prop passport.|Activate the exploded view.|Collect # pages in the forest.|Collect six of the giant’s bones.|Visit a screening room.|Visit nine screening rooms.|Survive the first jet phase.|Survive all three jet phases.|Collect nine pages in the void.|Reach the theatre with 1200 HP.|Reach the theatre with at most 120 HP.",
   "Mapping echoes|Hours returned|Handprints|Shared sunlight|Yesterday’s companion|Pass the baton|Out of sync|A familiar theme|Solo|In chorus|Full circle|Two destinies",
-  "Steer the boat by following echoes.|Give time back to the print crew.|Match tools to the voices of their makers.|Balance light between districts.|Work with your echo at the station.|Let the choir take the lead.|Escape the copy that moves ahead of you.|Rebuild the theme in the room.|Reach the solo ending.|Reach the choral ending.|Complete chapters I through XVII.|Discover both endings."
+  "Steer the boat by following echoes.|Give time back to the print crew.|Match tools to the voices of their makers.|Balance light between districts.|Work with your echo at the station.|Let the choir take the lead.|Escape the copy that moves ahead of you.|Rebuild the theme in the room.|Reach the solo ending.|Reach the choral ending.|Complete chapters I through IX.|Discover both endings."
  ],
  "fr":[
   "Mythique|Anomalie|Unique|Rareté théorique|Trophée secret|À venir|En cours|Tous|Exporter|Importer|Chapitre|Chambre|Fichier de progression invalide|Progressions fusionnées",
@@ -214,7 +214,7 @@ const packs:Record<string,string[]>={
   "Demi-récit|Dernière feuille|Demi-squelette|Lumières en salle|Plus de la moitié|Première esquive|Trois assauts|Constellation|Mur du son|Vol hypersonique|Sans une égratignure|Sur le fil",
   "Termine le prologue.|Termine le chapitre #.|Examine « # » dans la chambre.|Pêche cet objet depuis le balcon · #.|Joue sur # pads différents du Push.|Ouvre le passeport de scène.|Active la vue éclatée.|Ramasse # feuilles dans la forêt.|Ramasse six os du géant.|Visite une salle de cinéma.|Visite neuf salles de cinéma.|Survis à la première phase en avion de chasse.|Survis aux trois phases en avion de chasse.|Ramasse neuf feuilles dans le vide.|Rejoins le théâtre avec 1200 PV.|Rejoins le théâtre avec 120 PV ou moins.",
   "Carte des échos|Heures rendues|Empreintes|Soleil partagé|Complice d’hier|Passe la baguette|À contretemps|Thème retrouvé|Solo|Tous en chœur|La boucle est bouclée|Deux destins",
-  "Guide le bateau grâce aux échos.|Rends du temps à l’équipe de l’imprimerie.|Associe les outils aux voix de leurs créateurs.|Répartis la lumière entre les quartiers.|Collabore avec ton écho à la gare.|Laisse le chœur diriger.|Échappe à la copie qui te devance.|Recompose le thème dans la chambre.|Atteins la fin en solo.|Atteins la fin en chœur.|Termine les chapitres I à XVII.|Découvre les deux fins."
+  "Guide le bateau grâce aux échos.|Rends du temps à l’équipe de l’imprimerie.|Associe les outils aux voix de leurs créateurs.|Répartis la lumière entre les quartiers.|Collabore avec ton écho à la gare.|Laisse le chœur diriger.|Échappe à la copie qui te devance.|Recompose le thème dans la chambre.|Atteins la fin en solo.|Atteins la fin en chœur.|Termine les chapitres I à IX.|Découvre les deux fins."
  ],
  "es":[
   "Mítico|Anomalía|Único|Rareza teórica|Trofeo secreto|Próximamente|En curso|Todos|Exportar|Importar|Capítulo|Habitación|Archivo de progreso no válido|Progreso combinado",
@@ -230,7 +230,7 @@ const packs:Record<string,string[]>={
   "Media historia|Última hoja|Medio esqueleto|Luces de sala|Más de la mitad|Primer regate|Tres asaltos|Constelación|Barrera del sonido|Vuelo hipersónico|Ni un rasguño|Por los pelos",
   "Termina el prólogo.|Completa el capítulo #.|Examina «#» en la habitación.|Pesca desde el balcón · #.|Toca # pads distintos del Push.|Abre el pasaporte de utilería.|Activa la vista explosionada.|Recoge # hojas en el bosque.|Recoge seis huesos del gigante.|Visita una sala del cine.|Visita nueve salas del cine.|Supera la primera fase en el caza.|Supera las tres fases en el caza.|Recoge nueve hojas en el vacío.|Llega al teatro con 1200 PS.|Llega al teatro con 120 PS o menos.",
   "Mapa de ecos|Horas devueltas|Huellas|Sol compartido|Cómplice de ayer|Pasa la batuta|A destiempo|Tema recuperado|Solo|A coro|Círculo cerrado|Dos destinos",
-  "Guía la barca con los ecos.|Devuelve tiempo al equipo de la imprenta.|Relaciona las herramientas con las voces de sus creadores.|Equilibra la luz entre los barrios.|Colabora con tu eco en la estación.|Deja que el coro dirija.|Escapa de la copia que se adelanta a ti.|Recompón el tema en la habitación.|Logra el final en solitario.|Logra el final coral.|Completa los capítulos del I al XVII.|Descubre ambos finales."
+  "Guía la barca con los ecos.|Devuelve tiempo al equipo de la imprenta.|Relaciona las herramientas con las voces de sus creadores.|Equilibra la luz entre los barrios.|Colabora con tu eco en la estación.|Deja que el coro dirija.|Escapa de la copia que se adelanta a ti.|Recompón el tema en la habitación.|Logra el final en solitario.|Logra el final coral.|Completa los capítulos del I al IX.|Descubre ambos finales."
  ],
  "pt-BR":[
   "Mítico|Anomalia|Único|Raridade teórica|Troféu secreto|Em breve|Em andamento|Todos|Exportar|Importar|Capítulo|Quarto|Arquivo de progresso inválido|Progresso combinado",
@@ -246,7 +246,7 @@ const packs:Record<string,string[]>={
   "Meia história|Última folha|Meio esqueleto|Luzes da sala|Passou da metade|Primeira esquiva|Três ataques|Constelação|Barreira do som|Voo hipersônico|Sem arranhões|Por um fio",
   "Conclua o prólogo.|Conclua o capítulo #.|Examine “#” no quarto.|Pesque da varanda · #.|Toque # pads diferentes do Push.|Abra o passaporte cenográfico.|Ative a vista explodida.|Colete # folhas na floresta.|Colete seis ossos do gigante.|Visite uma sala de cinema.|Visite nove salas de cinema.|Supere a primeira fase no caça.|Supere as três fases no caça.|Colete nove folhas no vazio.|Chegue ao teatro com 1200 PV.|Chegue ao teatro com no máximo 120 PV.",
   "Mapa de ecos|Horas devolvidas|Marcas das mãos|Sol compartilhado|Parceiro de ontem|Passe a batuta|Fora do compasso|Tema recuperado|Solo|Em coro|Círculo completo|Dois destinos",
-  "Guie o barco pelos ecos.|Devolva tempo à equipe da gráfica.|Associe as ferramentas às vozes de quem as criou.|Equilibre a luz entre os bairros.|Colabore com seu eco na estação.|Deixe o coral assumir a regência.|Escape da cópia que antecipa seus passos.|Recomponha o tema no quarto.|Alcance o final solo.|Alcance o final em coro.|Conclua os capítulos de I a XVII.|Descubra os dois finais."
+  "Guie o barco pelos ecos.|Devolva tempo à equipe da gráfica.|Associe as ferramentas às vozes de quem as criou.|Equilibre a luz entre os bairros.|Colabore com seu eco na estação.|Deixe o coral assumir a regência.|Escape da cópia que antecipa seus passos.|Recomponha o tema no quarto.|Alcance o final solo.|Alcance o final em coro.|Conclua os capítulos de I a IX.|Descubra os dois finais."
  ],
  "ru":[
   "Мифический|Аномалия|Уникальный|Теоретическая редкость|Тайный трофей|Скоро|В процессе|Все|Экспорт|Импорт|Глава|Комната|Неверный файл прогресса|Прогресс объединён",
@@ -262,7 +262,7 @@ const packs:Record<string,string[]>={
   "Пол-истории|Последний лист|Полскелета|Свет в зале|За экватором|Первый манёвр|Три атаки|Созвездие|Звуковой барьер|Гиперзвук|Без царапин|На волоске",
   "Заверши пролог.|Заверши главу #.|Осмотри объект в комнате · #.|Вылови с балкона устройство #.|Нажми # разных пэда Push.|Открой бутафорский паспорт.|Включи вид в разобранном состоянии.|Собери в лесу листы · #.|Собери шесть костей великана.|Посети один кинозал.|Посети девять кинозалов.|Пройди первый этап на истребителе.|Пройди все три этапа на истребителе.|Собери девять листов в пустоте.|Дойди до театра с 1200 ОЗ.|Дойди до театра с запасом не более 120 ОЗ.",
   "Карта эха|Возвращённые часы|Отпечатки|Общее солнце|Вчерашний спутник|Передай палочку|Вразнобой|Знакомая мелодия|Соло|Хор|Круг замкнулся|Две судьбы",
-  "Веди лодку по эху.|Верни время работникам типографии.|Сопоставь инструменты с голосами их создателей.|Распредели свет между районами.|Действуй вместе со своим эхом на вокзале.|Дай хору вести.|Ускользни от опережающей тебя копии.|Воссоздай мелодию в комнате.|Открой сольную концовку.|Открой хоровую концовку.|Пройди главы с I по XVII.|Открой обе концовки."
+  "Веди лодку по эху.|Верни время работникам типографии.|Сопоставь инструменты с голосами их создателей.|Распредели свет между районами.|Действуй вместе со своим эхом на вокзале.|Дай хору вести.|Ускользни от опережающей тебя копии.|Воссоздай мелодию в комнате.|Открой сольную концовку.|Открой хоровую концовку.|Пройди главы с I по IX.|Открой обе концовки."
  ],
  "uk":[
   "Міфічний|Аномалія|Унікальний|Теоретична рідкість|Таємний трофей|Незабаром|У процесі|Усі|Експорт|Імпорт|Розділ|Кімната|Хибний файл прогресу|Прогрес об’єднано",
@@ -278,7 +278,7 @@ const packs:Record<string,string[]>={
   "Пів історії|Останній аркуш|Пів скелета|Світло в залі|За екватором|Перший маневр|Три атаки|Сузір’я|Звуковий бар’єр|Гіперзвук|Без подряпин|На волосині",
   "Заверши пролог.|Заверши розділ #.|Оглянь предмет у кімнаті · #.|Вилови з балкона пристрій #.|Натисни # різні педи Push.|Відкрий бутафорський паспорт.|Увімкни вигляд у розібраному стані.|Збери аркуші в лісі · #.|Збери шість кісток велетня.|Відвідай один кінозал.|Відвідай дев’ять кінозалів.|Пройди перший етап на винищувачі.|Пройди три етапи на винищувачі.|Збери дев’ять аркушів у порожнечі.|Дістанься театру з 1200 ОЗ.|Дістанься театру із запасом не більше ніж 120 ОЗ.",
   "Карта відлуння|Повернуті години|Відбитки|Спільне сонце|Учорашній супутник|Передай паличку|Поза ритмом|Знайома мелодія|Соло|Хор|Коло замкнулося|Дві долі",
-  "Веди човен за відлунням.|Поверни час команді друкарні.|Зістав інструменти з голосами творців.|Розподіли світло між районами.|Дій разом із відлунням на вокзалі.|Дозволь хору вести.|Утечи від копії, яка випереджає тебе.|Відтвори мелодію в кімнаті.|Відкрий сольний фінал.|Відкрий хоровий фінал.|Пройди розділи від I до XVII.|Відкрий обидва фінали."
+  "Веди човен за відлунням.|Поверни час команді друкарні.|Зістав інструменти з голосами творців.|Розподіли світло між районами.|Дій разом із відлунням на вокзалі.|Дозволь хору вести.|Утечи від копії, яка випереджає тебе.|Відтвори мелодію в кімнаті.|Відкрий сольний фінал.|Відкрий хоровий фінал.|Пройди розділи від I до IX.|Відкрий обидва фінали."
  ],
  "pl":[
   "Mityczne|Anomalia|Unikatowe|Rzadkość teoretyczna|Tajne trofeum|Wkrótce|W toku|Wszystkie|Eksportuj|Importuj|Rozdział|Pokój|Nieprawidłowy plik postępów|Połączono postępy",
@@ -294,7 +294,7 @@ const packs:Record<string,string[]>={
   "Pół historii|Ostatnia kartka|Pół szkieletu|Światła sali|Za półmetkiem|Pierwszy unik|Trzy ataki|Gwiazdozbiór|Bariera dźwięku|Lot hipersoniczny|Bez zadrapań|O włos",
   "Ukończ prolog.|Ukończ rozdział #.|Obejrzyj w pokoju „#”.|Wyłów z balkonu urządzenie #.|Zagraj na # różnych padach Push.|Otwórz paszport sceniczny.|Włącz widok rozstrzelony.|Zbierz kartki w lesie · #.|Zbierz sześć kości olbrzyma.|Odwiedź jedną salę kinową.|Odwiedź dziewięć sal kinowych.|Przejdź pierwszy etap w myśliwcu.|Przejdź trzy etapy w myśliwcu.|Zbierz dziewięć kartek w pustce.|Dotrzyj do teatru z 1200 PŻ.|Dotrzyj do teatru z najwyżej 120 PŻ.",
   "Mapa echa|Odzyskane godziny|Ślady dłoni|Wspólne słońce|Wczorajszy towarzysz|Oddaj batutę|Poza rytmem|Znany motyw|Solo|Chórem|Krąg się zamyka|Dwa losy",
-  "Prowadź łódź za echem.|Oddaj czas zespołowi drukarni.|Dopasuj narzędzia do głosów twórców.|Rozdziel światło między dzielnice.|Współpracuj ze swoim echem na stacji.|Oddaj prowadzenie chórowi.|Ucieknij kopii, która cię wyprzedza.|Odtwórz motyw w pokoju.|Odkryj zakończenie solowe.|Odkryj zakończenie chóralne.|Ukończ rozdziały od I do XVII.|Odkryj oba zakończenia."
+  "Prowadź łódź za echem.|Oddaj czas zespołowi drukarni.|Dopasuj narzędzia do głosów twórców.|Rozdziel światło między dzielnice.|Współpracuj ze swoim echem na stacji.|Oddaj prowadzenie chórowi.|Ucieknij kopii, która cię wyprzedza.|Odtwórz motyw w pokoju.|Odkryj zakończenie solowe.|Odkryj zakończenie chóralne.|Ukończ rozdziały od I do IX.|Odkryj oba zakończenia."
  ],
  "ar":[
   "خرافية|شاذة|فريدة|الندرة النظرية|جائزة سرية|قريبًا|قيد التقدم|الكل|تصدير|استيراد|الفصل|الغرفة|ملف التقدم غير صالح|تم دمج التقدم",
@@ -310,7 +310,7 @@ const packs:Record<string,string[]>={
   "نصف الحكاية|الورقة الأخيرة|نصف هيكل عظمي|أضواء القاعة|بعد المنتصف|أول مراوغة|ثلاث هجمات|كوكبة|حاجز الصوت|سرعة فرط صوتية|بلا خدش|بفارق شعرة",
   "أكمل المقدمة.|أكمل الفصل #.|تفحّص «#» في الغرفة.|اصطد # من الشرفة.|اعزف على # وسادة مختلفة في Push.|افتح جواز السفر المسرحي.|اعرض الأجزاء مفككة.|اجمع # أوراق في الغابة.|اجمع ست عظام للعملاق.|زر قاعة سينما واحدة.|زر تسع قاعات سينما.|اجتز المرحلة الأولى بالمقاتلة.|اجتز المراحل الثلاث بالمقاتلة.|اجمع تسع أوراق في الفراغ.|صل إلى المسرح ومعك 1200 نقطة حياة.|صل إلى المسرح ومعك 120 نقطة حياة أو أقل.",
   "خريطة الصدى|ساعات مستردة|بصمات|شمس للجميع|رفيق الأمس|مرّر العصا|خارج الإيقاع|اللحن المألوف|عزف منفرد|صوت واحد|اكتملت الدائرة|مصيران",
-  "قد القارب مستعينًا بالصدى.|أعد الوقت إلى فريق المطبعة.|صل الأدوات بأصوات صنّاعها.|وازن الضوء بين الأحياء.|تعاون مع صداك في المحطة.|سلّم القيادة للجوقة.|اهرب من النسخة التي تسبقك.|أعد تركيب اللحن في الغرفة.|افتح النهاية الفردية.|افتح نهاية الجوقة.|أكمل الفصول من الأول حتى السابع عشر.|اكتشف النهايتين."
+  "قد القارب مستعينًا بالصدى.|أعد الوقت إلى فريق المطبعة.|صل الأدوات بأصوات صنّاعها.|وازن الضوء بين الأحياء.|تعاون مع صداك في المحطة.|سلّم القيادة للجوقة.|اهرب من النسخة التي تسبقك.|أعد تركيب اللحن في الغرفة.|افتح النهاية الفردية.|افتح نهاية الجوقة.|أكمل الفصول من الأول حتى التاسع.|اكتشف النهايتين."
  ],
  "he":[
   "מיתולוגי|חריג|ייחודי|נדירות תאורטית|גביע סודי|בקרוב|בתהליך|הכול|ייצוא|ייבוא|פרק|חדר|קובץ התקדמות לא תקין|ההתקדמות מוזגה",
@@ -326,7 +326,7 @@ const packs:Record<string,string[]>={
   "חצי סיפור|הדף האחרון|חצי שלד|אורות האולם|מעבר למחצית|חמיקה ראשונה|שלוש מתקפות|קבוצת כוכבים|מחסום הקול|טיסה היפרסונית|בלי שריטה|על חוט השערה",
   "לסיים את המבוא.|להשלים את פרק #.|לבחון בחדר את הפריט ״#״.|לדוג מהמרפסת את המכשיר #.|לנגן על # פדים שונים ב־Push.|לפתוח את דרכון הבמה.|להפעיל תצוגה מפורקת.|לאסוף # דפים ביער.|לאסוף שש עצמות של הענק.|לבקר באולם קולנוע אחד.|לבקר בתשעה אולמות קולנוע.|לעבור את השלב הראשון במטוס הקרב.|לעבור את שלושת השלבים במטוס הקרב.|לאסוף תשעה דפים בריק.|להגיע לתיאטרון עם 1200 נקודות חיים.|להגיע לתיאטרון עם 120 נקודות חיים לכל היותר.",
   "מפת הדים|שעות שהוחזרו|טביעות יד|שמש משותפת|השותף מאתמול|העברת השרביט|מחוץ לקצב|מנגינה מוכרת|סולו|במקהלה|סגירת מעגל|שני גורלות",
-  "לנווט את הסירה לפי ההדים.|להחזיר זמן לצוות הדפוס.|להתאים כלים לקולות יוצריהם.|לאזן את האור בין השכונות.|לשתף פעולה עם ההד בתחנה.|לתת למקהלה להוביל.|לחמוק מהעותק שמקדים אותך.|להרכיב מחדש את המנגינה בחדר.|להגיע לסיום הסולו.|להגיע לסיום המקהלה.|להשלים את הפרקים מ־I עד XVII.|לגלות את שני הסיומים."
+  "לנווט את הסירה לפי ההדים.|להחזיר זמן לצוות הדפוס.|להתאים כלים לקולות יוצריהם.|לאזן את האור בין השכונות.|לשתף פעולה עם ההד בתחנה.|לתת למקהלה להוביל.|לחמוק מהעותק שמקדים אותך.|להרכיב מחדש את המנגינה בחדר.|להגיע לסיום הסולו.|להגיע לסיום המקהלה.|להשלים את הפרקים מ־I עד IX.|לגלות את שני הסיומים."
  ],
  "sw":[
   "Ya ngano|Ya ajabu|Ya pekee|Kiwango cha nadra cha kinadharia|Tuzo ya siri|Inakuja|Inaendelea|Zote|Hamisha|Leta|Sura|Chumba|Faili ya maendeleo si sahihi|Maendeleo yameunganishwa",
@@ -342,7 +342,7 @@ const packs:Record<string,string[]>={
   "Nusu ya hadithi|Ukurasa wa mwisho|Nusu ya kiunzi|Taa za ukumbi|Zaidi ya nusu|Kwepa kwanza|Mashambulizi matatu|Kundi la nyota|Kizuizi cha sauti|Kasi kuu|Bila mkwaruzo|Chupuchupu",
   "Maliza utangulizi.|Maliza sura #.|Chunguza “#” chumbani.|Vua # kutoka roshani.|Bonyeza pedi # tofauti za Push.|Fungua pasipoti ya jukwaani.|Onyesha sehemu zikiwa zimetenganishwa.|Kusanya kurasa # msituni.|Kusanya mifupa sita ya jitu.|Tembelea ukumbi mmoja wa sinema.|Tembelea kumbi tisa za sinema.|Vuka hatua ya kwanza kwa ndege ya kivita.|Vuka hatua zote tatu kwa ndege ya kivita.|Kusanya kurasa tisa katika utupu.|Fika ukumbini ukiwa na HP 1200.|Fika ukumbini ukiwa na HP 120 au chini.",
   "Ramani ya mwangwi|Saa zilizorejeshwa|Alama za mikono|Jua la wote|Rafiki wa jana|Pitisha fimbo|Nje ya mdundo|Wimbo unaojulikana|Peke yangu|Pamoja|Duara kamili|Hatima mbili",
-  "Ongoza mashua kwa mwangwi.|Rudisha muda kwa wafanyakazi wa uchapishaji.|Oanisha zana na sauti za watengenezaji.|Sawazisha mwanga kati ya mitaa.|Shirikiana na mwangwi wako kituoni.|Iachie kwaya uongozi.|Ikwepe nakala inayokutangulia.|Tunga upya wimbo chumbani.|Fikia mwisho wa kuimba peke yako.|Fikia mwisho wa kwaya.|Maliza sura I hadi XVII.|Gundua miisho yote miwili."
+  "Ongoza mashua kwa mwangwi.|Rudisha muda kwa wafanyakazi wa uchapishaji.|Oanisha zana na sauti za watengenezaji.|Sawazisha mwanga kati ya mitaa.|Shirikiana na mwangwi wako kituoni.|Iachie kwaya uongozi.|Ikwepe nakala inayokutangulia.|Tunga upya wimbo chumbani.|Fikia mwisho wa kuimba peke yako.|Fikia mwisho wa kwaya.|Maliza sura I hadi IX.|Gundua miisho yote miwili."
  ],
  "ja":[
   "ミシック|異常|唯一無二|設計上のレア度|隠しトロフィー|近日登場|進行中|すべて|書き出す|読み込む|章|部屋|進行データが無効です|進行データを統合しました",
@@ -358,7 +358,7 @@ const packs:Record<string,string[]>={
   "物語の半分|最後の紙片|半分の骨格|場内灯|折り返しの先|初回避|三度の襲撃|星座|音の壁|極超音速|無傷|紙一重",
   "プロローグをクリアしよう。|第#章をクリアしよう。|部屋で「#」を調べよう。|バルコニーから#を釣ろう。|Pushの異なるパッドを#個叩こう。|舞台用パスポートを開こう。|分解表示に切り替えよう。|森で紙片を#枚集めよう。|巨人の骨を六つ集めよう。|上映室を一つ訪れよう。|上映室を九つ訪れよう。|戦闘機で第1段階を突破しよう。|戦闘機で全3段階を突破しよう。|虚空で紙片を九枚集めよう。|HP1200で劇場に着こう。|HP120以下で劇場に着こう。",
   "反響の地図|返された時間|手の跡|分け合う日差し|昨日の仲間|指揮棒を渡す|ずれた拍子|懐かしい旋律|独奏|合唱|一周して|二つの運命",
-  "反響を頼りに船を進めよう。|印刷所の仲間に時間を返そう。|道具と作り手の声を結び付けよう。|地区ごとの光を調整しよう。|駅で自分の残響と協力しよう。|合唱団に指揮を譲ろう。|先回りする分身から逃げよう。|部屋で主題を再構成しよう。|独奏エンドを迎えよう。|合唱エンドを迎えよう。|第I章から第XVII章までクリアしよう。|二つの結末を見届けよう。"
+  "反響を頼りに船を進めよう。|印刷所の仲間に時間を返そう。|道具と作り手の声を結び付けよう。|地区ごとの光を調整しよう。|駅で自分の残響と協力しよう。|合唱団に指揮を譲ろう。|先回りする分身から逃げよう。|部屋で主題を再構成しよう。|独奏エンドを迎えよう。|合唱エンドを迎えよう。|第I章から第IX章までクリアしよう。|二つの結末を見届けよう。"
  ],
  "ko":[
   "신화|이변|유일|설계상 희귀도|숨겨진 트로피|출시 예정|진행 중|전체|내보내기|가져오기|챕터|방|잘못된 진행 파일입니다|진행 기록을 합쳤습니다",
@@ -374,7 +374,7 @@ const packs:Record<string,string[]>={
   "이야기의 절반|마지막 종이|반쪽짜리 해골|객석 조명|절반 너머|첫 회피|세 번의 습격|별자리|음속의 벽|극초음속|상처 하나 없이|간발의 차이",
   "프롤로그를 완료하세요.|챕터 # 완료하기.|방에서 다음 항목을 살펴보세요 · #.|발코니에서 다음 기기를 낚으세요 · #.|Push의 서로 다른 패드 #개를 연주하세요.|무대 소품용 여권을 여세요.|분해 보기를 켜세요.|숲에서 종이 #장을 모으세요.|거인의 뼈 여섯 개를 모으세요.|상영관 한 곳을 방문하세요.|상영관 아홉 곳을 방문하세요.|전투기로 첫 단계를 돌파하세요.|전투기로 세 단계를 돌파하세요.|공허에서 종이 아홉 장을 모으세요.|체력 1200으로 극장에 도착하세요.|체력 120 이하로 극장에 도착하세요.",
   "메아리의 지도|되찾은 시간|손자국|나누는 햇살|어제의 동료|지휘봉 넘기기|엇박자|익숙한 선율|독주|합창|완성된 원|두 운명",
-  "메아리를 따라 배를 조종하세요.|인쇄소 동료들의 시간을 되돌려 주세요.|도구와 제작자의 목소리를 연결하세요.|동네마다 빛을 고르게 나누세요.|역에서 자신의 메아리와 협력하세요.|합창단에 지휘를 맡기세요.|앞서 움직이는 분신을 피하세요.|방에서 주제 선율을 재구성하세요.|독주 결말을 보세요.|합창 결말을 보세요.|챕터 I부터 XVII까지 완료하세요.|두 결말을 모두 확인하세요."
+  "메아리를 따라 배를 조종하세요.|인쇄소 동료들의 시간을 되돌려 주세요.|도구와 제작자의 목소리를 연결하세요.|동네마다 빛을 고르게 나누세요.|역에서 자신의 메아리와 협력하세요.|합창단에 지휘를 맡기세요.|앞서 움직이는 분신을 피하세요.|방에서 주제 선율을 재구성하세요.|독주 결말을 보세요.|합창 결말을 보세요.|챕터 I부터 IX까지 완료하세요.|두 결말을 모두 확인하세요."
  ],
  "zh-Hans":[
   "神话|异象|独一无二|理论稀有度|隐藏奖杯|即将推出|进行中|全部|导出|导入|章节|房间|进度文件无效|进度已合并",
@@ -390,7 +390,7 @@ const packs:Record<string,string[]>={
   "半个故事|最后一页|半副骨架|场灯亮起|过半|首次闪避|三次突袭|星座|音障|高超音速|毫发无伤|一线生机",
   "完成序章。|完成第 # 章。|在房间里查看“#”。|在阳台钓到 #。|敲击 Push 的 # 个不同打击垫。|打开道具护照。|切换到零件分解视图。|在森林中收集 # 张纸页。|收集巨人的六块骨头。|进入一个放映厅。|进入九个放映厅。|驾驶战斗机闯过第一阶段。|驾驶战斗机闯过三个阶段。|在虚空中收集九张纸页。|以 1200 点生命值抵达剧院。|以不超过 120 点生命值抵达剧院。",
   "回声地图|归还的时间|掌纹|共享阳光|昨日同伴|交出指挥棒|错拍|熟悉的旋律|独奏|合唱|圆满归来|两种命运",
-  "循着回声驾驶小船。|把时间还给印刷厂的工人。|将工具与制作者的声音配对。|平衡各街区的光照。|在车站与自己的回声合作。|让合唱团接手指挥。|摆脱抢先行动的复制体。|在房间里重组主题旋律。|达成独奏结局。|达成合唱结局。|完成第 I 至 XVII 章。|解锁两种结局。"
+  "循着回声驾驶小船。|把时间还给印刷厂的工人。|将工具与制作者的声音配对。|平衡各街区的光照。|在车站与自己的回声合作。|让合唱团接手指挥。|摆脱抢先行动的复制体。|在房间里重组主题旋律。|达成独奏结局。|达成合唱结局。|完成第 I 至 IX 章。|解锁两种结局。"
  ],
 }
 
@@ -488,6 +488,65 @@ const discoveries:Record<string,[string,string]>={
  ]
 }
 
+const hiddenRoutes:Record<string,[string,string]>={
+ 'it':[
+  'Tre lanci di troppo|Siluro a segno|Il silenzio del Reaper|Intatto negli abissi|Il garage segreto|Anatomia di un’auto|Lampo blu|Il ritmo di Gianluca|L’altro capo del cavo|Pioggia sul bosco',
+  'Dopo le sei catture, lancia la lenza altre tre volte e precipita negli abissi.|Colpisci il Reaper con un Pallottolo Bill.|Sconfiggi il Reaper.|Sconfiggi il Reaper senza subire danni.|Scendi in ascensore nel garage della vecchia fabbrica.|Osserva un’auto in vista esplosa.|Parti alla velocità della luce con la Twingo.|Guarda Gianluca ballare sul palco.|Sfuggi al mostro sulla teleferica.|Schiva un attacco dal cielo nel bosco.'
+ ],
+ 'en':[
+  'Three casts too many|Torpedo on target|Silence of the Reaper|Unscathed in the depths|The hidden garage|Anatomy of a car|Blue streak|Gianluca’s groove|The far end of the line|Skyfall in the woods',
+  'After all six catches, cast three more times and fall into the abyss.|Hit the Reaper with a Bullet Bill.|Defeat the Reaper.|Defeat the Reaper without taking damage.|Ride the lift down to the old factory garage.|Inspect a car in exploded view.|Launch the Twingo at light speed.|Watch Gianluca dance on stage.|Escape the monster on the zip line.|Dodge an attack from above in the forest.'
+ ],
+ 'fr':[
+  'Trois lancers de trop|Torpille en plein cœur|Le silence du Reaper|Indemne dans les abysses|Le garage clandestin|Anatomie automobile|Éclair bleu|Le rythme de Gianluca|Au bout du câble|Le ciel tombe sur la forêt',
+  'Après les six prises, lance ta ligne encore trois fois et tombe dans les abysses.|Touche le Reaper avec un Bill Balle.|Bats le Reaper.|Bats le Reaper sans subir de dégâts.|Descends en ascenseur au garage de la vieille usine.|Examine la vue éclatée d’une voiture.|Démarre à la vitesse de la lumière avec la Twingo.|Regarde Gianluca danser sur scène.|Échappe au monstre en tyrolienne.|Esquive une attaque venue du ciel dans la forêt.'
+ ],
+ 'es':[
+  'Tres lances de más|Torpedo certero|El silencio del Reaper|Sin un rasguño en el abismo|El garaje oculto|Anatomía de un coche|Relámpago azul|El ritmo de Gianluca|Al otro lado del cable|El cielo se desploma',
+  'Tras las seis capturas, lanza la caña tres veces más y cae al abismo.|Golpea al Reaper con un Bill Bala.|Derrota al Reaper.|Derrota al Reaper sin recibir daño.|Baja en ascensor al garaje de la antigua fábrica.|Examina el despiece de un coche.|Arranca a la velocidad de la luz con el Twingo.|Mira a Gianluca bailar en el escenario.|Escapa del monstruo en tirolina.|Esquiva un ataque desde el cielo en el bosque.'
+ ],
+ 'pt-BR':[
+  'Três arremessos a mais|Torpedo certeiro|O silêncio do Reaper|Ileso nas profundezas|A garagem secreta|Anatomia de um carro|Relâmpago azul|O ritmo de Gianluca|Na outra ponta do cabo|Chuva sobre a floresta',
+  'Após as seis capturas, lance a linha mais três vezes e caia no abismo.|Acerte o Reaper com um Bullet Bill.|Derrote o Reaper.|Derrote o Reaper sem sofrer dano.|Desça de elevador até a garagem da antiga fábrica.|Examine a vista explodida de um carro.|Arranque na velocidade da luz com o Twingo.|Veja Gianluca dançar no palco.|Fuja do monstro pela tirolesa.|Desvie de um ataque vindo do céu na floresta.'
+ ],
+ 'ru':[
+  'Три лишних заброса|Торпеда в цель|Молчание Жнеца|Невредим в бездне|Тайный гараж|По деталям|Синяя молния|Ритм Джанлуки|На другом конце троса|Удар с небес',
+  'Собери все шесть уловов, забрось удочку ещё три раза и упади в бездну.|Попади в Жнеца пулей Биллом.|Победи Жнеца.|Победи Жнеца, не получив урона.|Спустись на лифте в гараж старой фабрики.|Рассмотри автомобиль в разобранном виде.|Стартуй на Twingo со скоростью света.|Посмотри, как Джанлука танцует на сцене.|Спасись от монстра на зиплайне.|Увернись от атаки с неба в лесу.'
+ ],
+ 'uk':[
+  'Три зайві закиди|Торпеда в ціль|Мовчання Женця|Неушкоджений у безодні|Таємний гараж|Деталь за деталлю|Синя блискавка|Ритм Джанлуки|На іншому кінці троса|Удар із неба',
+  'Збери всі шість уловів, закинь вудку ще тричі й упади в безодню.|Влуч у Женця кулею Біллом.|Перемож Женця.|Перемож Женця, не зазнавши ушкоджень.|Спустися ліфтом у гараж старої фабрики.|Розглянь автомобіль у розібраному вигляді.|Стартуй на Twingo зі швидкістю світла.|Подивися, як Джанлука танцює на сцені.|Утечи від монстра на зиплайні.|У лісі ухилися від атаки з неба.'
+ ],
+ 'ar':[
+  'ثلاث رميات زائدة|طوربيد في الهدف|صمت الحاصد|سالم في الأعماق|المرآب السري|قطعة تلو الأخرى|البرق الأزرق|إيقاع جانلوكا|الطرف الآخر للحبل|هجوم من السماء',
+  'بعد صيد العناصر الستة، ألقِ الصنارة ثلاث مرات أخرى واسقط في الهاوية.|أصِب الحاصد بمقذوف بوليت بيل.|اهزم الحاصد.|اهزم الحاصد دون أن تتلقى أي ضرر.|انزل بالمصعد إلى مرآب المصنع القديم.|استعرض مكونات سيارة في العرض التفكيكي.|انطلق بسيارة توينغو بسرعة الضوء.|شاهد جانلوكا يرقص على المسرح.|اهرب من الوحش بالانزلاق على الحبل.|تفادَ هجومًا من السماء في الغابة.'
+ ],
+ 'he':[
+  'שלוש הטלות מיותרות|טורפדו במטרה|שתיקת הקוצר|ללא פגע במעמקים|המוסך הסודי|אנטומיה של מכונית|ברק כחול|הקצב של ג׳אנלוקה|בקצה הכבל|מתקפה מהשמיים',
+  'אחרי שתתפוס את כל ששת הפריטים, הטל את החכה עוד שלוש פעמים ופול לתהום.|פגע בקוצר עם בולט ביל.|הבס את הקוצר.|הבס את הקוצר בלי לספוג נזק.|רד במעלית למוסך של המפעל הישן.|בחן את כל חלקי המכונית בתצוגה מפורקת.|זנק עם הטווינגו במהירות האור.|צפה בג׳אנלוקה רוקד על הבמה.|ברח מהמפלצת באומגה.|התחמק ממתקפה מהשמיים ביער.'
+ ],
+ 'sw':[
+  'Mitupo mitatu ya ziada|Torpedo imelengwa|Kimya cha Reaper|Salama vilindini|Gereji ya siri|Muundo wa gari|Radi ya buluu|Mdundo wa Gianluca|Mwisho wa kamba|Shambulio kutoka juu',
+  'Baada ya kuvua vitu vyote sita, tupa ndoano mara tatu zaidi na uanguke vilindini.|Mpige Reaper kwa Bullet Bill.|Mshinde Reaper.|Mshinde Reaper bila kujeruhiwa.|Shuka kwa lifti hadi gereji ya kiwanda cha zamani.|Kagua gari katika mwonekano wa vipuri vilivyotenganishwa.|Ondoka kwa Twingo kwa kasi ya mwanga.|Mtazame Gianluca akicheza jukwaani.|Likimbie lile jitu kwa kuteleza kwenye kamba.|Kwepa shambulio kutoka angani ukiwa msituni.'
+ ],
+ 'pl':[
+  'O trzy rzuty za dużo|Torpeda w celu|Cisza Żniwiarza|Bez szwanku w otchłani|Ukryty garaż|Część po części|Błękitna błyskawica|Rytm Gianluki|Drugi koniec liny|Atak z nieba',
+  'Po złowieniu sześciu przedmiotów zarzuć wędkę jeszcze trzy razy i wpadnij w otchłań.|Traf Żniwiarza pociskiem Bullet Bill.|Pokonaj Żniwiarza.|Pokonaj Żniwiarza bez otrzymania obrażeń.|Zjedź windą do garażu w starej fabryce.|Obejrzyj samochód w widoku rozstrzelonym.|Rusz Twingo z prędkością światła.|Zobacz, jak Gianluca tańczy na scenie.|Ucieknij potworowi na tyrolce.|Uniknij ataku z nieba w lesie.'
+ ],
+ 'zh-Hans':[
+  '多抛了三竿|鱼雷命中|死神的沉寂|深渊无伤|秘密车库|拆解透视|蓝色闪电|詹卢卡的节拍|索道的另一端|林中天袭',
+  '钓齐六件物品后，再抛竿三次，坠入深渊。|用炮弹刺客击中死神。|击败死神。|毫发无伤地击败死神。|乘电梯下到旧工厂的车库。|查看汽车的爆炸分解图。|驾驶 Twingo 以光速起步。|观看詹卢卡在舞台上跳舞。|乘滑索逃离怪物。|在森林中躲开来自空中的攻击。'
+ ],
+ 'ko':[
+  '세 번 더 던진 대가|어뢰 명중|리퍼의 침묵|심해에서 상처 하나 없이|비밀 차고|부품 하나하나|푸른 섬광|잔루카의 리듬|케이블 저편|숲에 쏟아지는 공격',
+  '여섯 가지를 모두 낚은 뒤 낚싯줄을 세 번 더 던져 심연에 떨어지세요.|킬러로 리퍼를 맞히세요.|리퍼를 쓰러뜨리세요.|피해를 입지 않고 리퍼를 쓰러뜨리세요.|엘리베이터를 타고 옛 공장 차고로 내려가세요.|자동차 분해도를 살펴보세요.|트윙고로 빛의 속도로 출발하세요.|무대에서 춤추는 잔루카를 지켜보세요.|집라인을 타고 괴물에게서 도망치세요.|숲에서 하늘로부터 떨어지는 공격을 피하세요.'
+ ],
+ 'ja':[
+  '余分な三投|魚雷命中|リーパーの沈黙|無傷の深海|秘密のガレージ|パーツの隅々まで|青い閃光|ジャンルカのリズム|ケーブルの向こう側|森に降る一撃',
+  '全6種類を釣り上げた後、さらに3回釣り糸を投げて深淵に落ちる。|キラーをリーパーに命中させる。|リーパーを倒す。|ダメージを受けずにリーパーを倒す。|エレベーターで旧工場のガレージに降りる。|車の分解図を見る。|トゥインゴで光速発進する。|ステージで踊るジャンルカを見る。|ジップラインで怪物から逃げ切る。|森で空からの攻撃をかわす。'
+ ]
+}
+
 const numerals='I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII'.split(' ')
 const devices=['CPU','DDR5 RAM','NVIDIA GPU','Flipper Zero','Flipper One','WiFi Pineapple']
 
@@ -496,6 +555,7 @@ export function awardWords(lang:string){
  const code=Object.hasOwn(packs,key)?key:'en'
  const first=book[code]
  const [finds,criteria]=discoveries[code].map(row=>row.split('|'))
+ const [bonus,objectives]=hiddenRoutes[code].map(row=>row.split('|'))
  const [caffeine,diablo,coffeeGoal,protocolGoal]=espresso[code]
  const [labels,chapters,objects,gear,catches,sets,gestures,actions,stage,theatreGoals,skills,pattern,future,upcoming]=packs[code].map(row=>row.split('|'))
  const [mythic,anomaly,unique,theory,secret,futureLabel,partial,all,exportLabel,importLabel,chapter,studio,invalid,merged]=labels
@@ -506,12 +566,12 @@ export function awardWords(lang:string){
  // The unit following 1 changes case in the Slavic translations.
  const machOne=code==='ru'?'Разгонись до 1 Маха.':code==='uk'?'Розженися до 1 Маха.':
   code==='pl'?'Osiągnij prędkość 1 macha.':first.goals[10].replace('10','1')
- const names=[...first.names,...chapters,...objects,...catches,...gestures,...stage,...skills,...future,above[code][0],caffeine,diablo,...finds]
+ const names=[...first.names,...chapters,...objects,...catches,...gestures,...stage,...skills,...future,above[code][0],caffeine,diablo,...finds,...bonus]
  const goals=[
   ...first.goals,pattern[0],...numerals.map(n=>fill(1,n)),...targets.map(v=>fill(2,v)),
   ...devices.map(d=>fill(3,d)),...sets,actions[0],actions[1],fill(4,'64'),...actions.slice(2),pattern[5],pattern[6],
   ...theatreGoals,fill(7,'4'),fill(7,'8'),...pattern.slice(8,14),
-  machOne,first.goals[10].replace('10','5'),pattern[14],pattern[15],...upcoming,above[code][1],coffeeGoal,protocolGoal,...criteria
+  machOne,first.goals[10].replace('10','5'),pattern[14],pattern[15],...upcoming,above[code][1],coffeeGoal,protocolGoal,...criteria,...objectives
  ]
  return {...first,names,goals,rarity:[...first.rarity,mythic,anomaly,unique],theory,secret,future:futureLabel,
   partial,all,exportLabel,importLabel,chapter,studio,invalid,merged}

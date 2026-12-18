@@ -136,7 +136,7 @@ for(const lod of ['room','fine']){
 console.log('PASS · asset paths, 14 locales, GLB structure, private path exclusions')
 
 assert(fs.readFileSync('src/lib/crossing/rome-osm.json').equals(fs.readFileSync(dist+'rome/roma.json')))
-for(const name of 'sea wave forest drive chase rupture store rome catacombs sotto-la-dodicesima-arcata escape hard-core-techno-380591 cinema credits guide'.split(' ')){
+for(const name of 'sea wave forest drive chase rupture store garage-redline rome catacombs sotto-la-dodicesima-arcata escape hard-core-techno-380591 cinema credits guide'.split(' ')){
  const f=dist+'crossing/'+name+'.mp3'
  assert(fs.statSync(f).size>50000,f)
 }
@@ -145,7 +145,7 @@ for (const name of ['oak','lime','weave','flax'])for(const kind of ['normal','ro
  const file=dist+'materials/'+name+'-'+kind+'.webp'
  assert.equal(fs.readFileSync(file).toString('ascii',8,12),'WEBP',file)
 }
-console.log('PASS · 14 audio files, 11 material maps, ODbL database')
+console.log('PASS · 15 audio files, 11 material maps, ODbL database')
 const orbit=dist+'orbit/'
 const visitor=fs.readFileSync(orbit+'grey.glb')
 assert.equal(visitor.readUInt32LE(8),visitor.length)
@@ -213,11 +213,16 @@ assert.deepEqual(profiles,['auto','low','medium','high','ultra','cinematic'])
 for(const compact of [false,true])for(const studio of [false,true]){
  const control=sampling(compact,studio)
  let previous=0
- const ceiling=compact?(studio?1080000:1500000):(studio?4200000:5600000)
+ const ceiling=compact?(studio?1800000:2200000):8294400
  for(const profile of profiles.slice(1)){
   const pixel=control.resize(3840,2160,3,profile)
   assert(pixel>previous&&pixel**2*3840*2160<=ceiling+1)
   assert.equal(lightScene(profile,compact),compact||profile==='low'||profile==='medium')
+  if(profile==='cinematic'){
+   let warmed=pixel
+   for(let i=0;i<2200;i++)warmed=control.sample(16)
+   assert(Math.abs(warmed*warmed*3840*2160-ceiling)<1)
+  }
   previous=pixel
  }
  const start=control.resize(960,720,2,'high')

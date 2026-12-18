@@ -24,13 +24,14 @@ const labels={
  ru:'Теоретическая редкость',uk:'Теоретична рідкість',pl:'Rzadkość teoretyczna',ar:'الندرة النظرية',
  he:'נדירות תאורטית',sw:'Kiwango cha nadra cha kinadharia',ja:'設計上のレア度',ko:'설계상 희귀도','zh-Hans':'理论稀有度'
 }
+const recent=catalog.slice(120)
 for(const earned of [false,true]){
- if(earned){assert(award('above'));assert(award('diablo'))}
+ if(earned){assert(award('above'));assert(award('diablo'));for(const m of recent)assert(award(m.key))}
  for(const [lang,label] of Object.entries(labels)){
   const w=awardWords(lang)
   assert.equal(w.theory,label)
   const percent=new Intl.NumberFormat(lang,{style:'percent',maximumFractionDigits:3})
-  for(const [id,tier,rate,secret] of [[108,3,.03,true],[109,2,.12,false],[110,4,.005,true]]){
+  for(const [id,tier,rate,secret] of [[108,3,.03,true],[109,2,.12,false],[110,4,.005,true],...recent.map(m=>[m.id,m.rarity,m.designPercent/100,true])]){
    const hidden=secret&&!earned,name=hidden?w.secret:w.names[id]
    const body=new NodeMock(),detail=new NodeMock()
    const view={shelf:new NodeMock(),detail,close(){},page(ids,chosen,flags){
@@ -53,4 +54,4 @@ for(const earned of [false,true]){
   }
  }
 }
-console.log('PASS 84 localized cards: secrets, keyboard selector, screen-reader label, theoretical rarity and replay gate')
+console.log('PASS 364 localized cards: secrets, keyboard selector, screen-reader label, theoretical rarity and replay gate')

@@ -7,7 +7,7 @@ import {seaDubs} from '../src/lib/crossing/sea-dubs.ts'
 import {dialogueMix,peakGuard,phraseGain,scoreLevel,flightTake,voicePlan,voicedSpans} from '../src/lib/crossing/dialogue-mix.ts'
 import takes from '../src/lib/crossing/takes.json' with {type:'json'}
 
-const finale=[
+const retired=[
  ['tide.roof'],['tide.dawn'],['ada.1','ada.2','ada.3','ada.4'],['echo.current'],
  ['echo.hour'],['echo.masks'],['filo.portal'],['filo.alone','filo.together']
 ]
@@ -19,10 +19,14 @@ for(const lang of ['it','en','fr','pt-BR','es','ja','zh-Hans','ar','he','ko','sw
  for(const key of play)assert(newCaption(lang,key)?.includes(' · '),lang+' '+key)
  for(const bad of ['tongue','theatre.00','theatre.11','theatre.01x','constructor'])assert.equal(newCaption(lang,bad),undefined)
  const recorded=Object.hasOwn(takes,lang)
- for(let chapter=0;chapter<=17;chapter++){
+ for(const [i,lines] of retired.entries()){
+  assert.equal(chapterDub(i+10,lang),undefined)
+  assert.deepEqual(voicePlan(i+10,lang,recorded),{})
+  for(const key of lines)assert.equal(newCaption(lang,key),undefined)
+ }
+ for(let chapter=0;chapter<=9;chapter++){
   const file=flightTake(chapter,lang)
   const cast=chapterDub(chapter,lang)
-  if(chapter>=10&&['it','en','es'].includes(lang))assert(cast,lang+' missing chapter '+chapter)
   if(cast){
    const plan=voicePlan(chapter,lang,recorded)
    assert.equal(file,undefined)
@@ -37,16 +41,16 @@ for(const lang of ['it','en','fr','pt-BR','es','ja','zh-Hans','ar','he','ko','sw
    const data=readFileSync('public/crossing/'+cast.bank+'.mp3')
    assert(data.length>1000)
    assert.equal(cast.bank,'dub/cast-'+chapter+'-'+lang+'-'+createHash('sha256').update(data).digest('hex').slice(0,10))
-   if(chapter>=10)assert.deepEqual(Object.keys(cast.lines),finale[chapter-10])
+   if(chapter===9)assert.deepEqual(Object.keys(cast.lines),play)
    let previousEnd=0
    for(const [key,[at,duration]] of Object.entries(cast.lines)){
     assert(Number.isFinite(at)&&Number.isFinite(duration)&&at>=0&&duration>0)
-    if(chapter>=10){
+    if(chapter===9){
      assert(at>=previousEnd,cast.bank+' overlapping '+key)
      previousEnd=at+duration
     }
     const caption=newCaption(lang,key)
-    if(chapter>=10)assert(caption?.trim(),key)
+    if(chapter===9)assert(caption?.trim(),key)
     if(caption!==undefined)assert(caption.trim().length)
    }
    continue

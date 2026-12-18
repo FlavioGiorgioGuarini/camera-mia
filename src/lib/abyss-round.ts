@@ -1,0 +1,77 @@
+// The fight runs on active game time only. Aim locks shortly before the
+// charge, giving a real dodge window even at low frame rates.
+const clamp=(v:number)=>Math.min(1,Math.max(0,v))
+const ease=(t:number)=>{const a=clamp(t);return a*a*(3-2*a)}
+export const reveal=8
+export function encounter(){
+ let age=0,phase=0,pass=0,aim=0,locked=false,hit=false
+ let health=100,hull=100,charge=0,fired=0
+ let over=0,player=0,dash=0,drive=0,stress=0,red=0
+ const boss={x:0,y:0,z:0,yaw:0,bite:0,danger:0,injury:0}
+ const status=()=>health<=0?'win':hull<=0?'loss':age<reveal?'intro':'fight'
+ function shoot(){
+  if(status()!=='fight'||charge>0)return false
+  charge=.49;fired++
+  return true
+ }
+ function strike(weak:boolean){
+  if(status()!=='fight')return false
+  health=Math.max(0,health-(weak?8:4));boss.injury=1
+  return true
+ }
+ function dodge(side:number){
+  if(status()!=='fight'||dash>0)return false
+  drive=Math.sign(side)*4.7;dash=.78
+  return true
+ }
+ function step(dt:number){
+  age+=dt
+  charge=Math.max(0,charge-dt);dash=Math.max(0,dash-dt)
+  boss.injury=Math.max(0,boss.injury-dt*3)
+  red=Math.max(0,red-dt*1.65)
+  const mode=status()
+  if(mode==='win'||mode==='loss'){over+=dt;return}
+  if(mode==='intro'){
+   const k=ease(age/reveal)
+   // Sweep into a close pass at the crescendo before backing off.
+   const passBy=Math.sin(Math.PI*ease((age-3.1)/4.85))
+   boss.x=-9+9*k+3*passBy;boss.y=-6+8*k;boss.z=-56+40*k+11*passBy
+   boss.yaw=-.57+.57*k+.96*passBy;boss.bite=ease((age-5.3)/1.2)*(1-ease((age-6.7)/1.3));return
+  }
+  stress=health<40?1:health<72?.5:0
+  player+=drive*(1-Math.exp(-11*dt));drive*=Math.exp(-11*dt)
+  if(dash===0)player*=Math.exp(-.69*dt)
+  player=Math.max(-6,Math.min(6,player))
+  const prior=phase
+  phase+=dt*(1+.25*stress)
+  const side=pass%2===0?1:-1
+  if(phase<4.2){
+   const f=phase/4.2
+   boss.x=side*9*Math.sin(f*Math.PI)
+   boss.y=2+1.9*Math.sin(f*Math.PI*2);boss.z=-16-6*Math.sin(f*Math.PI)
+   boss.yaw=side*.98*Math.sin(f*Math.PI*2)
+   boss.bite=.18*Math.sin(f*Math.PI);boss.danger=0
+  }else if(phase<6.55){
+   if(!locked){locked=true;aim=player}
+   const wind=ease((phase-4.2)/1.25),surge=ease((phase-5.45)/1.1)
+   boss.x=aim*wind;boss.y=2-.65*wind
+   boss.z=-16+13.8*surge;boss.yaw=0
+   boss.danger=wind;boss.bite=wind*(1-ease((phase-6.19)/.36))
+  }else{
+   const f=ease((phase-6.55)/2.2)
+   boss.x=aim*(1-f)-side*8*Math.sin(f*Math.PI)
+   boss.y=1.35+.65*f-1.6*Math.sin(f*Math.PI)
+   boss.z=-2.2-13.8*f;boss.yaw=-side*1.15*Math.sin(Math.PI*f)
+   boss.bite=0;boss.danger=1-ease(f*3)
+  }
+  if(phase>=8.75){phase=0;pass++;locked=hit=false}
+  if(phase>=6.38&&!hit){
+   hit=true
+   if(Math.abs(player-aim)>2.35)return 'clear'
+   hull=Math.max(0,hull-26);red=1;return 'bite'
+  }
+  if(prior<4.2&&phase>=4.2)return 'roar'
+ }
+ return {boss,step,shoot,dodge,strike,status,skip(){if(age<reveal)age=reveal},
+  get data(){return {age,health,hull,charge,fired,over,player,red,dash,phase,locked:locked&&!hit,stress}}}
+}

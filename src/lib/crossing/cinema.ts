@@ -1,6 +1,7 @@
 import {award} from '../awards-game'
 import {iris} from './cinema-doors'
 import {walkIn,walkOut,theatreMount} from './cinema-camera'
+import openingBeat from './club-intro.mp3?inline'
 import {drumSound} from './club-motor'
 import {entrance,approach,screenSeat,watchingScreen,hallShift,gateZ} from './cinema-camera'
 import {waltz} from './cinema-waltz'
@@ -360,7 +361,7 @@ export const create:Factory=(w,resume)=>{
       Number.isInteger(r.seconds)&&r.seconds>0&&r.seconds<filmLength)enterFilm(r.room,r.seconds)
     else arrive(resume.z,true)
   }else{
-    local('club');w.music('rave');place(5.2);w.cinematic=true
+    local('club');w.music('rave',openingBeat);place(5.2);w.cinematic=true
     shot(0,w.eye,4.52,0,.042)
     night.animate(0,0,0,0)
   }
@@ -376,7 +377,7 @@ export const create:Factory=(w,resume)=>{
         night.animate(f.time,0,view.open,0)
         shot(view.x,view.y,view.z,view.yaw,view.pitch)
         w.hud('III   /   GNLC TATOO',copy.overhead)
-        if(t===1){place(view.z,view.yaw,view.pitch);pos.x=view.x;next('rave')}
+        if(t===1){place(view.z,view.yaw,view.pitch);pos.x=view.x;next('rave');award('gnlc')}
         break
       }
       case 'rave':

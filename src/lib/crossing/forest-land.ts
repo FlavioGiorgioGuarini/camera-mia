@@ -134,6 +134,7 @@ function terrain(x:number,z:number){
 }
 
 export class Terrain extends Ground {
+  soil?:T.PlaneGeometry
   floor=terrain
   readonly trunks:{x:number;z:number;r:number;height:number}[]=[]
 }
@@ -366,6 +367,7 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
   ground.computeVertexNormals()
   ground.setAttribute('color',new T.BufferAttribute(colors,3))
   if(!road)ground.setAttribute('dew',new T.BufferAttribute(dew,1))
+  if(!road)field.soil=ground
   mesh(root,ground,road?maps.earth:woodlandSoil(maps.earth)).receiveShadow=true
   if(!road){
     // Wide skirt below the original terrain. From the tower a downward

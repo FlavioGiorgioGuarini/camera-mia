@@ -39,7 +39,7 @@ export function printCaption(el:HTMLElement,chapter:number,key:string,line:strin
  badge.dir='auto'
  badge.textContent=name
  badge.dataset.voice=role
- badge.style.setProperty('--strap','var(--cm-'+['rose','cyan','navy'][prop%3]+')')
+ badge.style.setProperty('--signal',['#59ffb0','#77ffe0','#a0f798'][prop%3])
  badge.style.setProperty('--sheet',prop>=16?'var(--cm-props-b)':'var(--cm-props)')
  badge.style.setProperty('--pos',(prop%4*100/3)+'% '+(Math.floor(prop/4)%4*100/3)+'%')
  separator.className='cm-separator'

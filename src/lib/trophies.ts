@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {base} from './base'
-import {catalog} from './awards-game'
+import {catalog,gallery} from './awards-game'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 type Point=[number,number,number]
@@ -696,6 +696,92 @@ export function trophies(scene:T.Scene,lite:boolean){
     for(const x of [-18,18])for(const y of [-10,18])
      add(new T.OctahedronGeometry(3.2),gold,x,y,10)
     break
+   case 120: // A hook passing the waterline
+    for(const x of [-18,-6,6,18]){
+     rod(mint,1.3,[x-5,13,10],[x,16,10])
+     rod(mint,1.3,[x,16,10],[x+5,13,10])
+    }
+    rod(gold,1.6,[1,24,12],[1,-6,12])
+    ring(gold,-7,-6,12,8,1.6)
+    box(ebony,-7,-2,14,14,12,2)
+    relief(gold,15,2,[-17,-6,-16,3,-10,-4])
+    rod(steel,1.5,[13,6,11],[13,-10,11])
+    relief(ivory,12,2,[7,-7,13,-15,19,-7])
+    ring(mint,-10,7,10,2.1,1)
+    break
+   case 121: // Torpedo sight
+    ring(mint,0,4,10,17,1.7)
+    for(const sign of [-1,1]){
+     rod(ivory,1,[sign*13,4,12],[sign*23,4,12])
+     rod(ivory,1,[0,4+sign*13,12],[0,4+sign*23,12])
+    }
+    rod(alloy,4,[-6,-2,12],[5,9,12])
+    rod(gold,4,[5,9,12],[10,14,12],.2)
+    relief(steel,11,3,[-5,-2,-14,0,-12,-8,-4,-10])
+    break
+   case 122: // Reaper jaws
+    relief(steel,10,3,[-22,19,0,12,22,19,17,-4,12,1,0,-17,-12,1,-17,-4])
+    relief(ink,13,2,[-14,12,0,7,14,12,0,-9])
+    disc(0xf77040,0,4,15,4,2)
+    rod(gold,1.7,[-18,-14,17],[18,22,17])
+    break
+   case 123: // Shield
+    relief(alloy,9,3,[0,26,19,19,16,-2,9,-12,0,-19,-9,-12,-16,-2,-19,19])
+    relief(jade,12,3,[0,22,15,16,12,-1,6,-9,0,-14,-6,-9,-12,-1,-15,16])
+    rod(ivory,2,[-10,5,15],[-3,-2,15])
+    rod(ivory,2,[-3,-2,15],[10,12,15])
+    break
+   case 124: // Sawtooth factory roof
+    relief(alloy,9,3,[-20,-10,-20,9,-7,16,-7,9,6,16,6,9,12,11,12,23,18,23,20,-10])
+    box(steel,15,23,11,9,3,3)
+    for(const x of [-14,-6,2,10])box(ink,x,4,12,5,6,2)
+    box(ebony,-2,-6,12,16,8,2)
+    for(const y of [-7,-4])box(mint,-2,y,14,13,1,1)
+    break
+   case 125: // Separated layers
+    for(let i=0;i<3;i++){
+     const y=i*12-8
+     relief([steel,jade,alloy][i],9+i*3,2,[-21,y,0,y+9,21,y,0,y-9])
+     rod(ivory,.8,[-19,y,12+i*3],[0,y-8,12+i*3])
+    }
+    break
+   case 126: // Light speed
+    for(const sign of [-1,1]){
+     box(steel,sign*15,4-sign*9,9,15,2,2)
+     box(mint,sign*16,4-sign*14,9,8,2,2)
+    }
+    relief(0x429aff,11,4,[1,25,11,25,3,9,15,9,-8,-18,-3,1,-15,1])
+    rod(ivory,1,[1,24,14],[-14,2,14])
+    break
+   case 127: // Headphones and equalizer
+    ring(steel,0,4,9,18,2,1,1.08)
+    box(ebony,0,-7,12,40,19,2)
+    for(const sign of [-1,1]){
+     box(alloy,16*sign,-1,14,8,16,6)
+     box(ink,12*sign,-1,16,3,16,3)
+    }
+    for(let i=-1;i<=1;i++)box(mint,i*5,3,14,2,17-i*i*8-i*3,2)
+    break
+   case 128: // Zip line trolley
+    rod(steel,1.5,[-22,12,9],[20,23,9])
+    ring(gold,-4,10,12,6,2)
+    disc(steel,-4,10,12,2.5,3)
+    rod(alloy,1.8,[-4,10,10],[1,-7,10])
+    rod(ivory,2,[-13,-11,11],[15,-3,11])
+    rod(mint,1.5,[-8,-10,10],[-6,-16,10])
+    rod(mint,1.5,[-6,-16,10],[11,-11,10])
+    rod(mint,1.5,[11,-11,10],[9,-5,10])
+    break
+   case 129: // Falling fire over the pines
+    relief(gold,9,3,[-12,14,16,27,3,14,17,18,-2,2])
+    disc(0xef672a,-7,8,12,9,3)
+    disc(ivory,-7,8,14,5,2)
+    for(const x of [-17,3,15]){
+     const y=x===3?-5:-1
+     relief(jade,13,3,[x-5,y-9,x,y+4,x+5,y-9])
+     box(mint,x,y-11,12,2,5,2)
+    }
+    break
   }
  }
 
@@ -715,9 +801,10 @@ export function trophies(scene:T.Scene,lite:boolean){
   blank(ebony,32,14,0)
   ring(alloy,0,4,7,31,1.3)
   // The reverse bears a punched serial and the jewel count denotes the grade.
-  for(let i=0;i<7;i++){
+  const bits=id>=128?8:7
+  for(let i=0;i<bits;i++){
    const filled=(id>>i)&1
-   disc(filled?alloy:ink,6*(i-3),4,-7.3,1.8,1.1)
+   disc(filled?alloy:ink,6*(i-(bits-1)/2),4,-7.3,1.8,1.1)
   }
   ring(bronze,0,4,-7,26,1)
   for(let i=0;i<24;i++){
@@ -731,7 +818,7 @@ export function trophies(scene:T.Scene,lite:boolean){
    box(steel,0,-1,12,30,20,5)
    disc(ink,0,2,15,3,2)
    box(ink,0,-2,15,3,8,1)
-  }else if(id>=111&&id<=119){
+  }else if(id>=111&&id<=129){
    discovery(id,alloy)
   }else if(id<30){
    const code=numeral[chapter]
@@ -1025,8 +1112,8 @@ export function trophies(scene:T.Scene,lite:boolean){
     medal.geometry.dispose();finish.dispose();metal.dispose();facets.dispose()
     rays.dispose();rays.geometry.dispose()
     for(const g of rings)g.geometry.dispose()
-    const offset=Math.max(0,Math.floor(focused/12)*12)
-    const normal=catalog.slice(offset,offset+12).map(m=>m.id)
+    const offset=Math.max(0,Math.floor(gallery.indexOf(catalog[focused])/12)*12)
+    const normal=gallery.slice(offset,offset+12).map(m=>m.id)
     show(wallPage(flags,normal),-1,flags)
    }
   }

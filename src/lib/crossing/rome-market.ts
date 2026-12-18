@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {aisle,groceries,kiosk} from './rome-basket'
+import {aisle,groceries,kiosk,panel} from './rome-basket'
 import {prng,pi,tau,sign,vec,halo,type Art} from './rome-art'
 import {stock} from './rome-stock'
 import {printMap} from './rome-pantry'
@@ -20,6 +20,17 @@ export function* fixtures(a:Art,g:T.Group){
   }
   backWall(shutter,a)
   service(a,g)
+  // Separate the wall panel from the drinks cabinet, even before GLTF is ready.
+  const {x,y,z}=panel
+  box(g,0x0b191b,x+.152,y,z,.17,1.66,1.26,0,'iron')
+  for(const s of [-1,1]){
+    box(g,0x5dffc0,x+.048,y,z+s*.601,.032,1.66,.018,0,'light')
+    box(g,0x304340,x+.078,y+s*.512,z,.052,.04,1.15,0,'iron')
+  }
+  sign(g,'B / 02   ·   GARAGE',x+.046,2.185,z,1.15,.237,'#a4ffd9','#00342b',-pi/2)
+  sign(g,'PIN   /   • • • • • •',x+.046,.873,z,1.15,.235,'#85ffd8','#062923',-pi/2)
+  sign(g,'B / 02',x+.06,1.527,z,.84,.21,'#acfbe1','#102824',-pi/2)
+  sign(g,'B / 02   ↗',3.25,.214,1.68,1.22,.13,'#6effbd','#06231d')
   yield
   for(const s of [-1,1]){
     box(g,0x0e2830,6*s,1.9,0,.2,4,12.5)

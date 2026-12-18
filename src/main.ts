@@ -16,7 +16,7 @@ import {travelCopy} from './lib/travel-copy'
 import type {Proof} from './lib/foil'
 import {pressing} from './lib/vinyl'
 import {consumeRetry,reopen} from './lib/crossing/recovery'
-import {theatreId,entryLinks,chapterLinks,chapterNumber,readVisit,sideVisit,slot,journeySlot,theatreSlot,type Visit} from './lib/crossing/chapters'
+import {theatreId,entryLinks,chapterLinks,chapterNumber,readVisit,sideVisit,slot,theatreSlot,type Visit} from './lib/crossing/chapters'
 import {labels} from './lib/crossing/messages'
 import {base,langs,texts,gear,email} from './lib/catalog'
 const lang=document.documentElement.lang,t=texts(lang)
@@ -626,21 +626,19 @@ function openObject(id:string,fromLink=false){
   say(labelsGame.warning)
   let music=true;check(t.low,low,v=>low=v);check(t.still,still,v=>still=v);check(t.music,music,v=>music=v)
   slider(t.volume,volume,v=>volume=v)
-  let saved:Visit|undefined,extra:Visit|undefined,encore:Visit|undefined
+  let saved:Visit|undefined,extra:Visit|undefined
   try{
    saved=readVisit(localStorage.getItem(slot))
    extra=sideVisit(localStorage.getItem(theatreSlot))
-   const v=readVisit(localStorage.getItem(journeySlot))
-   if(v&&v.chapter>theatreId)encore={...v,preview:true}
   }catch{}
   const enter=(chapter:number)=>{
-   const preview=chapter>=theatreId&&!!saved&&saved.chapter!==chapter
+   const preview=chapter===theatreId&&!!saved&&saved.chapter!==chapter
    return cross(music,{chapter,preview})
   }
   const direct=Math.max(0,chapterLinks.indexOf(location.hash))
   const sea=location.hash==='#domain-0'
   say(labelsGame.theatre.warning)
-  const saves=[saved,saved?.chapter===theatreId?undefined:extra,saved?.chapter===encore?.chapter?undefined:encore].filter((v):v is Visit=>!!v)
+  const saves=[saved,saved?.chapter===theatreId?undefined:extra].filter((v):v is Visit=>!!v)
   // Only an explicit retry can put a matching save ahead of the fresh start.
   const resume=consumeRetry()&&direct?saves.find(v=>v.chapter===direct):undefined
   const offer=(v:Visit,primary=false)=>{

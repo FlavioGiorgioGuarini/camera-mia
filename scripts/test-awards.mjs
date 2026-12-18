@@ -9,7 +9,7 @@ const load=(file,id='')=>{
 }
 const ssr=await load('awards-game.ts')
 assert.equal(ssr.unlock(1),false)
-assert.equal(ssr.progress().length,120)
+assert.equal(ssr.progress().length,130)
 const memory=new Map()
 let seen=[],storage='ok'
 function browser(){
@@ -113,7 +113,13 @@ for(let i=60;i<=66;i++)assert(second.progress()[i])
 const beforeImport=seen.length
 assert(second.importProgress(before));assert.equal(beforeImport,seen.length)
 assert(second.progress()[56]&&second.progress()[21]&&second.progress()[63])
-for(let i=0;i<9;i++)second.award('chapter',i)
+for(let i=0;i<8;i++)second.award('chapter',i)
+assert(!second.progress()[106])
+assert.equal(second.states()[106].current,8)
+second.award('chapter',8)
+assert(second.progress()[106])
+assert.equal(second.states()[106].target,9)
+assert.equal(seen.filter(id=>id===106).length,1)
 for(const key of 'mac monitor push volt adam mic ring tape logo thm boot window bag bed chair lamp credits garland mirror cv wires aunt letter passport exploded'.split(' '))second.award('object',key)
 for(let i=0;i<12;i++)second.unlock(i)
 second.award('pages',8);second.award('flight',3)
@@ -141,10 +147,13 @@ assert.deepEqual(seen.filter(id=>id>=109),[109,110])
 // A snapshot from the original Diablo release has none of the new keys.
 // Real actions advance a single best, and imports never play back a fanfare.
 assert.equal(catalog.filter(m=>m.future).length,0)
-assert.equal(catalog.filter(m=>!m.future).length,120)
-assert.equal(catalog.filter(m=>m.chapter===9).length,13)
+assert.equal(catalog.filter(m=>!m.future).length,130)
+assert.equal(catalog.filter(m=>m.chapter===9).length,14)
+assert.equal(second.gallery.length,111)
+assert(second.gallery.every(m=>m.chapter<=9))
 const additions=['keys.scale','phone.reverse','window.open','fan.on','jade','bells','speed','bows','evade']
-assert.deepEqual(catalog.slice(111).map(m=>m.key),additions)
+const secretKeys=['abyss.dive','abyss.hit','abyss.win','abyss.clean','garage','explode','twingo','gnlc','escape','skyfall']
+assert.deepEqual(catalog.slice(111).map(m=>m.key),[...additions,...secretKeys])
 assert(!second.progress().slice(111).some(Boolean))
 for(const key of ['phone.reverse','window.open','fan.on']){
  assert(!second.award(key,1));assert(second.award(key));assert(!second.award(key))
@@ -157,22 +166,23 @@ for(const [key,n] of [['keys.scale',8],['jade',3],['bells',3],['bows',3],['evade
  assert.equal(second.states()[id].state,'partial')
  assert(second.award(key,n));assert(!second.award(key,n))
 }
-for(const speed of [239.999,undefined,'240',600.01,NaN,Infinity])assert(!second.award('speed',speed))
+for(const speed of [239.999,undefined,'240',-Infinity,NaN,Infinity])assert(!second.award('speed',speed))
 assert(second.award('speed',240));assert(!second.award('speed',600))
 assert.deepEqual(seen.filter(id=>id>=111).sort((a,b)=>a-b),additions.map((_,i)=>111+i))
-assert(!second.finishJourney(9))
-assert(!second.finishJourney(17))
-assert(!second.finishJourney(17,'unknown'))
-for(let i=10;i<17;i++){
- assert(second.finishJourney(i));assert(!second.finishJourney(i))
- assert(second.progress()[i+12]);assert(second.progress()[i+86])
+const pre117=second.exportProgress()
+for(const [i,key] of secretKeys.entries()){
+ const m=catalog[120+i]
+ assert(m.secret&&m.target===1&&!m.future)
+ for(const invalid of [0,1,'1',NaN])assert(!second.award(key,invalid))
+ assert(!second.progress()[m.id])
+ assert(second.award(key))
+ assert(second.progress()[m.id])
+ assert(!second.award(key))
 }
-assert(!second.progress()[106])
-assert(second.finishJourney(17,'solo'))
-assert(second.progress()[104]&&second.progress()[106]&&!second.progress()[107])
-assert(!second.finishJourney(17,'solo'))
-assert(second.finishJourney(17,'choir'))
-assert(second.progress()[105]&&second.progress()[107])
+assert.deepEqual(seen.filter(id=>id>=120),secretKeys.map((_,i)=>120+i))
+for(let i=10;i<=17;i++)assert(!second.award('chapter',i))
+assert(!second.progress().slice(22,30).some(Boolean))
+assert(!second.progress().slice(96,106).some(Boolean))
 const all=second.exportProgress(),badSave=JSON.parse(all)
 badSave.best.evade=3
 assert(!second.importProgress(JSON.stringify(badSave)))
@@ -180,28 +190,50 @@ assert(second.importProgress(rome))
 assert.equal(second.exportProgress(),all)
 const renewed=await load('awards-game.ts','renewed')
 assert.deepEqual(renewed.states(),second.states())
-assert.equal(seen.filter(id=>id>=111).length,9)
-for(const m of catalog)assert.equal(second.progress()[m.id],!m.future,m.key)
+assert.equal(seen.filter(id=>id>=111).length,19)
+for(const m of second.gallery)assert(second.progress()[m.id],m.key)
+// A pre-change collection must still import, including trophies for chapters
+// no longer on the shelf. Recover the new award only for a complete I–IX.
+memory.clear();browser()
+const old=JSON.parse(pre117),theatreMigration=await load('awards-game.ts','theatreMigration')
+delete old.earned.campaign
+old.earned['end.10']=old.earned['future.echo']=null
+old.best['end.10']=old.best['future.echo']=1
+assert(theatreMigration.importProgress(JSON.stringify(old)))
+assert(theatreMigration.progress()[106])
+assert.equal(theatreMigration.states()[106].earnedAt,null)
+assert(!theatreMigration.progress().slice(120).some(Boolean))
+assert.equal(theatreMigration.gallery.filter(m=>theatreMigration.progress()[m.id]).length,101)
+assert.equal(seen.length,0)
+const invalidOld=structuredClone(old)
+delete invalidOld.earned['future.echo'];delete invalidOld.best['future.echo']
+assert(!theatreMigration.importProgress(JSON.stringify(invalidOld)))
+assert(!theatreMigration.gallery.some(m=>m.key==='future.echo'))
+for(const speed of [600.01,1200,3000,3500]){
+ browser();memory.clear()
+ const fast=await load('awards-game.ts','fast'+speed)
+ assert(fast.award('speed',speed));assert(fast.progress()[117])
+}
 for(const mode of ['blocked','quota']){
  browser();memory.clear();storage=mode
  const g=await load('awards-game.ts',mode)
  assert(g.unlock(5));assert(!g.unlock(5));assert(g.progress()[5])
 }
-console.log('120 medals, 120 live. Event, timing, migration, import, persistence and fallback checks passed.')
+console.log('130 stable slots, 111 active. Event, timing, migration, import, persistence and fallback checks passed.')
 const {awardWords}=await load('awards-words.ts')
 for(const lang of 'it en fr es pt-BR ru uk ar he sw pl zh-Hans ko ja'.split(' ')){
  const w=awardWords(lang)
  if(lang!=='en')assert.notEqual(w.names[108],awardWords('en').names[108])
  if(lang!=='en')assert.notEqual(w.title,awardWords('en').title)
- for(const [items,n] of [[w.names,120],[w.goals,120],[w.rarity,8]]){
+ for(const [items,n] of [[w.names,130],[w.goals,130],[w.rarity,8]]){
   assert.equal(items.length,n,lang)
   assert(items.every(v=>v&&v.trim()===v&&!v.includes('#')&&!v.includes('undefined')),lang)
  }
- assert.equal(new Set(w.names).size,120,lang+' duplicate title')
+ assert.equal(new Set(w.names).size,130,lang+' duplicate title')
  if(lang==='it')assert.deepEqual(w.names.slice(109,111),['Sovraccarico di caffeina','Protocollo Diablo'])
  if(lang==='en')assert.deepEqual(w.names.slice(109,111),['Caffeine Overdrive','Diablo Protocol'])
- else for(const i of [109,110,...additions.map((_,i)=>111+i)])assert.notEqual(w.goals[i],awardWords('en').goals[i])
+ else for(const i of [109,110,...catalog.slice(111).map(m=>m.id)])assert.notEqual(w.goals[i],awardWords('en').goals[i])
  assert(w.goals[29].includes('XVII')&&w.goals[62].includes('64')&&w.goals[76].includes('23'))
  for(const key of ['theory','secret','future','partial','all','exportLabel','importLabel','chapter','studio','invalid','merged'])assert(w[key],lang)
 }
-console.log('14 languages with 120 distinct names, 120 goals, 8 rarities and all collection labels.')
+console.log('14 languages with 130 distinct names, 130 goals, 8 rarities and all collection labels.')

@@ -9,10 +9,10 @@ export function lightScene(mode:Profile,compact:boolean){
 // Pixel budgets in millions. Compact hardware keeps its original ceiling,
 // even on a large tablet or when manually requesting the highest setting.
 const budgets={
- studio:[2.6,.84,1.42,2.2,3.15,4.2],
- domain:[3.5,.9,1.55,2.75,4.15,5.6],
- mobileStudio:[1.08,.46,.64,.82,.96,1.08],
- mobileDomain:[1.5,.55,.8,1.05,1.3,1.5]
+ studio:[2.6,.84,1.42,2.2,3.15,8.2944],
+ domain:[3.5,.9,1.55,2.75,4.15,8.2944],
+ mobileStudio:[1.08,.46,.64,.82,.96,1.8],
+ mobileDomain:[1.5,.55,.8,1.05,1.3,2.2]
 }
 const desktopDpr=[2,.76,.98,1.4,1.8,2.25]
 const mobileDpr=[1.58,.85,1.05,1.24,1.42,1.58]
@@ -31,7 +31,8 @@ export function sampling(compact:boolean,studio=false){
   min=Math.min(studio?.65:.7,max)
   // Browser chrome can resize on each swipe. Never undo a measured cut
   // on rotation, tab return, or a chapter change.
-  const start=mode==='auto'&&!studio?compact?1.12:1.75:max
+  const start=mode==='cinematic'?Math.sqrt((compact?1.4:4.2)*1e6/area):
+   mode==='auto'&&!studio?compact?1.12:1.75:max
   if(mode!==previous)cooldown=0
   value=Math.max(min,Math.min(max,mode===previous&&(limited||value>=max)?value:start))
   previous=mode

@@ -95,7 +95,7 @@ define('bari.last',8,6,1,true)
 ;['echo','press','voices','light','train','choir','copy','theme'].forEach((key,i)=>define('future.'+key,10+i,[3,3,3,4,4,4,5,5][i],1,i===6))
 define('ending.solo',17,5,1,true)
 define('ending.choir',17,5,1,true)
-define('campaign',17,7,17,false,all(count(17).map(i=>'end.'+(i+1))))
+define('campaign',9,7,9,false,all(count(9).map(i=>'end.'+(i+1))))
 define('ending.both',17,6,2,true,all(['ending.solo','ending.choir']))
 
 // A later discovery cannot renumber earlier impressions.
@@ -117,6 +117,19 @@ define('bells',2,3,3)
 define('speed',2,2)
 define('bows',3,4,3)
 define('evade',7,3,4,true)
+
+// 120–129. Secrets are triggered only by a successful in-game action.
+// Appending preserves the indices of every imported collection.
+const secrets:[string,number,number][]=[
+ ['abyss.dive',-1,4],['abyss.hit',-1,3],['abyss.win',-1,5],['abyss.clean',-1,6],
+ ['garage',2,3],['explode',2,2],['twingo',2,4],['gnlc',3,2],['escape',2,3],['skyfall',1,3]
+]
+for(const [key,chapter,rarity] of secrets)define(key,chapter,rarity,1,true)
+const secretActions=new Set(secrets.map(([key])=>key))
+
+// Keep the old slots addressable when importing a v2 collection. They do
+// not appear on the wall or count toward the current campaign.
+export const gallery=catalog.filter(m=>m.chapter<=9)
 
 function current(m:Medal,s:Save){return Math.min(m.target,meters[m.id](s))}
 function has(s:Save,key:string){return Object.hasOwn(s.earned,key)}
@@ -152,6 +165,10 @@ function parse(raw:string):Save|undefined{
  // Accept a complete, internally consistent snapshot only. Neither award
  // totals nor trophies without the underlying actions are trusted.
  qualify(s,null)
+ // A pre-finale v2 save with I–IX complete could still be missing the
+ // campaign medal. Recover it without fabricating a time or replaying FX.
+ if(has(s,'campaign')&&!Object.hasOwn(v.earned,'campaign')&&count(8).some(i=>!s.best['end.'+(i+10)]))
+  v.earned.campaign=null
  if(Object.keys(v.earned).length!==Object.keys(s.earned).length)return
  for(const [key,stamp] of Object.entries(v.earned)){
   if(!has(s,key)||!(stamp===null||integer(stamp,1,Date.now()+86400000)))return
@@ -276,18 +293,8 @@ export function unlock(id:number):boolean{
  if(!integer(id,0,11))return false
  return recordRun({[first[id]]:catalog[id].target})
 }
-// Commit the live objective and the ending in the same save, including
-// derived collection awards. A restored checkpoint cannot call this directly.
-export function finishJourney(chapter:number,ending?:string){
- if(!integer(chapter,10,17))return false
- const best:Record<string,number>={['end.'+chapter]:1,[catalog[96+chapter-10].key]:1}
- if(chapter===17){
-  if(ending!=='solo'&&ending!=='choir')return false
-  best['ending.'+ending]=1
- }else if(ending!==undefined)return false
- return recordRun(best)
-}
 export function award(event:string,value?:number|string):boolean{
+ if(secretActions.has(event))return value===undefined&&recordRun({[event]:1})
  switch(event){
   // Milestones, never click counters. Only the live third coffee in
   // chapter II emits 'diablo'. It also implies the first on a resumed run.
@@ -295,7 +302,7 @@ export function award(event:string,value?:number|string):boolean{
   case 'diablo':return value===undefined&&recordRun({caffeine:1,diablo:1})
   case 'phone.reverse':case 'window.open':case 'fan.on':
    return value===undefined&&recordRun({[event]:1})
-  case 'speed':return typeof value==='number'&&value>=240&&value<=600&&recordRun({speed:1})
+  case 'speed':return typeof value==='number'&&Number.isFinite(value)&&value>=240&&recordRun({speed:1})
   case 'above':return value===undefined&&recordRun({above:1})
   case 'chapter':return integer(value,0,8)&&recordRun({['end.'+value]:1})
   case 'object':return typeof value==='string'&&(room.includes(value)||extras.includes(value))&&recordRun({['room.'+value]:1})

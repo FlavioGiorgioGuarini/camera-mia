@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {base} from '../base'
+import {panel} from './rome-basket'
 import {freeCar} from './rome-fleet'
 
 const aliases:Record<string,string>={
@@ -11,7 +12,7 @@ type Button={mesh:T.Mesh;rest:number;age:number;normal:T.MeshStandardMaterial}
 export function entryPad(shop:T.Object3D){
  const pad=new T.Group()
  pad.name='GarageKeypad'
- pad.position.set(4.88,1.53,3.64)
+ pad.position.set(panel.x,panel.y,panel.z)
  pad.rotation.y=-Math.PI/2
  shop.add(pad)
  const request=new AbortController()
@@ -19,6 +20,32 @@ export function entryPad(shop:T.Object3D){
  let pressed:T.MeshStandardMaterial|undefined
  let queued=''
  const {signal}=request
+ const maps=new Map<string,T.Texture>()
+ let zoom:AbortController|undefined
+ // Preserve the model and all UVs. Stream the original tiles in order of
+ // importance only while inspecting, cancelling when the lift is called.
+ async function refine(s:AbortSignal){
+  if(typeof createImageBitmap==='undefined')return
+  for(const [name,map] of [...maps].sort(([a],[b])=>Number(b.startsWith('1006'))-Number(a.startsWith('1006')))){
+   if(s.aborted||signal.aborted)return
+   try{
+    const r=await fetch(base+'crossing/garage/keypad-maps/'+name+'.png',{signal:s,priority:'low'})
+    if(!r.ok)continue
+    const image=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none'})
+    if(s.aborted||signal.aborted){image.close();return}
+    const previous=map.image
+    map.image=image;map.needsUpdate=true
+    if(previous instanceof ImageBitmap)previous.close()
+    maps.delete(name)
+   }catch{if(s.aborted)return}
+  }
+ }
+ function blur(){zoom?.abort();zoom=undefined}
+ function focus(){
+  blur();zoom=new AbortController()
+  const s=zoom.signal
+  void ready.then(()=>refine(s))
+ }
 
  async function load(){
   const [response,{GLTFLoader}]=await Promise.all([
@@ -28,11 +55,17 @@ export function entryPad(shop:T.Object3D){
   if(!response.ok)throw Error('Keypad HTTP '+response.status)
   const data=await response.arrayBuffer()
   if(signal.aborted)return
-  const {scene}=await new GLTFLoader().parseAsync(data,base+'crossing/garage/')
+  const manager=new T.LoadingManager()
+  manager.setURLModifier(url=>url.replace('/keypad-maps/','/keypad-preview/').replace(/\.png$/,'.webp'))
+  const {scene}=await new GLTFLoader(manager).parseAsync(data,base+'crossing/garage/')
   if(signal.aborted){freeCar(scene);return}
   pad.add(scene)
   scene.traverse(obj=>{
-   if(!(obj instanceof T.Mesh)||!obj.name.startsWith('Key')||!(obj.material instanceof T.MeshStandardMaterial))return
+   if(!(obj instanceof T.Mesh)||!(obj.material instanceof T.MeshStandardMaterial))return
+   const mat=obj.material,n=mat.name==='Legends'?'1006':mat.name.match(/^Panel(100[1-8])$/)?.[1]
+   if(n&&mat.map)maps.set(n+'_Base_color',mat.map)
+   if(n&&mat.metalnessMap)maps.set(n+'_MR',mat.metalnessMap)
+   if(!obj.name.startsWith('Key'))return
    if(!pressed){
     // All buttons share the same texture pair, including the lit state.
     pressed=obj.material.clone()
@@ -46,7 +79,7 @@ export function entryPad(shop:T.Object3D){
   if(queued)press(queued)
   queued=''
  }
- void load().catch(error=>{
+ const ready=load().catch(error=>{
   // The keyboard and on-screen controls remain available if the model fails.
   if(!signal.aborted)console.warn('Garage keypad',error)
  })
@@ -87,12 +120,12 @@ export function entryPad(shop:T.Object3D){
  }
  function dispose(){
   if(signal.aborted)return
-  request.abort()
+  request.abort();blur();maps.clear()
   for(const button of keys.values())button.mesh.material=button.normal
   keys.clear()
   pressed?.dispose()
   freeCar(pad)
   pad.clear()
  }
- return {dispose,press,tick,pick}
+ return {dispose,press,tick,pick,focus,blur}
 }

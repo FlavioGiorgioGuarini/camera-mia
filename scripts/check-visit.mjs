@@ -47,8 +47,22 @@ try{
  await p.locator('.cr-panel .cr-main').click()
  await p.locator('.cr-use.cr-live').click()
  await p.waitForFunction(()=>document.querySelector('.cr-objective')?.textContent.includes('1/12'))
+ // On direct entry the room is built for the first time on exit. Delay
+ // its module long enough to check the frame that precedes the first paint.
+ const roomModule=/\/room\.[^/]+\.js(?:\?.*)?$/
+ let release
+ const gate=new Promise(resolve=>{release=resolve})
+ await p.route(roomModule,async route=>{await gate;await route.continue()})
  await p.keyboard.press('Escape')
+ try{
+  await p.waitForSelector('#visit[data-returning] .bootMeter',{timeout:6000})
+  assert.equal(await p.locator('#macWake').isVisible(),false)
+  assert.equal(await p.locator('.signature').isVisible(),false)
+  assert.equal(await p.locator('.machineStage').evaluate(el=>getComputedStyle(el).backgroundImage),'none')
+ }finally{release()}
  await p.waitForSelector('html:not([data-arriving]) #visit[open] #menu')
+ await p.unroute(roomModule)
+ assert.equal(await p.locator('#visit[data-returning]').count(),0)
  await p.waitForFunction(()=>roomFrames>=4)
  assert.equal(await p.evaluate(()=>performance.timeOrigin),epoch)
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('cm.crossing.1')).data.count),1)
