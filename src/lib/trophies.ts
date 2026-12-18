@@ -804,6 +804,12 @@ export function trophies(scene:T.Scene,lite:boolean){
      relief(ivory,12,2,[s*15,-8,s*4,-14,s*7,4])
     }
     break
+   case 133: // A horseshoe with five recessed nails and a blue jewel
+    relief(alloy,9,4,[-19,22,-10,22,-12,4,-10,-2,-6,-6,0,-8,6,-6,10,-2,12,4,
+     10,22,19,22,21,4,18,-6,10,-14,0,-17,-10,-14,-18,-6,-21,4])
+    for(const [x,y] of [[-15,14],[-16,2],[0,-12],[16,2],[15,14]])disc(ink,x,y,11.3,2,2)
+    relief(0x429aff,9.5,5.5,[0,20,5,12,0,4,-5,12])
+    break
   }
  }
 
@@ -840,7 +846,7 @@ export function trophies(scene:T.Scene,lite:boolean){
    box(steel,0,-1,12,30,20,5)
    disc(ink,0,2,15,3,2)
    box(ink,0,-2,15,3,8,1)
-  }else if(id>=111&&id<=132){
+  }else if(id>=111&&id<=133){
    discovery(id,alloy)
   }else if(id<30){
    const code=numeral[chapter]

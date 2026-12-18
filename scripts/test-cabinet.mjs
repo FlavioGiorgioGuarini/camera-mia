@@ -22,6 +22,7 @@ globalThis.requestAnimationFrame=()=>++raf
 globalThis.cancelAnimationFrame=()=>++cancelled
 try{
  const {trophies}=await import(source('./trophies'))
+ const {catalog}=await import(source('./awards-game'))
  for(const lite of [true,false]){
   let meshes=0,tris=0,draws=0,loads=0
   let detailCar,detailObject,cameraZ,detailGeometry
@@ -59,7 +60,7 @@ try{
    }
   }
   const physical=x=>wall.hit(wall.root.localToWorld(new T.Vector3(x,225,54)))
-  const total=133
+  const total=catalog.length
   const beforeFlags=Array(total).fill(false)
   wall.update(beforeFlags)
   beforeFlags[108]=true
@@ -121,6 +122,16 @@ try{
       if(z>6&&Math.hypot(x,y)<25)front.push(x,y,z)
      }
      assert(front.length>90,'no relief for '+id)
+     if(catalog[id].key==='encore'){
+      // Front-facing hits distinguish the raised horseshoe and its inset jewel
+      // from the exposed face of the medal between them.
+      const medal=new T.Mesh(detailGeometry)
+      const depth=(x,y)=>new T.Raycaster(new T.Vector3(x,y,40),new T.Vector3(0,0,-1))
+       .intersectObject(medal)[0].point.z
+      assert(depth(-15,8)>10&&depth(15,8)>10)
+      assert(depth(0,12)>12&&depth(8,12)<8)
+      medal.material.dispose()
+     }
      reliefs.add(createHash('sha256').update(new Float32Array(front)).digest('hex'))
     }
     const i=id%12,x=(i%3-1)*140,y=225-Math.floor(i/3)*150
@@ -140,7 +151,7 @@ try{
     }
    }
   }
-  assert.equal(reliefs.size,22)
+  assert.equal(reliefs.size,total-111)
   viewer.page([], -1,[])
   wall.tick(1)
   assert.equal(viewer.hit(.5,.5),-1)

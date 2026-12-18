@@ -118,12 +118,12 @@ define('speed',2,2)
 define('bows',3,4,3)
 define('evade',7,3,4,true)
 
-// 120–132. Secrets are triggered only by a successful in-game action.
+// 120–133. Secrets are triggered only by a successful in-game action.
 // Appending preserves the indices of every imported collection.
 const secrets:[string,number,number][]=[
  ['abyss.dive',-1,4],['abyss.hit',-1,3],['abyss.win',-1,5],['abyss.clean',-1,6],
  ['garage',2,3],['explode',2,2],['twingo',2,4],['gnlc',3,2],['escape',2,3],['skyfall',1,3],
- ['hourglass',1,3],['seventh',1,4],['maw',1,3]
+ ['hourglass',1,3],['seventh',1,4],['maw',1,3],['encore',2,4]
 ]
 for(const [key,chapter,rarity] of secrets)define(key,chapter,rarity,1,true)
 const secretActions=new Set(secrets.map(([key])=>key))

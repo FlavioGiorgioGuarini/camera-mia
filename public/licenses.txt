@@ -656,3 +656,13 @@ https://sketchfab.com/3d-models/dyson-hotcool-fan-f31f9a62d4f64d2293d3e3969a3073
 Creative Commons Attribution 4.0 · https://creativecommons.org/licenses/by/4.0/
 Converted from the supplied FBX to GLB, repacked material maps, corrected normal coordinates,
 added oscillation and on/off feedback. Dyson is a trademark of its respective owner.
+
+DOMAIN II · Porta XII
+Bojack Horseman Meshy · Roberto Domínguez · CC BY 4.0
+https://sketchfab.com/3d-models/bojack-horseman-meshy-96a36e204a604bd991057c0c99d0b4ab
+https://creativecommons.org/licenses/by/4.0/
+Optimized geometry and surface maps. Articulated arm, hand, fingers and head, new animation.
+BoJack Horseman Theme · Patrick Carney and Ralph Carney
+https://www.youtube.com/watch?v=rQvIR1oL1vE
+Instrumental cover, 15 seconds. Production and licensing of this new recording only
+℗ 2026 Flavio Giorgio Guarini. Underlying composition and character rights remain with their respective holders.

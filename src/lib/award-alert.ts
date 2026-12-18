@@ -19,7 +19,8 @@ const symbols:Record<string,string>={
  skyfall:'M31 4 9 19a8 8 0 1 0 12 11L36 9M24 18l11-12M10 26a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
  hourglass:'M7 4h26M7 36h26M10 4v7l10 9 10-9V4M10 36v-7l10-9 10 9v7M14 32l6-4 6 4M15 10h10',
  seventh:'M20 3C6 3 12 22 20 22S34 3 20 3ZM4 36l2-8 7-5 7 11 7-11 7 5 2 8M18 25h4l-2 4z',
- maw:'M4 13Q20-3 36 13L30 24l-3-13-7 6-7-6-3 13ZM6 28l7 2 3-7 4 6 4-6 3 7 7-2Q20 42 6 28Z'
+ maw:'M4 13Q20-3 36 13L30 24l-3-13-7 6-7-6-3 13ZM6 28l7 2 3-7 4 6 4-6 3 7 7-2Q20 42 6 28Z',
+ encore:'M6 5h8l-2 14a8 8 0 0 0 16 0L26 5h8l2 14a16 16 0 0 1-32 0ZM9 13h.1M8 22h.1M31 13h.1M32 22h.1M20 31h.1M20 9l3 5-3 5-3-5Z'
 }
 
 // A manual popover lives above whichever dialog is currently playing. It

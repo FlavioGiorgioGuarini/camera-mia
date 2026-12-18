@@ -60,4 +60,4 @@ for(const locale of locales){
  }
  assert.equal(symbols.size,recent.length)
 }
-console.log('PASS · 13 unique secret notifications in 14 languages, with sound, queuing and deduplication')
+console.log('PASS · 14 unique secret notifications in 14 languages, with sound, queuing and deduplication')

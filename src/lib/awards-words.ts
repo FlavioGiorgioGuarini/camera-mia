@@ -578,6 +578,23 @@ const forestSecrets:Record<string,[string,string]>={
   '在梯子上让时间停止。|拾取第七张纸时遇见无脸访客。|驾车逃离时挣脱怪物的巨口。']
 }
 
+const encore:Record<string,[string,string]>={
+ it:['Un saluto da BoJack','Voltati a Roma e guarda il gesto di BoJack.'],
+ en:['Greetings from BoJack','Turn around in Rome to see BoJack’s gesture.'],
+ fr:['Un salut de BoJack','Retourne-toi à Rome pour voir le geste de BoJack.'],
+ es:['Un saludo de BoJack','Date la vuelta en Roma para ver el gesto de BoJack.'],
+ 'pt-BR':['Saudações de BoJack','Vire-se em Roma para ver o gesto de BoJack.'],
+ ru:['Привет от БоДжека','Обернись в Риме, чтобы увидеть жест БоДжека.'],
+ uk:['Вітання від БоДжека','Озирнися в Римі, щоб побачити жест БоДжека.'],
+ pl:['Pozdrowienia od BoJacka','Odwróć się w Rzymie i zobacz gest BoJacka.'],
+ ar:['تحية من بوجاك','استدر في روما لترى إشارة بوجاك.'],
+ he:['ברכה מבוג׳ק','להסתובב ברומא ולראות את תנועת היד של בוג׳ק.'],
+ sw:['Salamu kutoka kwa BoJack','Geuka ukiwa Roma ili uone ishara ya BoJack.'],
+ ja:['ボージャックのご挨拶','ローマで振り返り、ボージャックの手振りを見る。'],
+ ko:['보잭의 인사','로마에서 뒤돌아 보잭의 손짓을 확인하세요.'],
+ 'zh-Hans':['波杰克的问候','在罗马转过身，看看波杰克的手势。']
+}
+
 const numerals='I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII'.split(' ')
 const devices=['CPU','DDR5 RAM','NVIDIA GPU','Flipper Zero','Flipper One','WiFi Pineapple']
 
@@ -598,12 +615,12 @@ export function awardWords(lang:string){
  // The unit following 1 changes case in the Slavic translations.
  const machOne=code==='ru'?'Разгонись до 1 Маха.':code==='uk'?'Розженися до 1 Маха.':
   code==='pl'?'Osiągnij prędkość 1 macha.':first.goals[10].replace('10','1')
- const names=[...first.names,...chapters,...objects,...catches,...gestures,...stage,...skills,...future,above[code][0],caffeine,diablo,...finds,...bonus,...forest]
+ const names=[...first.names,...chapters,...objects,...catches,...gestures,...stage,...skills,...future,above[code][0],caffeine,diablo,...finds,...bonus,...forest,encore[code][0]]
  const goals=[
   ...first.goals,pattern[0],...numerals.map(n=>fill(1,n)),...targets.map(v=>fill(2,v)),
   ...devices.map(d=>fill(3,d)),...sets,actions[0],actions[1],fill(4,'64'),...actions.slice(2),pattern[5],pattern[6],
   ...theatreGoals,fill(7,'4'),fill(7,'8'),...pattern.slice(8,14),
-  machOne,first.goals[10].replace('10','5'),pattern[14],pattern[15],...upcoming,above[code][1],coffeeGoal,protocolGoal,...criteria,...objectives,...forestGoals
+  machOne,first.goals[10].replace('10','5'),pattern[14],pattern[15],...upcoming,above[code][1],coffeeGoal,protocolGoal,...criteria,...objectives,...forestGoals,encore[code][1]
  ]
  return {...first,names,goals,rarity:[...first.rarity,mythic,anomaly,unique],theory,secret,future:futureLabel,
   partial,all,exportLabel,importLabel,chapter,studio,invalid,merged}

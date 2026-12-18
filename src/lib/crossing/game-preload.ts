@@ -54,6 +54,8 @@ function plan(first:number,lang:string,lite:boolean){
     break
    case 3:club();audio('cinema');break
    case 4:
+    // The active flight already requests its cast and soundtrack at high priority.
+    if(first===4)break
     add('crossing/flight/godzilla.glb','crossing/flight/liberty.glb','crossing/flight/roar.wav')
     audio('flight/prison-song');break
    case 5:audio('fold','white');break

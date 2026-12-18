@@ -4,7 +4,7 @@
 
 ## Avvio
 
-Usa Node 24.11.1 e npm. `scripts/cm` seleziona la versione indicata in `.nvmrc` se presente in NVM e disattiva la telemetria di Astro per il comando. Al primo avvio o dopo una modifica del lockfile, esegui `scripts/cm exec npm ci --prefer-offline`.
+Usa Node 25.8.2 e npm. `scripts/cm` seleziona la versione indicata in `.nvmrc` tramite Homebrew su macOS o NVM e disattiva la telemetria di Astro per il comando. Al primo avvio o dopo una modifica del lockfile, esegui `scripts/cm exec npm ci --prefer-offline`.
 
 ```sh
 scripts/cm qa
@@ -200,7 +200,7 @@ La build statica usa il JSON già esportato. I test di navigazione e risposta ai
 
 Il PIN chiama l’ascensore. Muoviti verso la cabina aperta per scendere. Il salto della sequenza e il movimento ridotto rispettano la stessa soglia. Se la fabbrica è ancora in caricamento, le porte restano chiuse.
 
-I comandi seguenti controllano le sorgenti offline dell’indicatore, delle finiture in ottone e della corsa. Servono Node 24, unzip e Godot 4.8 con Jolt. Il sito usa gli output versionati e non scarica gli editor.
+I comandi seguenti controllano le sorgenti offline dell’indicatore, delle finiture in ottone e della corsa. Servono Node 25, unzip e Godot 4.8 con Jolt. Il sito usa gli output versionati e non scarica gli editor.
 
 ```sh
 node scripts/art/boarding.mjs --check

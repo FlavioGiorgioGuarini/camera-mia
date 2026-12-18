@@ -2,9 +2,22 @@
 # Project-local launcher. No installation or changes to shell startup files.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd -P)
-node_bin="${NVM_DIR:-$HOME/.nvm}/versions/node/$(cat "$root/.nvmrc")/bin"
+read -r version < "$root/.nvmrc"
 local_bin="$root/node_modules/.bin"
-if [[ -x "$node_bin/node" ]]; then local_bin="$node_bin:$local_bin"; fi
+# Resolve the installed formula without starting brew, NVM or a second Node process.
+for prefix in /opt/homebrew /usr/local; do
+  for formula in node@25 node; do
+    bin="$prefix/opt/$formula/bin"
+    if [[ -x "$bin/node" && "$bin/node" -ef "$prefix/Cellar/$formula/${version#v}/bin/node" ]]; then
+      local_bin="$bin:$local_bin"
+      break 2
+    fi
+  done
+done
+if [[ "$local_bin" != *:* ]]; then
+  bin="${NVM_DIR:-$HOME/.nvm}/versions/node/$version/bin"
+  if [[ -x "$bin/node" ]]; then local_bin="$bin:$local_bin"; fi
+fi
 case "$PATH" in "$local_bin":*) ;; *) PATH="$local_bin:$PATH";; esac
 export PATH ASTRO_TELEMETRY_DISABLED=1
 case "${1:-}" in

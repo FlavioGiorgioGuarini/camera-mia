@@ -24,7 +24,7 @@ try{
   }
  })
  const loaded=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/room/dyson.glb')&&r.ok())
- await page.goto(new URL('it/?cm-retry=1',site).href,{waitUntil:'domcontentloaded'})
+ await page.goto(site.href,{waitUntil:'domcontentloaded'})
  const locales=await page.locator('link[hreflang]').evaluateAll(nodes=>nodes.map(n=>n.hreflang))
  assert.equal(new Set(locales).size,14)
  for(const path of ['',...locales.map(lang=>lang+'/')]){

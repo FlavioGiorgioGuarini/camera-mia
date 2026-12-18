@@ -1,3 +1,4 @@
+import {encore} from './rome-encore'
 import {witness} from './rome-bruno'
 import {award} from '../awards-game'
 import {garage,garageRetry} from './rome-garage'
@@ -23,7 +24,7 @@ import {Art,amphitheatre,city,clamp,district,group,halo,passage,pi,prng,rung,sha
 
 type Built<T> = T extends Generator<void,infer R> ? R : never
 type Area='store'|'street'|'vault'|'roof'
-type Save={area:Area;food:number;meters:number;count:number;bells:number;chase?:boolean;cups?:number;hp?:number;score?:number;build?:Build}
+type Save={area:Area;encore?:boolean;food:number;meters:number;count:number;bells:number;chase?:boolean;cups?:number;hp?:number;score?:number;build?:Build}
 const angle=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 const ar=(n:number)=>['↑','↖','←','↙','↓','↘','→','↗'][(8+Math.round(angle(n)*8/tau))%8]
 export const create:Factory=(w,raw)=>{
@@ -35,6 +36,7 @@ export const create:Factory=(w,raw)=>{
   let area:Area=resume?.area&&['street','vault','roof'].includes(resume.area)?resume.area:'store'
   let food=valid(resume?.food,7),count=valid(resume?.count,12),bells=valid(resume?.bells,7)
   let s=valid(resume?.meters,area==='street'?street.size:passage.size)
+  let seenEncore=resume?.encore===true
   let cups=valid(resume?.cups,3)
   const savedHP=valid(resume?.hp,1200)
   if(savedHP)w.hp=savedHP
@@ -261,8 +263,10 @@ export const create:Factory=(w,raw)=>{
   // The twelfth bone can still be behind us at the start of the ramp.
   const cue=(d:number)=>area==='store'?'store':area==='street'?'rome':
     area==='roof'||(count===12&&d>=rung)?'escape':'sotto-la-dodicesima-arcata'
-  const save=()=>w.checkpoint({area,food,meters:Math.floor(s),count,bells,cups,hp:w.hp,...(build?{build}:{}),
+  const save=()=>w.checkpoint({area,food,meters:Math.floor(s+1e-7),count,bells,cups,hp:w.hp,...(build?{build}:{}),
+    ...(seenEncore?{encore:true}:{}),
     ...(area==='street'?{chase,score:score?.time()}:{})} satisfies Save)
+  const cameo=encore(w,seenEncore,()=>{seenEncore=true;save()},()=>w.music(cue(s)))
   function enter(next:Area,at=0,fresh=true){
     area=next;s=at;flight=0;w.cinematic=false;w.pitch=0;damageTimer=0;w.eye=1.64
     threshold=-1;closeTime=0
@@ -284,6 +288,7 @@ export const create:Factory=(w,raw)=>{
     }else{
       const track=area==='street'?riding:passage
       pos.copy(track.point(s));w.yaw=track.heading(s)
+      if(area==='vault'&&!count)cameo.prime()
       if(area==='vault'&&count>=10)reply.prime()
       if(area==='vault'&&count)guard!.start(Math.max(7.5,s-15))
       checkpointAt=Math.floor(s/385)*385
@@ -488,6 +493,7 @@ export const create:Factory=(w,raw)=>{
       vault!.open(closeTime/1.65)
       if(closeTime===0)sound.latch(.35,true)
     }
+    if(!count&&closeTime<=.25&&cameo.tick(f))return
     const watcher=guard!,{fragment}=vault!
     if(watcher.playing()){watcher.awaken(f);return}
     const next=shards[count]??passage.size
@@ -518,7 +524,7 @@ export const create:Factory=(w,raw)=>{
       if(count<12){
         sound.collect(count);count++;fragment[count-1].visible=false
         if(w.hp>0)award('bones',count)
-        if(count===1){dash.visible=false;watcher.begin();watcher.awaken(f)}
+        if(count===1){cameo.dispose();dash.visible=false;watcher.begin();watcher.awaken(f)}
         if(count===10)reply.prime()
         if(count===12)w.say(text.climb,3)
         if(w.hp>0)save()
@@ -557,6 +563,7 @@ export const create:Factory=(w,raw)=>{
       if(!lift&&area==='street')streetTick({...f,dt:0,pressed:false})
       return
     }
+    if(area==='street'&&street.size-s<630&&!count)cameo.prime()
     footfall+=f.dt;damageTimer-=f.dt;breath-=f.dt
     if(threshold>=0)cross(f)
     else if(flight)fly(f)
@@ -618,6 +625,11 @@ export const create:Factory=(w,raw)=>{
     }
     if(guard?.playing()){sun.intensity=0;fill.intensity=.205;fog.density=.056}
     guard?.lights()
+    if(cameo.active()){
+      glow.position.set(89.36,2.52,1.08);glow.color.setHex(0xffead9);glow.intensity=4
+      accent.position.set(91.4,1.96,-1.03);accent.intensity=3
+      sun.intensity=.32;fill.intensity=.92;fog.density=.016
+    }
     rain.visible=!w.reduced&&!cave&&area!=='store'
     if(threshold>=0||parked&&area==='street')rain.visible=false
     if(rain.visible){
@@ -660,8 +672,8 @@ export const create:Factory=(w,raw)=>{
     if(onStreet&&ride)water.behind(()=>ride!.draw(r,clock,frameTime))
     if(area==='store')till?.draw(r)
     else guard?.beforeRender()
-  },pause(){reply.pause();till?.pause();ride?.pause();score?.pause()},dispose(){
-    queuedScore?.dispose();guest?.dispose();first.return();backlog.return()
+  },resume(){cameo.resume()},pause(){cameo.pause();reply.pause();till?.pause();ride?.pause();score?.pause()},dispose(){
+    cameo.dispose();queuedScore?.dispose();guest?.dispose();first.return();backlog.return()
     loading(false);reply.dispose();lift?.dispose();water.dispose();till?.dispose();sound.dispose();ride?.dispose();car?.dispose();score?.dispose()
   }}
 }

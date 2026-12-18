@@ -24,7 +24,9 @@ export const motifs=[
  // Deep dive, torpedo, Reaper, unscathed, factory, schematic, Twingo, club, zipline, skyfall
  '08630','03851','02479','09579','03268','01635','03689','04264','06359','07542',
  // Suspended time, the visitor and the escape
- '06360','07031','03179'
+ '06360','07031','03179',
+ // A short descending answer to the greeting in Rome
+ '07531'
 ]
 const pentatonic=[0,2,4,7,9]
 const minor=[0,3,5,7,10]
