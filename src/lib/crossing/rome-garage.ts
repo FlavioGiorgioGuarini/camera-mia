@@ -47,7 +47,28 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  stats.dir='auto'
  const colors=document.createElement('div')
  colors.className='rm-paints';colors.setAttribute('role','group');colors.setAttribute('aria-label',paint)
- info.append(theme,tag,title,stats)
+ const meter=document.createElement('progress')
+ const feedback=document.createElement('div'),detail=document.createElement('bdi')
+ feedback.className='rm-transfer';feedback.hidden=true
+ feedback.setAttribute('aria-live','off');feedback.append(meter,detail)
+ meter.setAttribute('aria-label','Garage')
+ info.append(theme,tag,title,stats,feedback)
+ const transfer=new Map<CarId,[number,number]>()
+ function progress(){
+  if(stage!=='show'&&stage!=='lift')return
+  const id=builds[index].id
+  const bytes=transfer.get(id)
+  feedback.hidden=!!art?.failed()||models.has(id)||failed.has(id)
+  if(feedback.hidden)return
+  const name=stage==='lift'?specs[id].name+'  ·  ':''
+  if(bytes&&bytes[1]>0){
+   meter.max=bytes[1];meter.value=bytes[0]
+   detail.textContent=name+(bytes[0]===bytes[1]?'3D  …':(bytes[0]/1e6).toFixed(1)+' / '+(bytes[1]/1e6).toFixed(1)+' MB')
+  }else{
+   meter.removeAttribute('value');detail.textContent=name+'…'
+  }
+  meter.setAttribute('aria-label',specs[id].name)
+ }
  function display(next:Stage){
   stage=next
   if(!ui)return
@@ -66,7 +87,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   display('off')
   art?.dispose();art=undefined
   for(const car of models.values())freeCar(car)
-  models.clear();failed.clear()
+  models.clear();failed.clear();transfer.clear();feedback.hidden=true
   for(const object of hidden)object.visible=true
   hidden.length=0
   camera.position.copy(position);camera.quaternion.copy(rotation)
@@ -83,6 +104,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   title.textContent=car.name
   stats.textContent=(failed.has(b.id)?'⚠ '+retry:ready?'':'…  ')+
    (failed.has(b.id)?'':car.base+' → '+speed+' km/h   ·   '+engine+' '+['I','II','III'][b.tune])
+  progress()
   const palette=[car.paint,...paints.slice(1)]
   if(colors.childElementCount!==palette.length){
    colors.replaceChildren()
@@ -113,7 +135,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  }
  // Load the selected full-size model first, then its neighbours, one at a time.
  // A stale request can finish after a pause, shop return or chapter change.
- let loading=false,waiting=0
+ let loading=false,entered=false,jump=false,retryShown=false
  async function previews(token:number){
   if(loading||session!==token)return
   loading=true
@@ -125,7 +147,13 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
     const build=builds[i]
     let car:T.Group|undefined
     try{
-     car=await loadModel(build.id,request?.signal)
+     car=await loadModel(build.id,request?.signal,(done,total)=>{
+      if(session!==token)return
+      const previous=transfer.get(build.id)
+      if(previous&&done<total&&done-previous[0]<100000)return
+      transfer.set(build.id,[done,total])
+      if(i===index)progress()
+     })
      if(!art||session!==token){freeCar(car);return}
      respray(car,build)
      art.slots[i+shift].add(car);models.set(build.id,car)
@@ -134,7 +162,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
      if(session!==token)return
      failed.add(build.id)
     }
-    if(i===index)update()
+    if(i===index){update();progress()}
    }
   }finally{if(session===token)loading=false}
  }
@@ -142,7 +170,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   if(stage!=='show')return
   const b=builds[index]
   if(!models.has(b.id)){
-   if(failed.delete(b.id)){update();void previews(session)}
+   if(failed.delete(b.id)){transfer.delete(b.id);update();void previews(session)}
    return
   }
   chosen={...b}
@@ -171,21 +199,28 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   art?.tick(age,index+shift,0)
  }
  function descend(){
-  unlocked=true;age=0;waiting=0;loading=false
-  releasePad()
+  unlocked=true;age=0;entered=false;jump=w.reduced;retryShown=false;loading=false
   request=new AbortController()
   builds.length=0
   for(const id of fleet)builds.push(chosen?.id===id?{...chosen}:{id,paint:0,tune:0})
   index=Math.max(0,builds.findIndex(b=>b.id===(chosen?.id??'dodge')))
-  for(const obj of scene.children)if(obj!==camera&&obj.visible){obj.visible=false;hidden.push(obj)}
-  w.headlight=true
   art=garageArt(w)
   display('lift')
-  tag.textContent='ROMA  /  P';title.textContent='↓   −15 m';stats.textContent=''
-  w.actions=[{label:skip,run:show}]
-  w.sound('rush');art.tick(0,index+shift,0)
+  tag.textContent='ROMA  /  P';title.textContent='✓  GARAGE';stats.textContent=''
+  liftActions()
+  progress()
   void previews(session)
-  if(w.reduced)show()
+ }
+ function liftActions(){
+  w.actions=jump?[{label:back,run:close}]:[{label:skip,run:()=>{jump=true;liftActions()}},{label:back,run:close}]
+ }
+ function enterCabin(){
+  if(entered||!art)return
+  entered=true
+  releasePad()
+  for(const obj of scene.children)if(obj!==camera&&obj.visible){obj.visible=false;hidden.push(obj)}
+  art.enter();w.headlight=true
+  w.sound('rush')
  }
  function digit(value:string){
   if(stage!=='pin')return
@@ -243,14 +278,30 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  function tick(f:Frame){
   if(stage==='pin'){pad?.tick(f.dt);framePad();return}
   if(!art)return
-  if(stage==='lift'&&!f.skip&&!art.failed()&&(!art.ready()||!models.size&&!failed.size)&&waiting<8){
-   waiting+=f.mediaDt??f.dt
-   title.textContent='↓   ···'
-   return
-  }
-  if(stage==='lift')title.textContent='↓   −15 m'
-  age+=f.mediaDt??f.dt
-  if(stage==='lift'&&(age>=5.5||f.skip))show()
+  if(stage==='lift'){
+   if(art.failed()){
+    if(!retryShown){
+     retryShown=true
+     title.textContent='GARAGE';stats.textContent='⚠ '+retry;feedback.hidden=true
+     w.actions=[{label:retry,run:()=>{
+      retryShown=false;stats.textContent='';art?.retry();liftActions();progress()
+     }},{label:back,run:close}]
+    }
+    return
+   }
+   if(!jump&&(f.skip||art.bypass())){jump=true;liftActions()}
+   if(jump){
+    if(!art.ready())return
+    enterCabin();show();return
+   }
+   if(!art.cabin())return
+   enterCabin()
+   // Hold just before the authored door animation until there is a floor.
+   age=Math.min(age+(f.mediaDt??f.dt),art.ready()?5.5:2.65)
+   const status=age<2.65?'↓   −15 m':'GARAGE   /   −15 m'
+   if(title.textContent!==status)title.textContent=status
+   if(age>=5.5){show();return}
+  }else age+=f.mediaDt??f.dt
   art.tick(age,index+shift,f.dt)
  }
  return {active:()=>stage!=='off',near,open,tick,approach,dispose(){close();releasePad()}}

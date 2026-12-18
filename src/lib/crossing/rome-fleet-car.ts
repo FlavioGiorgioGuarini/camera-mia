@@ -302,6 +302,7 @@ function rig(w:World,roads:T.Group,car:T.Group,build:Build,others:Map<CarId,T.Gr
 export function fleetCar(w:World,roads:T.Group,build:Build,carry=new Map<CarId,T.Group>(),track:Score=standard,parking=false){
  let state:ReturnType<typeof rig>|undefined,disposed=false,failed=false
  const loaded=new Set<T.Group>(carry.values()),controller=new AbortController()
+ const transfer={id:build.id,bytes:0,total:0,last:performance.now()}
  function release(){
   controller.abort();state?.dispose();state=undefined
   for(const group of loaded)freeCar(group)
@@ -309,7 +310,10 @@ export function fleetCar(w:World,roads:T.Group,build:Build,carry=new Map<CarId,T
  }
  async function load(id:CarId){
   if(disposed||failed)return
-  const model=carry.get(id)??await loadModel(id,controller.signal)
+  transfer.id=id;transfer.bytes=transfer.total=0;transfer.last=performance.now()
+  const model=carry.get(id)??await loadModel(id,controller.signal,(bytes,total)=>{
+   transfer.bytes=bytes;transfer.total=total;transfer.last=performance.now()
+  })
   if(disposed||failed){freeCar(model);return}
   loaded.add(model);return model
  }
@@ -331,7 +335,7 @@ export function fleetCar(w:World,roads:T.Group,build:Build,carry=new Map<CarId,T
  }
  void prepare().catch(e=>{if(!disposed){failed=true;release();console.warn('Rome fleet',build.id,e)}})
  return {
-  ready:()=>!!state,failed:()=>failed,
+  transfer,ready:()=>!!state,failed:()=>failed,
   park(){parking=true;state?.park()},
   tick:(...args:Parameters<ReturnType<typeof rig>['tick']>)=>state?.tick(...args),
   drawMirrors:(_r:T.WebGLRenderer,_t:number,_dt:number)=>false,hide:()=>state?.hide(),

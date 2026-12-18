@@ -37,7 +37,7 @@ function contacts(parent:T.Group,slots:T.Group[]){
 export function garageArt(w:World){
  const {scene,camera}=w,old={fog:scene.fog,bg:scene.background,fov:camera.fov,cinematic:w.cinematic}
  const room=new T.Group(),hall=new T.Group()
- scene.add(room);room.add(hall)
+ room.visible=false;room.add(hall)
  const slots=Array.from({length:5},(_,i)=>{
   const g=new T.Group();g.position.x=bay(i);g.rotation.y=-angle;hall.add(g);return g
  })
@@ -63,12 +63,21 @@ export function garageArt(w:World){
   factory.position.set(3.46,0,-3.18)
   hall.add(factory)
  }
- void load().catch(error=>{
-  if(controller.signal.aborted)return
-  missing=true;console.warn('Old Factory',error)
- })
- scene.fog=new T.FogExp2(0x18202a,.029)
- scene.background=new T.Color(0x070d13)
+ function loadFloor(){
+  missing=false
+  void load().catch(error=>{
+   if(controller.signal.aborted)return
+   missing=true;console.warn('Old Factory',error)
+  })
+ }
+ loadFloor()
+ // The camera and the shop stay intact until the first drawable cabin frame.
+ function enter(){
+  if(room.visible)return
+  scene.add(room);room.visible=true
+  scene.fog=new T.FogExp2(0x18202a,.029)
+  scene.background=new T.Color(0x070d13)
+ }
  const key=new T.DirectionalLight(0xffe6c6,1.6),edge=new T.DirectionalLight(0x88d9ff,1.8)
  const lamp=new T.PointLight(0xffdbac,32,8,2)
  key.position.set(4,7,-4);edge.position.set(-5,3,7)
@@ -109,5 +118,5 @@ export function garageArt(w:World){
   scene.fog=old.fog;scene.background=old.bg;w.cinematic=old.cinematic
   camera.fov=old.fov;camera.updateProjectionMatrix()
  }
- return {slots,tick,dispose,ready:()=>!!factory&&lift.ready(),failed:()=>missing||lift.failed()}
+ return {slots,tick,dispose,enter,cabin:lift.ready,bypass:lift.failed,ready:()=>!!factory,failed:()=>missing,retry(){if(missing)loadFloor()}}
 }

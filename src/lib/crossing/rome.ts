@@ -68,14 +68,29 @@ export const create:Factory=(w,raw)=>{
   let title:HTMLElement|undefined,shadow:T.Mesh|undefined
   function loading(active:boolean){
     if(!active){title?.remove();title=undefined;return}
-    if(title||!w.ui)return
+    if(!w.ui)return
+    if(title){
+      const progress=car?.transfer
+      if(progress?.total){
+        const {id,bytes,total}=progress
+        const caption=title.querySelector('small')!,bar=title.querySelector('progress')
+        const remaining=bytes<total
+        const info=(id===vehicle()?.id?'ROMA  /  02':specs[id].name)+'  ·  '+
+         (remaining?(bytes/1e6).toFixed(1)+' / '+(total/1e6).toFixed(1)+' MB':'3D  …')
+        if(caption.textContent!==info){
+          caption.textContent=info
+          if(bar){bar.max=total;bar.value=bytes}
+        }
+      }
+      return
+    }
     title=document.createElement('div')
     title.setAttribute('role','status')
     title.className='rm-ignition'
     title.style.cssText='position:absolute;inset:0;pointer-events:none;display:grid;place-content:center;justify-items:center;gap:14px;color:#d9ebe4;background:radial-gradient(ellipse at 50% 110%,#163330,#050a0e 68%);font:500 clamp(14px,3vw,26px) system-ui;letter-spacing:.06em'
     const tag=document.createElement('small'),bar=document.createElement('progress')
     tag.textContent='ROMA   /   02'
-    tag.style.cssText='color:#88dac9;font:12px monospace;letter-spacing:.3em'
+    tag.style.cssText='color:#88dac9;font:12px monospace;letter-spacing:.1em;max-width:90vw;text-align:center'
     const name=specs[vehicle()!.id].name
     bar.setAttribute('aria-label',name)
     bar.style.cssText='accent-color:#83dec9;width:min(52vw,265px);height:4px'
@@ -344,7 +359,9 @@ export const create:Factory=(w,raw)=>{
     if(pending){
       const chosen=vehicle()
       const name=specs[chosen!.id].name
-      if(car?.failed()||(!car?.ready()&&performance.now()-loadingSince>120000)){
+      // A slow connection is not a failure while actual bytes are arriving.
+      const lastProgress=Math.max(loadingSince,car?.transfer.last??0)
+      if(car?.failed()||(!car?.ready()&&performance.now()-lastProgress>120000)){
         // Keep the paid basket and exact selection. Retry in place without
         // resetting the level or silently replacing the vehicle.
         loading(false)

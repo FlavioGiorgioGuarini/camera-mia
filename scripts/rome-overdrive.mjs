@@ -145,3 +145,16 @@ console.log('PASS 15 cues, 240 beat markers, stereo loop, 2 codecs, skip, resume
  assert.deepEqual(gets,['/camera-mia/crossing/garage/hellcat.mp3'])
  p.dispose()
 }
+
+{
+ // The streamed download meter must reflect the actual production files.
+ const fleet=fs.readFileSync(new URL('../src/lib/crossing/rome-fleet.ts',import.meta.url),'utf8')
+  .replace(/^import .*$/gm,'').replace("const dir=base+","const dir='' +")
+ const {partSizes}=await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(fleet+'\nexport {partSizes}')).toString('base64'))
+ assert.deepEqual(Object.keys(partSizes).sort(),['diablo','dodge','ferrari','panda','twingo'])
+ for(const [id,sizes] of Object.entries(partSizes)){
+  const paths=['dodge','ferrari'].includes(id)?[1,2].map(n=>'full-'+id+'.glb.gz.part0'+n):[id+'.glb']
+  assert.deepEqual(sizes,paths.map(name=>fs.statSync(new URL('../public/crossing/garage/'+name,import.meta.url)).size),id)
+ }
+ console.log('PASS · exact transfer sizes for the five Rome cars')
+}

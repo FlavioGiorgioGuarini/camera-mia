@@ -53,10 +53,13 @@ export function freeCar(root:T.Group){
  }
 }
 const dir=base+'crossing/garage/'
-async function bytes(path:string,signal?:AbortSignal){
+async function request(path:string,signal?:AbortSignal){
  const res=await fetch(dir+path,{signal})
  if(!res.ok)throw Error(path+' HTTP '+res.status)
- return res.arrayBuffer()
+ return res
+}
+async function bytes(path:string,signal?:AbortSignal){
+ return (await request(path,signal)).arrayBuffer()
 }
 async function inflate(id:CarId,signal?:AbortSignal){
  const parts=[]
@@ -64,11 +67,60 @@ async function inflate(id:CarId,signal?:AbortSignal){
  const stream=new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))
  return new Response(stream).arrayBuffer()
 }
-export async function loadModel(id:CarId,signal?:AbortSignal){
+// Byte lengths from stat on public/crossing/garage, in download order.
+// Update these when replacing a model. Each pair forms a single gzip stream.
+const partSizes:Record<CarId,number[]>={
+ ferrari:[48_000_000,28_615_937],dodge:[48_000_000,14_985_758],
+ diablo:[15_214_308],panda:[42_082_256],twingo:[1_061_232]
+}
+type Progress=(received:number,total:number)=>void
+async function trackedBytes(id:CarId,signal:AbortSignal|undefined,report:Progress){
+ const sizes=partSizes[id],total=sizes.reduce((a,b)=>a+b,0)
+ const split=sizes.length>1
+ signal?.throwIfAborted()
+ report(0,total)
+ let received=0,written=0
+ const meter=new TransformStream<Uint8Array<ArrayBuffer>,Uint8Array<ArrayBuffer>>({
+  transform(chunk,out){
+   signal?.throwIfAborted()
+   received+=chunk.byteLength
+   if(received>total)throw Error('Unexpected download size '+id)
+   report(received,total)
+   out.enqueue(chunk)
+  }
+ })
+ // Feed each response into the same stream with backpressure. No joined
+ // compressed blob or retained chunk list while the GLB is being decoded.
+ async function transfer(){
+  try{
+   for(let i=0;i<sizes.length;i++){
+    signal?.throwIfAborted()
+    const path=split?'full-'+id+'.glb.gz.part0'+(i+1):id+'.glb'
+    const res=await request(path,signal)
+    if(!res.body)throw Error('Missing response body '+path)
+    await res.body.pipeTo(meter.writable,{preventClose:true,signal})
+   }
+   await meter.writable.close()
+  }catch(error){
+   await meter.writable.abort(error).catch(()=>{})
+   throw error
+  }
+ }
+ // Uncompressed lengths from the GLB headers, checked against gzip ISIZE.
+ const data=new Uint8Array(id==='ferrari'?177_435_208:id==='dodge'?107_762_988:total)
+ const decoded=split?meter.readable.pipeThrough(new DecompressionStream('gzip'),{signal}):meter.readable
+ const sink=new WritableStream<Uint8Array>({
+  write(chunk){data.set(chunk,written);written+=chunk.byteLength}
+ })
+ await Promise.all([decoded.pipeTo(sink,{signal}),transfer()])
+ if(received!==total||written!==data.length)throw Error('Incomplete GLB '+id)
+ return data.buffer
+}
+export async function loadModel(id:CarId,signal?:AbortSignal,report?:Progress){
  if(!fleet.includes(id))throw Error('Unavailable vehicle')
  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js')
  const split=id==='dodge'||id==='ferrari'
- const data=split?await inflate(id,signal):await bytes(id+'.glb',signal)
+ const data=report?await trackedBytes(id,signal,report):split?await inflate(id,signal):await bytes(id+'.glb',signal)
  signal?.throwIfAborted()
  const view=new DataView(data)
  if(view.getUint32(0,true)!==0x46546c67||view.getUint32(8,true)!==data.byteLength)throw Error('Incomplete GLB '+id)
