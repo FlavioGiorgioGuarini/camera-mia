@@ -1,0 +1,257 @@
+import {entryPad} from './rome-pin-pad'
+import * as T from 'three'
+import type {World,Frame} from './api'
+import {garageArt} from './rome-garage-art'
+import {fleet,specs,paints,loadModel,respray,freeCar,type Build,type CarId} from './rome-fleet'
+import style from './rome-garage.css?inline'
+
+// The PIN follows the same day/month order in every language.
+const copy:Record<string,string[]>={
+ it:['Compleanno di Flavio · GGMMAA. Due settimane esatte, il mese prima di dicembre, tre anni dopo il 2000.','PIN errato','Indietro','Scegli','Vernice','Motore','Riprova','La preferita di Flavio','Salta'],
+ en:['Flavio’s birthday · DDMMYY. Two weeks exactly, the month before December, three years after 2000.','Wrong PIN','Back','Select','Paint','Engine','Retry','Flavio’s favourite','Skip'],
+ es:['Cumpleaños de Flavio · DDMMAA. Dos semanas exactas, el mes antes de diciembre, tres años después de 2000.','PIN incorrecto','Volver','Elegir','Pintura','Motor','Reintentar','La favorita de Flavio','Saltar'],
+ fr:['Anniversaire de Flavio · JJMMAA. Deux semaines pile, le mois avant décembre, trois ans après 2000.','PIN erroné','Retour','Choisir','Couleur','Moteur','Réessayer','La préférée de Flavio','Passer'],
+ 'pt-BR':['Aniversário de Flavio · DDMMAA. Duas semanas exatas, o mês antes de dezembro, três anos depois de 2000.','PIN incorreto','Voltar','Escolher','Cor','Motor','Tentar','A favorita de Flavio','Pular'],
+ pl:['Urodziny Flavia · DDMMRR. Równo dwa tygodnie, miesiąc przed grudniem, trzy lata po 2000 roku.','Błędny PIN','Wstecz','Wybierz','Lakier','Silnik','Ponów','Ulubieniec Flavia','Pomiń'],
+ uk:['День народження Флавіо · ДДММРР. Рівно два тижні, місяць перед груднем, три роки після 2000-го.','Хибний PIN','Назад','Обрати','Колір','Двигун','Повторити','Улюблене авто Флавіо','Пропустити'],
+ ru:['День рождения Флавио · ДДММГГ. Ровно две недели, месяц до декабря, три года после 2000-го.','Неверный PIN','Назад','Выбрать','Цвет','Мотор','Повторить','Любимая машина Флавио','Пропустить'],
+ ja:['フラヴィオの誕生日（日月年・各2桁）。ちょうど2週間、12月の前の月、2000年の3年後。','PINが違います','戻る','選択','塗装','エンジン','再試行','フラヴィオのお気に入り','スキップ'],
+ 'zh-Hans':['弗拉维奥的生日（日月年，各两位）。整整两周，十二月的前一个月，2000 年后第三年。','PIN 错误','返回','选择','车漆','引擎','重试','弗拉维奥的最爱','跳过'],
+ ko:['플라비오의 생일 · 일월년 두 자리씩. 딱 두 주, 12월 전달, 2000년에서 3년 뒤.','잘못된 PIN','뒤로','선택','도색','엔진','재시도','플라비오가 가장 좋아하는 차','건너뛰기'],
+ ar:['عيد ميلاد فلافيو. أسبوعان بالضبط، الشهر قبل ديسمبر، بعد عام 2000 بثلاث سنوات. يوم ثم شهر ثم سنة، رقمان لكل منها.','رمز غير صحيح','رجوع','اختر','الطلاء','المحرك','إعادة','سيارة فلافيو المفضلة','تخطّ'],
+ he:['יום ההולדת של פלביו. שבועיים בדיוק, החודש שלפני דצמבר, שלוש שנים אחרי 2000. יום, חודש ושנה בשתי ספרות כל אחד.','קוד שגוי','חזרה','בחירה','צבע','מנוע','שוב','המכונית האהובה על פלביו','דילוג'],
+ sw:['Siku ya kuzaliwa ya Flavio. Wiki mbili kamili, mwezi kabla ya Desemba, miaka mitatu baada ya 2000. Siku, mwezi, mwaka. Tarakimu mbili kila moja.','PIN si sahihi','Rudi','Chagua','Rangi','Injini','Jaribu','Gari analopenda Flavio','Ruka']
+}
+const px=4.88,pz=3.64
+export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(build:Build,carry:Map<CarId,T.Group>)=>void){
+ const {scene,camera,ui}=w
+ const [clue,wrong,back,choose,paint,engine,retry,favourite,skip]=copy[w.lang??'']??(w.it?copy.it:copy.en)
+ const shop=main.children[0]??main
+ let pad:ReturnType<typeof entryPad>|undefined
+ function approach(){
+  if(!pad&&w.pos.x>1.3&&w.pos.z>2.3&&(!unlocked||Math.sin(w.yaw)<-.45))pad=entryPad(shop)
+ }
+ function releasePad(){pad?.dispose();pad=undefined}
+ const near=()=>fleet.length>0&&w.pos.z>=3&&Math.hypot(w.pos.x-px,w.pos.z-pz)<1.65
+ type Stage='off'|'pin'|'lift'|'show'
+ let stage:Stage='off',pin='',age=0,unlocked=!!initial,session=0
+ let chosen=initial,index=0,art:ReturnType<typeof garageArt>|undefined,request:AbortController|undefined
+ const shift=Math.floor((5-fleet.length)/2)
+ const builds:Build[]=[],models=new Map<CarId,T.Group>(),failed=new Set<CarId>()
+ const hidden:T.Object3D[]=[],position=new T.Vector3(),rotation=new T.Quaternion()
+ let prevActions:World['actions'],prevGaze:World['gaze'],prevLight=w.headlight,prevCine=w.cinematic
+ const info=document.createElement('section'),theme=document.createElement('style')
+ theme.textContent=style
+ info.className='rm-panel';info.setAttribute('aria-live','polite');info.setAttribute('aria-atomic','true')
+ const tag=document.createElement('small'),title=document.createElement('strong'),stats=document.createElement('span')
+ stats.dir='auto'
+ const colors=document.createElement('div')
+ colors.className='rm-paints';colors.setAttribute('role','group');colors.setAttribute('aria-label',paint)
+ info.append(theme,tag,title,stats)
+ function display(next:Stage){
+  stage=next
+  if(!ui)return
+  if(next==='off'){
+   info.remove();colors.remove();delete ui.dataset.rmGarage
+  }else{
+   ui.dataset.rmGarage=next
+   if(!info.isConnected)ui.append(info)
+   if(next==='show')ui.append(colors)
+  }
+ }
+ function close(){
+  if(stage==='off')return
+  session++
+  request?.abort();request=undefined
+  display('off')
+  art?.dispose();art=undefined
+  for(const car of models.values())freeCar(car)
+  models.clear();failed.clear()
+  for(const object of hidden)object.visible=true
+  hidden.length=0
+  camera.position.copy(position);camera.quaternion.copy(rotation)
+  w.cinematic=prevCine;w.actions=prevActions;w.headlight=prevLight;w.gaze=prevGaze
+  window.removeEventListener('keydown',keyboard,true)
+  window.removeEventListener('pointerdown',point,true)
+ }
+ function update(){
+  if(stage!=='show')return
+  const b=builds[index],car=specs[b.id],ready=models.has(b.id)
+  const badge=b.id==='dodge'?favourite:b.id==='panda'?'Super Maria Car':''
+  const speed=Number.isFinite(car.cap)?String(car.cap):'∞'
+  tag.textContent='ROMA  /  '+(index+1)+' · '+fleet.length+(badge?'   /   '+badge:'')
+  title.textContent=car.name
+  stats.textContent=(failed.has(b.id)?'⚠ '+retry:ready?'':'…  ')+
+   (failed.has(b.id)?'':car.base+' → '+speed+' km/h   ·   '+engine+' '+['I','II','III'][b.tune])
+  const palette=[car.paint,...paints.slice(1)]
+  if(colors.childElementCount!==palette.length){
+   colors.replaceChildren()
+   palette.forEach((_,i)=>{
+    const button=document.createElement('button')
+    button.type='button';button.onclick=()=>setPaint(i)
+    button.setAttribute('aria-label',paint+' '+(i+1));colors.append(button)
+   })
+  }
+  palette.forEach((hex,i)=>{
+   const dot=colors.children[i] as HTMLButtonElement
+   dot.style.setProperty('--coat',hex)
+   dot.setAttribute('aria-pressed',String(i===b.paint))
+  })
+ }
+ function setPaint(value:number){
+  if(stage!=='show')return
+  const b=builds[index]
+  b.paint=value
+  const car=models.get(b.id)
+  if(car)respray(car,b)
+  w.sound('click');update()
+ }
+ function scroll(delta:number){
+  if(stage!=='show')return
+  index=(index+delta+builds.length)%builds.length
+  w.sound('click');update()
+ }
+ // Load the selected full-size model first, then its neighbours, one at a time.
+ // A stale request can finish after a pause, shop return or chapter change.
+ let loading=false,waiting=0
+ async function previews(token:number){
+  if(loading||session!==token)return
+  loading=true
+  try{
+   while(art&&session===token){
+    const i=builds.map((_,k)=>k).filter(k=>!models.has(builds[k].id)&&!failed.has(builds[k].id))
+     .sort((a,b)=>Math.abs(a-index)-Math.abs(b-index))[0]
+    if(i===undefined)break
+    const build=builds[i]
+    let car:T.Group|undefined
+    try{
+     car=await loadModel(build.id,request?.signal)
+     if(!art||session!==token){freeCar(car);return}
+     respray(car,build)
+     art.slots[i+shift].add(car);models.set(build.id,car)
+    }catch{
+     if(car)freeCar(car)
+     if(session!==token)return
+     failed.add(build.id)
+    }
+    if(i===index)update()
+   }
+  }finally{if(session===token)loading=false}
+ }
+ function accept(){
+  if(stage!=='show')return
+  const b=builds[index]
+  if(!models.has(b.id)){
+   if(failed.delete(b.id)){update();void previews(session)}
+   return
+  }
+  chosen={...b}
+  // Transfer ownership of the exact full-size meshes already on screen.
+  // Don't decode the same car a second time during the checkout.
+  const carry=new Map<CarId,T.Group>()
+  for(const [id,car] of models){
+   if(id!==chosen.id&&!(chosen.id==='twingo'&&id!=='panda'))continue
+   car.removeFromParent();car.updateMatrixWorld(true)
+   carry.set(id,car);models.delete(id)
+  }
+  close();w.sound('chime');confirm({...chosen},carry)
+ }
+ function show(){
+  if(stage!=='lift')return
+  age=Math.max(5.5,age)
+  display('show');update()
+  w.actions=[
+   {label:'←',run:()=>scroll(-1)},{label:'→',run:()=>scroll(1)},
+   {label:paint,run:()=>{
+    const b=builds[index];setPaint((b.paint+1)%paints.length)
+   }},
+   {label:engine,run:()=>{const b=builds[index];b.tune=(b.tune+1)%3;w.sound('pulse');update()}},
+   {label:choose,run:accept},{label:back,run:close}
+  ]
+  art?.tick(age,index+shift,0)
+ }
+ function descend(){
+  unlocked=true;age=0;waiting=0;loading=false
+  releasePad()
+  request=new AbortController()
+  builds.length=0
+  for(const id of fleet)builds.push(chosen?.id===id?{...chosen}:{id,paint:0,tune:0})
+  index=Math.max(0,builds.findIndex(b=>b.id===(chosen?.id??'dodge')))
+  for(const obj of scene.children)if(obj!==camera&&obj.visible){obj.visible=false;hidden.push(obj)}
+  w.headlight=true
+  art=garageArt(w)
+  display('lift')
+  tag.textContent='ROMA  /  P';title.textContent='↓   −15 m';stats.textContent=''
+  w.actions=[{label:skip,run:show}]
+  w.sound('rush');art.tick(0,index+shift,0)
+  void previews(session)
+  if(w.reduced)show()
+ }
+ function digit(value:string){
+  if(stage!=='pin')return
+  pad?.press(value)
+  if(value==='↵'){w.sound('click');return}
+  pin=value==='⌫'?pin.slice(0,-1):pin+value
+  if(pin==='141103'){w.sound('chime');descend();return}
+  const bad=pin.length===6
+  if(bad)pin=''
+  w.sound(bad?'impact':'click')
+  tag.textContent=bad?wrong:'ROMA   /   PIN'
+  title.textContent=pin.padEnd(6,'–')
+ }
+ function framePad(){
+  const portrait=camera.aspect<1.18
+  const height=portrait?Math.max(1.63/camera.aspect,2.77):1.57
+  const d=height*camera.zoom/(2*Math.tan(camera.fov*Math.PI/360))
+  const z=pz+(portrait?0:height*camera.aspect*.22)
+  const y=1.53-(portrait?height*.132:0)
+  camera.position.set(px-.09-d,y,z)
+  camera.lookAt(px,y,z)
+ }
+ function point(e:PointerEvent){
+  if(stage!=='pin'||!ui||ui.hidden||e.button!==0||(e.target as Element)?.closest('button'))return
+  const r=ui.getBoundingClientRect()
+  const key=pad?.pick(camera,(e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height)
+  if(key){e.preventDefault();e.stopPropagation();digit(key)}
+ }
+ function keyboard(e:KeyboardEvent){
+  if(ui?.hidden||e.altKey||e.ctrlKey||e.metaKey||e.repeat)return
+  if(e.key==='Escape')close()
+  else if(stage==='pin'&&e.key==='Backspace')digit('⌫')
+  // 1–9 are dispatched by the engine's w.actions listener.
+  else if(stage==='pin'&&/^(Digit0|Numpad[0-9])$/.test(e.code))digit(e.code.slice(-1))
+  else if(stage==='show'&&(e.code==='ArrowLeft'||e.code==='ArrowRight'))scroll(e.code==='ArrowLeft'?-1:1)
+  else if(stage==='show'&&e.key==='Enter'&&document.activeElement?.tagName!=='BUTTON')accept()
+  else return
+  e.preventDefault()
+ }
+ function open(){
+  if(stage!=='off'||!fleet.length)return
+  session++;pin='';age=0
+  prevActions=w.actions;prevGaze=w.gaze;prevCine=w.cinematic;prevLight=w.headlight
+  position.copy(camera.position);rotation.copy(camera.quaternion)
+  w.cinematic=true;w.gaze=undefined;w.say('',0)
+  window.addEventListener('keydown',keyboard,true)
+  window.addEventListener('pointerdown',point,true)
+  if(unlocked){descend();return}
+  display('pin')
+  tag.textContent='ROMA   /   PIN';title.textContent='––––––';stats.textContent=clue
+  approach();framePad()
+  w.actions=Array.from('123456789⌫0',label=>({label,run:()=>digit(label)}))
+  w.actions.push({label:back,run:close})
+ }
+ function tick(f:Frame){
+  if(stage==='pin'){pad?.tick(f.dt);framePad();return}
+  if(!art)return
+  if(stage==='lift'&&!f.skip&&!art.failed()&&(!art.ready()||!models.size&&!failed.size)&&waiting<8){
+   waiting+=f.mediaDt??f.dt
+   title.textContent='↓   ···'
+   return
+  }
+  if(stage==='lift')title.textContent='↓   −15 m'
+  age+=f.mediaDt??f.dt
+  if(stage==='lift'&&(age>=5.5||f.skip))show()
+  art.tick(age,index+shift,f.dt)
+ }
+ return {active:()=>stage!=='off',near,open,tick,approach,dispose(){close();releasePad()}}
+}

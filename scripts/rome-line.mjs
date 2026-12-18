@@ -160,3 +160,30 @@ for(const cups of [1,2,3]){
   assert.equal(line.advance(s,0,.05,0,1,false,cups).metres,s)
 }
 console.log('PASS Roma · kerbs, bays, 240/320/600 km/h, stopping, 20–120 Hz')
+
+for(const cap of [960,975,1020,3000]){
+ let sample
+ for(const fps of [20,30,60,120])for(const tune of [0,1,2]){
+  let s=0,speed=0,peak=0,frames=0
+  const crossed=[]
+  const accel=line.garageStep(0,0,.05,1,0,false,cap,tune).speed
+  if(tune>0)assert(accel>line.garageStep(0,0,.05,1,0,false,cap,tune-1).speed)
+  while(s<size&&frames<fps*90){
+   const prev=s
+   ;({metres:s,speed}=line.garageStep(s,speed,1/fps,1,0,false,cap,tune))
+   assert(s>prev&&s-prev<=230/fps+.00001&&speed<=cap)
+   peak=Math.max(peak,speed)
+   for(const at of marks)if(prev<at&&s>=at)crossed.push(at)
+   frames++
+  }
+  assert.deepEqual(crossed,marks)
+  assert.equal(peak,cap)
+  assert.equal(speed,0)
+  if(!tune){
+   if(sample)near(sample,frames/fps,.14)
+   sample=frames/fps
+  }
+  assert.equal(line.garageStep(0,0,.05,0,1,false,cap,tune).metres,0)
+ }
+ console.log('Garage · cap',cap,'km/h · all triggers · stock',sample,'s')
+}

@@ -11,7 +11,7 @@ const vec=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 // A local HDR light card for the clear coat. The arcades break up the warm
 // windows at the horizon, with two cool skylights above. Only the paint and
 // fittings use it, so switching cars doesn't change the city's light count.
-function arcades(high:boolean){
+export function arcades(high:boolean){
  const h=high?256:128,w=h*2,data=new Uint16Array(w*h*4)
  const half=T.DataUtils.toHalfFloat
  for(let j=0;j<h;j++){
@@ -357,7 +357,7 @@ function optics(car:T.Group){
 }
 // Rain beads stay in the local space of each moving panel. Vary their size
 // and spacing and fade the normal perturbation before it becomes subpixel.
-function beads(paint:T.MeshStandardMaterial){
+export function beads(paint:T.MeshStandardMaterial){
  paint.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec3 panelPoint;\n'+shader.vertexShader.replace(
    '#include <begin_vertex>','#include <begin_vertex>\n panelPoint=position;')

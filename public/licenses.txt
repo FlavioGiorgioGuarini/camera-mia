@@ -516,3 +516,28 @@ with VoxCPM2 (OpenBMB, Apache 2.0) using MLX. No voice samples supplied.
 https://huggingface.co/openbmb/VoxCPM2
 https://huggingface.co/mlx-community/VoxCPM2-4bit
 DOMAIN IX · Fictional theatre, original score, instrumentation and stage design.
+
+ROMA / B02 • Non-commercial garage
+Dodge Challenger SRT Hellcat — VTX, CC BY-NC-SA 4.0
+https://sketchfab.com/3d-models/dodge-challenger-srt-hellcat-b1546b10be004015910fd8a676972cb8
+Original model credited by VTX and the source GLB to VTDAT23, CC BY 4.0
+https://sketchfab.com/3d-models/dodge-challenger-srt-hellcat-47e0ba197ce44f62b0c9d8dcf733ebc0
+https://creativecommons.org/licenses/by/4.0/
+
+Ferrari Daytona SP3 — VeCarz - www.vecarz.com, CC BY-NC-SA 4.0
+https://sketchfab.com/3d-models/ferrari-daytona-sp3-wwwvecarzcom-0e2db7979f52452f8705e3ae2068e99d
+
+Dodge and Ferrari derivatives in crossing/garage/ are distributed under CC BY-NC-SA 4.0.
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+CAMERA MIA adjusted coordinate frames, pivots, camera positions and animation bindings.
+Paint options are applied at runtime.
+The blue Twingo I is a new model made for CAMERA MIA. All performance figures are fictional gameplay settings.
+No affiliation or endorsement by artists or manufacturers is implied.
+
+Keypad — hariii_11, CC BY 4.0
+https://sketchfab.com/3d-models/keypad-ea65e660bc9145f79ee670bb8636115b
+Converted FBX, packed metallic and roughness channels, linked 4K textures and animated keys.
+Elevator with Animation LOWPOLY — sixonetwo (@evan4129), CC BY 4.0
+https://sketchfab.com/3d-models/elevator-with-animation-lowpoly-7c53a9a7db554e9da8dececfd3eac339
+Converted FBX and textures, resynchronized two door clips and added a moving floor display.
+https://creativecommons.org/licenses/by/4.0/

@@ -137,11 +137,12 @@ export function run(host:HTMLElement,o:Options){
  const options=make('div',ui,'choices')
  function labelChoices(){
   const active=controller.active(),{choose}=controller.labels()
+  const pin=ui.dataset.rmGarage==='pin'
   seenActions?.forEach(({label},i)=>{
    const b=options.children[i] as HTMLButtonElement
    if(!b)return
    const selected=active&&choice===i
-   b.textContent=(selected?(options.children.length>1?'‹ '+choose+' ›  ':choose+'  '):active||touch?'':String(i+1)+' · ')+label
+   b.textContent=(selected?(options.children.length>1?'‹ '+choose+' ›  ':choose+'  '):active||touch||pin?'':String(i+1)+' · ')+label
    b.style.outline=selected?'2px solid #98fdfd':''
   })
  }

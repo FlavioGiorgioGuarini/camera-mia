@@ -106,6 +106,31 @@ export function rideLine({pts,lengths,size}:Route){
     return {speed,metres}
   }
 
+  // The straight-line boost stretches the speed envelope, not the route.
+  // Spend less of the boost in hairpins and in the last braking zone.
+  // The arcade clock slows at extreme speeds, limiting motion per rendered
+  // frame. Still integrate every metre, including both ends of a bend.
+  function garageLimit(s:number,cap:number){
+    const road=limitAt(s,3)
+    return road+(cap-600)*(road/600)**3
+  }
+  function garageStep(s:number,speed:number,dt:number,throttle:number,brake:number,mild:boolean,cap:number,tune:number){
+    const cruise=mild?232:308
+    const desired=(cruise+(cap-cruise)*throttle)*(1-brake)
+    const boost=1+.22*tune
+    const steps=Math.max(1,Math.ceil(dt*230))
+    const h=dt/steps
+    for(let i=0;i<steps;i++){
+      const target=Math.min(desired,garageLimit(s,cap))
+      const pull=(140+cap*.52*throttle)*boost
+      const next=Math.max(0,Math.min(speed+h*pull,Math.max(target,speed-h*cap*1.52)))
+      const rate=Math.min(1,828/Math.max(1,next))
+      s=Math.min(size,s+h*next*rate/3.6)
+      speed=Math.min(next,garageLimit(s,cap))
+      if(s>=size)break
+    }
+    return {speed,metres:s}
+  }
   // Test the whole parking bay against the inside lane. A car parallel to
   // a raw segment can block the smoothed line several metres before a bend.
   function parkingSpace(at:number,car:Vector3,yaw:number){
@@ -116,5 +141,5 @@ export function rideLine({pts,lengths,size}:Route){
     }
     return true
   }
-  return {point,heading,limitAt,parkingSpace,advance}
+  return {point,heading,limitAt,parkingSpace,advance,garageLimit,garageStep}
 }

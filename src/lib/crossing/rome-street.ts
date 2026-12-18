@@ -1,5 +1,6 @@
 import {laneExtent,speedCap} from './rome-line'
 import {cues,type overdrive} from './rome-overdrive'
+import {specs,type Build} from './rome-fleet'
 import type {diablo} from './rome-diablo'
 import {v12} from './rome-v12'
 import {transmission} from './rome-dials'
@@ -16,7 +17,7 @@ import {createHorde} from './rome-horde'
 import type labels from './rome-hud.json'
 
 type Copy=typeof labels.it
-type Protocol={cups:number;car?:ReturnType<typeof diablo>;score?:ReturnType<typeof overdrive>}
+type Protocol={cups:number;build?:Build;car?:ReturnType<typeof diablo>;score?:ReturnType<typeof overdrive>}
 const cuts=['popUp','doorOpen','doorClose','dashboard','ignition','acceleration'] as const
 const redline=[92,172,278,425,600]
 function ratioAt(kph:number){
@@ -94,10 +95,12 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
   let engine:ReturnType<typeof motor>,warned=-1,mid=0,intro=false,active=false
   let inRearView=false,keepView=false
   const engineVT=v12(w.audio)
+  let build:Build|undefined,firstFrame=true
   let cups=0,car:Protocol['car'],score:Protocol['score'],cutTime=0
   function mount(s:number,chase:boolean){
     const option=protocol()
-    cups=option.cups
+    build=option.build;firstFrame=true
+    cups=build?3:option.cups
     car=cups===3?option.car:undefined
     score=cups===3?option.score:undefined
     if(cups===3&&(!car||!score))throw Error('Missing Diablo driver')
@@ -135,7 +138,7 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     for(const mob of mobs)mob.visible=false
     for(const e of encounters){
       const distance=e.at-s
-      if(distance< -17||distance>Math.max(154,warn))continue
+      if((distance< -17&&prev>=e.at)||distance>Math.max(154,warn))continue
       const sideTarget=e.side
       const laneHint=sideTarget>0?text.right:text.left
       const threat=clamp(1-Math.abs(distance)/76,0,1)
@@ -166,7 +169,10 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     return {target,danger}
   }
   function tick(f:Frame,prev:number,bells:number){
-    const dt=f.dt,steer=clamp(f.right,-1,1),throttle=clamp(f.forward,0,1),brake=clamp(-f.forward,0,1)
+    const automatic=build?.id==='twingo'
+    const cap=automatic?600:build?specs[build.id].cap:speedCap(cups)
+    const dt=f.dt,steer=automatic?0:clamp(f.right,-1,1)
+    const throttle=automatic?1:clamp(f.forward,0,1),brake=automatic?0:clamp(-f.forward,0,1)
     const cutting=!!car&&!launched
     if(cutting&&score){
       if(f.skip){
@@ -174,7 +180,8 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
         cutTime=score.time()
         engineVT.hit('acceleration',w.mild)
       }
-      const now=score.tick(f.mediaDt??dt,0,0,false,0,false)
+      const now=score.tick(firstFrame?0:(f.mediaDt??dt),0,0,false,0,false)
+      firstFrame=false
       for(const cue of cuts)if(cutTime<cues[cue]&&now>=cues[cue])engineVT.hit(cue,w.mild)
       cutTime=now
       if(now>=cues.gameplay){
@@ -184,7 +191,7 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     }else if(!launched&&f.pressed){
       launched=true;age=0;engine=motor(w.audio);w.sound('rush')
       if(w.reduced&&intro)w.say(text.streetIntro,3.5)
-    }else if(launched&&f.pressed){
+    }else if(launched&&!automatic&&f.pressed){
       if(inRearView){if(mid>0)mid=2;intro=false}
       else if(!keepView&&!w.reduced&&street.size-prev<revealAt){keepView=true;third=false}
       else third=!third
@@ -192,8 +199,25 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     let s=prev
     if(launched){
       age+=dt
-      const step=riding.advance(s,kph,dt,throttle,brake,w.mild,cups)
-      kph=step.speed;s=step.metres
+      if(automatic){
+        // Keep the cameo on the first straight. Line up each pass in the
+        // right lane against the same continuous audio clock as the camera.
+        const t=Math.max(0,score!.time()-cues.gameplay)
+        const boost=1+.14*(build?.tune??0)
+        s=18*t+Math.min(16,t*t*boost)
+        side=1.22*T.MathUtils.smoothstep(t,0,.8)
+        kph=600*Math.min(1,t*boost/6)
+        third=false
+        if(t>=7||f.skip&&!cutting){
+          w.sound('rush')
+          score!.tick(0,600,5,true,1,true)
+          return {s:street.size,bell:-1,stop:true,third:false}
+        }
+      }else{
+        const step=build?riding.garageStep(s,kph,dt,throttle,brake,w.mild,cap,build.tune):
+          riding.advance(s,kph,dt,throttle,brake,w.mild,cups)
+        kph=step.speed;s=step.metres
+      }
       const corridor=laneExtent*clamp((street.size-s)/39,0,1)
       side=clamp(side+dt*steer*(car?1.45:1)*(w.mild?6.33:5.72),-corridor,corridor)
       motion=followed(motion,steer,dt,13)
@@ -202,9 +226,9 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
       // End the cutaway with at least 110 m to the next bell at 600 km/h.
       if(car&&mid>0&&s>=bellsAt[1]-110)mid=2
     }
-    const left=street.size-s,cap=speedCap(cups)
-    const next=bellsAt.find((d,i)=>!(bells&(1<<i))&&s<d&&d-s<Math.max(58,kph/3.6*1.76))
-    const {target,danger}=obstacles(f,prev,s,next===undefined?Infinity:next-s)
+    const left=street.size-s
+    const next=bellsAt.find((d,i)=>!(bells&(1<<i))&&s<d&&d-s<Math.max(58,Math.min(230,kph/3.6)*1.76))
+    const {target,danger}=automatic?{target:'',danger:0}:obstacles(f,prev,s,next===undefined?Infinity:next-s)
     const ratio=kph/cap
     const surge=cups===2?T.MathUtils.smoothstep(kph,172,315):0
     if(airborne<0&&launched&&left<revealAt&&!w.reduced){
@@ -241,20 +265,24 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
       light.color.setRGB(1-.48*surge,.863-.09*surge,.68+.32*surge)
       light.intensity*=1+.17*surge
     }
-    const braking=kph-limitAt(s+kph/3.6*.28,cups)
+    const ahead=s+Math.min(230,kph/3.6)*.28
+    const braking=kph-(build?riding.garageLimit(ahead,cap):limitAt(ahead,cups))
     const stop=launched?Math.max(brake,T.MathUtils.smoothstep(braking,0,10)):0
     tail.intensity=followed(tail.intensity,1.35+stop*6.8,dt,16)
     if(car&&score){
-      const index=ratioAt(kph),gear=index+1
-      if(!cutting)cutTime=score.tick(f.mediaDt??dt,kph,gear,throttle>.12,clamp(1-left/120,0,1),true)
+      const power=ratio*600,index=ratioAt(power),gear=index+1
+      if(!cutting){
+        const ending=automatic?clamp((score.time()-cues.gameplay-6.2)/.8,0,1):clamp(1-left/120,0,1)
+        cutTime=score.tick(f.mediaDt??dt,power,gear,throttle>.12,ending,true)
+      }
       const active=cutTime>=cues.ignition
       const start=T.MathUtils.smoothstep(cutTime,cues.ignition,cues.acceleration)
       const rev=3020*start*(1-T.MathUtils.smoothstep(cutTime,cues.acceleration,cues.gameplay+.32))
-      const rpm=active?clamp(880+rev+7740*kph/redline[index]+throttle*320,780,8990):0
+      const rpm=active?clamp(880+rev+7740*power/redline[index]+throttle*320,780,8990):0
       const sweep=clamp((Math.max(0,cutTime-cues.ignition)%2.86)/1.07,0,1)
       const wiper=w.reduced?0:.5-.5*Math.cos(2*pi*sweep)
       const pedal=launched?throttle:start*.32
-      engineVT.tick(dt,kph,pedal,stop,active?gear:0,rpm,wiper,w.mild)
+      engineVT.tick(dt,power,pedal,stop,active?gear:0,rpm,wiper,w.mild)
       car.tick(cutTime,kph,near,clamp(motion-bend*1.6,-1,1),stop>.15,active?gear:0,rpm,external,dt)
       light.intensity*=T.MathUtils.smoothstep(cutTime,cues.popUp,cues.popUp+.51)
       tail.intensity*=T.MathUtils.smoothstep(cutTime,cues.tailLights,cues.tailLights+.25)
@@ -312,10 +340,10 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     const instructions=w.touch?text.touchRide:text.steer+' · '+text.pedals
     // Keep launch controls with the route, above the wheel and the instruments.
     const pedals=w.touch?text.touchRide:text.pedals
-    const route=car&&age<2.4?(hint?hint+'\n':'')+'DIABLO VT  ·  '+pedals:hint||pedals
+    const route=car&&age<2.4?(hint?hint+'\n':'')+(build?specs[build.id].name:'DIABLO VT')+'  ·  '+pedals:hint||pedals
     // Both cutaways occupy obstacle-free stretches. Keep the face clear
     // of labels until the camera is back on the road.
-    if(car&&!launched)w.hud('')
+    if(car&&(!launched||automatic))w.hud('')
     else if(rear&&!target)w.hud('','',text.camera)
     else w.hud(text.colosseum+' · '+Math.ceil(left)+' '+text.meter+'  /  '+district(s),
       launched?route:instructions,launched?text.camera:text.mount)
@@ -324,7 +352,7 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
   // The actual bike stays parked in its launch pose as the shutters slide.
   function waiting(){
     // The score and camera must not start until the checkout lets go.
-    const bike=protocol().cups!==3
+    const option=protocol(),bike=!option.build&&option.cups!==3
     w.headlight=rig.visible=true
     model.bike.visible=contact.visible=bike
     model.cockpit.visible=false

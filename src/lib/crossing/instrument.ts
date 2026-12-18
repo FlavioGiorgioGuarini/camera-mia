@@ -12,7 +12,9 @@ export function cluster(ui:HTMLElement,language:string){
  const fmt=new Intl.NumberFormat(language,{maximumFractionDigits:0})
  function show(mach?:number,kph?:number,cap=240){
   const road=kph!==undefined&&Number.isFinite(kph)
-  if(road)mach=Math.min(cap,Math.max(0,kph))*10/cap
+  const automatic=road&&cap===Infinity
+  if(automatic)mach=10
+  else if(road)mach=Math.min(cap,Math.max(0,kph))*10/cap
   if(mach===undefined||!Number.isFinite(mach)){
    if(dial.isConnected)dial.remove()
    return
@@ -25,7 +27,7 @@ export function cluster(ui:HTMLElement,language:string){
    label.textContent=road?'ROMA   /   02':'MACH  '+String(step).padStart(2,'0')
    bars.forEach((v,i)=>v.classList.toggle('on',i<step))
   }
-  value.textContent=fmt.format(x*(road?cap/10:courseKph))
+  value.textContent=automatic?'∞':fmt.format(x*(road?cap/10:courseKph))
  }
  return show
 }

@@ -1,4 +1,7 @@
 import {award} from '../awards-game'
+import {garage} from './rome-garage'
+import {fleetCar} from './rome-fleet-car'
+import {fleet,readBuild,specs,type CarId,type Build} from './rome-fleet'
 import {diablo} from './rome-diablo'
 import {overdrive} from './rome-overdrive'
 import {speedCap} from './rome-line'
@@ -18,7 +21,7 @@ import {Art,amphitheatre,city,clamp,district,group,halo,passage,pi,prng,rung,sha
 
 type Built<T> = T extends Generator<void,infer R> ? R : never
 type Area='store'|'street'|'vault'|'roof'
-type Save={area:Area;food:number;meters:number;count:number;bells:number;chase?:boolean;cups?:number;hp?:number;score?:number}
+type Save={area:Area;food:number;meters:number;count:number;bells:number;chase?:boolean;cups?:number;hp?:number;score?:number;build?:Build}
 const angle=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 const ar=(n:number)=>['↑','↖','←','↙','↓','↘','→','↗'][(8+Math.round(angle(n)*8/tau))%8]
 export const create:Factory=(w,raw)=>{
@@ -35,9 +38,26 @@ export const create:Factory=(w,raw)=>{
   if(savedHP)w.hp=savedHP
   let car:ReturnType<typeof diablo>|undefined,score:ReturnType<typeof overdrive>|undefined
   let pending=false,loadingSince=0
-  function prepareCar(){
-    if(cups!==3||car||area==='roof'||area==='vault'||s>=Math.floor(street.size))return
-    car=diablo(w,roads)
+  let build=readBuild(resume?.build)
+  let lift:ReturnType<typeof garage>|undefined
+  // Coffee progress and the chosen garage car are independent. Never
+  // fabricate three espressos in the save or in the achievement engine.
+  function vehicle():Build|undefined{
+    if(build)return build
+    if(cups===3&&fleet.includes('diablo'))return {id:'diablo',paint:0,tune:0}
+  }
+  function select(selection:Build,carry:Map<CarId,T.Group>){
+    car?.dispose();car=undefined
+    score?.dispose();score=undefined
+    build={...selection}
+    save()
+    prepareCar(carry)
+    w.say('✓ '+specs[build.id].name+'  ·  '+text.pay,3)
+  }
+  function prepareCar(carry?:Map<CarId,T.Group>){
+    if((!build&&cups!==3)||car||area==='roof'||area==='vault'||s>=Math.floor(street.size))return
+    const chosen=vehicle()
+    car=chosen?fleetCar(w,roads,chosen,carry):diablo(w,roads)
     score=overdrive(w,area==='street'?resume?.score??0:0)
     loadingSince=performance.now()
   }
@@ -117,7 +137,7 @@ export const create:Factory=(w,raw)=>{
   function* streets(){
     const reveal=yield* city(a,roads,high)
     yield* a.flush()
-    if(s<Math.floor(street.size))ride=yield* createRide(w,roads,text,harm,accent,a.contact,()=>({cups,car,score}))
+    if(s<Math.floor(street.size))ride=yield* createRide(w,roads,text,harm,accent,a.contact,()=>({cups,build:vehicle(),car,score}))
     updateCity=reveal
   }
   function* arena(){
@@ -144,6 +164,7 @@ export const create:Factory=(w,raw)=>{
   function* opening(){
     prepareCar()
     if(area==='store'){
+      lift=garage(w,main,build,select)
       till=yield* nightShop(w,a,shop,text,items=>{food=items;save()})
       yield* a.flush()
     }else{
@@ -175,7 +196,7 @@ export const create:Factory=(w,raw)=>{
   // The twelfth bone can still be behind us at the start of the ramp.
   const cue=(d:number)=>area==='store'?'store':area==='street'?'rome':
     area==='roof'||(count===12&&d>=rung)?'escape':'sotto-la-dodicesima-arcata'
-  const save=()=>w.checkpoint({area,food,meters:Math.floor(s),count,bells,cups,hp:w.hp,
+  const save=()=>w.checkpoint({area,food,meters:Math.floor(s),count,bells,cups,hp:w.hp,...(build?{build}:{}),
     ...(area==='street'?{chase,score:score?.time()}:{})} satisfies Save)
   function enter(next:Area,at=0,fresh=true){
     area=next;s=at;flight=0;w.cinematic=false;w.pitch=0;damageTimer=0;w.eye=1.64
@@ -205,15 +226,17 @@ export const create:Factory=(w,raw)=>{
         if(parked){
           s=street.size;pos.copy(street.point(s));w.yaw=street.heading(s)
         }else{
-          w.speedLimit=speedCap(cups)
-          pending=cups===3
+          const chosen=vehicle()
+          w.speedLimit=chosen?specs[chosen.id].cap:speedCap(cups)
+          pending=!!chosen||cups===3
+          if(pending)loadingSince=performance.now()
           if(!pending)ride!.mount(s,chase)
           if(w.touch&&street.size-s>260)w.say(text.stick,6.6)
         }
         updateCity!(pos)
       }else w.say(count===12?text.climb:count?text.flee:text.vaultIntro)
     }
-    w.music(area==='street'&&cups===3&&!parked?'':cue(s))
+    w.music(area==='street'&&(!!build||cups===3)&&!parked?'':cue(s))
     if(fresh){save();w.sound('rush')}
   }
   const walk=()=>3.55*((food&2)?1.28:1),sprint=()=>6.97*((food&1)?1.24:1)
@@ -239,8 +262,13 @@ export const create:Factory=(w,raw)=>{
   function storeTick(f:Frame){
     // On very slow hardware the cashier can be reached before the street
     // batches finish. Keep the final interaction, including a one-frame tap.
+    lift?.approach()
     const bill=till!.tick(f,food,!!updateCity,cups)
     food=bill.food;shopBeam=bill.beam??0
+    if(!w.cinematic&&!bill.coffee&&!bill.leave&&lift?.near()){
+      w.hud('B / 02   ·   GARAGE',build?'✓ '+specs[build.id].name:'••••••',build?'GARAGE':'PIN')
+      if(f.pressed){lift.open();return}
+    }
     if(bill.drank&&cups<3){
       cups++
       if(cups===1)award('caffeine')
@@ -261,6 +289,7 @@ export const create:Factory=(w,raw)=>{
     }
     if(bill.leave){
       if(w.hp>0)award('checkout',cart(food))
+      lift?.dispose();lift=undefined
       enter('street')
       streetTick({...f,dt:0,pressed:false})
     }
@@ -273,10 +302,28 @@ export const create:Factory=(w,raw)=>{
   }
   function streetTick(f:Frame){
     if(pending){
-      if(car?.failed()||(!car?.ready()&&performance.now()-loadingSince>30000))throw Error('Diablo VT unavailable')
-      if(!car?.ready()||!score?.ready()){w.hud('DIABLO VT ···');return}
+      const chosen=vehicle()
+      const name=chosen?specs[chosen.id].name:'DIABLO VT'
+      if(car?.failed()||(!car?.ready()&&performance.now()-loadingSince>120000)){
+        // Keep the paid basket and exact selection. Retry in place without
+        // resetting the level or silently replacing the vehicle.
+        w.hud(name,'↻',w.it?'Riprova':'Retry')
+        if(f.pressed){
+          car?.dispose();car=undefined;score?.dispose();score=undefined
+          prepareCar()
+        }
+        return
+      }
+      if(!car?.ready()||!score?.ready()){w.hud(name+' ···');return}
       ride!.mount(s,chase)
       pending=false
+      // Present the first frame and upload the full resolution geometry
+      // before advancing the shared audio clock.
+      if(chosen&&s===0&&score.time()===0){
+        car.tick(0,0,riding.heading(0),0,false,0,0,false,0)
+        w.hud('')
+        return
+      }
     }
     if(parked){
       if(!vault){w.hud(text.colosseum+' · XII',district(street.size));return}
@@ -307,6 +354,8 @@ export const create:Factory=(w,raw)=>{
     }
     if(result.stop){
       ride!.dismount();parked=true
+      pos.copy(street.point(street.size))
+      if(score)score.dispose()
       w.yaw=street.heading(street.size);w.pitch=0;w.eye=1.64
       w.sound('click');w.hud(text.colosseum+' · XII',district(s),text.open)
       save()
@@ -387,6 +436,7 @@ export const create:Factory=(w,raw)=>{
   function tick(f:Frame){
     clock=f.time;frameTime=f.mediaDt??f.dt
     if(!complete&&f.time>.10)complete=portion(backlog,high?2.35:1.75)
+    if(lift?.active()){lift.tick(f);return}
     footfall+=f.dt;damageTimer-=f.dt;breath-=f.dt
     if(threshold>=0)cross(f)
     else if(flight)fly(f)
@@ -464,6 +514,7 @@ export const create:Factory=(w,raw)=>{
     till?.warmup(r)
     if(ride?.onStreet())water.warm(r,scene)
   },beforeRender(r){
+    if(lift?.active())return
     const pending=prepareCity[0]
     if(pending&&pending===ride?.cockpit){
       // These objects are always omitted from both reflection passes.
@@ -490,6 +541,6 @@ export const create:Factory=(w,raw)=>{
     else guard?.beforeRender()
   },pause(){till?.pause();ride?.pause();score?.pause()},dispose(){
     first.return();backlog.return()
-    water.dispose();till?.dispose();sound.dispose();ride?.dispose();car?.dispose();score?.dispose()
+    lift?.dispose();water.dispose();till?.dispose();sound.dispose();ride?.dispose();car?.dispose();score?.dispose()
   }}
 }
