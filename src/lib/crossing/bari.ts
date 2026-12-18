@@ -153,9 +153,9 @@ export async function create(w:World,raw?:{at?:number}){
  scene.background=new T.Color(0xffddaa)
  const saved=Number(raw?.at),detail=w.high&&!w.touch
  const finishMap=Number.isFinite(saved)?undefined:grain()
- const {route,distance,roads}=await bariMap(root,w.high,finishMap?mount=>bronzeFigure(mount,detail,finishMap):undefined)
+ const {route,distance,roads}=await bariMap(root,w.high,finishMap?mount=>bronzeFigure(mount,detail,finishMap):undefined,true)
  const cars=traffic(w,roads)
- const {sky:canopy}=sky(scene,root)
+ const {sky:canopy,wind}=sky(scene,root)
  c.far=2350;c.updateProjectionMatrix();w.cinematic=true
  const d=[0]
  for(let i=1;i<route.length;i++)d.push(d[i-1]+Math.hypot(route[i].x-route[i-1].x,route[i].z-route[i-1].z))
@@ -209,6 +209,7 @@ export async function create(w:World,raw?:{at?:number}){
   age+=dt;cool=Math.max(0,cool-dt);attack=Math.max(0,attack-dt*2.7)
   const p=place(rig,dist,side)
   canopy.position.copy(rig.position)
+  wind.value=w.reduced?0:f.time
   caseBody.visible=state<2;crystal.visible=(state===1&&age>.43)||state===2
   goal.visible=state===2;body.visible=false
   if(state<2){

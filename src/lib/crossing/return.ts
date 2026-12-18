@@ -1,3 +1,4 @@
+import {earthSeam} from './return-earth'
 import {award} from '../awards-game'
 import {visitors} from './visitors'
 import {consoleReach} from './night-reach'
@@ -47,7 +48,8 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
  town.visible=false
  c.far=2450;c.updateProjectionMatrix()
  stars(space,w.high)
- const earth=planet(space,false,w.high);earth.sphere.position.set(0,0,-133);earth.split(1)
+ const seam=earthSeam(w.high)
+ const earth=planet(space,false,w.high,seam);earth.sphere.position.set(0,0,-133);earth.split(1)
  const sun=put(space,new T.DirectionalLight(0xffead8,3),15,8,7)
  put(space,new T.HemisphereLight(0xb9c9ff,0xd58455,.51))
  flare(space,0xb7d2ff,72,48,-217,158)
@@ -71,9 +73,9 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
  const turns=[1,-1,1,-1]
  const cold=new T.Color(0x8ab2f7),whole=new T.Color(0x98f1da)
  let shoulder=0
- const crack=flare(space,0xff682c,0,0,-82,28)
- crack.scale.set(27,128,1)
  const rings=Array.from({length:7},(_,i)=>mesh(space,new T.TorusGeometry(2,.032,5,50),i%2?led:silver))
+ // The land checkpoint can also start the dive directly in portrait.
+ let entryZ=c.aspect<1?-201:-133,frameZ=c.aspect<1?2.16:.32,entrySpeed=0
  const start=resume?.land?3:resume?.earth?2:0
  let phase=start,time=0,charge=0,side=0,count=0,dodges=0,started=false
  w.cinematic=true
@@ -92,8 +94,15 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
    const portrait=c.aspect<1
    const frame=portrait?2.16:.32
    c.position.set(0,0,frame);c.lookAt(0,0,-10)
-   earth.sphere.position.z=-133-(portrait?68:0)+(phase===2?time*.6:0)
+   // No indefinite approach when the player puts the controls down.
+   const moving=phase===2&&!w.reduced
+   const approach=moving?Math.tanh(time/12):0
+   entryZ=-133-(portrait?68:0)+7.2*approach
+   frameZ=frame
+   entrySpeed=moving?.6*(1-approach*approach):0
+   earth.sphere.position.z=entryZ
    earth.sphere.rotation.z=.13
+   seam.advance(f.time,w.reduced,w.mild)
    black.rotation.y=f.time*.88
    black.position.z=-45;black.position.x=phase===1?ease(time,0,8)*-61+34:27
    black.position.y=8+Math.sin(time)*2;black.scale.setScalar(phase===1?3.5:1.55)
@@ -138,18 +147,21 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
    }else{
     black.visible=false
     charge=limit(charge+f.dt*(f.use?.63:-.21),0,1)
-    earth.split(1-ease(charge,0,1));crack.material.opacity=1-charge
+    earth.split(1-ease(charge,0,1))
     w.hud(t[2],Math.floor(charge*100)+' %',t[3])
     if(charge>=1){change(3);w.sound('chime');w.music('adriatic')}
    }
   }else if(phase===3){
    if(enter){w.line('echo',5);w.music('adriatic')}
    const dive=ease(time,0,4.52)
-   earth.split(0);crack.visible=false;attic.visible=black.visible=false
-   earth.sphere.position.z=-133+dive*82
-   earth.sphere.rotation.y=.4+dive*.84
+   earth.split(0);attic.visible=black.visible=false
+   // Match both position and closing speed at the last frame of the repair.
+   // Preserve the original arrival radius, orientation and handoff time.
+   earth.sphere.position.z=T.MathUtils.lerp(entryZ,-51,dive)+entrySpeed*time*(1-limit(time/4.52,0,1))**2
+   earth.sphere.rotation.z=.13
+   earth.sphere.rotation.y=.4*ease(time,0,1.3)+dive*.84
    sun.position.x=10+dive*12
-   c.position.set(0,0,0);c.lookAt(0,0,-1)
+   c.position.set(0,0,frameZ*(1-dive));c.lookAt(0,0,-1)
    if(time>4.5||f.skip)change(4)
    w.hud(t[4],'41°08′ N  ·  16°52′ E')
   }else{
@@ -157,6 +169,7 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
    const d=ease(time,0,12.6),h=1-(1-d)**2.82
    c.position.set(-180+(a.x+180)*h,1.72+173*(1-d)**1.39,-150+(a.z+150)*h)
    view.sky.position.copy(c.position)
+   view.wind.value=w.reduced?0:f.time
    c.lookAt(-14,8*d,-14)
    w.hud('Bari  /  '+t[4],'Piazza San Nicola · '+Math.round(c.position.y)+' m')
    if(time>13.33||f.skip)w.done()

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {glove} from './ether-glove'
 import type {World} from './api'
 import type {Script} from './ether-copy'
 
@@ -101,95 +102,9 @@ export function folio(scene:T.Scene,id:number,center:T.Vector3,high:boolean){
   }}
 }
 
-// Camera-local lighting prevents the torch from bleaching a glove near the lens.
-function glove(camera:T.Camera,sign:number){
-  const root=new T.Group(),joints=new T.Group()
-  camera.add(root);root.add(joints)
-  const light=0xd4cdc0,edge=0x5c6877,carbon=0x18202d,mint=0x48ed9c,teal=0x9deffc
-  const material=new T.ShaderMaterial({
-    vertexShader:`
-      varying vec3 vN;varying vec3 vColor;varying vec3 vP;
-      void main(){
-        vColor=instanceColor;vP=position;
-        mat4 pose=modelViewMatrix*instanceMatrix;
-        vec3 q=normal;
-        q/=vec3(dot(pose[0].xyz,pose[0].xyz),dot(pose[1].xyz,pose[1].xyz),dot(pose[2].xyz,pose[2].xyz));
-        vN=normalize(mat3(pose)*q);
-        gl_Position=projectionMatrix*pose*vec4(position,1.);
-        gl_Position.z=mix(-gl_Position.w,gl_Position.z,.026);
-      }`,
-    fragmentShader:`
-      varying vec3 vN;varying vec3 vColor;varying vec3 vP;
-      void main(){
-        vec3 n=normalize(vN);
-        float thread=.91+.08*sin(vP.y*98.)*sin(vP.x*136.);
-        float key=max(0.,dot(n,normalize(vec3(-.21,.8,.68))));
-        vec3 rim=vec3(.30,.59,1.)*pow(max(0.,dot(n,normalize(vec3(.82,.31,-.42)))),2.);
-        vec3 col=vColor*(vec3(.144,.16,.22)+key*vec3(.92,.68,.49))*thread+rim*.36;
-        if(vColor.b>.91)col+=vec3(.09,.43,.72);
-        gl_FragColor=vec4(col,1.);
-        #include <colorspace_fragment>
-      }`
-  })
-  const tmp=new T.Object3D(),color=new T.Color()
-  const sphere=new T.InstancedMesh(new T.SphereGeometry(1,12,9),material,66)
-  const block=new T.InstancedMesh(new T.BoxGeometry(),material,25)
-  const barrel=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,20),material,24)
-  for(const m of [sphere,block,barrel]){m.count=0;m.frustumCulled=false;m.renderOrder=81;joints.add(m)}
-  function part(m:T.InstancedMesh,c:number,x:number,y:number,z:number,X:number,Y:number,Z:number,rx=0,rz=0){
-    tmp.position.set(x*sign,y,z);tmp.scale.set(X,Y,Z);tmp.rotation.set(rx,0,rz*sign);tmp.updateMatrix()
-    m.setMatrixAt(m.count,tmp.matrix);m.setColorAt(m.count++,color.setHex(c))
-  }
-  part(sphere,light,0,-.139,0,.081,.167,.077)
-  for(let i=0;i<6;i++)part(sphere,i===3?mint:light,0,-.202+i*.027,.001,.083-i*.002,.033,.081-i*.002)
-  for(let i=0;i<4;i++)part(barrel,[carbon,edge,mint,carbon][i],0,-.071+.014*i,0,.073,.014,.073)
-  part(sphere,light,0,.001,0,.057,.077,.036)
-  part(sphere,carbon,-.002,.015,-.016,.057,.06,.025)
-  part(block,edge,0,.015,.029,.072,.062,.015)
-  for(let i=0;i<5;i++)part(block,light,0,.041-i*.011,.037,.066,.007,.005)
-  // Keep the cuff static. Only the phalanges move as the fingers close
-  // around a page. Each segment starts at the end of the previous one.
-  const knuckles=sphere.count,lengths=[.078,.086,.079,.062]
-  sphere.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  let flex=-1,lit=-1
-  function grip(amount:number,kept:number){
-    if(lit!==kept){
-      lit=kept
-      for(let j=0;j<17;j++)block.setColorAt(8+j,color.setHex(j<kept?mint:edge))
-      block.instanceColor!.needsUpdate=true
-    }
-    const bend=Math.round(amount*48)/48
-    if(bend===flex)return
-    flex=bend;sphere.count=knuckles
-    for(let j=0;j<4;j++){
-      let x=(j-1.5)*.026,y=.051,z=-.009
-      const fan=(j-1.5)*(.107-.051*bend)
-      const close=bend*(.33+.14*j)
-      for(let i=0;i<3;i++){
-        const a=-.28-.17*i-close*(.38+.53*i)
-        const length=lengths[j]*(i===0?.406:.297)
-        const dx=length*sin(fan),dy=length*cos(fan)*cos(a),dz=length*cos(fan)*sin(a)
-        part(sphere,i===2?carbon:light,x+dx*.5,y+dy*.5,z+dz*.5,.0146-i*.001,length*.728,.014,a,-fan)
-        x+=dx;y+=dy;z+=dz
-        if(i<2)part(sphere,edge,x,y-.012*sin(a),z+.012*cos(a),.011,.003,.004,a,-fan)
-      }
-      part(sphere,light,(j-1.5)*.026,.05,.016,.013,.017,.013)
-    }
-    part(sphere,light,-.052,.011,-.006,.021,.036,.023,0,.6)
-    part(sphere,light,-.071,.038,-.015+.016*bend,.018,.024,.021,-.45+.53*bend,.52)
-    part(sphere,carbon,-.078+.006*bend,.058,-.029+.038*bend,.015,.021,.017,-.62+.92*bend,.21)
-    sphere.instanceMatrix.needsUpdate=true
-  }
-  part(block,carbon,0,-.087,.069,.112,.069,.021)
-  part(block,teal,0,-.087,.082,.086,.035,.01)
-  for(let k=0;k<17;k++)part(block,edge,-.038+k*.00475,-.087,.09,.003,.022,.006)
-  grip(0,0)
-  return {root,grip}
-}
-
 export function pressureSuit(w:World,t:Script){
   const {camera}=w
-  const hands=[glove(camera,-1),glove(camera,1)]
+  const hands=[glove(camera,-1,w.high),glove(camera,1,w.high)]
   const {ctx,map}=face(w.high?768:576,w.high?1024:768)
   const paper=new T.PlaneGeometry(.75,1,w.high?14:7,2)
   const coords=paper.attributes.position,grain=new T.BufferAttribute(new Float32Array(coords.count*3),3)

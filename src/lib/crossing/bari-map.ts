@@ -743,7 +743,161 @@ function coveredPassage(a:Atelier,path:Waypoint[],points:T.Vector2[],h:number,id
   }
 }
 
-function towns(a:Atelier,data:Data,path:Waypoint[]){
+// Low-angle inserts for VIII. Append to the existing batches without consuming
+// the seeded street decorations or changing the city used for the descent.
+function squareFront(a:Atelier,p:T.Vector2[],h:number){
+  const put=a.add.bind(a),wall=a.wall.bind(a)
+  for(let j=0;j<p.length;j++){
+    // The north-facing edges across the piazza. Match masonry's bays exactly.
+    const l=p[j],r=p[(j+1)%p.length]
+    if(l.y<7||l.y>9||r.y<7||r.y>9||l.x>-16||r.x<-56||l.x-r.x<5)continue
+    const w=l.distanceTo(r),n=Math.round(w/3.41),step=w/n,level=h/Math.max(1,Math.round(h/3.61))
+    a.at('Vicoli 0',(l.x+r.x)/2,(l.y+r.y)/2,Math.atan2(l.y-r.y,r.x-l.x))
+    wall(cream,0,.29,.04,w,.58,.29)
+    for(const y of [level,h]){
+      wall(0x9b816b,0,y-.3,.07,w,.19,.3)
+      wall(cream,0,y-.13,.12,w,.21,.56)
+    }
+    put('plane',0x181626,0,.026,.26,w*1.72,6,1,'veil',0,-pi/2)
+    for(let i=0;i<n;i++){
+      const u=(i+.5)*step-w/2
+      if(i%3===0){
+        a.arch(u,.05,.083,.62*step,level*.84,.31,cream,0x382823)
+        for(const s of [-1,1])put('box',i%2?0x314741:0x62412f,u+s*step*.146,level*.32,.206,step*.278,level*.6,.08)
+      }
+      const y=1.15*level
+      if(i%3!==1){
+        wall(cream,u,y,.47,.8*step,.22,1.15)
+        put('box',iron,u,y+.99,1,.77*step,.078,.073)
+        put('box',iron,u,y+.28,1,.77*step,.061,.071)
+        for(let k=-3;k<=3;k++)put('box',iron,u+step*.124*k,y+.53,1,.054,.94,.06)
+        for(const s of [-1,1])put('box',iron,u+s*step*.374,y+.99,.5,.065,.08,1.03)
+        if(a.high&&i%2===0){
+          put('box',0x8d4932,u,y+.96,1.15,.42*step,.26,.27)
+          for(let k=-2;k<=2;k++)put('leaf',k===1?0xa63347:0x3d552d,u+k*.29,y+1.14,1.13,.53,.44+.1*(k%2),.44)
+        }
+      }
+      if(a.high)for(let k=1;k+.9<h/level;k++){
+        wall(cream,u,(k+.845)*level,.07,.63*step,.128,.31)
+        if(k===1)for(const s of [-1,1])wall(tuff,u+s*.255*step,1.47*level,.104,.128,.634*level,.19)
+      }
+    }
+  }
+}
+
+function piazza(a:Atelier,data:Data){
+  const put=a.add.bind(a),wall=a.wall.bind(a),dark=0x89715c
+  const west=data.special['417998763'],x0=west[18]/10,z0=west[19]/10
+  // Centred on the same sills and spring lines as the original openings.
+  function screen(x:number,y:number,z:number,w:number,h:number){
+    const slats=w>2?3:2,span=w/slats,rise=h-w*.5
+    wall(0xab977e,x,y-.058,z+.15,w*1.32,.19,.57)
+    put('box',0x675342,x,y+rise,z+.095,w,.093,.076)
+    if(w<2)for(let i=1;i<slats;i++)put('box',0x736455,x-w/2+i*span,y+rise*.5,z+.091,.055,rise,.055)
+    if(!a.high&&w<1.5){
+      put('box',0x8e7967,x,y+rise*.5,z+.119,w,.067,.053)
+      return
+    }
+    const rows=Math.max(2,Math.round(rise/span)),pitch=rise/rows
+    for(let j=0;j<rows;j++){
+      if(j>0)put('box',0x62584b,x,y+j*pitch,z+.115,w,.05,.053)
+      for(let i=0;i<slats;i++){
+        put('box',0x827260,x-w*.5+(i+.5)*span,y+(j+.5)*pitch,z+.125,
+          Math.hypot(span,pitch),.049,.039,'paint',((i+j)%2?1:-1)*Math.atan2(pitch,span))
+      }
+    }
+    for(const s of [-1,1])put('box',0x816e56,x+s*w*.17,y+rise+w*.17,z+.1,w*.48,.058,.049,'paint',s*pi/4)
+  }
+  function voussoirs(x:number,y:number,z:number,r:number,d:number,n:number){
+    for(let i=0;i<n;i++){
+      const u=(i+.5)*pi/n,key=i===(n-1)/2
+      wall(key?milk:i%3===1?0xc1aa8a:cream,x+r*Math.cos(u),y+r*Math.sin(u),z,
+        d*(key?1.27:1),1.96*(r-d*.45)*Math.tan(pi/(2*n)),key?.25:.14,u)
+    }
+  }
+  a.at('San Nicola',x0,z0,-pi/2)
+  // Recessed brown arrises beneath the bright courses and radial cut stone.
+  wall(dark,0,11.06,.59,25.41,.2,1.13)
+  wall(cream,0,10.864,.38,25.23,.14,1.02)
+  for(const x of [-3.88,0,3.88]){
+    screen(x,12.49,.18,2.95,4.55)
+    screen(x,17.59,.18,1.71,3.24)
+    if(a.high)voussoirs(x,15.565,.732,1.635,.29,13)
+  }
+  for(const s of [-1,1]){
+    for(const k of [-1,1])screen(9.57*s+.83*k,11.97,.8,1.34,2.84)
+    wall(dark,s*3.47,25.62,.592,8.35,.17,.91,-s*.574)
+    wall(dark,s*10.11,17.94,.76,7.88,.18,.81,-s*.41)
+    wall(tuff,s*6.43,11.17,1.16,1.67,.43,.63)
+    wall(milk,s*6.43,11.61,1.18,1.97,.26,.78)
+    const tx=s<0?-17.35:17.95,tz=s<0?3.5:1.2,tw=s<0?8.7:9.33,h=s<0?22.5:20.9
+    for(const side of [-1,1])screen(tx+side*.84,h-3.25,tz+.06,1.22,2.36)
+    for(const y of [5.16,h-4.39,h-.53])wall(dark,tx,y,tz-3.98,tw+.23,.173,8.24)
+    for(const k of [-1,1]){
+      const x=tx+k*2.2
+      wall(cream,x,h-2.26,tz+.076,.27,3.37,.29)
+      wall(cream,x,h-3.91,tz+.148,.57,.265,.29)
+    }
+    // A second pair of openings turns the corner on each tower.
+    a.at('San Nicola',x0-tz+3.98,z0+tx+s*tw*.5,s<0?pi:0)
+    for(const k of [-1,1]){
+      a.arch(k*.84,h-3.25,.06,1.22,2.36,.41)
+      screen(k*.84,h-3.25,.06,1.22,2.36)
+    }
+    a.shaft(milk,0,h-3.26,.34,.27,1.76)
+    if(a.high)a.arch(0,10.3,.06,.64,2.23,.32)
+    a.at('San Nicola',x0,z0,-pi/2)
+  }
+  put('ball',cream,0,22.94,.53,.52,.52,.28,'stone')
+  put('halo',dark,0,6.11,3.06,5.84,5.84,.34,'stone')
+  voussoirs(0,6.11,3.356,3.04,.591,19)
+  for(const s of [-1,1]){
+    wall(dark,2.73*s,5.585,2.19,1.08,.16,1.64)
+    wall(milk,2.73*s,6.161,2.14,1.4,.15,2.35)
+    if(a.high)voussoirs(s*9.57,3.51,1.321,1.32,.26,11)
+    // Chiselled muzzle, brow and eyes on the two stylised load-bearing oxen.
+    wall(tuff,2.73*s,.957,3.563,.528,.34,.39)
+    for(const k of [-1,1]){
+      wall(0x755e4a,2.73*s+.242*k,1.239,3.492,.103,.071,.062)
+      wall(milk,2.73*s+.249*k,1.321,3.458,.225,.093,.162,-k*.25)
+      wall(dark,2.73*s+.148*k,.99,3.765,.093,.065,.028)
+    }
+  }
+  // Existing feathered material handles grounding without real shadow maps.
+  const shade=(x:number,z:number,w:number,d:number,y=.031)=>put('plane',0x211c24,x,y,z,w,d,1,'veil',0,-pi/2)
+  a.at('Piazze',x0,z0,-pi/2)
+  shade(0,.61,52,9);shade(0,4.26,16,2.31)
+  for(const s of [-1,1]){
+    shade(s*17.53,s<0?3.54:1.24,17,5)
+    shade(s*2.73,2.33,3.75,5.35,.32)
+    shade(s*9.57,1.04,7,3)
+  }
+  a.at('Piazze',...data.statue);shade(0,0,4.5,4.5)
+  for(const [x,z] of [[-43.9,-27],[-44.2,-4.7],[-26.5,-4.94],[-26.5,-27.1]]){
+    a.at('Piazze',x,z,Math.atan2(64,36))
+    shade(0,.84,.52,3.44);shade(0,3.4,.72,7.37);shade(0,6.35,1.16,1.56)
+  }
+  a.at('Piazze',-48.91,-18.48,pi/2-.066)
+  shade(0,-2.36,49,12)
+  for(let i=-4;i<4;i++)shade(4.21*(i+.5),.05,4.07,4.66)
+  a.at('Portico dei pellegrini',-48.91,-18.48,pi/2-.066)
+  a.shaft(milk,14.73,0,.05,.57,3.16)
+  wall(dark,0,5.77,.57,29.89,.17,.27)
+  wall(cream,0,5.93,.61,29.97,.14,.42)
+  wall(0x8c7966,0,2.44,-4.727,29.5,4.88,.059)
+  for(let i=-3;i<=3;i++){
+    const u=i*4.21
+    if(a.high)voussoirs(u,3.1,.754,1.927,.34,13)
+    put('box',0x231e21,u,1.47,-4.652,1.87,2.94,.114)
+    for(const s of [-1,1]){
+      put('box',0x49332b,u+s*.465,1.226,-4.57,.877,2.42,.083)
+      wall(tuff,u+s*1.03,1.46,-4.588,.19,2.92,.291)
+    }
+    wall(cream,u,2.967,-4.543,2.41,.2,.39)
+  }
+}
+
+function towns(a:Atelier,data:Data,path:Waypoint[],streetView:boolean){
   const features=random(291064),heights:number[]=[]
   const rng=random(665617),mat=masonry(),ground=new Masonry(),blocks=new Map<string,Masonry>()
   for(const p of data.land)ground.floor(unpack(p),-.031,hue(0xb7aa95))
@@ -782,6 +936,7 @@ function towns(a:Atelier,data:Data,path:Waypoint[]){
     const c=hue(plaster[Math.floor(rng()*plaster.length)])
     sector(pts[0]).block(pts,h,c)
     heights.push(h);frontage(a,path,pts,h,features)
+    if(streetView&&pts.some(p=>p.x<-16&&p.x>-57&&p.y>=7&&p.y<=9))squareFront(a,pts,h)
   }
   data.bridge.forEach((row,id)=>coveredPassage(a,path,unpack(row,1),row[0],id))
   for(const [key,g] of blocks)g.end(a.root,mat,'Bari · '+key)
@@ -855,7 +1010,7 @@ function contains(points:T.Vector2[],x:number,z:number){
   return inside
 }
 
-export async function bariMap(root:T.Group,high:boolean,figure?:Figure){
+export async function bariMap(root:T.Group,high:boolean,figure?:Figure,streetView=false){
   const base=import.meta.env.BASE_URL
   const response=await fetch(base+(base.endsWith('/')?'':'/')+'bari/bari.json')
   if(!response.ok)throw new Error('Bari OSM '+response.status)
@@ -864,7 +1019,8 @@ export async function bariMap(root:T.Group,high:boolean,figure?:Figure){
   let distance=0
   for(let i=1;i<route.length;i++)distance+=Math.hypot(route[i].x-route[i-1].x,route[i].z-route[i-1].z)
   const a=new Atelier(root,high)
-  towns(a,data,route);boulevard(a,route);basilica(a,data);theatre(a,data);memorial(a,data,figure)
+  towns(a,data,route,streetView);boulevard(a,route);basilica(a,data);theatre(a,data);memorial(a,data,figure)
+  if(streetView)piazza(a,data)
   a.finish()
   return {route,distance,roads:data.roads}
 }
