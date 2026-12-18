@@ -611,20 +611,22 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const warm=new T.MeshStandardMaterial({roughness:.59})
  const tint=new T.Color(),local=new T.Object3D(),basis=new T.Matrix4()
  const dynamic:T.InstancedMesh[]=[]
+ const bounds=new T.Sphere(new T.Vector3(0,2.4,-17.4),8.9)
+ let recolor=true
  function batch(name:string,geometry:T.BufferGeometry,count:number,parent=cast,material:T.Material=satin,animated=true){
   const b=new T.InstancedMesh(geometry,material,count)
   b.count=0;b.name=name;parent.add(b)
   if(animated){
    dynamic.push(b);b.instanceMatrix.setUsage(T.DynamicDrawUsage)
    // Keep moving bows and faces inside one conservative, cullable pit volume.
-   b.boundingSphere=new T.Sphere(new T.Vector3(0,2.4,-17.4),8.9)
+   b.boundingSphere=bounds.clone()
   }
   return b
  }
  function put(mesh:T.InstancedMesh,matrix:T.Matrix4,color?:number){
   const id=mesh.count++
   mesh.setMatrixAt(id,matrix)
-  if(color!==undefined)mesh.setColorAt(id,tint.setHex(color))
+  if(recolor&&color!==undefined)mesh.setColorAt(id,tint.setHex(color))
  }
  function place(mesh:T.InstancedMesh,space:T.Matrix4,x:number,y:number,z:number,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1,color?:number){
   local.position.set(x,y,z);local.rotation.set(rx,ry,rz,'YXZ');local.scale.set(sx,sy,sz);local.updateMatrix()
@@ -745,11 +747,9 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
   bone(cuffs,space,elbow,wrist,.064)
   if(!gripped)place(near?fingers[s<0?0:1]:hands,space,wrist.x,wrist.y,wrist.z,palm,turn,s*.087+(!near&&s<0?PI:0),1,1,1,skin)
  }
- let parked=false
- return (seconds:number,phase:string,age:number,visible:boolean,cue?:TheatreCue,voice=0)=>{
+ let previousCast:boolean|undefined
+ return (seconds:number,phase:string,age:number,visible:boolean,cue?:TheatreCue,voice=0,view?:T.Frustum)=>{
   flavio(cue,age,voice)
-  if(parked&&!visible)return
-  parked=!visible
   cast.visible=visible
   seats.count=visible?n*3:n
   const returning=phase==='resolve'
@@ -761,6 +761,13 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
   const press=playing?(beat>=19&&beat<20||beat>=24?1:1-ease(hit,.38,.72)):0
   const show=phase==='concert'?ease(seconds,13.2,14.37):frozen?1:0
   piano(beat,press,show,reduced?0:time,alarm&&age>=37.5)
+  // All animated instances use the same world-space pit volume. Their
+  // poses are absolute, so no simulation step is needed while out of view.
+  if(view&&!view.intersectsSphere(bounds))return
+  // Only an empty-house tour changes the player order or instrument tints.
+  if(previousCast===false&&!visible)return
+  recolor=previousCast!==visible
+  previousCast=visible
   const movement=reduced?.26:1
   const reply=cue?.speaker==='violinist'?voice:0
   for(const mesh of dynamic)mesh.count=0
@@ -963,7 +970,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
   }
   for(const mesh of dynamic){
    mesh.instanceMatrix.needsUpdate=true
-   if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+   if(recolor&&mesh.instanceColor)mesh.instanceColor.needsUpdate=true
   }
  }
 }

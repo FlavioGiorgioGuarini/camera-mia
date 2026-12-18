@@ -1,3 +1,4 @@
+import {setHidden,setPressed} from './hud-state'
 import {award} from '../awards-game'
 import {hold} from '../hold'
 import {gamepad,gamepadMenu} from './gamepad'
@@ -103,6 +104,7 @@ export function run(host:HTMLElement,o:Options){
  }
  const canvas=r.domElement;canvas.tabIndex=0;canvas.setAttribute('aria-label','Domain');root.append(canvas)
  const cover=make('div',root,'shade'),ui=make('div',root,'ui'),head=make('div',ui,'header')
+ let lastHealth=-1
  const mark=make('div',head,'mark','DOMAIN'),hp=make('div',head,'life'),bar=make('div',hp,'bar'),count=make('span',head,'hp')
  const objective=make('div',ui,'objective'),detail=make('div',ui,'detail'),text=make('div',ui,'caption')
  objective.setAttribute('aria-live','polite');text.setAttribute('aria-live','polite')
@@ -776,17 +778,22 @@ export function run(host:HTMLElement,o:Options){
    const audioOff=sound.audio.ctx.state!=='running'
    const retryable=(audioOff||sound.unavailable())&&volume>0&&!mute&&preferences.prefs.voices>0
    if(chapter===9)root.classList.toggle('cm-dub-it',sound.audio.italianCast())
-   if(retryAudio.hidden===retryable)retryAudio.hidden=!retryable
+   setHidden(retryAudio,!retryable)
    const reading=chapter===1&&!!w.actions
    root.classList.toggle('cr-reading',reading)
    root.classList.toggle('cm-still-motion',w.reduced)
    root.classList.toggle('cr-film',w.cinematic)
    if((locked||freeMouse)&&!canLook())unlock()
-   root.classList.toggle('cr-driving',!!w.driving);jump.hidden=!w.cinematic||!!w.driving||reading||(chapter===3&&!!w.actions)
-   tip.hidden=controller.active()?elapsed>hintUntil||!!w.actions||!!w.driving:touch||elapsed>7||w.cinematic
-   light.setAttribute('aria-pressed',String(lantern));sprint.setAttribute('aria-pressed',String(f.run))
-   bar.style.transform='scaleX('+clamp(w.hp/1200,0,1)+')'
-   count.textContent=Math.round(w.hp)+' HP'
+   root.classList.toggle('cr-driving',!!w.driving)
+   setHidden(jump,!w.cinematic||!!w.driving||reading||(chapter===3&&!!w.actions))
+   setHidden(tip,controller.active()?elapsed>hintUntil||!!w.actions||!!w.driving:touch||elapsed>7||w.cinematic)
+   setPressed(light,lantern);setPressed(sprint,f.run)
+   if(lastHealth!==w.hp){
+    lastHealth=w.hp
+    bar.style.transform='scaleX('+clamp(w.hp/1200,0,1)+')'
+    const hpText=Math.round(w.hp)+' HP'
+    if(count.textContent!==hpText)count.textContent=hpText
+   }
    injury=Math.max(0,injury-dt*.72);cover.style.opacity=String(injury*(w.mild?.34:.88))
    l.beforeRender?.(r)
    glass.render(w.scene,w.camera,w.trip??0,elapsed,w.reduced,w.focus)

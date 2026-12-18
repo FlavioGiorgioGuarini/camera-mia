@@ -58,6 +58,7 @@ export function create(w:World,resume?:unknown):Level{
  const overlay=theatreHud(w,s,copy)
  const shell=w.ui?.parentElement
  const outside=new T.Group(),inside=new T.Group()
+ const view=new T.Frustum(),projection=new T.Matrix4()
  const sun=new T.DirectionalLight(0xffdfb5,2.1)
  sun.position.set(-6,13,7)
  const sky=new T.HemisphereLight(0xffecd4,0xab7b6f,1.44)
@@ -96,6 +97,7 @@ export function create(w:World,resume?:unknown):Level{
   openingGroup(()=>{visions=theatreVisions(scene,high,w.reduced)});yield
   openingGroup(()=>{shards=theatreFragments(scene,high,copy,w.lang??'en')})
   render(s.age/1000)
+  if(inside.visible)perform(s.age/1000)
  }
  function render(age:number){
   const {phase:p}=s
@@ -122,11 +124,17 @@ export function create(w:World,resume?:unknown):Level{
   if(!inside.visible)return
   const time=w.reduced?0:breath
   hall(time,daylight);lobby(time)
-  crowd(p,age,p==='tour'&&s.empty,audienceTime,cue?.speaker==='stalls'?voice:0)
-  const music=p==='concert'?age:p==='seat'||p==='foyer'?0:p==='resolve'?Math.max(0,age-8):15
-  players(music,p,age,!(p==='tour'&&s.empty),cue,voice)
   visions(p,age,s.found,insert,Math.min(1,insertAge/.62),s.remaining,cue,voice)
   shards(p,age,s.found,near,w.reduced)
+ }
+ // The free camera is updated after tick. Use this frame's view for both
+ // the audience and the orchestra, including the first frame after a cut.
+ function perform(age:number,frustum?:T.Frustum){
+  const p=s.phase,empty=p==='tour'&&s.empty
+  const cue=cueAt(p,age),voice=cue?articulation(cue,age):0
+  crowd(p,age,empty,audienceTime,cue?.speaker==='stalls'?voice:0,frustum)
+  const music=p==='concert'?age:p==='seat'||p==='foyer'?0:p==='resolve'?Math.max(0,age-8):15
+  players(music,p,age,!empty,cue,voice,frustum)
  }
  function move(f:Frame){
   const n=Math.max(1,Math.hypot(f.right,f.forward))
@@ -268,6 +276,13 @@ export function create(w:World,resume?:unknown):Level{
  }
  return {
   opening:opening(),tick,programme:overlay.programme,
+  beforeRender(){
+   if(!inside.visible)return
+   const camera=w.camera
+   camera.updateMatrixWorld()
+   view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+   perform(s.age*.001,view)
+  },
   resume(now){active=true;game.resume(now)},
   pause(){
    if(!active)return

@@ -68,5 +68,48 @@ for(const reduced of [false,true]){
  }
  players(0,'tour',0,true)
  assert.equal(flavio.visible,false)
+
+ // Looking back towards the foyer must skip the orchestra, but returning
+ // must immediately restore its absolute pose and all guest colours.
+ const lens=new T.PerspectiveCamera(68,16/9,.04,350)
+ lens.position.set(0,1.64,4)
+ const view=z=>{
+  lens.lookAt(0,1.64,z)
+  lens.updateMatrixWorld()
+  return new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(lens.projectionMatrix,lens.matrixWorldInverse))
+ }
+ const back=view(32),front=view(-16)
+ const hands=scene.getObjectByName('Mani'),cast=scene.getObjectByName('Interpreti')
+ const rev=violin.instanceMatrix.version,colors=hands.instanceColor.version
+ players(9,'concert',9,true,undefined,0,back)
+ assert.equal(violin.instanceMatrix.version,rev)
+ players(10,'concert',10,true,undefined,0,front)
+ assert.equal(violin.instanceMatrix.version,rev+1)
+ assert.equal(hands.instanceColor.version,colors)
+ const reference=violin.instanceMatrix.array.slice()
+ players(0,'tour',0,false,undefined,0,front)
+ assert.equal(cast.visible,false)
+ players(4,'concert',4,true,undefined,0,back)
+ players(0,'tour',0,false,undefined,0,front)
+ assert.equal(cast.visible,false)
+ players(10,'concert',10,true,undefined,0,front)
+ assert.equal(cast.visible,true)
+ assert.deepEqual(violin.instanceMatrix.array,reference)
+ assert.equal(hands.instanceColor.version,colors+2)
+ const patrons=scene.getObjectByName('Pubblico')
+ const counts=()=>patrons.children.map(m=>m.count)
+ const initial=counts()
+ for(const m of patrons.children){
+  assert(m.count>0&&m.count<=m.instanceMatrix.count)
+  assert(m.count<=m.geometry.getAttribute('complexion').count)
+ }
+ crowd('tour',4,false,4,0,back)
+ assert(patrons.children.some(m=>!m.visible))
+ crowd('tour',5,true,5,0,front)
+ assert.equal(patrons.visible,false)
+ crowd('tour',6,false,6,0,front)
+ assert.equal(patrons.visible,true)
+ assert(patrons.children.some(m=>m.visible))
+ assert.deepEqual(counts(),initial)
 }
 console.log('PASS · theatre speakers, 14 languages, portrait and landscape, reduced motion and reverse shots')

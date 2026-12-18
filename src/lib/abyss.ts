@@ -241,7 +241,10 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
    spray.attributes.position.needsUpdate=true
   }
   if(!victory||over>2.65)paint()
-  else{aim.hidden=controls.hidden=hint.hidden=head.hidden=pause.hidden=true}
+  else if(last!=='sink'){
+   last='sink'
+   aim.hidden=controls.hidden=hint.hidden=head.hidden=pause.hidden=true
+  }
   if(playing){
    life.style.setProperty('--v',String(health/100));hp.style.setProperty('--v',String(hull/100))
    if(hp.parentElement!.firstChild!.nodeValue!=='HP '+hull)hp.parentElement!.firstChild!.nodeValue='HP '+hull
@@ -251,7 +254,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
    const message=locked?'⚠  '+copy.evade:b.injury>.56?copy.hit:copy.shoot+'   /   A · D   '+copy.move
    if(hint.textContent!==message)hint.textContent=message
    hint.classList.toggle('ab-alert',locked)
-   left.disabled=right.disabled=dash>0
+   if(left.disabled!==(dash>0))left.disabled=right.disabled=dash>0
   }
   damage.style.opacity=String(red*.74)
   const depthLabel='↓  '+Math.round(15+92*step(age,0,5))+' M'

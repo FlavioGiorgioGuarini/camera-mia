@@ -211,27 +211,33 @@ function orrery(root:T.Group,high:boolean,metal:T.Material){
  shards.boundingSphere=new T.Sphere(new T.Vector3(),1.1)
  shards.instanceMatrix.setUsage(T.DynamicDrawUsage)
  orbit.add(sockets,shards)
- const fixed=new T.Matrix4()
+ let moving=-1
  return (time:number,found:Set<number>,insert:number,progress:number,resolve:number)=>{
   const fraction=found.size/23
   orbit.rotation.z=-time*.093
   orbit.rotation.y=.13*sin(time*.89)
   iris.scale.x=iris.scale.y=.94+.064*sin(4*time)+resolve*.27
   breath.emissiveIntensity=.32+.27*fraction+.15*cos(3*time)+resolve*.7
+  // A cut can skip the last animation frame or start a new insertion.
+  const slide=insert?1-ease(progress,0,.96):0
+  const next=slide>0?insert-1:-1
+  if(moving!==-1&&moving!==next){
+   sockets.getMatrixAt(moving,move)
+   shards.setMatrixAt(moving,move)
+  }
+  if(next!==-1){
+   const t=markAt(next)+slide*.42,r=.317+.36*slide
+   move.makeRotationZ(-t+slide*PI).setPosition(r*sin(t),r*cos(t),slide*.57)
+   shards.setMatrixAt(next,move)
+  }
+  if(moving!==-1||next!==-1)shards.instanceMatrix.needsUpdate=true
+  moving=next
   for(let i=0;i<23;i++){
-   sockets.getMatrixAt(i,fixed)
-   const slide=insert===i+1?1-ease(progress,0,.96):0
-   if(slide>0){
-    const t=markAt(i)+slide*.42,r=.317+.36*slide
-    fixed.makeRotationZ(-t+slide*PI).setPosition(r*sin(t),r*cos(t),slide*.57)
-   }
-   shards.setMatrixAt(i,fixed)
    if(found.has(i+1)){
-    light.copy(shine).multiplyScalar(1.48+fraction*.6+slide*2+.21*cos(i+time*2))
+    light.copy(shine).multiplyScalar(1.48+fraction*.6+(i===moving?slide*2:0)+.21*cos(i+time*2))
     shards.setColorAt(i,light)
    }else shards.setColorAt(i,smoked)
   }
-  shards.instanceMatrix.needsUpdate=true
   shards.instanceColor!.needsUpdate=true
  }
 }

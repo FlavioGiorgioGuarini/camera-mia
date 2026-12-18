@@ -344,7 +344,11 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   const i=mesh.count++
   mesh.setMatrixAt(i,ref.matrix);mesh.setColorAt(i,light.setHex(c))
  }
- const chairs=batch(house,fauteuil(high),384,upholstery(scene,high,true))
+ // The platea and each bank of boxes are spatially separate. Keep the
+ // same upholstery and vertex data, cull the whole bank behind the camera.
+ const seat=fauteuil(high),fabric=upholstery(scene,high,true)
+ const chairs=batch(house,seat,240,fabric)
+ const boxes=Array.from({length:3},()=>batch(house,seat,64,fabric))
  const shade=batch(house,new T.PlaneGeometry(1.09,1.22).rotateX(-PI/2),384,contact(scene))
  const breath={value:0},reaction={value:0},flinch={value:0},motion=reduced?.26:1
  const people=satin.clone()
@@ -390,12 +394,15 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
    if(position.y<.2)transformed.y=.48+(position.y-.48)/instanceMatrix[1].y;
    transformed.yz+=lift*vec2(.006*chest+.018*recoil,.008*chest-.039*recoil);`)
  }
- const patrons=Array.from({length:5},(_,i)=>batch(crowd,seated(high,i),160,people))
+ const patrons=Array.from({length:4},(_,i)=>batch(crowd,seated(high,i),160,people))
+ // Each bank needs its own complexion attribute, in the original guest order.
+ const galleries=boxes.map(()=>batch(crowd,seated(high,4),64,people))
  let id=0
- function observer(x:number,y:number,z:number,yaw:number,balcony:boolean){
+ function observer(x:number,y:number,z:number,yaw:number,bank?:number){
   id++
-  const style=balcony?4:(id+Math.floor(id/8))%4,scale=.909+.158*(.5+.5*sin(id*3.93))
-  const group=patrons[style],tone=light.setHex(skin[(id*7+Math.floor(id/6))%6])
+  const scale=.909+.158*(.5+.5*sin(id*3.93))
+  const group=bank===undefined?patrons[(id+Math.floor(id/8))%4]:galleries[bank]
+  const tone=light.setHex(skin[(id*7+Math.floor(id/6))%6])
   group.geometry.getAttribute('complexion').setXYZ(group.count,tone.r,tone.g,tone.b)
   base.makeRotationY(yaw).setPosition(x,y,z)
   put(group,silk[(id*5+Math.floor(id/8))%silk.length],0,.48*(1-scale),0,.926+.094*cos(id*2.73),scale,1)
@@ -408,7 +415,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
    put(chairs,white,0,0,0)
    put(shade,white,0,.009,.023)
    if(i===0&&(r<6||r===6&&side===1))continue
-   observer(x,0,z,yaw,false)
+   observer(x,0,z,yaw)
   }
  }
  for(let level=1;level<=7;level++)for(let bay=0;bay<19;bay++){
@@ -417,8 +424,15 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   const u=bay+.5+.331*sign,a=T.MathUtils.clamp((u-9.5)*PI/11,-PI/2,PI/2)
   const x=11.57*sin(a),z=11.57*cos(a)+min(0,u-4,15-u)*3
   const yaw=PI+a-.22*sin(a)
-  observer(x,3*level,z,yaw,true)
-  put(chairs,white,0,0,0)
+  const bank=bay<6?0:bay<13?1:2
+  observer(x,3*level,z,yaw,bank)
+  put(boxes[bank],white,0,0,0)
+ }
+ const fixed=[chairs,shade,...boxes,...patrons,...galleries]
+ for(const m of fixed){
+  m.computeBoundingBox()
+  // Include shader-driven breathing, startle and head movements.
+  m.boundingBox!.expandByScalar(.35)
  }
  // The near row uses articulated limbs. A scene-relative time also reconstructs
  // the gesture exactly when playback resumes half-way through the sequence.
@@ -551,7 +565,8 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   openBook(fold,i===11&&((resolve&&age>5)||phase==='won'||phase==='tour'))
  }
 
- return (phase:string,age:number,empty:boolean,audienceTime:number,voice=0)=>{
+ return (phase:string,age:number,empty:boolean,audienceTime:number,voice=0,view?:T.Frustum)=>{
+  for(const m of fixed)m.visible=!view||view.intersectsBox(m.boundingBox!)
   gate(phase,reduced?(phase==='incident'?min(age,1):1):age)
   crowd.visible=!empty
   row.visible=!empty&&!['montage','search','lost'].includes(phase)

@@ -1,3 +1,4 @@
+import {setHidden} from './hud-state'
 import type {World} from './api'
 import {budgetMs,quickMs,displayTime,frieze,type performanceState} from './theatre-state.ts'
 import type {theatreCopy} from './theatre-copy'
@@ -48,12 +49,12 @@ export function theatreHud(w:World,s:State,c:Copy){
  }
  function update(age:number,direction?:number){
   const search=s.phase==='search'
-  clock.hidden=!search
-  card.hidden=!search||age>=until
-  arrow.hidden=!search||!s.hints||direction===undefined
+  setHidden(clock,!search)
+  setHidden(card,!search||age>=until)
+  setHidden(arrow,!search||!s.hints||direction===undefined)
   if(!arrow.hidden)arrow.style.transform='rotate('+direction+'rad)'
   // Leave the centre of the frame clear for Flavio's closing address.
-  paper.hidden=s.phase!=='won'
+  setHidden(paper,s.phase!=='won')
   if(!paper.hidden&&!head.textContent)reveal()
   if(!search)return
   const digits=displayTime(s.remaining)
