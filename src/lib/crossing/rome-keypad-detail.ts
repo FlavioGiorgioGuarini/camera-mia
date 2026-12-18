@@ -2,14 +2,14 @@ import {Source,type Texture} from 'three'
 
 // WebGL's immutable texture storage cannot be resized in place. Keep the
 // small source alive for the street, and release the inspected tile on exit.
-function replace(map:Texture,source:Source){
+function replace(map:Texture,source:Texture['source']){
  map.dispose()
  map.source=source
  map.needsUpdate=true
 }
 
 export function keypadDetail(maps:Map<string,Texture>,read:(name:string,signal:AbortSignal)=>Promise<ImageBitmap|undefined>){
- const swaps=new Map<Texture,{preview:Source;image:ImageBitmap}>()
+ const swaps=new Map<Texture,{preview:Texture['source'];image:ImageBitmap}>()
  let zoom:AbortController|undefined
  function blur(){
   zoom?.abort()
