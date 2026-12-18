@@ -5,6 +5,7 @@ import {keyAudio} from './m96-audio'
 import {award} from './awards-game'
 import {assemblySound} from './exploded-audio'
 import {mxNotes} from './mx-notes'
+import {mxRing} from './mx-ring'
 import '../parts.css'
 
 function element<K extends keyof HTMLElementTagNameMap>(tag:K,parent:HTMLElement,cls=''){
@@ -67,8 +68,7 @@ export function partsCard(host:HTMLElement,lang:string,view:PartsView){
  const spinButton=button(bar,rotate,()=>{
   spin=!spin;view.rotate(spin);spinButton.setAttribute('aria-pressed',String(spin))
  })
- if(view.mouse)immersive(pane,bar,lang,signal)
- button(bar,home,reset)
+ const restore=button(bar,home,reset)
  pane.append(canvas)
  const footer=element('div',pane,'parts-tools')
  const magnify=element('label',footer)
@@ -104,6 +104,7 @@ export function partsCard(host:HTMLElement,lang:string,view:PartsView){
   })
  }
  const actionButtons=new Map<MxControl,HTMLButtonElement>()
+ let toggleRing:(()=>void)|undefined
  function show(opened:boolean){
   audio?.stop()
   extended=opened
@@ -137,6 +138,7 @@ export function partsCard(host:HTMLElement,lang:string,view:PartsView){
   actionButtons.get('mode')?.setAttribute('aria-pressed',String(state.ratchet))
   actionButtons.get('power')?.setAttribute('aria-pressed',String(state.on))
   keyAudio(control==='middle'?13:0)
+  if(control==='haptic'&&state.on)toggleRing?.()
  }
  if(view.mouse){
   const bank=element('div',pane,'parts-keys')
@@ -144,6 +146,9 @@ export function partsCard(host:HTMLElement,lang:string,view:PartsView){
    const b=button(bank,view.label(lang,key),()=>input(key))
    actionButtons.set(key,b)
   }
+  toggleRing=mxRing(pane,actionButtons.get('haptic')!,canvas,expand,spinButton,restore,signal)
+  immersive(pane,bar,lang,signal)
+  bar.append(restore)
   canvas.addEventListener('wheel',e=>{
    if(e.ctrlKey||document.activeElement!==canvas)return
    e.preventDefault()

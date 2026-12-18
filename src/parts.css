@@ -74,6 +74,44 @@ body:has(#visit[open]):not(:has(#computer[open])) #card[data-item=mouse]:has([da
 }
 #card[data-item=mouse] #body [data-wide] .parts-track label{width:auto}
 #card[data-item=mouse] #body [data-wide] small{font-size:12px}
+#card[data-item=mouse] .parts-view{position:relative}
+#body .parts-keys [data-mx-ring]{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px}
+#body .parts-keys [data-mx-ring] span{font:11px/1.2 var(--mono);color:#85ebcd}
+#body .parts-keys [aria-expanded=true]{border-color:#85ebcd}
+#card[data-item=mouse] #body [data-mx-radial]{
+ position:absolute;grid-area:2/1/3/2;inset:0;z-index:3;container-type:size;
+ display:grid;place-items:center;isolation:isolate;border-radius:12px;
+ background:radial-gradient(ellipse at center,#06191a9c,#061215cc);backdrop-filter:blur(4px)
+}
+#card[data-item=mouse] #body [data-mx-radial][hidden]{display:none}
+#body [data-mx-radial]>div{
+ display:grid;position:relative;width:min(99cqw,430px);height:min(98cqh,350px);
+ grid-template:repeat(3,1fr)/minmax(0,1fr) clamp(47px,17cqw,84px) minmax(0,1fr);
+ place-items:center
+}
+#body [data-mx-radial]>div::before{
+ content:"";position:absolute;width:min(60cqh,74cqw,233px);aspect-ratio:1;border:1px solid #65cfbf8a;
+ border-radius:50%;box-shadow:0 0 0 8px #95e9dd0a,inset 0 0 0 6px #4dd8b811;
+ background:radial-gradient(closest-side,#0b161b 15%,#124a4e42 80%,transparent);z-index:-1
+}
+#body [data-mx-radial] button{
+ display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;width:min(100%,152px);
+ min-height:46px;padding:7px 5px;background:#0d222af7;color:#e4fffa;border:1px solid #689f9e;
+ border-radius:20px;font-size:clamp(12px,3.8cqw,14px);box-shadow:0 6px 14px #0005
+}
+#body [data-mx-radial] button:is(:hover,:focus-visible,[aria-pressed=true]){
+ color:#e4fff7;background:#134746;border-color:#94ffe0;box-shadow:0 0 17px #76eed935
+}
+#body [data-mx-radial] svg{width:21px;height:21px;fill:none;stroke:#8cffe0;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round}
+#body [data-mx-action=explode]{grid-area:1/1/2/4}
+#body [data-mx-action=tour]{grid-area:2/3}
+#body [data-mx-action=rotate]{grid-area:3/1/4/4}
+#body [data-mx-action=reset]{grid-area:2/1}
+#body [data-mx-radial] button:last-child{grid-area:2/2;width:44px;min-height:44px;border-radius:50%;font-size:21px}
+@container (height < 234px){
+ #body [data-mx-radial] button{padding:3px;min-height:44px;font-size:12px}
+ #body [data-mx-radial] svg{display:none}
+}
 @media(min-width:960px) and (min-height:640px){
  #card[data-item=mouse] #body [data-wide]:has([data-mx-guide]:not([hidden])) canvas{max-width:calc((100dvh - 296px) * 5 / 3)}
 }
