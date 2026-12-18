@@ -312,7 +312,6 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
     const r=1.08+.121*h,trail=brain.trail()
     clench+=f.dt;shock+=f.dt
     rest=Math.max(0,rest-f.dt)
-    const phase=form()
     const drop=dive?.step(f.dt,p,w.reduced,field.clear(p.x,p.z,dive.site.x,dive.site.z,.09))
     if(drop?.broken&&dive&&field.roofs?.breakAt(dive.index,w.reduced)){
       w.sound('impact');shock=.08
@@ -322,7 +321,7 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
       blocked:!active||tuning>=0||w.hp<=0})
     if(drop?.finished){dive=undefined;brain.signal(p.x,p.z);busy=false}
     earth?.update(f.dt,shot,w.reduced)
-    const echo=echoes?.step(f.dt,phase,shot,active&&!busy&&tuning<0&&clear&&d<25)
+    const echo=echoes?.step(f.dt,form(),shot,active&&!busy&&tuning<0&&clear&&d<25)
     if(echo?.strike){shock=.09;if(echo.hit)horror.play('hurt')}
     const alert=echo&&echo.t<1?cues[echo.roots?2:1]+' · '+cues[4]:''
     ghost=!!shot?.ghost

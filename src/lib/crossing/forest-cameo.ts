@@ -17,7 +17,7 @@ function discard(root:T.Group){
   }
  })
  for(const r of resources){
-  if(r instanceof T.Texture)r.image?.close?.()
+  if(r instanceof T.Texture&&typeof ImageBitmap!=='undefined'&&r.image instanceof ImageBitmap)r.image.close()
   r.dispose()
  }
 }
