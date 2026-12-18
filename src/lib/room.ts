@@ -22,6 +22,7 @@ import {inspection} from './inspection'
 import {travelCopy} from './travel-copy'
 import {optics} from './optics'
 import {follow} from './look'
+import {phoneLook} from './phone-look'
 import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {gear,vision} from './catalog'
@@ -309,22 +310,59 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(!sill.hidden)switchLabels()
   if(!free)stopWalk()
   scroll.hidden=mode!=='guide';dpad.hidden=!free;walk.setAttribute('aria-pressed',String(free));tour.setAttribute('aria-pressed',String(mode==='guide'))}
- let sensor=false,last:number[]|null=null
- function orient(e:DeviceOrientationEvent){
-  if(!sensor||e.beta===null||e.gamma===null||!free)return
-  if(!last)last=[e.gamma,e.beta,yaw,pitch]
-  yaw=last[2]+T.MathUtils.clamp((e.gamma-last[0])*.012,-1.2,1.2);pitch=last[3]-T.MathUtils.clamp((e.beta-last[1])*.012,-.86,.86)
+ const phone=phoneLook()
+ const sensitivityKey='cm.phoneSensitivity.1'
+ let gain=100
+ try{
+  const saved=Number(localStorage.getItem(sensitivityKey))
+  if(Number.isInteger(saved)&&saved>=25&&saved<=200)gain=saved
+ }catch{/* Storage is optional. */}
+ function phoneSensitivity(value?:number){
+  if(value!==undefined&&Number.isFinite(value)){
+   gain=T.MathUtils.clamp(Math.round(value),25,200)
+   try{localStorage.setItem(sensitivityKey,String(gain))}catch{/* Keep the in-session setting. */}
+  }
+  return gain
  }
- function resetSensors(){last=null;sensor=false;window.removeEventListener('deviceorientation',orient)}
+ let sensor=false,permission=0,waiting=0
+ function calibrate(){phone.reset()}
+ function orient(e:DeviceOrientationEvent){
+  if(!sensor||!free||!running||document.hidden||!dialog.open||panel.open||touch||crossing){
+   calibrate();return
+  }
+  const angle=window.screen.orientation?.angle??window.orientation??0
+  if(phone.sample(e,angle,performance.now())&&waiting){
+   clearTimeout(waiting);waiting=0
+   if(status.textContent===t.motionFail)status.textContent=''
+  }
+ }
+ function resetSensors(){
+  permission++
+  clearTimeout(waiting);waiting=0;sensor=false;calibrate()
+  window.removeEventListener('deviceorientation',orient)
+  window.removeEventListener('orientationchange',calibrate)
+  window.screen.orientation?.removeEventListener?.('change',calibrate)
+ }
  async function motion(){
   if(sensor){resetSensors();return false}
+  const ticket=++permission
   try{
    if(!isSecureContext||!window.DeviceOrientationEvent)throw Error()
    const api=DeviceOrientationEvent as unknown as {requestPermission?:()=>Promise<string>}
    if(api.requestPermission&&await api.requestPermission()!=='granted')throw Error()
-   setFree();last=null;sensor=true;window.addEventListener('deviceorientation',orient)
-   setTimeout(()=>{if(!last&&sensor){resetSensors();note(t.motionFail)}},2300);return true
-  }catch{note(t.motionFail);return false}
+   if(ticket!==permission||!dialog.open||!panel.open||panel.dataset.item!=='settings')return false
+   setFree();calibrate();sensor=true
+   window.addEventListener('deviceorientation',orient)
+   window.addEventListener('orientationchange',calibrate)
+   window.screen.orientation?.addEventListener?.('change',calibrate)
+   waiting=window.setTimeout(()=>{
+    if(ticket===permission&&sensor){resetSensors();note(t.motionFail)}
+   },3500)
+   return true
+  }catch{
+   if(ticket===permission){resetSensors();note(t.motionFail)}
+   return false
+  }
  }
  function clean(enable:boolean){
   stopWalk()
@@ -446,6 +484,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   touch=undefined;hands.clear();stopWalk()
  }
  function beginLook(e:PointerEvent){
+  if(sensor)calibrate()
   touch={id:e.pointerId,x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,drag:false}
  }
  el.onpointerdown=e=>{
@@ -600,6 +639,14 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   }
   if(free){
    if(panel.open||!dialog.open||gap>750)stopWalk()
+   if(sensor){
+    if(panel.open||!dialog.open||gap>750||touch||crossing)calibrate()
+    else{
+     const d=phone.step(dt)
+     yaw+=d.yaw*gain/100
+     pitch=T.MathUtils.clamp(pitch+d.pitch*gain/100,-1.19,1.19)
+    }
+   }
    const key=(a:string,b?:string)=>Number(directions.has(a)||keys.has(a)||!!b&&keys.has(b))
    const forward=key('w','arrowup')-key('s','arrowdown')+(sticks?.forward??0)
    const side=key('d')-key('a')+(sticks?.right??0)
@@ -822,7 +869,9 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   focus('mirror');motionPath.update(2,c.position,aim,goal,look)
  }
  function pause(){
-  running=false;cancelAnimationFrame(frame);cancelInput();resetSensors()
+  running=false;cancelAnimationFrame(frame);cancelInput()
+  if(document.hidden&&dialog.open)calibrate()
+  else resetSensors()
   gate?.cancel();unmask()
  }
  function resume(){
@@ -887,5 +936,5 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  window.addEventListener('pagehide',()=>warm?.abort())
  window.addEventListener('pageshow',prepareGame)
  prepareGame()
- return {padMotion,padConfirm,mouseDevice,keyboard,awardsView:()=>wall.viewer(r,()=>s.environment,()=>running,reduced),balcony,cancelView,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
+ return {padMotion,padConfirm,mouseDevice,keyboard,awardsView:()=>wall.viewer(r,()=>s.environment,()=>running,reduced),balcony,cancelView,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate,phoneSensitivity,hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
 }

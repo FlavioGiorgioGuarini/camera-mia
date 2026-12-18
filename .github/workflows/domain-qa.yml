@@ -46,6 +46,7 @@ jobs:
           scripts/cm retry curl --max-time 10 -fsS -o /dev/null http://127.0.0.1:4321/camera-mia/it/
           result=0
           tests="garage-browser domain-return hud-browser chapters-browser"
+          if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-gyro ]]; then tests="gyro-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-audio ]]; then tests="chapters-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-garage ]]; then tests="garage-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-forest ]]; then tests="forest-browser"; fi

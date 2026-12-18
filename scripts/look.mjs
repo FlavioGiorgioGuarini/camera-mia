@@ -1,4 +1,5 @@
 import {follow} from '../src/lib/look.ts'
+import {phoneLook} from '../src/lib/phone-look.ts'
 import {BoxGeometry,Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Vector3} from 'three'
 import {passenger,lanternTargets} from '../src/lib/crossing/ferry-look.ts'
 import {ferry} from '../src/lib/crossing/ferry.ts'
@@ -22,6 +23,57 @@ for(const x of [-55,55])for(const y of [-55,55])for(const view of ['room','archi
  assert.equal(Math.sign(dir.y),-Math.sign(y))
 }
 console.log('12/12 directional camera projections')
+
+// W3C Z-X'-Y'' angles in degrees. Exercise portrait, both landscapes,
+// stationary roll, the 360° seam, a horizontal start and tilt-only devices.
+const closeAngle=(value,degrees)=>assert(Math.abs(value*180/Math.PI-degrees)<.07,value*180/Math.PI+' vs '+degrees)
+const read=([alpha,beta,gamma])=>({alpha,beta,gamma,absolute:false})
+for(const hz of [30,60,120]){
+ for(const [angle,start,end,yaw,pitch] of [
+  [0,[0,90,0],[330,90,0],30,0],
+  [0,[0,90,0],[0,105,0],0,15],
+  [0,[1,90,0],[359,90,0],2,0],
+  [0,[0,55,0],[85,55,0],-85,0],
+  [0,[0,90,0],[30,90,-30],0,0],
+  [90,[90,0,-90],[90,0,-80],0,-10],
+  [90,[90,0,-90],[270,-180,-80],0,10],
+  [270,[90,-180,-90],[75,-180,-90],15,0],
+  [270,[270,0,90],[270,0,80],0,-10],
+  [0,[0,0,0],[0,0,-10],10,0],
+  // With the top edge on the left (+90), device +Y is screen left.
+  [90,[0,0,0],[0,10,0],-10,0],
+  [270,[0,0,0],[0,10,0],10,0],
+  [0,[null,60,0],[null,70,0],0,10]
+ ]){
+  const phone=phoneLook()
+  assert(phone.sample(read(start),angle,0))
+  assert.deepEqual(phone.step(1/hz),{yaw:0,pitch:0})
+  assert(phone.sample(read(end),angle,15))
+  let x=0,y=0
+  for(let i=0;i<hz;i++){
+   const delta=phone.step(1/hz)
+   x+=delta.yaw;y+=delta.pitch
+  }
+  closeAngle(x,yaw);closeAngle(y,pitch)
+ }
+}
+{
+ const phone=phoneLook()
+ assert(!phone.sample(read([0,null,null]),0,0))
+ assert(!phone.sample(read([NaN,0,0]),0,1))
+ phone.sample(read([0,90,0]),0,10)
+ phone.sample(read([359.98,90,0]),0,20)
+ assert.equal(phone.step(.016).yaw,0)
+ phone.sample(read([330,90,0]),0,30)
+ phone.sample(read([90,0,-90]),90,40)
+ assert.deepEqual(phone.step(.016),{yaw:0,pitch:0})
+ phone.sample(read([0,90,0]),90,2600)
+ assert.deepEqual(phone.step(.016),{yaw:0,pitch:0})
+ phone.reset()
+ phone.sample(read([0,50,45]),90,2610)
+ assert.deepEqual(phone.step(.016),{yaw:0,pitch:0})
+}
+console.log('PASS · phone camera at 30/60/120 Hz, screen rotation, missing data, filtering and re-anchoring')
 
 // Project from a rolling boat rather than a fixed world-space camera.
 const rest=()=>c.rotation.set(.16,-.21,.13,'YXZ')

@@ -658,10 +658,21 @@ function openObject(id:string,fromLink=false){
   select.append(btn(labelsGame.theatre.tour,()=>cross(music,{chapter:theatreId,preview:true,data:{tour:true}})))
   break
  }
- case 'settings':
+ case 'settings':{
   if(visit.open)add(t.hideUi,()=>{card.close();room?.clean(true)}).id='hideUi'
-  audioControls();say(t.drag);add(room?.hasMotion()?t.stop:t.motion,async()=>{await room?.motion();card.close()})
-  add(t.cal,()=>{room?.calibrate();card.close()});break
+  audioControls();say(t.drag)
+  const motion=add(t.motion,async()=>{
+   motion.disabled=true
+   await room?.motion()
+   if(motion.isConnected&&card.open)card.close()
+  })
+  motion.dataset.phoneLook=''
+  motion.setAttribute('aria-pressed',String(!!room?.hasMotion()))
+  if(room&&(room.hasMotion()||matchMedia('(pointer:coarse)').matches))
+   slider(t.gyroSensitivity+' · %',room.phoneSensitivity(),room.phoneSensitivity,25,200,5)
+  if(room?.hasMotion())add(t.cal,()=>{room?.calibrate();card.close()})
+  break
+ }
  }
  if(visit.open&&id!=='settings'&&id!=='sponsor'&&id!=='lamp'&&!computer.open)add(t.focus,()=>card.close())
 }
