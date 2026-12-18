@@ -3,6 +3,8 @@ import type {MxControl} from './mx-master'
 import {partsLabels} from './parts-labels'
 import {keyAudio} from './m96-audio'
 import {award} from './awards-game'
+import {assemblySound} from './exploded-audio'
+import {mxNotes} from './mx-notes'
 import '../parts.css'
 
 function element<K extends keyof HTMLElementTagNameMap>(tag:K,parent:HTMLElement,cls=''){
@@ -14,12 +16,14 @@ function button(parent:HTMLElement,label:string,fn:()=>void){
  return b
 }
 export function partsCard(host:HTMLElement,lang:string,view:PartsView){
- const [title,open,close,all,transparent,rotate,home,zoom,hint,notice,...keyboard]=partsLabels(lang)
+ const [title,spread,close,all,transparent,rotate,home,zoom,hint,notice,...keyboard]=partsLabels(lang)
+ const open=view.mouse&&lang==='it'?'Decostruzione':spread
  const controller=new AbortController(),{signal}=controller
  const pane=element('section',host,'parts-view'),bar=element('div',pane,'parts-tools')
  const {canvas}=view
  canvas.setAttribute('aria-label',title+'. '+hint)
  const names=view.names(lang,keyboard)
+ const audio=view.mouse?assemblySound():undefined
  let extended=false,ghost=false,spin=false,earned=false
  const expand=button(bar,open,()=>show(!extended))
  const picker=element('select',bar)
@@ -40,8 +44,34 @@ export function partsCard(host:HTMLElement,lang:string,view:PartsView){
  slider.oninput=()=>view.zoom(Number(slider.value))
  const info=element('output',footer)
  info.setAttribute('aria-live','polite')
+ let motion:HTMLInputElement|undefined,note:HTMLElement|undefined,opacity:HTMLInputElement|undefined
+ if(view.mouse){
+  const rail=element('div',pane,'parts-track')
+  const label=element('label',rail)
+  label.textContent=open
+  motion=element('input',label)
+  motion.type='range';motion.min='0';motion.max='1000';motion.value='0'
+  motion.oninput=()=>{
+   const value=Number(motion!.value)/1000
+   picker.selectedIndex=0;show(value>0)
+   view.scrub(value)
+  }
+  const veil=element('label',rail)
+  veil.textContent=transparent;veil.hidden=true
+  opacity=element('input',veil)
+  opacity.type='range';opacity.min='1';opacity.max='40';opacity.value='9'
+  opacity.oninput=()=>view.opacity(Number(opacity!.value)/100)
+  note=element('div',pane,'parts-note')
+  note.hidden=true
+  view.connect(lang,names,(t,silent)=>{
+   motion!.value=String(Math.round(t*1000))
+   motion!.setAttribute('aria-valuetext',Math.round(100*t)+'%')
+   audio?.tick(t,silent)
+  })
+ }
  const actionButtons=new Map<MxControl,HTMLButtonElement>()
  function show(opened:boolean){
+  audio?.stop()
   extended=opened
   if(!extended)picker.selectedIndex=0
   trace.disabled=picker.selectedIndex===0
@@ -51,10 +81,17 @@ export function partsCard(host:HTMLElement,lang:string,view:PartsView){
   trace.setAttribute('aria-pressed',String(ghost))
   view.show(extended,picker.selectedIndex-1,ghost)
   info.textContent=extended?picker.selectedOptions[0].textContent:hint
+  if(note&&view.parts&&opacity){
+   const piece=view.parts[picker.selectedIndex-1]
+   note.hidden=!piece
+   note.textContent=piece?mxNotes(lang,piece):''
+   opacity.parentElement!.hidden=!ghost
+  }
   if(extended&&!earned){earned=true;award('object','exploded')}
  }
  function reset(){
   view.reset();slider.value='1'
+  if(opacity){opacity.value='9';view.opacity(.09)}
   spin=false;spinButton.setAttribute('aria-pressed','false')
   show(false)
  }
@@ -83,21 +120,44 @@ export function partsCard(host:HTMLElement,lang:string,view:PartsView){
  }
  element('small',pane).textContent=notice
  let grab:{id:number,x:number,y:number,moved:boolean,button:number}|undefined
+ let pinch:{id:number,x:number,y:number,gap:number,scale:number}|undefined
  canvas.addEventListener('pointerdown',e=>{
-  if(grab||(!view.mouse&&e.button!==0)||e.button>2)return
+  if(grab){
+   if(view.mouse&&!pinch&&e.pointerType==='touch'&&grab.id!==e.pointerId){
+    canvas.setPointerCapture(e.pointerId)
+    grab.moved=true
+    pinch={id:e.pointerId,x:e.clientX,y:e.clientY,gap:Math.max(1,Math.hypot(grab.x-e.clientX,grab.y-e.clientY)),scale:Number(slider.value)}
+   }
+   return
+  }
+  if((!view.mouse&&e.button!==0)||e.button>2)return
   e.preventDefault()
   canvas.focus({preventScroll:true})
   canvas.setPointerCapture(e.pointerId)
   grab={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,button:e.button}
  },{signal})
  canvas.addEventListener('pointermove',e=>{
-  if(!grab||e.pointerId!==grab.id)return
+  if(!grab){
+   if(view.mouse&&extended&&e.pointerType==='mouse'){
+    const r=canvas.getBoundingClientRect()
+    view.hover((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)
+   }
+   return
+  }
+  if(pinch){
+   const finger=e.pointerId===grab.id?grab:pinch
+   finger.x=e.clientX;finger.y=e.clientY
+   slider.value=String(pinch.scale*Math.hypot(grab.x-pinch.x,grab.y-pinch.y)/pinch.gap)
+   view.zoom(Number(slider.value));return
+  }
+  if(e.pointerId!==grab.id)return
   const dx=e.clientX-grab.x,dy=e.clientY-grab.y
   if(!grab.moved&&Math.hypot(dx,dy)<5)return
   grab.moved=true;grab.x=e.clientX;grab.y=e.clientY
   view.turn(dx*.011,dy*.011)
  },{signal})
  canvas.addEventListener('pointerup',e=>{
+  if(pinch){cancel();return}
   if(!grab||e.pointerId!==grab.id)return
   const released=grab;grab=undefined
   if(released.moved)return
@@ -112,7 +172,8 @@ export function partsCard(host:HTMLElement,lang:string,view:PartsView){
    show(true)
   }else if(view.mouse&&!extended)input('left')
  },{signal})
- function cancel(){grab=undefined}
+ function cancel(){grab=pinch=undefined}
+ canvas.addEventListener('pointerleave',()=>view.hover(-1,-1),{signal})
  canvas.addEventListener('lostpointercapture',cancel,{signal})
  canvas.addEventListener('pointercancel',cancel,{signal})
  window.addEventListener('blur',cancel,{signal})
@@ -123,5 +184,5 @@ export function partsCard(host:HTMLElement,lang:string,view:PartsView){
   if(e.key==='Home'){e.preventDefault();reset()}
  },{signal})
  reset()
- return ()=>{controller.abort();cancel();view.reset();pane.remove()}
+ return ()=>{controller.abort();cancel();audio?.stop();view.connect(lang,[]);view.reset();pane.remove()}
 }

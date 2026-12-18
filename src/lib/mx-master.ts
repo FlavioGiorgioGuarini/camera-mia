@@ -16,6 +16,13 @@ const levels={
  mainboard:[0,-27,0],battery:[15,7,36],switches:[6,31,0],ribbon:[58,5,-12]
 } as const
 export type MxPart=keyof typeof levels
+// Local targets, not the centres of hollow bounding boxes. These remain
+// valid when the inspection view clones the hierarchy and rescales it.
+const targets:Record<MxPart,Triple>={
+ shell:[-4,50.7,14],buttons:[-6,30,-26],wheel:[9,31,-35.3],thumb:[-22.6,33,1.6],
+ haptic:[-23.9,13,7.5],frame:[26,3,-26],glides:[9,0,-43],sensor:[9,2,5],
+ mainboard:[8,9.89,-10],battery:[9,18.75,23],switches:[24,24,-26],ribbon:[-5,21,-4]
+}
 export type MxControl='left'|'right'|'middle'|'wheel'|'thumbWheel'|'mode'|'forward'|'back'|'gesture'|'haptic'|'power'|'easy'
 const ebony=0x17181b, shadow=0x090b0d, coal=0x27282b, graphite=0x434448, nickel=0xb4b6bb,
  gold=0xc09048, enamel=0x164431, slate=0x34363b, porcelain=0xcbd0cc, copper=0xb6623a
@@ -23,7 +30,7 @@ const ebony=0x17181b, shadow=0x090b0d, coal=0x27282b, graphite=0x434448, nickel=
 // z, wing edge, left shoulder, right shoulder, crown. Monotone cubic
 // interpolation avoids pinching the rim between unevenly spaced stations.
 const stations=[
- [-64.075,-3,-3,-1.7,8],[-62,-10,-10,8,11],[-56,-15,-15,27,15],
+ [-64.075,-3,-3,3,11.35],[-62,-10,-10,14,12.8],[-56,-15,-15,27,15],
  [-51,-17,-17,35,18],[-45,-18,-18,38.5,21],[-34,-18.5,-18.5,40.5,26.8],
  [-20,-19,-19,41,34],[-16,-19.8,-19.4,41.2,36.3],[-9,-32,-20,41.5,41],
  [-4,-35,-20.4,41.7,44],[0,-36.8,-20.7,42,46.6],[14,-42,-22.3,43.6,50.8],
@@ -46,12 +53,18 @@ function section(z:number){
  function at(j:number){
   return mix(a[j],b[j],t*t*(3-2*t))+d*t*(1-t)*((1-t)*slopes[i][j]-t*slopes[i+1][j])
  }
- return {wing:at(1),left:at(2),right:at(3),height:at(4)}
+ // Tuck the shoulder in above the horizontal wheel. Its leading edge
+ // blends back into the left click plate, the trailing edge into the palm.
+ const saddle=ease(z,-15,-9)*(1-ease(z,10.8,23))
+ return {wing:at(1),left:at(2)+7.1*saddle,right:at(3),height:at(4),saddle}
 }
 function crown(z:number,u:number){
- const {left,right,height}=section(z)
- const roll=.19*Math.exp(-32*u)+.11*Math.exp(-38*(1-u))
- const y=4+(height-4)*(1-roll-.19*(u-.27)**2-.31*u**3)
+ const {left,right,height,saddle}=section(z)
+ const heel=ease(z,20,61),nose=1-ease(z,-50,-13)
+ const roll=(.17-.068*saddle+.09*heel)*Math.exp(-31*u)+.097*Math.exp(-37*(1-u))
+ const fall=.19*(u-.27)**2+(.295-.08*nose)*u**3+.046*heel*Math.sin(u*pi)**2
+ let y=4+(height-4)*(1-roll-fall)
+ if(z< -53)y=mix(y,Math.max(y,10.05),1-ease(z,-60,-53))
  return v(mix(left,right,u),y,z)
 }
 function top(x:number,z:number){
@@ -61,8 +74,15 @@ function top(x:number,z:number){
 function side(z:number,k:number,left:boolean){
  const p=crown(z,left?0:1),s=section(z),f=Math.min((s.right-s.left)/22,1)
  // Thumb saddle flares from a concave shoulder onto the rest.
- p.x+=left?(s.wing-s.left)*k**3+f*(2.7*Math.sin(pi*k)-.52*Math.sin(2*pi*k)):f*1.1*Math.sin(pi*k)
- p.y=mix(p.y,3.8,k)
+ const turnover=Math.sin(pi*k),heel=ease(z,11,45)
+ if(left){
+  const dish=(s.wing-s.left)*k**(3.13-.5*s.saddle)
+  p.x+=dish+f*turnover*(2.8-1.6*s.saddle-.56*Math.cos(pi*k))
+ }else{
+  p.x-=f*turnover*(.82+heel-.56*Math.sin(2*pi*k))
+ }
+ const nose=1-ease(z,left?-12:-20,left?-10:-18)
+ p.y=mix(p.y-1.82*nose,3.817,k)
  return p
 }
 function grid(at:Surface,rows:number,cols:number,grain=false){
@@ -79,14 +99,15 @@ function grid(at:Surface,rows:number,cols:number,grain=false){
  return geo
 }
 function stipple(){
- const n=64,data=new Uint8Array(n*n*4)
+ const n=128,data=new Uint8Array(n*n*4)
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-  const k=(y*n+x)*4,h=(Math.cos((x-y)*pi/4)+Math.cos((x+y)*pi/4))/2
-  data[k]=141+h*90;data[k+1]=211+h*31;data[k+2]=185;data[k+3]=255
+  const k=(y*n+x)*4,h=Math.cos((x-y)*pi/8)*Math.cos((x+y)*pi/8)
+  const grain=((Math.imul(x+8191*y,2654435761)>>>16)/65536-.5)
+  data[k]=128+h*78+grain*33;data[k+1]=203+h*26+grain*34;data[k+2]=185;data[k+3]=255
  }
  const map=new T.DataTexture(data,n,n)
  map.wrapS=map.wrapT=T.RepeatWrapping
- map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter
+ map.anisotropy=4;map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter
  map.needsUpdate=true
  return map
 }
@@ -108,9 +129,9 @@ export function mxMaster(lite:boolean){
   part(id).add(node);return node
  }
  const finish=(roughness:number,metalness=0)=>new T.MeshStandardMaterial({roughness,metalness,vertexColors:true,side:T.DoubleSide})
- const satin=finish(.42,.21),steel=finish(.23,.76),plastic=finish(.69),grip=finish(.81),board=finish(.46,.22)
+ const satin=finish(.365,.24),steel=finish(.24,.69),plastic=finish(.66),grip=finish(.77),board=finish(.47,.27)
  const micro=stipple()
- grip.roughnessMap=micro;grip.bumpMap=micro;grip.bumpScale=.16
+ grip.roughnessMap=micro;grip.bumpMap=micro;grip.bumpScale=.11
  type Batch={p:number[],n:number[],uv:number[],c:number[],idx:number[]}
  const batches=new Map<T.Group,Map<T.Material,Batch>>()
  function add(node:T.Group,geo:T.BufferGeometry,mat:T.Material,tint:number){
@@ -132,7 +153,7 @@ export function mxMaster(lite:boolean){
   add(node,geo.rotateX(rot[0]).rotateY(rot[1]).rotateZ(rot[2]).translate(...pos),mat,color)
  }
  function disc(node:T.Group,mat:T.Material,color:number,pos:Triple,r:number,h:number,axis:'x'|'y'|'z'='y'){
-  const geo=new T.CylinderGeometry(r,r,h,lite?14:28)
+  const geo=new T.CylinderGeometry(r,r,h,r<1?(lite?6:9):lite?14:26)
   if(axis==='x')geo.rotateZ(pi/2)
   if(axis==='z')geo.rotateX(pi/2)
   add(node,geo.translate(...pos),mat,color)
@@ -156,56 +177,122 @@ export function mxMaster(lite:boolean){
  }
 
  const shell=part('shell'),frame=part('frame'),glides=part('glides'),wheel=part('wheel'),thumb=part('thumb')
- const L=64.075,s=lite?32:68,w=lite?19:36
+ const L=64.075,s=lite?32:60,w=lite?18:32
  function panel(node:T.Group,at:Surface,material:T.Material,color:number,rows:number,cols:number,dy:number){
   const inner:Surface=(t,u)=>{const p=at(t,u);p.y-=dy;return p}
   add(node,grid(at,rows,cols,true),material,color)
-  add(node,grid((t,u)=>inner(t,1-u),Math.ceil(rows/2),Math.ceil(cols/2)),plastic,coal)
+  add(node,grid((t,u)=>inner(t,1-u),rows,cols),plastic,coal)
   for(const a of [0,1]){
    add(node,grid((t,u)=>at(t,a).lerp(inner(t,a),u),rows,1),material,slate)
    add(node,grid((u,t)=>at(a,t).lerp(inner(a,t),u),1,cols),material,slate)
   }
  }
- const seam=(u:number)=>-13-8*u
- panel(shell,(t,u)=>crown(mix(seam(u)+.45,L,1-(1-t)**1.37),u),grip,0x35373a,s,w,1.3)
- for(const left of [true,false]){
-  const at:Surface=(t,k)=>side(-L*Math.cos(pi*t),k,left)
-  add(shell,grid(at,s*2,lite?9:18,true),grip,left?coal:0x303236)
-  const band=Array.from({length:s+1},(_,i)=>at(i/s,.92))
-  line(shell,plastic,ebony,band,.31)
-  if(!left)for(let i=0;i<(lite?7:13);i++){
-   const k=.48+i*(lite?.056:.032)
-   const ridge=Array.from({length:19},(_,j)=>side(mix(-42,45,j/18),k-.19*Math.sin(j/18*pi),false))
-   line(shell,plastic,slate,ridge,.135)
-  }
+ const seam=(u:number)=>-12.5-9.2*u+.98*Math.exp(-40*u)+.6*Math.exp(-24*(1-u))
+ // Concentrate edge samples on the 2 mm rolled lip.
+ const edgeBlend=(u:number)=>.5-.5*Math.cos(pi*u)
+ const palm:Surface=(t,k)=>{
+  const u=edgeBlend(k),z=mix(seam(u)+.35,L,1-(1-t)**1.43)
+  const p=crown(z,u)
+  p.y-=.49*Math.exp(-t*82)
+  return p
  }
- for(const z of [-L,L])add(shell,grid((k,u)=>{const p=crown(z,u);p.y=mix(p.y,3.8,k);return p},1,6),plastic,ebony)
+ panel(shell,palm,grip,0x35373a,s,w,1.3)
+ const breakLine=Array.from({length:w+1},(_,i)=>{
+  const u=edgeBlend(i/w),p=crown(seam(u),u)
+  p.y-=2.85;return p
+ })
+ line(shell,plastic,shadow,breakLine,.36,w)
+ // The cradle and haptic face share a single cut line on the saddle.
+ // Curving the upper edge towards the heel gives the pad its asymmetric
+ // footprint. The two end corners close gradually, leaving a broad lip.
+ const edge=(t:number,u:number)=>{
+  const z=mix(-11.25,43.25,t),a=crown(z,0).y
+  const shoulder=18.6+3.46*ease(z,-11,11)-13.5*ease(z,14,43.25)
+  const lower=5.1+1.48*(1-ease(z,-11,8))+2.05*ease(z,25,43)
+  const round=.5*(1-Math.sqrt(Math.max(0,1-Math.max(0,1-Math.min(t,1-t)*7)**2)))
+  const y=mix(shoulder,lower,mix(round,1-round,u))
+  return {z,k:(a-y)/(a-3.8)}
+ }
+ const cradle=(z:number,k:number)=>{
+  const p=side(z,k,true)
+  const mask=ease(z,-18.5,-15.62)*(1-ease(z,13.7,17.1))
+  const lip=18.6+3.46*ease(z,-11,11)-13.5*ease(z,14,43.25)
+  const recess=ease(p.y,lip,lip+1.23)*ease(k,0,.052)
+  p.x=mix(p.x,Math.max(p.x,-10.65),mask*recess)
+  return p
+ }
+ const cut=(t:number,u:number,lift=0)=>{
+  const {z,k}=edge(t,u)
+  const p=side(z,k,true)
+  const angle=k*1.29*(1-.83*ease(t,.811,.983))
+  p.x-=lift*Math.cos(angle);p.y+=lift*Math.sin(angle)
+  return p
+ }
+ const saddleSteps=lite?36:78
+ for(const [a,b] of [[-L,-11.25],[43.25,L]]){
+  add(shell,grid((t,k)=>cradle(mix(a,b,edgeBlend(t)),k),s,lite?9:16,true),grip,coal)
+ }
+ add(shell,grid((t,u)=>{
+  const {z,k}=edge(edgeBlend(t),0)
+  return cradle(z,k*u)
+ },saddleSteps,lite?9:16,true),grip,coal)
+ add(shell,grid((t,u)=>{
+  const {z,k}=edge(edgeBlend(t),1)
+  return side(z,mix(k,1,u),true)
+ },saddleSteps,4,true),grip,coal)
+ const rimPath=(u:number)=>Array.from({length:saddleSteps+1},(_,i)=>cut(edgeBlend(i/saddleSteps),u))
+ const border=rimPath(0).concat(rimPath(1).reverse().slice(1,-1))
+ line(shell,plastic,shadow,border,.11,border.length,true)
+ for(const u of [0,1]){
+  add(shell,grid((t,k)=>cut(edgeBlend(t),u,-k*.94),saddleSteps,1),plastic,ebony)
+  add(shell,grid((t,k)=>cut(edgeBlend(t),u?1-.19*k:.19*k,-.94),saddleSteps,3),plastic,ebony)
+ }
+ for(const t of [0,1])add(shell,grid((k,u)=>cut(t?1-.058*k:.058*k,u,-.94),6,9),plastic,ebony)
+ const flank:Surface=(t,k)=>side(mix(-61.65,L,edgeBlend(t)),k,false)
+ add(shell,grid(flank,s*2,lite?10:17,true),grip,0x303236)
+ for(const left of [true,false]){
+  const band=Array.from({length:s+1},(_,i)=>side(mix(left?-L:-61.65,L,edgeBlend(i/s)),.954,left))
+  line(shell,plastic,ebony,band,.054)
+ }
+ // Right grip break and shallow diagonal traction ribs.
+ const gripLine=Array.from({length:35},(_,i)=>side(mix(-18,50,i/34),.66-.51*Math.sin(i/34*pi),false))
+ line(shell,plastic,shadow,gripLine,.24)
+ for(let i=0;i<(lite?7:13);i++){
+  const k=.74+i*(lite?.032:.016)
+  const ridge=Array.from({length:19},(_,j)=>side(mix(-17,46,j/18),k-.51*Math.sin(j/18*pi),false))
+  line(shell,plastic,slate,ridge,.105)
+ }
+ add(shell,grid((k,u)=>{const p=crown(L,u);p.y=mix(p.y,3.817,k);return p},1,6),plastic,ebony)
+ box(frame,plastic,ebony,[5.21,5.84,-62.14],[16.33,3.98,2.52],.72)
 
  // Split click plates wrap around a real central opening.
  const clicks=[pivot('buttons','left'),pivot('buttons','right')]
  for(const [i,node] of clicks.entries()){
   const profile:Surface=(t,u)=>{
+   u=edgeBlend(u)
    const lane=i?u:1-u,q=.463
-   const z=mix(-L,seam(i?mix(q,1,u):u*q)-.6,.5-.5*Math.cos(t*pi))
+   const z=mix(-L,seam(i?mix(q,1,u):u*q)-.45,.5-.5*Math.cos(t*pi))
    const {left,right}=section(z)
-   const inset=.42+5.25*ease(z,-48,-44)*(1-ease(z,-26,-22))
+   const inset=.36+6.32*ease(z,-50.6,-47.37)*(1-ease(z,-24.1,-21.15))
    const center=T.MathUtils.clamp(9,left+.15*(right-left),right-.15*(right-left))
-   const x=mix(center+(i?1:-1)*Math.min(inset,(right-left)*.09),i?right:left,lane)
+   const x=mix(center+(i?1:-1)*Math.min(inset,(right-left)*.133),i?right:left,lane)
    const p=top(x,z)
-   p.y-=.48*Math.exp(-lane*36)
+   p.y-=.38*Math.exp(-lane*34)+.41*Math.exp(-(1-t)*28)
+   // Broad finger channels blend into the polished click lips.
+   p.y-=(i?.52:.7)*Math.sin(lane*pi)**2*Math.sin(t*pi)**2
    return p
   }
   panel(node,profile,satin,i?0x414347:graphite,s,Math.ceil(w/2),1.35)
  }
  // A dark underlay only below the joins. The wheel remains free.
- add(shell,grid((t,u)=>{const p=crown(seam(u)+mix(-2,2,t),u);p.y-=1.7;return p},2,w),plastic,shadow)
- for(const [a,b] of [[-60,-46],[-23,-14]])add(shell,grid((t,u)=>{
+ add(shell,grid((t,u)=>{const p=crown(seam(u)+mix(-2,2,t),u);p.y-=2.61;return p},2,w),plastic,shadow)
+ for(const [a,b] of [[-60,-48],[-21,-19.5]])add(part('buttons'),grid((t,u)=>{
   const p=top(7.5+u*3,mix(a,b,t));p.y-=1.68;return p
  },5,2),plastic,shadow)
 
  // Raised lettering curves with the click plate.
  const logo=(coords:Pair[],loop=false)=>line(clicks[0],satin,0xadafb1,coords.map(([x,z])=>{
-  const p=top(-13+x,-23.1+z);p.y+=.16;return p
+  const p=top(-13+x,-23.1+z);p.y+=.025;return p
  }),.285,coords.length*2,loop)
  const oval=(x:number)=>logo(Array.from({length:12},(_,i)=>[x+Math.cos(i*pi/6)*1.13,1.63+Math.sin(i*pi/6)*1.1]),true)
  logo([[0,-.8],[0,2.7]]);oval(2.42);oval(5.88)
@@ -220,74 +307,104 @@ export function mxMaster(lite:boolean){
  const led=light(shell,top(9,-.85).toArray(),.79)
  const usb=part('frame')
  // Recessed USB-C receptacle and tongue, interrupting the front skirt.
- box(usb,plastic,ebony,[6,7.85,-61.36],[12.35,6.45,3.15],1.28)
- box(usb,steel,0x868993,[6,7.85,-62.91],[9.78,3.86,.68],.34)
- box(usb,plastic,shadow,[6,7.85,-63.28],[9.34,3.39,.53],.265)
- box(usb,board,0x64666a,[6,7.85,-63.55],[6.35,.61,.32],.15)
+ box(usb,plastic,ebony,[6,5.92,-62.18],[12.35,4.15,2.63],.94)
+ box(usb,steel,0x868993,[6,5.92,-63.32],[9.78,3.86,.68],.34)
+ box(usb,plastic,shadow,[6,5.92,-63.53],[9.34,3.39,.53],.265)
+ box(usb,board,0x64666a,[6,5.92,-63.822],[6.35,.61,.32],.15)
+ for(let j=0;j<12;j++)box(usb,steel,gold,[3.52+j*.45,6.145,-63.986],[.18,.107,.04])
+
 
  // Turned barrels. A corrugated radius gives real grooves and moving
  // highlights without a separate mesh or material per tooth.
+ function hoop(node:T.Group,mat:T.Material,color:number,pos:Triple,r:number,wire:number,axis:'x'|'y'|'z'='y'){
+  const geo=new T.TorusGeometry(r,wire,lite?4:5,r<3?(lite?12:19):lite?16:28)
+  if(axis==='x')geo.rotateY(pi/2)
+  if(axis==='y')geo.rotateX(pi/2)
+  add(node,geo.translate(...pos),mat,color)
+ }
  function barrel(parent:T.Group,r:number,d:number,axis:'x'|'z'){
-  const teeth=lite?36:68
+  const teeth=axis==='x'?(lite?42:78):(lite?31:53)
   const p=(a:number,b:number,q:number)=>axis==='x'?v(b,q*Math.cos(a),q*Math.sin(a)):v(q*Math.cos(a),q*Math.sin(a),b)
-  disc(parent,plastic,ebony,[0,0,0],r-.41,d,axis)
+  disc(parent,plastic,ebony,[0,0,0],r-.64,d,axis)
+  disc(parent,steel,axis==='x'?slate:0x9ca5a9,[0,0,0],r-.36,1.08,axis)
   for(const sign of [-1,1]){
    add(parent,grid((t,u)=>{
     const a=pi*2*t,b=sign*mix(.56,d/2,u)
-    const q=r-.2*(1-Math.cos(a*teeth))-.42*(Math.exp(-u*16)+Math.exp((u-1)*16))
+    const edge=Math.exp(-u*21)+Math.exp((u-1)*21)
+    const flute=.5-.5*Math.cos(a*teeth)
+    const q=r-.24*flute*(1-edge)-.37*edge
     return p(a,b,q)
-   },teeth*3,5),steel,0xd1d2d3)
+   },teeth*3,lite?3:5),steel,0xe2e4e6)
+   hoop(parent,steel,porcelain,p(0,sign*.59,0).toArray(),r-.34,.124,axis)
    const center=p(0,sign*(d/2-.16),0)
    disc(parent,steel,nickel,center.toArray(),r-.41,.42,axis)
    disc(parent,plastic,coal,p(0,sign*d/2,0).toArray(),r*.72,.26,axis)
    disc(parent,steel,0x85898d,p(0,sign*d/2,0).toArray(),r*.39,.42,axis)
+   hoop(parent,steel,0x93979d,p(0,sign*(d/2+.116),0).toArray(),r*.51,.17,axis)
   }
  }
  const roller=pivot('wheel','wheel',9,22.9,-35.3)
  barrel(roller,10.7,8.35,'x')
  for(const sign of [-1,1]){
-  box(wheel,plastic,shadow,[9+sign*5.36,20,-35.3],[1.35,10,19.5],.62,[-.3,0,0])
-  disc(wheel,steel,slate,[9+sign*5.06,22.9,-35.3],1.23,3.6,'x')
-  disc(wheel,steel,copper,[9+sign*6.37,22.9,-35.3],3.7,1.08,'x')
+  box(wheel,plastic,shadow,[9+sign*5.18,17.26,-35.3],[1.24,11.28,15.2],.56,[-.12,0,0])
+  disc(wheel,steel,slate,[9+sign*5.06,22.9,-35.3],1.19,2.32,'x')
+  disc(wheel,steel,copper,[9+sign*6.09,18.55,-35.3],2.96,.81,'x')
+  for(let j=0;j<(lite?2:4);j++){
+   hoop(wheel,steel,j%2?0xa64c25:0xd27d43,[9+sign*6.35,18.55,-35.3],1.22+j*(lite?1.16:.45),.176,'x')
+  }
+  disc(wheel,steel,slate,[9+sign*6.26,18.55,-35.3],.93,.44,'x')
  }
  box(wheel,plastic,ebony,[9,10.97,-35.3],[14.5,2.26,22],.66)
  box(wheel,board,enamel,[9,9.38,-35.3],[15.4,.91,23],.21)
  for(const sign of [-1,1]){
-  const wire=Array.from({length:25},(_,j)=>v(14+j*.19+sign*.38*Math.cos(j*.81),10.2+sign*.38*Math.sin(j*.81),-27+j*.66))
+  const wire=Array.from({length:25},(_,j)=>v(11.96+j*.224+sign*.38*Math.cos(j*.81),11.48+sign*.38*Math.sin(j*.81),-27+j*.66))
   line(wheel,plastic,sign<0?0xb52a2e:porcelain,wire,.29)
  }
  box(wheel,plastic,porcelain,[18.55,10.16,-10],[3.5,2.55,3.7],.33)
 
  const thumbRoll=pivot('thumb','thumbWheel',-17.4,33,1.6)
  barrel(thumbRoll,5.25,18.3,'z')
- box(thumb,plastic,shadow,[-13.65,32,1.55],[5,11,23.3],1.8)
+ box(thumb,plastic,shadow,[-11.74,31.35,1.99],[1.12,8.7,21.38],.51)
+ for(const z of [-8.39,11.59]){
+  box(thumb,plastic,ebony,[-14.95,32.04,z],[6.62,6.45,1.1],.54)
+  disc(thumb,satin,slate,[-17.4,33,z],4.02,1.08,'z')
+ }
+ for(const d of [-1,1]){
+  const z=1.6+d*10.67
+  disc(thumb,plastic,ebony,[-17.4,33,z],2.77,.5,'z')
+  disc(thumb,steel,nickel,[-17.4,33,z+.26*d],1.44,.36,'z')
+ }
  disc(thumb,steel,slate,[-17.4,33,1.6],1.29,22,'z')
  const aux=(['forward','back','gesture'] as const).map((id,j)=>{
   const node=pivot('thumb',id,-19.35-j*.34,23.44+j*1.72,-10.65+j*9.85)
   node.rotation.x=-.17
-  box(node,plastic,shadow,[0,0,0],[4.2,5.64,9.95],1.22)
-  box(node,satin,0x414346,[-1.95,0,0],[2.65,4.52,9.12],1.15)
+  box(node,plastic,shadow,[.43,0,0],[5.3,5.38,9.77],1.42)
+  box(node,satin,0x34363a,[-2.26,0,0],[2.1,4.27,8.73],1.035)
+  box(node,plastic,coal,[3.57,0,0],[1.95,2.18,4.32],.73)
   return node
  })
- // Thumb saddle follows the wing rather than floating over it.
+ // The tactile plate has a rolled perimeter and actual relief. Elliptical
+ // waves decay away from the little dotted target on its forward half.
  const pad=pivot('haptic','haptic')
- const onPad=(az:number,depth:number,lift:number)=>{
-  const p=side(az,depth,true);p.x-=lift*.53;p.y+=lift*.86;return p
+ const origin=cut(.302,.34,.65)
+ const face:Surface=(t,u)=>{
+  const a=mix(.018,.982,edgeBlend(t));u=mix(.085,.915,u)
+  const p=cut(a,u)
+  const r=p.distanceTo(origin)
+  const inset=Math.min(1,Math.min(a,1-a)*36,Math.min(u,1-u)*18)
+  const wave=Math.cos(r*2.85)*Math.exp(-r*.088)*ease(r,1,3)
+  return cut(a,u,.66+inset*(.13+.228*wave))
  }
- add(pad,grid((t,u)=>{
-  const z=mix(-6+u*4,32+u*2,t)
-  const k=.495+.143*(2*t-1)**6
-  return onPad(z,mix(k,.923-.056*(2*t-1)**6,u),.5)
- },s,12,true),grip,0x181a1b)
- for(let i=0;i<(lite?4:8);i++){
-  const r=.042+i*(lite?.075:.044)
-  const ring=Array.from({length:28},(_,j)=>onPad(10+Math.cos(j*pi/14)*r*36,.713+Math.sin(j*pi/14)*r*.54,.64))
-  line(pad,plastic,i?coal:0x606465,ring,i?.095:.145,28,true)
+ add(pad,grid(face,saddleSteps,lite?14:32,true),grip,0x202124)
+ add(pad,grid((t,u)=>cut(mix(.018,.982,edgeBlend(t)),mix(.915,.085,u),.31),saddleSteps,6),plastic,ebony)
+ for(const u of [0,1])add(pad,grid((t,k)=>cut(mix(.018,.982,edgeBlend(t)),mix(.085,.915,u),.66-k*.35),saddleSteps,1),plastic,coal)
+ for(const t of [.018,.982])add(pad,grid((k,u)=>cut(t,mix(.085,.915,u),.66-k*.35),1,lite?14:32),plastic,coal)
+ for(let i=0;i<9;i++){
+  const a=2*pi*i/9
+  const p=cut(.302+.033*Math.cos(a),.34+.064*Math.sin(a),.895)
+  add(pad,new T.SphereGeometry(.275,8,5).translate(...p.toArray()),plastic,0xc0c0bd)
  }
- for(let j=0;j<9;j++){
-  const p=onPad(10+.85*Math.cos(j*pi*2/9),.713+.013*Math.sin(j*pi*2/9),.72)
-  add(pad,new T.SphereGeometry(.14,6,4).translate(...p.toArray()),plastic,porcelain)
- }
+ const seat=cut(.302,.34,.83)
 
  // Bottom carriage, sensor aperture, guides and PTFE pads. These are
  // separate solids. The feet alone touch the shelf.
@@ -296,12 +413,12 @@ export function mxMaster(lite:boolean){
   const z=-L*Math.cos(pi*i/(s*2)),a=section(z)
   rim.push([a.right,z]);rim.unshift([a.wing,z])
  }
- flat(frame,plastic,0x26282a,rim,1,2.8,[[9,5,5.51]])
- flat(glides,plastic,ebony,[[-14,-39],[-11,-51],[-7,-55],[4,-55],[26,-49],[31,-45],[32,-39],[30,-37],[-12,-37]],0,1.02)
- flat(glides,plastic,ebony,[[-37,18],[-34,11],[-28,3],[-24,2],[-24,20],[-28,29],[-34,28],[-37,24]],0,1.02)
+ flat(frame,plastic,0x26282a,rim,1,2.8,[[9,5,5.815]])
+ flat(glides,plastic,ebony,[[-14,-39],[-11,-51],[-7,-55],[4,-55],[26,-49],[31,-45],[32,-39],[30,-37],[-12,-37]],0,.997)
+ flat(glides,plastic,ebony,[[-37,18],[-34,11],[-28,3],[-24,2],[-24,20],[-28,29],[-34,28],[-37,24]],0,.997)
  flat(glides,plastic,ebony,[[-22,36],[-11,40],[1,43],[11,44],[21,42],[34,35],[35,39],[32,45],[26,51],[15,56],
- [9,56],[8,54],[6,53],[4,53],[2,54],[1,56],[-8,53],[-16,48],[-23,41]],0,1.02)
- const screws:Pair[]=[[-11,-31],[32,-30],[35,20],[5,46],[-16,21]]
+ [9,56],[8,54],[6,53],[4,53],[2,54],[1,56],[-8,53],[-16,48],[-23,41]],0,.997)
+ const screws:Pair[]=[[-11.75,-31],[32,-30],[35,20],[5,55.8],[-16,21]]
  for(const [x,z] of screws){
   disc(frame,plastic,shadow,[x,1.09,z],2.08,.44)
   disc(frame,steel,0x64666a,[x,.87,z],1.53,.39)
@@ -311,13 +428,28 @@ export function mxMaster(lite:boolean){
  }
  for(const x of [-10.3,28.5])box(frame,plastic,coal,[x,5,-.4],[1.2,3.8,80])
  for(const z of [-35,19,37])box(frame,plastic,coal,[9,5.06,z],[40.6,3.31,.86])
+ // Witness lips, keyways and nested screw bosses on the carrier.
+ for(const side of [-1,1]){
+  const x=9+20*side
+  for(const z of [-32,15,34]){
+   box(frame,plastic,ebony,[x,5.52,z],[3.6,3.6,.89])
+   box(frame,plastic,slate,[x,6.43,z],[.67,1.55,3.64])
+  }
+ }
+ for(const [x,z] of screws){
+  hoop(frame,plastic,slate,[x,4.23,z],2.68,.37)
+  hoop(frame,plastic,coal,[x,7.63,z],1.84,.18)
+ }
+ for(const x of [2.54,15.46])box(frame,plastic,ebony,[x,4.36,5],[.55,.9,6.5])
  const sensor=part('sensor')
  disc(sensor,plastic,shadow,[9,2.55,5],5.48,4.24)
  disc(sensor,steel,slate,[9,.67,5],4.6,.59)
- disc(sensor,plastic,shadow,[9,.46,5],3.24,.36)
- const glass=finish(.12,.48)
- add(sensor,new T.SphereGeometry(2.4,16,10).scale(1,.21,1).translate(9,.84,5),glass,0x45667d)
- box(sensor,glass,0x93afbb,[9,4.86,5],[9.2,2.3,10.6],1.06)
+ hoop(sensor,steel,0x999ba1,[9,.48,5],3.85,.13)
+ disc(sensor,plastic,shadow,[9,.63,5],3.24,.26)
+ const glass=finish(.105,.57)
+ hoop(sensor,plastic,ebony,[9,.45,5],2.75,.164)
+ add(sensor,new T.SphereGeometry(2.4,16,10).scale(1,.12,1).translate(9,.52,5),glass,0x45667d)
+ box(sensor,glass,0x93afbb,[9,4.95,5],[9.2,2.1,10.6],1.06)
  box(sensor,board,shadow,[9,6.52,5],[11,1.5,12],.25)
  for(let i=0;i<6;i++)for(const d of [-1,1])box(sensor,steel,nickel,[9+d*5.7,6.65,.3+i*1.82],[1.7,.74,.7])
  const power=pivot('frame','power',26,.92,6),easy=pivot('frame','easy',9,.87,26)
@@ -382,37 +514,83 @@ export function mxMaster(lite:boolean){
   box(pcb,steel,gold,[x,8.79,z],[a,.11,b])
  }
  box(pcb,steel,0x797b7c,[6,7.91,-57.7],[10,3.76,4.32],.59)
- box(pack,plastic,coal,[9,14.4,23.5],[31,8.35,27.7],1.32)
+ // Small solder lands, registration holes and mask around the radio.
+ for(let j=0;j<10;j++)for(const d of [-1,1]){
+  const offset=(j-4.5)*.622
+  box(pcb,steel,0x939998,[8+3.77*d,8.83,-10+offset],[.56,.19,.33])
+  box(pcb,steel,0x939998,[8+offset,8.83,-10+3.77*d],[.33,.19,.56])
+ }
+ for(const x of [1.71,18.62,20.15]){
+  for(let j=0;j<7;j++){
+   const z=-14+j*.81
+   disc(pcb,steel,gold,[x,8.72,z],.21,.09)
+   disc(pcb,plastic,shadow,[x,8.78,z],.109,.091)
+  }
+ }
+ for(const x of [-3.6,18.2]){
+  for(let j=0;j<3;j++){
+   const z=1.6+j*1.52
+   box(pcb,steel,nickel,[x,8.98,z],[2,.45,.84])
+   box(pcb,board,j===2?coal:0xab9570,[x,9.1,z],[1.33,.5,.92])
+  }
+ }
+ // Crimped pouch edge, retaining tabs and a matte printed label.
+ box(pack,plastic,coal,[9,15.07,23.5],[31,7.01,27.7],1.32)
  box(pack,plastic,ebony,[9,18.48,23.5],[29.4,.46,25.9],.19)
+ for(const x of [-6.25,24.25]){
+  box(pack,plastic,0x46474a,[x,15.08,23.5],[.82,5.4,25.36],.37)
+ }
+ for(const z of [11.84,34.77])box(pack,plastic,slate,[9,18.713,z],[25.4,.036,.13])
+ for(let i=0;i<3;i++){
+  const x=6+i*.82
+  line(pack,plastic,[coal,0xb23b28,0xe8e4de][i],[v(x,14.25,10.36),v(x,13.4,7.2),v(x+.8,12.6,6),v(x+3.8,11.9,6.64)],.31,9)
+ }
+ box(pack,plastic,porcelain,[10.7,11.61,6.77],[4.5,2.52,2.04],.29)
+ box(pack,plastic,coal,[10.7,11.92,5.71],[2.87,.46,.15])
  for(const x of [-7.3,25.3]){
-  disc(pack,plastic,coal,[x,11.4,17],2.63,2.04)
-  disc(pack,plastic,shadow,[x,12.41,17],1.35,.27)
+  disc(pack,plastic,coal,[x,12.44,17],2.42,2.04)
+  disc(pack,plastic,shadow,[x,13.45,17],1.35,.27)
+  hoop(pack,steel,slate,[x,13.52,17],1.55,.14)
  }
  mark(pack,'3.85V',9,18.74,18.4,.61)
  mark(pack,'650 MAH',9,18.74,23,.51)
  mark(pack,'2.51 WH',9,18.74,27.7,.51)
  for(const d of [-1,1]){
   const x=9+d*15
-  box(switches,plastic,ebony,[x,15.2,-23],[5.4,13.3,21],.52,[-.27,0,0])
-  box(switches,board,enamel,[x,22.26,-25],[9.2,1.3,23],.31,[-.31,0,0])
-  box(switches,plastic,coal,[x,24.38,-26],[5.8,3.31,10.2],.54,[-.31,0,0])
-  box(switches,plastic,0x3c945b,[x,25.8,-28],[3.79,2.15,3.1],.37)
+  const level=d===1?18.5:21.3
+  for(const side of [-1,1]){
+   const z=-22.25+side*5,base=11.47,h=level+.21*(z+25)-base-.62
+   box(switches,plastic,ebony,[x,base+.5*h,z],[5.1,h,1.08],.48)
+  }
+  box(switches,board,enamel,[x,level,-25],[8.66,1.12,21],.29,[-.22,0,0])
+  box(switches,plastic,coal,[x,level+1.86,-26],[5.8,3.1,10.2],.54,[-.22,0,0])
+  box(switches,plastic,0x3c945b,[x,level+3.62,-28],[3.79,2.15,3.1],.37)
+  for(const dx of [-3.48,3.48]){
+   for(let j=0;j<4;j++)box(switches,steel,gold,[x+dx,level-.74+j*.62,-31+j*2.7],[.63,.18,1.1])
+  }
+  disc(switches,steel,nickel,[x,level+2.55,-17],1.23,.65)
+  box(switches,plastic,ebony,[x,level+2.9,-17],[.36,.1,1.53])
  }
  box(switches,plastic,ebony,[9,20.2,-14],[35.2,3,3.2],.67)
  for(let i=-1;i<=1;i++)line(switches,plastic,coal,[v(-5,22+i,-16),v(-1,18+i,-8),v(19,15+i,-8),v(24,22+i,-16)],.38,12)
  box(thumb,board,gold,[-14.45,25,-.67],[.63,5.38,29.4],.31,[-.17,0,0])
  for(let i=-1;i<=1;i++)disc(thumb,steel,nickel,[-14.9,25+i*1.69,-.67+i*9.85],2.14,.42,'x')
- const haptic=part('haptic')
+ const haptic=pivot('haptic',undefined)
+ haptic.name='counterweight'
+ disc(haptic,plastic,shadow,[-21,9,13],6.33,1.3)
+ hoop(haptic,steel,nickel,[-21,11.27,13],6.04,.23)
+ disc(haptic,steel,slate,[-21,11.43,13],1.13,.37)
  disc(haptic,steel,slate,[-21,9,13],6.1,4.7)
  const winding=Array.from({length:lite?60:135},(_,i)=>{
   const t=i/(lite?59:134),a=2*pi*6*t,r=1.38+4.38*t
   return v(-21+Math.cos(a)*r,11.48,13+Math.sin(a)*r)
  })
  line(haptic,steel,copper,winding,.29)
- const flex=new T.CatmullRomCurve3([v(-5,10,-12),v(-10,16,-7),v(-6,21,-4),v(4,23,-7),v(9,24,-12)])
+ const flex=new T.CatmullRomCurve3([v(-4.4,10.13,-6.8),v(-8.66,15.1,-3.3),v(-6,21,-3.4),v(4,23,-5.7),v(9,24,-8.8)])
  add(ribbon,grid((t,u)=>flex.getPoint(t).add(v(0,0,(u-.5)*8)),28,1),plastic,porcelain)
  for(let i=1;i<=7;i++)line(ribbon,plastic,0xb7b9b9,flex.getPoints(20).map(p=>p.add(v(0,.05,i-4))),.068)
- box(ribbon,board,0x2879b5,[9.55,24,-12],[3,.25,8],.08)
+ box(ribbon,board,0x2879b5,[9.55,24,-8.8],[3,.25,8],.08)
+ for(let i=-3;i<=3;i++)box(ribbon,steel,gold,[10.64,24.13,-8.8+i],[1.2,.075,.52])
 
  for(const [parent,groups] of batches)for(const [mat,b] of groups){
   const g=new T.BufferGeometry()
@@ -430,13 +608,51 @@ export function mxMaster(lite:boolean){
  mm.scale.set(.08835/size.x,.0508/size.y,.12815/size.z)
  const center=bounds.getCenter(new T.Vector3())
  mm.position.set(-center.x,-bounds.min.y,-center.z).multiply(mm.scale)
+ // Absolute tracks. The same fraction is the same assembly in either
+ // direction, including when a user scrubs, aborts or reverses midway.
  function explode(fraction:number,target=parts){
-  const f=T.MathUtils.clamp(fraction,0,1)
+  const f=T.MathUtils.clamp(Number.isFinite(fraction)?fraction:0,0,1)
+  const baseTravel=levels.frame[1]*ease(f,.073,.546)
+  const lift=38*ease(f,.15,.476)
   for(const {node,id,internal} of target){
    const [x,y,z]=levels[id]
-   const delay=internal?.13:0
-   const vertical=ease(f,delay,.87+delay),radial=ease(f,.16,1)
-   node.position.set(x*radial,y*vertical,z*radial)
+   switch(id){
+    case 'glides':
+     node.position.set(0,baseTravel+(y-levels.frame[1])*ease(f,0,.187),0)
+     break
+    case 'frame':node.position.set(0,baseTravel,0);break
+    case 'sensor':node.position.set(0,y*ease(f,.27,.731),0);break
+    case 'mainboard':node.position.set(0,y*ease(f,.351,.813),0);break
+    case 'shell':
+     node.position.set(0,lift+(y-38)*ease(f,.38,.786),z*ease(f,.476,.827))
+     break
+    case 'buttons':
+     node.position.set(0,y*ease(f,.119,.56),z*ease(f,.398,.739))
+     break
+    case 'thumb':
+     node.position.set(x*ease(f,.018,.435),y*ease(f,.243,.68),z*ease(f,.26,.574))
+     break
+    case 'haptic':{
+     // The face pulls away from the saddle first. The actuator waits
+     // inside until the lower chassis and the lip have both cleared.
+     const face=ease(f,.031,.482),core=ease(f,.38,.82)
+     node.position.set(x*face,y*face,z*ease(f,.254,.59))
+     const drive=node.getObjectByName('counterweight')!
+     drive.position.set(x*core,y*core,z*core).sub(node.position)
+     break
+    }
+    case 'wheel':
+     node.position.set(0,y*ease(f,.56,.954),z*ease(f,.42,.827))
+     break
+    case 'switches':node.position.set(x*ease(f,.694,.96),y*ease(f,.477,.82),0);break
+    case 'battery':
+     node.position.set(x*ease(f,.56,.975),y*ease(f,.56,.957),z*ease(f,.397,.846))
+     break
+    case 'ribbon':
+     // Withdraw the tip from beneath the bridge before going sideways.
+     node.position.set(x*ease(f,.615,1),y*ease(f,.335,.581),8*ease(f,.33,.495)+(z-8)*ease(f,.706,1))
+     break
+   }
    if(internal)node.visible=f>0
   }
  }
@@ -458,7 +674,11 @@ export function mxMaster(lite:boolean){
  function tick(seconds:number){
   const dt=last<0?0:T.MathUtils.clamp(seconds-last,0,.1)
   last=seconds
-  clicks[0].position.y=-.83*taps.left;clicks[1].position.y=-.83*taps.right
+  for(let j=0;j<2;j++){
+   const angle=-.0062*(j?taps.right:taps.left)
+   clicks[j].rotation.x=angle
+   clicks[j].position.set(0,33*(1-Math.cos(angle))-16*Math.sin(angle),-16*(1-Math.cos(angle))-33*Math.sin(angle))
+  }
   roller.position.y=22.9-.83*taps.middle
   roller.rotation.x+=spin*dt;thumbRoll.rotation.z+=roll*dt
   spin*=Math.exp(-dt*(ratchet?16:4.7));roll*=Math.exp(-9*dt)
@@ -466,7 +686,7 @@ export function mxMaster(lite:boolean){
   aux[0].position.x=-19.35+.76*taps.forward
   aux[1].position.x=-19.69+.76*taps.back
   aux[2].position.x=-20.03+.76*taps.gesture
-  pad.position.y=taps.haptic*(-.35+.26*Math.cos(102*seconds))
+  pad.position.y=taps.haptic*(-.13+.075*Math.cos(102*seconds))
   power.position.z=on?6:3;powerLED.material.color.setHex(on?0x86da45:0xa2554c)
   easy.position.y=.87+.31*taps.easy
   channel.forEach((lamp,i)=>lamp.material.color.setHex(i===slot&&on?0xe7fff0:0x44484a))
@@ -482,7 +702,7 @@ export function mxMaster(lite:boolean){
   explode(0);tick(0);last=-1
  }
  reset()
- return {root,parts,explode,input,tick,reset,read:()=>({on,slot,ratchet})}
+ return {root,parts,explode,input,tick,reset,anchor:(id:MxPart)=>id==='haptic'?seat.clone():v(...targets[id]),read:()=>({on,slot,ratchet})}
 }
 
 // Columns follow the site's language selector. Region variants are resolved

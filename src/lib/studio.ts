@@ -280,6 +280,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  }))
  studio.traverse(o=>{if(o instanceof T.Mesh&&!o.material.transparent){o.castShadow=true;o.receiveShadow=true}})
  let night=false,ajar=false,lowered=false,running=false,tray=false,tilt=0,arm=0,openAngle=0,lift='',opened=false
+ let mouseInspection=false
  function act(id:string,value?:number){
   if(id==='garland')previewLights=true
   if(id==='note'&&value!==undefined)keyboardRig.note(value)
@@ -330,11 +331,14 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   orangeLight.intensity=(.113-.044*dusk)*mix.x
   under.intensity=(.59-.24*dusk)*mix.y
   keyboardRig.tick(dt,now);mouseRig.tick(now/1000)
-  mouse.rotation.y=ease(mouse.rotation.y,lift==='mouse'?.74:0,dt)
-  if(!reduced&&!lift&&mouse.position.y<.011)mouse.rotation.y=0
-  const raise=lift==='mouse'&&(reduced||keyTray.position.z>.433)
+  // Leave the user's manual grip and drawer setting untouched while the
+  // inspection opens the tray. Raise only once clear of the desktop.
+  const held=lift==='mouse'||mouseInspection
+  const raise=held&&(reduced||keyTray.position.z>.433)
+  mouse.rotation.y=ease(mouse.rotation.y,raise?.74:0,dt)
+  if(!reduced&&!held&&mouse.position.y<.011)mouse.rotation.y=0
   mouse.position.y=ease(mouse.position.y,raise?.072:.01,dt)
-  keyTray.position.z=slide(tray||mouse.position.y>.016,dt,reduced)
+  keyTray.position.z=slide(tray||mouseInspection||mouse.position.y>.016,dt,reduced)
   power.position.y=reduced?0:T.MathUtils.damp(power.position.y,now<releasePower?-.86:0,49,dt)
   arm=ease(arm,tilt,dt);if(Math.abs(arm-tilt)<.0001)arm=tilt
   boom.pose(arm)
@@ -371,5 +375,6 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  return {keyboardRig,mouseRig,reflect:furnishings.reflect,ripple,spool,wound:()=>wound,proof:spin.proof,printSign:spin.print,targets,tick,act,armPosition:()=>tilt,
   engaged:(id:string)=>id==='sash'?ajar:id==='window'?lowered:id==='phone'?mobile.awake():id==='phone-back'?mobile.back():id==='fan'?running:id==='bed'||id==='lamp'?night:id==='buds'?opened:id==='mic'?tilt>.5:id==='desk'?tray:lift===id,
   putDown:(id:string)=>{mobile.focus(id==='phone');if((lift==='aiaiai'||lift==='ath')&&lift!==id)lift=''},
+  inspectMouse:(value:boolean)=>{mouseInspection=value},
   revealTray:()=>{tray=true}}
 }

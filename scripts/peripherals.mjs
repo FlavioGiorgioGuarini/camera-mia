@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs'
 import {Group,Box3,Vector3,Mesh} from 'three'
 import {assembly} from '../src/lib/parts-view.ts'
 import {mxMaster,mxControlName,mxPartName} from '../src/lib/mx-master.ts'
+import {mxNotes} from '../src/lib/mx-notes.ts'
 import {partsLabels} from '../src/lib/parts-labels.ts'
 import {m96} from '../src/lib/m96-model.ts'
 
@@ -51,7 +52,7 @@ function exercise(rig,n){
  arrange(0,-1,false)
  assert.deepEqual(snapshot(model),initial)
  assert.deepEqual(snapshot(rig.root),live)
- return {arrange,model}
+ return {arrange,model,parts}
 }
 for(const lite of [true,false]){
  const board=m96(new Group(),lite,false,'en')
@@ -60,11 +61,28 @@ for(const lite of [true,false]){
  assert.equal(other.instanceMatrix,board.keys.instanceMatrix)
  assert.equal(other.instanceColor,board.keys.instanceColor)
  const mouse=mxMaster(lite)
- for(const part of mouse.parts)for(const lang of langs)assert.ok(mxPartName(part.id,lang))
+ for(const lang of langs){
+  const notes=new Set()
+  for(const part of mouse.parts){
+   assert.ok(mxPartName(part.id,lang))
+   const text=mxNotes(lang,part.id)
+   assert.ok(text?.length>8);notes.add(text)
+   assert.ok(mouse.anchor(part.id).toArray().every(Number.isFinite))
+  }
+  assert.equal(notes.size,12)
+ }
  const box=new Box3().setFromObject(mouse.root,true)
  const size=box.getSize(new Vector3())
  close(size.x,.08835);close(size.y,.0508);close(size.z,.12815);close(box.min.y,0)
  const copy=exercise(mouse,12)
+ const stages=Array.from({length:41},(_,i)=>i/40)
+ const transforms=f=>{
+  copy.arrange(f,-1,false)
+  copy.model.updateMatrixWorld(true)
+  return copy.parts.map(p=>p.node.matrixWorld.toArray())
+ }
+ const path=stages.map(transforms)
+ for(let i=40;i>=0;i--)assert.deepEqual(transforms(stages[i]),path[i])
  const wheel=node=>node.getObjectByProperty('name','wheel').children.find(o=>o.userData.mxControl==='wheel')
  mouse.tick(0)
  for(const id of controls)mouse.input(id)

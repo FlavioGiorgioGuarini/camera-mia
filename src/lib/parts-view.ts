@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {mxMaster,mxControlName,mxPartName,type MxControl} from './mx-master.ts'
 import type {Board} from './m96-model'
 import {switches} from './m96-layout.ts'
+import {blueprint,workSurface} from './exploded-stage.ts'
 
 type Mouse=ReturnType<typeof mxMaster>
 type Part={node:T.Group,hidden:boolean}
@@ -93,8 +94,9 @@ export function assembly(rig:Mouse|Board){
  return {model,parts,arrange,ghost}
 }
 
-export function partsView(renderer:T.WebGLRenderer,rig:Mouse|Board,reduced:boolean){
+export function partsView(renderer:T.WebGLRenderer,rig:Mouse|Board,reduced:boolean,liftFromDesk?:(value:boolean)=>void){
  const {model,parts,arrange,ghost}=assembly(rig)
+ const mouse='parts' in rig?rig:undefined,board='keys' in rig?rig:undefined
  const stage=new T.Scene(),camera=new T.OrthographicCamera(-1,1,.6,-.6,.01,4)
  camera.position.z=1.5
  const key=new T.DirectionalLight(0xffefd8,2.65),rim=new T.DirectionalLight(0x88baff,2.9)
@@ -103,38 +105,75 @@ export function partsView(renderer:T.WebGLRenderer,rig:Mouse|Board,reduced:boole
  stage.background=new T.Color(0x0b1216);stage.environmentIntensity=.38
  const canvas=document.createElement('canvas'),out=canvas.getContext('2d',{alpha:false})!
  canvas.width=1400;canvas.height=840;canvas.tabIndex=0
- const mouse='parts' in rig?rig:undefined,board='keys' in rig?rig:undefined
+ const surface=mouse?workSurface():undefined,plate=mouse?blueprint(canvas):undefined
+ if(surface){
+  model.add(surface)
+  key.intensity=2.87;rim.color.set(0x9de8fc);rim.intensity=3.55
+  const fill=new T.DirectionalLight(0xffdfb8,1.4)
+  fill.position.set(-.81,-.22,-.48);stage.add(fill)
+  stage.environmentIntensity=.32
+ }
+ const markers=mouse?.parts.map(({id},index)=>({point:mouse.anchor(id),index,x:0,y:0}))
+ const projection=new T.Vector3()
+ let report:((t:number,silent:boolean)=>void)|undefined
+ let instant=false
+ function scrub(position:number){
+  target=fraction=T.MathUtils.clamp(position,0,1)
+  instant=dirty=true
+ }
  const viewport=new T.Vector4(),scissor=new T.Vector4(),bounds=new T.Box3(),centre=new T.Vector3(),size=new T.Vector3()
  const ray=new T.Raycaster(),point=new T.Vector2()
  let target=0,fraction=0,selection=-1,xray=false,magnification=1,yaw=0,pitch=0
  let spin=false,dirty=true,last=-1,animated=0
  function reset(){
   target=fraction=0;selection=-1;xray=spin=false;magnification=1
-  yaw=mouse?.68:-.12;pitch=mouse?.62:1.04;dirty=true
+  yaw=mouse?.68:-.12;pitch=mouse?.62:1.04;dirty=instant=true
+  plate?.hover(-1,-1)
+  liftFromDesk?.(false)
  }
  function turn(dx:number,dy:number){
   yaw+=dx;pitch=T.MathUtils.clamp(pitch+dy,-1.7,1.7);dirty=true
  }
  function draw(dt:number,env:T.Texture|null){
   if(!canvas.isConnected||canvas.closest('[hidden]'))return
+  const tall=mouse&&innerWidth<=620&&innerHeight>=625
+  const depth=tall?1:.6
+  if(canvas.height!==canvas.width*depth){
+   canvas.height=canvas.width*depth
+   camera.top=depth;camera.bottom=-depth;dirty=true
+  }
   const phase=board?.version()??0
   if(!dirty&&!spin&&phase===last&&target===fraction&&animated<=0&&stage.environment===env)return
   stage.environment=env
   const gl=renderer.domElement,ratio=renderer.getPixelRatio()
-  const width=Math.min(gl.width,Math.floor(gl.height/.6),canvas.width),height=Math.floor(width*.6)
+  const width=Math.min(gl.width,Math.floor(gl.height/depth),canvas.width),height=Math.floor(width*depth)
   if(!width||!height)return
   if(spin)yaw+=dt*.42
   const delta=target-fraction
-  fraction=reduced?target:fraction+Math.sign(delta)*Math.min(Math.abs(delta),dt*1.14)
-  const k=T.MathUtils.smoothstep(fraction,0,1)
-  arrange(fraction,selection,xray)
-  model.rotation.set(pitch-.24*k,yaw+(reduced?0:.32*k),0)
+  const duration=mouse?(delta>0?4.6:2.6):.88
+  fraction=reduced||Math.abs(delta)<=dt/duration?target:fraction+Math.sign(delta)*dt/duration
+  const ease=T.MathUtils.smoothstep
+  const lift=ease(fraction,0,.24),spread=mouse?Math.max(0,(fraction-.2)/.8):fraction
+  const k=ease(spread,0,1),flight=reduced?0:lift*(1-ease(fraction,.23,.55))
+  // Keep the feet on the tray during inspection. Move from the contact
+  // shadow to the centre of the exploded assembly as the lens pulls out.
+  if(surface){
+   surface.position.y=-.0002-lift*.045
+   surface.material.uniforms.lift.value=lift
+   surface.material.uniforms.strength.value=1-ease(fraction,.17,.4)
+   surface.visible=fraction<.4&&selection<0&&pitch>0
+  }
+  arrange(spread,selection,xray)
+  model.rotation.set(pitch-.23*k+.08*flight,yaw+(reduced?0:.26*k+.49*flight),0)
   model.position.set(0,0,0);model.updateMatrixWorld(true)
   bounds.makeEmpty()
   for(const {node} of parts)if(node.visible)bounds.expandByObject(node)
   bounds.getCenter(centre);bounds.getSize(size)
   model.position.copy(centre).multiplyScalar(-1)
-  camera.zoom=1.76*magnification/Math.max(.018,size.x,size.y/.6)
+  if(mouse&&selection<0)model.position.y+=size.y*(.052*flight-.062*(1-lift))
+  const layout=mouse?(selection<0?1.62+.14*lift+.06*flight:1.7):1.76
+  const room=mouse&&selection<0?1-.36*ease(fraction,.42,.94):1
+  camera.zoom=layout*magnification/Math.max(.018,size.x/room,size.y/depth)
   camera.updateProjectionMatrix()
   renderer.getViewport(viewport);renderer.getScissor(scissor)
   const test=renderer.getScissorTest()
@@ -142,10 +181,21 @@ export function partsView(renderer:T.WebGLRenderer,rig:Mouse|Board,reduced:boole
    renderer.setViewport(0,0,width/ratio,height/ratio);renderer.setScissor(0,0,width/ratio,height/ratio)
    renderer.setScissorTest(true);renderer.render(stage,camera)
    out.drawImage(gl,0,gl.height-height,width,height,0,0,canvas.width,canvas.height)
+   if(plate&&markers){
+    for(const m of markers){
+     projection.copy(m.point).applyMatrix4(parts[m.index].node.matrixWorld).project(camera)
+     m.x=(projection.x+1)*.5;m.y=(1-projection.y)*.5
+    }
+    plate.paint(fraction,markers,selection,magnification)
+    report?.(fraction,instant||reduced)
+    instant=false
+   }
    last=phase;dirty=false;animated-=dt
   }finally{renderer.setScissorTest(test);renderer.setScissor(scissor);renderer.setViewport(viewport)}
  }
  function pick(x:number,y:number){
+  const label=plate?.find(x,y)
+  if(label!==undefined)return {part:label}
   ray.setFromCamera(point.set(2*x-1,1-2*y),camera)
   for(const {object,instanceId} of ray.intersectObject(model,true)){
    if(!(object instanceof T.Mesh)||object.material===ghost)continue
@@ -154,7 +204,7 @@ export function partsView(renderer:T.WebGLRenderer,rig:Mouse|Board,reduced:boole
    if(!visible)continue
    if(object.userData.m96&&instanceId!==undefined)return {key:instanceId}
    if(object.userData.m96Dial||object.parent?.userData.m96Dial)return {key:switches.length}
-   if(object.userData.mxControl)return {control:object.userData.mxControl as MxControl}
+   if(object.userData.mxControl&&fraction===0)return {control:object.userData.mxControl as MxControl}
    const part=parts.findIndex(p=>p.node.getObjectById(object.id))
    if(part>=0)return {part}
   }
@@ -165,13 +215,21 @@ export function partsView(renderer:T.WebGLRenderer,rig:Mouse|Board,reduced:boole
   return mouse.read()
  }
  reset()
- return {canvas,draw,reset,turn,hit,pick,mouse:!!mouse,controls,
+ return {canvas,draw,reset,turn,hit,pick,mouse:!!mouse,controls,scrub,
+  parts:mouse?.parts.map(p=>p.id),
+  hover(x:number,y:number){if(plate?.hover(x,y))dirty=true},
+  connect(lang:string,names:string[],listener?:typeof report){
+   plate?.configure(lang,names);report=listener;dirty=true
+  },
   label:(lang:string,key:MxControl)=>mxControlName(key,lang),
   names:(lang:string,fallback:string[])=>mouse?.parts.map(p=>mxPartName(p.id,lang))??fallback,
   key(i:number){if(board){if(i===switches.length)board.step();else board.strike(i)}},
   zoom(value:number){magnification=T.MathUtils.clamp(value,1,3);dirty=true},
+  opacity(value:number){ghost.opacity=T.MathUtils.clamp(value,.01,.4);dirty=true},
   rotate(value:boolean){spin=value;dirty=true},
   show(value:boolean,part=-1,ghosted=false){
+   liftFromDesk?.(value)
+   if(mouse&&value&&part>=0&&fraction<1)scrub(1)
    target=Number(value);selection=value?part:-1;xray=ghosted;dirty=true
   }}
 }

@@ -58,7 +58,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  lightRoom()
  r.shadowMap.enabled=!lite;r.shadowMap.type=T.PCFShadowMap
  progress?.(31)
- const {keyboardRig,mouseRig,reflect,ripple,spool,wound,proof,printSign:printWall,targets,act:moveStudio,tick,revealTray,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced,t,progress)
+ const {keyboardRig,mouseRig,reflect,ripple,spool,wound,proof,printSign:printWall,targets,act:moveStudio,tick,revealTray,inspectMouse,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced,t,progress)
  function act(id:string,value?:number){
   moveStudio(id,value)
   if(id==='sash'&&engaged(id))award('window.open')
@@ -761,7 +761,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  type Preview=Pick<ReturnType<typeof inspection>,'draw'>
  let closeup:Preview|undefined,keyView:ReturnType<typeof keyboardView>|undefined
  let mouseView:ReturnType<typeof partsView>|undefined,boardView:ReturnType<typeof partsView>|undefined
- function mouseDevice(){return attachPreview(mouseView??=partsView(r,mouseRig,reduced))}
+ function mouseDevice(){return attachPreview(mouseView??=partsView(r,mouseRig,reduced,inspectMouse))}
  function keyboard(){
   const flat=keyView??=keyboardView(r,keyboardRig)
   const detail=boardView??=partsView(r,keyboardRig,reduced)

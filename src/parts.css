@@ -1,6 +1,7 @@
 #card[data-item=mouse],body:has(#visit[open]):not(:has(#computer[open])) #card[data-item=mouse]:not([data-item=""]){
- width:min(745px,97vw);margin-inline:auto;padding:clamp(12px,2vw,24px);max-height:94dvh;
- background:linear-gradient(145deg,#191e26,#101317 66%)
+ width:min(1080px,97vw);margin-inline:auto;padding:clamp(12px,2vw,24px);max-height:94dvh;
+ background:radial-gradient(ellipse at 18% 0%,#1d3036,transparent 58%),#0f1419;
+ border-color:#3e575e
 }
 #card[data-item=mouse] h2{font-size:clamp(20px,3vw,34px);line-height:1.15;letter-spacing:-.03em}
 #body .parts-view{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;min-width:0}
@@ -22,4 +23,24 @@
 #body .parts-view .parts-keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
 #body .parts-view .parts-keys button{width:100%;height:100%}
 #body .m96 [hidden]{display:none}
+#body .parts-view [hidden]{display:none}
+#card[data-item=mouse] .parts-track{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;color:#b5cfd3}
+#card[data-item=mouse] .parts-note{padding:10px 15px;border-inline-start:2px solid #ffc787;background:#232729;font-size:15px;line-height:1.45}
+#card[data-item=mouse] .parts-view canvas{border:1px solid #365157;border-radius:12px;box-sizing:border-box}
+#card[data-item=mouse] .parts-view canvas[height="1400"]{aspect-ratio:1;max-width:57dvh;max-height:57dvh}
+#card[data-item=mouse] .parts-view :focus-visible{outline:2px solid #faddac;outline-offset:2px}
+#card[data-item=mouse] .parts-tools:first-child button:first-child{border-color:#6abbb5}
+@media(min-width:920px) and (min-height:680px){
+ #card[data-item=mouse] .parts-view{
+  grid-template-columns:minmax(0,1fr) clamp(176px,20vw,244px);column-gap:18px;align-items:start
+ }
+ #card[data-item=mouse] .parts-view>:not(.parts-keys){grid-column:1;min-width:0}
+ #card[data-item=mouse] .parts-view>.parts-tools:first-child{grid-column:1/-1}
+ #card[data-item=mouse] .parts-view .parts-keys{
+  grid-column:2;grid-row:2 / span 5;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:6px;align-self:start
+ }
+ #card[data-item=mouse] .parts-keys button{min-height:61px;font-size:13px;padding:8px 5px}
+ #card[data-item=mouse] .parts-view canvas{max-height:54dvh;max-width:90dvh}
+}
 @media (max-width:520px){.parts-tools select{width:100%}#body .parts-tools button{flex:auto;padding-inline:8px}}
