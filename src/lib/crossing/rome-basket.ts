@@ -25,6 +25,17 @@ export function ease(x:number,start=0,end=1){
  const s=Math.min(1,Math.max(0,(x-start)/(end-start)))
  return s*s*(3-2*s)
 }
+// VP display and cash acceptor must ask for the same outstanding notes.
+// The receipt keeps the original basket total.
+export function balanceDisplay(count:number,settled:number,cost:(n:number)=>string){
+ const remaining=count-settled
+ const paid=count>0&&remaining===0
+ return {
+  paid,
+  total:count?cost(remaining):'03:17',
+  notes:paid?'✓':count?remaining+' × '+cost(1):cost(1)
+ }
+}
 export function payout(t:number,n:number,delay=0){
  const first=kiosk.start+kiosk.feed
  const settled=Math.max(0,Math.min(n,Math.floor((t-first)/kiosk.step+1e-8)+1))

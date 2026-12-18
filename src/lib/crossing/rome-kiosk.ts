@@ -4,7 +4,7 @@ import {base} from '../base'
 import {group,vec,pi,type Art} from './rome-art'
 import {foundry} from './rome-horde'
 import {printMap} from './rome-pantry'
-import {ease,kiosk} from './rome-basket'
+import {balanceDisplay,ease,kiosk} from './rome-basket'
 import type {World} from './api'
 
 // Cash intake, in local metres. The back of the throat is recessed behind
@@ -161,6 +161,27 @@ function receipt(unit:T.Group,cost:(n:number)=>string){
  }
 }
 
+// A small contact layer on the enamel. Both readers sit proud of the
+// front, so sample the same footprint under each lip with a softer falloff.
+function cabinetShade(unit:T.Group){
+ const map=printMap(256,416,c=>{
+  c.scale(256/.37,416/.59);c.translate(.185,1.005)
+  for(const [x,y,b,h] of [[-.106,.812,.147,.396],[mouth.x,.891,.167,.136]]){
+   for(let i=1;i<=12;i++){
+    const r=i*.0018
+    c.fillStyle='rgba(12,21,34,'+(.074*(1-i/13))+')'
+    c.beginPath()
+    c.roundRect(x-b/2-r,-y-h/2+r*.45,b+2*r,h+r*1.35,.012+r)
+    c.fill()
+   }
+  }
+ })
+ if(!map)return
+ const contact=new T.Mesh(new T.PlaneGeometry(.37,.59),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
+ contact.position.set(0,.71,.18325)
+ unit.add(contact)
+}
+
 export function register(w:World,shop:T.Group,a:Art){
  const unit=group(shop,kiosk.x,0,kiosk.z)
  // The reference has two 32" panels. A 27" head fits the same cash unit
@@ -180,6 +201,7 @@ export function register(w:World,shop:T.Group,a:Art){
  round(shell,0,.229,0,.401,.335,.366,.015)
  body.box(0x585f62,0,.394,0,.388,.013,.355)
  round(shell,0,.71,0,.401,.625,.366,.015)
+ if(w.high)cabinetShade(unit)
  round(0xd8dcdf,0,1.055,-.033,.177,.093,.149,.007)
  body.body(steel,.2,.833,-.122,.002,.011,.011)
  body.body(black,.202,.833,-.122,.002,.006,.006)
@@ -200,6 +222,25 @@ export function register(w:World,shop:T.Group,a:Art){
  round(steel,mouth.x,.891,.204,.167,.136,.047,.012)
  round(black,mouth.x,.875,.226,.155,.066,.028,.007)
  body.box(0x1d2129,mouth.x,.848,.241,.136,.004,.005)
+ // The feed pictogram remains in the close-up when the portrait display
+ // is out of frame. Etched into the front, below the path of the paper.
+ const x=mouth.x
+ body.panel(steel,[[x-.013,.789,.1837],[x+.013,.789,.1837],[x,.802,.1837]])
+ body.box(steel,x,.783,.1837,.009,.012,.0006)
+ body.box(steel,x,.755,.1837,.068,.035,.0006)
+ body.box(shell,x,.755,.1842,.061,.028,.0005)
+ body.add(new T.CircleGeometry(.0105,16).translate(x,.755,.1848),steel)
+ for(const s of [-1,1]){
+  body.box(steel,x+s*.023,.755,.1848,.003,.014,.0005)
+  body.box(0x909ca2,x+s*.074,.903,.2278,.0015,.084,.0008)
+  body.box(0xa6b1b8,-.106+s*.055,.855,.2421,.0013,.181,.0008)
+ }
+ for(let j=0;j<2;j++)body.box(steel,x,.732-j*.005,.1837,.062-j*.004,.002,.0006)
+ body.box(0x86929a,x,.948,.228,.136,.002,.001)
+ body.box(0x252930,x,.833,.228,.136,.002,.001)
+ // Recesses under the reader and LCD frame, batched into the cabinet.
+ body.box(0x97a09e,x,.823,.1836,.145,.004,.0012)
+ body.box(0x97a09e,-.106,.614,.1836,.125,.004,.0012)
  // 32-inch diagonal, native 9:16. A central trunk joins the two opposing
  // displays; the lower bezel carries two card readers and a 2D scan window.
  const panel=printMap(432,768,()=>{}),lcd=printMap(192,328,()=>{})
@@ -290,54 +331,61 @@ export function register(w:World,shop:T.Group,a:Art){
   feed(time,count,settled);print(time,count,w.reduced)
   if(last===4*count+settled||!glass||!lcd)return
   last=4*count+settled
-  const paid=count>0&&settled===count
   for(const [map,large] of [[glass,true],[lcd,false]] as const){
    const canvas=map.image as HTMLCanvasElement
-   const c=canvas.getContext('2d')!,{width:b,height:h}=canvas
-   const blue=c.createLinearGradient(0,0,b,h)
-   blue.addColorStop(0,paid?'#052e41':'#112b84')
-   blue.addColorStop(.58,paid?'#006a58':'#1152d4')
-   blue.addColorStop(1,paid?'#005643':'#0a368c')
-   c.fillStyle=blue;c.fillRect(0,0,b,h)
-   const glass=c.createLinearGradient(0,0,b*.66,h*.49)
-   glass.addColorStop(0,'#c6ebff32');glass.addColorStop(.36,'#d7f0ff08')
-   glass.addColorStop(.381,'#d7f0ff17');glass.addColorStop(.41,'#d7f0ff17')
-   glass.addColorStop(.422,'#d7f0ff07');glass.addColorStop(1,'#c1dfff00')
-   c.fillStyle=glass;c.fillRect(0,0,b,h)
-   c.strokeStyle='#020c271f';c.lineWidth=7;c.strokeRect(0,0,b,h)
-   c.fillStyle='#bddbff70'
-   c.fillRect(b*.16,h*(large?.58:.19),b*.68,1)
-   if(large){
-    // A three-leaf receipt pictogram needs no new localized labels.
-    const y=h*.288
-    c.save();c.translate(b*.5,y)
-    c.lineWidth=4;c.lineCap='round';c.lineJoin='round'
-    c.strokeStyle='#d5efff';c.beginPath()
-    c.arc(0,0,66,0,2*pi);c.stroke()
-    if(paid){
-     c.lineWidth=7;c.beginPath();c.moveTo(-26,0);c.lineTo(-8,18);c.lineTo(28,-20);c.stroke()
-    }else{
-     c.strokeRect(-25,-36,50,72)
-     for(let j=-2;j<=2;j++){
-      c.beginPath();c.moveTo(-13,j*11);c.lineTo(j===2?3:14,j*11);c.stroke()
-     }
-    }
-    c.restore()
-   }
-   c.fillStyle='white';c.textAlign='center'
-   c.font='900 '+(large?32:17)+'px sans-serif'
-   c.fillText('CASHMATIC',b*.5,h*(large?.444:.905))
-   c.font='bold '+(large?46:37)+'px sans-serif'
-   c.fillText(count?cost(count-settled):'03:17',b*.5,h*(large?.697:.35),b*.87)
-   c.font='bold '+(large?28:21)+'px sans-serif'
-   c.fillText(paid?'✓':(count||1)+' × '+cost(1),b*.5,h*(large?.77:.52),b*.85)
-   for(let j=0;j<count;j++){
-    c.fillStyle=j<settled?'#88ffbb':'#ffffff65'
-    c.fillRect(b*(.45+(j-(count-1)*.5)*.136),h*(large?.835:.65),b*.1,5)
-   }
+   paintBalance(canvas.getContext('2d')!,canvas.width,canvas.height,large,count,settled,cost)
    map.needsUpdate=true
   }
  }
  update(0,0,0)
  return {update,cost}
+}
+
+// Both displays use the same balance. Repaint on a change of count only.
+function paintBalance(c:CanvasRenderingContext2D,b:number,h:number,large:boolean,count:number,settled:number,cost:(n:number)=>string){
+ const {paid,total,notes}=balanceDisplay(count,settled,cost)
+ c.save()
+ const blue=c.createLinearGradient(0,0,b,h)
+ blue.addColorStop(0,paid?'#042838':'#071e5d')
+ blue.addColorStop(.54,paid?'#00705a':'#1256d4')
+ blue.addColorStop(1,paid?'#023f38':'#061c5e')
+ c.fillStyle=blue;c.fillRect(0,0,b,h)
+ const glass=c.createLinearGradient(0,0,b*.66,h*.49)
+ glass.addColorStop(0,'#c6ebff32');glass.addColorStop(.36,'#d7f0ff08')
+ glass.addColorStop(.381,'#d7f0ff17');glass.addColorStop(.41,'#d7f0ff17')
+ glass.addColorStop(.422,'#d7f0ff07');glass.addColorStop(1,'#c1dfff00')
+ c.fillStyle=glass;c.fillRect(0,0,b,h)
+ c.strokeStyle='#020c2744';c.lineWidth=7;c.strokeRect(0,0,b,h)
+ c.fillStyle='#061d43a8';c.strokeStyle='#afe5ff55';c.lineWidth=large?2:1
+ c.beginPath();c.roundRect(b*.035,h*(large?.405:.22),b*.93,h*(large?.405:.54),b*.045)
+ c.fill();c.stroke()
+ c.fillStyle='white';c.textAlign='center';c.textBaseline='middle'
+ c.font='900 '+(large?36:20)+'px sans-serif'
+ c.fillText('CASHMATIC',b*.5,h*(large?.108:.126),b*.85)
+ if(large){
+  c.save();c.translate(b*.5,h*.275)
+  c.lineWidth=4;c.lineCap='round';c.lineJoin='round'
+  c.strokeStyle=paid?'#adffe2':'#d5efff';c.beginPath()
+  c.arc(0,0,66,0,2*pi);c.stroke()
+  if(paid){
+   c.lineWidth=7;c.beginPath();c.moveTo(-26,0);c.lineTo(-8,18);c.lineTo(28,-20);c.stroke()
+  }else{
+   c.strokeRect(-25,-36,50,72)
+   for(let j=-2;j<=2;j++){
+    c.beginPath();c.moveTo(-13,j*11);c.lineTo(j===2?3:14,j*11);c.stroke()
+   }
+  }
+  c.restore()
+ }
+ c.font='900 '+(large?69:44)+'px sans-serif'
+ c.fillText(total,b*.5,h*(large?.518:.35),b*.86)
+ c.fillStyle=paid?'#adffe2':'#dbf2ff'
+ c.font='bold '+(large?36:24)+'px sans-serif'
+ c.fillText(notes,b*.5,h*(large?.625:.516),b*.84)
+ for(let j=0;j<count;j++){
+  c.fillStyle=j<settled?'#88ffbb':'#ffffff54';c.beginPath()
+  c.roundRect(b*(.41+(j-(count-1)*.5)*.212),h*(large?.724:.648),b*.18,b*.032,b*.016)
+  c.fill()
+ }
+ c.restore()
 }

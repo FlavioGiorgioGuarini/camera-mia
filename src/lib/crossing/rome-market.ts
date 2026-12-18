@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {aisle,groceries} from './rome-basket'
+import {aisle,groceries,kiosk} from './rome-basket'
 import {prng,pi,tau,sign,vec,halo,type Art} from './rome-art'
 import {stock} from './rome-stock'
 import {printMap} from './rome-pantry'
@@ -52,9 +52,11 @@ export function* fixtures(a:Art,g:T.Group){
       box(g,0x192621,x+dir*.932,.26,0,.062,.032,3.24)
     }
     for(let j=-4;j<=4;j++)box(g,0x273c39,x+j*.214,.201,1.654,.146,.094,.021)
-    for(let j=-2;j<=2;j++)box(g,0xc0ad8e,x+j*.379,.914,1.726,.228,.076,.021)
+    box(g,0x243232,x,.914,1.716,1.785,.083,.012)
+    for(let j=-2;j<=2;j++)box(g,0x384849,x+j*.379,.914,1.726,.228,.076,.021)
     box(g,0x132122,x,2.573,.06,2.34,.604,.102)
     box(g,p.ink,x,.7,1.66,1.78,.12,.03,0,'light')
+    for(const dir of [-1,1])box(g,0x465854,x,.7+dir*.057,1.669,1.79,.009,.019)
 
     const tag=aislePrint(i)
     for(const dir of [-1,1]){
@@ -73,25 +75,45 @@ export function* fixtures(a:Art,g:T.Group){
     for(let k=-4;k<=4;k++)box(g,0x132323,x+k*.21,.156,1.654,.159,.059,.022)
     halo(g,p.ink,x,.815,1.79,1.5,.6,.154)
   }
+  shelfPrices(g)
   yield
   refrigerate(a,g)
   yield
   yield* stock(g,a)
 }
+// One shared paper insert for the fifteen metal price clips.
+function shelfPrices(g:T.Group){
+ const map=printMap(216,68,c=>{
+  c.fillStyle='#fffae7';c.fillRect(0,0,216,68)
+  c.fillStyle='#126253';c.fillRect(0,0,15,68);c.fillRect(201,0,15,68)
+  c.fillStyle='#092b2c';c.font='900 57px system-ui';c.textAlign='center';c.textBaseline='middle'
+  c.fillText(kiosk.price+' €',108,32,158)
+ })
+ if(!map)return
+ const inserts=new T.InstancedMesh(new T.PlaneGeometry(.221,.068),new T.MeshBasicMaterial({map,toneMapped:false}),groceries.length*5)
+ const m=new T.Matrix4()
+ for(let i=0;i<groceries.length;i++)for(let j=-2;j<=2;j++)
+  inserts.setMatrixAt(i*5+j+2,m.makeTranslation(aisle(i)+j*.379,.914,1.738))
+ g.add(inserts)
+}
 function aislePrint(i:number){
  const item=groceries[i]
  const map=printMap(960,224,c=>{
   c.fillStyle=item.dark;c.fillRect(0,0,960,224)
-  c.fillStyle=item.color;c.fillRect(0,0,206,224)
+  c.fillStyle=item.color;c.fillRect(0,0,194,224)
+  const acrylic=c.createLinearGradient(0,0,0,224)
+  acrylic.addColorStop(0,'#ffffff34');acrylic.addColorStop(.21,'#ffffff08')
+  acrylic.addColorStop(.23,'#ffffff00');acrylic.addColorStop(1,'#080e233c')
+  c.fillStyle=acrylic;c.fillRect(0,0,960,224)
   c.strokeStyle=item.light;c.lineWidth=3;c.strokeRect(7,7,946,210)
-  c.fillStyle=item.light;c.font='900 130px system-ui';c.textAlign='center';c.textBaseline='middle'
-  c.fillText(item.mark,102,108,151)
-  c.fillStyle='#fffbdb';c.font='900 111px system-ui';c.fillText(item.word,499,100,515)
-  c.fillStyle=item.light;c.font='600 25px monospace';c.fillText('0'+(i+1)+'   /   03:17   •   ROMA',499,181,530)
-  c.beginPath();c.arc(855,112,65,0,tau);c.fillStyle='#f8b167';c.fill();c.stroke()
-  c.fillStyle='#602722';c.font='900 65px system-ui';c.fillText('5 €',855,111,103)
+  c.textAlign='center';c.textBaseline='middle'
+  c.fillStyle='#fffcf0';c.font='900 130px system-ui';c.fillText(item.mark,97,108,149)
+  c.font='900 120px system-ui';c.fillText(item.word,469,87,505)
+  c.fillStyle=item.light;c.font='bold 36px monospace';c.fillText('0'+(i+1)+'  /  03:17  •  ROMA',469,179,492)
+  c.beginPath();c.roundRect(746,26,188,172,18);c.fill()
+  c.fillStyle=item.dark;c.font='900 91px system-ui';c.fillText(kiosk.price+' €',840,108,162)
  })
- return new T.MeshBasicMaterial({map})
+ return new T.MeshBasicMaterial({map,toneMapped:false})
 }
 
 // A night-shift coffee station and an old warming oven in the left alcove.

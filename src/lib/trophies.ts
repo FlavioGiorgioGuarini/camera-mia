@@ -82,31 +82,101 @@ export function trophies(scene:T.Scene,lite:boolean){
   box(ebony,sign*70,0,0,4,600,94)
   box(bronze,sign*70,0,47,3,600,2)
  }
+ // Polished edges over the laminated shelf. The lite version folds
+ // the glass into the opaque frame, without a second transparent pass.
  for(const y of [-150,0,150]){
-  box(ebony,0,y,1,418,7,96)
-  box(bronze,0,y,49,418,2,2)
+  if(lite)box(0x35585f,0,y,1,418,7,96)
+  box(0xbde3e5,0,y+2.6,49,418,1.8,1)
+  box(0x467587,0,y-2.6,49,418,1.8,1)
+  for(const x of [-202,-70,70,202])box(gold,x,y,49,13,7,2)
  }
  for(const {x,y} of cells){
   disc(ebony,x,y+5,-45.5,61,3)
-  inlay(bronze,x,y+5,-43.5)
-  for(const [h,r,t] of [[-69,44,5],[-63,40,7],[-58,36,3],[-54,34,5]]){
+  // Silver cove and twin gold tracks, raised off the backplate.
+  box(ebony,x,y+69,-16,55,5,62)
+  box(0xe4f6ff,x,y+68,15,42,2.4,1)
+  for(const s of [-1,1]){
+   box(bronze,x+31*s,y+62,-46,16,1.6,2)
+   box(bronze,x+50*s,y+51,-45.8,32,1.6,2.4,-s*pi/4)
+   box(bronze,x+61*s,y+34,-46,1.6,12,2)
+   add(new T.CircleGeometry(2.4,8),gold,x+61*s,y+28,-44.3)
+   if(!lite){
+    box(steel,x+61*s,y-35,-46,1.4,16,2)
+    box(steel,x+53*s,y-51,-45.8,23,1.4,2.4,s*pi/4)
+    add(new T.CircleGeometry(2,8),gold,x+45*s,y-59,-44.3)
+   }
+  }
+  // The bottom rail sits half a shelf thickness below the other supports.
+  const foot=y===-225?3.5:0
+  for(const [h,r,t] of [[-69-foot/2,44,5+foot],[-63,40,7],[-58,36,3],[-54,34,5]]){
    add(new T.CylinderGeometry(r-1,r,t,n).scale(1,1,.73),h===-58?gold:ebony,x,y+h,0)
   }
   box(bronze,x,y-62,33,51,17,5)
   box(ink,x,y-62,36,48,14,2)
   for(const s of [-1,1])box(gold,x+s*15,y-62,37,11,1.3,1)
-  ring(steel,x,y-60,38,3,1)
-  box(steel,x,y-64,38,9,6,2)
  }
- const frame=new T.Mesh(batch(),new T.MeshStandardMaterial({vertexColors:true,metalness:.36,roughness:.36}))
+ // The room's bright environment used to flatten all twelve recesses.
+ // Shade the cabinet with its own local strip lights, without adding
+ // twelve scene lights. Object coordinates stay in mm in both cameras.
+ const frame=new T.Mesh(batch(),new T.ShaderMaterial({
+  vertexColors:true,toneMapped:false,
+  vertexShader:`
+   varying vec3 baseTint, pos, norm, sight;
+   void main(){
+    vec4 mv=modelViewMatrix*vec4(position,1.);
+    pos=position;
+    baseTint=color;
+    norm=normalMatrix*normal;
+    sight=isOrthographic?vec3(0.,0.,1.):-mv.xyz;
+    gl_Position=projectionMatrix*mv;
+   }`,
+  fragmentShader:`
+   varying vec3 baseTint, pos, norm, sight;
+   void main(){
+    vec2 p=mod(pos.xy+vec2(70.,0.),vec2(140.,150.))-vec2(70.,75.);
+    vec3 n=normalize(norm), v=normalize(sight);
+    float incidence=max(dot(n,normalize(vec3(-.48,.85,.4))),0.);
+    float axis=reflect(-v,n).x+.34+pos.x*.002;
+    float strip=1.-smoothstep(0.,.32,abs(axis));
+    strip+=.72*(1.-smoothstep(0.,.085,abs(axis-.55-pos.y*.00025)));
+    float edge=1.-max(dot(n,v),0.);
+    float bright=smoothstep(.04,.25,baseTint.r+baseTint.b);
+    vec3 rgb=baseTint*(.57+.42*incidence+.47*strip+.36*edge);
+    if(pos.z < -43. && bright < .01){
+     // Matte velvet behind each object, occluded by the mounting disk.
+     float r=length(p-vec2(0.,5.));
+     float cove=max(0.,1.-length(vec2(p.x*1.35,69.-p.y))*.009);
+     rgb=baseTint*(.43+.75*(1.-smoothstep(42.,60.,r)));
+     rgb+=vec3(.09,.13,.16)*cove*cove;
+    }else{
+     rgb+=vec3(.04,.055,.07)*(1.-bright)*(.32*incidence+strip+edge*.5);
+    }
+    gl_FragColor=vec4(rgb,1.);
+    #include <colorspace_fragment>
+   }`
+ }))
  root.add(frame)
  if(!lite){
-  const glass=new T.Mesh(new T.PlaneGeometry(418,600),new T.MeshStandardMaterial({
-   color:0x9edbc8,roughness:.14,metalness:.65,transparent:true,opacity:.08,depthWrite:false
-  }))
-  glass.position.z=54
-  root.add(glass)
+  for(const y of [-150,0,150])box(0x86c4ce,0,y,1,418,7,96)
+  add(new T.PlaneGeometry(418,600),0xb9dada,0,0,54)
+  const panes=batch(),rgb=panes.getAttribute('color'),p=panes.getAttribute('position')
+  const rgba=new T.BufferAttribute(new Float32Array(p.count*4),4)
+  for(let i=0;i<p.count;i++){
+   const alpha=p.getZ(i)>50 ? .018 : p.getZ(i)>40 ? .4 : .12
+   rgba.setXYZW(i,rgb.getX(i),rgb.getY(i),rgb.getZ(i),alpha)
+  }
+  panes.setAttribute('color',rgba)
+  root.add(new T.Mesh(panes,new T.MeshBasicMaterial({
+   vertexColors:true,toneMapped:false,transparent:true,depthWrite:false
+  })))
  }
+ // Only populated slots carry locks. Merge the nameplates into the
+ // prize batch, so filtering a tray never leaves twelve false locks.
+ inlay(bronze,0,5,-43.5)
+ add(new T.RingGeometry(2.55,4.6,lite?8:16,1,0,pi),ivory,0,-61,38)
+ box(steel,0,-64,38,11,7,2)
+ box(ink,0,-64,39.4,2,4,.5)
+ const lock=batch()
 
  // Original models double as the master casts for the close-up viewer.
  const objects:T.BufferGeometry[]=[]
@@ -702,14 +772,14 @@ export function trophies(scene:T.Scene,lite:boolean){
   if(!flags[id]){
    const colors=g.getAttribute('color')
    for(let i=0;i<colors.count;i++){
-    const l=.065+.31*(.21*colors.getX(i)+.72*colors.getY(i)+.07*colors.getZ(i))
+    const l=.055+.32*(.21*colors.getX(i)+.72*colors.getY(i)+.07*colors.getZ(i))
     colors.setXYZ(i,l*.68,l*.87,l)
    }
   }
   return g
  }
 
- const prizes=new T.Mesh(new T.BufferGeometry(),new T.MeshStandardMaterial({vertexColors:true,metalness:.44,roughness:.27}))
+ const prizes=new T.Mesh(new T.BufferGeometry(),new T.MeshStandardMaterial({vertexColors:true,metalness:.44,roughness:.36}))
  box(mint,0,-62,40,46,13,1)
  box(ink,-3,-63,41,7,2.3,1,-.78)
  box(ink,2,-62,41,11,2.3,1,.78)
@@ -748,13 +818,14 @@ export function trophies(scene:T.Scene,lite:boolean){
   ids=page.slice()
   placeSpecials()
   lit.length=0
-  const casts=ids.map((id,i)=>{
+  const casts:T.BufferGeometry[]=[]
+  ids.forEach((id,i)=>{
    const {x,y}=cells[i]
    if(flags[id]){
     seals.setMatrixAt(lit.length,matrix.makeTranslation(x,y,0))
     lit.push(i)
-   }
-   return cast(id).translate(x,y,0)
+   }else casts.push(lock.clone().translate(x,y,0))
+   casts.push(cast(id).translate(x,y,0))
   })
   prizes.geometry.dispose()
   prizes.visible=casts.length>0
@@ -799,9 +870,10 @@ export function trophies(scene:T.Scene,lite:boolean){
   const stage=new T.Scene(),front=new T.OrthographicCamera(-235,235,330,-330,1,1600)
   front.position.z=700
   stage.background=new T.Color(0x081518)
+  stage.environmentIntensity=.27
   const camera=new T.PerspectiveCamera(33,detail.canvas.width/detail.canvas.height,1,900)
   const hand=new T.Group()
-  const finish=new T.MeshPhysicalMaterial({vertexColors:true,metalness:.48,roughness:.27,clearcoat:lite?0:.46})
+  const finish=new T.MeshPhysicalMaterial({vertexColors:true,metalness:.48,roughness:.32,clearcoat:lite?0:.23,clearcoatRoughness:.29})
   const medal=new T.Mesh(new T.BufferGeometry(),finish)
   hand.add(medal)
   const halo=new T.Group()
@@ -815,11 +887,11 @@ export function trophies(scene:T.Scene,lite:boolean){
   })
   halo.add(rays)
   halo.position.z=-69
-  const key=new T.DirectionalLight(0xfff1de,2.1),rim=new T.DirectionalLight(0xaffdff,3.8)
-  const jewel=new T.PointLight(0xffffff,15500,290)
-  key.position.set(-80,120,110)
-  rim.position.set(120,50,-60)
-  stage.add(new T.HemisphereLight(0xe8ffff,0xaac6cc,1.6),key,rim,jewel,hand,halo)
+  const key=new T.DirectionalLight(0xfff1de,2.5),rim=new T.DirectionalLight(0xc0eaff,3.1)
+  const jewel=new T.PointLight(0xffffff,7900,290)
+  key.position.set(-108,92,114)
+  rim.position.set(120,50,-44)
+  stage.add(new T.HemisphereLight(0xe8ffff,0x84959f,.93),key,rim,jewel,hand,halo)
   const viewport=new T.Vector4(),scissor=new T.Vector4()
   let trayDirty=true,dirty=true,last=-1,frame=0,auto=true,yaw=0,pitch=.04,scale=1,angle=0
   let tier=0,open=false,closed=false,focused=-1
@@ -904,7 +976,7 @@ export function trophies(scene:T.Scene,lite:boolean){
    medal.geometry=cast(id)
    if(!display)medal.geometry.center()
    finish.metalness=display ? .74 : .48
-   finish.roughness=display ? .19 : .27
+   finish.roughness=display ? .23 : .32
    finish.iridescence=open&&id===108?.88:0
    finish.iridescenceIOR=1.48
    finish.iridescenceThicknessRange=[220,485]

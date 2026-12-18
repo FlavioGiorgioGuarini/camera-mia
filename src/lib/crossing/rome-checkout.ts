@@ -242,7 +242,10 @@ export function* nightShop(w:World,a:Art,shop:T.Group,text:typeof labels.it,buy?
   const walk=quiet?0:p.walk
   const recede=quiet?0:ease(time,p.latch-.15,p.latch+.69)
   const far=Math.min(1.69,1.07*Math.max(1,.48/camera.aspect))
-  const near=.334*Math.max(1,.395/camera.aspect)
+  // In portrait, keep the balance display and the feeder visible together.
+  // Move back to the receipt close-up once the last note has cleared.
+  const aspect=Math.max(.1,camera.aspect)
+  const near=.334*Math.max(1,(.64-.245*printed)/aspect)
   const z=kiosk.z+.256
   // Leave the indicator lights and the base in frame before the close-up.
   const approach=Math.max(far,1.56)

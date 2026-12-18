@@ -1,6 +1,6 @@
 import './staging.mjs'
 import {strict as assert} from 'node:assert'
-import {aisle,canShop,cart,counter,groceries,payout,kiosk} from '../src/lib/crossing/rome-basket.ts'
+import {aisle,balanceDisplay,canShop,cart,counter,groceries,payout,kiosk} from '../src/lib/crossing/rome-basket.ts'
 import {counterAudio} from '../src/lib/crossing/rome-counter-sound.ts'
 
 const ids=[0,1,2],xs=[-3.25,0,3.25]
@@ -19,6 +19,14 @@ assert(!counter(kiosk.x,kiosk.z,7).pay)
 assert(canShop(kiosk.x,-4.06)&&counter(kiosk.x,-4.06,1).pay)
 assert(canShop(0,-5.27))
 assert.equal(kiosk.price,5)
+const money=n=>String(5*n)+' €'
+assert.deepEqual(balanceDisplay(0,0,money),{paid:false,total:'03:17',notes:'5 €'})
+for(const n of [1,2,3])for(let i=0;i<=n;i++){
+ const {total,notes,paid}=balanceDisplay(n,i,money)
+ assert.equal(paid,i===n)
+ assert.equal(total,money(n-i))
+ assert.equal(notes,i===n?'✓':(n-i)+' × 5 €')
+}
 assert(kiosk.step<kiosk.feed&&kiosk.print>1)
 assert(!canShop(kiosk.x+.49,kiosk.z))
 const masks=new Set(),orders=new Set()
