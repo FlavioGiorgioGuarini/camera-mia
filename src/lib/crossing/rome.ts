@@ -1,6 +1,6 @@
 import {witness} from './rome-bruno'
 import {award} from '../awards-game'
-import {garage} from './rome-garage'
+import {garage,garageRetry} from './rome-garage'
 import {fleetCar} from './rome-fleet-car'
 import {readBuild,specs,type CarId,type Build} from './rome-fleet'
 import {retort} from './rome-retort'
@@ -381,7 +381,7 @@ export const create:Factory=(w,raw)=>{
         // Keep the paid basket and exact selection. Retry in place without
         // resetting the level or silently replacing the vehicle.
         loading(false)
-        w.hud(name,'↻',w.it?'Riprova':'Retry')
+        w.hud(name,'↻',garageRetry(w.lang??(w.it?'it':'en')))
         if(f.pressed){
           car?.dispose();car=undefined;score?.dispose();score=undefined
           prepareCar()

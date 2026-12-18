@@ -398,6 +398,8 @@ export function run(host:HTMLElement,o:Options){
    e.preventDefault();resume();return
   }
   if(state!=='play'||e.altKey||e.ctrlKey||e.metaKey||e.key==='Tab')return
+  // Let the focused control consume its own arrows, digits and type-ahead.
+  if(ui.dataset.inspect&&e.target instanceof Element&&(e.target.closest('.rm-bench input,.rm-bench select')||e.target.matches('.rm-orbit')&&e.key.startsWith('Arrow')))return
   if(!e.repeat&&/^Digit[1-9]$/.test(e.code)&&w.actions){
    e.preventDefault();e.stopPropagation();w.actions[Number(e.code[5])-1]?.run();return
   }

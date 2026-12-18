@@ -2,6 +2,7 @@ import {fitKit} from './rome-kit'
 import {award} from '../awards-game'
 import {showroomStills} from './rome-stills'
 import {vehicleDocs} from './rome-specs'
+import {benchWords} from './rome-bench-words'
 import {workbench} from './rome-workbench'
 import {panel,nearPanel} from './rome-basket'
 import {entryPad} from './rome-pin-pad'
@@ -10,7 +11,7 @@ import * as T from 'three'
 import type {World,Frame} from './api'
 import {boarding} from './rome-boarding'
 import {garageArt,doorHold,rideEnd} from './rome-garage-art'
-import {fleet,specs,paints,prioritizeVehicle,loadModel,respray,freeCar,type Build,type CarId} from './rome-fleet'
+import {fleet,specs,paints,loadModel,respray,freeCar,type Build,type CarId} from './rome-fleet'
 import style from './rome-garage.css?inline'
 
 // The PIN follows the same day/month order in every language.
@@ -31,6 +32,7 @@ const copy:Record<string,string[]>={
  sw:['Siku ya kuzaliwa ya Flavio. Wiki mbili kamili, mwezi kabla ya Desemba, miaka mitatu baada ya 2000. Siku, mwezi, mwaka. Tarakimu mbili kila moja.','PIN si sahihi','Rudi','Chagua','Rangi','Injini','Jaribu','Gari analopenda Flavio','Ruka']
 }
 const {x:px,z:pz}=panel
+export function garageRetry(lang:string){return (copy[lang]??copy.en)[6]}
 export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(build:Build,carry:Map<CarId,T.Group>)=>void,prepared:(id:CarId)=>boolean){
  const {scene,camera,ui}=w
  const [clue,wrong,back,choose,paint,engine,retry,favourite,skip]=copy[w.lang??'']??(w.it?copy.it:copy.en)
@@ -46,10 +48,11 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  type Stage='off'|'pin'|'call'|'lift'|'show'
  let walk:ReturnType<typeof boarding>|undefined
  let stage:Stage='off',pin='',age=0,unlocked=!!initial,session=0
- let chosen=initial,index=0,art:ReturnType<typeof garageArt>|undefined,request:AbortController|undefined
+ let chosen=initial,index=0,art:ReturnType<typeof garageArt>|undefined
+ let pending:{id:CarId,controller:AbortController}|undefined
  let stills:ReturnType<typeof showroomStills>|undefined,bench:ReturnType<typeof workbench>|undefined
  let queued:''|'inspect'|'drive'=''
- const inspectLabel=w.it?'Esploso':'Explode'
+ const {inspect:inspectLabel,launch}=benchWords(w.lang??(w.it?'it':'en'))
  const shift=Math.floor((5-fleet.length)/2)
  const builds:Build[]=[],models=new Map<CarId,T.Group>(),failed=new Set<CarId>()
  const hidden:T.Object3D[]=[],position=new T.Vector3(),rotation=new T.Quaternion()
@@ -100,7 +103,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   if(stage==='off')return
   session++;queued=''
   bench?.dispose();bench=undefined;stills?.dispose();stills=undefined
-  request?.abort();request=undefined
+  pending?.controller.abort();pending=undefined
   display('off')
   walk?.restore();walk=undefined
   art?.dispose();art=undefined
@@ -125,7 +128,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   if(!failed.has(b.id)){
    const cylinders=vehicleDocs[b.id].cylinders+2*b.tune
    stats.textContent+='  ·  '+(cylinders>=8?'V':'I')+cylinders+(b.tune?'  /  KIT '+b.tune:'')
-   if(queued)stats.textContent+='  ·  '+(queued==='drive'?(w.it?'Partenza':'Launch'):inspectLabel)+' …'
+   if(queued)stats.textContent+='  ·  '+(queued==='drive'?launch:inspectLabel)+' …'
   }
   progress()
   const palette=[car.paint,...paints.slice(1)]
@@ -158,12 +161,19 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   index=(index+delta+builds.length)%builds.length
   const {id}=builds[index]
   prepared(id)
-  if(!models.has(id))void prioritizeVehicle(id,request?.signal)
+  prioritize(id)
   w.sound('click');update()
  }
  // Load the selected full-size model first, then its neighbours, one at a time.
  // A stale request can finish after a pause, shop return or chapter change.
  let loading=false,jump=false,retryShown=false
+ function prioritize(id:CarId){
+  if(models.has(id)||failed.has(id)||pending?.id===id)return
+  // Only release this preview's reader. A shared background download can
+  // still finish and populate the fleet cache. The loop re-reads index.
+  pending?.controller.abort()
+  void previews(session)
+ }
  async function previews(token:number){
   if(loading||session!==token)return
   loading=true
@@ -173,9 +183,11 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
      .sort((a,b)=>Math.abs(a-index)-Math.abs(b-index))[0]
     if(i===undefined)break
     const build=builds[i]
+    const controller=new AbortController()
+    pending={id:build.id,controller}
     let car:T.Group|undefined
     try{
-     car=await loadModel(build.id,request?.signal,(done,total)=>{
+     car=await loadModel(build.id,controller.signal,(done,total)=>{
       if(session!==token)return
       const previous=transfer.get(build.id)
       if(previous&&done<total&&done-previous[0]<100000)return
@@ -188,7 +200,11 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
     }catch{
      if(car)freeCar(car)
      if(session!==token)return
-     failed.add(build.id);queued=''
+     if(controller.signal.aborted){transfer.delete(build.id);continue}
+     failed.add(build.id)
+     if(i===index)queued=''
+    }finally{
+     if(pending?.controller===controller)pending=undefined
     }
     if(i===index){update();progress()}
    }
@@ -201,7 +217,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   for(const key of task==='drive'&&id==='twingo'?[id,'dodge','ferrari','diablo'] as CarId[]:[id]){
    if(failed.delete(key)){transfer.delete(key);void previews(session)}
   }
-  if(!models.has(id))void prioritizeVehicle(id,request?.signal)
+  prioritize(id)
   update()
  }
  function fulfill(){
@@ -209,7 +225,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   if(!queued||!car||stage!=='show'||bench)return
   if(queued==='inspect'){
    queued='';update();award('explode')
-   bench=workbench(w,car,b,back,()=>{
+   bench=workbench(w,car,b,back,engine,()=>{
     bench?.dispose();bench=undefined;showActions()
    })
    return
@@ -257,7 +273,6 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  }
  function callLift(){
   unlocked=true;age=0;jump=w.reduced;retryShown=false;loading=false
-  request=new AbortController()
   builds.length=0
   for(const id of fleet)builds.push(chosen?.id===id?{...chosen}:{id,paint:0,tune:0})
   index=Math.max(0,builds.findIndex(b=>b.id===(chosen?.id??'dodge')))
@@ -344,8 +359,9 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   if(key){e.preventDefault();e.stopPropagation();digit(key)}
  }
  function keyboard(e:KeyboardEvent){
-  if(ui?.hidden||e.altKey||e.ctrlKey||e.metaKey||e.repeat)return
+  if(ui?.hidden||e.altKey||e.ctrlKey||e.metaKey)return
   if(bench){bench.key(e);return}
+  if(e.repeat)return
   if(e.key==='Escape')close()
   else if(stage==='show'&&e.code==='KeyX')enqueue('inspect')
   else if(stage==='pin'&&e.key==='Backspace')digit('⌫')

@@ -1,0 +1,67 @@
+// Run against the built site, e.g. node scripts/test-garage-browser.mjs http://127.0.0.1:4321/camera-mia/
+import assert from 'node:assert/strict'
+import {chromium} from 'playwright'
+
+const site=new URL(process.argv[2]||'http://127.0.0.1:4321/camera-mia/')
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
+const {promise:hold,resolve:release}=Promise.withResolvers()
+try{
+ const page=await browser.newPage({locale:'it-IT',viewport:{width:1280,height:720},
+  serviceWorkers:'block',reducedMotion:'reduce'})
+ const key=code=>page.keyboard.press(code)
+ const issues=[]
+ let held=0
+ page.on('pageerror',err=>issues.push(err.message))
+ await page.route('**/crossing/garage/full-dodge.glb.gz.part01*',async request=>{
+  held++
+  await hold
+  await request.continue().catch(()=>{}) // superseded or closed
+ })
+ await page.addInitScript(()=>{
+  Object.defineProperty(navigator,'connection',{value:{saveData:true}})
+  localStorage.setItem('cm.crossing.1',JSON.stringify({chapter:2,data:{
+   area:'store',food:7,meters:0,cups:0,hp:1200,bells:0,count:0,score:0
+  }}))
+ })
+ await page.goto(new URL('it/?cm-retry=1#domain-2',site).href,{waitUntil:'domcontentloaded'})
+ await page.locator('#card[open] .primary').click()
+ const objective=page.locator('.cr-objective')
+ await objective.filter({hasText:'Konbini'}).waitFor()
+ const walk=async(code,locator)=>{
+  await page.keyboard.down(code)
+  try{await locator.waitFor()}finally{await page.keyboard.up(code)}
+ }
+ await walk('KeyD',objective.filter({hasText:'GARAGE'}))
+ await key('KeyE')
+ await page.locator('[data-rm-garage=pin]').waitFor()
+ await page.keyboard.type('141103',{delay:80})
+ await page.locator('[data-rm-boarding=open]').waitFor()
+ await walk('KeyW',page.locator('[data-rm-garage=lift],[data-rm-garage=show]'))
+ await page.locator('[data-rm-garage=show]').waitFor()
+ assert(held>0,'Expected pending Dodge download')
+ await key('Digit2');await key('Digit2')
+ await page.locator('.rm-panel strong').filter({hasText:'Twingo'}).waitFor()
+ await key('Digit7')
+ // The newly selected car must load without waiting for the Dodge response.
+ await page.locator('.rm-record strong').filter({hasText:'Twingo'}).waitFor({timeout:8000})
+ const select=page.locator('.rm-slice select'),range=page.locator('.rm-slice input')
+ const orbit=page.locator('.rm-orbit'),status=page.locator('.rm-slice small')
+ const whole=await status.textContent()
+ await range.focus();await key('ArrowLeft');assert.equal(await range.inputValue(),'99')
+ await orbit.focus();await key('Digit4')
+ assert.equal(await select.inputValue(),'-2')
+ await key('Digit2');await key('Digit3')
+ assert.match(await select.locator('option:checked').innerText(),/Coppa/)
+ await select.selectOption('-1')
+ assert.equal(await status.textContent(),whole)
+ await orbit.focus();await key('ArrowRight')
+ assert.equal(await select.inputValue(),'-1')
+ await key('Digit5');assert.equal(await range.inputValue(),'0')
+ await key('Digit6');await orbit.waitFor({state:'detached'})
+ await key('Digit6');await page.locator('[data-rm-garage]').waitFor({state:'detached'})
+ assert.deepEqual(issues,[])
+ console.log('PASS · blocked Dodge, Twingo priority, native controls, engine, reset and garage exit')
+}finally{
+ release()
+ await browser.close()
+}

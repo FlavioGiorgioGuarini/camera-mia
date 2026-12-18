@@ -71,23 +71,6 @@ export function preloadFleet(signal:AbortSignal){
  const order:CarId[]=['dodge','diablo','twingo','panda','ferrari']
  return binaries().warm(order.flatMap(parts),signal)
 }
-let preview:AbortController|undefined
-export async function prioritizeVehicle(id:CarId,signal?:AbortSignal){
- if(!fleet.includes(id)||signal?.aborted)return
- preview?.abort()
- const controller=preview=new AbortController(),storage=binaries()
- const abort=()=>controller.abort()
- signal?.addEventListener('abort',abort,{once:true})
- try{
-  await storage.foreground(async()=>{
-   for(const part of parts(id))await storage.read(part,controller.signal)
-  })
- }catch{/* The model loader reports any persistent network error. */}
- finally{
-  if(preview===controller)preview=undefined
-  signal?.removeEventListener('abort',abort)
- }
-}
 async function trackedBytes(id:CarId,signal?:AbortSignal,report?:Progress){
  const list=parts(id),total=list.reduce((sum,p)=>sum+p.size,0),storage=binaries()
  signal?.throwIfAborted()

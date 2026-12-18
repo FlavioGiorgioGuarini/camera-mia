@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import {benchWords} from '../src/lib/crossing/rome-bench-words.ts'
+import {partLabel} from '../src/lib/crossing/rome-part-words.ts'
 import {powertrain} from '../src/lib/crossing/rome-powertrain.ts'
 
 for(const cylinders of [3,4,6,8,10,12,14,16]){
@@ -27,3 +29,23 @@ for(const cylinders of [3,4,6,8,10,12,14,16]){
  assert(triangles<80000)
  console.log('Redline',cylinders,parts.length,'assemblies',triangles,'triangles')
 }
+
+const locales=['it','en','fr','pt-BR','es','uk','ru','sw','ko','ja','ar','he','pl','zh-Hans']
+const piece='Front left brake / Brembo · 2'
+for(const lang of locales){
+ const labels=benchWords(lang)
+ assert(Object.values(labels).every(label=>label.trim().length))
+ assert.notEqual(labels.all,labels.cutaway)
+ const part=partLabel(piece,lang)
+ assert(part.endsWith(' / Brembo · 2'))
+ assert(!part.includes('undefined'))
+ if(lang!=='en'){
+  assert.notEqual(labels.cutaway,benchWords('en').cutaway,lang)
+  assert.notEqual(part,piece,lang)
+  assert.notEqual(partLabel('Sump',lang),'Sump',lang)
+ }
+}
+assert.equal(partLabel('Connecting rod / B4 · 3','it'),'Biella / B4 · 3')
+assert.equal(partLabel(piece,'unknown'),piece)
+assert.deepEqual(benchWords('unknown'),benchWords('en'))
+console.log('PASS · inspection controls, components and retained part identifiers in 14 languages')
