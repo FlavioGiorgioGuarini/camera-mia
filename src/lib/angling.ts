@@ -125,9 +125,13 @@ export function tackle(scene:T.Scene,eye:T.PerspectiveCamera,frame:T.Group,reduc
   bobber.scale.setScalar(idle?.34:lerp(.34,1,paid))
   bobber.visible=haul===0
   if(bobber.visible){
-   const tilt=reduced||idle?0:paid
-   bobber.rotation.set(tilt*7*(waterline(u,z+.08,phase)-level),0,
-    -tilt*7*(waterline(u+.08,z,phase)-level))
+   // Lean along the surface normal only at contact. Positive pitch
+   // turns the stem toward +Z, so a rising wave in +Z needs -pitch.
+   const tilt=reduced||idle?0:3.5*smoothstep(impact,0,.12)
+   if(tilt)bobber.rotation.set(
+    tilt*(waterline(u,z-.08,phase)-waterline(u,z+.08,phase)),0,
+    tilt*(waterline(u+.08,z,phase)-waterline(u-.08,z,phase)))
+   else bobber.rotation.set(0,0,0)
    // Terminate on the eyelet rather than through the painted body.
    end.set(0,.176,0);bobber.localToWorld(end)
   }
@@ -142,7 +146,8 @@ export function tackle(scene:T.Scene,eye:T.PerspectiveCamera,frame:T.Group,reduc
    const {item,rotors}=models.get(index)!
    item.visible=true
    const sway=reduced?0:Math.exp(-5*Math.max(0,t-2.79))*Math.sin(10*(t-2.79))
-   relative(pivot,-.095+.044*sway,(innerHeight<480?.18:.094)+.036*sway,.537)
+   // Lower the catch with the rod before hiding the rig on the way inside.
+   relative(pivot,-.095+.044*sway,(innerHeight<480?.18:.094)+.036*sway-1.35*dip,.537)
    const size=Math.min(.273,.537*fov*Math.min(.92,1.28*eye.aspect))
    item.position.lerpVectors(sea,pivot,1-Math.pow(1-haul,3))
    item.position.y+=.156*sin(PI*haul)

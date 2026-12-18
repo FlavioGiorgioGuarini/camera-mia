@@ -1,4 +1,4 @@
-import {award} from './awards-game'
+import {award,catalog,progress} from './awards-game'
 import * as T from 'three'
 import {fx,tide,touchSound} from './audio'
 import {duration,tackle} from './angling'
@@ -27,7 +27,7 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
  labels:Record<string,string>,engaged:(id:string)=>boolean,act:(id:string)=>void,inside:()=>void){
  const [title,back,cast,wait,look,rotate]=copy[document.documentElement.lang]||copy.en
  const ui=document.createElement('div')
- ui.id='balcony';ui.hidden=true
+ ui.id='balcony';ui.hidden=true;ui.tabIndex=-1
  ui.setAttribute('role','group');ui.setAttribute('aria-label',title)
  const hint=document.createElement('span'),readout=document.createElement('output'),controls=document.createElement('div')
  const button=(label:string,fn:()=>void)=>{
@@ -44,7 +44,15 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
  const count=document.createElement('bdi'),dots=document.createElement('i')
  count.dir='ltr';dots.setAttribute('aria-hidden','true')
  const caught=new Set<number>()
+ // The six individual medals have the same permanent order as the tackle.
+ // Prefer missing hardware after a reload or an imported collection.
+ const medals=catalog.filter(m=>m.key.startsWith('catch.')&&m.target===1)
+ function restore(){
+  const earned=progress()
+  medals.forEach((m,i)=>{if(i<names.length&&earned[m.id])caught.add(i)})
+ }
  function tally(){
+  if(caught.size<names.length)next=names.findIndex((_,i)=>!caught.has(i))
   count.textContent=caught.size+' / '+names.length
   dots.replaceChildren(...names.map((_,i)=>{
    const b=document.createElement('b');b.classList.toggle('found',caught.has(i));return b
@@ -52,7 +60,7 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
  }
  ui.append(readout,count,dots,hint,controls);dialog.append(ui)
  let rig:ReturnType<typeof tackle>|undefined
- let arrived=0,departure=0,index=-1,next=0,t=0,yaw=0,pitch=0,spin=0,lean=0,turn=0
+ let arrived=0,leaving=false,index=-1,next=0,t=0,yaw=0,pitch=0,spin=0,lean=0,turn=0
  const startAt=new T.Vector3(),from=new T.Quaternion(),home=frame.getWorldPosition(new T.Vector3()),view=new T.Vector3()
  const pose=new T.Quaternion(),euler=new T.Euler(0,0,0,'YXZ')
  function change(id:string){act(id);touchSound(id,engaged(id),148)}
@@ -60,8 +68,8 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
   if(!ui.hidden)return
   rig??=tackle(scene,eye,frame,reduced)
   startAt.copy(eye.position);from.copy(eye.quaternion)
-  arrived=departure=t=yaw=pitch=spin=turn=lean=0
-  index=-1
+  arrived=t=yaw=pitch=spin=turn=lean=0
+  leaving=false;index=-1;restore()
   if(engaged('window'))change('window')
   if(!engaged('sash'))change('sash')
   tide('balcony')
@@ -76,20 +84,21 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
   tide(engaged('sash')?'window':'inside')
  }
  function exit(){
-  if(departure>0)return
-  departure=.001
-  if(reduced||arrived<1.17)inside()
+  if(ui.hidden||leaving)return
+  leaving=true;fish.disabled=true
+  if(reduced||arrived<=1.17)inside()
  }
  function start(){
-  if(departure>0||fish.disabled)return
-  if(document.activeElement!==fish)fish.focus({preventScroll:true})
+  if(ui.hidden||leaving||fish.disabled)return
+  // A disabled button loses focus, taking the dialogue's arrow keys with it.
+  ui.focus({preventScroll:true})
   index=next;spin=t=0;fish.disabled=true
   readout.textContent='';hint.textContent=wait;fish.textContent=wait
-  rig?.target()
   fx(234,.22,.11)
  }
  const ready=()=>index>=0&&t>=duration
  function drag(x:number,y:number){
+  if(ui.hidden||leaving)return
   if(ready())spin+=x*2.7
   else{
    yaw=clamp(yaw-x,-.62,.62)
@@ -97,16 +106,14 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
   }
  }
  function advance(dt:number,keys:Set<string>,aim:T.Vector3){
-  if(!rig)return
+  if(!rig||ui.hidden||!(dt>0))return
   const side=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'))
   const vertical=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'))
   if(side||vertical)drag(dt*side,dt*vertical)
-  arrived=reduced?2.45:Math.min(2.45,arrived+dt)
-  if(departure>0){
-   departure+=dt
+  if(leaving){
    arrived=Math.max(1.17,arrived-dt*1.35)
    if(arrived<=1.17){inside();return}
-  }
+  }else arrived=reduced?2.45:Math.min(2.45,arrived+dt)
   // Align with the clear opening and let the blind and both wings finish
   // before passing through. Keep the outside look independent of walking.
   const approach=smoothstep(arrived,0,1.14),step=smoothstep(arrived,1.17,2.38)
@@ -122,7 +129,7 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
   eye.quaternion.slerpQuaternions(from,pose,approach)
   eye.getWorldDirection(aim);aim.add(eye.position)
   const visible=smoothstep(arrived,1.92,2.4)
-  if(visible===1&&index>=0&&t<duration){
+  if(!leaving&&visible===1&&index>=0&&t<duration){
    if(t===0)rig.target()
    const before=t
    t=reduced?duration:Math.min(duration,t+dt)
@@ -134,7 +141,7 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
     readout.textContent=names[index]
     hint.textContent=rotate;fish.textContent=cast;fish.disabled=false
     fx(587.33,.06,.36)
-    if(document.activeElement===document.body)fish.focus({preventScroll:true})
+    if(document.activeElement===ui||document.activeElement===document.body)fish.focus({preventScroll:true})
    }
   }
   rig.paint(t,index,spin,visible)

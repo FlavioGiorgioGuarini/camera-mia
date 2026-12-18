@@ -241,6 +241,11 @@ export function unwired(root:T.Group,glow:T.Texture,high:boolean,mild:boolean,as
  })
  const last=vec(),tip=vec(),goal=vec()
  const pelvisInverse=new T.Quaternion(),ankle=new T.Quaternion(),toe=new T.Euler(0,0,0,'YXZ')
+ // The hunt and silo sequence pass the visitor's ground anchor in eye.
+ // Resolve elevation in the posed collar so the attacker can lean past
+ // the visitor or look up from directly beneath the bridge.
+ const spine=[hips,lumbar,thorax,throat],aimInverse=new T.Quaternion(),socket=vec()
+ let nod=0,brace=0
  let previousYaw=0,turn=0,drive=0,weight=0,gasp=0,drag=0,glance=0
  let clock=0,gait=0,breath=0,crouch=0,climb=0,jerk=0,freeze=0,tilt=0,lean=0,alert=0,plant=0
  function pose(dt:number,h:number,moving:boolean,attack:number,tension:number,running:boolean,still:boolean,d:number,
@@ -292,12 +297,19 @@ export function unwired(root:T.Group,glow:T.Texture,high:boolean,mild:boolean,as
   const spread=.14*strain+.31*draw+.43*change+.18*split
   const corona=mode==='hide'||mode==='shift'?.12:mode==='retreat'?.3:1
   sight(clock,alert,glance,spread,calm,freeze,corona*(1-smoothstep(d/scale,9,18)))
-  const lift=climb*Math.min(1.7,(state?.tree?.height??h*2)/scale*.5)
+  // The bridge sequence already raises the root at the silo wall. Keep
+  // only the last push over the lip and brace the spine against the wall.
+  const bridge=!road&&state&&!state.tree&&state.climb>0&&mode!=='hide'
+  const lift=climb*(bridge ? .49 : Math.min(1.7,(state?.tree?.height??h*2)/scale*.5))
   const sag=.044+.055*walk+.39*crouch+.035*sin(2*gait)*walk
   hips.position.set(.024*sin(phase)*walk+.061*weight,1.51-sag+lift,-.066*crouch)
   hips.rotation.set(.08*crouch,.12*sin(phase)*walk-.082*turn,.034*sin(phase)*walk+.041*weight)
   lumbar.rotation.set(.13+.44*crouch+.22*attack+.112*tension+.012*inhale,.075*sin(clock*.51)-.082*turn,-.074+.065*cos(phase)*walk-.084*weight)
   thorax.rotation.set(.18+.58*crouch+.27*attack+.17*change,.22*lean-.162*sin(phase)*walk-.106*drift*attack,.098-.15*change+.014*inhale+.057*turn)
+  if(bridge){
+   lumbar.rotation.x-=.19*climb
+   thorax.rotation.x-=(.16+.2*change)*climb
+  }
   const width=1+.018*inhale+.036*strain+.053*draw+.113*change+.039*split
   thorax.scale.set(width,1+.012*inhale,1+.038*inhale-.079*draw)
   // The collar stretches out of the rib cage first. Compensate for the
@@ -312,6 +324,32 @@ export function unwired(root:T.Group,glow:T.Texture,high:boolean,mild:boolean,as
   if(mesh.morphTargetInfluences)mesh.morphTargetInfluences[0]=gasp*(mild?.28:1)
   const reach=clamp((d-.58)/scale,0,1.7)
   if(attack>.2&&reach<1.33)hips.position.z-=attack*(1.33-reach)*.65
+  // The road uses camera and car anchors with a separate scripted pose.
+  if(road||!eye||!state||fade>.96)nod=brace=0
+  else{
+   const attentive=mode==='chase'||mode==='stalk'||mode==='coil'||mode==='attack'||mode==='observe'
+   let offset=0,yawOffset=0
+   if(attentive){
+    const dx=eye.x-body.position.x,dz=eye.z-body.position.z
+    // 1.64 is the forest camera height. No world-matrix update is needed.
+    goal.set(co*dx-si*dz,eye.y+1.64-body.position.y,si*dx+co*dz).divideScalar(scale)
+    for(const bone of spine)goal.sub(bone.position).applyQuaternion(aimInverse.copy(bone.quaternion).invert()).divide(bone.scale)
+    socket.set(-.02,.156,.119).multiply(skull.scale).applyQuaternion(skull.quaternion)
+    goal.sub(skull.position).sub(socket)
+    const pitch=atan2(-goal.y,Math.max(.05,goal.z))
+    const lock=1-smoothstep(Math.abs(track),.74,1.05)
+    offset=clamp(pitch-skull.rotation.x,-1.34,.93)*lock*(beam||bridge ? .94 : .84)
+    if(bridge)yawOffset=clamp(atan2(goal.x,Math.hypot(goal.y,goal.z))-skull.rotation.y,-.59,.59)*lock
+   }
+   if(reset)nod=brace=0
+   if(mode!=='freeze'){
+    nod=damp(nod,offset,calm?4.1:7.8,dt)
+    brace=damp(brace,yawOffset,calm?4.1:7.8,dt)
+   }
+   throat.rotation.x+=.37*nod
+   skull.rotation.x+=.63*nod
+   skull.rotation.y+=brace
+  }
   pelvisInverse.copy(hips.quaternion).invert()
   for(const [index,k] of feet.entries()){
    const {s,tag,shadow}=k
@@ -364,6 +402,15 @@ export function unwired(root:T.Group,glow:T.Texture,high:boolean,mild:boolean,as
    bones['arm'+tag].rotation.set(-.39+.29*swing-1.32*reachArm-.29*change-climb*(1.79+.32*s*sin(clock*3.1))-.5*crouch,
     -.16*s+.12*inhale-.14*turn,s*(.066+.23*tension+.088*draw+.248*change+.17*crouch+.1*trail))
    bones['ulna'+tag].rotation.set(-.22-.38*tension-.32*k.carry-.64*climb-.32*crouch,.11*s+.15*trail,.07*s)
+   if(bridge){
+    // Pull up against the silo. Keep the elbow below the planks instead
+    // of reaching through them with the tree-climbing animation.
+    const brace=smoothstep(climb,.16,.52)
+    const arm=bones['arm'+tag].rotation,forearm=bones['ulna'+tag].rotation
+    arm.x+=brace*(-.25+.14*s*sin(clock*3.1)-arm.x)
+    arm.z+=brace*(s*(.78+.12*s*cos(clock*3.1))-arm.z)
+    forearm.x+=brace*(-.86-.12*s*cos(clock*3.1)-forearm.x)
+   }
    bones['palm'+tag].rotation.set(.3-.52*k.grip+.18*cos(breath+s)+.28*trail,-.24*s,s*.16-.086*trail)
    for(let digit=0;digit<5;digit++){
     const name='digit'+tag+digit

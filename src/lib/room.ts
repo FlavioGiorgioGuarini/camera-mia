@@ -257,11 +257,11 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  dialog.append(sill)
  const sash=button('',()=>change('sash')),shade=button('',()=>change('window')),hour=button('',()=>change('lamp'))
  const trip=fishing(dialog,s,c,targets.window,reduced,t,engaged,moveStudio,()=>{
-  keys.clear();focus('window');terrace.focus({preventScroll:true})
+  cancelInput();focus('window');terrace.focus({preventScroll:true})
  })
  function balcony(){
   if(mode==='balcony'||crossing)return
-  dismissWalkTip();resetSensors();keys.clear()
+  dismissWalkTip();resetSensors();cancelInput()
   targets.chair.userData.seated=false
   selected='';mode='balcony';free=detour=false
   putDown('');syncControls();trip.enter()
@@ -414,6 +414,9 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  let touch:{id:number,x:number,y:number,px:number,py:number,drag:boolean,water?:boolean}|undefined
  const hands=new Map<number,{n:number}|{input:boolean,index:number,x:number,y:number,v:number}>()
+ function cancelInput(){
+  touch=undefined;hands.clear();stopWalk()
+ }
  function beginLook(e:PointerEvent){
   touch={id:e.pointerId,x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,drag:false}
  }
@@ -421,7 +424,12 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(e.button!==0||crossing)return
   if(document.activeElement===level.select)level.select.blur()
   el.setPointerCapture(e.pointerId)
-  if(mode==='balcony'){beginLook(e);return}
+  if(mode==='balcony'){
+   // A second finger must never replace a drag and cast on release.
+   if(touch)touch.drag=true
+   else beginLook(e)
+   return
+  }
   if(!dialog.classList.contains('clean')){
    const hit=pick(e),n=padAt(hit)
    if(hit?.object.userData.liquid&&hit.uv){
@@ -500,6 +508,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    e.preventDefault();if(!e.repeat)clean(!hidden);return
   }
   if(mode==='balcony'){
+   if(e.code==='Space'&&e.target instanceof HTMLButtonElement&&!e.target.hasAttribute('data-cast'))return
    if(k==='e'||e.code==='Space'){e.preventDefault();if(!e.repeat)trip.start()}
    else if(movingKeys.includes(k)){e.preventDefault();keys.add(k)}
    return
@@ -508,8 +517,8 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   e.preventDefault();setFree();keys.add(k)
  }
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
- window.addEventListener('blur',stopWalk)
- window.addEventListener('pagehide',stopWalk)
+ window.addEventListener('blur',cancelInput)
+ window.addEventListener('pagehide',cancelInput)
  const panel=document.getElementById('card') as HTMLDialogElement
  let paneOffset=0,paneRise=0,zoom=1,running=false,frame=0,lastTime=0
  function setProfile(mode:Profile){
@@ -777,7 +786,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   focus('mirror');motionPath.update(2,c.position,aim,goal,look)
  }
  function pause(){
-  running=false;cancelAnimationFrame(frame);stopWalk();resetSensors()
+  running=false;cancelAnimationFrame(frame);cancelInput();resetSensors()
   gate?.cancel();unmask()
  }
  function resume(){

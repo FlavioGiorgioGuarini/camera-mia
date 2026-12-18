@@ -374,14 +374,16 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
       // hitbox is kept out of the platform controller until dismount.
       above+=f.dt
       ascent=T.MathUtils.damp(ascent,upper.danger,upper.danger>ascent?11:3.3,f.dt)
-      const under=ascent
+      // Crest the deck before the grip window closes. The rope still
+      // follows the original load curve and the input deadline is unchanged.
+      const under=ascent*(2-ascent)
       const side=upper.side
       const veil=ease(upper.y,1.9,3.8)*(1-ease(upper.y,6,9))
       if(upper.y>=4){
         // Keep the same wall even when the walker crosses the centre line.
         // Feet follow the masonry, with the head cresting the deck at the hit.
         const height=15.4-stature*1.01
-        jaw.position.set(20+wallSide*(.87+.08*Math.sin(f.time*2)),.14+under*height,-32.8-under*.51)
+        jaw.position.set(20+wallSide*(1.08+.08*Math.sin(f.time*2)),.14+under*height,-32.8+under*(.128*stature-.51))
         jaw.rotation.y=Math.atan2(p.x-jaw.position.x,p.z-jaw.position.z)
       }else jaw.position.copy(ambushPoint)
       // The visitor can see it ascend the industrial structure from either side.
