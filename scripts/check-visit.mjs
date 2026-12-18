@@ -81,4 +81,33 @@ try{
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('cm.crossing.1')).data.count),1)
  assert.deepEqual(errors,[])
  console.log('Master 4, radial controls, four stops, twelve parts, reduced motion, trophy and Esc passed')
+ // Both the pin in the room and the "String lights" button are inspections.
+ const garland=p.locator('#body [data-channel="garland"] button')
+ const keys=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('cm.trophies.2')).earned)
+ const enterLamp=async()=>{
+  await p.click('#menu')
+  await p.locator('#body button').filter({hasText:/^Luci dello studio$/}).click()
+  await garland.waitFor()
+ }
+ await p.evaluate(()=>{window.lightAwards=[];window.addEventListener('cm:trophy',event=>window.lightAwards.push(event.detail))})
+ await enterLamp()
+ assert((await keys())['room.lamp']>0)
+ assert(!Object.hasOwn(await keys(),'room.garland'))
+ await p.locator('#body .lampDetail').click()
+ assert(!Object.hasOwn(await keys(),'room.garland'))
+ await garland.click()
+ assert.equal(await garland.getAttribute('aria-pressed'),'true')
+ const when=(await keys())['room.garland']
+ assert(when>0,'String lights close-up did not count toward room collection')
+ await garland.click()
+ await garland.click()
+ await p.keyboard.press('Escape')
+ await enterLamp()
+ await garland.click()
+ assert.equal((await keys())['room.garland'],when)
+ assert.deepEqual(await p.evaluate(()=>window.lightAwards),[45,47])
+ await p.keyboard.press('Escape')
+ assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('cm.crossing.1')).data.count),1)
+ console.log('Both light inspections counted once without unlocking the cable on lens zoom')
+ assert.deepEqual(errors,[])
 }finally{await browser.close()}

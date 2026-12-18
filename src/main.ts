@@ -590,7 +590,12 @@ function openObject(id:string,fromLink=false){
    touchSound('lamp',dark,148)
    if(studio)studio.act('lamp')
    else document.body.classList.toggle('night',dark)
-  },studio?view=>studio.focus(view):undefined,wire)
+  },studio?view=>{
+   studio.focus(view)
+   // The mixer can inspect either object without opening another card.
+   // Magnifying the lens still belongs to the lamp.
+   if(view!=='lens')award('object',view)
+  }:undefined,wire)
   break
  }
  case 'tape':case 'ring':{
