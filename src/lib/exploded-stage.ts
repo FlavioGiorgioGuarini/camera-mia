@@ -29,6 +29,18 @@ export function inspectionLight(parts:{node:T.Group}[]){
        float d = abs(gl_FragCoord.y * mxScan.y - mxScan.x);
        float line = 1.0 - smoothstep(0.0015,0.008,d);
        float wake = 1.0 - smoothstep(0.0,0.085,d);
+       // Two broad photographic strip lights in view space. The surface
+       // normal moves their reflections as the pieces turn. Blur the edges
+       // by the local finish, preserving the relief of the rubber grips.
+       vec3 ray = reflect(vec3(0.,0.,-1.),normal);
+       float gloss = 1.0 - roughnessFactor;
+       float width = .036 + .39 * roughnessFactor;
+       float soft = 1.0 - smoothstep(.015,width,abs(ray.x-.35*ray.y+.48));
+       float edge = 1.0 - smoothstep(.02,width,abs(ray.y+.19*ray.x-.19));
+       soft *= smoothstep(-.44,.45,ray.z);
+       edge *= smoothstep(.4,.96,ray.x);
+       vec3 bounce = vec3(.92,.97,1.)*soft + vec3(.47,.78,.96)*edge;
+       outgoingLight += bounce * (.014+.16*gloss*gloss+.066*rim);
        outgoingLight *= 1.0 - mxFocus.z;
        outgoingLight += vec3(0.075,0.66,0.62) * (line*0.52 + wake*(0.055+rim*0.14) + mxFocus.y*(0.019+rim*0.14));
        outgoingLight += vec3(1.0,0.51,0.13) * mxFocus.x * (0.18 + rim*0.65);
@@ -81,6 +93,36 @@ export function workSurface(){
  plate.rotation.x=-Math.PI*.5
  plate.renderOrder=-2
  return plate
+}
+
+// One screen-aligned backdrop, independent of the model's bounds and picks.
+// The graduated light follows the lift and returns on the same path.
+export function cyclorama(){
+ const mesh=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+  depthTest:false,depthWrite:false,
+  uniforms:{phase:{value:0},aspect:{value:1}},
+  vertexShader:`varying vec2 p;
+   void main(){p=position.xy;gl_Position=vec4(position.xy,.9999,1.);}`,
+  fragmentShader:`varying vec2 p;
+   uniform float phase,aspect;
+   void main(){
+    vec2 uv=vec2(p.x*aspect,p.y);
+    vec2 u=(uv-vec2(-.19,.82-1.08*phase))*vec2(1.,.75);
+    float falloff=exp(-dot(u,u)*1.3);
+    vec3 base=vec3(.0026,.0048,.0076);
+    vec3 light=vec3(.034,.079,.102)*falloff;
+    vec2 v=uv-vec2(.55,.28);
+    vec3 back=vec3(.049,.031,.019)*exp(-dot(v,v)*2.5);
+    vec3 c=base+(light+back)*smoothstep(.0,.32,phase);
+    gl_FragColor=vec4(c,1.);
+    #include <colorspace_fragment>
+    float dither=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+    gl_FragColor.rgb+=(dither-.5)/255.;
+   }`
+ }))
+ mesh.frustumCulled=false
+ mesh.renderOrder=-10
+ return mesh
 }
 
 export function blueprint(canvas:HTMLCanvasElement){
@@ -142,9 +184,10 @@ export function blueprint(canvas:HTMLCanvasElement){
   const half=Math.ceil(sorted.length/2)
   for(const right of [false,true]){
    const bank=sorted.slice(right?half:0,right?sorted.length:half).sort((a,b)=>a.y-b.y)
-   const start=small?154:127
+   // Keep the first desktop callout below the live unlock banner.
+   const start=small?154:188,end=small?154:102
    bank.forEach((s,j)=>{
-    const y=start+j*(h-2*start)/Math.max(bank.length-1,1)
+    const y=start+j*(h-start-end)/Math.max(bank.length-1,1)
     label({...s,text:labels[s.index]||''},y,right,alpha,small)
    })
   }

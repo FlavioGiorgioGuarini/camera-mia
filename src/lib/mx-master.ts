@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {solderMask} from './mx-board.ts'
 
 // Original visual reconstruction. Only the envelope is dimensioned.
 // The sections, hidden surfaces and distribution of parts are illustrative,
@@ -180,7 +181,9 @@ export function mxMaster(lite:boolean){
    const hole=new T.Path();hole.absarc(x,z,r,0,2*pi,false);shape.holes.push(hole)
   }
   const g=new T.ExtrudeGeometry(shape,{depth:h,steps:1,bevelEnabled:false,curveSegments:lite?6:12})
-  add(node,g.rotateX(pi/2).translate(0,y+h,0),mat,color)
+  g.rotateX(pi/2).translate(0,y+h,0)
+  if(node.userData.mxPart==='mainboard')add(node,g,solderMask(g,holes,lite),0xffffff)
+  else add(node,g,mat,color)
  }
  function light(parent:T.Group,pos:Triple,r:number){
   const lamp=new T.Mesh(new T.SphereGeometry(r,10,6),new T.MeshBasicMaterial({color:0xabfc6c,toneMapped:false}))
@@ -520,7 +523,7 @@ export function mxMaster(lite:boolean){
  for(let i=0;i<3;i++)mark(frame,String(i+1),3+i*6,.95,16,.47,true)
 
  // The board silhouette and component families follow visual references.
- // Small features are indicative only, without simulated electrical routing.
+ // The mask and small features are illustrative, not an electrical diagram.
  const pcb=part('mainboard'),pack=part('battery'),switches=part('switches'),ribbon=part('ribbon')
  const vias:Triple[]=[[-4,-39,1.5],[21,-27,1.3],[22.5,34,1.33],[-3,35,1.35],[-5,6,.86]]
  flat(pcb,board,enamel,[[-8.5,-43],[-5,-46],[19,-46],[19,-41],[26.5,-41],[26.5,-4],[23.5,-4],[23.5,5],
@@ -535,8 +538,11 @@ export function mxMaster(lite:boolean){
  box(pcb,board,shadow,[8,9.3,-10],[7.2,1.19,7.2],.16)
  disc(pcb,steel,nickel,[5.6,9.92,-12.4],.34,.1)
  for(let i=0;i<(lite?20:52);i++){
-  const x=i<15?22.2+i%2*1.6:-4.6+(i%4)*1.25,z=i<15?-34+Math.floor(i/2)*3.1:-15+Math.floor((i-15)/4)*2
-  box(pcb,steel,nickel,[x,8.93,z],[.78,.44,1.29])
+  // The final bank sits under the pack, clear of the larger lands at z=1.6.
+  // The fifth component sits outside the plated bore at (21, -27).
+  const x=i===4?25.1:i<15?22.2+i%2*1.6:i>=47?17.7+(i-47)*1.29:-4.6+(i%4)*1.25
+  const z=i<15?-34+Math.floor(i/2)*3.1:i>=47?23:-15+Math.floor((i-15)/4)*2
+  box(pcb,steel,nickel,[x,8.915,z],[.78,.48,1.29])
   box(pcb,board,i%4?0x997850:slate,[x,9.04,z],[.84,.5,.95])
  }
  for(const [x,z] of [[15,-6],[2,33],[21,11]]){
@@ -555,10 +561,19 @@ export function mxMaster(lite:boolean){
  }
  box(pcb,steel,0x797b7c,[6,7.91,-57.7],[10,3.76,4.32],.59)
  // Small solder lands, registration holes and mask around the radio.
+ function solder(x:number,z:number,w:number,d:number){
+  const pad=new T.BoxGeometry(w,.28,d)
+  const p=pad.attributes.position
+  for(let i=0;i<p.count;i++)if(p.getY(i)>0)
+   p.setXYZ(i,.61*p.getX(i),p.getY(i),.61*p.getZ(i))
+  pad.computeVertexNormals()
+  pad.translate(x,8.805,z)
+  add(pcb,pad,steel,0xc0c6c4,(_,y)=>.7+.3*ease(y,8.7,8.94))
+ }
  for(let j=0;j<10;j++)for(const d of [-1,1]){
   const offset=(j-4.5)*.622
-  box(pcb,steel,0x939998,[8+3.77*d,8.83,-10+offset],[.56,.19,.33])
-  box(pcb,steel,0x939998,[8+offset,8.83,-10+3.77*d],[.33,.19,.56])
+  solder(8+3.77*d,-10+offset,.69,.377)
+  solder(8+offset,-10+3.77*d,.377,.69)
  }
  for(const x of [1.71,18.62,20.15]){
   for(let j=0;j<7;j++){
@@ -570,7 +585,7 @@ export function mxMaster(lite:boolean){
  for(const x of [-3.6,18.2]){
   for(let j=0;j<3;j++){
    const z=1.6+j*1.52
-   box(pcb,steel,nickel,[x,8.98,z],[2,.45,.84])
+   box(pcb,steel,nickel,[x,8.94,z],[2,.53,.84])
    box(pcb,board,j===2?coal:0xab9570,[x,9.1,z],[1.33,.5,.92])
   }
  }
@@ -594,7 +609,7 @@ export function mxMaster(lite:boolean){
  }
  mark(pack,'3.85V',9,18.74,18.4,.61)
  mark(pack,'650 MAH',9,18.74,23,.51)
- mark(pack,'2.51 WH',9,18.74,27.7,.51)
+ mark(pack,'2.5 WH',9,18.74,27.7,.51)
  for(const d of [-1,1]){
   const x=9+d*15
   const level=d===1?18.5:21.3
@@ -720,8 +735,13 @@ export function mxMaster(lite:boolean){
    clicks[j].position.set(0,33*(1-Math.cos(angle))-16*Math.sin(angle),-16*(1-Math.cos(angle))-33*Math.sin(angle))
   }
   roller.position.y=22.9-.83*taps.middle
-  roller.rotation.x+=spin*dt;thumbRoll.rotation.z+=roll*dt
-  spin*=Math.exp(-dt*(ratchet?16:4.7));roll*=Math.exp(-9*dt)
+  // Integrate the decaying angular speed over each frame, including in
+  // ratchet mode. A detent must travel equally far at 20 and 120 Hz.
+  const drag=ratchet?16:4.7
+  const nextSpin=spin*Math.exp(-dt*drag),nextRoll=roll*Math.exp(-9*dt)
+  roller.rotation.x+=(spin-nextSpin)/drag
+  thumbRoll.rotation.z+=(roll-nextRoll)/9
+  spin=nextSpin;roll=nextRoll
   mode.position.y=top(9,-9.6).y-.64*taps.mode
   aux[0].position.x=-19.35+.76*taps.forward
   aux[1].position.x=-19.69+.76*taps.back

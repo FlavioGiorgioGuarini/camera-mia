@@ -4,7 +4,7 @@ import {mxMaster,mxControlName,mxPartName,type MxControl} from './mx-master.ts'
 import type {Board} from './m96-model'
 import {switches} from './m96-layout.ts'
 import {mxTour} from './mx-tour.ts'
-import {blueprint,workSurface,inspectionLight} from './exploded-stage.ts'
+import {blueprint,workSurface,inspectionLight,cyclorama} from './exploded-stage.ts'
 
 type Mouse=ReturnType<typeof mxMaster>
 type Part={node:T.Group,hidden:boolean}
@@ -108,6 +108,8 @@ export function partsView(renderer:T.WebGLRenderer,rig:Mouse|Board,reduced:boole
  const canvas=document.createElement('canvas'),out=canvas.getContext('2d',{alpha:false})!
  canvas.width=1400;canvas.height=840;canvas.tabIndex=0
  const surface=mouse?workSurface():undefined,plate=mouse?blueprint(canvas):undefined
+ const backdrop=mouse?cyclorama():undefined
+ if(backdrop)stage.add(backdrop)
  if(surface){
   model.add(surface)
   // A softer neutral key leaves the grooves of both metal wheels visible.
@@ -187,6 +189,13 @@ export function partsView(renderer:T.WebGLRenderer,rig:Mouse|Board,reduced:boole
    surface.visible=fraction<.4&&selection<0&&pitch>0
   }
   arrange(spread,selection,xray)
+  if(backdrop){
+   backdrop.visible=fraction>0
+   backdrop.material.uniforms.aspect.value=width/height
+   backdrop.material.uniforms.phase.value=fraction
+   rim.position.set(.66-.46*flight,.34+.53*flight,-.81)
+   rim.intensity=2.86+1.62*flight+.42*k
+  }
   if(plate&&light){
    const hot=plate.active()
    if(selection>=0||fraction<1||(shot?!shot.members.includes(hot):magnification>1.19))plate.hover(-1,-1)

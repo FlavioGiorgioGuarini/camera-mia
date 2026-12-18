@@ -117,6 +117,17 @@ for(const lite of [true,false]){
  assert.notEqual(wheel(copy.model).rotation.x,0)
  mouse.reset()
  assert.deepEqual(mouse.read(),{on:true,slot:0,ratchet:false})
+ const thumb=mouse.root.getObjectByName('thumb').children.find(o=>o.userData.mxControl==='thumbWheel')
+ for(const hz of [20,30,60,120])for(const ratchet of [false,true]){
+  mouse.reset();mouse.tick(0)
+  if(ratchet)mouse.input('mode')
+  mouse.input('wheel');mouse.input('thumbWheel',-1)
+  for(let i=1;i<=hz;i++)mouse.tick(i/hz)
+  const drag=ratchet?16:4.7
+  close(wheel(mouse.root).rotation.x,9*(1-Math.exp(-drag))/drag)
+  close(thumb.rotation.z,-7*(1-Math.exp(-9))/9)
+ }
+ mouse.reset()
  const grip=new Group()
  grip.add(mouse.root);mouse.root.position.y=-.025
  for(let i=0;i<=24;i++){

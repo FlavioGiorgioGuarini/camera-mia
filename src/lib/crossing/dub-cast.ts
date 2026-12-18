@@ -105,6 +105,19 @@ const cast:Record<number,Record<string,Cast>>={
      3.73667
     ]
    }
+  },
+  "zh-Hans": {
+   "bank": "dub/cast-1-zh-Hans-0fc9e50c58",
+   "lines": {
+    "satnav": [
+     0.16,
+     2.56
+    ],
+    "fault": [
+     3.04,
+     2.96
+    ]
+   }
   }
  },
  "2": {
@@ -209,6 +222,19 @@ const cast:Record<number,Record<string,Cast>>={
     "bass": [
      2.768,
      2.58
+    ]
+   }
+  },
+  "zh-Hans": {
+   "bank": "dub/cast-2-zh-Hans-0899d134cf",
+   "lines": {
+    "legion": [
+     0.16,
+     2.178
+    ],
+    "bass": [
+     2.658,
+     2.88
     ]
    }
   }
@@ -413,6 +439,31 @@ const cast:Record<number,Record<string,Cast>>={
      1.67
     ]
    }
+  },
+  "zh-Hans": {
+   "bank": "dub/cast-3-zh-Hans-cf540f68aa",
+   "lines": {
+    "stare": [
+     0.16,
+     2.04
+    ],
+    "ticket": [
+     2.52,
+     1.878
+    ],
+    "name": [
+     4.718,
+     1.4
+    ],
+    "hours": [
+     6.438,
+     2.03
+    ],
+    "here": [
+     8.788,
+     1.22
+    ]
+   }
   }
  },
  "5": {
@@ -517,6 +568,19 @@ const cast:Record<number,Record<string,Cast>>={
     "erasure": [
      2.9,
      3.41
+    ]
+   }
+  },
+  "zh-Hans": {
+   "bank": "dub/cast-5-zh-Hans-936883f8e8",
+   "lines": {
+    "margin": [
+     0.16,
+     2.53
+    ],
+    "erasure": [
+     3.01,
+     3.0
     ]
    }
   }
@@ -1265,6 +1329,99 @@ const cast:Record<number,Record<string,Cast>>={
      3.55309
     ]
    }
+  },
+  "zh-Hans": {
+   "bank": "dub/cast-6-zh-Hans-aa7481c59c",
+   "lines": {
+    "haze": [
+     0.16,
+     3.22
+    ],
+    "reply": [
+     3.7,
+     2.72
+    ],
+    "open": [
+     6.74,
+     2.03
+    ],
+    "third": [
+     9.09,
+     2.94
+    ],
+    "pineal": [
+     12.35,
+     6.29
+    ],
+    "gift": [
+     18.96,
+     2.46
+    ],
+    "mirror": [
+     21.74,
+     1.48
+    ],
+    "way": [
+     23.54,
+     0.8
+    ],
+    "mach1": [
+     24.66,
+     0.69
+    ],
+    "mach2": [
+     25.67,
+     0.68
+    ],
+    "mach3": [
+     26.67,
+     0.79
+    ],
+    "mach4": [
+     27.78,
+     0.84
+    ],
+    "mach5": [
+     28.94,
+     0.72
+    ],
+    "mach6": [
+     29.98,
+     0.72
+    ],
+    "mach7": [
+     31.02,
+     0.81
+    ],
+    "mach8": [
+     32.15,
+     0.68
+    ],
+    "mach9": [
+     33.15,
+     0.74
+    ],
+    "mach10": [
+     34.21,
+     0.76
+    ],
+    "first": [
+     35.29,
+     3.45
+    ],
+    "afterFirst": [
+     39.06,
+     2.3
+    ],
+    "second": [
+     41.68,
+     1.6
+    ],
+    "afterSecond": [
+     43.6,
+     3.53704
+    ]
+   }
   }
  },
  "7": {
@@ -1403,6 +1560,23 @@ const cast:Record<number,Record<string,Cast>>={
      4.48
     ]
    }
+  },
+  "zh-Hans": {
+   "bank": "dub/cast-7-zh-Hans-ae6dbada66",
+   "lines": {
+    "save": [
+     0.16,
+     3.21
+    ],
+    "home": [
+     3.69,
+     2.76
+    ],
+    "echo": [
+     6.77,
+     2.76
+    ]
+   }
   }
  },
  "8": {
@@ -1475,6 +1649,15 @@ const cast:Record<number,Record<string,Cast>>={
     "door": [
      0.16,
      2.51
+    ]
+   }
+  },
+  "zh-Hans": {
+   "bank": "dub/cast-8-zh-Hans-c7f93b4ef1",
+   "lines": {
+    "door": [
+     0.16,
+     5.47
     ]
    }
   }
@@ -1837,6 +2020,51 @@ const cast:Record<number,Record<string,Cast>>={
     "theatre.10": [
      92.052,
      15.478
+    ]
+   }
+  },
+  "zh-Hans": {
+   "bank": "dub/cast-9-zh-Hans-bcb24d976c",
+   "lines": {
+    "theatre.01": [
+     0.16,
+     6.388
+    ],
+    "theatre.02": [
+     6.868,
+     3.048
+    ],
+    "theatre.03": [
+     10.236,
+     22.988
+    ],
+    "theatre.04": [
+     33.544,
+     7.408
+    ],
+    "theatre.05": [
+     41.272,
+     9.898
+    ],
+    "theatre.06": [
+     51.49,
+     1.608
+    ],
+    "theatre.07": [
+     53.418,
+     9.498
+    ],
+    "theatre.08": [
+     63.236,
+     12.118
+    ],
+    "theatre.09": [
+     75.674,
+     8.668
+    ],
+    "theatre.10": [
+     84.662,
+     10.348
     ]
    }
   }
