@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Group,Box3,Vector3,Mesh} from 'three'
+import {Group,Box3,Vector3,Mesh,ShaderLib} from 'three'
 import {assembly} from '../src/lib/parts-view.ts'
 import {mxMaster,mxControlName,mxPartName} from '../src/lib/mx-master.ts'
 import {mxNotes} from '../src/lib/mx-notes.ts'
@@ -27,7 +27,7 @@ function snapshot(node){
 }
 function exercise(rig,n){
  const live=snapshot(rig.root)
- const {arrange,parts,model,ghost}=assembly(rig)
+ const {arrange,parts,model,ghost,light}=assembly(rig)
  assert.equal(parts.length,n)
  arrange(0,-1,false)
  const initial=snapshot(model)
@@ -52,7 +52,7 @@ function exercise(rig,n){
  arrange(0,-1,false)
  assert.deepEqual(snapshot(model),initial)
  assert.deepEqual(snapshot(rig.root),live)
- return {arrange,model,parts}
+ return {arrange,model,parts,light}
 }
 for(const lite of [true,false]){
  const board=m96(new Group(),lite,false,'en')
@@ -75,6 +75,31 @@ for(const lite of [true,false]){
  const size=box.getSize(new Vector3())
  close(size.x,.08835);close(size.y,.0508);close(size.z,.12815);close(box.min.y,0)
  const copy=exercise(mouse,12)
+ const materials=new Set()
+ mouse.root.traverse(o=>{if(o.isMesh)materials.add(o.material)})
+ const signals=copy.parts.map(({node})=>{
+  let signal
+  node.traverse(o=>{
+   if(!o.isMesh||!o.material.isMeshStandardMaterial)return
+   assert(!materials.has(o.material),'Lighting must not tint the real desk')
+   const shader={fragmentShader:ShaderLib.standard.fragmentShader,uniforms:{}}
+   o.material.onBeforeCompile(shader)
+   assert(shader.fragmentShader.includes('mxScan.x'))
+   if(signal)assert.equal(shader.uniforms.mxFocus.value,signal.focus)
+   signal={focus:shader.uniforms.mxFocus.value,scan:shader.uniforms.mxScan.value}
+  })
+  assert(signal)
+  return signal
+ })
+ for(let i=0;i<12;i++){
+  copy.light(840,1,i)
+  assert.deepEqual(signals.map(s=>s.focus.x),signals.map((_,n)=>Number(i===n)))
+ }
+ copy.light(840,.5,-1,{members:[2,4,6],mix:1})
+ assert.deepEqual(signals.map(s=>s.focus.y),signals.map((_,n)=>Number([2,4,6].includes(n))))
+ assert(signals.every(s=>s.scan.x>0&&s.scan.x<1))
+ copy.light(840,0,-1)
+ assert(signals.every(s=>s.focus.length()===0&&s.scan.x>1))
  const stages=Array.from({length:41},(_,i)=>i/40)
  const transforms=f=>{
   copy.arrange(f,-1,false)

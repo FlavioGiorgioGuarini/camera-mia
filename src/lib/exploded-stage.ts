@@ -7,6 +7,50 @@ type Caption=Spot&{text:string}
 const tint='#a4f6ed',paper='#edf9fa',gold='#ffd392'
 const number=(i:number)=>String(i+1).padStart(2,'0')
 
+// Inspect the real, depth-tested surface. The desk and the inspection
+// model share textures and buffers, but never share lighting uniforms.
+export function inspectionLight(parts:{node:T.Group}[]){
+ const scan={value:new T.Vector2(-1,1)}
+ const signals=parts.map(({node})=>{
+  const light={value:new T.Vector3()}
+  const copies=new Map<T.MeshStandardMaterial,T.MeshStandardMaterial>()
+  node.traverse(mesh=>{
+   if(!(mesh instanceof T.Mesh)||!(mesh.material instanceof T.MeshStandardMaterial))return
+   const base=mesh.material
+   let copy=copies.get(base)
+   if(!copy){
+    copy=base.clone()
+    copy.onBeforeCompile=shader=>{
+     shader.uniforms.mxScan=scan
+     shader.uniforms.mxFocus=light
+     shader.fragmentShader='uniform vec2 mxScan;\nuniform vec3 mxFocus;\n'+shader.fragmentShader
+      .replace('#include <opaque_fragment>',`
+       float rim = pow(1.0 - clamp(abs(normal.z),0.0,1.0),2.0);
+       float d = abs(gl_FragCoord.y * mxScan.y - mxScan.x);
+       float line = 1.0 - smoothstep(0.0015,0.008,d);
+       float wake = 1.0 - smoothstep(0.0,0.085,d);
+       outgoingLight *= 1.0 - mxFocus.z;
+       outgoingLight += vec3(0.075,0.66,0.62) * (line*0.52 + wake*(0.055+rim*0.14) + mxFocus.y*(0.019+rim*0.14));
+       outgoingLight += vec3(1.0,0.51,0.13) * mxFocus.x * (0.18 + rim*0.65);
+       #include <opaque_fragment>`)
+    }
+    copies.set(base,copy)
+   }
+   mesh.material=copy
+  })
+  return light.value
+ })
+ return (height:number,progress:number,hovered:number,guide?:Focus)=>{
+  // Exactly one pass in either direction. Scrubbing uses the same phase.
+  scan.value.set(1.12-1.24*ease(progress,.09,.9),1/height)
+  const fade=guide?ease(guide.mix,.3,1):0
+  signals.forEach((value,i)=>{
+   const lit=guide?.members.includes(i)
+   value.set(i===hovered?1:0,lit?fade:0,i===hovered?0:Math.max(hovered>=0?.36:0,lit?0:fade*.65))
+  })
+ }
+}
+
 // A physical datum under the assembly. It tilts with the model, so lifting the
 // object off its contact patch stays legible when the user turns the camera.
 export function workSurface(){
@@ -138,6 +182,6 @@ export function blueprint(canvas:HTMLCanvasElement){
  function find(x:number,y:number){
   return hits.find(v=>x>=v.x&&x<=v.x+v.w&&y>=v.y&&y<=v.y+v.h)?.i
  }
- return {paint,find,configure(locale:string,names:string[]){labels=names;lang=locale},
+ return {paint,find,active:()=>active,configure(locale:string,names:string[]){labels=names;lang=locale;active=-1},
   hover(x:number,y:number){const before=active;active=find(x,y)??-1;return before!==active}}
 }

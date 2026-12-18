@@ -4,7 +4,7 @@ import {mxMaster,mxControlName,mxPartName,type MxControl} from './mx-master.ts'
 import type {Board} from './m96-model'
 import {switches} from './m96-layout.ts'
 import {mxTour} from './mx-tour.ts'
-import {blueprint,workSurface} from './exploded-stage.ts'
+import {blueprint,workSurface,inspectionLight} from './exploded-stage.ts'
 
 type Mouse=ReturnType<typeof mxMaster>
 type Part={node:T.Group,hidden:boolean}
@@ -81,6 +81,7 @@ export function assembly(rig:Mouse|Board){
   }
  }
  const ghost=new T.MeshBasicMaterial({color:0x97e9de,transparent:true,opacity:.085,depthWrite:false})
+ const light='parts' in rig?inspectionLight(parts):undefined
  const meshes:{mesh:T.Mesh,part:number,material:T.Material|T.Material[]}[]=[]
  parts.forEach(({node},part)=>node.traverse(o=>{
   if(o instanceof T.Mesh)meshes.push({mesh:o,part,material:o.material})
@@ -92,11 +93,11 @@ export function assembly(rig:Mouse|Board){
   })
   for(const p of meshes)p.mesh.material=selected>=0&&p.part!==selected&&ghosted?ghost:p.material
  }
- return {model,parts,arrange,ghost}
+ return {model,parts,arrange,ghost,light}
 }
 
 export function partsView(renderer:T.WebGLRenderer,rig:Mouse|Board,reduced:boolean,liftFromDesk?:(value:boolean)=>void){
- const {model,parts,arrange,ghost}=assembly(rig)
+ const {model,parts,arrange,ghost,light}=assembly(rig)
  const mouse='parts' in rig?rig:undefined,board='keys' in rig?rig:undefined
  const stage=new T.Scene(),camera=new T.OrthographicCamera(-1,1,.6,-.6,.01,4)
  camera.position.z=1.5
@@ -186,6 +187,11 @@ export function partsView(renderer:T.WebGLRenderer,rig:Mouse|Board,reduced:boole
    surface.visible=fraction<.4&&selection<0&&pitch>0
   }
   arrange(spread,selection,xray)
+  if(plate&&light){
+   const hot=plate.active()
+   if(selection>=0||fraction<1||(shot?!shot.members.includes(hot):magnification>1.19))plate.hover(-1,-1)
+   light(height,reduced?0:fraction,plate.active(),shot)
+  }
   // Present the click plates, then come back to the original annotated
   // angle at full spread. User orbit offsets and the keyboard are unchanged.
   const arc=mouse?k:0
