@@ -14,13 +14,15 @@ try{
  let held=0
  const panel=[]
  page.on('response',response=>{
+  if(response.url().includes('twingo.glb'))console.log('Twingo GLB',response.status(),response.headers()['content-length'])
   const path=new URL(response.url()).pathname
   if(path.includes('/garage/keypad'))panel.push([path.split('/').pop(),response.status()])
  })
  page.on('console',message=>{
   if(/GL_INVALID|WebGL: INVALID|Garage keypad|THREE.GLTFLoader: Couldn't load/.test(message.text()))issues.push(message.text())
  })
- page.on('pageerror',err=>issues.push(err.message))
+ page.on('pageerror',err=>{issues.push(err.message);console.error(err.message)})
+ page.on('console',msg=>{if(msg.type()==='error')console.error(msg.text().slice(0,200))})
  await page.route('**/crossing/garage/full-dodge.glb.gz.part01*',async request=>{
   held++
   await hold
@@ -69,7 +71,10 @@ try{
  await page.locator('.rm-panel strong').filter({hasText:'Twingo'}).waitFor()
  await key('Digit7')
  // The newly selected car must load without waiting for the Dodge response.
- await page.locator('.rm-record strong').filter({hasText:'Twingo'}).waitFor({timeout:40000})
+ await page.locator('.rm-record strong').filter({hasText:'Twingo'}).waitFor().catch(async err=>{
+  console.error('Inspection state',await page.locator('.rm-panel').allTextContents(),await page.locator('.cr-choices').allTextContents(),issues)
+  throw err
+ })
  const select=page.locator('.rm-slice select'),range=page.locator('.rm-slice input')
  const orbit=page.locator('.rm-orbit'),status=page.locator('.rm-slice small')
  const whole=await status.textContent()
