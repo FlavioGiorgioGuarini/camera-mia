@@ -9,7 +9,7 @@ type Point=[number,number,number]
 // between the enamel panels above the mirror and the left edge of the sill.
 export function trophies(scene:T.Scene,lite:boolean){
  const root=new T.Group()
- root.name='DOMAIN · CXI'
+ root.name='DOMAIN · CXX'
  root.userData.id='trophies'
  root.position.set(-.402,.575,-1.9)
  root.scale.setScalar(.001)
@@ -546,6 +546,89 @@ export function trophies(scene:T.Scene,lite:boolean){
   }
  }
 
+ // Reliefs for the optional discoveries. Keep the existing serial, alloy,
+ // reverse, mounts and locked treatment, even at the low geometry setting.
+ function discovery(id:number,alloy:number){
+  switch(id){
+   case 111:
+    box(steel,0,4,8,44,28,2)
+    for(let i=0;i<8;i++)box(ivory,5.25*(i-3.5),4,10,4.6,25,3)
+    for(const i of [-3,-1,0,1,3])box(ink,i*5.25,9,13,3,14,4)
+    break
+   case 112:
+    box(alloy,0,4,9,27,42,4)
+    box(ink,0,13,12,24,18,3)
+    for(const [x,y] of [[-6,17],[-6,9],[3,13]]){
+     disc(steel,x,y,14,3.8,2)
+     disc(ebony,x,y,15,2.7,2)
+     disc(mint,x-1,y+1,16,.8,1)
+    }
+    disc(ivory,9,18,14,1.3,1)
+    break
+   case 113:
+    box(ivory,0,4,9,36,36,3)
+    box(ink,0,4,11,30,30,2)
+    disc(gold,6,11,13,4,2)
+    for(let y=-6;y<=0;y+=6)box(mint,5,y,13,19,2,2)
+    relief(alloy,14,4,[-16,-12,-4,-17,-4,15,-16,20])
+    box(steel,-8,2,17,1.5,6,2)
+    break
+   case 114:
+    ring(steel,0,4,10,22,1.5)
+    for(let i=0;i<4;i++){
+     const a=i*pi/2
+     const x=12*Math.sin(a),y=4+12*Math.cos(a)
+     add(new T.SphereGeometry(1,n,radial).scale(6,10,2).rotateZ(-a+.39),alloy,x,y,10)
+    }
+    disc(ivory,0,4,13,5,4)
+    break
+   case 115:
+    relief(jade,10,4,[-10,-16,-5,9,5,9,10,-16])
+    box(mint,0,14,11,10,9,4)
+    relief(ivory,11,3,[-9,19,0,25,9,19])
+    for(const side of [-1,1])for(let i=-1;i<=1;i++)
+     rod(mint,1.1,[side*9,13+i*3,11],[side*(21-i*2),13+i*6,11])
+    box(steel,0,-16,10,29,3,4)
+    break
+   case 116:
+    for(let i=-1;i<=1;i++){
+     const x=i*14,y=i===0?10:1
+     oval(gold,x,y,11,6,9,4)
+     box(alloy,x,y-6,11,13,3,7)
+     disc(ivory,x,y-10,11,2,3)
+     ring(steel,x,y+10,10,2,1)
+    }
+    break
+   case 117:
+    for(let i=0;i<=10;i++){
+     const a=(i-5)*pi*.145,x=Math.sin(a),y=Math.cos(a)
+     rod(i>=8?mint:steel,1.1,[19*x,3+19*y,10],[24*x,3+24*y,10])
+    }
+    rod(gold,2.7,[0,3,11],[19,12,11],.6)
+    disc(ivory,0,3,13,4,4)
+    box(alloy,0,-11,11,17,3,3)
+    break
+   case 118:
+    box(steel,0,4,8,46,26,2)
+    for(let i=-4;i<=4;i++)for(const y of [-7,15])box(ink,i*5,y,10,3,2,2)
+    for(let i=-1;i<=1;i++){
+     const x=i*15
+     box(ink,x,4,10,13,17,2)
+     disc(gold,x+2,7,12,3,2)
+     rod(ivory,1.5,[x-4,-2,12],[x,3,12])
+     rod(ivory,1,[x,3,12],[x+4,0,12])
+    }
+    break
+   case 119:
+    disc(jade,0,4,9,12,4)
+    ring(mint,0,4,12,12,1,1,.48,-.4)
+    ring(ivory,0,4,12,24,1.3,1,.35,.48)
+    for(const x of [-18,18])for(const y of [-10,18])
+     add(new T.OctahedronGeometry(3.2),gold,x,y,10)
+    break
+  }
+ }
+
  function mintMedal(id:number,hidden:boolean){
   if(id===108&&!hidden)return above()
   if(id===109||id===110&&!hidden)return espresso(id===110)
@@ -578,6 +661,8 @@ export function trophies(scene:T.Scene,lite:boolean){
    box(steel,0,-1,12,30,20,5)
    disc(ink,0,2,15,3,2)
    box(ink,0,-2,15,3,8,1)
+  }else if(id>=111&&id<=119){
+   discovery(id,alloy)
   }else if(id<30){
    const code=numeral[chapter]
    if(!chapter){

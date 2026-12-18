@@ -1,3 +1,4 @@
+import {award} from '../awards-game'
 import {visitors} from './visitors'
 import * as T from 'three'
 import {planet,stars,sky,ship,group,shape,line,flare,mesh,put,neon,pigment,tau,V,ease,limit} from './orbit'
@@ -38,7 +39,7 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
  crack.scale.set(27,128,1)
  const rings=Array.from({length:7},(_,i)=>mesh(space,new T.TorusGeometry(2,.032,5,50),i%2?led:silver))
  const start=resume?.land?3:resume?.earth?2:0
- let phase=start,time=0,charge=0,side=0,count=0,started=false
+ let phase=start,time=0,charge=0,side=0,count=0,dodges=0,started=false
  w.cinematic=true
  const change=(n:number)=>{
   time=0;phase=n;started=false
@@ -82,7 +83,11 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
     const span=w.mild?3.7:2.63
     w.hud(t[1]+' · '+(count+1)+'/4',(dir>0?'→':'←')+'   '+Math.max(0,span-time).toFixed(1)+' s')
     if(time>=span){
-     if(side*dir<.22){w.hurt(w.mild?130:328);w.sound('impact')}else w.sound('rush',dir)
+     if(side*dir<.22){w.hurt(w.mild?130:328);w.sound('impact')}
+     else{
+      w.sound('rush',dir)
+      if(w.hp>0)award('evade',++dodges)
+     }
      time=0
      if(++count===4)change(2)
     }

@@ -1,15 +1,15 @@
 import * as T from 'three'
 import {parts} from './fittings.ts'
+import {travelBook} from './travel-book.ts'
 
 // Millimetre details around the keyboard runners and the open centre bay.
 // All moving parts remain on the existing tray pivot.
-export function workbench(desk:T.Group,tray:T.Group,lite:boolean){
+export function workbench(desk:T.Group,tray:T.Group,lite:boolean,lang:string,portrait:string){
  const {panel,disc,mesh}=parts(lite)
  const frame=new T.MeshStandardMaterial({color:0x101014,roughness:.55,envMapIntensity:.35})
  const trim=new T.MeshStandardMaterial({color:0x222127,roughness:.33,metalness:.24,envMapIntensity:.63})
  const rail=new T.MeshStandardMaterial({color:0x69696e,roughness:.33,metalness:.73})
  const felt=new T.MeshStandardMaterial({color:0x08070b,roughness:.97,envMapIntensity:.13})
- const paper=new T.MeshStandardMaterial({color:0xd9c4a0,roughness:.91,side:T.DoubleSide})
  // The cheek sweeps inward below the shelf, then flares at the toe.
  // Model the local side elevation, extrude it across the thickness of the board.
  const shape=new T.Shape()
@@ -43,11 +43,23 @@ export function workbench(desk:T.Group,tray:T.Group,lite:boolean){
  panel(tray,frame,0,-.026,.17,1.307,.02,.004,.0015)
  panel(desk,frame,0,.087,-.315,.226,.13,.021,.002)
  panel(desk,felt,0,.023,-.219,.216,.006,.175)
- // A folded scrap in the centre recess. It contains no sourced text or image.
- for(let i=0;i<3;i++){
-  const fold=panel(desk,paper,-.012,.03+i*.0012,-.188,.092,.001,.108)
-  fold.rotation.y=-.23+i*.017;fold.rotation.z=.031
- }
- const leaf=panel(desk,paper,-.019,.063,-.188,.092,.001,.108)
- leaf.rotation.set(0,-.23,.71,'YXZ')
+
+ // The hinge rests above the felt. A dark wedge supports the back,
+ // behind the cover, independently of the sliding keyboard tray.
+ const passport=travelBook(lite,lang,portrait)
+ const tilt=.435,z=-.182,depth=.088,seat=.026
+ const top=seat+depth*Math.cos(tilt)
+ passport.userData.id='passport'
+ passport.rotation.x=-tilt
+ passport.position.set(0,top,z)
+ const stand=new T.Shape()
+ stand.moveTo(-.044,0)
+ stand.lineTo(depth*Math.sin(tilt),0)
+ stand.lineTo(.027*Math.sin(tilt),(depth-.027)*Math.cos(tilt))
+ stand.lineTo(-.044,.009)
+ stand.closePath()
+ const wedge=new T.ExtrudeGeometry(stand,{depth:.07,bevelEnabled:false})
+ mesh(desk,wedge.rotateY(-Math.PI/2),trim,.035,seat,z)
+ desk.add(passport)
+ return passport
 }

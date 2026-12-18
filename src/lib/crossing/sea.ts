@@ -1,4 +1,4 @@
-import {unlock} from '../awards-game'
+import {award,unlock} from '../awards-game'
 import {undertow,underAt,endAt} from './undertow'
 import {breakerSound,undertowSound} from './undertow-sound'
 import {lantern} from './lantern'
@@ -150,6 +150,7 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
   if(ready&&press){
    answer=window;received++;lastResponse=t;w.sound('chime',lights.pan(lamp))
    if(received===1)unlock(1)
+   award('jade',received)
   }
   swing(t,dt,lastResponse,received===3,w.reduced)
   lampGlow.scale.setScalar(.32+light.intensity*.078)

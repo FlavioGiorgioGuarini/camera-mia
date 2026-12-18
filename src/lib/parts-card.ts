@@ -1,0 +1,127 @@
+import type {PartsView} from './parts-view'
+import type {MxControl} from './mx-master'
+import {partsLabels} from './parts-labels'
+import {keyAudio} from './m96-audio'
+import {award} from './awards-game'
+import '../parts.css'
+
+function element<K extends keyof HTMLElementTagNameMap>(tag:K,parent:HTMLElement,cls=''){
+ const e=document.createElement(tag);e.className=cls;parent.append(e);return e
+}
+function button(parent:HTMLElement,label:string,fn:()=>void){
+ const b=element('button',parent)
+ b.type='button';b.textContent=label;b.onclick=fn
+ return b
+}
+export function partsCard(host:HTMLElement,lang:string,view:PartsView){
+ const [title,open,close,all,transparent,rotate,home,zoom,hint,notice,...keyboard]=partsLabels(lang)
+ const controller=new AbortController(),{signal}=controller
+ const pane=element('section',host,'parts-view'),bar=element('div',pane,'parts-tools')
+ const {canvas}=view
+ canvas.setAttribute('aria-label',title+'. '+hint)
+ const names=view.names(lang,keyboard)
+ let extended=false,ghost=false,spin=false,earned=false
+ const expand=button(bar,open,()=>show(!extended))
+ const picker=element('select',bar)
+ picker.setAttribute('aria-label',all)
+ for(const name of [all,...names])element('option',picker).textContent=name
+ picker.onchange=()=>show(picker.selectedIndex>0||extended)
+ const trace=button(bar,transparent,()=>{ghost=!ghost;show(extended)})
+ const spinButton=button(bar,rotate,()=>{
+  spin=!spin;view.rotate(spin);spinButton.setAttribute('aria-pressed',String(spin))
+ })
+ button(bar,home,reset)
+ pane.append(canvas)
+ const footer=element('div',pane,'parts-tools')
+ const magnify=element('label',footer)
+ magnify.textContent=zoom
+ const slider=element('input',magnify)
+ slider.type='range';slider.min='1';slider.max='3';slider.step='.05';slider.value='1'
+ slider.oninput=()=>view.zoom(Number(slider.value))
+ const info=element('output',footer)
+ info.setAttribute('aria-live','polite')
+ const actionButtons=new Map<MxControl,HTMLButtonElement>()
+ function show(opened:boolean){
+  extended=opened
+  if(!extended)picker.selectedIndex=0
+  trace.disabled=picker.selectedIndex===0
+  if(trace.disabled)ghost=false
+  expand.textContent=extended?close:open
+  expand.setAttribute('aria-pressed',String(extended))
+  trace.setAttribute('aria-pressed',String(ghost))
+  view.show(extended,picker.selectedIndex-1,ghost)
+  info.textContent=extended?picker.selectedOptions[0].textContent:hint
+  if(extended&&!earned){earned=true;award('object','exploded')}
+ }
+ function reset(){
+  view.reset();slider.value='1'
+  spin=false;spinButton.setAttribute('aria-pressed','false')
+  show(false)
+ }
+ function input(control:MxControl,amount=1){
+  const state=view.hit(control,amount)
+  if(!state)return
+  const label=view.label(lang,control)
+  info.textContent=label+(control==='easy'?' · '+(state.slot+1):control==='power'?(state.on?' ●':' ○'):'')
+  actionButtons.get('mode')?.setAttribute('aria-pressed',String(state.ratchet))
+  actionButtons.get('power')?.setAttribute('aria-pressed',String(state.on))
+  keyAudio(control==='middle'?13:0)
+ }
+ if(view.mouse){
+  const bank=element('div',pane,'parts-keys')
+  for(const key of view.controls){
+   const b=button(bank,view.label(lang,key),()=>input(key))
+   actionButtons.set(key,b)
+  }
+  canvas.addEventListener('wheel',e=>{
+   if(e.ctrlKey||document.activeElement!==canvas)return
+   e.preventDefault()
+   const thumb=e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)
+   input(thumb?'thumbWheel':'wheel',Math.sign(thumb&&e.deltaX?e.deltaX:e.deltaY))
+  },{signal,passive:false})
+  canvas.addEventListener('contextmenu',e=>e.preventDefault(),{signal})
+ }
+ element('small',pane).textContent=notice
+ let grab:{id:number,x:number,y:number,moved:boolean,button:number}|undefined
+ canvas.addEventListener('pointerdown',e=>{
+  if(grab||(!view.mouse&&e.button!==0)||e.button>2)return
+  e.preventDefault()
+  canvas.focus({preventScroll:true})
+  canvas.setPointerCapture(e.pointerId)
+  grab={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,button:e.button}
+ },{signal})
+ canvas.addEventListener('pointermove',e=>{
+  if(!grab||e.pointerId!==grab.id)return
+  const dx=e.clientX-grab.x,dy=e.clientY-grab.y
+  if(!grab.moved&&Math.hypot(dx,dy)<5)return
+  grab.moved=true;grab.x=e.clientX;grab.y=e.clientY
+  view.turn(dx*.011,dy*.011)
+ },{signal})
+ canvas.addEventListener('pointerup',e=>{
+  if(!grab||e.pointerId!==grab.id)return
+  const released=grab;grab=undefined
+  if(released.moved)return
+  if(released.button){input(released.button===2?'right':'middle');return}
+  const rect=canvas.getBoundingClientRect()
+  if(!rect.width||!rect.height)return
+  const hit=view.pick((e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height)
+  if(hit?.control)input(hit.control)
+  else if(hit?.key!==undefined){view.key(hit.key);keyAudio(hit.key)}
+  else if(hit?.part!==undefined&&extended){
+   picker.selectedIndex=picker.selectedIndex===hit.part+1?0:hit.part+1
+   show(true)
+  }else if(view.mouse&&!extended)input('left')
+ },{signal})
+ function cancel(){grab=undefined}
+ canvas.addEventListener('lostpointercapture',cancel,{signal})
+ canvas.addEventListener('pointercancel',cancel,{signal})
+ window.addEventListener('blur',cancel,{signal})
+ canvas.addEventListener('keydown',e=>{
+  const x=Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft')
+  const y=Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp')
+  if(x||y){e.preventDefault();view.turn(x*.14,y*.14)}
+  if(e.key==='Home'){e.preventDefault();reset()}
+ },{signal})
+ reset()
+ return ()=>{controller.abort();cancel();view.reset();pane.remove()}
+}

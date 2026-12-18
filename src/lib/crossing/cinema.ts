@@ -337,6 +337,7 @@ export const create:Factory=(w,resume)=>{
         if(f.pressed){
           if(!answering){w.sound('click');w.say(hint,1.1);return}
           bowAge=0;found.add(room)
+          if(w.hp>0)award('bows',found.size)
           if(found.size===missing.length)safe=20
           w.sound('chime',side(room)*.65)
           const voice=missing.indexOf(room)

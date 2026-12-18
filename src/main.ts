@@ -11,6 +11,7 @@ import {mixer} from './lib/light-mix'
 import {audition} from './lib/audition'
 import {adriatic} from './lib/adriatic'
 import {keepsake} from './lib/replay'
+import {travelCopy} from './lib/travel-copy'
 import type {Proof} from './lib/foil'
 import {pressing} from './lib/vinyl'
 import {consumeRetry,reopen} from './lib/crossing/recovery'
@@ -67,7 +68,14 @@ function panel(title:string,id=''){
  card.querySelector('button')!.focus({preventScroll:true})
 }
 card.addEventListener('close',()=>{if(!card.open){onPanelClose();onPanelClose=()=>{}}})
-card.addEventListener('keydown',e=>{if(e.key==='Escape')e.stopPropagation()})
+card.addEventListener('keydown',e=>{
+ if(e.key!=='Escape')return
+ e.stopPropagation()
+ if((card.dataset.item==='key'||card.dataset.item==='mouse'||card.dataset.item==='passport')&&!e.isComposing){
+  e.preventDefault()
+  if(!e.repeat&&card.open)card.close()
+ }
+})
 card.querySelector('button')!.onclick=()=>card.close()
 function say(msg:string){let p=document.createElement('p');p.textContent=msg;body.append(p);return p}
 function add(label:string,fn:()=>void){const b=btn(label,fn);body.append(b);return b}
@@ -297,6 +305,13 @@ async function pier(){
  if(!visit.open&&!(await enterRoom())){openObject('window');return}
  room?.balcony()
 }
+// A scale is earned by playing eight distinct pitches in one studio visit.
+const playedKeys=new Set<number>()
+function playedNote(note:number){
+ if(!visit.open||note<0||note>=8||playedKeys.has(note))return
+ playedKeys.add(note)
+ award('keys.scale',playedKeys.size)
+}
 function openObject(id:string){
  if(id==='trophies'&&room){
   panel(awardWords(lang).title,id)
@@ -304,6 +319,28 @@ function openObject(id:string){
   onPanelClose=awardsCard(body,lang,room.awardsView(),undefined,()=>{
    void cross(controls.music>0,{chapter:2,data:{area:'street',cups:3}},true)
   })
+  return
+ }
+ if(id==='passport'&&visit.open&&room){
+  const copy=travelCopy(lang)
+  panel(copy.name,id)
+  body.classList.remove('alternate')
+  room.focus(id)
+  const model=room.inspect(id,copy.name+' · '+t.rotate)
+  onPanelClose=model.close
+  body.append(model.canvas)
+  let opened=true
+  const toggle=add(copy.close,()=>{opened=!opened;model.cover(opened);sync()})
+  toggle.dataset.cover=''
+  function sync(){
+   toggle.textContent=opened?copy.close:copy.open
+   toggle.setAttribute('aria-expanded',String(opened))
+   const text=opened?copy.fields.map(pair=>pair.join(' · ')).join('. '):''
+   model.canvas.setAttribute('aria-label',[copy.name,t.rotate,text].filter(Boolean).join(' · '))
+  }
+  sync()
+  add(t.rotate,()=>model.rotate(0))
+  award('object','passport')
   return
  }
  if(visit.open)award('object',id)
@@ -367,7 +404,22 @@ function openObject(id:string){
   if(model)add(t.rotate,()=>model.rotate(0))
   listen();check('Mono',controls.mono,v=>{controls.mono=v;update()});break
  }
- case 'mouse':slider(t.mouse,speed,v=>{speed=v;room?.speed(v)},.2,2,.1);action(t.move);break
+ case 'mouse':{
+  let live=true,dispose:(()=>void)|undefined
+  onPanelClose=()=>{live=false;dispose?.()}
+  const regular=()=>{slider(t.mouse,speed,v=>{speed=v;room?.speed(v)},.2,2,.1);action(t.move)}
+  if(!room||!visit.open){regular();break}
+  void import('./lib/parts-card').then(({partsCard})=>{
+   if(!live||!card.open||card.dataset.item!=='mouse'||!room)return
+   const preview=room.mouseDevice()
+   try{
+    const stop=partsCard(body,lang,preview)
+    dispose=()=>{stop();preview.close()}
+   }catch(error){preview.close();throw error}
+   regular()
+  }).catch(()=>{if(live&&card.open&&card.dataset.item==='mouse'){say(t.error);regular()}})
+  break
+ }
  case 'phone':{
   const model=visit.open?room?.inspect(id,label+' · '+t.rotate):undefined
   const still=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -407,7 +459,19 @@ function openObject(id:string){
   onPanelClose=()=>{clearInterval(handle);model?.close()}
   break
  }
- case 'key':case 'rack':{
+ case 'key':{
+  let live=true,dispose:(()=>void)|undefined
+  onPanelClose=()=>{live=false;dispose?.()}
+  void import('./lib/m96-card').then(({keyboardCard})=>{
+   if(!live||!card.open||card.dataset.item!=='key')return
+   const preview=visit.open?room?.keyboard():undefined
+   try{dispose=keyboardCard(body,lang,preview,playedNote)}
+   catch(error){preview?.close();throw error}
+   action(t.tray,152)
+  }).catch(()=>{if(live&&card.open&&card.dataset.item==='key')say(t.error)})
+  break
+ }
+ case 'rack':{
   say(t.board);let keys=document.createElement('div');keys.className='piano';body.append(keys)
   const shortcuts='ASDFGHJK'
   const noteKey=(e:KeyboardEvent)=>{
@@ -421,14 +485,14 @@ function openObject(id:string){
   ;['D','E','F','G','A','B♭','C','D'].forEach((name,i)=>{
    let clear=0
    const play=()=>{
-    keyboardNote(i);if(id==='key'&&visit.open)room?.act('note',i)
+    keyboardNote(i);playedNote(i)
     b.classList.add('sounding');clearTimeout(clear);clear=window.setTimeout(()=>b.classList.remove('sounding'),185)
    }
    const b=btn(name,play);b.setAttribute('aria-keyshortcuts',shortcuts[i])
    const label=document.createElement('kbd');label.textContent=shortcuts[i];b.append(label)
    b.onpointerenter=e=>{if(e.pointerType==='mouse'&&e.buttons===1)play()};keys.append(b)
   })
-  if(id==='key')action(t.tray,152);break
+  break
  }
  case 'chair':{
   const pic=visit.open?null:new Image()
@@ -436,7 +500,7 @@ function openObject(id:string){
    if(pic){
     pic.src=base+'art/'+view+'.webp';pic.alt=t[view]
     for(const button of [sit,wires])button.setAttribute('aria-pressed',String(button===(view==='sit'?sit:wires)))
-   }else {room!.focus(view);card.close()}
+   }else {room!.focus(view);if(view==='wires')award('object','wires');card.close()}
   }
   if(pic){pic.className='device';pic.width=1280;pic.height=720;body.append(pic)}
   say(t.chairInfo)
@@ -584,6 +648,7 @@ function readCredits(){
  const thanks=paper.querySelector('details')!
  thanks.open=game.open
  credits.showModal()
+ if(inRoom)award('object','credits')
  paper.scrollTop=0
  credits.addEventListener('close',()=>{
   thanks.open=false
@@ -596,9 +661,10 @@ document.addEventListener('cm:credits',readCredits)
 el('menu').onclick=()=>{
  panel(t.gear)
  add(route.cv+'  ↗',readCV).className='cvFirst'
- add('TryHackMe · Top 3%    ↗',()=>displayCV('thm'))
- add('Boot.dev · 44 / 167    ↗',()=>displayCV('boot'))
+ add('TryHackMe · Top 3%    ↗',()=>openObject('thm'))
+ add('Boot.dev · 44 / 167    ↗',()=>openObject('boot'))
  if(visit.open)add(awardWords(lang).title,()=>openObject('trophies')).dataset.trophies=''
+ if(visit.open&&room)add(travelCopy(lang).name,()=>openObject('passport')).dataset.passport=''
  add(route.balcony+' · '+route.fish+' ↗',pier)
  add(t.credits,readCredits).dataset.credits=''
  add(t.contact+' ↗',()=>{
@@ -662,7 +728,7 @@ function boot(){
   room?.pause()
  },()=>room?.resume(),returnFromGame)
 }
-el('leave').onclick=()=>backToMac?.()
+el('leave').onclick=()=>{playedKeys.clear();backToMac?.()}
 // Repeated native dismissal requests can be non-cancelable. Route Escape
 // before the browser pops either layer, leaving child dialogs independent.
 window.addEventListener('keydown',e=>{

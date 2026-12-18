@@ -106,6 +106,18 @@ catalog[109].designPercent=12
 define('diablo',2,4,1,true)
 catalog[110].designPercent=.5
 
+// 111–119. Only live actions advance these records. Best counts are snapshots
+// of one room visit or chapter attempt, never sums over multiple saves.
+define('keys.scale',-1,2,8)
+define('phone.reverse',-1,1)
+define('window.open',-1,0)
+define('fan.on',-1,1)
+define('jade',0,3,3)
+define('bells',2,3,3)
+define('speed',2,2)
+define('bows',3,4,3)
+define('evade',7,3,4,true)
+
 function current(m:Medal,s:Save){return Math.min(m.target,meters[m.id](s))}
 function has(s:Save,key:string){return Object.hasOwn(s.earned,key)}
 function qualify(s:Save,time:number|null){
@@ -252,6 +264,9 @@ export function award(event:string,value?:number|string):boolean{
   // chapter II emits 'diablo'. It also implies the first on a resumed run.
   case 'caffeine':return value===undefined&&recordRun({caffeine:1})
   case 'diablo':return value===undefined&&recordRun({caffeine:1,diablo:1})
+  case 'phone.reverse':case 'window.open':case 'fan.on':
+   return value===undefined&&recordRun({[event]:1})
+  case 'speed':return typeof value==='number'&&value>=240&&value<=600&&recordRun({speed:1})
   case 'above':return value===undefined&&recordRun({above:1})
   case 'chapter':return integer(value,0,8)&&recordRun({['end.'+value]:1})
   case 'object':return typeof value==='string'&&(room.includes(value)||extras.includes(value))&&recordRun({['room.'+value]:1})
@@ -260,6 +275,7 @@ export function award(event:string,value?:number|string):boolean{
   case 'arrival':return typeof value==='number'&&value>0&&value<=1200&&recordRun({
    theatre:1,'bari.full':Number(value===1200),'bari.last':Number(value<=120)
   })
+  case 'keys.scale':case 'jade':case 'bells':case 'bows':case 'evade':
   case 'pages':case 'radio':case 'checkout':case 'bones':case 'rooms':
   case 'flight':case 'sheets':case 'mach':
    return typeof value==='number'&&recordRun({[event]:value})

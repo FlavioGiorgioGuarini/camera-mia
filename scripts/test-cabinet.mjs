@@ -1,5 +1,6 @@
 import {stripTypeScriptTypes} from 'node:module'
 import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
 import {createRequire} from 'node:module'
 import {pathToFileURL} from 'node:url'
 import {strict as assert} from 'node:assert'
@@ -23,7 +24,8 @@ try{
  const {trophies}=await import(source('./trophies'))
  for(const lite of [true,false]){
   let meshes=0,tris=0,draws=0,loads=0
-  let detailCar,detailObject,cameraZ
+  let detailCar,detailObject,cameraZ,detailGeometry
+  const reliefs=new Set()
   let gate=Promise.withResolvers()
   GLTFLoader.prototype.loadAsync=async function(url){
    assert.equal(url,'/camera-mia/crossing/diablo/diablo-mini.glb')
@@ -51,12 +53,13 @@ try{
       for(const a of Object.values(node.geometry.attributes))assert(a.array.every(Number.isFinite),'coordinate or normal')
       assert(node.matrixWorld.elements.every(Number.isFinite))
       if(node.material.vertexColors)assert(node.geometry.attributes.color)
+      if(c.isPerspectiveCamera&&node.material.vertexColors&&node.material.isMeshPhysicalMaterial)detailGeometry=node.geometry
      }
     })
    }
   }
   const physical=x=>wall.hit(wall.root.localToWorld(new T.Vector3(x,225,54)))
-  const total=111
+  const total=120
   const beforeFlags=Array(total).fill(false)
   wall.update(beforeFlags)
   beforeFlags[108]=true
@@ -106,8 +109,20 @@ try{
    const flags=Array(total).fill(flag)
    for(let id=0;id<total;id++){
     const items=Array.from({length:12},(_,i)=>id-id%12+i).filter(i=>i<total)
+    detailGeometry=undefined
     viewer.page(items,id,flags)
     wall.tick(id+3)
+    if(flag&&id>=111){
+     // Compare only the front relief. All medals already have distinct
+     // punched serials on their reverse, which would mask a repeated icon.
+     const p=detailGeometry.attributes.position,front=[]
+     for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+      if(z>6&&Math.hypot(x,y)<25)front.push(x,y,z)
+     }
+     assert(front.length>90,'no relief for '+id)
+     reliefs.add(createHash('sha256').update(new Float32Array(front)).digest('hex'))
+    }
     const i=id%12,x=(i%3-1)*140,y=225-Math.floor(i/3)*150
     assert.equal(viewer.hit(.5+x/470,.5-y/660),id)
     assert.equal(wall.hit(wall.root.localToWorld(new T.Vector3(x,y,54))),id)
@@ -125,6 +140,7 @@ try{
     }
    }
   }
+  assert.equal(reliefs.size,9)
   viewer.page([], -1,[])
   wall.tick(1)
   assert.equal(viewer.hit(.5,.5),-1)

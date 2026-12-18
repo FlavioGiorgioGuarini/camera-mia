@@ -194,6 +194,11 @@ export function touchSound(id:string,opening:boolean,hz:number){
  source.onended=()=>{source.disconnect();stereo.disconnect();if(mechanical===source)mechanical=undefined}
  source.start()
 }
+export function switchBus(){
+ if(document.hidden||!controls.fx)return
+ init()
+ return {ctx,bus:fxBus}
+}
 export function keyboardNote(index:number){
  if(!Number.isInteger(index)||index<0||index>=scale.length)return
  // The labelled notes form D natural minor, independently of the Push row transposition.

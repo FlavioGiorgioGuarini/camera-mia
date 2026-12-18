@@ -16,13 +16,17 @@ import {composition} from './framing'
 import {wirePickLayer} from './fairy-lights'
 import {threadNames} from './light-mix'
 import {inspection} from './inspection'
+import {travelCopy} from './travel-copy'
 import {optics} from './optics'
 import {follow} from './look'
 import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {gear,vision} from './catalog'
 import {makeStudio} from './studio'
-import {tide,keyboardNote,touchSound} from './audio'
+import {tide,touchSound} from './audio'
+import {keyAudio} from './m96-audio'
+import {keyboardView} from './m96-view'
+import {partsView} from './parts-view'
 import {nearestPad} from './push'
 import {adjust,kit,playPad} from './performance'
 export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string>,open:(id:string)=>void,progress?:(percent:number)=>void){
@@ -54,7 +58,13 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  lightRoom()
  r.shadowMap.enabled=!lite;r.shadowMap.type=T.PCFShadowMap
  progress?.(31)
- const {reflect,ripple,spool,wound,proof,printSign:printWall,targets,act,tick,revealTray,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced,t,progress)
+ const {keyboardRig,mouseRig,reflect,ripple,spool,wound,proof,printSign:printWall,targets,act:moveStudio,tick,revealTray,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced,t,progress)
+ function act(id:string,value?:number){
+  moveStudio(id,value)
+  if(id==='sash'&&engaged(id))award('window.open')
+  if(id==='fan'&&engaged(id))award('fan.on')
+  if(id==='phone'&&value===1&&engaged('phone-back'))award('phone.reverse')
+ }
  s.background=new T.Color(0x282534)
  const status=document.createElement('span');status.id='tip';status.role='status';dialog.append(status)
  let timer=0
@@ -84,7 +94,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   const chairView=id==='sit'||id==='wires'
   // Clear the backrest on the way in, the keyboard shelf on the way out.
   detour=!reduced&&(chairView||mode==='wires'||seat.userData.seated||
-   (free&&c.position.z>.4&&['ring','mouse','tape'].includes(id)))
+   (free&&c.position.z>.4&&['ring','mouse','tape','passport'].includes(id)))
   seat.userData.seated=id==='sit'
   dismissWalkTip()
   selected=id;putDown(id);free=false;mode=id;resetSensors()
@@ -163,6 +173,12 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    if(!pad)p.x-=.03
    goal.copy(p).add(v(-d*.557,d*.83,pad?-.041:0))
   }
+  else if(id==='passport'){
+   // Look through the front opening between the shelf and audio interface.
+   p.x-=.023;p.y-=.036
+   const d=Math.max(.194,.079/(c.aspect*Math.tan(c.fov*Math.PI/360)))
+   goal.copy(p).add(v(-d,d*.4,0))
+  }
   else if(id==='tape'||id==='ring'){
    const tape=id==='tape',tan=Math.tan(c.fov*Math.PI/360)
    const d=Math.max(tape?.189:.061,(tape?.082:.022)/(tan*c.aspect))
@@ -234,7 +250,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  sill.id='sill';sill.setAttribute('role','group');sill.setAttribute('aria-label',t.harbour)
  dialog.append(sill)
  const sash=button('',()=>change('sash')),shade=button('',()=>change('window')),hour=button('',()=>change('lamp'))
- const trip=fishing(dialog,s,c,targets.window,reduced,t,engaged,act,()=>{
+ const trip=fishing(dialog,s,c,targets.window,reduced,t,engaged,moveStudio,()=>{
   keys.clear();focus('window');terrace.focus({preventScroll:true})
  })
  function balcony(){
@@ -321,10 +337,10 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const printedCV=targets.cv.getObjectByName('CV invitation')!
  const filament=targets.garland.getObjectByName('Dimmer anchor')!
  const wireLabel=threadNames[document.documentElement.lang]||threadNames.en
- const spots=['trophies','cv','sponsor','thm','boot','mac','push','monitor','mic','tape','logo','mirror','window','bag','bed','adam','ring','chair','lamp','credits','garland']
+ const spots=['trophies','cv','sponsor','thm','boot','mac','push','monitor','mic','passport','tape','logo','mirror','window','bag','bed','adam','ring','chair','lamp','credits','garland']
  const markers=spots.map(id=>{
   const b=document.createElement('button');b.type='button';b.dataset.id=id
-  const labels:Record<string,string>={trophies:awardWords(document.documentElement.lang).title,cv:cvLabel,thm:'TryHackMe',boot:'Boot.dev',credits:t.credits,garland:wireLabel}
+  const labels:Record<string,string>={passport:travelCopy(document.documentElement.lang).name,trophies:awardWords(document.documentElement.lang).title,cv:cvLabel,thm:'TryHackMe',boot:'Boot.dev',credits:t.credits,garland:wireLabel}
   b.title=labels[id]||t[gear[id]]||gear[id]
   b.setAttribute('aria-label',b.title)
   if(id==='sponsor'){
@@ -374,7 +390,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  function choose(id:string){
   if(id==='credits')document.dispatchEvent(new Event('cm:credits'))
-  else if(id==='logo')window.open(vision,'_blank','noopener,noreferrer')
+  else if(id==='logo'){award('object','logo');window.open(vision,'_blank','noopener,noreferrer')}
   else open(id)
  }
  function pick(e:PointerEvent){
@@ -461,7 +477,9 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   const hit=pick(e)
   if(!hit)return
   let node:T.Object3D|null=hit.object
-  if(node.userData.note!==undefined){const i=node.userData.note;act('note',i);keyboardNote(i);return}
+  if(node.userData.mxControl)mouseRig.input(node.userData.mxControl)
+  if(node.userData.m96&&hit.instanceId!==undefined){keyboardRig.strike(hit.instanceId);keyAudio(hit.instanceId)}
+  if(node.userData.m96Dial||node.parent?.userData.m96Dial){keyboardRig.step();keyAudio(94);return}
   while(node&&!node.userData.id)node=node.parent
   if(node)choose(node.userData.id)
  }
@@ -494,7 +512,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   r.setPixelRatio(pixel);r.setSize(innerWidth,innerHeight,false)
   if(!lite){post??=optics(r,s,c);post.resize(pixel)}
   if(mode==='home')home()
-  else if(!crossing&&['cv','logo','sponsor','push','volt','mirror','ring','tape','adam','bed','window','fan','phone','sit','wires','chair','lamp','lens','garland'].includes(mode))focus(mode)
+  else if(!crossing&&['cv','logo','sponsor','push','volt','mirror','ring','tape','passport','adam','bed','window','fan','phone','sit','wires','chair','lamp','lens','garland'].includes(mode))focus(mode)
  }
  const lights=[v(1.562,-.368,.076),v(1.562,-.246,.076),v(1.605,.13,.214),
   v(1.926,.203,-.112),v(1.926,.445,.829),v(1.926,.149,-.743),
@@ -615,6 +633,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    if(id==='thm'||id==='boot'){pos.z-=.055;pos.y-=.348}
    if(id==='sponsor'){pos.x-=.056;pos.y-=.11;pos.z-=.137}
    if(id==='mic'){pos.y+=.46;pos.z+=.1}
+   if(id==='passport'){pos.x-=.018;pos.y-=.028}
    anchor.copy(pos)
    return pos.project(c)
   }
@@ -739,16 +758,32 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(running)return
   resize();lastTime=performance.now();frame=requestAnimationFrame(draw);running=true
  }
- let closeup:ReturnType<typeof inspection>|undefined
- function inspect(id:string,label:string){
-  const view=inspection(r,targets[id],label,reduced)
+ type Preview=Pick<ReturnType<typeof inspection>,'draw'>
+ let closeup:Preview|undefined,keyView:ReturnType<typeof keyboardView>|undefined
+ let mouseView:ReturnType<typeof partsView>|undefined,boardView:ReturnType<typeof partsView>|undefined
+ function mouseDevice(){return attachPreview(mouseView??=partsView(r,mouseRig,reduced))}
+ function keyboard(){
+  const flat=keyView??=keyboardView(r,keyboardRig)
+  const detail=boardView??=partsView(r,keyboardRig,reduced)
+  return attachPreview({...flat,detail,draw(dt:number,env:T.Texture|null){
+   if(detail.canvas.isConnected&&!detail.canvas.closest('[hidden]'))detail.draw(dt,env)
+   else flat.draw(dt,env)
+  }})
+ }
+ function inspect(id:string,label:string){return attachPreview(inspection(r,targets[id],label,reduced))}
+ function attachPreview<V extends Preview>(view:V){
   closeup=view
   // A file opened from the computer can present the same object while
   // the room is paused. Draw only the inspector on that shared context.
   let preview=0,last=performance.now()
   function render(now:number){
    if(closeup!==view||running)return
-   if(!lost&&!document.hidden)view.draw(Math.min(.06,(now-last)/1000),s.environment)
+   if(!lost&&!document.hidden){
+    const dt=Math.min(.06,(now-last)/1000)
+    if(closeup===mouseView)mouseRig.tick(now/1000)
+    else if('board' in view)keyboardRig.tick(dt,now)
+    view.draw(dt,s.environment)
+   }
    last=now;preview=requestAnimationFrame(render)
   }
   if(!running)preview=requestAnimationFrame(render)
@@ -759,5 +794,5 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  el.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;clean(false);pause();note(t.lost)})
  el.addEventListener('webglcontextrestored',()=>{lightRoom();reflect.invalidate();lost=false;status.textContent='';state()})
  window.addEventListener('resize',resize);resize();home();motionPath.update(2,c.position,aim,goal,look)
- return {awardsView:()=>wall.viewer(r,()=>s.environment,()=>running,reduced),balcony,cancelView,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
+ return {mouseDevice,keyboard,awardsView:()=>wall.viewer(r,()=>s.environment,()=>running,reduced),balcony,cancelView,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
 }

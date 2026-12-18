@@ -1,11 +1,13 @@
 import * as T from 'three'
-import {stride} from './lift'
+import {stride} from './lift.ts'
+import {liftCover} from './travel-book.ts'
 
 // Render the same object and materials as the desk. A small viewport on the existing
 // context avoids keeping another WebGL renderer alive when the card is dismissed.
 export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:string, reduced:boolean) {
  const id=source.userData.id,pair=id==='adam',arm=id==='mic',phone=id==='phone',ring=id==='ring',caseOnly=id==='buds',headset=id==='ath'||id==='aiaiai'
- const stage=new T.Scene(), copy=new T.Group(), camera=new T.PerspectiveCamera(33,1.58,.003,arm?4:pair?2:1)
+ const book=id==='passport',aspect=book?.96:1.58
+ const stage=new T.Scene(), copy=new T.Group(), camera=new T.PerspectiveCamera(33,aspect,.003,arm?4:pair?2:1)
  // Keep the pivot centred on the physical part, without bringing along
  // the desk cable or copying the position of a headset in mid-lift.
  const shell=(source.getObjectByName('headset')??source).clone()
@@ -50,9 +52,15 @@ export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:strin
  }
  camera.position.z=pair?.83:arm?1.84:phone?.318:ring?.059:caseOnly?.127:headset?.397:.174
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:false})!
- canvas.width=790;canvas.height=500;canvas.className='inspect3d'
+ canvas.width=book?960:790;canvas.height=book?1000:500;canvas.className='inspect3d'
+ if(book){canvas.style.aspectRatio=String(aspect);canvas.style.maxHeight='55svh'}
  canvas.setAttribute('aria-label',label);canvas.setAttribute('role','img')
- const initial=pair?.078:phone?-.073:headset?1.19:caseOnly?.39:ring?.189:.107
+ let opened=book,opening=0,pause=book&&!reduced?.32:0
+ function cover(value:boolean){
+  if(!book)return
+  opened=value;pause=0;dirty=true
+ }
+ const initial=book?-.037:pair?.078:phone?-.073:headset?1.19:caseOnly?.39:ring?.189:.107
  let pitch=initial,yaw=phone?(source.userData.phoneBack?Math.PI+.11:.11):headset?-.72:(source.userData.turn??0)*stride(id),dirty=true
  copy.rotation.order='YXZ';copy.rotation.x=pitch;copy.rotation.y=yaw
  let held:number|undefined,x=0,y=0
@@ -66,7 +74,7 @@ export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:strin
   x=e.clientX;y=e.clientY;dirty=true
  }
  canvas.onlostpointercapture=canvas.onpointercancel=e=>{if(held===e.pointerId)held=undefined}
- if(id==='tape'||ring||phone||pair){
+ if(id==='tape'||ring||phone||pair||book){
   canvas.tabIndex=0
   canvas.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight ArrowDown ArrowUp')
   canvas.onkeydown=e=>{
@@ -90,7 +98,14 @@ export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:strin
     dirty=true
    }
   }
-  if(phone&&lastDisplay!==source.userData.displayTick){lastDisplay=source.userData.displayTick;dirty=true}
+  if(book&&opening!==Number(opened)){
+   pause=Math.max(0,pause-dt)
+   if(!pause){
+    opening=reduced?Number(opened):T.MathUtils.clamp(opening+(opened?1:-1)*dt/.82,0,1)
+    dirty=true
+   }
+  }
+  if((phone||book)&&lastDisplay!==source.userData.displayTick){lastDisplay=source.userData.displayTick;dirty=true}
   if(!dirty&&stage.environment===env)return
   stage.environment=env
   const factor=reduced||held!==undefined?1:1-Math.exp(-dt*12)
@@ -110,21 +125,29 @@ export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:strin
    camera.position.z=.83+.096*Math.abs(Math.sin(ay))+.158*Math.abs(Math.sin(ax))
    shell.quaternion.copy(copy.quaternion).invert()
   }
+  if(book){
+   const u=T.MathUtils.smootherstep(opening,0,1)
+   liftCover(shell,u)
+   shell.position.y=.044*(1-u)
+   // Follow the moving centre, pulling back as the lid swings toward us.
+   const tilt=Math.abs(Math.sin(copy.rotation.x))+Math.abs(Math.sin(copy.rotation.y))
+   camera.position.z=.269+.070*u+.104*Math.sin(Math.PI*u)+.084*tilt
+  }
   const gl=renderer.domElement,ratio=renderer.getPixelRatio()
-  const w=Math.min(gl.width,Math.floor(gl.height*1.58),790),h=Math.floor(w/1.58)
+  const w=Math.min(gl.width,Math.floor(gl.height*aspect),canvas.width),h=Math.floor(w/aspect)
   renderer.getViewport(viewport)
   try {
    renderer.setViewport(0,0,w/ratio,h/ratio)
    renderer.setScissor(0,0,w/ratio,h/ratio);renderer.setScissorTest(true)
    renderer.render(stage,camera)
-   ctx.drawImage(gl,0,gl.height-h,w,h,0,0,790,500)
+   ctx.drawImage(gl,0,gl.height-h,w,h,0,0,canvas.width,canvas.height)
   } finally {
    renderer.setScissorTest(false);renderer.setViewport(viewport)
   }
  }
- return {canvas,draw,rotate:(count:number)=>{
+ return {canvas,draw,cover,rotate:(count:number)=>{
   // Keep the text answer, physical side and puzzle progress in sync even after a drag.
-  if(pair||headset||caseOnly||arm){yaw+=Math.PI/3;pitch=initial;dirty=true;return}
+  if(pair||headset||caseOnly||arm||book){yaw+=Math.PI/3;pitch=initial;dirty=true;return}
   const goal=phone?count*Math.PI+.11:count*stride(id)
   const turns=Math.round((yaw-goal)/(2*Math.PI))
   yaw=goal+turns*2*Math.PI;pitch=initial;dirty=true

@@ -428,6 +428,66 @@ const above:Record<string,[string,string]>={
  ja:['悪夢の上を','虚空を渡るあなたを、下から何かが見つめていた。']
 }
 
+// The studio controls and optional encounters, in shelf order 111–119.
+const discoveries:Record<string,[string,string]>={
+ it:[
+  'Da Re a Re|L’altra faccia|Finestra sul porto|Aria in movimento|Faro di giada|Campane romane|Duecentoquaranta|Tre inchini|Rotta impeccabile',
+  'Suona tutti e otto i tasti musicali in una visita alla stanza.|Gira il telefono per guardarne il retro.|Apri a mano l’anta della finestra.|Accendi il ventilatore vicino al letto.|Dalla barca, rispondi a tre segnali luminosi.|Suona le tre campane lungo la strada per il Colosseo.|Raggiungi 240 km/h a Roma.|Rispondi ai gesti nelle sale 01, 08 e 15 del cinema.|Schiva tutti e quattro gli attacchi durante il ritorno sulla Terra.'
+ ],
+ en:[
+  'From D to D|The Other Side|Harbour Window|Air in Motion|Jade Beacon|Bells of Rome|Two Forty|Three Bows|Flawless Approach',
+  'Play all eight musical keys in one visit to the room.|Turn the phone over to see its back.|Open the window by hand.|Switch on the fan by the bed.|Answer three light signals from the boat.|Ring all three bells on the road to the Colosseum.|Reach 240 km/h in Rome.|Respond to the gestures in cinema auditoriums 01, 08 and 15.|Dodge all four attacks on the way back to Earth.'
+ ],
+ fr:[
+  'De ré à ré|Côté pile|Fenêtre sur le port|Courant d’air|Phare de jade|Cloches de Rome|Deux cent quarante|Trois saluts|Trajectoire parfaite',
+  'Joue les huit touches musicales en une seule visite de la chambre.|Retourne le téléphone pour voir son dos.|Ouvre la fenêtre à la main.|Allume le ventilateur près du lit.|Depuis la barque, réponds à trois signaux lumineux.|Fais sonner les trois cloches sur la route du Colisée.|Atteins 240 km/h à Rome.|Réponds aux gestes dans les salles de cinéma 01, 08 et 15.|Esquive les quatre attaques sur le chemin du retour vers la Terre.'
+ ],
+ es:[
+  'De re a re|El otro lado|Ventana al puerto|Aire en movimiento|Faro de jade|Campanas de Roma|Doscientos cuarenta|Tres reverencias|Rumbo impecable',
+  'Toca las ocho teclas musicales en una sola visita a la habitación.|Dale la vuelta al teléfono para ver la parte trasera.|Abre la ventana a mano.|Enciende el ventilador junto a la cama.|Responde a tres señales luminosas desde la barca.|Haz sonar las tres campanas de camino al Coliseo.|Alcanza los 240 km/h en Roma.|Responde a los gestos en las salas de cine 01, 08 y 15.|Esquiva los cuatro ataques de regreso a la Tierra.'
+ ],
+ 'pt-BR':[
+  'De ré a ré|O outro lado|Janela para o porto|Ar em movimento|Farol de jade|Sinos de Roma|Duzentos e quarenta|Três reverências|Rota perfeita',
+  'Toque as oito teclas musicais em uma única visita ao quarto.|Vire o celular para ver a parte de trás.|Abra a janela manualmente.|Ligue o ventilador ao lado da cama.|Responda a três sinais luminosos a bordo do barco.|Toque os três sinos a caminho do Coliseu.|Chegue a 240 km/h em Roma.|Responda aos gestos nas salas de cinema 01, 08 e 15.|Desvie dos quatro ataques na volta à Terra.'
+ ],
+ ru:[
+  'От ре до ре|Обратная сторона|Окно в гавань|Ветерок|Нефритовый маяк|Колокола Рима|Двести сорок|Три поклона|Безупречный курс',
+  'Сыграй на всех восьми музыкальных клавишах за одно посещение комнаты.|Переверни телефон и рассмотри заднюю панель.|Открой створку окна вручную.|Включи вентилятор у кровати.|С лодки ответь на три световых сигнала.|Позвони во все три колокола по дороге к Колизею.|Разгонись до 240 км/ч в Риме.|Ответь на жесты в кинозалах 01, 08 и 15.|Уклонись от всех четырёх атак на обратном пути к Земле.'
+ ],
+ uk:[
+  'Від ре до ре|Зворотний бік|Вікно в гавань|Подих вітру|Нефритовий маяк|Дзвони Рима|Двісті сорок|Три поклони|Точний курс',
+  'Зіграй на всіх восьми музичних клавішах за один візит до кімнати.|Переверни телефон і роздивися задню панель.|Відчини вікно вручну.|Увімкни вентилятор біля ліжка.|З човна відповідай на три світлові сигнали.|Задзвони в усі три дзвони дорогою до Колізею.|Розженися до 240 км/год у Римі.|Відреагуй на жести в кінозалах 01, 08 і 15.|Ухилися від усіх чотирьох атак на зворотному шляху до Землі.'
+ ],
+ pl:[
+  'Od re do re|Druga strona|Okno na port|Powiew powietrza|Jadeitowa latarnia|Dzwony Rzymu|Dwieście czterdzieści|Trzy ukłony|Perfekcyjny kurs',
+  'Zagraj na wszystkich ośmiu klawiszach muzycznych podczas jednej wizyty w pokoju.|Obróć telefon, aby zobaczyć jego tył.|Otwórz okno ręcznie.|Włącz wentylator przy łóżku.|Z łodzi odpowiedz na trzy sygnały świetlne.|Uderz we wszystkie trzy dzwony w drodze do Koloseum.|Osiągnij 240 km/h w Rzymie.|Odpowiedz na gesty w salach kinowych 01, 08 i 15.|Uniknij wszystkich czterech ataków w drodze powrotnej na Ziemię.'
+ ],
+ ar:[
+  'من ري إلى ري|الوجه الآخر|نافذة على الميناء|هواء متحرك|منارة اليشم|أجراس روما|مئتان وأربعون|ثلاث انحناءات|مسار مثالي',
+  'اعزف على المفاتيح الموسيقية الثمانية كلها في زيارة واحدة للغرفة.|اقلب الهاتف لترى ظهره.|افتح النافذة يدويًا.|شغّل المروحة بجانب السرير.|ردّ على ثلاث إشارات ضوئية من القارب.|اقرع الأجراس الثلاثة في طريقك إلى الكولوسيوم.|بلغ سرعة 240 كم/س في روما.|استجب للإيماءات في قاعات السينما 01 و08 و15.|تفادَ الهجمات الأربع كلها في طريق العودة إلى الأرض.'
+ ],
+ he:[
+  'מרה עד רה|הצד השני|חלון לנמל|אוויר בתנועה|מגדלור ירקן|פעמוני רומא|מאתיים וארבעים|שלוש קידות|מסלול מושלם',
+  'נגנו בכל שמונת הקלידים בביקור אחד בחדר.|הפכו את הטלפון כדי לראות את גבו.|פתחו את החלון ידנית.|הפעילו את המאוורר שליד המיטה.|השיבו לשלושה אותות אור מהסירה.|צלצלו בכל שלושת הפעמונים בדרך לקולוסיאום.|הגיעו למהירות של 240 קמ״ש ברומא.|הגיבו למחוות באולמות הקולנוע 01, 08 ו־15.|התחמקו מכל ארבע ההתקפות בדרך חזרה לכדור הארץ.'
+ ],
+ sw:[
+  'Kutoka Re hadi Re|Upande wa pili|Dirisha la bandarini|Hewa inayozunguka|Mnara wa kijani|Kengele za Roma|Mia mbili arobaini|Salamu tatu|Njia kamili',
+  'Piga vitufe vyote vinane vya muziki katika ziara moja chumbani.|Geuza simu ili uone upande wake wa nyuma.|Fungua dirisha kwa mkono.|Washa feni iliyo karibu na kitanda.|Jibu ishara tatu za mwanga ukiwa kwenye mashua.|Piga kengele zote tatu njiani kuelekea Koloseo.|Fikia kasi ya kilomita 240 kwa saa mjini Roma.|Jibu ishara katika kumbi za sinema 01, 08 na 15.|Epuka mashambulizi yote manne unaporudi Duniani.'
+ ],
+ 'zh-Hans':[
+  '从低音 Re 到高音 Re|另一面|临港之窗|风扇轻转|翡翠灯塔|罗马钟声|时速二百四十|三次鞠躬|完美航线',
+  '在一次房间探访中弹遍全部八个音键。|翻转手机，查看背面。|手动打开窗扇。|打开床边的风扇。|在船上回应三次灯光信号。|在前往罗马斗兽场的路上敲响全部三口钟。|在罗马将车速提升至每小时 240 公里。|在电影院的 01、08 和 15 号厅回应手势。|在返回地球的途中躲过全部四次攻击。'
+ ],
+ ja:[
+  'レからレまで|もう一つの顔|港を望む窓|風の通り道|翡翠の灯台|ローマの鐘|時速240キロ|三度のお辞儀|完璧な航路',
+  '一度の訪問で部屋の音が出るキーを8つすべて弾く。|スマホを裏返して背面を見る。|自分の手で窓を開ける。|ベッド脇の扇風機をつける。|船上で光の合図に3回答える。|コロッセオへ向かう道で3つの鐘をすべて鳴らす。|ローマで時速240キロに達する。|映画館の01、08、15番シアターでそれぞれ身振りに応える。|地球への帰り道で4回の攻撃をすべてかわす。'
+ ],
+ ko:[
+  '레에서 레까지|또 다른 얼굴|항구가 보이는 창|바람의 길|비취 등대|로마의 종소리|시속 240킬로미터|세 번의 인사|완벽한 항로',
+  '방을 한 번 방문하는 동안 소리가 나는 키 여덟 개를 모두 연주하세요.|휴대폰을 뒤집어 뒷면을 확인하세요.|직접 창문을 여세요.|침대 옆 선풍기를 켜세요.|배 위에서 불빛 신호에 세 번 답하세요.|콜로세움으로 가는 길에 종 세 개를 모두 울리세요.|로마에서 시속 240킬로미터에 도달하세요.|영화관의 01, 08, 15번 상영관에서 몸짓에 응답하세요.|지구로 돌아오는 길에 네 번의 공격을 모두 피하세요.'
+ ]
+}
+
 const numerals='I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII'.split(' ')
 const devices=['CPU','DDR5 RAM','NVIDIA GPU','Flipper Zero','Flipper One','WiFi Pineapple']
 
@@ -435,6 +495,7 @@ export function awardWords(lang:string){
  const key=lang==='zh'?'zh-Hans':lang==='pt'?'pt-BR':lang
  const code=Object.hasOwn(packs,key)?key:'en'
  const first=book[code]
+ const [finds,criteria]=discoveries[code].map(row=>row.split('|'))
  const [caffeine,diablo,coffeeGoal,protocolGoal]=espresso[code]
  const [labels,chapters,objects,gear,catches,sets,gestures,actions,stage,theatreGoals,skills,pattern,future,upcoming]=packs[code].map(row=>row.split('|'))
  const [mythic,anomaly,unique,theory,secret,futureLabel,partial,all,exportLabel,importLabel,chapter,studio,invalid,merged]=labels
@@ -445,12 +506,12 @@ export function awardWords(lang:string){
  // The unit following 1 changes case in the Slavic translations.
  const machOne=code==='ru'?'Разгонись до 1 Маха.':code==='uk'?'Розженися до 1 Маха.':
   code==='pl'?'Osiągnij prędkość 1 macha.':first.goals[10].replace('10','1')
- const names=[...first.names,...chapters,...objects,...catches,...gestures,...stage,...skills,...future,above[code][0],caffeine,diablo]
+ const names=[...first.names,...chapters,...objects,...catches,...gestures,...stage,...skills,...future,above[code][0],caffeine,diablo,...finds]
  const goals=[
   ...first.goals,pattern[0],...numerals.map(n=>fill(1,n)),...targets.map(v=>fill(2,v)),
   ...devices.map(d=>fill(3,d)),...sets,actions[0],actions[1],fill(4,'64'),...actions.slice(2),pattern[5],pattern[6],
   ...theatreGoals,fill(7,'4'),fill(7,'8'),...pattern.slice(8,14),
-  machOne,first.goals[10].replace('10','5'),pattern[14],pattern[15],...upcoming,above[code][1],coffeeGoal,protocolGoal
+  machOne,first.goals[10].replace('10','5'),pattern[14],pattern[15],...upcoming,above[code][1],coffeeGoal,protocolGoal,...criteria
  ]
  return {...first,names,goals,rarity:[...first.rarity,mythic,anomaly,unique],theory,secret,future:futureLabel,
   partial,all,exportLabel,importLabel,chapter,studio,invalid,merged}

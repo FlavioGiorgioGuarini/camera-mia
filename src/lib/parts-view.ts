@@ -1,0 +1,178 @@
+import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {mxMaster,mxControlName,mxPartName,type MxControl} from './mx-master.ts'
+import type {Board} from './m96-model'
+import {switches} from './m96-layout.ts'
+
+type Mouse=ReturnType<typeof mxMaster>
+type Part={node:T.Group,hidden:boolean}
+const controls:MxControl[]=['left','middle','right','wheel','thumbWheel','mode','forward','back','gesture','haptic','easy','power']
+function mirror(source:T.Object3D,copy:T.Object3D){
+ if(source instanceof T.InstancedMesh&&copy instanceof T.InstancedMesh){
+  copy.instanceMatrix=source.instanceMatrix;copy.instanceColor=source.instanceColor
+ }
+}
+
+// Illustrative mechanics for the inspection scene only. Each repeated
+// component is one instanced draw across all switches.
+function keyboardLayers(board:Board){
+ const layers=Array.from({length:6},()=>new T.Group())
+ for(const child of board.root.children){
+  const copy=child.clone()
+  mirror(child,copy)
+  layers[child.userData.layer].add(copy)
+ }
+ const make=(color:number,metalness=.1)=>new T.MeshStandardMaterial({color,metalness,roughness:.43})
+ const pcb=layers[2],stems=layers[3],gilt=make(0xcab279,.66)
+ pcb.add(new T.Mesh(new T.BoxGeometry(.37,.0016,.136),make(0x135349)))
+ function repeat(parent:T.Group,mat:T.Material,shapes:T.BufferGeometry[]){
+  const g=mergeGeometries(shapes)
+  shapes.forEach(s=>s.dispose())
+  const group=new T.InstancedMesh(g,mat,switches.length)
+  const matrix=new T.Matrix4()
+  switches.forEach(({x,z},i)=>group.setMatrixAt(i,matrix.makeTranslation(x,0,z)))
+  parent.add(group)
+ }
+ const box=(x:number,y:number,z:number,w:number,h:number,d:number)=>new T.BoxGeometry(w,h,d).translate(x,y,z)
+ repeat(pcb,gilt,[
+  box(0,.00086,0,.009,.0001,.0045),box(0,.00086,.004,.00045,.0001,.007),
+  box(0,.00086,.006,.016,.0001,.00038),
+  ...[-1,1].map(s=>new T.CylinderGeometry(.00096,.00096,.0026,10).translate(.005*s,0,0))
+ ])
+ repeat(stems,make(0x333e47),[box(0,.002,0,.014,.006,.014),box(0,.006,0,.012,.003,.012)])
+ repeat(stems,make(0x82e0c0),[box(0,.008,0,.0055,.003,.0016),box(0,.008,0,.0016,.003,.0055)])
+ repeat(stems,gilt,[-1,1].map(s=>box(.003*s,-.002,0,.00067,.005,.00067)))
+ const dial=layers[5].getObjectByName(board.dial.name)!
+ const heights=[-.087,0,-.041,.039,.084,.057]
+ return {parts:layers.map((node,i)=>({node,hidden:i===2||i===3})),pose(amount:number){
+  dial.rotation.y=board.dial.rotation.y
+  layers.forEach((layer,i)=>{layer.position.y=heights[i]*T.MathUtils.smoothstep(amount,i===3||i===2?.1:0,1)})
+ }}
+}
+
+export function assembly(rig:Mouse|Board){
+ const model=new T.Group()
+ let parts:Part[],pose:(amount:number)=>void
+ if('keys' in rig){
+  const board=keyboardLayers(rig)
+  parts=board.parts;pose=board.pose
+  model.add(...parts.map(p=>p.node))
+ }else{
+  const mm=rig.root.children[0].clone(false)
+  model.add(mm)
+  const live:[T.Object3D,T.Object3D][]=[]
+  const clones=rig.parts.map(part=>{
+   const node=part.node.clone(),from:T.Object3D[]=[]
+   part.node.traverse(o=>from.push(o))
+   let i=0
+   node.traverse(o=>{
+    const ref=from[i++]
+    if(ref!==part.node&&(ref instanceof T.Group&&ref.userData.mxControl||ref instanceof T.Mesh&&ref.material instanceof T.MeshBasicMaterial))live.push([ref,o])
+   })
+   mm.add(node)
+   return {...part,node,hidden:part.internal}
+  })
+  parts=clones
+  pose=amount=>{
+   rig.explode(amount,clones)
+   for(const [a,b] of live){b.position.copy(a.position);b.quaternion.copy(a.quaternion);b.scale.copy(a.scale)}
+  }
+ }
+ const ghost=new T.MeshBasicMaterial({color:0x97e9de,transparent:true,opacity:.085,depthWrite:false})
+ const meshes:{mesh:T.Mesh,part:number,material:T.Material|T.Material[]}[]=[]
+ parts.forEach(({node},part)=>node.traverse(o=>{
+  if(o instanceof T.Mesh)meshes.push({mesh:o,part,material:o.material})
+ }))
+ function arrange(amount:number,selected:number,ghosted:boolean){
+  pose(amount)
+  parts.forEach(({node,hidden},i)=>{
+   node.visible=(!hidden||amount>0)&&(selected<0||selected===i||ghosted)
+  })
+  for(const p of meshes)p.mesh.material=selected>=0&&p.part!==selected&&ghosted?ghost:p.material
+ }
+ return {model,parts,arrange,ghost}
+}
+
+export function partsView(renderer:T.WebGLRenderer,rig:Mouse|Board,reduced:boolean){
+ const {model,parts,arrange,ghost}=assembly(rig)
+ const stage=new T.Scene(),camera=new T.OrthographicCamera(-1,1,.6,-.6,.01,4)
+ camera.position.z=1.5
+ const key=new T.DirectionalLight(0xffefd8,2.65),rim=new T.DirectionalLight(0x88baff,2.9)
+ key.position.set(-.6,.8,.5);rim.position.set(.4,.6,-.8)
+ stage.add(model,key,rim,new T.HemisphereLight(0xf5fffe,0x596975,1.3))
+ stage.background=new T.Color(0x0b1216);stage.environmentIntensity=.38
+ const canvas=document.createElement('canvas'),out=canvas.getContext('2d',{alpha:false})!
+ canvas.width=1400;canvas.height=840;canvas.tabIndex=0
+ const mouse='parts' in rig?rig:undefined,board='keys' in rig?rig:undefined
+ const viewport=new T.Vector4(),scissor=new T.Vector4(),bounds=new T.Box3(),centre=new T.Vector3(),size=new T.Vector3()
+ const ray=new T.Raycaster(),point=new T.Vector2()
+ let target=0,fraction=0,selection=-1,xray=false,magnification=1,yaw=0,pitch=0
+ let spin=false,dirty=true,last=-1,animated=0
+ function reset(){
+  target=fraction=0;selection=-1;xray=spin=false;magnification=1
+  yaw=mouse?.68:-.12;pitch=mouse?.62:1.04;dirty=true
+ }
+ function turn(dx:number,dy:number){
+  yaw+=dx;pitch=T.MathUtils.clamp(pitch+dy,-1.7,1.7);dirty=true
+ }
+ function draw(dt:number,env:T.Texture|null){
+  if(!canvas.isConnected||canvas.closest('[hidden]'))return
+  const phase=board?.version()??0
+  if(!dirty&&!spin&&phase===last&&target===fraction&&animated<=0&&stage.environment===env)return
+  stage.environment=env
+  const gl=renderer.domElement,ratio=renderer.getPixelRatio()
+  const width=Math.min(gl.width,Math.floor(gl.height/.6),canvas.width),height=Math.floor(width*.6)
+  if(!width||!height)return
+  if(spin)yaw+=dt*.42
+  const delta=target-fraction
+  fraction=reduced?target:fraction+Math.sign(delta)*Math.min(Math.abs(delta),dt*1.14)
+  const k=T.MathUtils.smoothstep(fraction,0,1)
+  arrange(fraction,selection,xray)
+  model.rotation.set(pitch-.24*k,yaw+(reduced?0:.32*k),0)
+  model.position.set(0,0,0);model.updateMatrixWorld(true)
+  bounds.makeEmpty()
+  for(const {node} of parts)if(node.visible)bounds.expandByObject(node)
+  bounds.getCenter(centre);bounds.getSize(size)
+  model.position.copy(centre).multiplyScalar(-1)
+  camera.zoom=1.76*magnification/Math.max(.018,size.x,size.y/.6)
+  camera.updateProjectionMatrix()
+  renderer.getViewport(viewport);renderer.getScissor(scissor)
+  const test=renderer.getScissorTest()
+  try{
+   renderer.setViewport(0,0,width/ratio,height/ratio);renderer.setScissor(0,0,width/ratio,height/ratio)
+   renderer.setScissorTest(true);renderer.render(stage,camera)
+   out.drawImage(gl,0,gl.height-height,width,height,0,0,canvas.width,canvas.height)
+   last=phase;dirty=false;animated-=dt
+  }finally{renderer.setScissorTest(test);renderer.setScissor(scissor);renderer.setViewport(viewport)}
+ }
+ function pick(x:number,y:number){
+  ray.setFromCamera(point.set(2*x-1,1-2*y),camera)
+  for(const {object,instanceId} of ray.intersectObject(model,true)){
+   if(!(object instanceof T.Mesh)||object.material===ghost)continue
+   let visible=true
+   for(let p:T.Object3D|null=object;p;p=p.parent)if(!p.visible)visible=false
+   if(!visible)continue
+   if(object.userData.m96&&instanceId!==undefined)return {key:instanceId}
+   if(object.userData.m96Dial||object.parent?.userData.m96Dial)return {key:switches.length}
+   if(object.userData.mxControl)return {control:object.userData.mxControl as MxControl}
+   const part=parts.findIndex(p=>p.node.getObjectById(object.id))
+   if(part>=0)return {part}
+  }
+ }
+ function hit(control:MxControl,amount=1){
+  if(!mouse)return
+  mouse.input(control,amount);animated=1.6
+  return mouse.read()
+ }
+ reset()
+ return {canvas,draw,reset,turn,hit,pick,mouse:!!mouse,controls,
+  label:(lang:string,key:MxControl)=>mxControlName(key,lang),
+  names:(lang:string,fallback:string[])=>mouse?.parts.map(p=>mxPartName(p.id,lang))??fallback,
+  key(i:number){if(board){if(i===switches.length)board.step();else board.strike(i)}},
+  zoom(value:number){magnification=T.MathUtils.clamp(value,1,3);dirty=true},
+  rotate(value:boolean){spin=value;dirty=true},
+  show(value:boolean,part=-1,ghosted=false){
+   target=Number(value);selection=value?part:-1;xray=ghosted;dirty=true
+  }}
+}
+export type PartsView=ReturnType<typeof partsView>

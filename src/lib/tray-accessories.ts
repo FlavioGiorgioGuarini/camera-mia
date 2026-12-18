@@ -113,7 +113,7 @@ export function trayShade(tray:T.Group,remote:T.Group,cartons:T.Group[],lite:boo
  }
  for(const pack of cartons)footprint(pack.position.x,pack.position.z,pack.rotation.y,.076,.13,.001,.019)
  footprint(remote.position.x,remote.position.z,remote.rotation.y,.043,.091,.005,.014)
- footprint(0,0,0,.446,.15,.008,.024)
+ footprint(0,0,0,.385,.145,.008,.024)
  const map=new T.CanvasTexture(plate)
  map.anisotropy=4
  const shade=new T.Mesh(new T.PlaneGeometry(1.30,.325),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}))

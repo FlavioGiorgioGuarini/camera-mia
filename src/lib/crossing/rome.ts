@@ -289,7 +289,9 @@ export const create:Factory=(w,raw)=>{
       }
       return
     }
+    const previousSpeed=w.kph??0
     const result=ride!.tick(f,s,bells)
+    if(w.hp>0&&previousSpeed<240&&w.kph!==undefined&&w.kph>=240)award('speed',w.kph)
     s=result.s;chase=result.third
     if(vault&&street.size-s<150)vault.route.visible=true
     updateCity!(pos);ruins.visible=!!vault&&street.size-s<275
@@ -299,6 +301,7 @@ export const create:Factory=(w,raw)=>{
     if(result.bell>=0){
       const i=result.bell
       beacons[i].visible=false;bells|=1<<i
+      if(w.hp>0)award('bells',(bells&1)+((bells>>1)&1)+((bells>>2)&1))
       w.hp=Math.min(1200,w.hp+175)
       w.sound('chime');w.say(bells===7?text.ward:text.heal,1.82);save()
     }

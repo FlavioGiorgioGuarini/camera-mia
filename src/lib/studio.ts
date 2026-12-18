@@ -7,6 +7,7 @@ import {levels} from './light-mix'
 import {fairyLights} from './fairy-lights'
 import {nearfields} from './nearfield'
 import {workbench} from './workbench'
+import {base} from './base'
 import {deskLoom} from './desk-loom'
 import {cassette} from './cassette'
 import {signet} from './leon'
@@ -16,8 +17,9 @@ import {microphone} from './boom'
 import {charging} from './charging'
 import {headphones} from './earcups'
 import {flex} from './fittings'
-import {ergonomic} from './mouse'
+import {mxMaster} from './mx-master'
 import {keycaps} from './keycaps'
+import {m96} from './m96-model'
 import {laminate} from './laminate'
 import {displays} from './lcd'
 import {interior} from './interior'
@@ -78,27 +80,23 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  const finish=laminate(mix)
  box(desk,finish.material,0,0,0,1.57,.04,.68,.007);box(desk,black,0,.16,-.22,1.49,.025,.21,.005)
  const keyTray=group('key',desk,0,-.086,.16)
- workbench(desk,keyTray,lite)
+ targets.passport=workbench(desk,keyTray,lite,document.documentElement.lang,base+'art/traveller.webp')
  box(keyTray,0x111016,0,-.026,0,1.32,.022,.34,.005)
- box(keyTray,black,0,.001,0,.446,.024,.15,.009)
- box(keyTray,red,0,.001,.076,.435,.009,.002)
  // Items on the sliding shelf follow its pivot.
  const {remote,power,cartons}=trayAccessories(keyTray,lite)
  trayShade(keyTray,remote,cartons,lite)
  const slide=drawerMotion()
  let releasePower=0
- // Rubber feet span the 4 mm between the keyboard shell and the shelf.
- for(const x of [-.182,.182])for(const z of [-.054,.054]){
-  box(keyTray,0x15151c,x,-.013,z,.028,.004,.014,.0013)
- }
  const mouse=group('mouse',keyTray,.357,.01,.015)
- ergonomic(mouse,lite)
+ const mouseRig=mxMaster(lite)
+ // The adjustable grip point stays 25 mm above the tray surface.
+ mouseRig.root.position.y=-.025
+ mouse.add(mouseRig.root)
  const mac=group('mac',desk,-.435,.030,.093);mac.rotation.y=.148
  const laptop=group('',mac,0,.009,-.106);laptop.rotation.x=-.19
  aluminium(mac,laptop,lite)
  keycaps(group('',mac,0,0,-.038),true,lite)
- const playable=keycaps(keyTray,false,lite)
- let pressed=-1,release=0
+ const keyboardRig=m96(keyTray,lite,reduced,document.documentElement.lang)
  const monitor=group('monitor',desk,0,.46,-.156)
  // Curve the housing and LCD together. Keep the screen UVs in panel space.
  function bow<G extends T.BufferGeometry>(g:G){
@@ -256,7 +254,11 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   reels[1].rotation.z=seconds*3.71
  }
  for(const [x,z,width,depth] of [[-.302,-.211,.192,.226],[-.153,-.211,.192,.226],[.015,-.132,.081,.047]])add(desk,new T.PlaneGeometry(width,depth),shadow.material,x,.17286,z).rotation.x=-Math.PI*.5
- const frozen=new Set<T.Object3D>([...Object.values(targets),remote,power,...reels,...boom.moving,...casework.moving,...sets.map(s=>s.pivot),earLead.wire,laptop,mobile.glass,...monitors.moving,...preamp.moving,...deck.moving,...playable,strip,lamp.getObjectByName('Amber uplight')!])
+ const frozen=new Set<T.Object3D>([...Object.values(targets),remote,power,...reels,...boom.moving,...casework.moving,...sets.map(s=>s.pivot),earLead.wire,laptop,mobile.glass,...monitors.moving,...preamp.moving,...deck.moving,keyboardRig.root,keyboardRig.dial,strip,lamp.getObjectByName('Amber uplight')!])
+ // The input rigs already batch by moving part. Do not lose their hit IDs.
+ for(const rig of [keyboardRig,mouseRig])rig.root.traverse(node=>frozen.add(node))
+ // The desk and inspection share these leaves, never a baked-in pose.
+ targets.passport.traverse(node=>frozen.add(node))
  // Merge rigid parts by material within each independent pivot.
  const batches=new Map<T.Object3D,Map<T.Material,T.Mesh[]>>()
  studio.updateMatrixWorld(true)
@@ -280,7 +282,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  let night=false,ajar=false,lowered=false,running=false,tray=false,tilt=0,arm=0,openAngle=0,lift='',opened=false
  function act(id:string,value?:number){
   if(id==='garland')previewLights=true
-  if(id==='note'&&value!==undefined){pressed=value;release=performance.now()+165}
+  if(id==='note'&&value!==undefined)keyboardRig.note(value)
   if(id==='desk'||id==='key'){tray=!tray;if(!tray&&lift==='mouse')lift=''}
   if(id==='mouse')tray=true
   if(id==='lamp')releasePower=performance.now()+98
@@ -320,7 +322,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   orangeLight.position.set(.234+.065*mix.z,.15,-.174)
   orangeLight.intensity=(.113-.044*dusk)*mix.x
   under.intensity=(.59-.24*dusk)*mix.y
-  playable.forEach((k,i)=>k.position.y=ease(k.position.y,i===pressed&&now<release?-.0038:0,dt))
+  keyboardRig.tick(dt,now);mouseRig.tick(now/1000)
   mouse.rotation.y=ease(mouse.rotation.y,lift==='mouse'?.74:0,dt)
   if(!reduced&&!lift&&mouse.position.y<.011)mouse.rotation.y=0
   const raise=lift==='mouse'&&(reduced||keyTray.position.z>.433)
@@ -359,7 +361,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   if(lcdBounds.intersectsObject(builtIn)||lcdBounds.intersectsObject(external))updateLCD()
   ripple.tick(dt,c)
  }
- return {reflect:furnishings.reflect,ripple,spool,wound:()=>wound,proof:spin.proof,printSign:spin.print,targets,tick,act,armPosition:()=>tilt,
+ return {keyboardRig,mouseRig,reflect:furnishings.reflect,ripple,spool,wound:()=>wound,proof:spin.proof,printSign:spin.print,targets,tick,act,armPosition:()=>tilt,
   engaged:(id:string)=>id==='sash'?ajar:id==='window'?lowered:id==='phone'?mobile.awake():id==='phone-back'?mobile.back():id==='fan'?running:id==='bed'||id==='lamp'?night:id==='buds'?opened:id==='mic'?tilt>.5:id==='desk'?tray:lift===id,
   putDown:(id:string)=>{mobile.focus(id==='phone');if((lift==='aiaiai'||lift==='ath')&&lift!==id)lift=''},
   revealTray:()=>{tray=true}}

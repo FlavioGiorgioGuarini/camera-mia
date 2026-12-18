@@ -12,11 +12,31 @@ export function medalAlerts(lang:string,reduced:()=>boolean){
  let current:HTMLElement|undefined,words:ReturnType<typeof awardWords>|undefined
  const host=()=>document.activeElement?.closest('dialog[open]')??
   document.querySelector('#game[open]')??document.querySelector('#visit[open]')??document.body
+ // The inspector can move to the right of the room on wide screens.
+ // Leave its close button visible, including when a queued alert changes host.
+ function clearDismiss(){
+  if(!current)return
+  current.style.removeProperty('top')
+  const close=current.parentElement?.querySelector(':scope > .dismiss')
+  if(!close)return
+  const b=close.getBoundingClientRect()
+  const top=parseFloat(getComputedStyle(current).top)
+  const right=innerWidth-parseFloat(getComputedStyle(current).right)
+  if(b.left<right&&b.right>right-current.offsetWidth&&b.top<top+current.offsetHeight&&b.bottom>top){
+   current.style.top=(b.bottom+6)+'px'
+  }
+ }
+ const size=new ResizeObserver(clearDismiss)
  function place(){
   if(!current)return
   const owner=host()
-  if(current.parentNode!==owner)owner.append(current)
+  if(current.parentNode!==owner){
+   size.disconnect()
+   owner.append(current)
+   size.observe(owner)
+  }
   if(current.showPopover&&!current.matches(':popover-open'))current.showPopover()
+  clearDismiss()
  }
  const observe=new MutationObserver(place)
  function next(){
@@ -42,7 +62,7 @@ export function medalAlerts(lang:string,reduced:()=>boolean){
   place()
   observe.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']})
   window.setTimeout(()=>{
-   observe.disconnect();current?.remove();current=undefined
+   observe.disconnect();size.disconnect();current?.remove();current=undefined
    next()
   },3650)
   if(audible)medalSound(id,rarity,chapter)
