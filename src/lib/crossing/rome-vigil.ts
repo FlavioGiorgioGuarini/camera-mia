@@ -77,7 +77,10 @@ export function* vigil(w:World,base:T.Group,a:Art,sound:ReturnType<typeof vaultA
  const check=[{label:text.back,run:()=>{glance=1.38;w.actions=resume}}]
  const resume=[{label:text.ahead,run:()=>{glance=0;w.actions=check}}]
  function reset(){
-  w.actions=undefined;glance=0;time=-1;taunting=false
+  // The vault can finish streaming while the player is already in the
+  // lift, the showroom or the workbench. Only clear the guard's choices.
+  if(w.actions===check||w.actions===resume)w.actions=undefined
+  glance=0;time=-1;taunting=false
   rig.visible=shadow.visible=false
   rim.intensity=0
   lead=0;dirt?.(-1);gate(-1)

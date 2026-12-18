@@ -77,6 +77,7 @@ try{
  })),issues)
  const title=page.locator('.rm-panel strong')
  for(const car of ['Dodge','Panda','Twingo']){
+  assert.equal(await page.locator('.cr-choices button').count(),7,'showroom controls must survive the vault background load')
   if(car!=='Dodge')await key('Digit2')
   await logState()
   assert.match(await title.textContent(),new RegExp(car))

@@ -139,6 +139,16 @@ try{
  // again, even if the API exists. No persistent opt-in is written.
  await page.evaluate(()=>{
   window.DeviceOrientationEvent.requestPermission=async()=>{++window.permits;return 'denied'}
+  // Deliver a stationary first sample like a phone. Waiting for the test
+  // driver to round-trip through the first GPU upload can outlast the
+  // missing-sensor timeout on a software renderer.
+  const subscribe=window.addEventListener
+  window.addEventListener=function(type,...args){
+   subscribe.call(this,type,...args)
+   if(type==='deviceorientation'&&window.initialPose)
+    queueMicrotask(()=>window.emitAngles(...window.initialPose))
+  }
+  window.initialPose=[2,80,0]
   localStorage.setItem('cm.crossing.1',JSON.stringify({chapter:2,data:{area:'store',food:7,meters:0,cups:0,hp:834,bells:0,count:0,score:0}}))
  })
  await page.locator('#toDomain').tap()
@@ -162,6 +172,7 @@ try{
  const paused=await pose()
  await pause.tap()
  await controls.tap()
+ await page.evaluate(()=>{window.initialPose=[60,70,0]})
  assert(await gyro.isChecked())
  assert.equal(await gain.inputValue(),'100')
  await page.setViewportSize({width:320,height:568})

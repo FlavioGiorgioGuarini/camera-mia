@@ -34,27 +34,36 @@ export async function allowPhone(){
 
 export function phoneInput(accept:()=>boolean,missing:()=>void,ready?:()=>void){
  const look=phoneLook()
- let listener:AbortController|undefined,waiting=0
+ let listener:AbortController|undefined,waiting=0,paint=0,received=false
  function orient(e:DeviceOrientationEvent){
   const angle=window.screen.orientation?.angle??window.orientation??0
-  if(look.sample(e,angle)&&waiting){
-   clearTimeout(waiting);waiting=0
+  if(look.sample(e,angle)&&!received){
+   received=true
+   cancelAnimationFrame(paint);clearTimeout(waiting);paint=waiting=0
    ready?.()
   }
   if(document.hidden||!accept())look.reset()
  }
  function stop(){
   listener?.abort();listener=undefined
-  clearTimeout(waiting);waiting=0;look.reset()
+  cancelAnimationFrame(paint);clearTimeout(waiting);paint=waiting=0;look.reset()
  }
  function start(){
   if(listener)return
   listener=new AbortController()
+  received=false
   const options={signal:listener.signal}
   window.addEventListener('deviceorientation',orient,options)
   window.addEventListener('orientationchange',look.reset,options)
   window.screen.orientation?.addEventListener?.('change',look.reset,options)
-  waiting=window.setTimeout(()=>{stop();missing()},3500)
+  // Accept samples immediately. The first WebGL frame can take seconds
+  // to present, so start the missing-sensor clock after the first paint.
+  paint=requestAnimationFrame(()=>{
+   paint=requestAnimationFrame(()=>{
+    paint=0
+    waiting=window.setTimeout(()=>{stop();missing()},3500)
+   })
+  })
  }
  function step(dt:number){
   const delta=look.step(dt)
