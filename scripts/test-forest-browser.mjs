@@ -51,5 +51,35 @@ try{
   assert(!loaded.has('slender.glb'))
   console.log('PASS · saved car, new E and eighth sheet')
  })
+ await open({mask:79,last:6},async page=>{
+  await page.locator('.cr-objective').filter({hasText:'05 / 08'}).waitFor()
+  // Walk from the saved silo page to the closest ladder. Measure in
+  // simulation time, as in the actual controls on a slow software GPU.
+  const approach=await page.evaluate(async()=>{
+   async function move(code,seconds){
+    const key=type=>window.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,cancelable:true}))
+    const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+    let previous=await frame(),t=0
+    key('keydown')
+    try{
+     while(t<seconds){
+      const now=await frame()
+      t+=Math.min(.05,(now-previous)/1000);previous=now
+      if(document.querySelector('.cr-use.cr-live')?.textContent.trim().endsWith('01'))return true
+     }
+    }finally{key('keyup')}
+   }
+   return await move('KeyS',.513)||await move('KeyA',1.8)||await move('KeyW',.32)
+  })
+  assert(approach)
+  await page.keyboard.press('KeyE')
+  await page.keyboard.down('KeyW')
+  await page.locator('.cr-caption').filter({hasText:'Para te ad mortem.'}).waitFor()
+  await page.keyboard.up('KeyW')
+  await page.locator('.cr-objective').filter({hasText:/01\s+10 \/ 15 m/}).waitFor()
+  assert.match(await page.locator('.cr-hp').innerText(),/1200/)
+  assert(await page.evaluate(()=>window.played.some(t=>Math.abs(t-2.073)<.045)))
+  console.log('PASS · ladder freeze, whisper and same rung without injury')
+ })
  assert.deepEqual(issues,[])
 }finally{await browser.close()}

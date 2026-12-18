@@ -232,6 +232,21 @@ assert(effect.next.gain.events.some(e=>e.t===ctx.currentTime&&e.x===.38))
 recorded.dispose()
 packs.delete('9-pl')
 
+// The forest uses the same sidechain, preserving the user's three independent trims.
+const forest=stage('it')
+forest.levels(.9,true);forest.resume();forest.balance(.37,.45,.82)
+const musicTrim=forest.audio.musicBus.next,fxTrim=forest.audio.fx.next
+forest.audio.forestMix('voice')
+close(musicTrim.next.gain.value,.24);close(fxTrim.next.gain.value,.45)
+forest.audio.forestMix('strike')
+close(musicTrim.next.gain.value,.55);close(fxTrim.next.gain.value,1)
+forest.audio.forestMix('reset')
+close(musicTrim.next.gain.value,1);close(fxTrim.next.gain.value,1)
+close(musicTrim.gain.value,.82);close(fxTrim.gain.value,.37)
+forest.balance(1,0,1);forest.audio.forestMix('voice')
+close(musicTrim.next.gain.value,1);close(fxTrim.next.gain.value,1)
+forest.dispose()
+
 // A checkpoint starts in the middle of the spoken text. No speaker label,
 // repeated words, stale end/error callbacks, or queued lines survive a cut.
 const local=stage('pl')

@@ -8,6 +8,11 @@ type Line='whisper'|'visitor'
 export function interference(w:World,base:string){
  const signal=new AbortController(),audio=w.audio
  const sample=arrivalMedia(w,base),hit=sting(w)
+ let sceneMix:'voice'|'strike'|'reset'='reset'
+ function mix(cue:typeof sceneMix){
+  sceneMix=cue
+  audio?.forestMix?.(cue)
+ }
  let paused=false
  const clips=new Map<Line,AudioBuffer>()
  let playing:AudioBufferSourceNode|undefined,at=0,offset=0
@@ -38,7 +43,7 @@ export function interference(w:World,base:string){
  }
  function say(id:Line){
   stopVoice();line=id;offset=0;resumeVoice()
-  audio?.forestMix?.('voice')
+  mix('voice')
   w.say(id==='whisper'?'Para te ad mortem.':'Fuck you!',id==='whisper'?2.17:1.19)
  }
  // One small stationary grain field, displaced strips and a soft vignette.
@@ -82,10 +87,10 @@ export function interference(w:World,base:string){
   paused=true;stopVoice();sample.pause();hit.silence()
  }
  function resume(){
-  paused=false;resumeVoice();sample.resume()
+  paused=false;mix(sceneMix);resumeVoice();sample.resume()
  }
  function arrival(){
-  audio?.forestMix?.('strike')
+  mix('strike')
   if(!sample.play())hit.play('visitor')
  }
  function signalLoss(t:number){
@@ -98,12 +103,12 @@ export function interference(w:World,base:string){
   snow(t,.54*peak+.36*negative)
  }
  function ladder(){
-  audio?.forestMix?.('strike')
+  mix('strike')
   hit.play('ladder')
  }
  function clear(){
   pause();paused=false;line=undefined;w.say('',0)
-  audio?.forestMix?.('reset');w.interference=0
+  mix('reset');w.interference=0
   if(screen)screen.hidden=true
  }
  return {pause,resume,say,snow,clear,arrival,ladder,signal:signalLoss,dispose(){

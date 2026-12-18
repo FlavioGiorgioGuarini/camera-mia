@@ -17,14 +17,14 @@ export function orchestra(lang:string){
  const output=peakGuard(ctx,limiter)
  bus.connect(limiter);output.connect(ctx.destination)
  // Keep user trims separate from score automation and dialogue ducking.
- const scoreTrim=ctx.createGain(),fxTrim=ctx.createGain(),forestBed=ctx.createGain(),forestRoom=ctx.createGain()
+ const scoreTrim=ctx.createGain(),fxTrim=ctx.createGain()
  function forestMix(cue:'voice'|'strike'|'reset'){
   // Independent of the user's volume, mute and the score's own fades.
   const voice=cue==='voice'&&!muted(),strike=cue==='strike'
-  ramp(forestBed.gain,voice?.24:strike?.55:1,voice?.019:.22)
-  ramp(forestRoom.gain,voice?.45:1,voice?.019:.045)
+  ramp(mix.music.gain,voice?.24:strike?.55:1,voice?.019:.22)
+  ramp(mix.effects.gain,voice?.45:1,voice?.019:.045)
  }
- amb.connect(scoreTrim).connect(forestBed).connect(mix.music);fx.connect(fxTrim).connect(forestRoom).connect(mix.effects);narrator.connect(mix.input)
+ amb.connect(scoreTrim).connect(mix.music);fx.connect(fxTrim).connect(mix.effects);narrator.connect(mix.input)
  const noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),samples=noise.getChannelData(0)
  for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
  const abort=new AbortController(),active=new Set<AudioScheduledSourceNode>()
