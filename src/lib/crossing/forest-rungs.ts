@@ -254,6 +254,9 @@ export function forestRungs(w:World,sample?:(x:number)=>{y:number;z:number;roll:
   const moving=Math.abs(s.velocity)>.025
   const turn=s.side*.71,travel=-s.side,dx=w.pos.x-(20+s.side*4.2),dz=w.pos.z+35
   const a=ladder?turn:-travel*pi/2
+  // Looking over the side tucks the near shoulder out of the sightline.
+  // Keep the wrist anchored on the rope throughout the turn.
+  const across=ladder?0:Math.sin(a-w.yaw)*ease(-w.pitch,.14,.62)
   root.visible=true;root.rotation.y=a
   if(ladder)root.position.set(20+s.side*4.2+Math.sin(a)*2.56,0,-35+Math.cos(a)*2.56)
   else root.position.set(w.pos.x,0,-35)
@@ -330,7 +333,8 @@ export function forestRungs(w:World,sample?:(x:number)=>{y:number;z:number;roll:
     shoe.position.set(torso.x+side*.108,sole+Math.max(0,offset)*.073,step)
     shoe.rotation.set(0,0,-s.roll*travel)
    }
-   from.set(torso.x+side*.196,s.y+1.411,torso.z+.056)
+   const tuck=Math.max(0,side*across)
+   from.set(torso.x+side*(.196-.042*tuck),s.y+1.411-.082*tuck,torso.z+.056-.15*tuck)
    to.set(0,-.063,.083).applyQuaternion(hand.quaternion).add(hand.position)
    chain(wrist,sleeve,.342,side)
    from.set(torso.x+side*.115,s.y+.917,torso.z+.004)

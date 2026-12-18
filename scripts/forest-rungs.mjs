@@ -21,7 +21,7 @@ for(const name of ['metal','wood','below','breath','whisper']){
  assert(a[0]===0&&a.at(-1)===0)
 }
 for(const high of [false,true])for(const side of [-1,1]){
- const w={pos:new T.Vector3(),hp:1200,camera:new T.PerspectiveCamera(),scene:new T.Scene(),high,reduced:!high,mild:!high,yaw:0}
+ const w={pos:new T.Vector3(),hp:1200,camera:new T.PerspectiveCamera(),scene:new T.Scene(),high,reduced:!high,mild:!high,yaw:0,pitch:0}
  const arms=forestRungs(w)
  const state={phase:'ladder',y:0,velocity:1,step:0,danger:.71,grip:.91,roll:0,side}
  let t=0
@@ -43,6 +43,22 @@ for(const high of [false,true])for(const side of [-1,1]){
   state.step=i*.136;state.roll=.05*Math.sin(i*.27)
   w.pos.set(20+side*1.67*(1-i/30),15,-35)
   tick()
+ }
+ state.grip=1
+ w.pos.set(20,15,-35)
+ w.yaw=side*Math.PI/2
+ tick()
+ const pose=()=>w.scene.children[0].children.map(n=>n.getWorldPosition(new T.Vector3()))
+ const rest=pose()
+ for(const sign of [-1,1]){
+  w.yaw=side*Math.PI/2+sign*Math.PI/2
+  w.pitch=-.8
+  tick()
+  // Both hands remain on their rail. Only the near sleeve changes.
+  const delta=pose().map((p,i)=>p.distanceTo(rest[i]))
+  assert.equal(delta[0],0);assert.equal(delta[6],0)
+  assert(delta[sign>0?2:8]>.03)
+  assert(delta[sign>0?8:2]<1e-6)
  }
  arms.silence();assert.equal(w.scene.children[0].visible,false)
  arms.dispose();arms.dispose();assert.equal(w.scene.children.length,0)

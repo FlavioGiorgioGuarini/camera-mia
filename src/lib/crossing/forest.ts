@@ -382,7 +382,7 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
       if(upper.y>=4){
         // Keep the same wall even when the walker crosses the centre line.
         // Feet follow the masonry, with the head cresting the deck at the hit.
-        const height=15.4-stature*1.01
+        const height=15.4+.29*ease(stature,3,7)-stature*1.01
         jaw.position.set(20+wallSide*(1.08+.08*Math.sin(f.time*2)),.14+under*height,-32.8+under*(.128*stature-.51))
         jaw.rotation.y=Math.atan2(p.x-jaw.position.x,p.z-jaw.position.z)
       }else jaw.position.copy(ambushPoint)
