@@ -127,7 +127,7 @@ export async function visitors(){
   all.frustumCulled=false;parent.add(all)
   const r=random(169),o=new T.Object3D()
   for(let i=0;i<n;i++){
-   const k=.74+.48*r(),x=(i%2?1:-1)*(3.1+r()*8.6),z=-4.5+r()*18.7
+   const k=.74+.48*r(),x=(i%2?1:-1)*(5.55+r()*6.15),z=-4.5+r()*18.7
    o.scale.set(k*(.88+.264*r()),k,k);o.position.set(x,.94*k,z)
    o.rotation.y=Math.atan2(-x,-9-z);o.updateMatrix()
    all.setMatrixAt(i,o.matrix);all.setColorAt(i,new T.Color().setHSL(.04+r()*.63,.21,.56+r()*.29))

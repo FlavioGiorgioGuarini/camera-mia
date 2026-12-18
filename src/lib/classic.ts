@@ -1,3 +1,5 @@
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {base} from './catalog'
 import * as T from 'three'
 import {classicModel,screenH,screenW,screenY} from './classic-model'
 
@@ -49,7 +51,7 @@ function tube(){
 }
 export function classic(r:T.WebGLRenderer,visit:HTMLDialogElement,reduced:boolean,release:()=>void){
  const glass=visit.querySelector<HTMLElement>('.bootGlass')!
- const material=tube(),scene=classicModel(material),cam=new T.PerspectiveCamera(20,1,1,12000)
+ const material=tube(),{scene,casework,keyboard}=classicModel(material),cam=new T.PerspectiveCamera(20,1,1,12000)
  const projected=new T.Vector3(),start=performance.now()
  const welcome=visit.querySelector<HTMLElement>('#macWelcome')!
  let frame=0,ended=false
@@ -70,16 +72,60 @@ export function classic(r:T.WebGLRenderer,visit:HTMLDialogElement,reduced:boolea
   delete visit.dataset.classic
   glass.removeAttribute('style')
   welcome.removeAttribute('style')
+  free(scene)
+  release()
+ }
+ function free(root:T.Object3D){
   const resources=new Set<{dispose:()=>void}>()
-  scene.traverse(node=>{
+  root.traverse(node=>{
    if(!(node instanceof T.Mesh))return
    if(node instanceof T.InstancedMesh)resources.add(node)
    resources.add(node.geometry)
-   for(const m of [node.material].flat()){if(m.map)resources.add(m.map);resources.add(m)}
+   for(const m of [node.material].flat()){
+    for(const tex of Object.values(m))if(tex instanceof T.Texture)resources.add(tex)
+    resources.add(m)
+   }
   })
-  for(const item of resources)item.dispose()
-  release()
+  for(const item of resources){
+   if(item instanceof T.Texture)item.image?.close?.()
+   item.dispose()
+  }
  }
+ // The curved tube and boot overlay stay live even if either GLB fails.
+ const loader=new GLTFLoader()
+ function upgrade(name:string,original:T.Group){
+  loader.load(base+'entry/'+name+'.glb',({scene:model})=>{
+   if(ended||visit.dataset.dive||!original.parent){free(model);return}
+   model.traverse(part=>{
+    if(!(part instanceof T.Mesh))return
+    const m=part.material as T.MeshStandardMaterial
+    if(m.map)m.map.anisotropy=Math.min(8,r.capabilities.getMaxAnisotropy())
+    if(name!=='classic')return
+    // Keep the photographic paint and the fine wear intact. Shade the
+    // overhang, side roll and foot in local millimetres, independent of UVs.
+    m.onBeforeCompile=shader=>{
+     shader.vertexShader='varying vec3 casing;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n casing=position;')
+     shader.fragmentShader='varying vec3 casing;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      float y=casing.y;
+      float plinth=1.-smoothstep(48.,52.,y);
+      float shade=.56+.34*smoothstep(0.,13.,y)-.54*smoothstep(23.,49.,y);
+      float seam=1.-smoothstep(.15,.95,abs(y-6.));
+      float side=smoothstep(119.,124.,abs(casing.x));
+      float key=.97+.22*(y/340.-.5)-.14*casing.x/124.;
+      diffuseColor.rgb*=key*(1.-side*.23)*mix(1.,shade-.32*seam,plinth);
+      vec2 uv=abs(casing.xy-vec2(0.,228.))-vec2(94.,69.);
+      totalEmissiveRadiance+=vec3(.001,.036,.012)*exp(-length(max(uv,0.))*.19);
+     `)
+    }
+   })
+   original.parent.add(model)
+   original.removeFromParent()
+   free(original)
+   invalidate()
+  },undefined,()=>{/* The locally generated part is already mounted. */})
+ }
+ upgrade('classic',casework)
+ upgrade('keyboard',keyboard)
  function paint(now:number,live:boolean){
   if(ended)return
   const w=innerWidth,h=innerHeight,unit=Math.min(w,1.16*h)/740
@@ -110,7 +156,7 @@ export function classic(r:T.WebGLRenderer,visit:HTMLDialogElement,reduced:boolea
   const z=T.MathUtils.lerp(z0,finish,pull)
   const cy=T.MathUtils.lerp(354,screenY,focus+(1-focus)*approach*.045)
   const centre=T.MathUtils.lerp(114,screenY,focus+(1-focus)*approach*.08)
-  const cx=16*approach*(1-focus)
+  const cx=(reduced?0:128-112*approach)*(1-focus)
   const focal=1260*unit
   cam.position.set(cx,cy,z)
   cam.fov=2*Math.atan(h/(2*focal))*180/Math.PI;cam.aspect=w/h

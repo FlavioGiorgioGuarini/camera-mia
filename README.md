@@ -22,7 +22,7 @@ All’apertura vedi il Macintosh su fondo nero. Il nome ruota in caratteri ASCII
 
 Un clic o un tocco su **Camera mia** apre la stanza 3D. Puoi anche premere Invio o scegliere **File → Apri**. Il pulsante **← Macintosh** torna alla scrivania. Il menu con il simbolo dell’onda contiene la lingua del sito, il contatto, le informazioni, gli appunti locali e l’orologio. I vecchi collegamenti alle sezioni aprono il Macintosh. I link espliciti a Domain conservano il loro avviso.
 
-Il desktop vintage è una simulazione interattiva del sito. La prima immagine è un fotogramma del modello originale in `src/lib/classic-model.ts` e `src/lib/classic-keys.ts`. Il computer e lo studio condividono il contesto WebGL. I crediti si aprono dal foglio sulla parete accanto al letto, da **Oggetti**, e dalla pausa di Domain. Le attribuzioni e le licenze complete rimangono accessibili dal foglio.
+Il desktop vintage è una simulazione interattiva del sito. All’avvio la scocca fotografica del Macintosh di Daniel O’Neil e la tastiera PC di T4iri si caricano separatamente dal CRT. Un componente mancante usa la geometria di riserva. La tastiera è per uso non commerciale. Vedi le [licenze](public/licenses.txt). Il computer e lo studio condividono il contesto WebGL. I crediti si aprono dal foglio sulla parete accanto al letto, da **Oggetti**, e dalla pausa di Domain. Le attribuzioni e le licenze complete rimangono accessibili dal foglio.
 
 Sul desktop trovi tre file. Apri **CV** o **Cover Letter Motivazionale vi supplico vi prego!** con un clic o un tocco. Entrambe le finestre consentono di scegliere fra le 14 lingue del sito. La lettera è scaricabile come TXT UTF-8. Il CV conserva la pagina quando cambi lingua. La sezione 04 descrive il progetto. **PDF ↓** offre il dossier di nove pagine nella lingua selezionata e tre versioni compatte a colonna singola per le candidature in Europa (italiano o inglese in A4) e negli Stati Uniti (inglese in formato Letter). Se il contesto WebGL manca o il caricamento dello studio si blocca, il Macintosh usa il fotogramma iniziale. Puoi ancora aprire i documenti e riprovare ad accedere alla stanza. I comandi richiedono JavaScript.
 
@@ -181,3 +181,18 @@ Le voci e il tempo sono in `src/lib/groove.ts`. Il sintetizzatore locale usa Web
 ## Copyright
 
 Copyright © 2026 Flavio Giorgio Guarini. All rights reserved. No copying, distribution, modification or commercial use without prior written authorization. See [LICENSE](LICENSE).
+
+### Comandi e orbita di Marte
+
+Il browser può richiedere la pressione di un tasto per rendere visibile un gamepad standard. Usa gli stick per camminare e guardarti attorno, la croce per i menu, A o × per confermare, B o ○ per tornare indietro e X o □ per lo specchio. Il simbolo del pad segue il dispositivo attivo. Con WebHID, un clic sull’icona di un DualSense o DualShock 4 permette di autorizzare la lettura locale dei report. Il collegamento USB o Bluetooth e la carica approssimativa compaiono solo se identificabili. Nessun identificativo viene salvato.
+
+A Marte, dopo il DJ set, guida la navetta con WASD, frecce, stick sinistro o comando touch. Le zone tratteggiate anticipano il fuoco. Esci dalla traiettoria o premi E, A, × o il pulsante su schermo poco prima del contatto per deviare il colpo. L’anello esterno attorno alla navetta mostra la ricarica.
+
+Godot 4.8 genera le traiettorie e le distanze di riferimento. Three.js esegue il gioco sul sito. Dalla radice del progetto, per rigenerare i dati e controllare sia le distanze sia le manovre a più frequenze, esegui
+
+```sh
+godot --headless --script scripts/godot/raid.gd -- --write
+GODOT_BIN=godot node scripts/raid.mjs
+```
+
+La build statica usa il JSON già esportato. I test di navigazione e risposta ai colpi vengono eseguiti anche senza Godot.

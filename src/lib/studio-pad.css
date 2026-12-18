@@ -1,0 +1,25 @@
+html[data-studio-pad] dialog[open]:not(#game) :is(button,input,select,summary):focus{
+ outline:3px solid #83ffe2!important;outline-offset:2px;
+ box-shadow:0 0 0 3px #102127!important;
+}
+html[data-pad-aim]:not([data-arriving]) #visit:not(.clean,.through) #world::after{
+ content:'';position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);
+ width:5px;height:5px;pointer-events:none;border-radius:50%;
+ background:#fefff5;box-shadow:0 0 0 1px #111,0 1px 5px #000b;
+}
+@media(min-width:740px){
+ html[data-studio-pad] #visit :is(#toDomain,#menu)[data-pad-key]::before{
+  content:attr(data-pad-key);display:inline-block;margin-inline-end:.45em;
+  color:#83ffe2;font:600 12px/1 monospace;
+ }
+}
+html[data-studio-pad][data-arriving="ready"] #macWake[data-pad-key]::after{
+ content:attr(data-pad-key);position:absolute;bottom:7%;left:50%;transform:translateX(-50%);
+ font:600 16px/1 monospace;color:#85ffc0;background:#101914;
+ border:1px solid currentColor;border-radius:2em;padding:.35em .55em;
+}
+html[data-studio-pad] #cameraFile[data-pad-key]:focus::after{
+ content:attr(data-pad-key);position:absolute;inset:0 auto auto 0;
+ background:#111;color:#fff;border-radius:2em;padding:.35em .5em;
+ font:600 14px/1 monospace;
+}

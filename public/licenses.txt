@@ -4,8 +4,17 @@ Original material is reserved to the extent protected by applicable law.
 No open source licence is granted for the original photos, scans, recordings,
 artwork, music or game by publication of the source.
 Creative direction, room, photography, scan and project history — Flavio Giorgio Guarini.
-The entrance computer, keyboard and mouse were modelled for this project
-from a visual reference. No Apple models or logos are distributed.
+Entrance hardware · personal noncommercial edition
+Macintosh Classic (1991) by Daniel O'Neil (doneil), CC BY 4.0
+https://sketchfab.com/3d-models/macintosh-classic-1991-3b66e98d137d4a23aaa725ce0a8aec28
+https://creativecommons.org/licenses/by/4.0/
+Adapted casing, UVs and compressed atlas. Replaced static illustration with a live CRT.
+Old Keyboard by T4iri, CC BY-NC 4.0
+https://sketchfab.com/3d-models/old-keyboard-8911c0a1bc214921842f9ed4a0f51aea
+https://creativecommons.org/licenses/by-nc/4.0/
+Rescaled, batched and converted to GLB with compressed PBR maps. Noncommercial use only.
+The entrance mouse, cables, live CRT and fallback geometry are original.
+No endorsement by the artists or hardware manufacturers is implied.
 Filo di ritorno uses no third-party samples.
 VISIONOIR mark from the official VISIONOIR website, used for identification.
 Product names and marks belong to their respective owners. No endorsement implied.

@@ -251,7 +251,28 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   dpad.append(button)
   return hold(button,()=>{dismissWalkTip();directions.add(key)},()=>directions.delete(key))
  })
- function stopWalk(){keys.clear();for(const release of releases)release()}
+ let sticks:{right:number,forward:number,lookX:number,lookY:number}|undefined
+ function stopWalk(){sticks=undefined;keys.clear();for(const release of releases)release()}
+ function padMotion(input?:typeof sticks){
+  if(!input||!running||crossing||panel.open||lost||!dialog.open||document.hidden||document.documentElement.hasAttribute('data-arriving')){
+   sticks=undefined
+   return
+  }
+  if(mode!=='balcony'&&!free)setFree()
+  sticks=input
+ }
+ // Confirm the object in the centre using the same occlusion rules as pointer picking.
+ function padConfirm(){
+  if(!running||crossing||panel.open||lost||!dialog.open)return
+  if(dialog.classList.contains('clean')){clean(false);return}
+  if(mode==='balcony'){trip.start();return}
+  const hit=pick()
+  let node:T.Object3D|null=hit?.object??null
+  while(node&&!node.userData.id)node=node.parent
+  const id=node?.userData.id
+  if(id&&id!=='logo')choose(id)
+  else document.getElementById('menu')?.focus({preventScroll:true})
+ }
  const sill=document.createElement('div')
  sill.id='sill';sill.setAttribute('role','group');sill.setAttribute('aria-label',t.harbour)
  dialog.append(sill)
@@ -399,9 +420,13 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   else if(id==='logo'){award('object','logo');window.open(vision,'_blank','noopener,noreferrer')}
   else open(id)
  }
- function pick(e:PointerEvent){
-  const bounds=el.getBoundingClientRect()
-  ray.setFromCamera(new T.Vector2((e.clientX-bounds.left)/bounds.width*2-1,1-(e.clientY-bounds.top)/bounds.height*2),c)
+ function pick(e?:PointerEvent){
+  const point=new T.Vector2()
+  if(e){
+   const bounds=el.getBoundingClientRect()
+   point.set((e.clientX-bounds.left)/bounds.width*2-1,1-(e.clientY-bounds.top)/bounds.height*2)
+  }
+  ray.setFromCamera(point,c)
   clipRay(ray,c)
   return ray.intersectObjects(s.children,true).find(visibleHit)
  }
@@ -571,12 +596,13 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(free){
    if(panel.open||!dialog.open||gap>750)stopWalk()
    const key=(a:string,b?:string)=>Number(directions.has(a)||keys.has(a)||!!b&&keys.has(b))
-   const forward=key('w','arrowup')-key('s','arrowdown'),side=key('d')-key('a')
-   yaw+=dt*1.6*(key('arrowright')-key('arrowleft'))
-   pitch=T.MathUtils.clamp(pitch+dt*(key('e')-key('q')),-1.19,1.19)
+   const forward=key('w','arrowup')-key('s','arrowdown')+(sticks?.forward??0)
+   const side=key('d')-key('a')+(sticks?.right??0)
+   yaw+=dt*1.6*(key('arrowright')-key('arrowleft')+speed*(sticks?.lookX??0))
+   pitch=T.MathUtils.clamp(pitch+dt*(key('e')-key('q')-speed*(sticks?.lookY??0)),-1.19,1.19)
    if(forward||side){
     targets.chair.userData.seated=false
-    const step=dt/Math.hypot(forward,side)
+    const step=dt/Math.max(1,Math.hypot(forward,side))
     goal.z=T.MathUtils.clamp(goal.z+step*(Math.sin(yaw)*forward+Math.cos(yaw)*side),-1.58,1.5)
     // A close-up can start beyond the walking bounds. Ease back out on the first steps.
     const edge=goal.z<-.786?1.18:Math.abs(goal.z)<.83?1.31:1.59
@@ -627,6 +653,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    c.position.lerpVectors(gate.start,goal,settle)
    aim.lerpVectors(gate.aim,look,settle)
   }else if(mode==='balcony'){
+   if(sticks)trip.drag(dt*(sticks.right+sticks.lookX),dt*(sticks.forward-sticks.lookY))
    trip.advance(dt,keys,aim)
   }else if(free||reduced){
    c.position.lerp(goal,reduced?1:1-Math.exp(-dt*24))
@@ -839,5 +866,5 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  })
  el.addEventListener('webglcontextrestored',()=>{lightRoom();reflect.invalidate();lost=false;status.textContent='';state()})
  window.addEventListener('resize',resize);resize();home();motionPath.update(2,c.position,aim,goal,look)
- return {mouseDevice,keyboard,awardsView:()=>wall.viewer(r,()=>s.environment,()=>running,reduced),balcony,cancelView,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
+ return {padMotion,padConfirm,mouseDevice,keyboard,awardsView:()=>wall.viewer(r,()=>s.environment,()=>running,reduced),balcony,cancelView,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate:()=>{last=null},hasMotion:()=>sensor,light:()=>lite,speed:(x:number)=>speed=x,home}
 }

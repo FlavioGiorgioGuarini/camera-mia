@@ -1,3 +1,4 @@
+import {studioPad} from './lib/studio-pad'
 import {award} from './lib/awards-game'
 import {awardsCard} from './lib/awards-card'
 import {awardWords} from './lib/awards-words'
@@ -789,3 +790,5 @@ window.addEventListener('hashchange',()=>{
  if(direct())location.reload()
  else if(location.hash)history.replaceState(history.state,'',location.pathname+location.search)
 })
+
+studioPad(()=>room)

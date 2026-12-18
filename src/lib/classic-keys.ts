@@ -90,7 +90,7 @@ function caps(){
  return new T.Mesh(geo,new T.MeshStandardMaterial({map,vertexColors:true,roughness:.48}))
 }
 
-export function classicKeys(root:T.Group){
+export function classicKeys(root:T.Object3D){
  const desk=new T.Group()
  desk.position.z=120
  desk.scale.x=.92
@@ -135,7 +135,13 @@ export function classicKeys(root:T.Group){
  deck(175,.36,-59,6,1.03,2.7,.49,0x697963)
  const keys=caps()
  keys.applyMatrix4(top);keys.translateZ(3);keys.translateY(.98)
- desk.add(keys)
+ const housing=new T.Group()
+ desk.add(housing)
+ housing.add(keys)
+ const frame=new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true,roughness:.57}))
+ housing.add(frame)
+ for(const g of parts)g.dispose()
+ parts.length=0
 
  // A separate front button sits in a narrow rebate in the mouse shell.
  const mouse=parts.length
@@ -147,13 +153,13 @@ export function classicKeys(root:T.Group){
  block(251,18.8,153,61.8,16.3,67.1,5.3,shell,.069,4)
  block(251,12,82,8.7,7.8,10,2.35,trim)
  for(const g of parts.slice(mouse))g.translate(-251,0,-135).rotateY(-.18).translate(251,0,135)
- block(-207,19.9,81,12.4,7.3,8.6,2.25,trim)
+ block(-207,4.6,81,12.4,6.1,8.6,2.25,trim)
  const wire=(points:Point[],segments:number,r:number,color:number)=>{
   const spline=new T.CatmullRomCurve3(points.map(([x,y,z])=>new T.Vector3(x,y,z)))
   add(new T.TubeGeometry(spline,segments,r,7,false),color)
  }
  wire([[261,12,80],[263,8,66],[263,2.5,31],[251,2.3,-43],[222,2.35,-148],[172,2.35,-169],[141,14,-199],[129,21,-232]],65,2.18,0xb7af9c)
- const coil:Point[]=[[-211,20,81],[-220,19.1,81],[-232,9.4,79],[-241,9,71]]
+ const coil:Point[]=[[-211,4.6,81],[-220,4.6,81],[-232,9.4,79],[-241,9,71]]
  for(let j=0;j<=27*12;j++){
   const a=j*Math.PI/6,u=j/324
   coil.push([-251+7.25*Math.sin(a)-10*Math.sin(u*Math.PI),9.7+7.25*Math.cos(a),57-u*147])
@@ -164,4 +170,5 @@ export function classicKeys(root:T.Group){
  for(const g of parts)g.dispose()
  for(const n of [keys,body])n.castShadow=n.receiveShadow=true
  desk.add(body)
+ return housing
 }

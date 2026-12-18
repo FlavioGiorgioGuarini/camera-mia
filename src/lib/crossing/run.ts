@@ -136,12 +136,12 @@ export function run(host:HTMLElement,o:Options){
  let padAvailable=typeof navigator.getGamepads==='function',padPresent=false,hintUntil=0,verb=''
  const options=make('div',ui,'choices')
  function labelChoices(){
-  const active=controller.active()
+  const active=controller.active(),{choose}=controller.labels()
   seenActions?.forEach(({label},i)=>{
    const b=options.children[i] as HTMLButtonElement
    if(!b)return
    const selected=active&&choice===i
-   b.textContent=(selected?(options.children.length>1?'‹ X ›  ':'X  '):active||touch?'':String(i+1)+' · ')+label
+   b.textContent=(selected?(options.children.length>1?'‹ '+choose+' ›  ':choose+'  '):active||touch?'':String(i+1)+' · ')+label
    b.style.outline=selected?'2px solid #98fdfd':''
   })
  }
@@ -173,19 +173,22 @@ export function run(host:HTMLElement,o:Options){
  const overlay=make('section',root,'panel');overlay.tabIndex=-1
  for(const e of [objective,detail,text,overlay,use,jump])e.dir='auto'
  const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
- const padHelp=`LS  ${t.move}    RS  ${t.turn}    RT  ${uiText.run}    A  ${uiText.use}    Y  ${uiText.light}    B  ${uiText.skip}    ☰  ${t.pause}    ◀ ▶  /  LB RB  →  X`
- const menuHelp=padHelp+'\n↑ ↓   ·   RS ↕   ·   A  '+uiText.use+'   ·   ☰ / B  '+t.resume
+ function padHelp(menu=false){
+  const b=controller.labels()
+  const help=`LS  ${t.move}    RS  ${t.turn}    ${b.run}  ${uiText.run}    ${b.use}  ${uiText.use}    ${b.light}  ${uiText.light}    ${b.skip}  ${uiText.skip}    ${b.menu}  ${t.pause}    ◀ ▶  /  ${b.prev} ${b.next}  →  ${b.choose}`
+  return menu?help+`\n↑ ↓   ·   RS ↕   ·   ${b.use}  ${uiText.use}   ·   ${b.menu} / ${b.skip}  ${t.resume}`:help
+ }
  make('style',root,'pad-rules','.cr-gamepad .cr-panel :focus{outline:2px solid #98fdfd;outline-offset:3px}body:has(.cr-gamepad) #acknowledgements :focus{outline:2px solid currentColor;outline-offset:3px}')
  function showMapping(){
-  const active=controller.active()
+  const active=controller.active(),b=controller.labels()
   root.classList.toggle('cr-gamepad',active)
-  tip.textContent=active?padHelp:shortcuts+'\n'+uiText.lock
+  tip.textContent=active?padHelp():shortcuts+'\n'+uiText.lock
   const help=overlay.querySelector('.cr-help')
-  if(state==='pause'&&help)help.textContent=active?menuHelp:touch?uiText.touch:tip.textContent
-  light.textContent=active?'Y ◉':'F ◉'
-  sprint.textContent=(active?'RT  ':'')+uiText.run
-  jump.textContent=(active?'B  ':'')+uiText.skip
-  use.textContent=(active?'A  ':touch?'':'E  ')+(verb||uiText.use)
+  if(state==='pause'&&help)help.textContent=active?padHelp(true):touch?uiText.touch:tip.textContent
+  light.textContent=(active?b.light:'F')+' ◉'
+  sprint.textContent=(active?b.run+'  ':'')+uiText.run
+  jump.textContent=(active?b.skip+'  ':'')+uiText.skip
+  use.textContent=(active?b.use+'  ':touch?'':'E  ')+(verb||uiText.use)
   hintUntil=elapsed+7
   labelChoices()
  }
@@ -409,7 +412,7 @@ export function run(host:HTMLElement,o:Options){
   if(objective.textContent!==a)objective.textContent=a
   if(detail.textContent!==b)detail.textContent=b
   verb=c
-  const label=(controller.active()?'A  ':touch?'':'E  ')+(c||uiText.use)
+  const label=(controller.active()?controller.labels().use+'  ':touch?'':'E  ')+(c||uiText.use)
   if(use.textContent!==label)use.textContent=label
   use.classList.toggle('cr-live',!!c);root.classList.toggle('cr-beacon',!!c)
  }
@@ -471,7 +474,7 @@ export function run(host:HTMLElement,o:Options){
   if(next==='loading'||next==='lost'){make('p',overlay,'wait','···');return}
   if(next==='pause'){
    btn(overlay,'main',t.resume,resume)
-   make('p',overlay,'help',controller.active()?menuHelp:touch?uiText.touch:tip.textContent!)
+   make('p',overlay,'help',controller.active()?padHelp(true):touch?uiText.touch:tip.textContent!)
    row(t.sensitivity,sens,.15,2.4,v=>sens=v)
    row(t.volume,volume,0,1,v=>{volume=v;o.setVolume(v);levels()})
    option(site.music,music,v=>{music=v;levels()})
@@ -512,7 +515,7 @@ export function run(host:HTMLElement,o:Options){
   l.resume?.(last)
   // Ask while activation from Start/Resume is still available. A long
   // chapter load can outlive it, so a press in the world always retries.
-  if(restoreMouse||(chapter===5&&!touch)){
+  if(!controller.active()&&(restoreMouse||(chapter===5&&!touch))){
    if(navigator.userActivation?.isActive)captureMouse()
    else if(canLook())freeMouse=true
   }
@@ -745,7 +748,7 @@ export function run(host:HTMLElement,o:Options){
    root.classList.toggle('cr-film',w.cinematic)
    if((locked||freeMouse)&&!canLook())unlock()
    root.classList.toggle('cr-driving',!!w.driving);jump.hidden=!w.cinematic||!!w.driving||reading||(chapter===3&&!!w.actions)
-   tip.hidden=controller.active()?elapsed>hintUntil||!!w.actions:touch||elapsed>7||w.cinematic
+   tip.hidden=controller.active()?elapsed>hintUntil||!!w.actions||!!w.driving:touch||elapsed>7||w.cinematic
    light.setAttribute('aria-pressed',String(lantern));sprint.setAttribute('aria-pressed',String(f.run))
    bar.style.transform='scaleX('+clamp(w.hp/1200,0,1)+')'
    count.textContent=Math.round(w.hp)+' HP'

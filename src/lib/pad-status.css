@@ -1,0 +1,31 @@
+dialog[open] > .pad-status{
+ position:fixed;z-index:1500;top:calc(7px + env(safe-area-inset-top,0px));
+ left:50%;transform:translateX(-50%);pointer-events:none;visibility:visible!important;
+ display:inline-flex;align-items:center;gap:3px;box-sizing:border-box;
+ font:500 11px/1.1 'IBM Plex Mono',ui-monospace,monospace;letter-spacing:0;
+ white-space:nowrap;max-width:96vw;
+ padding:0 9px 0 3px;color:#edfffd;background:#0b141def;
+ border-radius:18px;border:1px solid #94bfbc55;box-shadow:0 1px 5px #0003;
+}
+dialog[open] > .pad-status > button{
+ all:unset;display:grid;place-items:center;width:26px;height:24px;
+ color:#a0e3d8;box-sizing:border-box;border-radius:20px;
+}
+dialog[open] > .pad-status > button:enabled{pointer-events:auto;cursor:pointer;background:#144c50}
+dialog[open] > .pad-status > button:enabled:is(:hover,:focus-visible){outline:2px solid #acfbff}
+.pad-status svg{pointer-events:none;width:18px;height:14px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+html:not([data-arriving]) #visit > .pad-status{top:calc(62px + env(safe-area-inset-top,0px))}
+html[data-arriving=desktop] #visit > .pad-status{top:calc(44px + env(safe-area-inset-top,0px))}
+#visit.clean > .pad-status{display:none}
+@media(max-width:850px){
+ #game:has(> .pad-status) .cr-header{margin-top:27px}
+ #game > .pad-status{left:10px;transform:none;top:calc(4px + env(safe-area-inset-top,0px))}
+}
+@media(max-width:490px){
+ dialog[open] > .pad-status{font-size:10px}
+ html:not([data-arriving]) #visit > .pad-status{top:calc(75px + env(safe-area-inset-top,0px))}
+}
+dialog[open] > .pad-status > button[data-authorized]{color:#102821;background:#9dded2}
+@media(max-width:430px){
+ #game > .pad-status{padding-inline-end:5px;font-size:clamp(8px,2.1vw,10px);letter-spacing:-.025em}
+}

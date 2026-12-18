@@ -58,6 +58,53 @@ assert.equal(read([0]),undefined)
 read()
 assert.equal(read(),undefined)
 console.log('PASS standard layout, radial motion, precise look, one-shot events, continuous use, controller takeover and rearming')
+const xbox={use:'A',skip:'B',choose:'X',light:'Y',run:'RT',menu:'☰',prev:'LB',next:'RB'}
+const sony={use:'×',skip:'○',choose:'□',light:'△',run:'R2',menu:'Options',prev:'L1',next:'R1'}
+for(const id of ['DUALSHOCK 4 Wireless Controller','DualSense Edge Wireless Controller',
+ 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)','054C-0CE6-Controller',
+ 'USB VID_054C&PID_0CE6','Sony Interactive Entertainment Wireless Controller']){
+ const device={...make(),id},pad=gamepad()
+ assert.equal(pad.read([device]),undefined)
+ assert.deepEqual(pad.labels(),xbox)
+ for(const i of [0,1,2,3,5,7,9])device.buttons[i].pressed=true
+ device.mapping=''
+ assert.equal(pad.read([device]),undefined)
+ assert.deepEqual(pad.labels(),xbox)
+ device.mapping='standard'
+ const action=pad.read([device])
+ assert(action.pressed&&action.use&&action.skip&&action.choose&&action.light&&action.run&&action.pause)
+ assert.equal(action.choice,1)
+ assert.deepEqual(pad.labels(),sony)
+ pad.release()
+ assert.deepEqual(pad.labels(),sony)
+ assert.equal(pad.read([device]),undefined)
+ assert.equal(pad.read([null]),undefined)
+ assert.deepEqual(pad.labels(),xbox)
+}
+for(const id of ['Xbox Wireless Controller','Wireless Controller','Vendor: 1234 Product: 054c','',undefined]){
+ const device={...make(),id},pad=gamepad()
+ device.buttons[4].pressed=true
+ assert.equal(pad.read([device]).choice,-1)
+ assert.deepEqual(pad.labels(),xbox)
+}
+const pair=gamepad(),one={...make(),id:'DualSense'},two={...make(1),id:'Xbox'}
+one.buttons[0].pressed=true
+two.buttons[0].pressed=true
+assert(pair.read([one,two]).pressed)
+assert.deepEqual(pair.labels(),sony)
+pair.release(true)
+assert.equal(pair.read([null,two]),undefined)
+two.buttons[0].pressed=false
+assert.equal(pair.read([null,two]),undefined)
+two.buttons[0].pressed=true
+assert(pair.read([null,two]).pressed)
+assert.deepEqual(pair.labels(),xbox)
+console.log('PASS standard-only PlayStation legends, Xbox fallback, same physical controls and device handoff')
+read()
+for(const [v,step] of [[.69,1],[.66,0],[.69,0],[.52,0],[.70,1],[-.7,-1],[-.66,0],[-.7,0]]){
+ assert.equal(read([],[0,v,0,0]).menuY,step)
+}
+console.log('PASS menu stick hysteresis and deliberate direction changes')
 class Control extends EventTarget{
  clicks=0
  focus(){document.activeElement=this}

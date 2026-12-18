@@ -130,8 +130,8 @@ export function classicModel(crt:T.ShaderMaterial){
  pin.position.set(101.6,96,.59);group.add(pin)
  const label=new T.Mesh(new T.PlaneGeometry(90,12.65),escutcheon())
  label.position.set(-59,69,.65);group.add(label)
- group.add(new T.Mesh(faceplate(),crt))
- classicKeys(group)
+ scene.add(new T.Mesh(faceplate(),crt))
+ const keyboard=classicKeys(scene)
 
  const sky=new T.HemisphereLight(0xfff8ea,0x777779,1.07)
  const light=(x:number,y:number,z:number,color:number,intensity:number)=>{
@@ -154,7 +154,7 @@ export function classicModel(crt:T.ShaderMaterial){
    void main(){
     vec2 p=world;
     float bounce=exp(-dot(p/vec2(334.,406.),p/vec2(334.,406.)));
-    float contact=ao(p-vec2(0.,-121.),vec2(112.,115.),33.)*ao(p-vec2(-6.,238.),vec2(179.,71.),18.);
+    float contact=ao(p-vec2(0.,-147.),vec2(118.,115.),22.)*ao(p-vec2(-6.,238.),vec2(179.,71.),18.);
     contact*=ao(p-vec2(231.,255.),vec2(24.,38.),16.);
     // The coiled lead and mouse cord cast narrow, soft-edged contact shadows.
     float lead=-231.-9.2*sin(clamp((177.-p.y)/147.,0.,1.)*3.14159);
@@ -168,5 +168,5 @@ export function classicModel(crt:T.ShaderMaterial){
    }`
  }))
  ground.position.y=-1;scene.add(ground)
- return scene
+ return {scene,casework:group,keyboard}
 }

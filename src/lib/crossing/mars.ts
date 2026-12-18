@@ -1,3 +1,4 @@
+import {arena,pilot} from './mars-raid'
 import {impact} from './mars-impact'
 import {award} from '../awards-game'
 import {meetings} from './mars-meeting'
@@ -5,7 +6,7 @@ import {encounterText} from './mars-lines'
 import {surface} from './mars-surface'
 import {visitors} from './visitors'
 import * as T from 'three'
-import {planet,stars,group,mesh,pigment,neon,shape,flare,line,ease,limit,V,random,tau,put} from './orbit'
+import {planet,stars,group,flare,ease,limit,put} from './orbit'
 import {assembly,interceptor,nebula} from './mars-art'
 import {rider} from './mars-road'
 import {temple} from './mars-temple'
@@ -22,24 +23,19 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
  const globe=planet(voids,true,w.high)
  const sun=put(s,new T.DirectionalLight(0xffcab0,2.7),54,69,20)
  const ambient=put(s,new T.HemisphereLight(0xffcfb2,0x6a4650,1.33))
- const [model,soil]=await Promise.all([visitors(),surface(w.high)])
+ const [model,soil,craft]=await Promise.all([visitors(),surface(w.high),pilot()])
  const updateHall=temple(court,w.high),dance=assembly(court,w.high,model)
  const visitor=model.actor(hall,0xb6beb5)
  const dialogues=encounterText(w.lang)
  const pulse=put(court,new T.PointLight(0x24e6e1,56,35),0,4,-6)
  const counter=put(court,new T.PointLight(0xe64924,70,37),6,9,2)
- const shield=mesh(court,new T.SphereGeometry(3.47,44,24),new T.MeshBasicMaterial({transparent:true,opacity:.18,color:0x65feeb,wireframe:true}),0,1,-9)
  const raid=interceptor(court,w.high),ark=raid.hull
- const arc=neon(0x48ed9c)
- const beam=mesh(court,new T.CylinderGeometry(.13,.13,1,8),arc)
- const target=mesh(court,new T.TorusGeometry(1.7,.079,6,40),arc);target.rotation.x=-1.571
- const flash=flare(court,0x34eb93,0,2,-9,9)
+ const dodge=arena(court,w,raid,craft,t[22])
  const road=rider(wastes,w.high,soil)
  const cosmos=nebula(limbo,w.high)
  const veil=soil.crater(hall)
  const fire=flare(voids,0xf55c33,0,0,-2.36,5)
  const haze=new T.FogExp2(0x9d665b,.00046)
- const a=V(),b=V(),up=V(0,1,0)
  let age=0,stage=-1,index=0,song=0,beatTime=0,effect=0,strength=0,lane=0,side=0
  let charge=0,reported=0,called=-1,travel=0,round=0
  const seek=Object.hasOwn(raw??{},'stage')&&[1,2,4,5,6,7,8].includes(raw!.stage??-1)?raw!.stage!:0
@@ -65,7 +61,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
   stage=n;age=0;index=0;called=-1
   w.cinematic=n!==2&&n!==4;w.driving=n===5||n===7
   w.trip=w.mach=undefined;w.actions=undefined
-  effect=0;guests.reset();shield.visible=ark.visible=beam.visible=target.visible=flash.visible=false
+  effect=0;guests.reset();ark.visible=dodge.root.visible=false
   voids.visible=n===0||n===8;globe.sphere.visible=n===0;fire.visible=n===0
   hall.visible=n===1;court.visible=n>=2&&n<=5;wastes.visible=n===6||n===7;limbo.visible=n===8
   s.fog=n===6||n===7?haze:n===1?new T.FogExp2(0xb26549,.045):null
@@ -85,7 +81,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
    cue(limit(Number.isInteger(raw?.song)?raw!.song!:0,0,11))
    menu()
   }
-  if(n===5){cue(12);w.sound('growl');side=0;round=0;ark.visible=shield.visible=true}
+  if(n===5){cue(12);w.sound('growl');dodge.start();ark.visible=true}
   if(n===6){w.line('way',2.4);w.sound('growl');cue(15)}
   if(n===7){side=0;w.mach=0;reported=0;travel=0;charge=0;round=0;cue(15)}
   if(n===8){w.music('nova');w.sound('rush')}
@@ -155,33 +151,14 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
     }
    }else if(stage===3){
     const k=ease(age,0,4.45)
-    c.position.set(w.reduced?0:Math.sin(k*3)*2.1,2.42+k*.52,-4.5-2*k)
-    c.lookAt(0,1.22,-9.6);w.hud(t[16])
+    const narrow=1-ease(c.aspect,.51,1.16)
+    c.position.set(w.reduced?0:Math.sin(k*3)*2.1,2.42+k*.52+1.7*narrow,-4.5-2*k+3.5*narrow)
+    c.lookAt(0,1.35,-9.12);w.hud(t[16])
     if(f.skip||age>4.67){w.line('',0);teleport(4)}
    }else{
-    const span=w.mild?3.4:2.83
-    const phase=limit(age/span,0,1)
-    if(song!==12+Math.floor(round/2))cue(12+Math.floor(round/2))
-    lane=lanes[round]
-    side=limit(side+f.right*dt*2.08,-1,1)
-    c.position.set(side*3.86,2.45,7);c.lookAt(0,2.58,-6.7)
-    raid.fly(f.time,phase,w.reduced)
-    a.copy(ark.position);b.set(-lane*3.34,.1,3.3)
-    if(round===0&&phase<.51)b.set(.1,2.9,-8.5)
-    target.visible=beam.visible=flash.visible=true
-    target.position.copy(b);target.scale.setScalar(1.5-.82*phase)
-    beam.position.lerpVectors(a,b,.5)
-    const length=a.distanceTo(b),thick=.24+1.24*ease(phase,.56,.95)
-    beam.scale.set(thick,length,thick)
-    beam.quaternion.setFromUnitVectors(up,a.subVectors(a,b).normalize())
-    flash.position.copy(b);flash.material.opacity=phase**2*(w.mild?.21:.64)
-    w.hud(t[22]+'  '+(round+1)+' / 8',(lane>0?'→':'←')+'   '+(span-age).toFixed(1)+' s   /   '+(song+1)+' · 16')
-    if(phase===1){
-     if(side*lane<.19){w.hurt(w.mild?90:182);w.sound('impact')}else w.sound('rush',lane)
-     if(w.hp<=0)return
-     if(++round===8){enter(6);return}
-     age=0
-    }
+    const track=12+Math.floor(dodge.round()/2)
+    if(song!==track)cue(track)
+    if(dodge.tick(f)&&w.hp>0)enter(6)
    }
   }else if(stage===6){
    c.position.set(0,2.43,3.9);c.lookAt(0,4.97,-13)
