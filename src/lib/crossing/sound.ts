@@ -179,7 +179,46 @@ export function orchestra(lang:string){
  function endUtterance(){
   if(utterance){utterance=undefined;engine?.cancel();mix.reset()}
  }
+ // Loading a chapter and giving up on a recording have different deadlines.
+ // A slow file can join the active line, including after a checkpoint or pause.
+ let loadingCast:AbortController|undefined,pending:Promise<void>|undefined
+ let retryAt=0
+ function cancelCast(){
+  loadingCast?.abort();loadingCast=undefined;pending=undefined;retryAt=0
+ }
+ function retryVoice(){
+  if(!cast||dialogue||abort.signal.aborted)return
+  if(pending)return pending
+  const name=cast.bank,k=token
+  const controller=loadingCast=new AbortController()
+  pending=(async()=>{
+   for(let attempt=0;attempt<2;attempt++){
+    if(controller.signal.aborted||k!==token)return
+    const request=new AbortController(),cancel=()=>request.abort()
+    const timer=setTimeout(cancel,attempt?30000:18000)
+    controller.signal.addEventListener('abort',cancel,{once:true})
+    try{
+     const pack=await bank(name,k,request.signal)
+     if(controller.signal.aborted||k!==token)return
+     dialogue=pack
+     if(!stopped&&!voice&&current&&cast&&Object.hasOwn(cast.lines,current)){
+      offsetVoice+=Math.max(0,ctx.currentTime-saidAt)
+      perform()
+     }
+     return
+    }catch{
+     if(controller.signal.aborted||k!==token)return
+    }finally{
+     clearTimeout(timer);controller.signal.removeEventListener('abort',cancel)
+    }
+   }
+   retryAt=ctx.currentTime+15
+  })().finally(()=>{if(loadingCast===controller){pending=undefined;loadingCast=undefined}})
+  return pending
+ }
+ const unavailable=()=>!!cast&&!dialogue&&!pending&&!silent&&vol>0
  async function narration(chapter:number){
+  cancelCast()
   const k=++token
   endUtterance();mix.reset();voice?.stop();voice=undefined
   faces={};current='';local=solo=dialogue=duet=alien=reference=undefined
@@ -234,20 +273,15 @@ export function orchestra(lang:string){
   if(sheet)facial(sheet,!!plan.martian&&sheet!=='6-alien')
   if(plan.martian&&sheet!=='6-alien')facial('6-alien')
   if(cast){
-   // The manifest owns this chapter even if its MP3 is unavailable.
-   // Keep subtitles. Never substitute a system or older dubbed voice.
-   const request=new AbortController(),cancel=()=>request.abort()
-   const timer=setTimeout(cancel,7500)
-   abort.signal.addEventListener('abort',cancel,{once:true})
+   const pack=retryVoice()
+   // Alien greeting is independent of the human-language voice bank.
+   const greeting=plan.martian?load(plan.martian).then(clip=>{
+    if(k===token)alien=clip
+   }).catch(()=>{}):undefined
+   let timer:ReturnType<typeof setTimeout>|undefined
    try{
-    const [pack,greeting]=await Promise.all([
-     bank(cast.bank,k,request.signal).catch(()=>undefined),
-     plan.martian?load(plan.martian,request.signal).catch(()=>undefined):undefined
-    ])
-    if(k===token){dialogue=pack;alien=greeting}
-   }finally{
-    clearTimeout(timer);abort.signal.removeEventListener('abort',cancel)
-   }
+    await Promise.race([Promise.all([pack,greeting]),new Promise<void>(done=>{timer=setTimeout(done,chapter===9?12000:7500)})])
+   }finally{clearTimeout(timer)}
    return
   }
   const selected=dubbed||(chapter===0&&plan.bank)?undefined:await localVoiceFor(engine,lang,720,abort.signal)
@@ -321,6 +355,7 @@ export function orchestra(lang:string){
    }else{
     const span=Object.hasOwn(cast.lines,key)?cast.lines[key]:undefined
     if(!span||!Number.isFinite(span[0])||!Number.isFinite(span[1])||span[0]<0||span[1]<=0)return caption
+    if(!dialogue&&ctx.currentTime>=retryAt)void retryVoice()
     origin=span[0];until=origin+span[1]
     offsetVoice=origin+Math.max(0,seek)
     if(offsetVoice>=until)return caption
@@ -370,7 +405,7 @@ export function orchestra(lang:string){
   if(!stopped)return
   stopped=false;start=ctx.currentTime;levels(vol,enabled,silent);begin();perform()
  }
- function clear(){pause();takesGuest={};cast=alien=reference=local=undefined;faces={};under=0;endUtterance();current='';token++;id++;last='';solo=dialogue=duet=cue=corridor=undefined;offset=head=0;projection=holding=false}
+ function clear(){cancelCast();pause();takesGuest={};cast=alien=reference=local=undefined;faces={};under=0;endUtterance();current='';token++;id++;last='';solo=dialogue=duet=cue=corridor=undefined;offset=head=0;projection=holding=false}
  const sound:World['sound']=(kind,pan=0)=>{
   if(stopped||vol<=0)return
   const [hz,length,amp,cut]={
@@ -389,5 +424,5 @@ export function orchestra(lang:string){
  }
  function dispose(){clear();cached=undefined;abort.abort();active.forEach(n=>n.stop());output.disconnect();limiter.disconnect();bus.disconnect()}
  levels(0,true)
- return {audio:{ctx,fx,musicBus:amb,noise,immersion,stare,raveTime,aperture,face,vocalPower,takeLength},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
+ return {unavailable,retryVoice,audio:{ctx,fx,musicBus:amb,noise,immersion,stare,raveTime,aperture,face,vocalPower,takeLength},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
 }

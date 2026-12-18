@@ -10,6 +10,7 @@
 .cr-nav{position:absolute;right:var(--m);top:max(env(safe-area-inset-top),var(--m));z-index:5;display:flex;gap:7px}
 .cr-nav button,.cr-actions button,.cr-panel button{border:1px solid #fff4;border-radius:4px;padding:8px 14px;min-width:44px;background:#070a0ce0;color:white;line-height:1.26}
 .cr-nav button{padding:0;font-size:19px;border-radius:50%}
+.cr-nav .cr-retry-audio{position:absolute;top:calc(100% + 6px);right:0;width:max-content;max-width:48vw;border-radius:4px;padding:6px 12px;color:#ffdea6;font-size:13px;height:auto;min-height:44px;text-wrap:balance}
 .cr-actions button[aria-pressed=true],.cr-shell button:hover,.cr-actions .cr-live{background:#e5dfc9;color:#111}
 .cr-header{width:min(310px,100% - 99px);display:grid;grid-template-columns:1fr auto;column-gap:13px;align-items:center}
 .cr-mark{grid-column:span 2;letter-spacing:.28em;color:#bee4d5;font-size:11px}

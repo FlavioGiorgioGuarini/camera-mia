@@ -111,6 +111,30 @@ o.levels(1,true);o.resume()
 const prev=played.length
 assert.equal(o.line('first'),'nuova domanda');assert.equal(played.length,prev)
 assert.equal(globalThis.synthCalls,0)
+assert(o.unavailable())
+failed.clear()
+ctx.currentTime+=.41
+await o.retryVoice()
+assert(!o.unavailable())
+close(last().at,.41)
+close(last().until-ctx.currentTime,1.19)
+o.clear()
+// A delayed theatre bank must follow the latest speaker and respect pause.
+const theatre='dub/cast-9-it-slow'
+packs.set('9-it',{bank:theatre,lines:{first:[2,2],reply:[7,3]}})
+const waitingIX=o.narration(9)
+o.resume();o.line('first')
+ctx.currentTime+=.8
+o.line('reply',.15)
+ctx.currentTime+=.34
+o.pause()
+const paused=played.length
+ctx.currentTime+=10
+delay();await waitingIX
+assert.equal(played.length,paused)
+o.resume()
+close(last().at,7.49)
+close(last().until-ctx.currentTime,2.51)
 o.clear()
 packs.set('7-it',{bank:'dub/cast-7-it-slow',lines:{save:[2,2]}})
 const waiting=o.narration(7);o.clear()

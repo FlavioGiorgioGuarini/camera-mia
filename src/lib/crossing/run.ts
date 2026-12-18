@@ -131,6 +131,18 @@ export function run(host:HTMLElement,o:Options){
  const dial=cluster(ui,o.lang)
  const nav=make('div',root,'nav'),pause=btn(nav,'round','Ⅱ',()=>menu('pause')),exit=btn(nav,'round','×',o.onExit)
  pause.setAttribute('aria-label',t.pause);exit.setAttribute('aria-label',t.exit)
+ const retryAudio=btn(nav,'retry-audio',uiText.voices+' · '+uiText.retry,()=>{
+  wakeAudio()
+  void sound.retryVoice()
+  canvas.focus({preventScroll:true})
+ })
+ retryAudio.hidden=true
+ function wakeAudio(){
+  const ctx=sound.audio.ctx
+  if(!document.hidden&&ctx.state!=='running'&&ctx.state!=='closed')void ctx.resume().catch(()=>{})
+ }
+ host.addEventListener('pointerdown',wakeAudio,{signal,capture:true})
+ host.addEventListener('keydown',wakeAudio,{signal,capture:true})
  let seenActions:World['actions'],choice=0
  const controller=gamepad()
  let padAvailable=typeof navigator.getGamepads==='function',padPresent=false,hintUntil=0,verb=''
@@ -477,6 +489,7 @@ export function run(host:HTMLElement,o:Options){
   if(next==='pause'){ashore?.pause();if(drift)drift.hidden=true}
   else if(next!=='loading'){closeShore();supplies?.discard();supplies=undefined}
   overlay.classList.remove('cr-surfacing')
+  retryAudio.hidden=true
   state=next;cancelAnimationFrame(frame);l?.pause?.();sound.pause();reset()
   pause.hidden=true;ui.hidden=true;overlay.hidden=false;overlay.replaceChildren()
   make('small',overlay,'id','DOMAIN    /    '+chapterNumber(chapter))
@@ -521,6 +534,7 @@ export function run(host:HTMLElement,o:Options){
   cancelAnimationFrame(frame);controller.release()
   if(pendingSize)resize()
   state='play';overlay.hidden=true;pause.hidden=false;ui.hidden=false;last=performance.now()
+  wakeAudio()
   canvas.focus({preventScroll:true});sound.resume();clock=sound.now()-elapsed
   l.resume?.(last)
   // Ask while activation from Start/Resume is still available. A long
@@ -608,7 +622,10 @@ export function run(host:HTMLElement,o:Options){
    // Start the wood and rigging while the guide's voice is decoding.
    // A missing recording still leaves subtitles and local speech available.
    const voice=sound.narration(chapter).catch(()=>{})
-   const module=chapter===0?await code:(await Promise.all([code,voice]))[0]
+   // The theatre also builds independently of the cast download. On a
+   // checkpoint inside dialogue, wait for the bank before starting the clock.
+   const parallel=chapter===0||chapter===9
+   const module=parallel?await code:(await Promise.all([code,voice]))[0]
    if(token!==serial||signal.aborted)return
    const factory=chapter===1&&supplies?supplies:module
    const level:Level=await factory.create(w,visit.data)
@@ -656,7 +673,7 @@ export function run(host:HTMLElement,o:Options){
      if(!valid())return
     }
    }
-   if(chapter===0){
+   if(parallel){
     await voice
     if(token!==serial||signal.aborted||r.getContext().isContextLost())return
    }
@@ -754,6 +771,9 @@ export function run(host:HTMLElement,o:Options){
    }
    if(land&&!land(elapsed,w.reduced,!!(f.forward||f.right),dt))land=undefined
    illuminate()
+   const audioOff=sound.audio.ctx.state!=='running'
+   const retryable=(audioOff||sound.unavailable())&&volume>0&&!mute
+   if(retryAudio.hidden===retryable)retryAudio.hidden=!retryable
    const reading=chapter===1&&!!w.actions
    root.classList.toggle('cr-reading',reading)
    root.classList.toggle('cr-film',w.cinematic)
