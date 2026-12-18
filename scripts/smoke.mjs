@@ -167,7 +167,7 @@ for(const file of fs.readdirSync('public/_astro'))assert.ok(supported[file],file
 console.log('PASS ·',Object.keys(supported).length,'published module and stylesheet URLs still available')
 
 const {encounterText}=await import('../src/lib/crossing/mars-lines.ts')
-const {sampling}=await import('../src/lib/crossing/quality.ts')
+const {sampling,profiles,lightScene}=await import('../src/lib/crossing/quality.ts')
 for(const lang in langs){
  const lines=encounterText(lang)
  assert.equal(Object.keys(lines).length,8,lang)
@@ -188,7 +188,27 @@ for(const lite of [true,false]){
  assert(last>initial&&last<=(lite?1.58:2))
  assert(control.resize(3840,2160,3)**2*3840*2160<=(lite?1500001:3500001))
 }
-console.log('PASS · 14 encounter scripts, 5 duet files and adaptive resolution')
+assert.deepEqual(profiles,['auto','low','medium','high','ultra','cinematic'])
+for(const compact of [false,true])for(const studio of [false,true]){
+ const control=sampling(compact,studio)
+ let previous=0
+ const ceiling=compact?(studio?1080000:1500000):(studio?4200000:5600000)
+ for(const profile of profiles.slice(1)){
+  const pixel=control.resize(3840,2160,3,profile)
+  assert(pixel>previous&&pixel**2*3840*2160<=ceiling+1)
+  assert.equal(lightScene(profile,compact),compact||profile==='low'||profile==='medium')
+  previous=pixel
+ }
+ const start=control.resize(960,720,2,'high')
+ for(let i=0;i<180;i++)assert.equal(control.sample(1000/30),start)
+ let reduced=start
+ for(let i=0;i<30;i++)reduced=control.sample(50)
+ assert(reduced<start)
+ assert.equal(control.resize(720,960,2,'high'),reduced)
+ for(let i=0;i<30;i++)assert.equal(control.sample(16),reduced)
+ assert.equal(control.sample(NaN),reduced)
+}
+console.log('PASS · 14 encounter scripts, 5 duet files and six graphics modes in room and game')
 
 const cinemaScores=new Set()
 for(let n=1;n<=17;n++){

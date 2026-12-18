@@ -2,7 +2,8 @@ import {award,finishJourney} from '../awards-game'
 import {readMemory,rememberChoice} from './filo-memory'
 import {hold} from '../hold'
 import {prepare} from './staging'
-import {sampling} from './quality'
+import {lightScene,sampling} from './quality'
+import {compactDevice,graphics,graphicsControl} from '../graphics-profile'
 import {reopen} from './recovery'
 import {shore} from './shore'
 import {landfallSound} from './shore-audio'
@@ -44,7 +45,10 @@ export function run(host:HTMLElement,o:Options){
  const it=o.lang==='it',uiText=labels(o.lang),site=texts(o.lang)
  const t=strings[o.lang as keyof typeof strings]||strings.en
  const ac=new AbortController(),{signal}=ac
- const r=new T.WebGLRenderer({antialias:!o.lite,powerPreference:'high-performance'})
+ let profile=graphics()
+ const compact=compactDevice()||(profile==='auto'&&o.lite)
+ let lite=lightScene(profile,compact),pendingSize=false
+ const r=new T.WebGLRenderer({antialias:!lite,powerPreference:'high-performance'})
  const glass=liquidView(r)
  const sound=orchestra(o.lang),keys=new Set<string>()
  // A permanently closed clock cannot drive a level. Preserve the checkpoint
@@ -58,7 +62,7 @@ export function run(host:HTMLElement,o:Options){
  let injuryView:ReturnType<typeof parasite>|undefined,fatal=0,ambush=-18
  let serial=0,save=o.visit,chapter=save.chapter,finished=false,sens=1,lantern=true,music=o.music,mute=false,volume=o.volume
  let held=false,tap=false,skip=false,runFast=false,walkX=0,walkZ=0,lookX=0,lookY=0
- const resolution=sampling(o.lite)
+ const resolution=sampling(compact)
  let ratio=1,step=0,clock=0
  let finger:{id:number;x:number;y:number;drag:boolean;signal:number;action?:()=>void}|undefined
  const clamp=T.MathUtils.clamp
@@ -73,7 +77,7 @@ export function run(host:HTMLElement,o:Options){
   if(connection?.saveData)return
   void import('./forest').then(mod=>{
    if(token!==serial||signal.aborted||document.hidden||state!=='play')return
-   supplies=mod.prime(!o.lite)
+   supplies=mod.prime(!lite)
   }).catch(()=>{/* Optional. The ordinary chapter loader owns error recovery. */})
  }
  let ashore:ReturnType<typeof landfallSound>|undefined
@@ -274,7 +278,8 @@ export function run(host:HTMLElement,o:Options){
  function resize(){
   if(state==='play')reset()
   else finger=undefined
-  ratio=resolution.resize(innerWidth,innerHeight,devicePixelRatio);r.setPixelRatio(ratio);r.setSize(innerWidth,innerHeight,false)
+  ratio=resolution.resize(innerWidth,innerHeight,devicePixelRatio,profile)
+  r.setDrawingBufferSize(innerWidth,innerHeight,ratio);pendingSize=false
   if(w){w.camera.aspect=innerWidth/innerHeight;w.camera.updateProjectionMatrix()}
  }
  window.addEventListener('resize',resize,{signal})
@@ -351,6 +356,13 @@ export function run(host:HTMLElement,o:Options){
    option(uiText.voices,!mute,v=>{mute=!v;levels()})
    option(t.low,w.mild,v=>w.mild=o.low=v)
    option(t.motion,!w.reduced,v=>w.reduced=o.reduced=!v)
+   overlay.append(graphicsControl(o.lang,mode=>{
+    // Keep the live level intact. Re-budget on resume and use the new
+    // geometry tier on the next level load, including an explicit retry.
+    profile=mode;pendingSize=true
+    const light=lightScene(profile,compact)
+    if(lite!==light){supplies?.discard();supplies=undefined;lite=light}
+   }).label)
    l?.programme?.(overlay)
   }
   if(next==='end'){
@@ -370,6 +382,7 @@ export function run(host:HTMLElement,o:Options){
  }
  function resume(){
   if(!l||signal.aborted||document.hidden)return
+  if(pendingSize)resize()
   state='play';overlay.hidden=true;pause.hidden=false;ui.hidden=false;last=performance.now()
   canvas.focus({preventScroll:true});sound.resume();clock=sound.now()-elapsed
   l.resume?.(last)
@@ -422,21 +435,21 @@ export function run(host:HTMLElement,o:Options){
   mark.textContent='DOMAIN   /   '+chapterNumber(chapter);hud('');cover.style.opacity='0'
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(innerWidth<660?79:68,innerWidth/innerHeight,.04,350)
   land=washedAshore&&!o.reduced?shore(camera):undefined
-  injuryView=chapter&&chapter!==1&&chapter<9?parasite(camera,!o.lite):undefined
+  injuryView=chapter&&chapter!==1&&chapter<9?parasite(camera,!lite):undefined
   scene.add(camera);scene.background=new T.Color(0x040608)
   torch=new T.SpotLight(0xffefd7,115,35,.44,.68,1.62);torch.position.set(.13,-.1,-.06);torch.target.position.set(.02,-.1,-7)
   r.shadowMap.enabled=chapter===1
   if(chapter===1){
    r.shadowMap.type=T.PCFShadowMap
    torch.castShadow=true
-   torch.shadow.mapSize.setScalar(o.lite?512:1024)
+   torch.shadow.mapSize.setScalar(lite?512:1024)
    torch.shadow.camera.near=.145
    torch.shadow.normalBias=.021
    torch.shadow.bias=-.00013
    torch.shadow.radius=1.6
   }
   camera.add(torch,torch.target)
-  w={scene,camera,touch,lang:o.lang,high:!o.lite,reduced:o.reduced,mild:o.low,it,pos:new T.Vector3(),yaw:0,pitch:0,eye:1.64,cinematic:false,speed:1,hp:1200,
+  w={scene,camera,touch,lang:o.lang,high:!lite,reduced:o.reduced,mild:o.low,it,pos:new T.Vector3(),yaw:0,pitch:0,eye:1.64,cinematic:false,speed:1,hp:1200,
     ui,exit:o.onExit,finishChapter:()=>{
      try{localStorage.setItem('cm.completed.'+chapters[chapter].key,'1')}catch{}
     },move,hurt,hud,say,line,audio:sound.audio,sound:sound.sound,music:sound.music,project:sound.project,checkpoint,done:()=>{finished=true}}

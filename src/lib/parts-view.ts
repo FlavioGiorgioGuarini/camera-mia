@@ -108,10 +108,13 @@ export function partsView(renderer:T.WebGLRenderer,rig:Mouse|Board,reduced:boole
  const surface=mouse?workSurface():undefined,plate=mouse?blueprint(canvas):undefined
  if(surface){
   model.add(surface)
-  key.intensity=2.87;rim.color.set(0x9de8fc);rim.intensity=3.55
-  const fill=new T.DirectionalLight(0xffdfb8,1.4)
-  fill.position.set(-.81,-.22,-.48);stage.add(fill)
-  stage.environmentIntensity=.32
+  // A softer neutral key leaves the grooves of both metal wheels visible.
+  // The grazing light traces the change of slope over the thumb rest.
+  key.color.set(0xfff5eb);key.intensity=2.38;key.position.set(-.67,.88,.34)
+  rim.color.set(0xc0d9ef);rim.intensity=2.86;rim.position.set(.66,.34,-.81)
+  const fill=new T.DirectionalLight(0xe4edf8,.68)
+  fill.position.set(.77,.1,.76);stage.add(fill)
+  stage.environmentIntensity=.41
  }
  const markers=mouse?.parts.map(({id},index)=>({point:mouse.anchor(id),index,x:0,y:0}))
  const projection=new T.Vector3()
@@ -127,7 +130,7 @@ export function partsView(renderer:T.WebGLRenderer,rig:Mouse|Board,reduced:boole
  let spin=false,dirty=true,last=-1,animated=0
  function reset(){
   target=fraction=0;selection=-1;xray=spin=false;magnification=1
-  yaw=mouse?.68:-.12;pitch=mouse?.62:1.04;dirty=instant=true
+  yaw=mouse?1.94:-.12;pitch=mouse?.76:1.04;dirty=instant=true
   plate?.hover(-1,-1)
   liftFromDesk?.(false)
  }
@@ -164,14 +167,17 @@ export function partsView(renderer:T.WebGLRenderer,rig:Mouse|Board,reduced:boole
    surface.visible=fraction<.4&&selection<0&&pitch>0
   }
   arrange(spread,selection,xray)
-  model.rotation.set(pitch-.23*k+.08*flight,yaw+(reduced?0:.26*k+.49*flight),0)
+  // Present the click plates, then come back to the original annotated
+  // angle at full spread. User orbit offsets and the keyboard are unchanged.
+  const arc=mouse?k:0
+  model.rotation.set(pitch-.23*k+.08*flight-.14*arc,yaw+(reduced?0:.26*k+.49*flight)-1.26*arc,0)
   model.position.set(0,0,0);model.updateMatrixWorld(true)
   bounds.makeEmpty()
   for(const {node} of parts)if(node.visible)bounds.expandByObject(node)
   bounds.getCenter(centre);bounds.getSize(size)
   model.position.copy(centre).multiplyScalar(-1)
-  if(mouse&&selection<0)model.position.y+=size.y*(.052*flight-.062*(1-lift))
-  const layout=mouse?(selection<0?1.62+.14*lift+.06*flight:1.7):1.76
+  if(mouse&&selection<0)model.position.y+=size.y*(.052*flight-.02*(1-lift))
+  const layout=mouse?(selection<0?1.84-.08*lift+.06*flight:1.7):1.76
   const room=mouse&&selection<0?1-.36*ease(fraction,.42,.94):1
   camera.zoom=layout*magnification/Math.max(.018,size.x/room,size.y/depth)
   camera.updateProjectionMatrix()

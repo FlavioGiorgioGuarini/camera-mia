@@ -1,3 +1,4 @@
+import type {Profile} from './crossing/quality'
 import * as T from 'three'
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js'
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js'
@@ -8,6 +9,8 @@ import {FXAAShader} from 'three/addons/shaders/FXAAShader.js'
 
 export function optics(r:T.WebGLRenderer,s:T.Scene,c:T.Camera){
  const composer=new EffectComposer(r)
+ // Size postprocessing targets once in physical pixels, just like the canvas.
+ composer.setPixelRatio(1)
  composer.addPass(new RenderPass(s,c))
  // The light pools and contact decals have no depth. Keeping their quads out of
  // the normal pass prevents rectangular occlusion shadows around each diode.
@@ -34,9 +37,17 @@ export function optics(r:T.WebGLRenderer,s:T.Scene,c:T.Camera){
  composer.addPass(finish)
  composer.addPass(new OutputPass())
  const fxaa=new ShaderPass(FXAAShader);composer.addPass(fxaa)
- return {resize:(ratio:number)=>{
-  composer.setPixelRatio(ratio);composer.setSize(innerWidth,innerHeight)
-  fxaa.uniforms.resolution.value.set(1/(innerWidth*ratio),1/(innerHeight*ratio))
+ let tier:Profile='auto'
+ return {park:()=>composer.setSize(1,1),resize:(ratio:number,mode:Profile='auto')=>{
+  if(mode!==tier){
+   // Shader variants only change on explicit selection, never on a slow frame.
+   ao.updateGtaoMaterial({samples:mode==='cinematic'?24:mode==='ultra'?18:mode==='high'?12:14})
+   ao.updatePdMaterial({samples:mode==='cinematic'?18:mode==='ultra'?14:mode==='high'?10:12})
+   tier=mode
+  }
+  const w=Math.max(1,Math.floor(innerWidth*ratio)),h=Math.max(1,Math.floor(innerHeight*ratio))
+  composer.setSize(w,h)
+  fxaa.uniforms.resolution.value.set(1/w,1/h)
  },render:(covered=false)=>{
   // There are no studio contact shadows on the opaque mercury.
   ao.enabled=!covered

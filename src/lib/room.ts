@@ -1,3 +1,5 @@
+import {compactDevice,graphics,graphicsControl} from './graphics-profile'
+import {lightScene,sampling,type Profile} from './crossing/quality'
 import {trophies} from './trophies'
 import {award,progress as trophyProgress} from './awards-game'
 import {awardWords} from './awards-words'
@@ -31,7 +33,8 @@ import {nearestPad} from './push'
 import {adjust,kit,playPad} from './performance'
 export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string>,open:(id:string)=>void,progress?:(percent:number)=>void){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
- let lite=innerWidth<800,pixel=1,busy=false,lost=false
+ const compact=compactDevice(),resolution=sampling(compact,true)
+ let profile=graphics(),lite=lightScene(profile,compact),pixel=1,lost=false
  const element=document.createElement('canvas')
  const context=element.getContext('webgl2',{antialias:!lite,powerPreference:'high-performance'})
  if(!context)throw new Error(t.error)
@@ -228,13 +231,16 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  function tourStep(i:number){const id=route[i];if(i===0)home();else focus(id);mode='guide';syncControls()}
  scroll.onscroll=()=>{if(mode==='guide')tourStep(Math.min(route.length-1,Math.round(scroll.scrollTop/scroll.clientHeight)))}
  const tour=button(t.guide,()=>{if(mode==='guide')home();else{tourStep(0);scroll.scrollTop=0;scroll.focus();note(t.guideStart+' ↓')}})
- const level=button(lite?t.light:t.fine,async()=>{
-  if(busy)return;busy=true;level.disabled=true
-  try{lite=!lite;ripple.quality(lite);r.shadowMap.enabled=!lite;r.shadowMap.needsUpdate=true
-   s.traverse(o=>{if(o instanceof T.Mesh)o.material.needsUpdate=true})
-   level.textContent=lite?t.light:t.fine;resize()
-  }catch{note(t.error)}finally{busy=false;level.disabled=false}
- })
+ const level=graphicsControl(document.documentElement.lang,mode=>{
+  // A quality change must not re-home the camera or restart a guided visit.
+  try{setProfile(mode);sizeBuffer()}
+  catch{
+   setProfile(graphics());sizeBuffer()
+   note(t.error);return false
+  }
+ },true)
+ level.select.addEventListener('focus',stopWalk)
+ buttons.append(level.label)
  const settings=button('⚙',()=>open('settings'));settings.setAttribute('aria-label',t.settings)
  const dpad=document.createElement('div');dpad.id='dpad';dialog.append(dpad)
  const directions=new Set<string>()
@@ -413,6 +419,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  el.onpointerdown=e=>{
   if(e.button!==0||crossing)return
+  if(document.activeElement===level.select)level.select.blur()
   el.setPointerCapture(e.pointerId)
   if(mode==='balcony'){beginLook(e);return}
   if(!dialog.classList.contains('clean')){
@@ -487,6 +494,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  dialog.onkeydown=e=>{
   if(crossing||document.documentElement.hasAttribute('data-arriving'))return
   if(e.key==='Escape'&&e.repeat){e.preventDefault();return}
+  if(e.target===level.select)return
   const k=e.key.toLowerCase(),hidden=dialog.classList.contains('clean')
   if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.code==='KeyH'||(hidden&&(e.code==='Enter'||e.code==='Space')))){
    e.preventDefault();if(!e.repeat)clean(!hidden);return
@@ -503,14 +511,30 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  window.addEventListener('blur',stopWalk)
  window.addEventListener('pagehide',stopWalk)
  const panel=document.getElementById('card') as HTMLDialogElement
- let paneOffset=0,paneRise=0,zoom=1,running=false,frame=0,lastTime=0,slow=0
+ let paneOffset=0,paneRise=0,zoom=1,running=false,frame=0,lastTime=0
+ function setProfile(mode:Profile){
+  profile=mode
+  const light=lightScene(mode,compact)
+  if(lite===light)return
+  lite=light
+  ripple.quality(lite);r.shadowMap.enabled=!lite;r.shadowMap.needsUpdate=true
+  s.traverse(o=>{
+   if(!(o instanceof T.Mesh))return
+   if(Array.isArray(o.material)){for(const m of o.material)m.needsUpdate=true}
+   else o.material.needsUpdate=true
+  })
+  if(lite)post?.park()
+ }
+ function sizeBuffer(){
+  pixel=resolution.resize(innerWidth,innerHeight,devicePixelRatio,profile)
+  r.setDrawingBufferSize(innerWidth,innerHeight,pixel)
+  if(!lite){post??=optics(r,s,c);post.resize(pixel,profile)}
+ }
  function resize(){
   const view=composition(innerWidth,innerHeight)
   c.aspect=innerWidth/innerHeight;c.fov=view.fov;c.updateProjectionMatrix()
   targets.sponsor.position.fromArray(view.mount)
-  pixel=Math.min(lite?1.76:1.55,devicePixelRatio,Math.max(1,Math.sqrt((lite?1.08e6:2.6e6)/(innerWidth*innerHeight))))
-  r.setPixelRatio(pixel);r.setSize(innerWidth,innerHeight,false)
-  if(!lite){post??=optics(r,s,c);post.resize(pixel)}
+  sizeBuffer()
   if(mode==='home')home()
   else if(!crossing&&['cv','logo','sponsor','push','volt','mirror','ring','tape','passport','adam','bed','window','fan','phone','sit','wires','chair','lamp','lens','garland'].includes(mode))focus(mode)
  }
@@ -528,8 +552,13 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    lastTime=now;frame=requestAnimationFrame(draw);return
   }
   const gap=now-lastTime,dt=Math.min(.06,gap*.001||.016);lastTime=now
-  if(gap>39&&gap<300)slow++;else slow=Math.max(0,slow-1)
-  if(slow>16&&pixel>.69){pixel=Math.max(.65,pixel*.82);r.setPixelRatio(pixel);if(!lite)post?.resize(pixel);slow=0}
+  if(!panel.open&&!crossing&&!phase){
+   const next=resolution.sample(gap)
+   if(next!==pixel){
+    pixel=next;r.setPixelRatio(pixel)
+    if(!lite)post?.resize(pixel,profile)
+   }
+  }
   if(free){
    if(panel.open||!dialog.open||gap>750)stopWalk()
    const key=(a:string,b?:string)=>Number(directions.has(a)||keys.has(a)||!!b&&keys.has(b))
@@ -756,6 +785,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   const phase=document.documentElement.dataset.arriving
   if(!crossing&&(phase===undefined||phase==='enter'))tide(mode==='balcony'?'balcony':engaged('sash')?'window':'inside')
   if(running)return
+  if(profile!==graphics()){setProfile(graphics());level.sync()}
   resize();lastTime=performance.now();frame=requestAnimationFrame(draw);running=true
  }
  type Preview=Pick<ReturnType<typeof inspection>,'draw'>

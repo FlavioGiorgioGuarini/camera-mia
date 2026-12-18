@@ -155,6 +155,186 @@ export function gaze(){
  }
  return carved(b)
 }
+// The front desk gets a continuous face, recessed eyes and hinged lids.
+// Keep the public head/gaze helpers above for the much larger house cast.
+const eyeY=-.009,eyeZ=.0875
+function lid(upper:boolean,high:boolean){
+ const n=high?10:7,pos:number[]=[],tri:number[]=[]
+ const lat=upper?[0,.14,.67,1.51]:[-1.53,-.78,-.47,-.36]
+ for(let j=0;j<lat.length;j++)for(let i=0;i<=n;i++){
+  const a=PI*(i/n-.5),r=.0149*cos(a)
+  pos.push(.018*sin(a),r*sin(lat[j]),r*cos(lat[j]))
+  if(i&&j){
+   const b=j*(n+1)+i
+   tri.push(b-n-2,b-n-1,b,b-n-2,b,b-1)
+  }
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(tri)
+ g.computeVertexNormals()
+ return g
+}
+function lashes(high:boolean){
+ const p=new Plate(),g=lid(true,high)
+ p.put(g,0xffffff)
+ const c=g.getAttribute('pigment')
+ for(let i=0;i<c.count;i++){
+  const shade=[.041,.46,.91,.72][Math.floor(i/(c.count/4))]
+  c.setXYZ(i,shade,shade*.86,shade*.81)
+ }
+ return carved(p)
+}
+function iris(high:boolean){
+ const p=new Plate()
+ // Keep the glint small enough for a continuous dark limbus under stage light.
+ p.oval(0,0,0,.0165,.0129,.0129,0xb6aca3,0,high?10:8)
+ p.oval(0,0,.0109,.0076,.0076,.0026,0x281c1a,0,high?10:7)
+ p.oval(0,0,.013,.0047,.0047,.00086,0x0d0b10,0,6)
+ p.oval(-.0022,.0023,.01375,.001,.001,.00058,0xffe6bc,0,4)
+ return carved(p)
+}
+function farGaze(){
+ // A darker almond and a large pupil survive the last few pixels of a face.
+ const p=new Plate()
+ for(const s of [-1,1]){
+  const x=s*.034
+  p.put(new T.CircleGeometry(1,8).scale(.0165,.0056,1),0xa48d7b,0,x,0,.004,0,s*.26)
+  p.put(new T.CircleGeometry(1,8).scale(.0074,.0058,1),0x241413,0,x,0,.0054,0,s*.26)
+  p.tube([x-.015,.001,.005+s*.004],[x+.013,.003,.005-s*.004],.00145,0x37221c,0,.0013,3)
+ }
+ return carved(p)
+}
+// Swept longitudinal locks. The temple, parting and nape are one closed cap
+// and every raised ridge samples that same surface, including the sideburns.
+function stageHair(b:Plate,style:number,high:boolean){
+ const close=style===5,long=style===2,bun=style===1,sweep=bun||close?-1:1
+ const n=high?36:24,rows=high?7:5
+ const pos:number[]=[],tri:number[]=[],shades:number[]=[]
+ function scalp(a:number,t:number,offset=0){
+  const u=sin(a),back=(1-cos(a))*.5
+  const wave=sin(a*3+style)*.0034+cos(a*7+t*2)*.002
+  const edge=.063+.016*sweep*u-.152*back**1.4-(long?.082:.023)*back**2+wave
+  const start=Math.asin(clamp(edge/.16,-.95,.95))
+  const phi=start+(PI/2-start)*t
+  const az=a-sweep*t*.56+.043*sin(a*4+t*PI)
+  const ridge=(close?.0026:.0037)*sin(az*(close?15:11)+t*5)
+  const w=sin(PI*t),r=cos(phi)
+  const side=(long?.103:close?.096:.1)+w*.005+ridge+offset
+  const x=side*r*sin(az)+sweep*.012*t*t
+  const y=(close?.136:long?.144:.147)*sin(phi)+w*(wave+ridge+offset)
+  const z=(.124+w*.004+ridge+offset)*r*cos(az)-.009-.011*t-(long?.057:.018)*back**2*(1-t)
+  return [x,y,z]
+ }
+ for(let j=0;j<=rows;j++)for(let i=0;i<n;i++){
+  const a=i*tau/n,t=j/rows
+  pos.push(...scalp(a,t))
+  shades.push((.54+.53*t)*(.95+.22*sin(a*13+t*2)+.18*cos(a*8-t*3+style)))
+  if(j){
+   const u=(j-1)*n+i,v=(j-1)*n+(i+1)%n
+   tri.push(u,v,u+n,v,v+n,u+n)
+  }
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ g.setIndex(tri);g.computeVertexNormals()
+ b.put(g,hair[style])
+ const c=g.getAttribute('pigment')
+ for(let i=0;i<c.count;i++){
+  const f=shades[i]
+  c.setXYZ(i,c.getX(i)*f,c.getY(i)*f,c.getZ(i)*f)
+ }
+ const locks=high?14:9
+ for(let j=0;j<locks;j++){
+  const a=(j/locks-.5)*5.4+.065*sin(j*8)
+  const strand=Array.from({length:6},(_,k)=>scalp(a,k*(.142+.025*sin(j)),.0008))
+  b.cable(strand,.0026+.0014*sin(j*6.92),j%3===0?[0x49302a,0x854124,0x443639,0,0,0x664a3a][style]:hair[style],0,high?7:5,3)
+ }
+ if(bun)b.oval(-.008,.046,-.139,.067,.061,.057,hair[style],0,high?12:8)
+}
+function stagePortrait(style:number,high:boolean){
+ const b=new Plate(),tone=skins[style],dark=hair[style],jaw=[.063,.051,.056,0,0,.054][style]
+ const beard=style===0||style===5
+ // Rows from chin to cranium. Keep the nose bridge, nostrils, eye sockets,
+ // cheekbones and lip groove on the same shaded surface to preserve profiles.
+ const rows=[
+  [-.136,.008,.072,.062,.047,0],[-.128,jaw*.56,.087,.05,.024,0],
+  [-.112,jaw,.093,.027,-.029,0],[-.097,.068,.092,.012,-.056,0],
+  [-.084,.072,.096,.008,-.068,0],[-.072,.075,.097,.007,-.077,0],
+  [-.061,.078,.099,.007,-.081,.002],[-.055,.079,.1,.006,-.085,.014],
+  [-.049,.081,.1,.005,-.088,.023],[-.042,.083,.101,.005,-.091,.02],
+  [-.029,.085,.101,.004,-.096,.014],[-.016,.085,.1,.002,-.099,.01],
+  [-.008,.084,.099,0,-.101,.006],[.003,.083,.099,-.001,-.102,.003],
+  [.014,.084,.1,-.002,-.105,0],[.025,.086,.099,-.003,-.106,0],
+  [.05,.085,.096,-.003,-.103,0],[.078,.081,.089,-.005,-.096,0],
+  [.101,.068,.069,-.009,-.082,0],[.119,.045,.045,-.012,-.059,0],
+  [.128,.003,.001,-.014,-.023,0]
+ ]
+ const samples=high?[0,.075,.147,.213,.29,.4,.52,.65,.79,.92,1]:[0,.104,.206,.32,.46,.64,.85,1]
+ const front=samples.slice(1).reverse().map(x=>-x).concat(samples)
+ const back=high?9:6,n=front.length+back
+ const pos:number[]=[],tri:number[]=[],tints:number[]=[]
+ const skin=new T.Color(tone),mane=new T.Color(dark),pigment=new T.Color()
+ for(let j=0;j<rows.length;j++)for(let i=0;i<n;i++){
+  const [y,rx,nose,side,nape,bridge]=rows[j]
+  const angle=(i-front.length+1)*PI/(back+1)
+  const rear=i>=front.length,q=rear?cos(angle):front[i],x=q*rx,u=Math.abs(x)
+  const socket=Math.exp(-((u-.034)**2*2000+(y+.009)**2*5100))
+  const cheek=Math.exp(-((u-.049)**2*1300+(y+.038)**2*2530))
+  const ridge=Math.exp(-((u-.029)**2*1200+(y-.014)**2*8500))
+  const ala=Math.exp(-((u-.012)**2*18000+(y+.052)**2*35400))
+  const z=rear?side+(nape-side)*sin(angle):side+(nose-side)*(1-q*q)**.46+
+   bridge*Math.exp(-x*x*11900)+.009*ala+.0046*cheek-.007*socket+.0026*ridge
+  pos.push(x,y,z)
+  pigment.copy(skin)
+  const shadow=(.72+.28*ease(y,-.136,-.052))*(.82+.18*ease(z,-.01,.082))
+  if(!rear){
+   pigment.g*=1-.15*cheek-.09*ala
+   pigment.b*=1-.18*cheek-.11*ala
+   pigment.multiplyScalar(1-.48*socket)
+   if(beard) pigment.lerp(mane,.62*(1-ease(y,-.119,-.087))+.18*ease(u,.047,.07)*(1-ease(y,-.069,-.029)))
+  }
+  // An underlayer follows the hairline, including the partly hidden temples.
+  pigment.lerp(mane,ease(y,.049+.033*ease(z,.04,.09),.077+.028*ease(z,.04,.09)))
+  pigment.multiplyScalar(shadow).toArray(tints,3*(j*n+i))
+  if(j){
+   const a=(j-1)*n+i,k=(j-1)*n+(i+1)%n
+   tri.push(a,k,a+n,k,k+n,a+n)
+  }
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ g.setIndex(tri);g.computeVertexNormals()
+ b.put(g,tone);g.setAttribute('pigment',new T.Float32BufferAttribute(tints,3))
+ b.tube([0,-.24,-.009],[0,-.07,-.009],.052,tone,0,.047,10)
+ stageHair(b,style,high)
+ const blush=[0xb96f51,0xa55744,0x743f32,0,0,0x59322b][style]
+ for(const s of [-1,1]){
+  const lower=lid(false,high)
+  b.put(lower,tone,0,s*.034,eyeY,eyeZ,0,s*.3)
+  const shadow=lower.getAttribute('pigment')
+  for(let i=0;i<shadow.count;i++){
+   const k=i>=shadow.count*.75?.51:.84
+   shadow.setXYZ(i,skin.r*k,skin.g*k*.88,skin.b*k*.83)
+  }
+  b.oval(s*.011,-.055,.113,.0045,.0022,.0038,0x41231d,0,5)
+  b.cable([[s*.013,.011,.1],[s*.028,.016,.099],[s*.048,.02,.088],[s*.062,.014,.078]],.0033,dark,0,6,4)
+  b.oval(s*.086,-.027,-.006,.012,.029,.018,tone,0,7)
+  b.oval(s*.09,-.027,.007,.007,.018,.009,blush,0,6)
+  b.cable([[s*.091,-.045,.007],[s*.095,-.024,.012],[s*.093,-.005,.006],[s*.087,-.001,-.011]],.0039,tone,0,6,4)
+  b.cable([[0,-.079,.099],[s*.006,-.077,.098],[s*.018,-.08,.096],[s*.024,-.083,.09]],.0026,blush,0,6,4)
+  if(style===0){
+   b.hoop(s*.036,-.006,.105,.026,.00175,brass,0,0,s*.17,high?18:12)
+   b.tube([s*.062,.002,.1],[s*.085,.003,-.012],.00195,brass,0,.0015,5)
+  }
+  if(style===1){
+   b.tube([s*.085,-.052,.008],[s*.086,-.079,.008],.0018,brass,0,.0018,5)
+   b.oval(s*.086,-.082,.008,.0045,.008,.0045,shirt,0,5)
+  }
+ }
+ if(style===0)b.box(0,-.002,.108,.023,.002,.003,brass)
+ b.oval(0,-.088,.095,.014,.0038,.004,blush,0,6)
+ return carved(b)
+}
 export function hand(sign:number,detail:boolean,grip=false){
  const p=new Plate()
  p.oval(0,0,0,.039,.024,.047,0xffffff,0,detail?9:6)
@@ -329,8 +509,15 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const shells=batch('Vestiti di scena',jacket(high),n)
  const silk=batch('Primo violino · seta',jacket(high,true),1)
  const faces=skins.map((_,i)=>batch('Ritratti · '+(i+1),head(i,high),Math.ceil(n/6)))
- const soloists=[0,1].map(i=>batch(i?'Primo violino':'Primo violoncello',head(i,high,true),1))
- const eyes=batch('Sguardi',gaze(),n)
+ // These four portraits are the only faces seen close up. Keep all other
+ // chairs instanced in six groups, and leave the audience geometry untouched.
+ const portraits=new Map<number,T.InstancedMesh>()
+ for(const [index,name] of [[0,'Primo violoncello'],[1,'Primo violino'],[2,'Direttore'],[5,'Secondo violoncello']] as const){
+  portraits.set(index,batch(name,stagePortrait(index,high),1))
+ }
+ const eyes=batch('Sguardi',farGaze(),n)
+ const pupils=batch('Iridi',iris(high),portraits.size*2)
+ const lids=batch('Palpebre',lashes(high),portraits.size*2)
  const mouths=batch('Labiale',new T.SphereGeometry(1,6,4),n,cast,warm)
  const hands=[-1,1].map(s=>batch('Mani',hand(s,false),n))
  const fingers=[-1,1].map(s=>batch('Diteggiatura',hand(s,true,true),5))
@@ -440,10 +627,24 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
     const nod=.067+(keys?.212:0)+(pulse*.061*energy+words*.051)*movement+(cello?.12*(1-watch)+.042*phrase:0)
     const turn=(bow&&!low?.16*energy:0)+sin(t*.72)*.045*movement+glance*(reduced?.57:1)+(cello?.14-.38*watch:0)
     const cant=cello?.06+.051*phrase:bow&&!low?-.062-.148*energy:0
-    place(index<2?soloists[index]:faces[style],space,cello?-.019-.012*phrase:0,1.246+h,.047+forward,nod,turn,cant)
+    const portrait=portraits.get(index)
+    place(portrait??faces[style],space,cello?-.019-.012*phrase:0,1.246+h,.047+forward,nod,turn,cant)
     headSpace.copy(basis)
     const blink=Math.abs(sin((t+p.phase)*.784+.29*sin(t*.61)))
-    place(eyes,headSpace,.001*sin(t)+.002*glance,-.009,.093,0,0,0,1,.07+.93*ease(blink,0,.074),1)
+    const open=ease(blink,0,.074)
+    if(portrait){
+     // The first desk watches the baton, then looks down at the strings.
+     // A short fixation precedes the violinist's answer. The eyelid, not
+     // the iris, traverses the cornea on the original blink envelope.
+     const reading=cello?1-watch:lead?1:.7
+     const glanceUp=words*.044+movement*.013*sin(t*3.1)
+     const sweep=(cello?.092-.28*watch:lead?-.084*sin(t*1.1):.16*glance)+movement*.021*sin(t*1.84)
+     const pitch=.057+.127*reading-glanceUp
+     for(const s of [-1,1]){
+      place(pupils,headSpace,s*.034,eyeY,eyeZ,pitch,s*.107+sweep,0)
+      place(lids,headSpace,s*.034,eyeY,eyeZ,.454-.864*open+.047*reading-.035*words,s*.3,0,1,1,1,skins[style])
+     }
+    }else place(eyes,headSpace,.001*sin(t)+.002*glance,eyeY,.096,0,0,0,1,.07+.93*open,1)
     place(mouths,headSpace,0,-.083-.004*words,.095,0,0,0,.019-.004*words,.0028+.009*words,.006,0x5e2725)
    }
    if(bow){

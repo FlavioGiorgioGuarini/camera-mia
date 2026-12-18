@@ -63,7 +63,10 @@ function crown(z:number,u:number){
  const heel=ease(z,20,61),nose=1-ease(z,-50,-13)
  const roll=(.17-.068*saddle+.09*heel)*Math.exp(-31*u)+.097*Math.exp(-37*(1-u))
  const fall=.19*(u-.27)**2+(.295-.08*nose)*u**3+.046*heel*Math.sin(u*pi)**2
- let y=4+(height-4)*(1-roll-fall)
+ // The crown tips toward the little finger. Blend a second softer shoulder
+ // into the rear instead of turning down at a uniform radius.
+ const taper=ease(u,.42,.86)*(1-ease(u,.86,1))*ease(z,-17,9)*(1-ease(z,31,61))
+ let y=4+(height-4)*(1-roll-fall)-1.08*taper
  if(z< -53)y=mix(y,Math.max(y,10.05),1-ease(z,-60,-53))
  return v(mix(left,right,u),y,z)
 }
@@ -77,7 +80,8 @@ function side(z:number,k:number,left:boolean){
  const turnover=Math.sin(pi*k),heel=ease(z,11,45)
  if(left){
   const dish=(s.wing-s.left)*k**(3.13-.5*s.saddle)
-  p.x+=dish+f*turnover*(2.8-1.6*s.saddle-.56*Math.cos(pi*k))
+  const hollow=1.25*ease(z,13,23)*(1-ease(z,29,44))*(1-ease(k,.28,.84))
+  p.x+=dish+f*turnover*(2.8-1.6*s.saddle-.56*Math.cos(pi*k)+hollow)
  }else{
   p.x-=f*turnover*(.82+heel-.56*Math.sin(2*pi*k))
  }
@@ -101,9 +105,14 @@ function grid(at:Surface,rows:number,cols:number,grain=false){
 function stipple(){
  const n=128,data=new Uint8Array(n*n*4)
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-  const k=(y*n+x)*4,h=Math.cos((x-y)*pi/8)*Math.cos((x+y)*pi/8)
-  const grain=((Math.imul(x+8191*y,2654435761)>>>16)/65536-.5)
-  data[k]=128+h*78+grain*33;data[k+1]=203+h*26+grain*34;data[k+2]=185;data[k+3]=255
+  // Crossed grooves in the mould. Height and roughness share one tile,
+  // with small irregularities that average away when seen on the desk.
+  const k=(y*n+x)*4,a=2*pi*6/n
+  const channel=Math.max((.5+.5*Math.cos(a*(x-y)))**4,(.5+.5*Math.cos(a*(x+y)))**4)
+  const hash=Math.imul(x+8191*y,2654435761)
+  const grain=(((hash^(hash>>>13))>>>8)/16777216-.5)
+  data[k]=184-131*channel+grain*47;data[k+1]=181+53*channel+grain*28
+  data[k+2]=0;data[k+3]=255
  }
  const map=new T.DataTexture(data,n,n)
  map.wrapS=map.wrapT=T.RepeatWrapping
@@ -130,11 +139,13 @@ export function mxMaster(lite:boolean){
  }
  const finish=(roughness:number,metalness=0)=>new T.MeshStandardMaterial({roughness,metalness,vertexColors:true,side:T.DoubleSide})
  const satin=finish(.365,.24),steel=finish(.24,.69),plastic=finish(.66),grip=finish(.77),board=finish(.47,.27)
+ const silicone=finish(.79),machined=finish(.275,.89),aluminium=finish(.31,.84)
  const micro=stipple()
- grip.roughnessMap=micro;grip.bumpMap=micro;grip.bumpScale=.11
+ grip.roughnessMap=micro;grip.bumpMap=micro;grip.bumpScale=.27
  type Batch={p:number[],n:number[],uv:number[],c:number[],idx:number[]}
  const batches=new Map<T.Group,Map<T.Material,Batch>>()
- function add(node:T.Group,geo:T.BufferGeometry,mat:T.Material,tint:number){
+ type Shade=(x:number,y:number,z:number)=>number
+ function add(node:T.Group,geo:T.BufferGeometry,mat:T.Material,tint:number,shade?:Shade){
   if(!batches.has(node))batches.set(node,new Map())
   const group=batches.get(node)!
   if(!group.has(mat))group.set(mat,{p:[],n:[],uv:[],c:[],idx:[]})
@@ -142,7 +153,8 @@ export function mxMaster(lite:boolean){
   const {position:p,normal:n,uv}=geo.attributes,off=b.p.length/3
   for(let i=0;i<p.count;i++){
    b.p.push(p.getX(i),p.getY(i),p.getZ(i));b.n.push(n.getX(i),n.getY(i),n.getZ(i))
-   b.uv.push(uv.getX(i),uv.getY(i));b.c.push(color.r,color.g,color.b)
+   const f=shade?shade(p.getX(i),p.getY(i),p.getZ(i)):1
+   b.uv.push(uv.getX(i),uv.getY(i));b.c.push(color.r*f,color.g*f,color.b*f)
   }
   const idx=geo.index
   for(let i=0;i<(idx?.count??p.count);i++)b.idx.push(off+(idx?idx.getX(i):i))
@@ -228,18 +240,25 @@ export function mxMaster(lite:boolean){
   p.x-=lift*Math.cos(angle);p.y+=lift*Math.sin(angle)
   return p
  }
+ // Baked contact falloff in the two undercuts. Do not bake the wheel
+ // silhouette into the panel, which also has to work in isolation.
+ const recessTone:Shade=(x,y,z)=>{
+  const lip=1-ease(y,4,8)
+  const pocket=ease(z,-18,-9)*(1-ease(z,12,24))*ease(x,-21,-11)
+  return 1-.29*lip-.44*pocket
+ }
  const saddleSteps=lite?36:78
  for(const [a,b] of [[-L,-11.25],[43.25,L]]){
-  add(shell,grid((t,k)=>cradle(mix(a,b,edgeBlend(t)),k),s,lite?9:16,true),grip,coal)
+  add(shell,grid((t,k)=>cradle(mix(a,b,edgeBlend(t)),k),s,lite?9:16,true),grip,coal,recessTone)
  }
  add(shell,grid((t,u)=>{
   const {z,k}=edge(edgeBlend(t),0)
   return cradle(z,k*u)
- },saddleSteps,lite?9:16,true),grip,coal)
+ },saddleSteps,lite?9:16,true),grip,coal,recessTone)
  add(shell,grid((t,u)=>{
   const {z,k}=edge(edgeBlend(t),1)
   return side(z,mix(k,1,u),true)
- },saddleSteps,4,true),grip,coal)
+ },saddleSteps,4,true),grip,coal,recessTone)
  const rimPath=(u:number)=>Array.from({length:saddleSteps+1},(_,i)=>cut(edgeBlend(i/saddleSteps),u))
  const border=rimPath(0).concat(rimPath(1).reverse().slice(1,-1))
  line(shell,plastic,shadow,border,.11,border.length,true)
@@ -249,7 +268,7 @@ export function mxMaster(lite:boolean){
  }
  for(const t of [0,1])add(shell,grid((k,u)=>cut(t?1-.058*k:.058*k,u,-.94),6,9),plastic,ebony)
  const flank:Surface=(t,k)=>side(mix(-61.65,L,edgeBlend(t)),k,false)
- add(shell,grid(flank,s*2,lite?10:17,true),grip,0x303236)
+ add(shell,grid(flank,s*2,lite?10:17,true),grip,0x303236,recessTone)
  for(const left of [true,false]){
   const band=Array.from({length:s+1},(_,i)=>side(mix(left?-L:-61.65,L,edgeBlend(i/s)),.954,left))
   line(shell,plastic,ebony,band,.054)
@@ -290,10 +309,14 @@ export function mxMaster(lite:boolean){
   const p=top(7.5+u*3,mix(a,b,t));p.y-=1.68;return p
  },5,2),plastic,shadow)
 
- // Raised lettering curves with the click plate.
+ // Follow the finger channel, leaving just the etched strokes at the surface.
  const logo=(coords:Pair[],loop=false)=>line(clicks[0],satin,0xadafb1,coords.map(([x,z])=>{
-  const p=top(-13+x,-23.1+z);p.y+=.025;return p
- }),.285,coords.length*2,loop)
+  const p=top(-13+x,-23.1+z)
+  const lane=(8.64-p.x)/(8.64-section(p.z).left)
+  const t=Math.acos(1-2*(p.z+L)/(L+seam((1-lane)*.463)-.45))/pi
+  p.y-=.14+.7*Math.sin(lane*pi)**2*Math.sin(t*pi)**2
+  return p
+ }),.265,coords.length*2,loop)
  const oval=(x:number)=>logo(Array.from({length:12},(_,i)=>[x+Math.cos(i*pi/6)*1.13,1.63+Math.sin(i*pi/6)*1.1]),true)
  logo([[0,-.8],[0,2.7]]);oval(2.42);oval(5.88)
  logo([[6.98,.47],[6.98,2.9],[6.5,3.86],[5.3,3.96],[4.8,3.6]])
@@ -323,10 +346,13 @@ export function mxMaster(lite:boolean){
   add(node,geo.translate(...pos),mat,color)
  }
  function barrel(parent:T.Group,r:number,d:number,axis:'x'|'z'){
+  const metal=axis==='x'?machined:aluminium
   const teeth=axis==='x'?(lite?42:78):(lite?31:53)
   const p=(a:number,b:number,q:number)=>axis==='x'?v(b,q*Math.cos(a),q*Math.sin(a)):v(q*Math.cos(a),q*Math.sin(a),b)
   disc(parent,plastic,ebony,[0,0,0],r-.64,d,axis)
-  disc(parent,steel,axis==='x'?slate:0x9ca5a9,[0,0,0],r-.36,1.08,axis)
+  disc(parent,metal,axis==='x'?0x202327:0x5c6266,[0,0,0],r-.36,1.08,axis)
+  // Keep the bottoms of the machined cuts dark under broad reflections.
+  const groove:Shade=(x,y,z)=>.77+.23*Math.cos(teeth*(axis==='x'?Math.atan2(z,y):Math.atan2(y,x)))
   for(const sign of [-1,1]){
    add(parent,grid((t,u)=>{
     const a=pi*2*t,b=sign*mix(.56,d/2,u)
@@ -334,13 +360,13 @@ export function mxMaster(lite:boolean){
     const flute=.5-.5*Math.cos(a*teeth)
     const q=r-.24*flute*(1-edge)-.37*edge
     return p(a,b,q)
-   },teeth*3,lite?3:5),steel,0xe2e4e6)
-   hoop(parent,steel,porcelain,p(0,sign*.59,0).toArray(),r-.34,.124,axis)
+   },teeth*3,lite?3:5),metal,axis==='x'?0xbac0c5:0xc2c6c9,groove)
+   hoop(parent,metal,porcelain,p(0,sign*.59,0).toArray(),r-.34,.124,axis)
    const center=p(0,sign*(d/2-.16),0)
-   disc(parent,steel,nickel,center.toArray(),r-.41,.42,axis)
+   disc(parent,metal,nickel,center.toArray(),r-.41,.42,axis)
    disc(parent,plastic,coal,p(0,sign*d/2,0).toArray(),r*.72,.26,axis)
-   disc(parent,steel,0x85898d,p(0,sign*d/2,0).toArray(),r*.39,.42,axis)
-   hoop(parent,steel,0x93979d,p(0,sign*(d/2+.116),0).toArray(),r*.51,.17,axis)
+   disc(parent,metal,0x85898d,p(0,sign*d/2,0).toArray(),r*.39,.42,axis)
+   hoop(parent,metal,0x93979d,p(0,sign*(d/2+.116),0).toArray(),r*.51,.17,axis)
   }
  }
  const roller=pivot('wheel','wheel',9,22.9,-35.3)
@@ -379,7 +405,17 @@ export function mxMaster(lite:boolean){
   const node=pivot('thumb',id,-19.35-j*.34,23.44+j*1.72,-10.65+j*9.85)
   node.rotation.x=-.17
   box(node,plastic,shadow,[.43,0,0],[5.3,5.38,9.77],1.42)
-  box(node,satin,0x34363a,[-2.26,0,0],[2.1,4.27,8.73],1.035)
+  // Tapered rockers follow the thumb arc. Recess the near edge into the
+  // black carrier so all three make contact throughout their travel.
+  const button:Surface=(t,u)=>{
+   const a=t*pi*2
+   const oval=(n:number)=>Math.sign(n)*Math.abs(n)**.61
+   const span=1-u**3,trim=ease(u,0,.4)
+   const z=(4.39-.08*j)*oval(Math.sin(a))*span
+   const y=(2.18-.08*(j%2))*oval(Math.cos(a))*span
+   return v(-1.78-.84*trim-.69*u+.021*z*z+.043*y,y+.028*z*(1-j),z)
+  }
+  add(node,grid(button,lite?12:20,6),satin,0x303237,(_,y)=>.89+.10*y)
   box(node,plastic,coal,[3.57,0,0],[1.95,2.18,4.32],.73)
   return node
  })
@@ -392,17 +428,21 @@ export function mxMaster(lite:boolean){
   const p=cut(a,u)
   const r=p.distanceTo(origin)
   const inset=Math.min(1,Math.min(a,1-a)*36,Math.min(u,1-u)*18)
-  const wave=Math.cos(r*2.85)*Math.exp(-r*.088)*ease(r,1,3)
+  const wave=Math.cos(r*2.04)*Math.exp(-r*.076)*ease(r,1,3)
   return cut(a,u,.66+inset*(.13+.228*wave))
  }
- add(pad,grid(face,saddleSteps,lite?14:32,true),grip,0x202124)
+ const ripple:Shade=(x,y,z)=>{
+  const r=Math.hypot(x-origin.x,y-origin.y,z-origin.z)
+  return .88+.19*Math.cos(r*2.04)*Math.exp(-r*.066)*ease(r,1,3)
+ }
+ add(pad,grid(face,saddleSteps,lite?14:32),silicone,0x202124,ripple)
  add(pad,grid((t,u)=>cut(mix(.018,.982,edgeBlend(t)),mix(.915,.085,u),.31),saddleSteps,6),plastic,ebony)
  for(const u of [0,1])add(pad,grid((t,k)=>cut(mix(.018,.982,edgeBlend(t)),mix(.085,.915,u),.66-k*.35),saddleSteps,1),plastic,coal)
  for(const t of [.018,.982])add(pad,grid((k,u)=>cut(t,mix(.085,.915,u),.66-k*.35),1,lite?14:32),plastic,coal)
  for(let i=0;i<9;i++){
   const a=2*pi*i/9
-  const p=cut(.302+.033*Math.cos(a),.34+.064*Math.sin(a),.895)
-  add(pad,new T.SphereGeometry(.275,8,5).translate(...p.toArray()),plastic,0xc0c0bd)
+  const p=cut(.302+.033*Math.cos(a),.34+.064*Math.sin(a),.96)
+  add(pad,new T.SphereGeometry(.301,8,5).translate(...p.toArray()),plastic,0xd4d5cf)
  }
  const seat=cut(.302,.34,.83)
 
