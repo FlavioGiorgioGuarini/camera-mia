@@ -1,7 +1,7 @@
 import {arcadeCopy} from './arcade-copy'
 import {Chords,Patience,Rally,Wire,rank,stock,suit,waste,type Direction} from './arcade-rules'
 import {screen} from './arcade-paint'
-import './arcade-mac.css'
+import arcadeStyle from './arcade-mac.css?inline'
 
 const modes=['chords','patience','wire','rally'] as const
 const machines=[Chords,Patience,Wire,Rally] as const
@@ -22,12 +22,15 @@ function button(parent:HTMLElement,css:string,title:string,action:()=>void){
 
 export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(hz:number,pan:number)=>void){
  const panel=app.closest<HTMLDialogElement>('dialog')!
+ // Keep the rules inside the lazy module. Astro otherwise includes the
+ // extracted stylesheet on every localized page, even before unlocking.
+ const sheet=add(panel,'style','',arcadeStyle)
  const title=panel.querySelector('header strong')!
  const words=arcadeCopy[lang]??arcadeCopy.en
  const [games,,,,,play,pause,resume,restart,undo,won,over,draw,best,points]=words
  const beep=(hz:number,pan=0)=>{try{sound(hz,pan)}catch{/* A muted or unavailable audio context must not block play. */}}
  let session:AbortController|undefined
- life.addEventListener('abort',()=>{session?.abort();title.textContent=games},{once:true})
+ life.addEventListener('abort',()=>{session?.abort();sheet.remove();title.textContent=games},{once:true})
  const highKey=(id:number)=>'cm.arcade.'+modes[id]+'.1'
  function bestOf(id:number){
   try{return Math.max(0,Number(localStorage.getItem(highKey(id)))||0)}catch{return 0}
