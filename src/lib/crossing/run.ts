@@ -281,15 +281,22 @@ export function run(host:HTMLElement,o:Options){
   }
   w.yaw+=d.yaw;w.pitch=clamp(w.pitch+d.pitch,-1.35,1.35)
  }
- let locked=false
+ let locked=false,restoreMouse=false,freeMouse=false
+ const canLook=()=>state==='play'&&!signal.aborted&&!w.cinematic&&!w.actions&&!w.driving
  function unlock(){
-  locked=false
+  locked=freeMouse=false
   if(document.pointerLockElement===canvas)document.exitPointerLock()
  }
  function captureMouse(){
-  if(!canvas.requestPointerLock||document.pointerLockElement)return
-  // Browsers can deny capture, including after Esc. Drag is always available.
-  try{Promise.resolve(canvas.requestPointerLock()).catch(()=>{})}catch{}
+  if(!canLook()||document.pointerLockElement||!document.hasFocus())return
+  // Keep relative look inside the canvas if browser policy denies capture.
+  freeMouse=true
+  if(!canvas.requestPointerLock)return
+  try{
+   Promise.resolve(canvas.requestPointerLock()).then(()=>{
+    if(!canLook()&&document.pointerLockElement===canvas)unlock()
+   }).catch(()=>{})
+  }catch{}
  }
  canvas.onpointerdown=e=>{
   if(state!=='play'||e.button!==0||finger)return
@@ -297,6 +304,9 @@ export function run(host:HTMLElement,o:Options){
    if(!w.cinematic)activate()
    return
   }
+  // Start on the trusted press. Trackpads often cross the drag threshold
+  // before release, and must not require a second, perfectly still click.
+  if(e.pointerType==='mouse'&&canLook()){captureMouse();return}
   try{canvas.setPointerCapture(e.pointerId)}catch{return}
   const {clientX:x,clientY:y}=e
   let call=-1
@@ -308,6 +318,9 @@ export function run(host:HTMLElement,o:Options){
  }
  canvas.onpointermove=e=>{
   if(document.pointerLockElement===canvas)return
+  if(freeMouse&&e.pointerType==='mouse'&&canLook()&&Number.isFinite(e.movementX+e.movementY)){
+   steer(e.movementX,e.movementY);return
+  }
   if(finger?.id===e.pointerId){
    if(e.pointerType==='mouse'&&!(e.buttons&1)){finger=undefined;return}
    const dx=e.clientX-finger.x,dy=e.clientY-finger.y
@@ -323,7 +336,6 @@ export function run(host:HTMLElement,o:Options){
   if(state!=='play'||end.drag||Math.hypot(e.clientX-end.x,e.clientY-end.y)>(e.pointerType==='touch'?8:4))return
   if(end.signal>=0&&end.signal===w.gaze?.signal)activate()
   else if(end.action&&end.action===w.actions?.[0]?.run)end.action()
-  else if(e.pointerType==='mouse'&&!w.cinematic&&!w.actions&&!w.driving)captureMouse()
  }
  canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(finger?.id===e.pointerId)finger=undefined}
  document.addEventListener('mousemove',e=>{
@@ -333,16 +345,16 @@ export function run(host:HTMLElement,o:Options){
   const wasLocked=locked
   locked=document.pointerLockElement===canvas
   finger=undefined
-  if(locked&&(state!=='play'||w.cinematic||w.actions||w.driving))unlock()
+  if(locked&&!canLook())unlock()
   else if(wasLocked&&!locked&&state==='play'){
    // A browser may consume Esc entirely when releasing a pointer lock.
    if(document.hasFocus()&&!document.hidden)o.onExit()
    else menu('pause')
   }
  },{signal})
- function reset(){
+ function reset(keepMouse=false){
   controller.release()
-  unlock()
+  if(!keepMouse)unlock()
   releaseUse();keys.clear();finger=undefined;pressedAt=undefined;held=tap=skip=runFast=false;pads.forEach(f=>f())
  }
  const code=(k:string)=>Number(keys.has(k))
@@ -375,7 +387,7 @@ export function run(host:HTMLElement,o:Options){
  window.addEventListener('blur',suspend,{signal});document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()},{signal})
  window.addEventListener('pagehide',suspend,{signal})
  function resize(){
-  if(state==='play')reset()
+  if(state==='play')reset(true)
   else finger=undefined
   ratio=resolution.resize(innerWidth,innerHeight,devicePixelRatio,profile)
   r.setDrawingBufferSize(innerWidth,innerHeight,ratio);pendingSize=false
@@ -447,6 +459,7 @@ export function run(host:HTMLElement,o:Options){
  }
  function levels(){sound.levels(volume,music,mute)}
  function menu(next:'pause'|'end'|'dead'|'lost'|'loading'|'fail'){
+  restoreMouse=next==='pause'&&(locked||freeMouse)
   if(next!=='loading')visible()
   if(next==='pause'){ashore?.pause();if(drift)drift.hidden=true}
   else if(next!=='loading'){closeShore();supplies?.discard();supplies=undefined}
@@ -497,6 +510,13 @@ export function run(host:HTMLElement,o:Options){
   state='play';overlay.hidden=true;pause.hidden=false;ui.hidden=false;last=performance.now()
   canvas.focus({preventScroll:true});sound.resume();clock=sound.now()-elapsed
   l.resume?.(last)
+  // Ask while activation from Start/Resume is still available. A long
+  // chapter load can outlive it, so a press in the world always retries.
+  if(restoreMouse||(chapter===5&&!touch)){
+   if(navigator.userActivation?.isActive)captureMouse()
+   else if(canLook())freeMouse=true
+  }
+  restoreMouse=false
   if(drift)drift.hidden=false
   ashore?.wake();ashore?.resume()
   if(chapter===0)sound.speak(elapsed)
@@ -723,7 +743,7 @@ export function run(host:HTMLElement,o:Options){
    const reading=chapter===1&&!!w.actions
    root.classList.toggle('cr-reading',reading)
    root.classList.toggle('cr-film',w.cinematic)
-   if(locked&&(w.cinematic||w.actions||w.driving))unlock()
+   if((locked||freeMouse)&&!canLook())unlock()
    root.classList.toggle('cr-driving',!!w.driving);jump.hidden=!w.cinematic||!!w.driving||reading||(chapter===3&&!!w.actions)
    tip.hidden=controller.active()?elapsed>hintUntil||!!w.actions:touch||elapsed>7||w.cinematic
    light.setAttribute('aria-pressed',String(lantern));sprint.setAttribute('aria-pressed',String(f.run))
