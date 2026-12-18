@@ -80,6 +80,106 @@ function strands(anchor:T.Bone,high:boolean,scalp:boolean){
  }
 }
 
+// Bind-space sockets from both editions of the GLB. The two curved patches
+// sink beneath the existing orbital rims. The sculpt, lids and corneas move
+// together even when the head bends around the torso or the body dissolves.
+function corneas(skull:T.Bone,high:boolean,cut:{value:number}){
+ const points:number[]=[],field:number[]=[],index:number[]=[]
+ const nx=high?16:10,ny=high?10:6
+ for(const sign of [-1,1]){
+  for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
+   const u=2*i/nx-1,v=2*j/ny-1,x=.058*sign+.030*u
+   const y=2.806-.075*x-.0025*sign+.021*v
+   const z=.224-.019*u*u-.018*v*v-.008*sign*u
+   points.push(x-.02,y-2.65,z-.105)
+   field.push(u,v,sign)
+   if(i&&j){
+    const c=points.length/3-1,a=c-nx-2
+    index.push(a,a+1,c,a,c,c-1)
+   }
+  }
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(points,3))
+ g.setAttribute('orbitField',new T.Float32BufferAttribute(field,3))
+ g.setIndex(index);g.computeVertexNormals()
+ const wet=new T.MeshStandardMaterial({roughness:.22,alphaHash:true})
+ const state=new T.Vector4(),lids=new T.Vector2()
+ wet.onBeforeCompile=s=>{
+  s.uniforms.sever=cut
+  s.uniforms.ocular={value:state}
+  s.uniforms.squeeze={value:lids}
+  // The change in viewing direction is evaluated in skull space. It follows
+  // the camera in close shots without solving world matrices again on the CPU.
+  s.vertexShader='attribute vec3 orbitField; varying vec3 vOrbit; varying vec2 vLook;\n'+
+   s.vertexShader.replace('#include <project_vertex>',`
+    #include <project_vertex>
+    vOrbit=orbitField;
+    vec3 witness=normalize(-mvPosition.xyz);
+    vLook=vec2(dot(witness,normalize(modelViewMatrix[0].xyz)),dot(witness,normalize(modelViewMatrix[1].xyz)));
+   `)
+  s.fragmentShader=`
+   uniform float sever;
+   uniform vec4 ocular;
+   uniform vec2 squeeze;
+   varying vec3 vOrbit;
+   varying vec2 vLook;
+   `+s.fragmentShader.replace('#include <alphahash_fragment>',fray).replace('#include <color_fragment>',`
+    vec2 p=vOrbit.xy;
+    float sideSign=vOrbit.z;
+    float shut=mix(squeeze.x,squeeze.y,step(0.,sideSign));
+    float aa=clamp(.65*length(fwidth(p)),.012,.21);
+    float arch=max(0.,1.-1.57*p.x*p.x);
+    float seam=.045*sideSign*p.x-.035;
+    float opening=(.40+.085*ocular.z-.065*ocular.x)*(1.-shut)*arch;
+    float edge=abs(p.y-seam)-opening;
+    float aperture=(1.-smoothstep(-aa,aa,edge))*(1.-smoothstep(.62,.83,abs(p.x)))*(1.-shut);
+    vec2 pupilAt=clamp(vLook*vec2(.34,.32),vec2(-.22,-.18),vec2(.22,.18));
+    pupilAt+=vec2(.092*ocular.y-.019*sideSign,-.021+.025*sideSign);
+    vec2 q=(p-pupilAt)*vec2(1.,.70);
+    float r=length(q);
+    float iris=1.-smoothstep(.28-aa*.6,.29+aa*.6,r);
+    vec2 stretched=q*vec2(1.+.42*ocular.z,.9);
+    float pupilSize=.156-.063*ocular.x;
+    float pupil=1.-smoothstep(pupilSize-aa*.48,pupilSize+aa*.48,length(stretched));
+    float stria=sin(atan(q.y,q.x+.00001)*17.+r*5.)*(1.-smoothstep(.018,.075,aa));
+    float limbus=1.-smoothstep(.17,.30,r);
+    vec3 shell=mix(vec3(.23,.18,.15),vec3(.48,.44,.33),arch);
+    vec3 ring=mix(vec3(.082,.097,.092),vec3(.24,.41,.38),limbus*(.84+.13*stria));
+    vec3 globus=mix(mix(shell,ring,iris),vec3(.004,.003,.003),pupil);
+    float lip=1.-smoothstep(.016,.09+aa,abs(edge-.052));
+    vec3 eyelid=mix(vec3(.020,.014,.013),vec3(.116,.061,.052),lip);
+    diffuseColor.rgb=mix(eyelid,globus,aperture);
+   `).replace('#include <roughnessmap_fragment>',`
+    float roughnessFactor=mix(.68,.182,aperture);
+   `).replace('#include <opaque_fragment>',`
+    // Small wet catchlight and muted retinal return. Both follow occlusion,
+    // the opening of each eyelid, the torch and the scene's native fog.
+    float flash=1.-smoothstep(.021,.071+aa,length(q-vec2(-.095,.084)+.054*vLook));
+    float pool=.40+.48*ocular.x+.22*ocular.z;
+    float returnLight=iris*(1.-pupil)*(.55+.45*limbus);
+    vec3 sheen=vec3(.52,.81,.76)*(.21*returnLight+.066*arch*(1.-pupil))+vec3(.96,.95,.84)*flash;
+    float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+    outgoingLight=outgoingLight/(1.+1.18*peak)+sheen*aperture*pool*ocular.w;
+    #include <opaque_fragment>
+   `)
+ }
+ const eyes=new T.Mesh(g,wet);eyes.name='Lacrimal film';skull.add(eyes)
+ return (time:number,alert:number,glance:number,change:number,calm:boolean,still:number,visible:number)=>{
+  const t=(time+1.93)%6.73
+  const blink=(v:number)=>smoothstep(v,0,.08)*(1-smoothstep(v,.09,.26))
+  const rest=calm?0:1-still
+  lids.set(rest*blink(t),rest*blink(t-.034))
+  state.set(alert,glance,change,(calm?.57:1)*visible)
+ }
+}
+const fray=`
+ if(sever>0.){
+  float fibre=fract(sin(dot(floor(vViewPosition*73.),vec3(19.21,17.32,3.98)))*157.291);
+  if(fibre<sever)discard;
+ }
+`
+
 export function unwired(root:T.Group,glow:T.Texture,high:boolean,mild:boolean,asset:Load){
  const body=new T.Group(),{model,maps}=asset
  body.name='The Unwired';root.add(body);body.add(model)
@@ -99,23 +199,36 @@ export function unwired(root:T.Group,glow:T.Texture,high:boolean,mild:boolean,as
  const dissolve={value:0}
  skin.onBeforeCompile=s=>{
   s.uniforms.sever=dissolve
-  s.fragmentShader='uniform float sever;\n'+s.fragmentShader.replace('#include <alphahash_fragment>',`
-   if(sever>0.){
-    float fray = fract(sin(dot(floor(vViewPosition*73.),vec3(19.21,17.32,3.98)))*157.291);
-    if(fray < sever) discard;
-   }
-  `).replace('#include <opaque_fragment>',`
+  s.vertexShader='varying vec3 vSuture;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   // Bind coordinates, so the sockets and lip stain deform with Gasp.
+   float mx=abs(position.x),my=position.y+.075*position.x+.003*sin(position.x*33.);
+   float front=smoothstep(.132,.205,position.z);
+   float cranium=front*smoothstep(2.57,2.658,my)*(1.-smoothstep(2.885,2.969,my));
+   float orbit=length(vec2((mx-.059)/.042,(my-2.807)/.031));
+   float mouth=length(vec2(position.x/.051,(my-2.69-.006*sin(45.*position.x)+.16*mx)/.042));
+   vSuture=cranium*vec3(smoothstep(.73,1.34,orbit)*smoothstep(.85,1.43,mouth),
+    1.-smoothstep(.04,.31,abs(mouth-1.)),smoothstep(.46,.79,orbit)*(1.-smoothstep(.82,1.62,orbit)));
+  `)
+  s.fragmentShader='uniform float sever; varying vec3 vSuture;\n'+s.fragmentShader
+   .replace('#include <alphahash_fragment>',fray)
+   .replace('#include <color_fragment>',`
+    #include <color_fragment>
+    diffuseColor.rgb*=vec3(1.)+vSuture.x*vec3(.17,.22,.21)-vSuture.y*vec3(.08,.49,.43)-vSuture.z*vec3(.1,.34,.3);
+   `).replace('#include <opaque_fragment>',`
    float rim = pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
    // Grazing light separates the cold outer shell from bare warm fibres.
    outgoingLight += rim * diffuseColor.rgb * mix(vec3(.24,.105,.068),vec3(.105,.205,.29),smoothstep(.06,.22,diffuseColor.g));
    float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
    outgoingLight *= .94/(1.+.92*peak);
+   outgoingLight += vec3(.022,.028,.027)*vSuture.x + vec3(.013,.005,.004)*vSuture.y;
    #include <opaque_fragment>
   `)
  }
  if(!Array.isArray(mesh.material))mesh.material.dispose()
  mesh.material=skin;mesh.castShadow=true;mesh.receiveShadow=high
  mesh.boundingSphere=new T.Sphere(vec(0,1.48,0),2.71)
+ const sight=corneas(skull,high,dissolve)
  const hair=strands(skull,high,true),fringe=strands(thorax,high,false)
  const feet=['L','R'].map((tag,i)=>{
   const shadow=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:glow,color:0x000000,transparent:true,opacity:.43,depthWrite:false}))
@@ -171,18 +284,30 @@ export function unwired(root:T.Group,glow:T.Texture,high:boolean,mild:boolean,as
   lean=damp(lean,track,6,dt)
   model.visible=fade<.995
   dissolve.value=fade;mesh.castShadow=fade<.14
-  const change=smoothstep(pages,5.7,7)
+  // Match the envelope of rise(). The road turn uses its own fixed
+  // stature, and the rupture shot supplies height without a page count.
+  const age=road?(pages||clamp(h-3,0,8)):Math.min(pages,Math.max(0,h-3))
+  const strain=smoothstep(age,0,3.8),draw=smoothstep(age,2.4,6.1)
+  const change=smoothstep(age,5.7,7),split=smoothstep(age,6.5,8)
+  const spread=.14*strain+.31*draw+.43*change+.18*split
+  const corona=mode==='hide'||mode==='shift'?.12:mode==='retreat'?.3:1
+  sight(clock,alert,glance,spread,calm,freeze,corona*(1-smoothstep(d/scale,9,18)))
   const lift=climb*Math.min(1.7,(state?.tree?.height??h*2)/scale*.5)
   const sag=.044+.055*walk+.39*crouch+.035*sin(2*gait)*walk
   hips.position.set(.024*sin(phase)*walk+.061*weight,1.51-sag+lift,-.066*crouch)
   hips.rotation.set(.08*crouch,.12*sin(phase)*walk-.082*turn,.034*sin(phase)*walk+.041*weight)
   lumbar.rotation.set(.13+.44*crouch+.22*attack+.112*tension+.012*inhale,.075*sin(clock*.51)-.082*turn,-.074+.065*cos(phase)*walk-.084*weight)
   thorax.rotation.set(.18+.58*crouch+.27*attack+.17*change,.22*lean-.162*sin(phase)*walk-.106*drift*attack,.098-.15*change+.014*inhale+.057*turn)
-  thorax.scale.set(1+.018*inhale+.155*change,1+.012*inhale,1+.038*inhale)
+  const width=1+.018*inhale+.036*strain+.053*draw+.113*change+.039*split
+  thorax.scale.set(width,1+.012*inhale,1+.038*inhale-.079*draw)
+  // The collar stretches out of the rib cage first. Compensate for the
+  // widening thorax on the neck so the skull keeps its tapered silhouette.
+  throat.scale.set((1-.028*draw)/width,1+.13*strain+.077*split,1+.052*draw)
+  skull.scale.set(1+.044*change,1-.085*strain-.032*split,1+.03*split)
   throat.rotation.set(.12-.52*crouch-.18*change,.24*lean+.09*alert+.096*turn,-.16+tilt*.46)
   skull.rotation.set(-.19-.5*crouch-.32*attack+clamp((h*.86-1.6)/Math.max(d,2),0,.46)+jerk+.042*inhale,
    .53*lean+jerk+.218*glance+.092*turn,tilt-.084-.15*alert+jerk-.081*glance)
-  const mouth=clamp(.14+.068*inhale+.52*attack+.28*tension+.26*alert+(mode==='coil'?.18:0),0,1)
+  const mouth=clamp(.14+.068*inhale+.52*attack+.28*tension+.13*draw+.125*split+.26*alert+(mode==='coil'?.18:0),0,1)
   gasp=damp(gasp,mouth,mouth>gasp?19:6,dt)
   if(mesh.morphTargetInfluences)mesh.morphTargetInfluences[0]=gasp*(mild?.28:1)
   const reach=clamp((d-.58)/scale,0,1.7)
@@ -232,20 +357,25 @@ export function unwired(root:T.Group,glow:T.Texture,high:boolean,mild:boolean,as
    k.grip=damp(k.grip,grip,grip>k.grip?24:7,dt)
    k.carry=damp(k.carry,swing+.64*turn*s,9,dt)
    const trail=drift*(k.carry-swing),reachArm=Math.max(grip,k.grip)
+   // Expose the asymmetric forearms and fan out the long last phalanges
+   // before the full shoulder collapse. Never move the feet or attack root.
+   const pull=draw*(s>0?1:.72)
+   bones['ulna'+tag].scale.set(1-.12*pull,1+.067*pull+.026*split,1-.068*pull)
    bones['arm'+tag].rotation.set(-.39+.29*swing-1.32*reachArm-.29*change-climb*(1.79+.32*s*sin(clock*3.1))-.5*crouch,
-    -.16*s+.12*inhale-.14*turn,s*(.066+.23*tension+.32*change+.17*crouch+.1*trail))
+    -.16*s+.12*inhale-.14*turn,s*(.066+.23*tension+.088*draw+.248*change+.17*crouch+.1*trail))
    bones['ulna'+tag].rotation.set(-.22-.38*tension-.32*k.carry-.64*climb-.32*crouch,.11*s+.15*trail,.07*s)
    bones['palm'+tag].rotation.set(.3-.52*k.grip+.18*cos(breath+s)+.28*trail,-.24*s,s*.16-.086*trail)
    for(let digit=0;digit<5;digit++){
     const name='digit'+tag+digit
     const thumb=digit===0
     const curl=(.22+.19*sin(clock*1.6+s+digit*.6)+.49*tension-.23*grip+.09*s+.062*digit*k.grip)*(thumb?.52:1)
-    bones[name].rotation.set(curl,thumb?s*(.36+.32*k.grip):0,(digit-2)*s*(.026+.071*attack))
+    bones[name].rotation.set(curl,thumb?s*(.36+.32*k.grip):0,(digit-2)*s*(.026+.071*attack+.028*pull+.02*split))
+    bones[name+'b'].scale.y=1+(thumb?.11:.26)*pull+.09*split
     bones[name+'b'].rotation.x=.12+curl*.94+jerk
    }
   }
   drag=damp(drag,-.052*lean-.028*walk*cos(phase)-.126*turn-.052*glance,5.4,dt)
-  hair(clock,drag,change,fade,d>16,drift);fringe(clock,drag*.71,change,fade,d>16,drift)
+  hair(clock,drag,spread,fade,d>16,drift);fringe(clock,drag*.71,spread,fade,d>16,drift)
  }
  return {body,pose,comfort:(v:boolean)=>{mild=v}}
 }

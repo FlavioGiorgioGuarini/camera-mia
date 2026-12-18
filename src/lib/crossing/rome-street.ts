@@ -180,7 +180,6 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
       if(now>=cues.gameplay){
         launched=w.driving=true
         age=0;third=false
-        w.say('DIABLO VT  ·  '+text.colosseum+'  /  '+(w.touch?text.touchRide:text.pedals),2.4)
       }
     }else if(!launched&&f.pressed){
       launched=true;age=0;engine=motor(w.audio);w.sound('rush')
@@ -311,12 +310,15 @@ export function* createRide(w:World,roads:T.Group,text:Copy,harm:(amount:number,
     const bell=bellsAt.findIndex((d,i)=>!(bells&(1<<i))&&prev<d&&s>=d&&side>.52)
     const hint=target||(next?text.bellRide+'  '+Math.ceil(next-s)+' '+text.meter:'')
     const instructions=w.touch?text.touchRide:text.steer+' · '+text.pedals
+    // Keep launch controls with the route, above the wheel and the instruments.
+    const pedals=w.touch?text.touchRide:text.pedals
+    const route=car&&age<2.4?(hint?hint+'\n':'')+'DIABLO VT  ·  '+pedals:hint||pedals
     // Both cutaways occupy obstacle-free stretches. Keep the face clear
     // of labels until the camera is back on the road.
     if(car&&!launched)w.hud('')
     else if(rear&&!target)w.hud('','',text.camera)
     else w.hud(text.colosseum+' · '+Math.ceil(left)+' '+text.meter+'  /  '+district(s),
-      !launched?instructions:hint||(w.touch?text.touchRide:text.pedals),launched?text.camera:text.mount)
+      launched?route:instructions,launched?text.camera:text.mount)
     return {s,bell,stop:s>=street.size,third}
   }
   // The actual bike stays parked in its launch pose as the shutters slide.

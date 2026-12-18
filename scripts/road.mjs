@@ -102,4 +102,27 @@ for(const high of [false,true]){
  assert.equal(active,prior)
  mirror.dispose();assert.ok(released)
 }
+// Project every point of the housing through the chase camera, including
+// the braking extremes. Leave the centre lane clear on wide displays.
+const scene=new T.Scene(),car=new T.Group()
+scene.add(car)
+const camera=new T.PerspectiveCamera()
+const rear=rearView({scene,camera,high:true},car)
+const panel=car.getObjectByName('Rear glass').children[0].children[0]
+for(const [width,height] of [[1440,900],[1920,1080],[390,844],[820,1180],[854,392],[1280,960]]){
+ const bounds=new T.Box3()
+ camera.aspect=width/height;camera.fov=width<660?79:68;camera.updateProjectionMatrix()
+ for(const steer of [-1,0,1])for(const bob of [-.026,0,.026]){
+  camera.position.set(-.382,1.315+bob,-.074)
+  camera.lookAt(.69*steer,1.57,-18);camera.updateMatrixWorld()
+  rear.update(1,.016,-1,4,false)
+  scene.updateMatrixWorld()
+  const a=panel.geometry.attributes.position
+  for(let i=0;i<a.count;i++)bounds.expandByPoint(new T.Vector3().fromBufferAttribute(a,i).applyMatrix4(panel.matrixWorld).project(camera))
+ }
+ assert.ok(bounds.min.x>-.98&&bounds.max.x<.98,'mirror cropped sideways on '+width)
+ assert.ok(bounds.min.y>.10&&bounds.max.y<.85,'mirror clips roof or horizon on '+width)
+ if(width/height>=1.55)assert.ok(bounds.min.x>.12,'mirror crosses the approach on '+width)
+}
+rear.dispose()
 console.log('Salt Road · both profiles, 7 detours, brake timing, mirror lifecycle and cockpit geometry OK')

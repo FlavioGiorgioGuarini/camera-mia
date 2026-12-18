@@ -6,6 +6,12 @@ import {base} from './base'
 const cache=new Map<string,T.Texture>()
 const loader=new T.TextureLoader()
 const maps=new T.ImageLoader()
+const pending=new Set<()=>void>()
+// A late image must never dispose a GPU allocation from the previous
+// context. Keep the CPU undercoat and cache entry available for retries.
+export function retireUndercoats(){
+ for(const retire of pending)retire()
+}
 // A tiny periodic height field keeps roughness and normal coherent until
 // the full map is decoded. These are linear data maps, not albedo values.
 function undercoat(family:string,normal:boolean){
@@ -35,6 +41,26 @@ function undercoat(family:string,normal:boolean){
  }
  return new ImageData(out,size,size)
 }
+export function loadFinish(tex:T.Texture<ImageData|HTMLImageElement>,file:string,onRelease?:()=>void){
+ function release(){
+  pending.delete(retire)
+  tex.removeEventListener('dispose',release)
+  onRelease?.()
+ }
+ function retire(){
+  tex.removeEventListener('dispose',release)
+  tex.dispose()
+  tex.addEventListener('dispose',release)
+ }
+ pending.add(retire)
+ tex.addEventListener('dispose',release)
+ maps.load(base+file+'.webp',image=>{
+  if(!pending.delete(retire))return
+  // Reallocate immutable storage while preserving every material reference.
+  retire()
+  tex.image=image;tex.needsUpdate=true
+ },undefined,()=>{pending.delete(retire)}) // The undercoat stays available offline.
+}
 export function relief(file:string,repeat:number,lite:boolean){
  const old=cache.get(file)
  if(old)return old
@@ -45,19 +71,9 @@ export function relief(file:string,repeat:number,lite:boolean){
  tex.anisotropy=lite?2:4
  tex.needsUpdate=true
  cache.set(file,tex)
- function release(){
-  tex.removeEventListener('dispose',release)
+ loadFinish(tex,file,()=>{
   if(cache.get(file)===tex)cache.delete(file)
- }
- tex.addEventListener('dispose',release)
- maps.load(base+file+'.webp',image=>{
-  if(cache.get(file)!==tex)return
-  // Reallocate immutable storage while preserving every material reference.
-  tex.removeEventListener('dispose',release)
-  tex.dispose()
-  tex.image=image;tex.needsUpdate=true
-  tex.addEventListener('dispose',release)
- },undefined,()=>{/* Preserve the procedural finish when offline. */})
+ })
  return tex
 }
 export function stock(id:string,repeat=1){

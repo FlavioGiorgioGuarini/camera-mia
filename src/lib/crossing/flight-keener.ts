@@ -223,6 +223,62 @@ function face(x:number,y:number){
  return z+rz*k+smoothstep(k,0,.4)*shape
 }
 
+// Two dental arches, with the lower cutting edges set behind the uppers.
+// The lateral incisors and the chipped metal canine have different profiles.
+function dentition(part:Cast,upper:boolean){
+ const length=upper?[5.1,6.5,10.6,7.8,9,9.3,7.4,8.2,6.2,4.7]:[4.2,5.1,5.4,6.5,7.2,6.8,7.2,5.8,5.2,4.6]
+ const arch=(x:number):Row=>{
+  const q=wave(x,36)
+  return [x,(upper?-34.4-3.1*q:-24.2-1.6*q)+.48*sin(x*.21),upper?80.6-18*q:75.2-15*q,3.8-.65*q]
+ }
+ part.rail(lip,Array.from({length:15},(_,j)=>arch((j-7)*5.35)),1,8)
+ for(let i=0;i<length.length;i++){
+  const [x,y,z]=arch((i-4.5)*(upper?6.7:6.16))
+  const dir=upper?-1:1,canine=i===2||i===7,metal=upper&&i===7
+  const h=length[i],tilt=sin(i*3.49)*.59
+  part.grid(metal?steel:tooth,part.high?9:5,part.high?4:3,(u,v)=>{
+   const a=dir*TAU*u,taper=1-(metal?.51:canine?.97:.24)*v**3
+   const dx=sin(a)*taper*(upper?3.14:2.86)*(.8+.24*sin(v*PI))
+   const dz=cos(a)*(2.32+.52*sin(v*PI))*(1-.98*v**3)
+   const chip=metal?1.85*smoothstep(sin(a),-.2,.55):0
+   return [x+dx+v*tilt,y+dir*(v*(h-chip)-1+v*dx*tilt*.3),
+    z+dz-.025*x*dx+.62*sin(v*PI)-.45*v]
+  },true,(_,y1)=>.61+.43*smoothstep(dir*(y1-y),0,h*.73))
+ }
+}
+
+// Coordinates relative to the upper gum. The cavity turns in behind the
+// teeth. Its sides narrow at the corners, keeping tension across the cheeks.
+function vocalTract(high:boolean){
+ const b=new Cast(high)
+ const lining:Skin=[0x4c1823,.04,.12],fold:Skin=[0x8f393c,.14,.12]
+ function surface(x:number,t:number):Point{
+  const arc=sin(PI*t),r=x*x
+  return [x*(37-5*t-6*arc),-20*t-r*(3-1.4*t),
+   -15*r-(1-r)*arc*(37+2*sin(10*PI*t))-2*arc]
+ }
+ b.grid(lining,high?22:14,high?14:8,(u,v)=>surface(1-2*u,v),false,
+  (x,y)=>.085+.63*wave(x,36)+.18*wave(y+10,10))
+ // A divided, corrugated tongue rolls up from the floor of the mouth.
+ b.grid(fold,high?16:9,high?5:3,(u,v)=>{
+  const r=1-2*u,t=.64+.36*v-.056*(1-r*r)
+  const [x,y,z]=surface(r*.83,t)
+  return [x,y,z+.23+sin(v*PI)*(1-r*r)*(13-4*exp(-wave(r,.16))+sin(21*r))]
+ },false,(x,y)=>.57+.25*wave(x,18)-.22*dent(x,y+15,3,7))
+ for(const s of [-1,1]){
+  // Pulled cheek corners veil the outer teeth and run into the jaw braces.
+  b.grid(sinew,high?6:4,high?9:5,(u,v)=>{
+   const f=s<0?u:1-u
+   const [x,y,z]=surface(s,v)
+   return [x+s*(f*16-1),y+f*(2-5*v),z+1.4+sin(PI*f)*7-f*19+1.45*sin(4*PI*f+v)]
+  },false,(_,y,z)=>.62+.26*sin(y*.26+z*.8))
+  b.rail(lip,[[s*34,-1,-11,2.1],[s*28,-11,-13,1.57],[s*30,-21,-14,2.5]],3,6)
+  // Paired laryngeal cables are recessed behind the tongue.
+  b.rail([0x944438,.35,.26],[[s*11,-5,-26,1],[s*5,-8,-31,2.2],[s*4,-11,-33,1.5],[s*8,-15,-24,.72]],2,6)
+ }
+ return b
+}
+
 function countenance(head:T.Group,high:boolean,mat:T.Material){
  const skull=new Cast(high)
  skull.grid(porcelain,high?132:80,high?93:54,(u,v)=>{
@@ -304,31 +360,19 @@ function countenance(head:T.Group,high:boolean,mat:T.Material){
  lids.mesh(head,mat)
 
  const mandible=block(head,0,-28,3),jaw=new Cast(high)
- const throat=block(head,0,-29,0),voids=new Cast(high)
- voids.loft(pit,[[-54,.2,.3,48],[-49,29,25,48],[-31,39,34,44],[-11,40,33,44],[0,30,29,45]],28)
+ const throat=block(head)
+ throat.matrixAutoUpdate=false
  for(const s of [-1,1]){
-  voids.rail(sinew,[[s*32,0,66,2],[s*38,-18,59,3.5],[s*29,-42,57,1.5]])
   jaw.rail(steel,[[s*64,18,4,5],[s*63,-11,17,13],[s*51,-35,33,12],[s*25,-53,57,12],[0,-60,60,7]],4,11)
   jaw.rail(iron,[[s*62,10,4,3],[s*55,-14,28,6],[s*47,-27,46,5],[s*38,-40,64,3]],4)
+  jaw.rail(steel,[[s*38,-31,48,3],[s*23,-43,71,2.8],[s*9,-59,73,.8]],3)
  }
- jaw.loft(porcelain,[[-68,.1,.1,55],[-63,22,18,54],[-54,39,25,52],[-41,46,30,50],[-29,40,24,54],[-21,32,12,64]],28)
- for(const upper of [true,false]){
-  const a=upper?skull:jaw,y=upper?-34:-23
-  const gum:Row[]=[]
-  for(let j=-7;j<=7;j++){
-   const u=j/7
-   gum.push([39*u,y+(upper?-1:1)*u*u*5,80-19*u*u,3.6-abs(u)*.9])
-  }
-  a.rail(lip,gum,2,8)
-  for(let j=0;j<12;j++){
-   const u=(j-5.5)/5.5,x=u*35,z=78-15*u*u
-   const h=(upper?-1:1)*((j===2||j===9?13:9)+1.3*cos(j*4))
-   a.rail(j===8&&upper?steel:tooth,[[x,y,z,2.4],[x,y+h*.35,z+.7,3.08],[x*.98,y+h*.88,z,2.4],[x*.96,y+h,z-.5,.28]],2,7)
-  }
- }
+ jaw.loft(porcelain,[[-68,.1,.1,55],[-63,21,17,55],[-54,36,25,52],[-42,42,26,51],[-31,38,19,55],[-24,32,11,60]],28)
+ dentition(skull,true)
+ dentition(jaw,false)
  skull.mesh(head,mat)
  jaw.mesh(mandible,mat)
- voids.mesh(throat,mat)
+ vocalTract(high).mesh(throat,mat)
  return {stare,mandible,throat}
 }
 
@@ -497,6 +541,7 @@ export function keener(scene:T.Group,map:T.Texture,high=true){
   vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide
  })
  const {stare,mandible,throat}=countenance(head,high,mat)
+ const floor=V()
  const {heart,pulse}=shell(chest,high,mat,map)
  const {halo,fins}=crown(chest,high,mat)
  const left=limb(chest,-1,high,mat),right=limb(chest,1,high,mat)
@@ -530,7 +575,12 @@ export function keener(scene:T.Group,map:T.Texture,high=true){
    .086*breath+.093*gazeLag,.04*breath+.147*brace-.06*freeze-.046*gazeLag)
   head.position.y=314+breath*4-12*brace-5*phase-3.1*accent
   mandible.rotation.set(.025+.48*jaw,.038*(jaw-throatOpen),-.017*accent)
-  throat.scale.y=.74+.57*throatOpen
+  // Shear the inner lining towards the actual lower gum, including its
+  // retreat in Z. A simple scale left a black wall in front of the teeth.
+  floor.set(0,-24,72).applyQuaternion(mandible.quaternion).add(mandible.position)
+  throat.matrix.set(1+.108*(throatOpen-jaw),-floor.x/20,0,0,
+   0,(-34-floor.y)/20,0,-34, 0,(75-floor.z)/20,1,75, 0,0,0,1)
+  throat.matrixWorldNeedsUpdate=true
   stare.position.set(-.71*breath+2.42*gaze-1.6*gazeLag,-.96+.64*sin(beat*.68)-.94*lock,0)
   const blinkCycle=1.38*beat+.48*sin(beat*.69)+.15*sin(beat*1.89)
   blink.value=clamp(.06+.16*strain+Math.max(0,cos(blinkCycle+2.4))**141*(1-.83*lock),0,1)

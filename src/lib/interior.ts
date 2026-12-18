@@ -1,5 +1,5 @@
 import {casement} from './casement'
-import {finish} from './patina'
+import {finish,loadFinish} from './patina'
 import {paintRoom} from './plaster'
 import {studioChair} from './studio-chair'
 import {contact} from './contact'
@@ -11,14 +11,12 @@ import {footwear} from './footwear'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {base} from './base'
 type Vec=[number,number,number]
 type M=number|T.Material
 
 // Download the finishes independently. A missing or slow image leaves a usable
 // colour, flat normal or full roughness multiplier on the first studio frame.
 export function interiorMaps(lite:boolean){
- const loader=new T.ImageLoader()
  function map(name:string,x:number,y:number){
   const oak=!lite&&name.startsWith('oak-')
   const file=oak?'finish/'+({'oak-albedo':'deck','oak-normal':'deck-n','oak-roughness':'deck-r'}[name]):'materials/'+name
@@ -29,21 +27,7 @@ export function interiorMaps(lite:boolean){
   m.anisotropy=lite?2:8
   if(name.endsWith('albedo'))m.colorSpace=T.SRGBColorSpace
   m.needsUpdate=true
-  let released=false
-  function cancel(){
-   released=true
-   m.removeEventListener('dispose',cancel)
-  }
-  m.addEventListener('dispose',cancel)
-  loader.load(base+file+'.webp',image=>{
-   if(released)return
-   m.removeEventListener('dispose',cancel)
-   // WebGL storage has immutable dimensions. Free the 1×1 allocation while
-   // keeping the same Texture reference in the rug, bed and luggage clones.
-   m.dispose()
-   m.image=image
-   m.needsUpdate=true
-  },undefined,cancel)
+  loadFinish(m,file)
   return m
  }
  return [

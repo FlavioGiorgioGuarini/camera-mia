@@ -2,6 +2,7 @@ import * as T from 'three'
 import {base} from '../base'
 import type {World} from './api'
 import {cues as c,beat} from './rome-overdrive'
+import {instruments} from './rome-instruments'
 
 const {sin,cos,PI}=Math
 const {clamp,smoothstep:ease,lerp:mix,damp}=T.MathUtils
@@ -379,6 +380,7 @@ function rig(w:World,roads:T.Group,car:T.Group){
  const column=node('Column'),neutralHeight=column.position.y
  const hands=driver(car,column,wheel,w.high),knob=vec()
  const mirrors=rearView(w,car),halo=optics(car)
+ const dials=instruments([oil,rev,speed,gas],w.high)
  const reflections=arcades(w.high)
  const polished=[...materials.values()].filter(m=>m.metalness>.38||m===window||m===shield)
  for(const m of polished){
@@ -430,6 +432,7 @@ function rig(w:World,roads:T.Group,car:T.Group){
   speed.rotation.z=-4.65*Math.max(test,speedRatio*moving)
   rev.rotation.z=-4.65*Math.max(test,clamp(rpm/9000,0,1)*on)
   oil.rotation.z=-2.6*on;gas.rotation.z=-3.48*awake
+  dials?.(inside,awake)
   column.position.y=neutralHeight+.022*moving
   wheel.rotation.z=-turn*.61
   clutch.rotation.x=.34*grabbing

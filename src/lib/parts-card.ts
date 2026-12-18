@@ -15,6 +15,39 @@ function button(parent:HTMLElement,label:string,fn:()=>void){
  b.type='button';b.textContent=label;b.onclick=fn
  return b
 }
+const expandLabels:Record<string,string>={
+ it:'Vista immersiva',en:'Immersive view',fr:'Vue immersive','pt-BR':'Visualização imersiva',es:'Vista inmersiva',
+ ja:'没入表示','zh-Hans':'沉浸视图',ar:'عرض غامر',he:'תצוגה סוחפת',ko:'몰입형 보기',sw:'Onyesho pana',
+ pl:'Widok immersyjny',ru:'Режим погружения',uk:'Режим занурення'
+}
+
+// Keep the same preview, camera, selected part and guide timeline across
+// layout changes. The device controls stay in the compact inspector.
+function immersive(pane:HTMLElement,bar:HTMLElement,lang:string,signal:AbortSignal){
+ const card=pane.closest('dialog')
+ if(!card)return
+ const toggle=button(bar,expandLabels[lang]??expandLabels.en,()=>set(!pane.hasAttribute('data-wide')))
+ toggle.className='parts-wide'
+ toggle.setAttribute('aria-pressed','false')
+ let previous=0
+ function set(on:boolean){
+  if(!card)return
+  if(on)previous=card.scrollTop
+  pane.toggleAttribute('data-wide',on)
+  toggle.setAttribute('aria-pressed',String(on))
+  toggle.focus({preventScroll:true})
+  card.scrollTop=on?0:previous
+ }
+ card.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||e.isComposing||!pane.hasAttribute('data-wide'))return
+  e.preventDefault();e.stopPropagation()
+  if(!e.repeat)set(false)
+ },{signal,capture:true})
+ card.addEventListener('cancel',e=>{
+  if(!pane.hasAttribute('data-wide')||!e.cancelable)return
+  e.preventDefault();set(false)
+ },{signal})
+}
 export function partsCard(host:HTMLElement,lang:string,view:PartsView){
  const [title,spread,close,all,transparent,rotate,home,zoom,hint,notice,...keyboard]=partsLabels(lang)
  const open=view.mouse&&lang==='it'?'Decostruzione':spread
@@ -34,6 +67,7 @@ export function partsCard(host:HTMLElement,lang:string,view:PartsView){
  const spinButton=button(bar,rotate,()=>{
   spin=!spin;view.rotate(spin);spinButton.setAttribute('aria-pressed',String(spin))
  })
+ if(view.mouse)immersive(pane,bar,lang,signal)
  button(bar,home,reset)
  pane.append(canvas)
  const footer=element('div',pane,'parts-tools')

@@ -39,7 +39,7 @@ export function rearView(w:World,car:T.Group){
  const aim=new T.Vector3(),eye=new T.Vector3()
  let next=-1,frameTime=0,pitch=.08,pan=0,focus=0,lastAspect=0,primed=false
  function idle(){
-  root.position.set(-.073,1.389,-.455)
+  root.position.set(-.073,1.431,-.455)
   shell.rotation.set(-.12,-.36,0);root.scale.setScalar(.85)
   mirror.visible=false;tell.visible=false
  }
@@ -52,10 +52,12 @@ export function rearView(w:World,car:T.Group){
   // Shift the mounting point along the visor rail in portrait. Projecting
   // from the driver's actual eye keeps the housing out of both HUD and road.
   const half=span*a
-  root.scale.setScalar(Math.min(.86,half*4.57))
-  const offset=Math.min(.276,Math.max(0,.72*half-.146))
+  // Keep the lower seal above the approaching figure. In wide views the
+  // stalk sits farther toward the passenger, clear of the driver's sightline.
+  root.scale.setScalar(Math.min(.8,half*4.1))
+  const offset=Math.min(.276,Math.max(0,.78*half-.115))
   const localEye=car.worldToLocal(eye.copy(camera.position))
-  root.position.set(localEye.x+offset,1.393,-.455)
+  root.position.set(localEye.x+offset,1.431,-.455)
   shell.rotation.set(-.216,-Math.atan2(offset,.39)*.84,0,'YXZ')
   tell.material.color.setHex(braking?0xff7345:0x82e0af)
   frameTime=time

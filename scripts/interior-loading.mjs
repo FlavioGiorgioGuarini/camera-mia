@@ -8,6 +8,7 @@ const hooks=registerHooks({resolve(name,context,next){
  return next(name,context)
 }})
 const {interiorMaps}=await import('../src/lib/interior.ts').finally(()=>hooks.deregister())
+const {retireUndercoats}=await import('../src/lib/patina.ts')
 
 // Hold all requests, deliver in a different order and simulate one missing
 // WebP and one late response after disposal. The materials must work immediately.
@@ -47,7 +48,13 @@ try{
   assert.equal(maps[1].image.width,1)
   requests[2].success(image)
   assert.equal(maps[0].image.width,1)
+  let retired=0
+  maps[0].addEventListener('dispose',()=>{retired++})
+  retireUndercoats();retireUndercoats()
+  assert.equal(retired,2)
   requests[0].success(image)
+  retireUndercoats()
+  assert.equal(retired,3)
   assert.equal(maps[0].image,image)
   assert.equal(maps[0].colorSpace,T.SRGBColorSpace)
   assert.deepEqual(maps[0].repeat.toArray(),[1.96,2.1])

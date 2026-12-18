@@ -10,6 +10,7 @@ import {hold} from './hold'
 import {roomMotion} from './room-motion'
 import {clipRay,sightLines,visibleHit} from './sight'
 import {surface} from './finish'
+import {retireUndercoats} from './patina'
 import {gallery} from './awards'
 import {gateClock,opening,rendezvous,liquidLayer} from './sluice'
 import {inks,type Proof} from './foil'
@@ -825,7 +826,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   // Release the old environment and postprocessing targets in the lost
   // context. A resize after restoration must only touch the new targets.
   s.environment=null;env?.dispose();env=undefined
-  post?.park()
+  post?.park();retireUndercoats()
  })
  el.addEventListener('webglcontextrestored',()=>{lightRoom();reflect.invalidate();lost=false;status.textContent='';state()})
  window.addEventListener('resize',resize);resize();home();motionPath.update(2,c.position,aim,goal,look)
