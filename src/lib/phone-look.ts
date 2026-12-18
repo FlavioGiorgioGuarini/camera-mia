@@ -8,18 +8,19 @@ const shortest=(angle:number)=>Math.atan2(Math.sin(angle),Math.cos(angle))
 export function phoneLook(){
  const euler=new Euler(),device=new Quaternion(),screenTurn=new Quaternion(),reference=new Quaternion()
  const forward=new Vector3(),delta={yaw:0,pitch:0}
- let screenAngle=NaN,source='',stamp=0,heading=0,elevation=0,relative=false
+ let screenAngle=NaN,source='',heading=0,elevation=0,relative=false
  let pendingX=0,pendingY=0
  function reset(){
   screenAngle=NaN
   pendingX=pendingY=0
  }
- function sample({alpha,beta,gamma,absolute}:Reading,angle:number,now:number){
+ function sample({alpha,beta,gamma,absolute}:Reading,angle:number){
   if(beta===null||gamma===null||!Number.isFinite(beta)||!Number.isFinite(gamma)||
      (alpha!==null&&!Number.isFinite(alpha)))return false
   const kind=alpha===null?'tilt':absolute?'earth':'device'
-  const first=angle!==screenAngle||kind!==source||now-stamp>1200
-  stamp=now
+  // Some devices emit only when the pose changes. A long stationary
+  // interval is not a request to discard the next movement.
+  const first=angle!==screenAngle||kind!==source
   if(first){
    reset()
    screenAngle=angle;source=kind

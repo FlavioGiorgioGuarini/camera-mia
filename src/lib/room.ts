@@ -331,7 +331,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    calibrate();return
   }
   const angle=window.screen.orientation?.angle??window.orientation??0
-  if(phone.sample(e,angle,performance.now())&&waiting){
+  if(phone.sample(e,angle)&&waiting){
    clearTimeout(waiting);waiting=0
    if(status.textContent===t.motionFail)status.textContent=''
   }
@@ -640,9 +640,11 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(free){
    if(panel.open||!dialog.open||gap>750)stopWalk()
    if(sensor){
-    if(panel.open||!dialog.open||gap>750||touch||crossing)calibrate()
+    if(panel.open||!dialog.open||touch||crossing)calibrate()
     else{
-     const d=phone.step(dt)
+     // Keep the walk physics cap independent of the sensor filter.
+     // Visibility changes reset the anchor explicitly in pause().
+     const d=phone.step(Math.max(0,gap)*.001)
      yaw+=d.yaw*gain/100
      pitch=T.MathUtils.clamp(pitch+d.pitch*gain/100,-1.19,1.19)
     }

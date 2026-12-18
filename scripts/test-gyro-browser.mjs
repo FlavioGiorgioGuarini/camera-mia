@@ -58,7 +58,7 @@ try{
   let t=performance.now(),elapsed=0
   while(elapsed<360){
    const now=await new Promise(resolve=>requestAnimationFrame(resolve))
-   elapsed+=Math.min(60,now-t);t=now
+   elapsed+=Math.min(180,now-t);t=now
   }
   return window.pose
  })
@@ -74,6 +74,8 @@ try{
  assert.equal(await page.evaluate(()=>window.permits),2)
  await send(2,80,0)
  const first=await settle()
+ // A stationary handset may go silent for seconds between readings.
+ await page.waitForTimeout(1250)
  await send(350,87,0)
  await expectDelta(first,12,7,'portrait')
  const before=await pose()

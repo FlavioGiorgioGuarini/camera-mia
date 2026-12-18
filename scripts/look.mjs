@@ -46,9 +46,9 @@ for(const hz of [30,60,120]){
   [0,[null,60,0],[null,70,0],0,10]
  ]){
   const phone=phoneLook()
-  assert(phone.sample(read(start),angle,0))
+  assert(phone.sample(read(start),angle))
   assert.deepEqual(phone.step(1/hz),{yaw:0,pitch:0})
-  assert(phone.sample(read(end),angle,15))
+  assert(phone.sample(read(end),angle))
   let x=0,y=0
   for(let i=0;i<hz;i++){
    const delta=phone.step(1/hz)
@@ -59,18 +59,18 @@ for(const hz of [30,60,120]){
 }
 {
  const phone=phoneLook()
- assert(!phone.sample(read([0,null,null]),0,0))
- assert(!phone.sample(read([NaN,0,0]),0,1))
- phone.sample(read([0,90,0]),0,10)
- phone.sample(read([359.98,90,0]),0,20)
+ assert(!phone.sample(read([0,null,null]),0))
+ assert(!phone.sample(read([NaN,0,0]),0))
+ phone.sample(read([0,90,0]),0)
+ phone.sample(read([359.98,90,0]),0)
  assert.equal(phone.step(.016).yaw,0)
- phone.sample(read([330,90,0]),0,30)
- phone.sample(read([90,0,-90]),90,40)
+ phone.sample(read([330,90,0]),0)
+ phone.sample(read([90,0,-90]),90)
  assert.deepEqual(phone.step(.016),{yaw:0,pitch:0})
- phone.sample(read([0,90,0]),90,2600)
- assert.deepEqual(phone.step(.016),{yaw:0,pitch:0})
+ phone.sample(read([80,0,-90]),90)
+ closeAngle(phone.step(2.6).yaw,10)
  phone.reset()
- phone.sample(read([0,50,45]),90,2610)
+ phone.sample(read([0,50,45]),90)
  assert.deepEqual(phone.step(.016),{yaw:0,pitch:0})
 }
 console.log('PASS · phone camera at 30/60/120 Hz, screen rotation, missing data, filtering and re-anchoring')
