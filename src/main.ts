@@ -15,7 +15,7 @@ import {travelCopy} from './lib/travel-copy'
 import type {Proof} from './lib/foil'
 import {pressing} from './lib/vinyl'
 import {consumeRetry,reopen} from './lib/crossing/recovery'
-import {theatreId,entryLinks,chapterLinks,chapterNumber,readVisit,sideVisit,slot,theatreSlot,type Visit} from './lib/crossing/chapters'
+import {theatreId,entryLinks,chapterLinks,chapterNumber,readVisit,sideVisit,slot,journeySlot,theatreSlot,type Visit} from './lib/crossing/chapters'
 import {labels} from './lib/crossing/messages'
 import {base,langs,texts,gear,email} from './lib/catalog'
 const lang=document.documentElement.lang,t=texts(lang)
@@ -93,8 +93,13 @@ function check(label:string,value:boolean,fn:(v:boolean)=>void){
  l.append(i,label);body.append(l)
 }
 function listen(){const b=add(playing()?t.stop:t.listen,toggler);b.className='musicToggle';return b}
+function setEffects(v:number){
+ controls.fx=v
+ if(!v)muteQueuedMedals()
+ update()
+}
 function audioControls(){
- listen();slider(t.music,controls.music,v=>{controls.music=v;update()});slider(t.effects,controls.fx,v=>{controls.fx=v;update()})
+ listen();slider(t.music,controls.music,v=>{controls.music=v;update()});slider(t.effects,controls.fx,setEffects)
 }
 function desktopExit(){if(computer.open)computer.close();room?.resume()}
 async function desktop(){
@@ -111,7 +116,7 @@ async function desktop(){
 computer.onclose=()=>room?.resume()
 let previousMusic=0,previousFx=0,wasPlaying=false
 function restoreMix(){
- controls.music=previousMusic;controls.fx=previousFx;update()
+ controls.music=previousMusic;setEffects(previousFx)
  void play('home',wasPlaying)
 }
 let trip=0,activeTrip=false
@@ -133,6 +138,13 @@ function quit(){
   }else {returnFromGame=true;tide('inside')}
  }
 }
+// The Macintosh command is explicit. Escape always returns to the studio.
+function finale(){
+ if(!activeTrip)return
+ fromFinale=!room
+ quit()
+ backToMac?.()
+}
 async function cross(music:boolean,visitData:Visit,replay=false){
  if(isLoading||activeTrip)return
  if(!room){
@@ -141,7 +153,7 @@ async function cross(music:boolean,visitData:Visit,replay=false){
   probe.getExtension('WEBGL_lose_context')?.loseContext()
  }
  isLoading=activeTrip=true;wasPlaying=playing();previousMusic=controls.music;previousFx=controls.fx
- function setVolume(v:number){volume=v;controls.music=v;controls.fx=v*.72;update()}
+ function setVolume(v:number){volume=v;controls.music=v;setEffects(v*.72)}
  const ticket=++trip
  const current=()=>ticket===trip&&game.open
  card.close()
@@ -182,7 +194,7 @@ async function cross(music:boolean,visitData:Visit,replay=false){
   const {run}=module
   if(!current())return
   game.replaceChildren()
-  cleanup=run(game,{replay,hold,onVisible,lang,lite:room?.light()??innerWidth<800,reduced:still,low,volume,setVolume,music,onExit:quit,visit:visitData})
+  cleanup=run(game,{replay,hold,onVisible,lang,lite:room?.light()??innerWidth<800,reduced:still,low,volume,setVolume,music,onExit:quit,onMac:finale,visit:visitData})
  }catch(err){if(current()){console.error(err);quit();panel(t.error)}}
  finally{if(ticket===trip)isLoading=false}
 }
@@ -230,6 +242,7 @@ function sequencer(){
   const b=btn(String(i),()=>{
    if(seq){if(steps.has(i))steps.delete(i);else steps.add(i);b.setAttribute('aria-pressed',String(steps.has(i)))}
    playPad(i);light(i)
+   if(!seq&&visit.open)award('pad',i-1)
   })
   b.dataset.pad=String(i);grid.append(b);buttons.push(b)
  }
@@ -247,7 +260,7 @@ function sequencer(){
  slider(t.tempo+' · BPM',kit.tempo,v=>kit.tempo=v,55,180,1)
  slider('Swing · %',Math.round(kit.swing*100),v=>kit.swing=v*.01,0,38,1)
  slider(t.tone,kit.tone,v=>kit.tone=v)
- slider(t.effects,controls.fx,v=>{controls.fx=v;update()})
+ slider(t.effects,controls.fx,setEffects)
  onPanelClose=()=>{stop?.();highlights.forEach(i=>clearTimeout(i))}
 }
 function voltPanel(){
@@ -272,7 +285,7 @@ function voltPanel(){
  })
  demo.className='primary';listen()
  slider(t.cut+' · Hz',controls.cutoff,v=>{controls.cutoff=v;update()},180,18500,20)
- slider(t.effects,controls.fx,v=>{controls.fx=v;update()})
+ slider(t.effects,controls.fx,setEffects)
  const handle=setInterval(()=>{
   if(document.hidden)return
   const peaks=readStereo()
@@ -292,7 +305,7 @@ const viewCV=reader(screenCV,displayCV.preview,id=>void displayCV(id),()=>{
   room?.home()
  }
 })
-medalAlerts(lang,()=>still)
+const muteQueuedMedals=medalAlerts(lang,()=>still)
 function readCV(){
  if(visit.open)award('object','cv')
  if(screenCV.open)return
@@ -380,7 +393,7 @@ function openObject(id:string){
   if(model)body.append(model.canvas)
   const stop=audition(body,t,listen(),model?()=>model.rotate(0):undefined)
   slider(t.music,controls.music,v=>{controls.music=v;update()})
-  slider(t.effects,controls.fx,v=>{controls.fx=v;update()})
+  slider(t.effects,controls.fx,setEffects)
   onPanelClose=()=>{stop();model?.close()}
   break
  }
@@ -599,19 +612,21 @@ function openObject(id:string){
   say(labelsGame.warning)
   let music=true;check(t.low,low,v=>low=v);check(t.still,still,v=>still=v);check(t.music,music,v=>music=v)
   slider(t.volume,volume,v=>volume=v)
-  let saved:Visit|undefined,extra:Visit|undefined
+  let saved:Visit|undefined,extra:Visit|undefined,encore:Visit|undefined
   try{
    saved=readVisit(localStorage.getItem(slot))
    extra=sideVisit(localStorage.getItem(theatreSlot))
+   const v=readVisit(localStorage.getItem(journeySlot))
+   if(v&&v.chapter>theatreId)encore={...v,preview:true}
   }catch{}
   const enter=(chapter:number)=>{
-   const preview=chapter===theatreId&&!!saved&&saved.chapter!==theatreId
+   const preview=chapter>=theatreId&&!!saved&&saved.chapter!==chapter
    return cross(music,{chapter,preview})
   }
   const direct=Math.max(0,chapterLinks.indexOf(location.hash))
   const sea=location.hash==='#domain-0'
   say(labelsGame.theatre.warning)
-  const saves=[saved,saved?.chapter===theatreId?undefined:extra].filter((v):v is Visit=>!!v)
+  const saves=[saved,saved?.chapter===theatreId?undefined:extra,saved?.chapter===encore?.chapter?undefined:encore].filter((v):v is Visit=>!!v)
   // Only an explicit retry can put a matching save ahead of the fresh start.
   const resume=consumeRetry()&&direct?saves.find(v=>v.chapter===direct):undefined
   const offer=(v:Visit,primary=false)=>{
@@ -716,7 +731,7 @@ async function enterRoom(signal?:AbortSignal,progress?:(percent:number)=>void){
 }
 // One shell for the entire visit. Closing the studio always returns to its Mac.
 const direct=()=>entryLinks.includes(location.hash)
-let returnFromGame=false
+let returnFromGame=false,fromFinale=false
 let backToMac:(()=>void)|undefined
 function boot(){
  if(backToMac||redirecting||card.open||game.open)return
@@ -726,7 +741,7 @@ function boot(){
   if(room?.engaged('fan'))room.act('fan')
   room?.printSign()
   room?.pause()
- },()=>room?.resume(),returnFromGame)
+ },()=>room?.resume(),returnFromGame,fromFinale)
 }
 el('leave').onclick=()=>{playedKeys.clear();backToMac?.()}
 // Repeated native dismissal requests can be non-cancelable. Route Escape

@@ -194,6 +194,11 @@ export function touchSound(id:string,opening:boolean,hz:number){
  source.onended=()=>{source.disconnect();stereo.disconnect();if(mechanical===source)mechanical=undefined}
  source.start()
 }
+export function scoreBus(){
+ if(document.hidden||!controls.music)return
+ init()
+ return {ctx,bus:music}
+}
 export function switchBus(){
  if(document.hidden||!controls.fx)return
  init()

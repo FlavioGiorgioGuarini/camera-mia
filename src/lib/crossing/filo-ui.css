@@ -1,0 +1,25 @@
+.cr-shell.filo-stage .cr-actions,.cr-shell.filo-stage .cr-tip{display:none}
+.cr-shell.filo-stage .cr-choices{
+ position:absolute;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;
+ inset:auto max(12px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+ gap:7px;margin:auto;width:auto;max-width:760px;direction:ltr
+}
+.cr-shell.filo-stage .cr-choice{
+ border-radius:4px;box-shadow:0 3px 12px #08080ca6;
+ min-inline-size:55px;min-height:44px;padding:8px 12px!important;
+ background:#10212ef5;color:#fdf1dd;border:1px solid #deb87991;
+ font-size:clamp(12px,1.42vw,15px);line-height:1.15
+}
+.cr-shell.filo-stage .cr-choice:is(:hover,:focus-visible,:active){background:#a7fce6;color:#12221f}
+.cr-shell.filo-stage .cr-detail{max-width:min(36em,98%);text-shadow:0 1px 5px #000}
+@media(max-width:560px){
+ .cr-shell.filo-stage .cr-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+ .cr-shell.filo-stage .cr-choice:only-child,.cr-shell.filo-stage .cr-choice:nth-child(odd):last-child{grid-column:span 2}
+ .cr-shell.filo-stage .cr-choice{padding:5px 6px!important}
+}
+@media(max-height:500px){
+ .cr-shell.filo-stage .cr-choices{display:flex;inset:auto 12px max(6px,env(safe-area-inset-bottom))}
+ .cr-shell.filo-stage .cr-choice{padding:4px 7px!important}
+ .cr-shell.filo-stage .cr-objective{margin-top:5px}
+ .cr-shell.filo-stage .cr-detail{max-width:75%;font-size:11px}
+}

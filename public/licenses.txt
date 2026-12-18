@@ -483,7 +483,11 @@ The full-size and miniature vehicle models were created for this game in Blender
 The vehicle is an independent depiction. Its in-game performance is fictional.
 
 DOMAIN · Additional dialogue in crossing/dub
-Original scripts, synthetic performances directed locally with Qwen3-TTS-12Hz-1.7B-VoiceDesign.
+Original scripts. The Italian edition includes 39 AI voice performances
+generated through Beatra, with original direction and local sound editing.
+These include all ten spoken lines in the fictional theatre.
+https://beatra.ai/en/terms
+Other tracks include local Qwen3-TTS-12Hz-1.7B-VoiceDesign performances.
 https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign
 https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-4bit
 DOMAIN IX · Fictional theatre, original score, instrumentation and stage design.

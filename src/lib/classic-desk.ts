@@ -5,13 +5,16 @@ import {letterWindow,textWindow} from './letters'
 import {texts} from './catalog'
 import {trash} from './trash'
 import {diskWindow} from './disk'
-import {fx} from './audio'
+import {controls,fx,scoreBus} from './audio'
+import {libretto} from './crossing/filo-copy'
+import {readMemory} from './crossing/filo-memory'
 
 export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void){
  const desk=visit.querySelector<HTMLElement>('#retro')!
  const app=desk.querySelector<HTMLButtonElement>('#cameraFile')!
  const resume=resumeWindow(desk,signal)
- const letter=letterWindow(desk,signal)
+ const showLetter=letterWindow(desk,signal)
+ function letter(){showLetter();award('object','letter')}
  const thanks=textWindow(desk.querySelector<HTMLDialogElement>('#macThanks')!,signal)
  const luck=desk.querySelector<HTMLDialogElement>('#macLuck')!
  luck.addEventListener('keydown',e=>e.stopPropagation(),{signal})
@@ -28,6 +31,28 @@ export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void
  const lang=document.documentElement.lang,m=classicCopy(lang,texts(lang).myRoom)
  const key='camera.notebook.1'
  let audio=true
+ const thread=desk.querySelector<HTMLButtonElement>('[data-command=thread]')!
+ const score=libretto(lang)
+ let stop:undefined|(()=>void),serial=0
+ function stopThread(){++serial;stop?.();stop=undefined}
+ function refreshThread(){
+  const memory=readMemory()
+  thread.hidden=!memory
+  thread.disabled=!audio||!controls.music
+  if(memory)thread.textContent='♫ '+score.thread+' · '+(memory.ending==='choir'?score.choir:score.solo)
+ }
+ function playThread(){
+  const take=readMemory(),output=audio&&scoreBus()
+  if(!take||!output)return
+  stopThread()
+  const at=serial
+  void Promise.all([import('./crossing/filo-score'),output.ctx.resume()]).then(([{replay}])=>{
+   if(!signal.aborted&&!desk.hidden&&serial===at)stop=replay(take,output.ctx,output.bus)
+  }).catch(()=>{if(serial===at)app.focus()})
+ }
+ refreshThread()
+ window.addEventListener('cm:filo',refreshThread,{signal})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopThread()},{signal})
  try{notes.value=localStorage.getItem(key)||''}catch{notes.value=''}
  trash(desk,notes,signal)
  const clock=()=>{
@@ -56,26 +81,27 @@ export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void
  }
  function launch(){
   if(audio)try{fx(494,0,.24)}catch{}
-  menu();panel.hidden=true
+  stopThread();menu();panel.hidden=true
   enter()
  }
  desk.addEventListener('click',e=>{
   if((e.target as Element).closest('.systemLanguage'))return
   const button=(e.target as Element).closest('button')
-  if(button?.hasAttribute('aria-controls')){menu(button);return}
+  if(button?.hasAttribute('aria-controls')){refreshThread();menu(button);return}
   menu()
   if(button===app){launch();return}
   switch(button?.dataset.command){
    case 'disk':case 'zoomDisk':case 'hideDisk':case 'list':case 'icons':
     panel.hidden=true;disk(button);break
    case 'fortune':luck.returnValue='';luck.showModal();break
-   case 'letter':letter();award('object','letter');break
+   case 'letter':letter();break
    case 'thanks':thanks();award('object','aunt');break
    case 'resume':resume();break
    case 'close':close();break
    case 'open':launch();break
    case 'paper':desk.dataset.pattern=String(((Number(desk.dataset.pattern)||0)+1)%3);break
-   case 'sound':audio=!audio;sound();if(audio)try{fx(392,0,.18)}catch{};break
+   case 'thread':playThread();break
+   case 'sound':audio=!audio;stopThread();refreshThread();sound();if(audio)try{fx(392,0,.18)}catch{};break
    case 'save':
     try{
      if(notes.value)localStorage.setItem(key,notes.value)
@@ -109,7 +135,7 @@ export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void
  header.addEventListener('lostpointercapture',()=>{drag=undefined},{signal})
  window.addEventListener('resize',centre,{signal})
  signal.addEventListener('abort',()=>{
-  clearInterval(timer);menu();panel.hidden=true;desk.hidden=true;notes.value=''
+  stopThread();clearInterval(timer);menu();panel.hidden=true;desk.hidden=true;notes.value=''
  },{once:true})
  desk.hidden=false
  app.focus({preventScroll:true})

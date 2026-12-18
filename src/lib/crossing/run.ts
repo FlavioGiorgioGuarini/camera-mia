@@ -1,4 +1,5 @@
-import {award} from '../awards-game'
+import {award,finishJourney} from '../awards-game'
+import {readMemory,rememberChoice} from './filo-memory'
 import {hold} from '../hold'
 import {prepare} from './staging'
 import {sampling} from './quality'
@@ -16,8 +17,8 @@ import strings from '../../domain-text.json'
 import gameStyle from '../../crossing.css?inline'
 import {labels} from './messages'
 import {texts} from '../catalog'
-import {chapters,chapterNumber,checkpointSlot,type Visit} from './chapters'
-type Options={replay?:boolean;hold?:Promise<void>;onVisible?:()=>void;lang:string;lite:boolean;reduced:boolean;low:boolean;volume:number;music:boolean;onExit:()=>void;setVolume:(v:number)=>void;visit:Visit}
+import {chapters,chapterNumber,checkpointSlot,journeySlot,readVisit,type Visit} from './chapters'
+type Options={replay?:boolean;hold?:Promise<void>;onVisible?:()=>void;lang:string;lite:boolean;reduced:boolean;low:boolean;volume:number;music:boolean;onExit:()=>void;onMac:()=>void;setVolume:(v:number)=>void;visit:Visit}
 function release(scene:T.Scene){
  const trash=new Set<T.Material|T.Texture|T.BufferGeometry>()
  scene.traverse(o=>{
@@ -355,6 +356,7 @@ export function run(host:HTMLElement,o:Options){
   if(next==='end'){
    make('p',overlay,'help',uiText.final)
    btn(overlay,'main',t.exit,o.onExit)
+   btn(overlay,'next','♫  Macintosh',o.onMac).classList.add('cr-mac')
    btn(overlay,'next',t.restart,()=>void start({chapter:0}))
   }else{
    btn(overlay,next==='pause'?'next':'main',uiText.retry,()=>{
@@ -379,7 +381,7 @@ export function run(host:HTMLElement,o:Options){
  function illuminate(){
   // Compile and draw with the same light inventory. The forest keeps
   // a zero-power slot while reading and the bike supplies Rome's spot.
-  const lit=lantern&&!w.cinematic&&chapter!==6&&chapter!==9
+  const lit=lantern&&!w.cinematic&&chapter!==6&&chapter<9
   torch.visible=chapter===1||lit||(chapter===2&&!w.headlight)
   torch.intensity=lit?(w.beam??115):0
   if(chapter===1){
@@ -390,7 +392,7 @@ export function run(host:HTMLElement,o:Options){
   }
  }
  let land:ReturnType<typeof shore>|undefined
- async function start(visit:Visit,washedAshore=false){
+ async function start(visit:Visit,washedAshore=false,completedTicket?:string){
   const token=++serial
   const beacon=chapter===0&&visit.chapter===1?w?.beacon:undefined
   requested=false
@@ -399,6 +401,10 @@ export function run(host:HTMLElement,o:Options){
   importFailed=false
   if(state==='play')l?.pause?.()
   l?.dispose?.();l=undefined
+  // The theatre writes its last snapshot on pause. Keep it until the
+  // successor is safely stored, and never delete another tab's newer visit.
+  let finalSnapshot:string|null=null
+  if(completedTicket)try{finalSnapshot=localStorage.getItem(completedTicket)}catch{}
   chapter=visit.chapter;root.classList.toggle('cr-rome',chapter===2);finished=false;save=visit
   root.classList.toggle('cr-theatre',chapter===9)
   // Keep the crossing reward even if the first forest upload forces a reload.
@@ -416,7 +422,7 @@ export function run(host:HTMLElement,o:Options){
   mark.textContent='DOMAIN   /   '+chapterNumber(chapter);hud('');cover.style.opacity='0'
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(innerWidth<660?79:68,innerWidth/innerHeight,.04,350)
   land=washedAshore&&!o.reduced?shore(camera):undefined
-  injuryView=chapter&&chapter!==1&&chapter!==9?parasite(camera,!o.lite):undefined
+  injuryView=chapter&&chapter!==1&&chapter<9?parasite(camera,!o.lite):undefined
   scene.add(camera);scene.background=new T.Color(0x040608)
   torch=new T.SpotLight(0xffefd7,115,35,.44,.68,1.62);torch.position.set(.13,-.1,-.06);torch.target.position.set(.02,-.1,-7)
   r.shadowMap.enabled=chapter===1
@@ -502,6 +508,11 @@ export function run(host:HTMLElement,o:Options){
     o.hold=undefined
    }
    if(!visit.data&&chapter>0&&save===visit)checkpoint(undefined)
+   if(completedTicket&&finalSnapshot)try{
+    const next=readVisit(localStorage.getItem(journeySlot))
+    if(next?.chapter===chapter&&localStorage.getItem(completedTicket)===finalSnapshot)
+     localStorage.removeItem(completedTicket)
+   }catch{}
    if(document.hidden)menu('pause');else resume()
   }catch(e){if(token===serial&&!signal.aborted){console.error(e);menu('fail')}}
  }
@@ -537,11 +548,25 @@ export function run(host:HTMLElement,o:Options){
    injuryView?.render(dt,w.mild,w.reduced)
    choices();screening();dial(chapter===6&&w.driving&&w.hp>0?w.mach:undefined,chapter===2&&w.hp>0?w.kph:undefined,w.speedLimit)
    if(finished){
-    if(chapter!==9&&w.hp>0&&(chapter!==0||!f.skip))award('chapter',chapter)
+    if(chapter>=10&&w.hp>0){
+     rememberChoice(chapter,save.data)
+     finishJourney(chapter,chapter===17?readMemory()?.ending:undefined)
+     w.finishChapter?.()
+    }
+    if(chapter<9&&w.hp>0&&(chapter!==0||!f.skip))award('chapter',chapter)
     if(chapter===chapters.length-1){
      menu('end')
      const slot=checkpointSlot(save)
      if(slot)try{localStorage.removeItem(slot)}catch{}
+    }else if(chapter===9&&save.preview){
+     // Continue the separate journey without replacing either the original
+     // campaign or a later chapter already reached through a side ticket.
+     const previous=checkpointSlot(save)
+     let onward:Visit|undefined
+     try{
+      onward=readVisit(localStorage.getItem(journeySlot))
+     }catch{}
+     void start(onward&&onward.chapter>chapter?{...onward,preview:true}:{chapter:chapter+1,preview:true},false,previous)
     }else void start({chapter:chapter+1,preview:save.preview},chapter===0&&elapsed>=78&&!f.skip)
     return
    }

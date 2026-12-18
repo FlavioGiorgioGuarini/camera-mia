@@ -15,7 +15,7 @@ for(const lang of ['it','en','fr','pt-BR','es','ja','zh-Hans','ar','he','ko','sw
  for(const key of play)assert(newCaption(lang,key)?.includes(' · '),lang+' '+key)
  for(const bad of ['tongue','theatre.00','theatre.11','theatre.01x','constructor'])assert.equal(newCaption(lang,bad),undefined)
  const recorded=Object.hasOwn(takes,lang)
- for(let chapter=0;chapter<=9;chapter++){
+ for(let chapter=0;chapter<=17;chapter++){
   const file=flightTake(chapter,lang)
   const cast=chapterDub(chapter,lang)
   if(cast){
@@ -34,6 +34,7 @@ for(const lang of ['it','en','fr','pt-BR','es','ja','zh-Hans','ar','he','ko','sw
    for(const [key,[at,duration]] of Object.entries(cast.lines)){
     assert(Number.isFinite(at)&&Number.isFinite(duration)&&at>=0&&duration>0)
     const caption=newCaption(lang,key)
+    if(chapter>=10)assert(caption?.trim(),key)
     if(caption!==undefined)assert(caption.trim().length)
    }
    continue

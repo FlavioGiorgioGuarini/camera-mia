@@ -301,7 +301,7 @@ export function orchestra(lang:string){
   }
   if(!keys.includes(key)){
    // Local synthesis cannot seek. On a partial resume keep only the caption.
-   if(!seek&&local)sayLocal(key.startsWith('theatre.')?caption.split(' · ').slice(1).join(' · '):caption)
+   if(!seek&&local&&!/^(?:tide|echo|filo)\./.test(key))sayLocal(key.startsWith('theatre.')?caption.split(' · ').slice(1).join(' · '):caption)
    return caption
   }
   current=key

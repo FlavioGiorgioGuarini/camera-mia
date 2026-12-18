@@ -25,7 +25,7 @@ const catches=['cpu','ram','gpu','zero','one','pineapple']
 const count=(n:number)=>Array.from({length:n},(_,i)=>i)
 function define(key:string,chapter:number,rarity:number,target=1,secret=false,measure?:Observe){
  const id=catalog.length
- const future=chapter>9
+ const future=chapter>17
  catalog.push({id,key,chapter,rarity,target,secret,future,icon:id,designPercent:designRarity[rarity]})
  if(!measure&&!future)limits.set(key,target)
  meters.push(measure??(s=>s.best[key]??0))
@@ -91,7 +91,7 @@ define('mach.one',6,0,1,false,from('mach'))
 define('mach.five',6,2,5,false,from('mach'))
 define('bari.full',8,4)
 define('bari.last',8,6,1,true)
-// 96–107. Upcoming chapters stay read-only, even for imported saves.
+// 96–107. Keep the original internal keys for previously reserved impressions.
 ;['echo','press','voices','light','train','choir','copy','theme'].forEach((key,i)=>define('future.'+key,10+i,[3,3,3,4,4,4,5,5][i],1,i===6))
 define('ending.solo',17,5,1,true)
 define('ending.choir',17,5,1,true)
@@ -159,6 +159,11 @@ function parse(raw:string):Save|undefined{
  }
  if((s.best['ix.fast']||s.best['ix.resolve']||s.best['ix.acrostic']||s.best['end.9'])&&s.best['ix.fragments']!==23)return
  if((s.best['end.9']||s.best['ix.fast'])&&!s.best['ix.resolve'])return
+ if((s.best['ending.solo']||s.best['ending.choir'])&&!s.best['end.17'])return
+ if(s.best['end.17']&&!s.best['ending.solo']&&!s.best['ending.choir'])return
+ for(let chapter=10;chapter<=17;chapter++){
+  if(s.best['end.'+chapter]!==s.best[catalog[96+chapter-10].key])return
+ }
  if(s.best.diablo&&!s.best.caffeine)return
  if((s.best['bari.full']||s.best['bari.last'])&&!s.best.theatre)return
  return s
@@ -257,6 +262,17 @@ function recordRun(best:Record<string,number>,pad?:number){
 export function unlock(id:number):boolean{
  if(!integer(id,0,11))return false
  return recordRun({[first[id]]:catalog[id].target})
+}
+// Commit the live objective and the ending in the same save, including
+// derived collection awards. A restored checkpoint cannot call this directly.
+export function finishJourney(chapter:number,ending?:string){
+ if(!integer(chapter,10,17))return false
+ const best:Record<string,number>={['end.'+chapter]:1,[catalog[96+chapter-10].key]:1}
+ if(chapter===17){
+  if(ending!=='solo'&&ending!=='choir')return false
+  best['ending.'+ending]=1
+ }else if(ending!==undefined)return false
+ return recordRun(best)
 }
 export function award(event:string,value?:number|string):boolean{
  switch(event){

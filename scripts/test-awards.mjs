@@ -48,7 +48,7 @@ const {unlock,progress,award,states,catalog,exportProgress,importProgress,theatr
 assert.equal(catalog.length,new Set(catalog.map(m=>m.key)).size)
 for(const [id,m] of catalog.entries()){
  assert.equal(id,m.id);assert.equal(m.icon,m.id)
- assert.equal(m.future,m.chapter>=10)
+ assert.equal(m.future,m.chapter>17)
  assert(m.rarity>=0&&m.rarity<8)
 }
 assert.deepEqual([catalog[108].key,catalog[108].chapter,catalog[108].rarity,catalog[108].designPercent,catalog[108].secret],['above',1,3,3,true])
@@ -140,8 +140,8 @@ assert(second.importProgress(rome))
 assert.deepEqual(seen.filter(id=>id>=109),[109,110])
 // A snapshot from the original Diablo release has none of the new keys.
 // Real actions advance a single best, and imports never play back a fanfare.
-assert.equal(catalog.filter(m=>m.future).length,20)
-assert.equal(catalog.filter(m=>!m.future).length,100)
+assert.equal(catalog.filter(m=>m.future).length,0)
+assert.equal(catalog.filter(m=>!m.future).length,120)
 assert.equal(catalog.filter(m=>m.chapter===9).length,13)
 const additions=['keys.scale','phone.reverse','window.open','fan.on','jade','bells','speed','bows','evade']
 assert.deepEqual(catalog.slice(111).map(m=>m.key),additions)
@@ -160,6 +160,19 @@ for(const [key,n] of [['keys.scale',8],['jade',3],['bells',3],['bows',3],['evade
 for(const speed of [239.999,undefined,'240',600.01,NaN,Infinity])assert(!second.award('speed',speed))
 assert(second.award('speed',240));assert(!second.award('speed',600))
 assert.deepEqual(seen.filter(id=>id>=111).sort((a,b)=>a-b),additions.map((_,i)=>111+i))
+assert(!second.finishJourney(9))
+assert(!second.finishJourney(17))
+assert(!second.finishJourney(17,'unknown'))
+for(let i=10;i<17;i++){
+ assert(second.finishJourney(i));assert(!second.finishJourney(i))
+ assert(second.progress()[i+12]);assert(second.progress()[i+86])
+}
+assert(!second.progress()[106])
+assert(second.finishJourney(17,'solo'))
+assert(second.progress()[104]&&second.progress()[106]&&!second.progress()[107])
+assert(!second.finishJourney(17,'solo'))
+assert(second.finishJourney(17,'choir'))
+assert(second.progress()[105]&&second.progress()[107])
 const all=second.exportProgress(),badSave=JSON.parse(all)
 badSave.best.evade=3
 assert(!second.importProgress(JSON.stringify(badSave)))
@@ -174,7 +187,7 @@ for(const mode of ['blocked','quota']){
  const g=await load('awards-game.ts',mode)
  assert(g.unlock(5));assert(!g.unlock(5));assert(g.progress()[5])
 }
-console.log('120 medals, 100 live, 20 reserved. Event, timing, migration, import, persistence and fallback checks passed.')
+console.log('120 medals, 120 live. Event, timing, migration, import, persistence and fallback checks passed.')
 const {awardWords}=await load('awards-words.ts')
 for(const lang of 'it en fr es pt-BR ru uk ar he sw pl zh-Hans ko ja'.split(' ')){
  const w=awardWords(lang)

@@ -89,6 +89,7 @@
 @keyframes medal-life{0%,8%{transform:scaleX(1)}100%{transform:scaleX(0)}}
 @keyframes medal-arrive{0%,100%{opacity:0;transform:translateX(44px) scale(.96)}10%,91%{opacity:1;transform:none}}
 .medal-alert.still,.medal-alert.still::after,.medal-alert.still svg{animation:none}
+.medal-alert.held,.medal-alert.held::after,.medal-alert.held svg{animation-play-state:paused}
 @media(max-width:620px),(max-height:520px){
  #card .medal-alert{top:calc(env(safe-area-inset-top) + 8px);right:12px}
  .medal-alert{top:calc(68px + env(safe-area-inset-top));padding:10px 15px 10px 10px;border-radius:17px;font-size:10px}

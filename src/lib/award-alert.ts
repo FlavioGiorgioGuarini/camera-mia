@@ -10,6 +10,7 @@ const cup='<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-wid
 export function medalAlerts(lang:string,reduced:()=>boolean){
  const queue:{id:number;audible:boolean}[]=[],seen=new Set<number>()
  let current:HTMLElement|undefined,words:ReturnType<typeof awardWords>|undefined
+ let timer:number|undefined,deadline=0,remaining=0
  const host=()=>document.activeElement?.closest('dialog[open]')??
   document.querySelector('#game[open]')??document.querySelector('#visit[open]')??document.body
  // The inspector can move to the right of the room on wide screens.
@@ -27,18 +28,31 @@ export function medalAlerts(lang:string,reduced:()=>boolean){
   }
  }
  const size=new ResizeObserver(clearDismiss)
+ // A loader may replace its own children without closing its dialog.
+ const children=new MutationObserver(()=>{if(current&&!current.isConnected)place()})
  function place(){
   if(!current)return
   const owner=host()
   if(current.parentNode!==owner){
-   size.disconnect()
+   size.disconnect();children.disconnect()
    owner.append(current)
    size.observe(owner)
+   children.observe(owner,{childList:true})
   }
   if(current.showPopover&&!current.matches(':popover-open'))current.showPopover()
   clearDismiss()
  }
  const observe=new MutationObserver(place)
+ function arm(){
+  if(timer!==undefined)return
+  deadline=performance.now()+remaining
+  timer=window.setTimeout(()=>{
+   timer=undefined
+   observe.disconnect();children.disconnect();size.disconnect()
+   current?.remove();current=undefined
+   next()
+  },remaining)
+ }
  function next(){
   if(current||!queue.length||document.hidden)return
   const {id,audible}=queue.shift()!,{chapter,rarity}=catalog[id]
@@ -61,10 +75,7 @@ export function medalAlerts(lang:string,reduced:()=>boolean){
   current.append(icon,label)
   place()
   observe.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']})
-  window.setTimeout(()=>{
-   observe.disconnect();size.disconnect();current?.remove();current=undefined
-   next()
-  },3650)
+  remaining=3650;arm()
   if(audible)medalSound(id,rarity,chapter)
  }
  window.addEventListener('cm:trophy',event=>{
@@ -72,5 +83,14 @@ export function medalAlerts(lang:string,reduced:()=>boolean){
   if(!Number.isInteger(id)||!catalog[id]||catalog[id].future||seen.has(id))return
   seen.add(id);queue.push({id,audible:controls.fx>0});next()
  })
- document.addEventListener('visibilitychange',next)
+ document.addEventListener('visibilitychange',()=>{
+  if(!current){next();return}
+  current.classList.toggle('held',document.hidden)
+  if(!document.hidden){arm();return}
+  if(timer===undefined)return
+  window.clearTimeout(timer);timer=undefined
+  remaining=Math.max(0,deadline-performance.now())
+ })
+ // Restoring a different mix on exit must not unmute pending awards.
+ return ()=>{for(const pending of queue)pending.audible=false}
 }

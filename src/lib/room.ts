@@ -441,7 +441,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(hand){
    if('n' in hand){
     const n=padAt(pick(e))
-    if(n&&n!==hand.n)playPad(hand.n=n)
+    if(n&&n!==hand.n){playPad(hand.n=n);award('pad',n-1)}
    }else{
     const {x,y,input,index}=hand
     adjust(input,index,hand.v+(e.clientX-x+y-e.clientY)/155)
