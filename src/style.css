@@ -1,3 +1,16 @@
+:root{
+ --cm-board:url("/stage/board.webp");
+ --cm-tape:url("/stage/tape.webp");
+ --cm-pink:url("/stage/pink.webp");
+ --cm-grey:url("/stage/grey.webp");
+ --cm-cassette:url("/stage/cassette.webp");
+ --cm-souvenir:url("/stage/souvenir.webp");
+ --cm-props:url("/stage/props.webp");
+ --cm-props-b:url("/stage/props-b.webp");
+ --cm-rose:url("/stage/rose.webp");
+ --cm-cyan:url("/stage/cyan.webp");
+ --cm-navy:url("/stage/navy.webp");
+}
 /* Let two taps activate a control twice. Keep panning and pinch zoom on reading surfaces. */
 :where(*){touch-action:manipulation}
 :where(button,summary,[role=button],#dpad,.cr-pad){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}

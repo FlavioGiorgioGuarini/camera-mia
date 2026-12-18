@@ -185,4 +185,147 @@ await o.narration(3);o.resume()
 assert.equal(o.line('stare'),'Guardano!')
 assert.equal(requests.length,requestsBefore)
 o.dispose()
-console.log('PASS · chapter banks, Martian greeting, cues, mute, pause, re-entry, missing audio, stale decode, face timing and published sea/flight')
+
+// Use the real offline voice selector, with no browser or network.
+delete fixture['./local-voice']
+const {orchestra:stage}=await import(url('./sound'))
+const spoken=[]
+const polish={name:'speaker',localService:true,lang:'pl-PL'}
+const system=Object.assign(new EventTarget(),{
+ voices:[polish],getVoices(){return this.voices},
+ speak(u){this.active=u;spoken.push(u);u.onstart()},
+ cancel(){this.active=undefined}
+})
+globalThis.SpeechSynthesisUtterance=class{constructor(text){this.text=text}}
+const key='theatre.03',reply='theatre.04'
+const label='Pierwsza maska · raz dwa trzy cztery pięć sześć siedem osiem'
+globalThis.captions[key]=label
+globalThis.captions[reply]='Druga maska · nowa kwestia'
+const italian='dub/cast-9-it-test',recording='/crossing/'+italian+'.mp3'
+packs.set('9-it',{bank:italian,lines:{[key]:[2,8],[reply]:[15,5]}})
+
+// The recorded locale takes priority. FX and score automation cannot
+// overwrite their own user trims, and muted voices cannot trigger ducking.
+globalThis.window={speechSynthesis:system}
+packs.set('9-pl',{bank:'dub/cast-9-pl-test',lines:{[key]:[1,8]}})
+const recorded=stage('pl')
+await recorded.narration(9)
+recorded.levels(.9,true);recorded.resume()
+recorded.balance(.37,.45,.82)
+recorded.line(key,1,7)
+assert.equal(last().buffer.path,'/crossing/dub/cast-9-pl-test.mp3')
+assert(!recorded.audio.italianCast())
+assert.equal(spoken.length,0)
+const effect=recorded.audio.fx.next,score=recorded.audio.musicBus.next,voice=last().next
+recorded.levels(.6,false)
+close(effect.gain.value,.37);close(score.gain.value,.82);close(voice.gain.value,.45)
+close(recorded.audio.musicBus.gain.value,0)
+recorded.balance(-1,0,3)
+close(effect.gain.value,0);close(score.gain.value,1);close(voice.gain.value,0)
+close(effect.next.gain.value,1);close(score.next.gain.value,1)
+ctx.currentTime+=.25
+const same=last()
+recorded.balance()
+assert.equal(last(),same)
+close(voice.gain.value,1);close(effect.gain.value,1);close(score.gain.value,1)
+assert(effect.next.gain.events.some(e=>e.t===ctx.currentTime&&e.x===.38))
+recorded.dispose()
+packs.delete('9-pl')
+
+// A checkpoint starts in the middle of the spoken text. No speaker label,
+// repeated words, stale end/error callbacks, or queued lines survive a cut.
+const local=stage('pl')
+const beforeLocal=requests.length
+await local.narration(9)
+assert(!local.audio.italianCast())
+local.levels(.8,true);local.balance(1,.5,1);local.resume()
+assert.equal(local.line(key,2,6),label)
+assert.equal(system.active.text,'trzy cztery pięć sześć siedem osiem')
+close(system.active.volume,.4)
+assert.equal(system.active.voice,polish)
+const partial=system.active
+partial.onboundary({name:'word',charIndex:5})
+ctx.currentTime+=.9
+local.pause();assert(!system.active)
+ctx.currentTime+=18;local.resume()
+assert.equal(system.active.text,'pięć sześć siedem osiem')
+const resumed=system.active
+partial.onerror();partial.onend()
+assert.equal(system.active,resumed);assert(!local.audio.italianCast())
+local.levels(.8,true,true);assert(!system.active)
+ctx.currentTime+=2.2;local.levels(.8,true)
+assert.equal(system.active.text,'sześć siedem osiem')
+local.balance(1,0,1);assert(!system.active)
+ctx.currentTime+=1;local.balance(1,.8,1)
+assert.equal(system.active.text,'siedem osiem')
+const calls=spoken.length
+local.levels(.8,true);local.resume();local.balance(.6,.7,.9)
+assert.equal(spoken.length,calls)
+local.line(reply,0,3)
+assert.equal(system.active.text,'nowa kwestia')
+const finished=system.active
+finished.onend();local.pause();local.resume()
+assert.equal(spoken.length,calls+1)
+local.levels(0,true);local.line(key,1,7)
+ctx.currentTime+=3;local.levels(.7,true)
+assert.equal(system.active.text,'pięć sześć siedem osiem')
+local.line('');assert(!system.active)
+local.pause();local.resume();assert(!system.active)
+assert.equal(requests.length,beforeLocal)
+local.dispose()
+
+// No synthesis API, a remote-only voice or runtime failure selects Italian
+// audio for IX alone, while preserving the original caption and seek.
+delete globalThis.window
+const none=stage('uk')
+await none.narration(9)
+assert(none.audio.italianCast())
+none.levels(1,true);none.resume()
+assert.equal(none.line(key,2,6),label)
+assert.equal(last().buffer.path,recording);close(last().at,4)
+none.clear();assert(!none.audio.italianCast())
+await none.narration(3);assert(!none.audio.italianCast())
+none.dispose()
+globalThis.window={speechSynthesis:system}
+system.voices=[{...polish,localService:false}]
+const remote=stage('pl')
+await remote.narration(9);assert(remote.audio.italianCast())
+remote.dispose()
+const stale=stage('pl')
+const delayed=stale.narration(9)
+stale.clear();system.voices=[polish];system.dispatchEvent(new Event('voiceschanged'))
+await delayed;stale.levels(1,true);stale.resume();stale.line(key,0,8)
+assert(!system.active);assert(!stale.audio.italianCast())
+stale.dispose()
+const broken=stage('pl')
+await broken.narration(9);broken.levels(1,true);broken.resume()
+broken.line(key,1,7);ctx.currentTime+=.5
+const failedLine=system.active
+failedLine.onerror();await broken.retryVoice()
+assert(broken.audio.italianCast())
+assert.equal(last().buffer.path,recording);close(last().at,3.5)
+broken.line(reply,0,5);failedLine.onerror();failedLine.onend()
+close(last().at,15)
+broken.dispose()
+
+// Exercise the real ten lines in every locale without its own stage bank.
+const script=JSON.parse(readFileSync(base+'theatre-text.json','utf8'))
+const {chapterDub}=await import('../src/lib/crossing/dub-cast.ts')
+for(const [lang,book] of Object.entries(script)){
+ if(chapterDub(9,lang))continue
+ system.voices=[{lang,localService:true,name:'offline'}]
+ const test=stage(lang)
+ await test.narration(9);test.levels(1,true);test.resume()
+ assert.equal(book.lines.length,10)
+ for(const [i,text] of book.lines.entries()){
+  const id='theatre.'+String(i+1).padStart(2,'0')
+  globalThis.captions[id]=text
+  const previous=spoken.length
+  assert.equal(test.line(id,0,8),text)
+  assert.equal(spoken.length,previous+1)
+  assert.equal(system.active.lang,lang)
+  assert.equal(system.active.text,text.slice(text.indexOf(' · ')+3).trim().replace(/\s+/gu,' '))
+ }
+ test.dispose();assert(!system.active)
+}
+console.log('PASS · chapter banks, local and Italian theatre, mute, pause, checkpoints, late events, mixer trims, face timing and published sea/flight')

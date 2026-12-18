@@ -17,6 +17,7 @@ import '../lighting.css'
 export function getStaticPaths(){return [undefined,...Object.keys(langs)].map(lang=>({params:{lang}}))}
 const lang=Astro.params.lang||'it',t=texts(lang)
 import Journey from '../Journey.astro'
+import '../folio.css'
 import {routeLabels} from '../lib/route-labels'
 const l=routeLabels(lang)
 import site from '../site.json'

@@ -49,7 +49,10 @@ function ticket(scene:T.Scene){
 export function create(w:World,resume?:unknown):Level{
  const {scene,pos,high}=w
  const copy=theatreCopy(w.lang??'en')
- const cueAt=theatreCues(chapterDub(9,w.lang??'en')?.lines)
+ const localCues=theatreCues(chapterDub(9,w.lang??'en')?.lines)
+ const originalCues=theatreCues(chapterDub(9,'it')?.lines)
+ // The recording and the local speech service can settle after the scene opens.
+ const cueAt=(phase:Phase,at:number)=>(w.audio?.italianCast?.()?originalCues:localCues)(phase,at)
  const pace=(p:Phase,age:number)=>cueAt(p,age)?.pace??1
  const game=performanceState(resume,pace),s=game.state,score=theatreScore(w.audio,w)
  const overlay=theatreHud(w,s,copy)

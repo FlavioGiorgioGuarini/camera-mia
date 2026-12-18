@@ -42,6 +42,7 @@ try{
  await p.waitForSelector('.cr-use.cr-live')
  await p.locator('.cr-nav button').first().click()
  await p.waitForSelector('.cr-panel .cr-main')
+ await p.locator('.cr-panel .cm-tab[data-page=screen]').click()
  await p.locator('.cr-panel [data-graphics]').selectOption('medium')
  await p.locator('.cr-panel .cr-main').click()
  await p.locator('.cr-use.cr-live').click()

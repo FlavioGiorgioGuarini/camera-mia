@@ -39,8 +39,44 @@ function indicator(materials:Set<T.MeshStandardMaterial>){
  return {draw,dispose(){screens.forEach((s,i)=>s.emissiveMap=source[i]);texture.dispose()}}
 }
 
-export function elevator(parent:T.Group){
+// Start before the keypad requests its external texture maps. Keep only the
+// bytes until the PIN is accepted, so a walk past the pad allocates no rig.
+export function cabinFile(){
  const controller=new AbortController()
+ let percent=0
+ async function download(){
+  const expire=()=>controller.abort()
+  let timer=setTimeout(expire,90000)
+  try{
+   const response=await fetch(base+'crossing/garage/elevator.glb',{signal:controller.signal,priority:'high'})
+   if(!response.ok||!response.body)throw Error('Elevator HTTP '+response.status)
+   // The GLB length counts decoded bytes even if HTTP compression is enabled.
+   const header=new Uint8Array(12),view=new DataView(header.buffer)
+   let received=0,total=0
+   const meter=new TransformStream<Uint8Array<ArrayBuffer>,Uint8Array<ArrayBuffer>>({
+    transform(chunk,out){
+     clearTimeout(timer);timer=setTimeout(expire,90000)
+     if(received<12)header.set(chunk.subarray(0,12-received),received)
+     received+=chunk.length
+     if(received>=12){
+      total=view.getUint32(8,true)
+      if(view.getUint32(0,true)!==0x46546c67||received>total)throw Error('Invalid elevator GLB')
+      percent=Math.floor(received*100/total)
+     }
+     out.enqueue(chunk)
+    }
+   })
+   const data=await new Response(response.body.pipeThrough(meter)).arrayBuffer()
+   if(!total||data.byteLength!==total)throw Error('Incomplete elevator GLB')
+   return data
+  }finally{clearTimeout(timer)}
+ }
+ // A prefetch failure can precede the PIN. Surface it through the normal retry UI.
+ const result=download().then(data=>({data}),error=>({error}))
+ return {result,percent:()=>percent,dispose:()=>controller.abort()}
+}
+
+export function elevator(parent:T.Group,file=cabinFile()){
  let cabin:T.Group|undefined,mixer:T.AnimationMixer|undefined,reflections:T.Texture|undefined
  let sign:ReturnType<typeof indicator>|undefined,failed=false,disposed=false
  let surround:ReturnType<typeof landing>|undefined
@@ -75,14 +111,10 @@ export function elevator(parent:T.Group){
   reflections?.dispose();reflections=undefined;cabin=undefined;mixer=undefined
  }
  async function load(){
-  const [{GLTFLoader},response]=await Promise.all([
-   import('three/addons/loaders/GLTFLoader.js'),
-   fetch(base+'crossing/garage/elevator.glb',{signal:controller.signal})
-  ])
-  if(!response.ok)throw Error('Elevator HTTP '+response.status)
-  const bytes=await response.arrayBuffer()
+  const [{GLTFLoader},result]=await Promise.all([import('three/addons/loaders/GLTFLoader.js'),file.result])
   if(disposed)return
-  const {scene,animations}=await new GLTFLoader().parseAsync(bytes,'')
+  if('error' in result)throw result.error
+  const {scene,animations}=await new GLTFLoader().parseAsync(result.data,'')
   if(disposed){freeCar(scene);return}
   cabin=scene;mixer=new T.AnimationMixer(scene)
   for(const name of ['Door1','Door2']){
@@ -110,7 +142,9 @@ export function elevator(parent:T.Group){
   })
  }
  start()
- return {tick,dock,retry(){if(failed)start()},ready:()=>!!cabin,failed:()=>failed,dispose(){
-  disposed=true;controller.abort();release()
+ return {tick,dock,percent:()=>file.percent(),retry(){
+  if(failed&&!disposed){file.dispose();file=cabinFile();start()}
+ },ready:()=>!!cabin,failed:()=>failed,dispose(){
+  disposed=true;file.dispose();release()
  }}
 }

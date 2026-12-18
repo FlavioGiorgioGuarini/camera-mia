@@ -1,4 +1,5 @@
 import {entryPad} from './rome-pin-pad'
+import {cabinFile} from './rome-lift'
 import * as T from 'three'
 import type {World,Frame} from './api'
 import {boarding} from './rome-boarding'
@@ -29,10 +30,14 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  const [clue,wrong,back,choose,paint,engine,retry,favourite,skip]=copy[w.lang??'']??(w.it?copy.it:copy.en)
  const shop=main.children[0]??main
  let pad:ReturnType<typeof entryPad>|undefined
+ let cabin:ReturnType<typeof cabinFile>|undefined
  function approach(){
-  if(!pad&&w.pos.x>1.3&&w.pos.z>2.3&&(!unlocked||Math.sin(w.yaw)<-.45))pad=entryPad(shop)
+  if(!pad&&w.pos.x>1.3&&w.pos.z>2.3&&(!unlocked||Math.sin(w.yaw)<-.45)){
+   cabin=cabinFile()
+   pad=entryPad(shop)
+  }
  }
- function releasePad(){pad?.dispose();pad=undefined}
+ function releasePad(){pad?.dispose();pad=undefined;cabin?.dispose();cabin=undefined}
  const near=()=>fleet.length>0&&w.pos.z>=3&&Math.hypot(w.pos.x-px,w.pos.z-pz)<1.65
  type Stage='off'|'pin'|'call'|'lift'|'show'
  let walk:ReturnType<typeof boarding>|undefined
@@ -207,9 +212,9 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   builds.length=0
   for(const id of fleet)builds.push(chosen?.id===id?{...chosen}:{id,paint:0,tune:0})
   index=Math.max(0,builds.findIndex(b=>b.id===(chosen?.id??'dodge')))
-  art=garageArt(w)
+  art=garageArt(w,cabin);cabin=undefined
   display('call')
-  tag.textContent='ROMA  /  B02';title.textContent='✓  GARAGE';stats.textContent='…'
+  tag.textContent='ROMA  /  B02';title.textContent='✓  GARAGE';stats.textContent=''
   w.actions=[{label:back,run:close}]
   walk=boarding(w,shop,art,back)
  }
@@ -218,18 +223,26 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   if(art.noCabin()){
    if(!retryShown){
     retryShown=true
-    stats.textContent='⚠ '+retry
+    feedback.hidden=true;stats.textContent='⚠ '+retry
     w.actions=[{label:retry,run:()=>{
-     retryShown=false;stats.textContent='…';art?.recall()
+     retryShown=false;stats.textContent='';art?.recall()
      w.actions=[{label:back,run:close}]
     }},{label:back,run:close}]
    }
    return
   }
-  if(!art.cabin())return
+  if(!art.cabin()){
+   const percent=art.cabinPercent()
+   if(feedback.hidden||meter.value!==percent){
+    feedback.hidden=false;meter.max=100;meter.value=percent
+    meter.setAttribute('aria-label','GARAGE')
+    detail.textContent=percent+'%'+(percent===100?'  ·  3D …':'')
+   }
+   return
+  }
   // Don't compete with the elevator for bandwidth on the first frame.
   if(info.isConnected){
-   info.remove()
+   feedback.hidden=true;info.remove()
    void previews(session)
   }
   const done=walk.tick(f)

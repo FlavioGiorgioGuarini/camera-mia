@@ -199,7 +199,12 @@ async function cross(music:boolean,visitData:Visit,replay=false){
  }catch(err){if(current()){console.error(err);quit();panel(t.error)}}
  finally{if(ticket===trip)isLoading=false}
 }
-game.addEventListener('cancel',e=>{if(e.target===game){e.preventDefault();quit()}})
+function backFromGame(){
+ const souvenir=game.querySelector<HTMLButtonElement>('.cr-panel:not([hidden]) .cm-souvenir[aria-expanded=true]')
+ if(souvenir){souvenir.click();return}
+ quit()
+}
+game.addEventListener('cancel',e=>{if(e.target===game){e.preventDefault();backFromGame()}})
 game.addEventListener('close',()=>{if(!game.open)quit()})
 function channels(input:boolean){
  const bank=document.createElement('div')
@@ -762,7 +767,7 @@ window.addEventListener('keydown',e=>{
  if(document.querySelector('dialog[open]:not(#visit,#game)'))return
  if(game.open||visit.open){
   e.preventDefault()
-  if(game.open)quit()
+  if(game.open)backFromGame()
   else if(!document.documentElement.hasAttribute('data-arriving'))room?.cancelView()
  }
 },true)

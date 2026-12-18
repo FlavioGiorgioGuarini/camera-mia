@@ -1,0 +1,411 @@
+/* The room and its catalogue. Keep these inks scoped away from the simulated Mac,
+   the documents and the in-game controls. The paper assets include their own alpha. */
+:root {
+ --folio-ink:#1a1218;
+ --folio-ivory:#fff6e3;
+ --folio-blue:#87edf7;
+ --folio-rose:#ff96c3;
+ --folio-serif:Georgia,'Times New Roman',serif;
+ --folio-black:var(--cm-tape,linear-gradient(#282426,#171519)) center/100% 100% no-repeat,
+  linear-gradient(#1b181b 0 0) center/90% 78% no-repeat;
+ --folio-pink:var(--cm-pink,linear-gradient(#fba6cb,#f28eba)) center/100% 100% no-repeat,
+  linear-gradient(#fba6cb 0 0) center/90% 78% no-repeat;
+ --folio-board:var(--cm-board,linear-gradient(#292629,#19181c)) center/100% 100% no-repeat border-box,
+  linear-gradient(#201d20 0 0) center/93% 94% no-repeat border-box;
+ --folio-mark-x:linear-gradient(to right,#ff0090 13px,transparent 13px calc(100% - 13px),#ff0090 calc(100% - 13px));
+ --folio-mark-y:linear-gradient(#ff0090 11px,transparent 11px calc(100% - 11px),#ff0090 calc(100% - 11px));
+ --folio-frame:
+  var(--folio-mark-x) center top/100% 4px no-repeat,var(--folio-mark-x) center bottom/100% 4px no-repeat,
+  var(--folio-mark-y) left center/4px 100% no-repeat,var(--folio-mark-y) right center/4px 100% no-repeat;
+}
+
+/* The ripped board stays on the rim while the index scrolls inside it. */
+#card[aria-labelledby][data-item] {
+ --accent:var(--folio-blue);
+ --cream:var(--folio-ivory);
+ color:var(--folio-ivory);
+ font-family:var(--folio-serif);
+ background:var(--folio-board);
+ border:0;
+ border-radius:0;
+ box-shadow:none;
+ overscroll-behavior:contain;
+ scrollbar-width:thin;
+ scrollbar-color:var(--folio-rose) #201c1e;
+ scroll-padding-block:12px;
+}
+body:has(#visit[open]):not(:has(#computer[open])) #card:is([data-item=mouse],[data-item=key]):not(:has([data-wide])) {
+ background:var(--folio-board);
+}
+#card[data-item]:not(:is([data-item=sponsor],[data-item=lamp],[data-item=key],[data-item=mouse],[data-item=push],[data-item=volt],[data-item=trophies])) {
+ padding:clamp(25px,5vh,44px) clamp(26px,7vw,43px);
+}
+#card[data-item] #name {
+ font-family:var(--folio-serif);
+ letter-spacing:normal;
+ font-weight:bold;
+ overflow-wrap:anywhere;
+}
+#card[data-item]:not([data-item=sponsor]) #name {
+ margin-inline:0 40px;
+ color:var(--folio-ivory);
+}
+#card:not(:is([data-item=sponsor],[data-item=lamp])) > .dismiss {
+ right:auto;
+ inset-inline-end:clamp(10px,4%,23px);
+ top:10px;
+}
+#card[data-item=mouse]:has([data-wide]) > .dismiss {left:auto;right:10px}
+#card #body > :is(p,label,a,button) {
+ max-width:100%;
+ overflow-wrap:anywhere;
+}
+#card #body > p {line-height:1.43;text-wrap:pretty}
+#card #body :is(.device,.keepsake img,.inspect3d,.trace,.lightStudy,.parts-view canvas) {border-radius:0}
+#card #body > a {color:var(--folio-blue);text-underline-offset:.2em}
+#card #body > a:is(:hover,:focus-visible) {color:var(--folio-rose)}
+#card #body :is(.award-case,.parts-view,.m96-tools) select {
+ border-radius:0;
+ color:var(--folio-ivory);
+ background-color:#231e23;
+ border-color:#967f86;
+}
+#card .award-case {--lit:var(--folio-blue);--edge:#755968}
+#card .award-case :is(canvas,progress,.aw-info) {border-radius:0}
+
+/* A printed tab tacked across the top of the three browsing menus. */
+#card[aria-labelledby]:is([data-item=""],[data-item=mirror],[data-item=settings]) {
+ width:min(660px,97vw);
+ max-height:94dvh;
+ padding:8px clamp(27px,7.5vw,56px);
+ border-block:clamp(19px,5.8dvh,52px) solid transparent;
+}
+#card[data-item]:is([data-item=""],[data-item=mirror],[data-item=settings]) #name {
+ position:relative;
+ width:fit-content;
+ max-width:calc(100% - 44px);
+ margin-block:0 16px;
+ font-size:clamp(24px,4vw,36px);
+ line-height:1.08;
+ color:var(--folio-ink);
+ padding:.22em .82em .3em;
+ isolation:isolate;
+}
+#card:is([data-item=""],[data-item=mirror],[data-item=settings]) #name::before {
+ content:"";
+ position:absolute;
+ inset:0;
+ z-index:-1;
+ rotate:-1.6deg;
+ background:
+  linear-gradient(90deg,transparent 9%,#b22e6030 9.2% 9.5%,transparent 9.8%),
+  repeating-linear-gradient(0deg,#94787133 0 1px,transparent 1px 9px),#f4e3c9;
+ clip-path:polygon(0 5%,31% 1%,55% 4%,100% 1%,98% 20%,100% 44%,98% 71%,99% 94%,84% 98%,26% 96%,1% 100%,2% 77%,0 66%,2% 39%);
+}
+#card:is([data-item=""],[data-item=mirror],[data-item=settings]) #name::after {
+ content:"";
+ position:absolute;
+ inset-inline-start:-6px;
+ top:12%;
+ width:14px;
+ height:68%;
+ background:var(--folio-pink);
+ rotate:8deg;
+ pointer-events:none;
+}
+#card:is([data-item=""],[data-item=mirror],[data-item=settings]) #body {gap:8px}
+#card[data-item=""] #body:has(.cvFirst) {
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ align-items:stretch;
+}
+#card[data-item=""] #body > :is(.cvFirst,.sponsorInvite) {grid-column:1/-1}
+#card[data-item=""] #body > button {
+ text-align:start;
+ justify-content:flex-start;
+ padding-inline:clamp(12px,3vw,20px);
+}
+#card[data-item=""] #body > button.cvFirst {font-size:1.15rem;min-height:51px}
+#card[data-item=""] #body .sponsorInvite {min-height:54px}
+#card[data-item=""] #body .sponsorInvite bdi {color:var(--folio-blue)}
+#card[data-item=""] #body > a[href^="mailto:"] {width:100%;justify-content:start}
+
+/* Warnings, saves and chapters share the existing actions and tab order. */
+#card[data-item=mirror] #body > p {font-size:1rem}
+#card[data-item=mirror] #body > p:first-child {
+ border-block-start:1px dashed #ff82bc99;
+ padding-top:11px;
+ font-weight:bold;
+}
+#card[data-item=mirror] #body > p:last-of-type {color:#ffd2e4;padding-block:4px}
+#card[data-item=mirror] #body > button {flex:1 1 43%;text-wrap:balance}
+#card[data-item=mirror] #body > .primary {flex-basis:100%;min-height:50px;font-size:1.1rem}
+#card[data-item=mirror] #body details {
+ border-top:1px dashed #ff82bc99;
+ padding-top:8px;
+}
+#card[data-item=mirror] #body summary {
+ color:var(--folio-blue);
+ font:bold 1.07rem/1.3 var(--folio-serif);
+ padding:12px 17px;
+ background:var(--folio-black);
+ overflow-wrap:anywhere;
+}
+#card[data-item=mirror] #body details[open] summary {margin-bottom:9px}
+#card[data-item=mirror] #body details button {
+ justify-content:start;
+ text-align:start;
+ padding-inline:clamp(16px,4vw,29px);
+ font-variant-numeric:tabular-nums;
+ overflow-wrap:anywhere;
+}
+#card[data-item=mirror] #body details button:last-child {color:var(--folio-blue);font-weight:bold}
+
+/* The audio desk has numbered paper slips and the original native inputs. */
+#card #body > label {
+ gap:8px;
+ font:1rem/1.25 var(--folio-serif);
+ color:var(--folio-ivory);
+ padding:6px clamp(9px,2.4vw,18px);
+ background:linear-gradient(95deg,#ffffff1a,#ffffff0a 85%,transparent);
+}
+#card #body > label:has(input[type=checkbox]) {cursor:pointer}
+#card #body > label input {accent-color:#ed408e;cursor:pointer;margin:0}
+#card #body > label output {
+ min-width:3.2em;
+ text-align:center;
+ font:italic bold 1rem/1.3 var(--folio-serif);
+ font-variant-numeric:tabular-nums;
+ color:var(--folio-ink);
+ background:#fff6e3;
+ padding-inline:.45em;
+ clip-path:polygon(6% 3%,100% 0,94% 97%,0 99%);
+}
+#card #body > label:focus-within output {background:#241921;color:#fff4db}
+#card #body > label:focus-within input {accent-color:#442034}
+#card #body > label:focus-within input:focus-visible {outline-color:#291827;outline-offset:1px}
+
+/* Only the graphics picker injects these presentation properties inline.
+   Its transparent native select still fills the entire toolbar button. */
+#visit #controls > label:has(select[data-graphics]) {
+ background:var(--folio-black)!important;
+ border-color:transparent!important;
+ border-radius:0!important;
+ color:var(--folio-ivory);
+ font-family:var(--folio-serif);
+}
+#visit #controls > label:has(select[data-graphics]) > span:first-child {color:var(--folio-blue)!important}
+#visit #controls > label:has(select[data-graphics]):focus-within {
+ background:var(--folio-frame),var(--folio-pink)!important;
+ outline:2px solid var(--folio-ivory)!important;
+ outline-offset:1px;
+ color:var(--folio-ink);
+}
+#visit #controls > label:has(select[data-graphics]):focus-within > span:first-child {color:inherit!important}
+
+/* Common label stock. Limit this to actual menu actions so the instrument
+   keys, jog wheel, channel lights and controller diagrams retain their states. */
+:is(
+ #card #body > button,
+ #card #body :where(.memoryControls,.m96-tools,.parts-tools,.parts-keys,[data-mx-guide],.practicals,.award-case) button,
+ #card #body > details > button,
+ #card > .dismiss, #acknowledgements > .dismiss,
+ #visit > .hud button, #visit > :is(#controls,#dpad,#sill,#balcony) button,
+ #showcase button, #cvScreen :is(.cvBar,.cvLegend,.cvTabs) button, #cvScreen .cvDownloads a
+) {
+ border:0;
+ border-radius:0;
+ box-shadow:none;
+ color:var(--folio-ivory);
+ background:var(--folio-black);
+ font-family:var(--folio-serif);
+ letter-spacing:normal;
+ line-height:1.24;
+ transition:none;
+}
+#card #body > button, #card[data-item=mirror] #body details button {
+ font:1rem/1.26 var(--folio-serif);
+ min-height:44px;
+}
+#card #body > .primary, #card #body > button.cvFirst,
+#card #body :is(.playTrace,.timeOfDay),
+#visit .hud #toDomain, #visit #sill button[data-balcony], #visit #balcony button[data-cast],
+#visit #tags button[data-id=cv], #card[data-item=sponsor] #body .pitch > .inquiry > a {
+ background:var(--folio-pink);
+ border-radius:0;
+ color:var(--folio-ink);
+ font-family:var(--folio-serif);
+ font-weight:bold;
+ text-shadow:none;
+ box-shadow:none;
+ border:0;
+}
+:is(#card,#acknowledgements) > button.dismiss {
+ min-width:44px;
+ min-height:44px;
+ padding:0;
+ color:var(--folio-rose);
+ line-height:1;
+ font:bold 27px/1 var(--folio-serif);
+ background:var(--folio-black);
+ border-radius:0;
+}
+#card[data-item=sponsor] .proposal {
+ color:var(--folio-ivory);
+ background:transparent;
+ border-radius:0;
+}
+#card[data-item=sponsor] #name, #card .proposal .budget bdi, #card #body .inquiry .copyEmail {color:var(--folio-blue)}
+#card[data-item=sponsor] #name::before {background:var(--folio-rose);box-shadow:none;border-radius:0;rotate:45deg}
+#card .pitch h4 {font-family:var(--folio-serif);letter-spacing:normal}
+
+/* The room camera owns all positioning, hit areas and marker visibility. */
+#visit > :is(.hud,#controls,#tip,#scroll,#sill,#balcony,#dpad) {
+ --accent:var(--folio-blue);
+ font-family:var(--folio-serif);
+}
+#visit #toDomain span {color:inherit;text-shadow:none}
+#visit .hud :is(#toDomain,#menu)[data-pad-key]::before {color:inherit}
+#visit :is(.hud,#controls) button {font-weight:bold}
+#visit #tip,#visit #scroll,#visit #balcony {
+ color:var(--folio-ivory);
+ background:var(--folio-black);
+ border-radius:0;
+}
+#visit #tip {padding:.78em 1.5em;font-size:1rem}
+#visit #balcony output {color:var(--folio-ivory);letter-spacing:normal}
+#visit #balcony b.found {background:var(--folio-blue)}
+#visit #balcony button:disabled {opacity:.68}
+#visit > .pad-status, :is(#visit,#card) > .medal-alert {
+ color:var(--folio-ivory);
+ border-radius:0;
+ border:0;
+ background:var(--folio-black);
+ box-shadow:none;
+}
+#visit > .pad-status button {color:var(--folio-blue);border-radius:0}
+#visit > .pad-status button:enabled {color:var(--folio-ink);background:var(--folio-pink)}
+:is(#visit,#card) > .medal-alert strong {font-family:var(--folio-serif);letter-spacing:normal}
+#visit #tags button:not([data-id=sponsor]) {border-radius:0}
+#visit #tags button[data-id=cv]::before {content:none}
+#visit #tags button:not(:is([data-id=sponsor],[data-id=cv]))::before {
+ border-radius:0;
+ border-color:#fff1d2b3;
+ background:#161319e8;
+}
+#visit #tags button.pin::before {
+ rotate:45deg;
+ box-shadow:0 0 0 2px #19151bd6,0 1px 5px #000b;
+}
+#visit #tags button.pin:not([data-id=sponsor])::before {
+ background:radial-gradient(circle,var(--folio-blue) 0 30%,#17141b 37%);
+}
+#visit #tags button:not(:is([data-id=sponsor],[data-id=cv])):is(:hover,:focus-visible,:active)::before {
+ background:var(--folio-rose);
+ border-color:#ff008c;
+}
+#visit #tags button:not([data-id=sponsor])::after {
+ font:15px/1.28 var(--folio-serif);
+ border:0;
+ border-radius:0;
+ background:var(--folio-black);
+ color:var(--folio-ivory);
+ padding:8px 14px;
+}
+#visit #tags button:focus-visible {outline-color:var(--folio-rose)}
+
+/* Only the binding and controls around the CV. Leave its pages untouched. */
+#cvScreen {--r:0px;border-radius:0;box-shadow:none}
+#cvScreen .cvBar span {
+ background:var(--folio-pink);
+ color:var(--folio-ink);
+ clip-path:none;
+ border-radius:0;
+ font-family:var(--folio-serif);
+}
+#cvScreen .cvBar h2 {font-family:var(--folio-serif);letter-spacing:normal}
+#cvScreen .cvDownloads a {color:var(--folio-blue)}
+#showcase {--moss:var(--folio-blue);background:#19171b;color:var(--folio-ivory)}
+#cvScreen :is(.cvBar,.cvFoot), #showcase :is(.viewerHead,.viewerFoot) {
+ background:var(--folio-black),#181419;
+ color:var(--folio-ivory);
+ border-color:#f587ad66;
+ font-family:var(--folio-serif);
+}
+#showcase #story {
+ font-family:var(--folio-serif);
+ scrollbar-color:var(--folio-rose) #201c1e;
+ background:var(--folio-board);
+ padding-inline:8%;
+}
+#showcase #storyMain :is(h2,h4) {
+ font-family:var(--folio-serif);
+ font-weight:bold;
+ letter-spacing:normal;
+}
+#showcase #storyMain h2 {font-size:clamp(26px,3.4vw,62px)}
+#showcase #storyMain .entry p {color:var(--folio-ivory)}
+#showcase #storyMain a {border-color:currentColor}
+
+/* Corner marks stay inside their target, including the scrollable chapter index.
+   A separate outline keeps keyboard focus distinct from an existing selection. */
+:is(
+ #card #body > button,
+ #card #body :is(.memoryControls,.m96-tools,.parts-tools,.parts-keys,[data-mx-guide],.practicals,.award-case) button,
+ #card[data-item=mirror] #body details > :is(summary,button),
+ #card[data-item=sponsor] #body .pitch > .inquiry > a,
+ #card > .dismiss, #acknowledgements > .dismiss,
+ #visit > .hud button, #visit > :is(#controls,#dpad,#sill,#balcony) button,
+ #showcase button, #cvScreen :is(.cvBar,.cvLegend,.cvTabs) button, #cvScreen .cvDownloads a
+):not(:disabled):is(:focus-visible,:hover,[aria-pressed=true],[data-held],html[data-studio-pad] :focus),
+#card #body > label:focus-within, #card[data-item=mirror] #body details[open] > summary {
+ color:var(--folio-ink);
+ background:var(--folio-frame),var(--folio-pink);
+ text-shadow:none;
+}
+#card[data-item=""] #body .sponsorInvite:is(:hover,:focus-visible) bdi {color:inherit}
+#card #body [data-mx-ring]:is(:focus-visible,:hover,[aria-pressed=true]) span {color:inherit}
+:is(#card,#acknowledgements,#showcase) > .dismiss:focus-visible,
+#card #body :is(button,a,summary,select):focus-visible,
+#visit > :is(.hud,#controls,#scroll,#sill,#balcony,#dpad) button:focus-visible,
+#cvScreen :is(.cvBar,.cvTabs,.cvLegend,.cvDownloads) :focus-visible,
+#showcase :is(button,a):focus-visible {
+ outline:2px solid var(--folio-blue);
+ outline-offset:2px;
+}
+
+@media (min-width:601px) {
+ #visit :is(.hud,#controls) button {font-size:1rem}
+ #card[data-item=""] #body:has(.cvFirst) {grid-template-columns:repeat(3,minmax(0,1fr))}
+ #card[data-item=""] #body > button:not(.sponsorInvite) {justify-content:center;text-align:center;padding-inline:12px}
+}
+@media (min-width:1050px) {
+ body:has(#visit[open]):not(:has(#computer[open])) #card:is([data-item=mirror],[data-item=settings]):not([data-item=""]) {
+  width:min(660px,94vw);
+  margin:auto;
+ }
+ body:has(#visit[open]):not(:has(#computer[open])) #card:is([data-item=mirror],[data-item=settings]):not([data-item=""])::backdrop {
+  background:#0b060ac9;
+ }
+}
+@media (max-width:480px) {
+ #card[data-item=""] #body > button {font-size:.94rem}
+ #card[data-item=mirror] #body > .new-trip {flex-basis:100%}
+ #card #body > label {gap:6px}
+ #card #body > label input[type=range] {min-width:50px}
+ #visit #tip {font-size:.9rem}
+}
+@media (max-width:375px) {
+ #card[data-item=""] #body:has(.cvFirst) {grid-template-columns:minmax(0,1fr)}
+}
+@media (forced-colors:active) {
+ #card[aria-labelledby][data-item],#visit #tip,#visit #scroll,#showcase #story {background:Canvas;color:CanvasText}
+ #card[aria-labelledby][data-item] #name {color:CanvasText}
+ #card[aria-labelledby][data-item] #name::before {background:Canvas}
+ #card #body :is(button,summary),#visit > :is(.hud,#controls,#sill,#dpad,#balcony) button,
+ #showcase button,#cvScreen :is(.cvBar,.cvLegend,.cvTabs) button,#cvScreen .cvDownloads a {
+  background:ButtonFace!important;
+  color:ButtonText!important;
+  border:1px solid ButtonText;
+ }
+}

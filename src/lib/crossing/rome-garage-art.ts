@@ -2,7 +2,7 @@ import * as T from 'three'
 import travel from './rome-lift-travel.json'
 import {base} from '../base'
 import type {World} from './api'
-import {elevator} from './rome-lift'
+import {elevator,type cabinFile} from './rome-lift'
 import {freeCar} from './rome-fleet'
 
 const {smoothstep:step,lerp:mix,clamp}=T.MathUtils
@@ -37,14 +37,14 @@ function contacts(parent:T.Group,slots:T.Group[]){
 
 // Jolt sampled the loaded suspension at 240 Hz. Keep the 12 mm of overshoot.
 export const rideEnd=6.7,doorHold=3.98
-export function garageArt(w:World){
+export function garageArt(w:World,file?:ReturnType<typeof cabinFile>){
  const {scene,camera}=w,old={fog:scene.fog,bg:scene.background,fov:camera.fov,cinematic:w.cinematic}
  const room=new T.Group(),hall=new T.Group()
  room.visible=false;room.add(hall)
  const slots=Array.from({length:5},(_,i)=>{
   const g=new T.Group();g.position.x=bay(i);g.rotation.y=-angle;hall.add(g);return g
  })
- const lift=elevator(room),shadows=contacts(hall,slots)
+ const lift=elevator(room,file),shadows=contacts(hall,slots)
  const controller=new AbortController()
  let factory:T.Group|undefined,missing=false
  async function load(){
@@ -125,5 +125,5 @@ export function garageArt(w:World){
   scene.fog=old.fog;scene.background=old.bg;w.cinematic=old.cinematic
   camera.fov=old.fov;camera.updateProjectionMatrix()
  }
- return {slots,tick,dispose,enter,dock:lift.dock,cabin:lift.ready,noCabin:lift.failed,recall:lift.retry,ready:()=>!!factory,failed:()=>missing,retry(){if(missing)loadFloor()}}
+ return {slots,tick,dispose,enter,dock:lift.dock,cabin:lift.ready,cabinPercent:lift.percent,noCabin:lift.failed,recall:lift.retry,ready:()=>!!factory,failed:()=>missing,retry(){if(missing)loadFloor()}}
 }

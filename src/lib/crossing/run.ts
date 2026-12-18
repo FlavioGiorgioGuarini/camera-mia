@@ -17,6 +17,10 @@ import {orchestra} from './sound'
 import type {World,Level,Frame} from './api'
 import strings from '../../domain-text.json'
 import gameStyle from '../../crossing.css?inline'
+import stageControls from '../../stage-controls.css?inline'
+import stageStyle from '../../stage.css?inline'
+import {stagePreferences,stageMenu} from './stage-menu'
+import {printCaption} from './stage-caption'
 import {labels} from './messages'
 import {texts} from '../catalog'
 import {chapters,chapterNumber,checkpointSlot,journeySlot,readVisit,type Visit} from './chapters'
@@ -70,7 +74,8 @@ export function run(host:HTMLElement,o:Options){
  const make=<K extends keyof HTMLElementTagNameMap>(tag:K,p:HTMLElement,cls:string,s='')=>{
   const e=document.createElement(tag);e.className='cr-'+cls;e.textContent=s;p.append(e);return e
  }
- const root=make('div',host,'shell');root.dir='ltr';make('style',root,'rules',gameStyle)
+ const root=make('div',host,'shell');root.dir='ltr';make('style',root,'rules',gameStyle+stageControls+stageStyle)
+ const preferences=stagePreferences(root,sound.balance)
  let supplies:ReturnType<typeof import('./forest').prime>|undefined,requested=false
  function prepareTrees(){
   requested=true
@@ -265,7 +270,12 @@ export function run(host:HTMLElement,o:Options){
    else gamepadMenu(credits,p)
    return
   }
-  if(state==='pause'&&(p.pause||p.skip)){resume();return}
+  if(state==='pause'&&(p.pause||p.skip)){
+   const charm=overlay.querySelector<HTMLButtonElement>('.cm-souvenir[aria-expanded=true]')
+   if(charm)charm.click()
+   else resume()
+   return
+  }
   gamepadMenu(overlay,p)
  }
  function checkMenu(){
@@ -438,12 +448,17 @@ export function run(host:HTMLElement,o:Options){
   if(use.textContent!==label)use.textContent=label
   use.classList.toggle('cr-live',!!c);root.classList.toggle('cr-beacon',!!c)
  }
- function say(line:string,secs=4){
-  if(text.textContent!==line)text.textContent=line
+ let captionLine='',captionKey=''
+ function say(line:string,secs=4,key=''){
+  // A repeated proximity hint must not restart the pendant swing or reset scrolling.
+  if(line!==captionLine||key!==captionKey||(!text.firstChild&&line)){
+   printCaption(text,chapter,key,line,o.lang)
+   captionLine=line;captionKey=key
+  }
   speech=elapsed+secs
   if(chapter===0&&line)sound.sayLocal(line.replace('CODEX  /  ',''))
  }
- function line(key:string,secs=4,seek=0){say(sound.line(key,seek),secs)}
+ function line(key:string,secs=4,seek=0){say(sound.line(key,seek,secs),secs,key)}
  function checkpoint(data:unknown){
   if(o.replay)return
   save={chapter,data:structuredClone(data),preview:save.preview}
@@ -489,6 +504,7 @@ export function run(host:HTMLElement,o:Options){
   if(next==='pause'){ashore?.pause();if(drift)drift.hidden=true}
   else if(next!=='loading'){closeShore();supplies?.discard();supplies=undefined}
   overlay.classList.remove('cr-surfacing')
+  overlay.dataset.scene=next
   retryAudio.hidden=true
   state=next;cancelAnimationFrame(frame);l?.pause?.();sound.pause();reset()
   pause.hidden=true;ui.hidden=true;overlay.hidden=false;overlay.replaceChildren()
@@ -497,21 +513,14 @@ export function run(host:HTMLElement,o:Options){
   if(next==='loading'||next==='lost'){make('p',overlay,'wait','···');return}
   if(next==='pause'){
    btn(overlay,'main',t.resume,resume)
-   make('p',overlay,'help',pauseHelp())
+
    row(t.sensitivity,sens,.15,2.4,v=>sens=v)
    row(t.volume,volume,0,1,v=>{volume=v;o.setVolume(v);levels()})
    option(site.music,music,v=>{music=v;levels()})
    option(uiText.voices,!mute,v=>{mute=!v;levels()})
    option(t.low,w.mild,v=>w.mild=o.low=v)
-   option(t.motion,!w.reduced,v=>w.reduced=o.reduced=!v)
-   overlay.append(graphicsControl(o.lang,mode=>{
-    // Keep the live level intact. Re-budget on resume and use the new
-    // geometry tier on the next level load, including an explicit retry.
-    profile=mode;pendingSize=true
-    const light=lightScene(profile,compact)
-    if(lite!==light){supplies?.discard();supplies=undefined;lite=light}
-   }).label)
-   l?.programme?.(overlay)
+   option(t.motion,!w.reduced,v=>{w.reduced=o.reduced=!v;root.classList.toggle('cm-still-motion',!v)})
+
   }
   if(next==='end'){
    make('p',overlay,'help',uiText.final)
@@ -526,7 +535,20 @@ export function run(host:HTMLElement,o:Options){
    btn(overlay,'next',t.exit,o.onExit)
   }
   btn(overlay,'acknowledge',site.credits,openCredits)
-  overlay.querySelector('button')?.focus()
+  if(next==='pause'){
+   stageMenu(overlay,{
+    lang:o.lang,help:pauseHelp(),voices:uiText.voices,music:site.music,extra:l?.programme,
+    profile:graphicsControl(o.lang,mode=>{
+    // Keep the live level intact. Re-budget on resume and use the new
+    // geometry tier on the next level load, including an explicit retry.
+    profile=mode;pendingSize=true
+    const light=lightScene(profile,compact)
+    if(lite!==light){supplies?.discard();supplies=undefined;lite=light}
+   }).label
+   },preferences)
+  }
+  overlay.scrollTop=0
+  overlay.querySelector<HTMLElement>('.cr-main, .cr-next')?.focus({preventScroll:true})
   if(padAvailable)frame=requestAnimationFrame(menuInput)
  }
  function resume(){
@@ -590,6 +612,7 @@ export function run(host:HTMLElement,o:Options){
    if(document.hidden)ashore.pause()
   }
   if(w)release(w.scene)
+  root.classList.remove('cm-dub-it')
   r.renderLists.dispose();speech=elapsed=injury=step=fatal=0;ambush=-18;text.textContent='';lantern=true
   mark.textContent='DOMAIN   /   '+chapterNumber(chapter);hud('');cover.style.opacity='0'
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(innerWidth<660?79:68,innerWidth/innerHeight,.04,350)
@@ -721,7 +744,7 @@ export function run(host:HTMLElement,o:Options){
    run:runFast||keys.has('ShiftLeft')||keys.has('ShiftRight')||!!pad?.run,
    use:tap||held||keys.has('KeyE')||!!pad?.use,pressed:tap,light:lantern,skip}
   pressedAt=undefined;tap=skip=false
-  if(elapsed>speech)text.textContent=''
+  if(elapsed>speech&&text.firstChild)text.replaceChildren()
   try{
    if(fatal===0)l.tick(f)
    // A trophy replay is a screening only. Never advance the campaign.
@@ -772,10 +795,12 @@ export function run(host:HTMLElement,o:Options){
    if(land&&!land(elapsed,w.reduced,!!(f.forward||f.right),dt))land=undefined
    illuminate()
    const audioOff=sound.audio.ctx.state!=='running'
-   const retryable=(audioOff||sound.unavailable())&&volume>0&&!mute
+   const retryable=(audioOff||sound.unavailable())&&volume>0&&!mute&&preferences.prefs.voices>0
+   if(chapter===9)root.classList.toggle('cm-dub-it',sound.audio.italianCast())
    if(retryAudio.hidden===retryable)retryAudio.hidden=!retryable
    const reading=chapter===1&&!!w.actions
    root.classList.toggle('cr-reading',reading)
+   root.classList.toggle('cm-still-motion',w.reduced)
    root.classList.toggle('cr-film',w.cinematic)
    if((locked||freeMouse)&&!canLook())unlock()
    root.classList.toggle('cr-driving',!!w.driving);jump.hidden=!w.cinematic||!!w.driving||reading||(chapter===3&&!!w.actions)
