@@ -1,7 +1,8 @@
 import {entryPad} from './rome-pin-pad'
 import * as T from 'three'
 import type {World,Frame} from './api'
-import {garageArt} from './rome-garage-art'
+import {boarding} from './rome-boarding'
+import {garageArt,doorHold,rideEnd} from './rome-garage-art'
 import {fleet,specs,paints,loadModel,respray,freeCar,type Build,type CarId} from './rome-fleet'
 import style from './rome-garage.css?inline'
 
@@ -33,7 +34,8 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  }
  function releasePad(){pad?.dispose();pad=undefined}
  const near=()=>fleet.length>0&&w.pos.z>=3&&Math.hypot(w.pos.x-px,w.pos.z-pz)<1.65
- type Stage='off'|'pin'|'lift'|'show'
+ type Stage='off'|'pin'|'call'|'lift'|'show'
+ let walk:ReturnType<typeof boarding>|undefined
  let stage:Stage='off',pin='',age=0,unlocked=!!initial,session=0
  let chosen=initial,index=0,art:ReturnType<typeof garageArt>|undefined,request:AbortController|undefined
  const shift=Math.floor((5-fleet.length)/2)
@@ -85,6 +87,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   session++
   request?.abort();request=undefined
   display('off')
+  walk?.restore();walk=undefined
   art?.dispose();art=undefined
   for(const car of models.values())freeCar(car)
   models.clear();failed.clear();transfer.clear();feedback.hidden=true
@@ -135,7 +138,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  }
  // Load the selected full-size model first, then its neighbours, one at a time.
  // A stale request can finish after a pause, shop return or chapter change.
- let loading=false,entered=false,jump=false,retryShown=false
+ let loading=false,jump=false,retryShown=false
  async function previews(token:number){
   if(loading||session!==token)return
   loading=true
@@ -186,7 +189,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  }
  function show(){
   if(stage!=='lift')return
-  age=Math.max(5.5,age)
+  age=Math.max(rideEnd,age)
   display('show');update()
   w.actions=[
    {label:'←',run:()=>scroll(-1)},{label:'→',run:()=>scroll(1)},
@@ -198,25 +201,51 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   ]
   art?.tick(age,index+shift,0)
  }
- function descend(){
-  unlocked=true;age=0;entered=false;jump=w.reduced;retryShown=false;loading=false
+ function callLift(){
+  unlocked=true;age=0;jump=w.reduced;retryShown=false;loading=false
   request=new AbortController()
   builds.length=0
   for(const id of fleet)builds.push(chosen?.id===id?{...chosen}:{id,paint:0,tune:0})
   index=Math.max(0,builds.findIndex(b=>b.id===(chosen?.id??'dodge')))
   art=garageArt(w)
-  display('lift')
-  tag.textContent='ROMA  /  P';title.textContent='✓  GARAGE';stats.textContent=''
-  liftActions()
-  progress()
-  void previews(session)
+  display('call')
+  tag.textContent='ROMA  /  B02';title.textContent='✓  GARAGE';stats.textContent='…'
+  w.actions=[{label:back,run:close}]
+  walk=boarding(w,shop,art,back)
+ }
+ function approachCabin(f:Frame){
+  if(!art||!walk)return
+  if(art.noCabin()){
+   if(!retryShown){
+    retryShown=true
+    stats.textContent='⚠ '+retry
+    w.actions=[{label:retry,run:()=>{
+     retryShown=false;stats.textContent='…';art?.recall()
+     w.actions=[{label:back,run:close}]
+    }},{label:back,run:close}]
+   }
+   return
+  }
+  if(!art.cabin())return
+  // Don't compete with the elevator for bandwidth on the first frame.
+  if(info.isConnected){
+   info.remove()
+   void previews(session)
+  }
+  const done=walk.tick(f)
+  if(done==='cancel'){close();return}
+  if(!done)return
+  walk.restore();walk=undefined
+  enterCabin()
+  display('lift');title.textContent='↓   −15 m';stats.textContent=''
+  liftActions();progress()
+  art.tick(0,index+shift,0)
  }
  function liftActions(){
   w.actions=jump?[{label:back,run:close}]:[{label:skip,run:()=>{jump=true;liftActions()}},{label:back,run:close}]
  }
  function enterCabin(){
-  if(entered||!art)return
-  entered=true
+  if(!art)return
   releasePad()
   for(const obj of scene.children)if(obj!==camera&&obj.visible){obj.visible=false;hidden.push(obj)}
   art.enter();w.headlight=true
@@ -227,7 +256,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   pad?.press(value)
   if(value==='↵'){w.sound('click');return}
   pin=value==='⌫'?pin.slice(0,-1):pin+value
-  if(pin==='141103'){w.sound('chime');descend();return}
+  if(pin==='141103'){w.sound('chime');callLift();return}
   const bad=pin.length===6
   if(bad)pin=''
   w.sound(bad?'impact':'click')
@@ -268,7 +297,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   w.cinematic=true;w.gaze=undefined;w.say('',0)
   window.addEventListener('keydown',keyboard,true)
   window.addEventListener('pointerdown',point,true)
-  if(unlocked){descend();return}
+  if(unlocked){callLift();return}
   display('pin')
   tag.textContent='ROMA   /   PIN';title.textContent='––––––';stats.textContent=clue
   approach();framePad()
@@ -278,6 +307,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  function tick(f:Frame){
   if(stage==='pin'){pad?.tick(f.dt);framePad();return}
   if(!art)return
+  if(stage==='call'){approachCabin(f);return}
   if(stage==='lift'){
    if(art.failed()){
     if(!retryShown){
@@ -289,18 +319,17 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
     }
     return
    }
-   if(!jump&&(f.skip||art.bypass())){jump=true;liftActions()}
+   if(!jump&&f.skip){jump=true;liftActions()}
    if(jump){
     if(!art.ready())return
-    enterCabin();show();return
+    show();return
    }
-   if(!art.cabin())return
-   enterCabin()
+
    // Hold just before the authored door animation until there is a floor.
-   age=Math.min(age+(f.mediaDt??f.dt),art.ready()?5.5:2.65)
-   const status=age<2.65?'↓   −15 m':'GARAGE   /   −15 m'
+   age=Math.min(age+(f.mediaDt??f.dt),art.ready()?rideEnd:doorHold)
+   const status=age<doorHold?'↓   −15 m':'GARAGE   /   −15 m'
    if(title.textContent!==status)title.textContent=status
-   if(age>=5.5){show();return}
+   if(age>=rideEnd){show();return}
   }else age+=f.mediaDt??f.dt
   art.tick(age,index+shift,f.dt)
  }

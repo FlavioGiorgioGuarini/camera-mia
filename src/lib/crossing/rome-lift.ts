@@ -1,9 +1,10 @@
 import * as T from 'three'
+import {landing,sill} from './rome-landing'
 import {base} from '../base'
 import {arcades} from './rome-diablo'
 import {freeCar} from './rome-fleet'
 
-const {smoothstep,clamp}=T.MathUtils
+const {clamp}=T.MathUtils
 
 // The FBX display is a still of floor 5 and an up arrow. Drive the same
 // emissive surfaces with a descending dot matrix, keeping their original UVs.
@@ -41,21 +42,34 @@ function indicator(materials:Set<T.MeshStandardMaterial>){
 export function elevator(parent:T.Group){
  const controller=new AbortController()
  let cabin:T.Group|undefined,mixer:T.AnimationMixer|undefined,reflections:T.Texture|undefined
- let sign:ReturnType<typeof indicator>|undefined,failed=false,disposed=false,time=0
- function tick(t:number){
-  time=t
+ let sign:ReturnType<typeof indicator>|undefined,failed=false,disposed=false
+ let surround:ReturnType<typeof landing>|undefined
+ function dock(shop:T.Object3D,reveal:number,open:number){
+  if(!cabin||!mixer||!reflections)return
+  if(!surround){
+   surround=landing(shop,reflections)
+   shop.add(cabin)
+   cabin.position.set(.023,.024,sill+1.0666)
+   cabin.rotation.y=Math.PI
+   sign?.draw(5)
+  }
+  surround.tick(reveal,open>=1)
+  mixer.setTime(4.08*clamp(open,0,1))
+ }
+ function tick(t:number,metres:number){
   if(!cabin||!mixer)return
+  if(surround){
+   surround.dispose();surround=undefined
+   parent.add(cabin);cabin.rotation.y=0
+  }
   cabin.visible=t<4.36
   if(!cabin.visible)return
-  const metres=15*(1-smoothstep(t,.18,3.2))
-  // Original door seam x=.023, sill z=1.0666, walking surface y=-.0222.
   cabin.position.set(-.023,metres+.024,-12.2666)
-  sign?.draw(Math.ceil(metres/3))
-  // Both panels slide into the left pocket at different rates. Sample the
-  // authored 24 fps curves through their open hold, before the return stroke.
+  sign?.draw(clamp(Math.ceil(metres/3),0,5))
   mixer.setTime(4.08*clamp((t-2.8)/1.11,0,1))
  }
  function release(){
+  surround?.dispose();surround=undefined
   sign?.dispose();sign=undefined
   if(cabin){mixer?.stopAllAction();mixer?.uncacheRoot(cabin);freeCar(cabin)}
   reflections?.dispose();reflections=undefined;cabin=undefined;mixer=undefined
@@ -86,13 +100,17 @@ export function elevator(parent:T.Group){
   }
   sign=indicator(materials)
   scene.name='Elevator cabin'
-  parent.add(scene);tick(time)
+  parent.add(scene)
  }
- void load().catch(error=>{
-  if(disposed)return
-  failed=true;release();console.warn('Rome elevator',error)
- })
- return {tick,ready:()=>!!cabin,failed:()=>failed,dispose(){
+ function start(){
+  failed=false
+  void load().catch(error=>{
+   if(disposed)return
+   failed=true;release();console.warn('Rome elevator',error)
+  })
+ }
+ start()
+ return {tick,dock,retry(){if(failed)start()},ready:()=>!!cabin,failed:()=>failed,dispose(){
   disposed=true;controller.abort();release()
  }}
 }

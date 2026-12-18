@@ -72,7 +72,7 @@
 .cr-shell .rm-paints button[aria-pressed=true]::before {
  outline:2px solid #fff7dc;outline-offset:3px
 }
-.cr-shell .cr-ui[data-rm-garage="lift"] .cr-choices {
+.cr-shell .cr-ui:is([data-rm-garage="call"],[data-rm-garage="lift"]) .cr-choices {
  grid-template-columns:repeat(auto-fit,minmax(116px,1fr));max-width:296px
 }
 .cr-shell .cr-ui[data-rm-garage="pin"] {

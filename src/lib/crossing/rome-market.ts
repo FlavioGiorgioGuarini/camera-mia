@@ -6,7 +6,10 @@ import {printMap} from './rome-pantry'
 
 export function* fixtures(a:Art,g:T.Group){
   const box=a.box.bind(a)
-  box(g,0x304341,0,1.9,6.2,12,4,.2)
+  // Retract the mural and all its trim as one piece to reveal the landing.
+  const shutter=new T.Group()
+  shutter.name='03:17 / aqueduct';g.add(shutter)
+  box(shutter,0x304341,0,1.9,6.2,12,4,.2)
   box(g,0x263336,0,3.8,0,12,.1,12.5,0,'stone')
   for(let k=-6;k<=6;k++){
     box(g,0x121f21,k,3.72,0,.029,.041,12.2)
@@ -15,7 +18,7 @@ export function* fixtures(a:Art,g:T.Group){
   for(const s of [-1,1]){
     for(let i=0;i<6;i++)a.rod(g,vec(s*(4.42+i*.082),3.48,-6.14),vec(s*(4.42+i*.082),3.48,6.12),.052,i===3?0x562e1e:0x212425,'iron')
   }
-  backWall(g,a)
+  backWall(shutter,a)
   service(a,g)
   yield
   for(const s of [-1,1]){

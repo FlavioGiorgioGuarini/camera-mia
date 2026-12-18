@@ -1,4 +1,5 @@
 import * as T from 'three'
+import travel from './rome-lift-travel.json'
 import {base} from '../base'
 import type {World} from './api'
 import {elevator} from './rome-lift'
@@ -34,6 +35,8 @@ function contacts(parent:T.Group,slots:T.Group[]){
  }
 }
 
+// Jolt sampled the loaded suspension at 240 Hz. Keep the 12 mm of overshoot.
+export const rideEnd=6.7,doorHold=3.98
 export function garageArt(w:World){
  const {scene,camera}=w,old={fog:scene.fog,bg:scene.background,fov:camera.fov,cinematic:w.cinematic}
  const room=new T.Group(),hall=new T.Group()
@@ -83,11 +86,15 @@ export function garageArt(w:World){
  key.position.set(4,7,-4);edge.position.set(-5,3,7)
  room.add(key,edge,lamp,new T.HemisphereLight(0xbcd8ff,0x714330,1.1))
  let center=NaN,speed=0
- function tick(age:number,selected:number,dt:number){
-  const t=w.reduced?5.5:age
-  const descent=15*(1-step(t,.18,3.2)),inspect=1-step(t,1.28,2.86)
+ // Only the controller can skip ahead, once the factory is drawable.
+ function tick(seconds:number,selected:number,dt:number){
+  const frame=clamp(seconds*30,0,120),i=Math.min(119,Math.floor(frame))
+  const descent=mix(travel.y[i],travel.y[i+1],frame-i)*.001
+  // Author the factory reveal independently from the mechanical movement.
+  const t=seconds<4?seconds*.7:seconds-1.2
+  const inspect=1-step(t,1.28,2.86)
   const exit=step(t,3.57,4.36),push=step(t,4.36,5.5)
-  lift.tick(t)
+  lift.tick(t,descent)
   // Keep the factory roof outside the closed moving cabin.
   hall.visible=t>=2.76
   if(hall.visible)shadows.tick()
@@ -118,5 +125,5 @@ export function garageArt(w:World){
   scene.fog=old.fog;scene.background=old.bg;w.cinematic=old.cinematic
   camera.fov=old.fov;camera.updateProjectionMatrix()
  }
- return {slots,tick,dispose,enter,cabin:lift.ready,bypass:lift.failed,ready:()=>!!factory,failed:()=>missing,retry(){if(missing)loadFloor()}}
+ return {slots,tick,dispose,enter,dock:lift.dock,cabin:lift.ready,noCabin:lift.failed,recall:lift.retry,ready:()=>!!factory,failed:()=>missing,retry(){if(missing)loadFloor()}}
 }

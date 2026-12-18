@@ -196,3 +196,18 @@ GODOT_BIN=godot node scripts/raid.mjs
 ```
 
 La build statica usa il JSON già esportato. I test di navigazione e risposta ai colpi vengono eseguiti anche senza Godot.
+
+## Roma · dal konbini alla fabbrica
+
+Il PIN chiama l’ascensore. Muoviti verso la cabina aperta per scendere. Il salto della sequenza e il movimento ridotto rispettano la stessa soglia. Se la fabbrica è ancora in caricamento, le porte restano chiuse.
+
+I comandi seguenti controllano le sorgenti offline dell’indicatore, delle finiture in ottone e della corsa. Servono Node 24, unzip e Godot 4.8 con Jolt. Il sito usa gli output versionati e non scarica gli editor.
+
+```sh
+node scripts/art/boarding.mjs --check
+node scripts/materials/rome-brass.mjs --check
+godot --headless --path scripts/godot/lift --fixed-fps 240 --script travel.gd
+node scripts/rome-boarding.mjs
+```
+
+Per rigenerare le mappe e i fotogrammi, esegui gli esportatori Node senza `--check`. Per aggiornare la traiettoria aggiungi `-- --write` al comando Godot. Le porte usano l’animazione del modello importato.
