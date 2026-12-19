@@ -59,6 +59,28 @@ try{
   assert(!loaded.has('slender.glb')&&!loaded.has('slender-web.glb.gz'))
   console.log('PASS · saved car, new E and eighth sheet')
  })
+ // Start next to an unread indoor page. The opening controls used to
+ // reappear across the centre of the attack on closing it.
+ await open({mask:1,last:3},async page=>{
+  const game=page.locator('.cr-shell:not(.cr-film) .cr-objective')
+  await game.filter({hasText:'01 / 08'}).waitFor()
+  await page.keyboard.press('KeyE')
+  await page.locator('.cr-reading').waitFor()
+  // Match the simulation's time cap on both 120 Hz and software WebGL.
+  await page.evaluate(async()=>{
+   let previous=await new Promise(r=>requestAnimationFrame(r)),age=0
+   while(age<420){
+    const now=await new Promise(r=>requestAnimationFrame(r))
+    age+=Math.min(50,now-previous)
+    previous=now
+   }
+  })
+  await page.keyboard.press('KeyE')
+  await game.filter({hasText:'02 / 08'}).waitFor()
+  assert.equal(await page.locator('.cr-tip').isVisible(),false)
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('cm.crossing.1')).data.mask),9)
+  console.log('PASS · indoor page saved, no prompt across the roof impact')
+ })
  await open({mask:79,last:6},async page=>{
   await page.locator('.cr-objective').filter({hasText:'05 / 08'}).waitFor()
   // Walk from the saved silo page to the closest ladder. Measure in

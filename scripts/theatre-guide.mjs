@@ -77,6 +77,14 @@ for(const high of [false,true]){
   assert.deepEqual(performanceState(data).state.pose,pose)
   const wing=new Vector3(9*side,2.8,-12)
   assert.equal(cast(wing,new Vector3(9*side,2.8,-22.3)),undefined)
+  // The drop should be visible from the stage and leave the entire
+  // walkable strip free on both sides, including fragment 22.
+  for(const height of [1.32,2.8,6.1,10.4])for(let i=0;i<36;i++){
+   const z=-13-i*(height>9?.258:.267)
+   const hit=cast(new Vector3(10.58*side,height,z),new Vector3(11.02*side,height,z))
+   assert.equal(hit?.object.name,'IX · Quinte di velluto')
+   assert(hit.distance>.1)
+  }
  }
  const {x,y,z}=fragments[21]
  const surface=cast(new Vector3(x,y+1.14,z),new Vector3(x,y+1.14,-24))

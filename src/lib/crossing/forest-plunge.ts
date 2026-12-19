@@ -18,14 +18,18 @@ export function plunge(index:number,site:Point&{y:number},from:Point){
   const drop=18*(1-ramp((t-.96)/.98)**2)
   const broken=t>=.96&&drop<=site.y
   const rise=t<.94?lift:drop
-  const fade=smooth((t-.5)/.33)*(1-smooth((t-1.06)/.22))+smooth((t-2.85)/.31)*(1-smooth((t-3.23)/.33))
+  // Keep the flight clock for the roof strike, but in reduced motion
+  // finish fading before liftoff and reveal only after ground contact.
+  const flight=reduced?smooth(t/.18)*(1-smooth((t-landing)/.25)):
+    smooth((t-.5)/.33)*(1-smooth((t-1.06)/.22))
+  const fade=flight+smooth((t-2.85)/.31)*(1-smooth((t-3.23)/.33))
   const shot:Breach={
    mark:site,move:t<.94||t>3.19?origin:site,
    cue:before===0?'launch':touch?'impact':before<3.19&&t>=3.19?'blink':undefined,
    hit:touch&&clear&&d<2.61,ghost:t<landing||t>2.91,
-   rise,launch:1-smooth((t-.19)/.39),fall:smooth((t-1.16)/.41)*(1-smooth((t-1.79)/.16)),
+   rise,launch:reduced?0:1-smooth((t-.19)/.39),fall:reduced?0:smooth((t-1.16)/.41)*(1-smooth((t-1.79)/.16)),
    warn:t<landing?Math.max(.01,t/landing):0,slam:smooth((t-1.78)/.16)*(1-smooth((t-2.1)/.55)),
-   dissolve:reduced&&t<landing?smooth((t-.12)/.35)*(1-smooth((t-1.64)/.3)):fade
+   dissolve:fade
   }
   return {shot,broken,finished:t>=3.57}
  }

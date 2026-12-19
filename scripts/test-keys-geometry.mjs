@@ -4,6 +4,7 @@ import { registerHooks } from 'node:module'
 import * as T from 'three'
 import { profiles, roliMPE, lxPresets, lxPads } from '../src/lib/profiles.ts'
 import { buildLX } from '../src/lib/keys-lx.ts'
+import { inspectorFrame } from '../src/lib/keys-fit.ts'
 
 // Resolve the one Vite extensionless import for Node's native TS loader.
 const roli = new URL('../src/lib/keys-roli.ts', import.meta.url)
@@ -184,7 +185,9 @@ function layers({id,parts,cast,update}) {
   } else {
     assert(visible(board))
     assert.equal(board.children.length,3)
-    const stack = [shell,frame,...board.children,controls,keys]
+    // The M has octave arrows on its continuous touch surface.
+    if (id === 'm') assert.deepEqual(controls.matrixWorld.toArray(),keys.matrixWorld.toArray())
+    const stack = [shell,frame,...board.children,...(id === 'm' ? [] : [controls]),keys]
     stack.slice(1).forEach((n,i) => above(n,stack[i]))
   }
   update()
@@ -203,6 +206,30 @@ function layers({id,parts,cast,update}) {
   assert.deepEqual(pose(),home)
 }
 
+function framing({root,update,id}){
+  const fit=inspectorFrame(),camera=new T.OrthographicCamera()
+  const view=new T.Matrix4(),point=vec()
+  for(const [ex,cov] of [[0,0],[1,0],[0,.25],[0,.6],[0,1]]){
+    update(empty,empty,ex,cov)
+    for(const [ratio,yaw,pitch] of [[3.24,-.29,1.01],[1.26,1.7,-.31],[5.3,-1.47,1.51]]){
+      camera.position.setFromSphericalCoords(3,Math.PI/2-pitch,yaw)
+      camera.lookAt(0,0,0)
+      const {x,y,half}=fit(root,camera,ratio)
+      assert(Number.isFinite(half)&&half>0)
+      const limit=half*1.001/1.09
+      root.traverseVisible(o=>{
+        if(!o.isMesh||o.isInstancedMesh)return
+        view.multiplyMatrices(camera.matrixWorldInverse,o.matrixWorld)
+        const p=o.geometry.attributes.position
+        for(let i=0;i<p.count;i++){
+          point.fromBufferAttribute(p,i).applyMatrix4(view)
+          assert(Math.abs(point.x-x)<=limit&&Math.abs(point.y-y)*ratio<=limit,id+' clipped at '+ratio)
+        }
+      })
+    }
+  }
+}
+
 for (const [id,count] of Object.entries({m:24,rise:49,lx:88})) {
   const p = profiles[id]
   const model = rig(id)
@@ -216,6 +243,7 @@ for (const [id,count] of Object.entries({m:24,rise:49,lx:88})) {
     keys(model)
     controls(model)
     layers(model)
+    framing(model)
     console.log(p.name,count,'key hits + travel',size.toArray().map(Math.round).join('×'),'mm (W×H×D), controls, layers, case OK')
   } finally {
     model.dispose()

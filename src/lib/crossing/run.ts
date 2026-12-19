@@ -670,6 +670,7 @@ export function run(host:HTMLElement,o:Options){
   if(w)release(w.scene)
   root.classList.remove('cm-dub-it')
   r.renderLists.dispose();speech=elapsed=injury=step=fatal=0;ambush=-18;text.textContent='';lantern=true
+  hintUntil=7
   mark.textContent='DOMAIN   /   '+chapterNumber(chapter);hud('');cover.style.opacity='0'
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(innerWidth<660?79:68,innerWidth/innerHeight,.04,350)
   land=washedAshore&&!o.reduced?shore(camera):undefined
@@ -834,6 +835,9 @@ export function run(host:HTMLElement,o:Options){
    if(chapter===9)root.classList.toggle('cm-dub-it',sound.audio.italianCast())
    setHidden(retryAudio,!retryable)
    const reading=chapter===1&&!!w.actions
+   // Opening the page demonstrates the controls. Keep the impact in view
+   // when it closes, even if a checkpoint starts next to the page.
+   if(reading)hintUntil=0
    root.classList.toggle('cr-reading',reading)
    root.classList.toggle('cm-still-motion',w.reduced)
    root.classList.toggle('cr-film',w.cinematic)
@@ -845,7 +849,7 @@ export function run(host:HTMLElement,o:Options){
    root.classList.toggle('cr-driving',!!w.driving)
    setHidden(jump,!w.cinematic||!!w.driving||reading||(chapter===3&&!!w.actions))
    if(noticeUntil&&elapsed>=noticeUntil){noticeUntil=0;tip.textContent=movementHelp()}
-   setHidden(tip,!noticeUntil&&(controller.active()?elapsed>hintUntil||!!w.actions||!!w.driving:touch||elapsed>7||w.cinematic))
+   setHidden(tip,!noticeUntil&&(elapsed>hintUntil||(controller.active()?!!w.actions||!!w.driving:touch||w.cinematic)))
    setPressed(light,lantern);setPressed(sprint,f.run)
    if(lastHealth!==w.hp){
     lastHealth=w.hp

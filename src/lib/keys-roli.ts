@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { profiles, roliMPE } from './profiles'
 
 // Product sizes, landmark ratios and finishes from ROLI's own galleries:
@@ -91,13 +92,14 @@ function decal(g: T.Group, w: number, d: number, x: number, y: number, z: number
   m.raycast = () => {}
   return m
 }
-function grain(mat: T.MeshStandardMaterial, repeats: number, amount: number) {
+function grain(mat: T.MeshStandardMaterial, repeats: number, amount: number, weave = 0) {
   const side = 128
   const buf = new Uint8Array(side * side * 4)
   let seed = 113
   for (let i = 0; i < buf.length; i += 4) {
     seed = Math.imul(1664525, seed) + 1013904223 | 0
-    buf[i] = buf[i + 1] = buf[i + 2] = 255 - ((seed >>> 24) % amount)
+    const warp = (i >> 3) & 1, weft = (i >> 10) & 1
+    buf[i] = buf[i + 1] = buf[i + 2] = 255 - ((seed >>> 24) % amount) - (warp ^ weft) * weave
     buf[i + 3] = 255
   }
   const map = new T.DataTexture(buf, side, side)
@@ -248,7 +250,7 @@ function keywaves(keys: T.Group, id: Model, w: number, d: number, base: number) 
   }
 }
 
-function controls(g: T.Group, id: Model, top: number) {
+function controls(g: T.Group, frame: T.Group, id: Model, top: number) {
   const edge = material(0x080808, .13, .44)
   const pad = new T.MeshPhysicalMaterial({color:0x222020, roughness:.62, specularIntensity:.32})
   const white = new T.MeshBasicMaterial({ color: 0xbbbaba })
@@ -283,7 +285,7 @@ function controls(g: T.Group, id: Model, top: number) {
   }
   // Coordinates from the official RISE 2 top view scaled to the 834 mm body.
   const x = -362.5
-  decal(g, 12, 16, -394, top + .2, -82.5, ctx => {
+  decal(frame, 12, 16, -394, top + .2, -82.5, ctx => {
     ctx.beginPath(); ctx.moveTo(-4, -5.8)
     ctx.bezierCurveTo(6, -7, 5.2, 2.2, -.8, 2.2)
     ctx.lineTo(-3.2, 2.2); ctx.moveTo(-1.1, 2.2)
@@ -351,16 +353,22 @@ function controls(g: T.Group, id: Model, top: number) {
   }
 }
 
-function connectors(g: T.Group, id: Model) {
+function connectors(g: T.Group, shell: T.Group, id: Model) {
   const dark = material(0x050506, .15)
   const trim = material(0x515256, .68, .25)
   const gold = material(0xc19852, .83, .23)
   const mini = id === 'm'
   const y = mini ? 6.45 : 7
   const side = group(g, 'ports', 'I/O')
+  const wings: T.Group[] = []
   side.rotation.y = mini ? Math.PI : -Math.PI / 2
   if (mini) side.position.z = -70.5
-  else side.position.x = -417
+  else {
+    side.position.x = -417
+    // Narrow inset in the left metal cheek, also behind the sockets when separated.
+    plate(side, dark, 201, .56, 11.6, 0, 6.7, -.16, 3.2).rotation.x = Math.PI / 2
+    plate(side, material(0x343233, .39, .48), 199.8, .48, 10.6, 0, 6.7, -.08, 3).rotation.x = Math.PI / 2
+  }
   function jack(x: number, diameter: number) {
     const rim = place(side, new T.TorusGeometry(diameter / 2 + .24, .38, 6, 32), trim, x, y, .21)
     const hole = disc(side, dark, diameter / 2 + .27, x, y, .19)
@@ -385,11 +393,26 @@ function connectors(g: T.Group, id: Model) {
     print('MIDI OUT', 11, -66, 2.7, 1.36)
     print('USB-C', 10, -48, 2.7, 1.36)
   } else {
-    print('ROLI  Seaboard M', 54, -102, y, 4.6)
+    // The rear inscription belongs to the chassis, independently of I/O.
+    const mark = decal(shell, 51, 6, 102, y, -70.72, ctx => {
+      ctx.lineWidth = .63
+      ctx.lineCap = 'butt'
+      ctx.beginPath()
+      ctx.moveTo(-24, 2.1); ctx.lineTo(-24, -.7); ctx.quadraticCurveTo(-24, -1.9, -22.9, -1.9)
+      ctx.lineTo(-21.4, -1.9)
+      ctx.moveTo(-16.9, 0); ctx.arc(-18.85, 0, 1.95, 0, Math.PI * 2)
+      ctx.moveTo(-15.65, -2.05); ctx.lineTo(-15.65, 1); ctx.quadraticCurveTo(-15.65, 1.95, -14.6, 1.95)
+      ctx.lineTo(-13, 1.95)
+      ctx.moveTo(-12, -2.05); ctx.lineTo(-12, 2.05); ctx.stroke()
+      ctx.font = '300 5.85px "Helvetica Neue", Arial, sans-serif'
+      ctx.fillText('Seaboard M', 7.5, .15, 33)
+    }, '#858386')
+    if (mark) mark.rotation.set(0, Math.PI, 0)
     for (const dir of [-1, 1]) {
       const face = group(g, 'ports', 'DNA')
       face.rotation.y = dir * Math.PI / 2
-      face.position.x = 141 * dir
+      wings.push(face)
+      face.position.x = 140.7 * dir
       box(face, dark, 18, 5.6, 2, 0, y, -.45, 1)
       for (let k = 0; k < 6; k++) {
         const pin = disc(face, gold, .57, (k - 2.5) * 2.55, y, .63)
@@ -397,20 +420,28 @@ function connectors(g: T.Group, id: Model) {
       }
       for (const x of [-47, 47]) box(face, dark, 17.5, 4, 1.6, x, y, -.39, .76)
       if (dir < 0) {
-        box(face, dark, 13, 7, 2.8, 22, y, .15, 1.15)
-        box(face, trim, 9, 1.32, .35, 22, y + 1, 1.62, .15)
+        box(face, dark, 13, 7, 2, 22, y, -.45, 1)
+        box(face, trim, 9, 1.32, .32, 22, y + 1, .47, .15)
       }
     }
+    const front = group(g, 'ports', 'LED')
     const bezel = material(0x373733, .61, .31)
-    const lip = plate(g, bezel, 13.4, 1.25, 5.3, 0, y, 70.26, 2.5)
+    const lip = plate(front, bezel, 13.4, 1.25, 5.3, 0, y, 70.26, 2.5)
     lip.rotation.x = Math.PI / 2
-    const window = plate(g, dark, 12.5, 1.5, 4.5, 0, y, 70.46, 2.1)
+    const window = plate(front, dark, 12.5, 1.5, 4.5, 0, y, 70.46, 2.1)
     window.rotation.x = Math.PI / 2
     for (const a of [-1, 1]) {
-      const m = disc(g, new T.MeshBasicMaterial({ color: a < 0 ? 0x65b872 : 0x353942 }), .76, a * 4, y, 71.25)
+      const m = disc(front, new T.MeshBasicMaterial({ color: a < 0 ? 0x65b872 : 0x353942 }), .76, a * 4, y, 71.25)
       m.rotation.x = 0
     }
+    return (e: number) => {
+      side.position.z = -70.5 - e * 14
+      front.position.z = e * 14
+      wings[0].position.x = -140.7 - e * 11
+      wings[1].position.x = 140.7 + e * 11
+    }
   }
+  return (e: number) => { side.position.x = -417 - e * 30 }
 }
 
 // GB2515286A fig. 1–2: functional cross-section only. Electrode pitch and
@@ -421,7 +452,7 @@ function sensors(g: T.Group, w: number, d: number) {
   const gold = material(0xe4b665, .64, .29)
   const layers = ['140', '120', '100'].map((ref, i) => {
     const layer = group(g, 'board', 'GB2515286A / ' + ref)
-    box(layer, i === 1 ? film : carrier, w, .46, d, 0, 0, 0)
+    plate(layer, i === 1 ? film : carrier, w, .46, d, 0, 0, 0, 3.8)
     if (i !== 1) {
       const alongX = i === 0
       const strips = Math.floor((alongX ? d : w) / 5)
@@ -444,56 +475,151 @@ function sensors(g: T.Group, w: number, d: number) {
   }
 }
 
+// A closed seam around a padded rectangular panel. The same section makes
+// the soft rim, the zipper and the finer piping, without gaps at the corners.
+function seam(g: T.Group, mat: T.Material, w: number, d: number, corner: number,
+              width: number, height: number, y: number, z: number) {
+  const pos: number[] = [], normals: number[] = [], uv: number[] = [], idx: number[] = []
+  const steps = 6, stride = steps + 1
+  const n = new T.Vector3()
+  for (let i = 0; i <= 20; i++) {
+    const q = Math.floor(i / 5) % 4
+    const a = (q + i % 5 / 4) * Math.PI / 2
+    const cx = (w / 2 - corner) * (q === 0 || q === 3 ? 1 : -1)
+    const cz = (d / 2 - corner) * (q < 2 ? 1 : -1)
+    const x = Math.cos(a), z = Math.sin(a)
+    for (let j = 0; j <= steps; j++) {
+      const t = j / steps * 2 * Math.PI
+      const r = corner + width * .5 * Math.cos(t)
+      pos.push(cx + r * x, height * .5 * Math.sin(t), cz + r * z)
+      n.set(height * x * Math.cos(t), width * Math.sin(t), height * z * Math.cos(t)).normalize()
+      normals.push(n.x, n.y, n.z)
+      uv.push(i / 20, j / steps)
+      const k = i * stride + j
+      if (i < 20 && j < steps) idx.push(k, k + 1, k + stride, k + 1, k + stride + 1, k + stride)
+    }
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  geo.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geo.setIndex(idx)
+  return place(g, geo, mat, 0, y, z)
+}
+
+// Static parts move as a single piece. Leave decals, the lid and the grip
+// on their own hinges, and share one draw per finish on each rigid part.
+function batchCase(g: T.Group) {
+  const groups = new Map<T.Material, T.Mesh[]>()
+  for (const m of g.children) {
+    if (!(m instanceof T.Mesh) || m.material.transparent) continue
+    const parts = groups.get(m.material) ?? []
+    parts.push(m)
+    groups.set(m.material, parts)
+  }
+  for (const [mat, parts] of groups) {
+    if (parts.length < 2) continue
+    const pieces = parts.map(m => {
+      m.updateMatrix()
+      return (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix)
+    })
+    const joined = mergeGeometries(pieces)
+    for (const geo of pieces) geo.dispose()
+    if (!joined) continue
+    for (const m of parts) {
+      m.geometry.dispose()
+      g.remove(m)
+    }
+    place(g, joined, mat, 0, 0, 0)
+  }
+}
+
+function handle(g: T.Group, cloth: T.Material, webbing: T.Material) {
+  // Flat woven bands bend from the webbing on the lid into both ends of
+  // the padded grip. Keep the centre line tangent at both transitions.
+  for (const sign of [-1, 1]) {
+    const strap = new T.BoxGeometry(1, 3.2, 1, 1, 1, 14)
+    const p = strap.attributes.position
+    for (let i = 0; i < p.count; i++) {
+      const a = (.5 - p.getZ(i)) * Math.PI / 2
+      const c = Math.cos(a), s = Math.sin(a)
+      const dx = 54 * s, dz = 90 * c
+      const offset = p.getX(i) * (38 - 9 * s) / Math.hypot(dx, dz)
+      p.setXYZ(i, sign * (59 + 54 * c) + offset * dz,
+        p.getY(i) + 4.5 * Math.sin(2 * a), -90 * s - sign * offset * dx)
+    }
+    strap.computeVertexNormals()
+    place(g, strap, webbing, 0, 0, 0)
+  }
+  box(g, webbing, 136, 9.5, 29, 0, 0, -90, 4.7)
+  box(g, cloth, 125, 16, 33, 0, 0, -90, 7.8)
+  for (const sign of [-1, 1]) box(g, webbing, 2, 16.3, 33.25, 55 * sign, 0, -90, .95)
+  batchCase(g)
+}
+
 function carryingCase(root: T.Group, id: Model) {
   const mini = id === 'm'
   const { widthMM, depthMM, heightMM } = profiles[id]
   const outer = group(root, 'case', mini ? 'Snapcase' : 'RISE 2 Soft Case')
   const cover = group(outer, 'case', 'Cover')
   const w = widthMM + (mini ? 8 : 46), d = depthMM + (mini ? 7 : 44)
-  const black = grain(material(0x212123, 0, .87), 12, 72)
-  const cloth = grain(material(mini ? 0x323234 : 0x2c2a2a, 0, .92), 16, 105)
-  const webbing = grain(material(0x18181a, 0, .86), 23, 96)
-  const steel = material(0x898581, .81, .3)
-  const zip = material(0x121214, .18, .38)
+  const black = grain(material(0x1d1c1e, 0, .87), 12, 72)
+  const cloth = grain(material(mini ? 0x323234 : 0x2d2b2b, 0, .91), mini ? 13 : 17, mini ? 45 : 89, mini ? 0 : 44)
   const offset = mini ? 3.2 : 12
   const rim = mini ? 2.5 : 15
   const mid = heightMM + offset + 1
-  box(outer, black, w, offset, d, 0, offset / 2, 0, offset / 2)
-  for (const sign of [-1, 1]) {
-    box(outer, cloth, rim, mid - offset + .4, d, sign * (w - rim) / 2, (mid + offset) / 2, 0, rim / 2)
-    box(outer, cloth, w - rim, mid - offset + .4, rim, 0, (mid + offset) / 2, sign * (d - rim) / 2, rim / 2)
-  }
+  const radius = mini ? 4.3 : 24
+  plate(outer, black, w, offset, d, 0, offset / 2, 0, radius)
+  seam(outer, cloth, w - rim, d - rim, radius - rim / 2, rim, (mid - offset + .45) / Math.sin(Math.PI / 3),
+    (mid + offset) / 2, 0)
   cover.position.set(0, mid, -d / 2)
+  let grip: T.Group | undefined
   if (mini) {
-    box(cover, black, w, 1.8, d, 0, .8, d / 2, .88)
+    plate(cover, black, w, 1.8, d, 0, .8, d / 2, radius)
     const folds = [0, .14, .47, .79, 1]
     for (let i = 0; i < folds.length - 1; i++) {
       const start = folds[i] * d, end = folds[i + 1] * d
-      box(cover, cloth, w - 3.2, 2.9, end - start - 1, 0, 2.55, (start + end) / 2, 1.37)
+      plate(cover, cloth, w - 3.2, 2.9, end - start - 1, 0, 2.55, (start + end) / 2, 2.8)
     }
-    decal(cover, 58, 21, 0, 4.12, d * .315, ctx => {
-      ctx.font = '500 16px Arial, sans-serif'
-      ctx.fillText('ROLI', 0, 0)
-    }, '#242425')
+    // Shallow, dark-on-dark mark on the second fold of the photographed cover.
+    decal(cover, 58, 21, 0, 4.08, d * .322, ctx => {
+      ctx.lineWidth = 2.7
+      ctx.beginPath()
+      ctx.moveTo(-25, -7.3); ctx.lineTo(-25, 3.4); ctx.quadraticCurveTo(-25, 7.3, -21, 7.3); ctx.lineTo(-16, 7.3)
+      ctx.moveTo(-12.4, -7.3); ctx.lineTo(-12.4, 2.4); ctx.bezierCurveTo(-12.4, 9.4, -.1, 9.4, -.1, 2.4); ctx.lineTo(-.1, -7.3)
+      ctx.moveTo(4, 7.3); ctx.lineTo(8, -7.3); ctx.lineTo(12, 7.3); ctx.lineTo(16, -7.3); ctx.lineTo(20, 7.3)
+      ctx.moveTo(25, -7.3); ctx.lineTo(25, 7.3)
+      ctx.strokeStyle = '#ffffff1a'; ctx.translate(.16, .45); ctx.stroke()
+      ctx.strokeStyle = '#00000066'; ctx.translate(-.32, -.9); ctx.stroke()
+      ctx.strokeStyle = '#242425'; ctx.translate(.16, .45); ctx.stroke()
+    })
   } else {
-    box(cover, cloth, w, 22, d, 0, 9.5, d / 2, 10.8)
+    const webbing = grain(material(0x1a191a, 0, .87), 4, 90, 66)
+    webbing.map!.repeat.set(1.5, 8)
+    const steel = material(0x898581, .81, .3)
+    const zip = material(0x151416, .22, .42)
+    // 0.6 mm of nominal headroom, including the raised key guides.
+    plate(cover, cloth, w, 22, d, 0, 10.6, d / 2, radius)
+    seam(cover, zip, w - 3, d - 3, 22.5, 4.6, 3.9, 1.4, d / 2)
+    seam(cover, black, w - 16, d - 16, 16, 3.4, 3.6, 19.1, d / 2)
     for (const sign of [-1, 1]) {
-      box(cover, zip, w - 19, 3.4, 4, 0, 1, sign < 0 ? 1 : d - 1, 1.67)
-      box(cover, zip, 4, 3.4, d - 17, sign * (w - 2) / 2, 1, d / 2, 1.67)
-      box(cover, black, w - 20, 3.6, 3.6, 0, 18.6, sign < 0 ? 6.4 : d - 6.4, 1.72)
-      box(cover, black, 3.6, 3.6, d - 19, sign * (w / 2 - 6.4), 18.6, d / 2, 1.72)
-      const strapX = 113 * sign
-      box(cover, webbing, 38, 2.8, d - 26, strapX, 21.6, (d + 12) / 2, 1.32)
-      const strap = box(cover, webbing, 36, 3.6, 88, strapX - sign * 17, 22, -9, 1.67)
-      strap.rotation.y = sign * .49
-      const pull = box(cover, steel, 17, 2.4, 5, -w / 2 - 5, 1, d - 31 + 9 * sign, 1.1)
-      pull.rotation.y = sign * .34
+      box(cover, webbing, 38, 2.8, d - 52, sign * 113, 22.65, (d + 28) / 2, 1.32)
+      const slider = d - 39 + 10 * sign
+      box(cover, zip, 6, 5, 12, -w / 2, 1.8, slider, 1.6)
+      const link = place(cover, new T.TorusGeometry(2.4, .85, 5, 12), steel, -w / 2 - 3.3, 2, slider)
+      link.rotation.x = Math.PI / 2
+      const pull = plate(cover, steel, 13, 2.5, 6.6, -w / 2 - 10.5, 2, slider + sign * 2.5, 2)
+      pull.rotation.y = sign * .38
     }
-    box(cover, webbing, 174, 13, 30, 0, 22, -46, 6.4)
-    box(cover, cloth, 128, 16, 33, 0, 22, -46, 7.8)
-    box(cover, webbing, 23, 3, 37, -267, 22, 68, 1.5)
-    place(cover, new T.TorusGeometry(14, 1.56, 8, 28), steel, -267, 23.8, 42).rotation.x = -Math.PI / 2
-    decal(cover, 204, 23, 298, 20.7, d - 58, ctx => {
+    grip = group(cover, 'case', 'Handle')
+    grip.position.set(0, 23.9, 43)
+    handle(grip, cloth, webbing)
+    // A flat tab wraps around the straight side of the D-ring.
+    box(cover, webbing, 25, 3.8, 35, -267, 23.1, 68, 1.8)
+    place(cover, new T.TorusGeometry(14, 1.45, 6, 20, Math.PI), steel, -267, 24.7, 46).rotation.x = -Math.PI / 2
+    for (const sign of [-1, 1]) box(cover, steel, 2.9, 2.9, 9, -267 + 14 * sign, 24.7, 49.8)
+    box(cover, steel, 29.5, 2.9, 2.9, -267, 24.7, 53)
+    decal(cover, 204, 23, 303, 21.76, d - 56, ctx => {
       let x = -98
       for (let i = 0; i < 8; i++) {
         for (let k = 0; k < 2 + i % 2; k++) {
@@ -504,6 +630,7 @@ function carryingCase(root: T.Group, id: Model) {
       }
     }, '#d5d3d1')
   }
+  batchCase(cover)
   return (f: number) => {
     outer.visible = f > .001
     outer.scale.setScalar(outer.visible ? 1 : .000001)
@@ -511,6 +638,7 @@ function carryingCase(root: T.Group, id: Model) {
     outer.position.y = outer.visible ? (lift - 1) * (mid + 28) : 0
     cover.scale.z = Math.max(.001, lift)
     cover.rotation.x = -(1 - smoothstep(f, .16, 1)) * 1.52
+    if (grip) grip.rotation.x = 2.45 * (1 - smoothstep(f, .52, .94))
     return lift * offset
   }
 }
@@ -524,8 +652,10 @@ export function buildROLI(id: Model) {
   const unit = new T.Group()
   const w = p.widthMM, d = p.depthMM
   const surface = mini ? 19.8 : 17.1
-  const sw = mini ? 280 : 704, sd = mini ? 138 : 164
-  const sx = mini ? 0 : 37.2, sz = mini ? 0 : -2.6
+  // Calibrate the pitch after the connector overhang is included in the
+  // final envelope. The RISE top view spans 30 pitches with two half margins.
+  const sw = mini ? 281.1 : 705.9, sd = mini ? 138 : 164
+  const sx = mini ? 0 : 36.2, sz = mini ? 0 : -2.6
   const top = mini ? surface : 16.8
   const shell = group(unit, 'shell', 'Chassis')
   const frame = group(unit, 'frame', '13')
@@ -551,27 +681,32 @@ export function buildROLI(id: Model) {
   // The perimeter tucks into the backing. Keep the two meshes clear at the
   // outer shoulders even at full pressure on the first and last note.
   const backing = surface - (mini ? .32 : .075)
-  box(keys, rubber, sw + (mini ? 2 : 1.7), backing - bottom, sd + (mini ? 3 : 1.7),
-    0, (backing + bottom) / 2, 0, mini ? 1.55 : 1)
+  box(keys, rubber, sw + (mini ? .9 : 1.7), backing - bottom, sd + (mini ? 3 : 1.7),
+    0, (backing + bottom) / 2, 0, mini ? .92 : 1)
   board.position.set(sx, mini ? 13.88 : 12.99, sz)
   keys.position.set(sx, 0, sz)
   const play = keywaves(keys, id, sw, sd, surface)
-  const touch = controls(buttons, id, top)
+  const touch = controls(buttons, frame, id, top)
   const stack = sensors(board, sw - 5, sd - 5)
   const close = carryingCase(root, id)
-  connectors(ports, id)
+  const disconnect = connectors(ports, shell, id)
 
   function tick(dt: number, active: Values, explode: number, cover: number, cc: Values) {
-    const e = clamp(explode, 0, 1) * (1 - cover)
-    unit.position.y = close(clamp(cover, 0, 1))
-    unit.visible = cover < .999
-    if (!unit.visible) return
+    // The stage damps these independently. Finish assembly before raising
+    // the case, even if a mode switch interrupts another transition.
+    const e = clamp(explode - cover, 0, 1)
+    const f = clamp(cover - explode, 0, 1)
+    unit.position.y = close(f)
+    unit.visible = f < .999
     shell.position.z = ports.position.z = e * w * .10
     frame.position.set(0, e * w * .018, e * w * .055)
-    buttons.position.set(0, e * w * .185, e * w * .065)
-    ports.position.x = mini ? 0 : -e * w * .036
+    disconnect(e)
     keys.position.set(sx, e * w * .214, sz - e * w * .128)
+    // The M octave arrows are printed on the upper ribbon itself.
+    if (mini) buttons.position.copy(keys.position)
+    else buttons.position.set(0, e * w * .185, e * w * .065)
     stack(e)
+    if (!unit.visible) return
     play(dt, active)
     touch(cc)
   }

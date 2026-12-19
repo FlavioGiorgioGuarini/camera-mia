@@ -5,6 +5,7 @@ import {carved} from './theatre-instruments.ts'
 import {head,gaze,hand} from './theatre-players.ts'
 import {jacket,tailoring} from './theatre-tailoring.ts'
 import {aisleLeg,aisleWave} from './theatre-gait.ts'
+import {readerGesture} from './theatre-gesture.ts'
 import {seats,seatX} from './theatre-map.ts'
 import {theatrePortal,firstLost,contacts,aisleTime,aisleX,distanceRun} from './theatre-portal.ts'
 
@@ -137,11 +138,19 @@ function seated(high:boolean,style:number){
    p.setXYZ(i,p.getX(i)-(1-r)*normal.getX(i),
     p.getY(i)-(1-r)*normal.getY(i),p.getZ(i)-(1-r)*normal.getZ(i))
   }
+  // Store the left/right elbow weights in the existing finish channel.
+  // Keep the entire shoulder ring anchored, and the final ring rigid with
+  // the palm, even where an individual vertex crosses the centre line.
   b.put(tube,white)
+  const weights=tube.getAttribute('finish')
+  for(let i=0;i<weights.count;i++){
+   const section=Math.floor(i/(sides+1))/(radii.length-1)
+   weights.setX(i,(s<0?-1:-3)-smoothstep(section,.48,.86))
+  }
   b.put(new T.CylinderGeometry(.076,.073,.345,4,1,true),0x413742,fixed,s*.108,.503,.202,PI/2)
   b.put(new T.CylinderGeometry(.074,.05,.444,4,1,true),0x362c36,fixed,s*.109,.308,.328)
   b.put(new T.SphereGeometry(1,4,2).scale(.074,.073,.15),ebony,fixed,s*.109,.068,.371)
-  b.put(new T.SphereGeometry(1,4,2).scale(.077,.037,.046),white,complexion,s*.056,.64+.018*s,.304,0,.23*s)
+  b.put(new T.SphereGeometry(1,4,2).scale(.077,.037,.046),white,s<0?-5:-6,s*.056,.64+.018*s,.304,0,.23*s)
   b.put(new T.PlaneGeometry(scarf?.052:.041,.219),scarf?lapel[style]:0xb8a9b2,scarf?fixed:clothTone,s*.054,.931,.119,.101,s*.36,-s*.44)
  }
  b.put(new T.CylinderGeometry(.052,.057,.154,n,1,true),0xe2cdc0,complexion,0,1.095,0)
@@ -178,7 +187,7 @@ function seated(high:boolean,style:number){
  const uv=new T.BufferAttribute(new Float32Array(pos.count*2),2)
  for(let i=0;i<pos.count;i++){
   const type=g.getAttribute('finish').getX(i)
-  if(type===clothTone){
+  if(type<=clothTone&&type>-4.5){
    const y=pos.getY(i),x=pos.getX(i)
    const shade=(.73+.26*smoothstep(y,.71,.99))*(1+.09*sin(36*x+9*y+style))
    tint.setXYZ(i,tint.getX(i)*shade,tint.getY(i)*shade,tint.getZ(i)*shade)
@@ -334,32 +343,46 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
  const boxSeat=fauteuil(false,true)
  const boxes=Array.from({length:3},()=>batch(house,boxSeat,64,fabric))
  const shade=batch(house,new T.PlaneGeometry(1.09,1.22).rotateX(-PI/2),384,contact(scene))
- const breath={value:0},reaction={value:0},flinch={value:0},motion=reduced?.26:1
+ const breath={value:0},reaction={value:0},flinch={value:0},activity={value:0},motion=reduced?.26:1
  const people=satin.clone()
  people.map=portraitPrint(high)
  people.onBeforeCompile=s=>{
-  s.uniforms.breath=breath;s.uniforms.startle=reaction;s.uniforms.flinch=flinch
+  s.uniforms.breath=breath;s.uniforms.startle=reaction;s.uniforms.flinch=flinch;s.uniforms.activity=activity
   s.vertexShader=`attribute float finish;
    attribute vec3 complexion;
-   uniform float breath,startle,flinch;
+   uniform float breath,startle,flinch,activity;
    `+s.vertexShader.replace('#include <color_vertex>',`
    #include <color_vertex>
-   if(finish>.5)vColor.rgb=color.rgb*((finish>1.5&&finish<3.5)?complexion:vec3(1.));
+   if(finish>.5||finish < -4.5)vColor.rgb=color.rgb*((finish < -4.5||(finish>1.5&&finish<3.5))?complexion:vec3(1.));
   `).replace('#include <beginnormal_vertex>',`
    #include <beginnormal_vertex>
    vec3 guest=instanceMatrix[3].xyz;
    float seed=fract(dot(guest,vec3(.3171,.191,.1473)));
    float offset=seed*6.283;
-   float chest=sin(breath*(1.2+seed*.45)+offset);
+   float chest=activity*sin(breath*(1.2+seed*.45)+offset);
    float lift=smoothstep(.57,1.08,position.y);
-   float alert=smoothstep(seed*.43,.48+seed*.43,startle);
+   float delay=.29*seed+.14*smoothstep(-5.,8.,-guest.z);
+   float alert=smoothstep(delay,.48+delay,startle);
    float jerk=smoothstep(seed*.29,.5+seed*.29,flinch);
-   float recoil=jerk+alert*.41;
+   float recoil=(jerk+alert*.54)*(.62+.7*fract(seed*13.));
    float swivel=0.,nod=0.;
    mat2 glance=mat2(1.),tilt=mat2(1.);
-   if(finish>2.5){
-    swivel=.112*sin(offset+breath*.59)+.078*chest-sign(guest.x)*alert*(.39+seed*.38);
+   if(finish < -.5){
+    bool palm=finish < -4.5;
+    float arm=palm?sign(-5.5-finish):sign(-2.5-finish);
+    float hinge=palm?1.:(arm<0.?-1.:-3.)-finish;
+    float raised=arm*sign(fract(seed*7.9)-.5);
+    float flex=hinge*(raised>0.? .065+.31*seed+.069*chest+.77*recoil+.24*alert : .05+.11*jerk);
+    tilt=mat2(cos(flex),-sin(flex),sin(flex),cos(flex));
+    objectNormal.yz=tilt*objectNormal.yz;
+   }else if(finish>2.5){
+    if(finish>3.5){
+     float silver=fract(seed*17.);
+     vColor.rgb=mix(vColor.rgb*(.55+.81*silver),vec3(.39,.335,.283),.68*smoothstep(.81,1.,silver));
+    }
+    swivel=.112*activity*sin(offset+breath*.59)+.078*chest-sign(guest.x)*alert*(.57+seed*.54);
     nod=guest.y>1. ? .18 : -.058;
+    nod+=.091*(seed-.5)-.095*alert;
     nod+=.046*chest+.124*recoil;
     glance=mat2(cos(swivel),sin(swivel),-sin(swivel),cos(swivel));
     tilt=mat2(cos(nod),sin(nod),-sin(nod),cos(nod));
@@ -368,7 +391,10 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
    }
   `).replace('#include <begin_vertex>',`
    #include <begin_vertex>
-   if(finish>2.5){
+   if(finish < -.5){
+    vec2 elbow=vec2(.661,.121);
+    transformed.yz=elbow+tilt*(transformed.yz-elbow);
+   }else if(finish>2.5){
     transformed.y-=1.135;
     transformed.yz=tilt*transformed.yz;
     transformed.xz=glance*transformed.xz;
@@ -434,10 +460,11 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
  shoes.name='IX · Scarpe'
  const footprints=batch(row,new T.PlaneGeometry(.31,.52).rotateX(-PI/2),24,contact(scene))
  footprints.name='IX · Appoggi'
- const leg=aisleLeg()
+ const leg=aisleLeg(),gesture=readerGesture()
  const trousers=batch(row,new T.CylinderGeometry(.82,1,1,high?8:6),12*4,cloth)
  const arms=tailoring(row,high,satin)
  const hands=[-1,1].map(s=>batch(row,hand(s,high,true),12))
+ hands[0].name='IX · Mani sinistre';hands[1].name='IX · Mani destre'
  const coat=batch(row,jacket(high),12)
  coat.name='IX · Lettori'
  const paper=batch(row,programme(high),24)
@@ -498,15 +525,19 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   const wave=aisleWave(distance)*rise
   const stature=.951+.08*(.5+.5*cos(i*3.449))
   const hip=.507+rise*(.382+.047*wave*wave)
-  const inhale=.008*sin(1.48*breath.value+i*3.1)*motion
+  const inhale=.008*sin(1.48*breath.value+i*3.1)*activity.value
   // The opening lens is beside the last reader. Her neighbour in the
   // preceding row survives and reveals the signature in the epilogue.
   const featured=i===9||i===11
   const look=featured?(phase==='seat'?sin(min(2.3,age)*PI/2.3):resolve?smoothstep(age,5,6)*(1-smoothstep(age,8,9)):0):0
-  const alarm=phase==='alarm'?smoothstep(age,13+i*.08,14+i*.08):incident?1-step:0
-  const startle=phase==='alarm'?smoothstep(age,.13+r*.093,.51+r*.093)*(1-smoothstep(age,1.08+i*.039,2.42+i*.092)):0
+  const alarm=phase==='alarm'&&!reduced?smoothstep(age,13+i*.08,14+i*.08):incident?1-step:resolve?1-smoothstep(age,3,4.6):0
+  const lag=.13+r*.084+.073*(1+sin(i*2.47))
+  const startle=phase==='alarm'&&!reduced?smoothstep(age,lag,lag+.38)*(1-smoothstep(age,1.08+i*.039,2.42+i*.092)):0
   const recoil=motion*(startle+.49*alarm)
-  const fingers=featured?look:phase==='concert'?.5+.5*sin(age*.61+i):0
+  const fingers=featured?look:phase==='concert'&&!reduced?.5+.5*sin(age*.61+i):0
+  const shock=phase==='alarm'?(i%4===3?0:startle*(.78+.19*cos(i*2.21)))+
+   (i%3===2?0:.66*alarm*(1-smoothstep(age,15.1+.08*i,17.4+.12*i))):0
+  const act=gesture.cue(i,side,shock,incident?t:-1,run,reduced)
   // The intake catches the shoulders first, then lifts the trailing foot.
   base.makeRotationY(yaw)
   if(through>0){
@@ -526,13 +557,13 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
    cravat?.054:scarf?.039:.014,scarf?.13:cravat?.02:.014,.014,0,lean,scarf?-.22:.13*sin(i))
   const fold=!featured?min(1,.172+.14*sin(i)+.57*rise+.16*recoil):phase==='seat'?smoothstep(age,.17,1.719):resolve?1-smoothstep(age,5.1,8.238):
    ['arrival','ticket','foyer','prologue','won','tour'].includes(phase)?0:1
-  const bookY=hip+.33+inhale-.121*rise+.045*look-.046*recoil+.021*wave
-  const bookZ=.282+.04*look+.117*fold-.008*rise
-  // Place both wrists in leaf space, following the fold and the reader's
-  // small roll. This also keeps fingers on the paper during the evacuation.
+  const bookY=hip+.33+inhale-.121*rise+.045*look-.046*recoil+.021*wave-.047*act.weight
+  const bookZ=.282+.04*look+.117*fold-.008*rise-.019*act.weight
+  // The supporting hand follows the paper while the other can let go.
   const tilt=.28+.167*look+.081*rise
-  book.makeRotationX(tilt).multiply(hinge.makeRotationZ(motion*(.055*sin(i+age*.86)+.108*wave)))
-  book.setPosition(.022*wave,bookY,bookZ)
+  const roll=.055*activity.value*sin(i+age*.86)+motion*.108*wave-.14*act.side*act.weight
+  book.makeRotationX(tilt).multiply(hinge.makeRotationZ(roll))
+  book.setPosition(.022*wave-.036*act.side*act.weight,bookY,bookZ)
   for(const s of [-1,1]){
    const gait=s*wave,kneeX=s*.095
    const foot=leg(distance,s,rise,smoothstep(step,0,.177),hip)
@@ -553,17 +584,20 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
    leaf.multiplyMatrices(book,hinge)
    const fingerY=-.047+.017*motion*fingers*s
    wrist.set(s*.173,fingerY,.024).applyMatrix4(leaf)
+   const {elbow,hand}=gesture.grasp(s,hip,leaf,wrist,.226+.031*rise+.008*gait*motion,elbowY,elbowZ)
    arms.sew(base,s,.17*stature+s*.01*rock,lift+.409*stature-s*.004*rock,.012+.41*lean-s*.011*rock,
-    .226+.031*rise+.008*gait*motion,elbowY,elbowZ,wrist,silk[i],i%3===2?lapel[style]:bone)
-   base.multiply(leaf)
-   // Local fingertips wrap inward over the edge of each leaf. Keep all
-   // scales positive so the palms retain their volume and winding.
-   put(hands[s<0?0:1],skin[style],s*.151,fingerY,.024,.82,.81,.82,-s*PI/2,0,-s*PI/2)
-   base.copy(stem)
+    elbow.x,elbow.y,elbow.z,wrist,silk[i],i%3===2?lapel[style]:bone)
+   // The wrist stays 22 mm behind the palm in either grip.
+   ref.quaternion.copy(hand)
+   ref.position.set(0,0,.022).applyQuaternion(hand).add(wrist)
+   ref.scale.set(.82,.81,.82);ref.updateMatrix()
+   const palm=hands[s<0?0:1]
+   palm.setMatrixAt(palm.count,ref.matrix.premultiply(base))
+   palm.setColorAt(palm.count++,light.setHex(skin[style]))
   }
-  const notice=phase==='concert'?smoothstep(age,12.58+.04*i,13.41+.04*i):0
-  const turn=motion*(.128*sin(breath.value*.86+i*2.881)+side*.678*alarm*(1-rise)+.22*notice)
-  const pitch=-.087+.142*rise+.487*look+.053*sin(breath.value+i)*motion-.147*recoil
+  const notice=phase==='concert'&&!reduced?smoothstep(age,12.58+.04*i,13.41+.04*i):0
+  const turn=activity.value*.128*sin(breath.value*.86+i*2.881)+motion*(side*.678*alarm*(1-rise)+.22*notice)+act.turn
+  const pitch=-.087+.142*rise+.487*look+.053*sin(breath.value+i)*activity.value-.147*recoil+act.nod
   face.makeRotationY(turn)
   face.multiply(leaf.makeRotationX(pitch))
   // Pivot at the nape so the base of the neck stays inside the collar.
@@ -572,7 +606,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
    .025+.49*lean+reach*cos(turn))
   base.multiply(face)
   put(portraits[style],white,0,0,0)
-  const blink=reduced?1:.086+.914*smoothstep(abs(sin(breath.value*1.116+i*2.881)),0,.098)
+  const blink=1-.914*activity.value*(1-smoothstep(abs(sin(breath.value*(.894+.041*i)+i*2.881)),0,.098))
   put(eyes,white,.002*turn,-.009-.003*look,.093,1,blink,1)
   const words=i===0?voice:0
   put(joint,0x6a2c28,0,-.083-.004*words,.095,.019-.004*words,.0028+.009*words+.002*recoil,.006)
@@ -580,7 +614,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   openBook(fold,i===9&&((resolve&&age>5)||phase==='won'||phase==='tour'))
  }
 
- let held=false
+ let held=false,quiet='',quietAfter=false
  return (phase:string,age:number,empty:boolean,audienceTime:number,voice=0,view?:T.Frustum,mild=false,aftermath=false,clock=age)=>{
   for(const m of fixed)m.visible=!view||view.intersectsBox(m.boundingBox!)
   gate(phase,age,mild,aftermath,clock)
@@ -594,17 +628,22 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   const frost=phase==='incident'?smoothstep(age,7.36,11.86):phase==='resolve'?1-smoothstep(age,3,4.6):+frozen
   satin.emissive.setRGB(.016*frost,.132*frost,.19*frost)
   cloth.emissive.copy(satin.emissive)
-  reaction.value=motion*(phase==='alarm'?smoothstep(age,14,17):phase==='incident'?1-smoothstep(age,28,34):0)
+  reaction.value=reduced?0:phase==='alarm'?smoothstep(age,14,17):phase==='incident'||frozen?1:phase==='resolve'?frost:0
   flinch.value=phase==='alarm'&&!reduced?smoothstep(age,.15,.87)*(1-smoothstep(age,1.08,2.4)):0
-  breath.value=reduced?0:audienceTime
+  activity.value=reduced?0:1-frost
+  breath.value=activity.value?audienceTime:0
   if(still&&held)return
   held=still
+  const parked=reduced&&!voice&&!still&&phase!=='incident'&&phase!=='seat'&&phase!=='resolve'
+  if(parked&&quiet===phase&&quietAfter===released)return
+  quiet=parked?phase:''
+  quietAfter=released
   if(mark)mark.visible=false
   for(const m of moving)m.count=0
   arms.begin()
   for(let i=0;i<12;i++){
    if((still||released)&&i>=firstLost)fall(i,12)
-   else spectator(i,still?'incident':phase,still?12:age,voice)
+   else spectator(i,still?'incident':phase,still?12:age,still?0:voice)
   }
   arms.end()
   for(const m of moving){

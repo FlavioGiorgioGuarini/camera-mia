@@ -2,6 +2,7 @@ import * as T from 'three'
 import {profiles,type InstrumentId} from './profiles'
 import {buildLX} from './keys-lx'
 import {buildROLI,keywaveNote} from './keys-roli'
+import {inspectorFrame} from './keys-fit.ts'
 
 export type KeysMode='play'|'inspect'|'explode'|'cover'
 const ray=new T.Raycaster()
@@ -31,16 +32,20 @@ export function keysStage(host:HTMLElement,reduced:boolean,caption:string){
  let mode:KeysMode='play',yaw=0,pitch=1.28,zoom=1,pan=0,w=1,h=1
  let ex=0,cov=0,frame=0,last=0,to=0,killed=false
  const origin=new T.Vector3()
+ const fit=inspectorFrame()
  function align(){
   const p=profiles[id],width=p.widthMM/1000,ratio=w/h
   const depth=p.depthMM/1000+.08*width
-  const target=ex*(id==='m'?.35:.23)
-  const half=Math.max(width*(.54+.06*cov+.13*Math.abs(Math.sin(yaw))),(.55*(depth+target*width)+width*Math.abs(Math.sin(yaw))*.46*Math.cos(pitch))*ratio)/zoom
-  camera.left=-half;camera.right=half
-  camera.top=half/ratio;camera.bottom=-camera.top
-  origin.set(pan*width,p.heightMM*.0005+width*target*.48,0)
+  origin.set(pan*width,p.heightMM*.0005,0)
   camera.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(3).add(origin)
-  camera.lookAt(origin);camera.updateProjectionMatrix();camera.updateMatrixWorld()
+  camera.lookAt(origin)
+  // Keep the playable keybed stationary under a finger as the keys travel.
+  const view=model&&mode!=='play'?fit(model.root,camera,ratio):undefined
+  const half=(view?.half??Math.max(width*.54,.55*depth*ratio))/zoom
+  const x=view?.x??0,y=view?.y??0
+  camera.left=x-half;camera.right=x+half
+  camera.top=y+half/ratio;camera.bottom=y-half/ratio
+  camera.updateProjectionMatrix();camera.updateMatrixWorld()
  }
  function paint(now:number){
   frame=0

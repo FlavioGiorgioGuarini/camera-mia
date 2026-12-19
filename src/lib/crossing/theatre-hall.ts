@@ -4,6 +4,7 @@ import {workshop} from './theatre-ornaments.ts'
 import {annexes} from './theatre-annex.ts'
 import {shellCurve,shellZ} from './theatre-map.ts'
 import {galleryFinishes} from './theatre-loggia.ts'
+import {wings,canopyLight} from './theatre-wings.ts'
 
 const {PI,sin,cos,abs}=Math,tau=2*PI
 const bone=0xf5dfba,ivory=0xffefcf,red=0x9b142f,wine=0x560d22,gold=0xe6b35a,brass=0xb68140,umber=0x6a3d26
@@ -380,15 +381,18 @@ export function theatreHall(scene:T.Scene,high:boolean){
  local.identity()
  // Stepped acoustic canopy over the orchestra. A dark joint separates the
  // timber panels and the downlights sit inside their gilded front rails.
+ wings(scene,set,high)
+ const beams=canopyLight(set,high)
  for(let row=0;row<3;row++){
   const y=11.834-row*.407,z=-15.048-row*3.186
   for(let i=-2;i<=2;i++){
    const x=i*4.282
-   place(cube,ivoryPlaster,(row+i)%2?0xb16a44:0xc98654,x,y,z,4.228,.154,3.124,0,0,-.116)
+   place(cube,timber,(row+i)%2?0xd89c73:0xe9b58a,x,y,z,4.228,.154,3.124,0,0,-.116)
    box(brass,x,y+.066,z+1.528,4.237,.113,.083,gilt)
    if(high||row===0)for(const d of [-1,1]){
     place(bevel,gilt,0x36212b,x+d*1.41,y-.198,z+.459,.474,.354,.474,0,0,-.296)
     place(ball,light,0xffd5a5,x+d*1.41,y-.366,z+.515,.394,.094,.394,0,0,-.296)
+    if(row===0||row===2&&d===1)beams.aim(x+d*1.41,y-.394,z+.515)
    }
   }
  }
@@ -610,6 +614,7 @@ export function theatreHall(scene:T.Scene,high:boolean){
  const crimson=new T.Color(0xf64927),amber=new T.Color(0xffbf72)
  return (time:number,daylight:number,opening=0,portalTime=0)=>{
   threshold.value.set(opening,portalTime)
+  beams.update(daylight,opening)
   minute.rotation.z=-tau*(23+time/60)/60
   hour.rotation.z=-tau*(10+(23+time/60)/60)/12
   glass.emissive.lerpColors(night,noon,daylight)
