@@ -8,6 +8,33 @@ const engine=process.env.RECOVERY_ENGINE==='webkit'?webkit:chromium
 const browser=await engine.launch({executablePath:engine===chromium?process.env.CHROMIUM_PATH:undefined})
 const store={chapter:2,data:{area:'store',food:3,cups:1,hp:834,meters:0,bells:0,count:0,garageUnlocked:true}}
 const errors=[]
+async function shortScreen(){
+ const page=await browser.newPage({viewport:{width:568,height:308},isMobile:true,hasTouch:true,serviceWorkers:'block'})
+ page.on('pageerror',e=>errors.push(e.message))
+ try{
+  await page.addInitScript(({slot,store})=>{
+   localStorage.setItem(slot,JSON.stringify(store))
+   history.replaceState({cmGarageAt:Date.now()},'')
+  },{slot,store})
+  const langs=['it','en','fr','pt-BR','es','ja','zh-Hans','ar','he','ko','sw','pl','ru','uk']
+  for(const lang of langs){
+   await page.goto(new URL(lang+'/',site).href,{waitUntil:'domcontentloaded'})
+   const action=page.locator('#card[open] .primary')
+   await action.waitFor()
+   const result=await action.evaluate(async button=>{
+    await document.fonts.ready
+    const dialog=button.closest('dialog'),r=button.getBoundingClientRect()
+    const padding=dialog.getBoundingClientRect().bottom-r.bottom
+    const previous=button.previousElementSibling
+    return {padding,scroll:dialog.scrollTop,warning:previous?.matches('p')&&previous.getBoundingClientRect().bottom<=r.top,
+     reachable:button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}
+   })
+   assert(result.warning&&result.reachable&&!result.scroll&&result.padding>=0,lang+' '+JSON.stringify(result))
+   assert.match(await action.textContent(),/02\s*·\s*GARAGE/)
+  }
+  console.log('PASS ·',engine.name(),langs.length,'return buttons visible after warnings before scrolling')
+ }finally{await page.close()}
+}
 async function directReturn(){
  // Return to the exact chapter once, only when it was actually unlocked.
  for(const [chapter,unlocked,resume] of [[2,true,true],[2,false,false],[1,true,false]]){
@@ -145,6 +172,7 @@ async function exercise(phase){
 }
 try{
  await directReturn()
+ await shortScreen()
  for(const phase of ['search','won','garage']){
   try{await exercise(phase)}catch(error){errors.push([phase,error.message]);console.error(phase,error.message)}
  }

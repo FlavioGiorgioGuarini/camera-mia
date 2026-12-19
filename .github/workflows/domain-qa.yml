@@ -62,6 +62,7 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-touch ]]; then tests="garage-mobile-browser mac-documents-browser early-mac-browser"; export GARAGE_DIRECT=1; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-boarding ]]; then tests="garage-mobile-browser game-recovery-browser domain-return"; export GARAGE_DROP_HISTORY=1 GARAGE_PROFILE="Pixel 7"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-landscape ]]; then tests="garage-mobile-browser garage-browser game-recovery-browser"; export GARAGE_DROP_HISTORY=1 GARAGE_PROFILE="Pixel 9 landscape"; fi
+          if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-resume ]]; then tests="garage-mobile-browser game-recovery-browser theatre-threshold-browser"; export GARAGE_DROP_HISTORY=1 GARAGE_PROFILE="Pixel 9 landscape"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-badges ]]; then tests="garage-mobile-browser hud-browser"; export GARAGE_CACHE_CHECK=1; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-restore ]]; then tests="game-recovery-browser domain-return chapters-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-weather ]]; then tests="forest-browser garage-browser chapters-browser gyro-browser"; fi

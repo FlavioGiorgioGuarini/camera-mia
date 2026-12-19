@@ -31,7 +31,12 @@ try{
  await act()
  await expectUse(c.leave)
  await page.keyboard.down('KeyW')
- try{await expectUse(c.take)}finally{await page.keyboard.up('KeyW')}
+ // Locator retries can outlast the overlap of the two interaction zones.
+ // Release on the first frame with the pickup prompt, then check visibility.
+ try{
+  await page.waitForFunction(label=>document.querySelector('.cr-ui:not([hidden]) .cr-actions .cr-use')?.textContent?.includes(label),c.take)
+ }finally{await page.keyboard.up('KeyW')}
+ await expectUse(c.take)
  const inscription=await ui.locator('.cr-detail').textContent()
  const reticle=await ui.locator('.cr-aim').isVisible()
  await act()

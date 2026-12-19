@@ -339,7 +339,7 @@ function playedNote(note:number){
 }
 import {keyboardBus} from './lib/audio'
 import type {InstrumentId} from './lib/profiles'
-function openObject(id:string,fromLink=false){
+function openObject(id:string,fromLink=false,garageReturn=false){
  if(id==='instrument-m'||id==='instrument-rise'||id==='instrument-lx'){
   openKeys(id==='instrument-rise'?'rise':id==='instrument-lx'?'lx':'m');return
  }
@@ -641,7 +641,7 @@ function openObject(id:string,fromLink=false){
  case 'mirror':{
   el('name').textContent='Domain';say(t.horror)
   const labelsGame=labels(lang)
-  say(labelsGame.warning)
+  const warning=say(labelsGame.warning)
   let music=true;check(t.low,low,v=>low=v);check(t.still,still,v=>still=v);check(t.music,music,v=>music=v)
   slider(t.volume,volume,v=>volume=v)
   const playVisit=(v:Visit)=>cross(music,v,false,phoneLook)
@@ -661,7 +661,15 @@ function openObject(id:string,fromLink=false){
   // Keep the intended chapter first even on an interrupted direct visit.
   const resume=(consumeRetry()||garageReturn&&direct===2)&&direct?saves.find(v=>v.chapter===direct):undefined
   const offer=(v:Visit,primary=false)=>{
-   add(labelsGame.next+' · '+chapterNumber(v.chapter),()=>playVisit(v)).className=primary?'primary':'new-trip'
+   const action=add(labelsGame.next+' · '+chapterNumber(v.chapter),()=>playVisit(v))
+   action.className=primary?'primary':'new-trip'
+   if(garageReturn&&primary&&v===saved){
+    // Keep the content warnings first. A short screen can otherwise hide
+    // the one-time return behind all the settings and the theatre notice.
+    action.textContent+=' · GARAGE'
+    action.classList.add('resume-garage')
+    warning.after(action)
+   }
   }
   if(resume)offer(resume,true)
   if(direct)add(chapterNumber(direct)+'   /   '+labelsGame.names[direct],()=>enter(direct)).className=resume?'new-trip':'primary'
@@ -868,13 +876,13 @@ function interruptedGarage(){
   return save?.chapter===2&&data?.area==='store'&&data.garageUnlocked===true
  }catch{return false}
 }
-const garageReturn=!redirecting&&interruptedGarage()
 if(!redirecting){
+ const garageReturn=interruptedGarage()
  if(garageReturn||direct()){
   delete document.documentElement.dataset.arriving
   card.addEventListener('close',boot)
   game.addEventListener('close',boot)
-  openObject('mirror')
+  openObject('mirror',false,garageReturn)
  }else boot()
 }
 window.addEventListener('hashchange',()=>{

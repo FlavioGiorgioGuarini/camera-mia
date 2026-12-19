@@ -129,6 +129,16 @@ body:has(#visit[open]):not(:has(#computer[open])) #card:is([data-item=mouse],[da
 #card[data-item=mirror] #body > p:last-of-type {color:#a8f4ce;padding-block:4px}
 #card[data-item=mirror] #body > button {flex:1 1 43%;text-wrap:balance}
 #card[data-item=mirror] #body > .primary {flex-basis:100%;min-height:50px;font-size:1.1rem}
+@media (max-height:520px) {
+ #card[data-item=mirror]:has(.resume-garage) {
+  padding-block-start:17px;
+  padding-left:max(18px,env(safe-area-inset-left));
+  padding-right:max(18px,env(safe-area-inset-right));
+ }
+ #card[data-item=mirror]:has(.resume-garage) #name {font-size:21px;margin-block-end:15px}
+ #card[data-item=mirror]:has(.resume-garage) #body > p {font-size:.875rem;line-height:1.35}
+ #card[data-item=mirror]:has(.resume-garage) #body > p:first-child {padding-top:7px}
+}
 #card[data-item=mirror] #body details {
  border-top:1px solid var(--cm-line);
  padding-top:8px;

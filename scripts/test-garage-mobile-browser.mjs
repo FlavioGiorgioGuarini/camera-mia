@@ -142,6 +142,11 @@ try{
   await warning.or(page.locator('html[data-arriving=ready] #macWake')).first().waitFor({timeout:15000})
   assert(await warning.isVisible(),'The unlocked garage must offer Continue before loading the Macintosh')
   assert.match(await warning.innerText(),/continue\s*·\s*02/i)
+  // A tap scrolls a clipped control into view. Check its resting position first.
+  assert(await warning.evaluate(b=>{
+   const r=b.getBoundingClientRect(),card=b.closest('dialog')
+   return !card.scrollTop&&r.top>=card.getBoundingClientRect().top&&r.bottom<=card.getBoundingClientRect().bottom
+  }),'Continue must be visible before the first touch')
   assert.equal(await page.locator('#game[open],#visit[open]').count(),0)
   assert.equal(await page.evaluate(()=>history.state?.cmGarageAt),undefined)
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('cm.garage.transfer.1')),null)
