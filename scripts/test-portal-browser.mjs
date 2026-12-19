@@ -113,5 +113,58 @@ assert(drops[1][1]>.12&&drops[1][1]<.16&&drops[1][1]>3*drops[1][0])
 assert(drops[0][2]>drops[1][2]*1.3,'height affects pitch and decay')
 for(const silent of drops.slice(2))assert.deepEqual(silent,[0,0,-1])
 console.log('PASS · stereo droplets, drag throttle, reduced motion, mute and cancel',drops.slice(0,2))
+// Read the displaced mesh's own UVs at oblique viewing angles, independent
+// of the JS height implementation. Avoid antialiasing and edge pixels here.
+const taps=await page.evaluate(async()=>{
+ const T=await import('three'),{pool}=await import('/portal.ts')
+ const r=new T.WebGLRenderer({antialias:false})
+ const s=new T.Scene(),group=new T.Group();s.add(group)
+ const mirror=pool(group,false,false)
+ group.position.set(-1.03,-.1491,-1.778);group.rotation.x=-.105
+ const film=group.children.find(m=>m.userData.liquid)
+ const c=new T.PerspectiveCamera(54,1,.012,245)
+ const ray=new T.Raycaster(),uv=new T.Vector2(),gl=r.getContext()
+ for(const m of group.children)m.visible=m===film
+ film.material.fragmentShader=`
+  varying vec2 st;
+  void main(){
+   vec2 v=(st*.5+.5)*255.;
+   gl_FragColor=vec4(floor(v)/255.,fract(v));
+  }`
+ const data=new Uint8Array(1024*1024*4),results=[]
+ for(const size of [512,1024])for(const low of [false,true]){
+  r.setSize(size,size)
+  const scale=size/512
+  mirror.quality(low)
+  let n=0,peak=0,total=0
+  for(const [x,y,z] of [[.64,.27,.68],[-.7,-.14,.42],[.15,-.66,.47]]){
+   c.position.copy(group.localToWorld(new T.Vector3(x,y,z)))
+   c.lookAt(group.position);c.updateMatrixWorld()
+   mirror.touch(new T.Vector2(x<0?.65:.28,.55))
+   mirror.tick(.24,c)
+   group.children.find(m=>m.isInstancedMesh).visible=false
+   r.render(s,c)
+   gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,data)
+   for(let j=102*scale;j<420*scale;j+=34*scale)for(let i=190*scale;i<336*scale;i+=18*scale){
+    const p=(j*size+i)*4
+    if(!data[p]||data[p]>250||!data[p+1]||data[p+1]>250)continue
+    const u=(data[p]+data[p+2]/255)/255,v=(data[p+1]+data[p+3]/255)/255
+    uv.set((i+.5)*2/size-1,(j+.5)*2/size-1)
+    ray.setFromCamera(uv,c)
+    const hit=ray.intersectObject(film)[0]
+    const mm=hit?Math.hypot((hit.uv.x-u)*612,(hit.uv.y-v)*1120):1120
+    peak=Math.max(peak,mm);total+=mm;n++
+   }
+  }
+  results.push({size,low,n,peak,mean:total/n,error:gl.getError()})
+ }
+ r.dispose()
+ return results
+})
+console.log('Tap alignment in mm',taps)
+// Software rasterisers round the vertices to a subpixel grid. The same
+// fraction of a pixel covers twice the film area per axis at 512.
+for(const {size,n,peak,mean,error} of taps)
+ assert(n>240&&error===0&&peak*size<256&&mean*size<32,'touch must follow rendered liquid')
 assert.deepEqual(errors,[])
 }finally{await b.close()}

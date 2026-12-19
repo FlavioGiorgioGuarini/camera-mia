@@ -38,13 +38,80 @@ export function canvasSail(high:boolean){
  return {sail,billow}
 }
 
+// Reuse the lowest row for a common keel. Both flanks meet along the
+// stems too, including when a passing trough exposes the forefoot.
+export function skiffSkin(side:number){
+ const skin=new T.PlaneGeometry(1,1,24,4),p=skin.attributes.position
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i)*2,k=(p.getY(i)*4+1)/3
+  if(k<0)p.setXYZ(i,1.71*x*.84,-.61+.1*x*x,0)
+  else{
+   const tip=.04*Math.min(1,12*(1-Math.abs(x)))
+   p.setXYZ(i,1.71*x*(.84+.16*k),-.49+.71*k+.22*x*x,side*(tip+(.23+.35*k)*(1-x*x)))
+  }
+ }
+ // Turn the final diagonal out to the flank. The default split would
+ // leave two coincident centreline triangles at the foot of the bow.
+ const indices=skin.index!.array,n=indices.length
+ indices[n-4]=indices[n-2];indices[n-3]=indices[n-6]
+ if(side<0){
+  for(let i=0;i<indices.length;i+=3){
+   const a=indices[i];indices[i]=indices[i+1];indices[i+1]=a
+  }
+ }
+ skin.computeVertexNormals()
+ return skin
+}
+
+// One closed gunwale follows both top edges rather than spanning the
+// flanks on independent arcs which cut across the planking.
+export function skiffRail(port:T.PlaneGeometry,starboard:T.PlaneGeometry){
+ const n=port.parameters.widthSegments
+ const path=Array.from({length:2*n},(_,i)=>new T.Vector3().fromBufferAttribute(
+  (i>n?starboard:port).attributes.position,i>n?2*n-i:i))
+ return new T.TubeGeometry(new T.CatmullRomCurve3(path,true),40,.038,5,true)
+}
+
+const heading=(t:number,motion:number)=>.27+.14*Math.sin(t*.41)*motion
+
+// On the last reply, turn along a smooth departure curve. The tangent at
+// the mooring matches the heading during the signal, including in portrait.
+// Keep the original endpoints, ten-second crossing and smooth start/stop.
+export function skiffCourse(skiff:T.Group,trail:T.Vector4,t:number,departure:number|undefined,portrait:number,motion:number){
+ const scale=1-.272*portrait,x0=6.7*scale,z0=-18
+ if(departure===undefined||t<=departure){
+  skiff.position.set(x0,0,z0)
+  trail.set(0,0,0,0)
+  return heading(t,motion)
+ }
+ const dx=16*scale,dz=-23,span=Math.hypot(dx,dz),first=heading(departure,motion)
+ const bx=span*Math.cos(first)-dx,bz=-span*Math.sin(first)-dz
+ const elapsed=t-departure
+ const u=T.MathUtils.smoothstep(elapsed,0,10),bend=u*(1-u)**3
+ const slope=(1-u)**2*(1-4*u)
+ const yaw=Math.atan2(-dz-bz*slope,dx+bx*slope)
+ const x=x0+dx*u+bx*bend,z=z0+dz*u+bz*bend
+ skiff.position.set(x,0,z)
+ // World-space stern chord. The wake grows out of the crossed water and
+ // shortens after the boat stops. It needs no history across pauses.
+ const p=T.MathUtils.smoothstep(elapsed-(motion<1?1.33:1.75),0,10)
+ if(p===u)trail.set(0,0,0,0)
+ else{
+  const k=p*(1-p)**3,d=(1-p)**2*(1-4*p)
+  const past=Math.atan2(-dz-bz*d,dx+bx*d)
+  const sternX=x-1.36*Math.cos(yaw),sternZ=z+1.36*Math.sin(yaw)
+  const tailX=x0+dx*p+bx*k-1.36*Math.cos(past),tailZ=z0+dz*p+bz*k+1.36*Math.sin(past)
+  trail.set(sternX,sternZ,tailX-sternX,tailZ-sternZ)
+ }
+ return yaw
+}
+
 // Sample the ends and sides along the actual heading, not the world axes.
 // A damped response separates the mast's roll from the short surface chop.
 export function trimSkiff(){
  let init=false
  const x=new T.Vector3(),v=new T.Vector3(),goal=new T.Vector3()
- return (skiff:T.Group,t:number,delta:number,motion:number)=>{
-  const yaw=.27+.14*Math.sin(t*.41)*motion
+ return (skiff:T.Group,t:number,delta:number,motion:number,yaw=heading(t,motion))=>{
   const cos=Math.cos(yaw),sin=Math.sin(yaw)
   const sample=(a:number,b:number)=>level(skiff.position.x+a*cos+b*sin,skiff.position.z+b*cos-a*sin,t)
   const fore=sample(1.24,0),aft=sample(-1.24,0)

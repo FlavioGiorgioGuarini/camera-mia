@@ -2,7 +2,7 @@ import type { Tone } from './keys-midi'
 
 export const keyPresets = ['Tine', 'Aurora', 'Glass', 'Pulse'] as const
 export type KeyEvent =
-  | { type: 'on' | 'change', id: string, tone: Tone, pad?: number, program?:number }
+  | { type: 'on' | 'change', id: string, tone: Tone, pad?: number, program?:number, channelIndex?:number }
   | { type: 'off', id: string, lift: number, panic?: boolean }
   | { type: 'cc', cc: number, value: number }
 
@@ -108,6 +108,7 @@ function space(ctx:AudioContext) {
 
 type Voice = {
   id:string
+  channelIndex?:number
   tone:Tone
   oneShot:boolean
   released:boolean
@@ -200,7 +201,7 @@ export function keysSynth(ctx:AudioContext,bus:AudioNode,expired?:()=>void) {
     target(vibrato.frequency,2.1+cc(76,.5)*6.2,now)
   }
 
-  function start(id:string,tone:Tone,pad:number|undefined,program=selected) {
+  function start(id:string,tone:Tone,pad:number|undefined,program=selected,channelIndex?:number) {
     const now=ctx.currentTime
     current.get(id)?.end(now,0,true)
     // Keep a few short tails while stealing voices. Bound even repeated attacks
@@ -226,9 +227,9 @@ export function keysSynth(ctx:AudioContext,bus:AudioNode,expired?:()=>void) {
     const index=Number.isInteger(program)&&programs[program]?program:selected
     const p=programs[index], velocity=clamp(tone.velocity)
     const drum = pad!==undefined&&Number.isInteger(pad)&&pad>=1&&pad<=8
-    let clear=false,holdAttack:((t:number)=>void)|undefined
+    let clear=false,stopAt=Infinity,holdAttack:((t:number)=>void)|undefined
     const voice:Voice={
-      id,tone,oneShot:drum,released:false,
+      id,tone,channelIndex,oneShot:drum,released:false,
       update(){},
       end(t,lift,cut) {
         if (clear || voice.released&&!cut) return
@@ -237,8 +238,11 @@ export function keysSynth(ctx:AudioContext,bus:AudioNode,expired?:()=>void) {
         voice.released=true
         if (drum&&!cut) return
         const release=cut ? .017 : clamp(p.release*2**((cc(72,.5)-.5)*4)*(1.27-.87*clamp(lift)),.038,3.8)
+        // A second panic or disconnect must not postpone a scheduled stop.
+        if (t+release>=stopAt) return
+        stopAt=t+release
         target(level.gain,0,t,release/6.5)
-        for (const s of sources) s.stop(t+release)
+        for (const s of sources) s.stop(stopAt)
       },
       clear() {
         if (clear) return
@@ -359,6 +363,14 @@ export function keysSynth(ctx:AudioContext,bus:AudioNode,expired?:()=>void) {
     if(closed)return
     for(const voice of pool)if(voice.oneShot)voice.end(ctx.currentTime,0,true)
   }
+  // Released oscillators and pad samples leave current before they stop.
+  // Keep the source channel until cleanup, including overlapping retriggers.
+  function stopMidiTails(channelIndex?:number) {
+    if(closed)return
+    const now=ctx.currentTime
+    for(const voice of pool)if(voice.released&&voice.channelIndex!==undefined&&
+      (channelIndex===undefined||voice.channelIndex===channelIndex))voice.end(now,0,true)
+  }
   function panic() {
     if (closed) return
     const now=ctx.currentTime
@@ -387,7 +399,7 @@ export function keysSynth(ctx:AudioContext,bus:AudioNode,expired?:()=>void) {
     } else if (event.type==='on') {
       if (!(event.tone.velocity>0)) {current.get(event.id)?.end(now,0,false);return}
       target(master.gain,.9,now,.002)
-      start(event.id,event.tone,event.pad,event.program)
+      start(event.id,event.tone,event.pad,event.program,event.channelIndex)
     } else {
       const v=current.get(event.id)
       if (v) {v.tone=event.tone;v.update(v.tone,now)}
@@ -402,5 +414,5 @@ export function keysSynth(ctx:AudioContext,bus:AudioNode,expired?:()=>void) {
     drums.clear()
     knobs.clear()
   }
-  return {send,preset,panic,stopPads,dispose,sounding:(id:string)=>current.has(id)}
+  return {send,preset,panic,stopPads,stopMidiTails,dispose,sounding:(id:string)=>current.has(id)}
 }

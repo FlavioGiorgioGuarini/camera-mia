@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import {Box3,Group,MeshStandardMaterial,PlaneGeometry,Vector3} from 'three'
-import {canvasSail,trimSkiff,spareSail} from '../src/lib/crossing/rigging.ts'
+import {Box3,Group,Line3,MeshStandardMaterial,PlaneGeometry,Vector3,Vector4} from 'three'
+import {canvasSail,skiffCourse,skiffRail,skiffSkin,trimSkiff,spareSail} from '../src/lib/crossing/rigging.ts'
 import {waterGrid,level} from '../src/lib/crossing/ocean.ts'
 import {ferryman} from '../src/lib/crossing/ferryman.ts'
 
@@ -92,3 +92,103 @@ for(const hz of [30,60]){
  console.log('Tender',hz,'vs 120Hz',deviation.toFixed(6))
  assert(deviation<.035)
 }
+
+// Preserve the two original 24 x 4 grids. The only open contour is the
+// gunwale, with opposite winding on every shared edge below the rail.
+const edges=new Map()
+const port=skiffSkin(-1),starboard=skiffSkin(1)
+let triangles=0,vertices=0
+for(const g of [port,starboard]){
+ const p=g.attributes.position
+ const key=Array.from({length:p.count},(_,i)=>new Vector3().fromBufferAttribute(p,i).toArray().join(','))
+ vertices+=p.count;triangles+=g.index.count/3
+ for(let j=0;j<g.index.count;j+=3)for(let k=0;k<3;k++){
+  const a=key[g.index.getX(j+k)],b=key[g.index.getX(j+(k+1)%3)]
+  const id=a<b?a+':'+b:b+':'+a
+  const edge=edges.get(id)??{n:0,sign:0}
+  edge.n++;edge.sign+=a<b?1:-1;edges.set(id,edge)
+ }
+}
+assert.equal(vertices,250);assert.equal(triangles,384)
+let boundary=0
+for(const [id,edge] of edges){
+ if(edge.n===1){
+  assert(id.split(':').every(k=>Number(k.split(',')[1])>.2199),'gap at keel or stem')
+  boundary++
+ }else assert(edge.n===2&&edge.sign===0,'reversed or overlapping hull faces')
+}
+assert.equal(boundary,48)
+
+// Measure to the chords used by the tube, including between plank nodes.
+const rail=skiffRail(port,starboard),loop=rail.parameters.path.getSpacedPoints(40)
+assert(rail.parameters.closed&&rail.index.count/3===400&&rail.attributes.position.count<=252)
+const chords=loop.slice(1).map((b,i)=>new Line3(loop[i],b))
+const query=new Vector3(),nearest=new Vector3()
+let gap=0
+for(const {attributes:{position:p}} of [port,starboard])for(let i=0;i<24;i++){
+ const a=new Vector3().fromBufferAttribute(p,i),b=new Vector3().fromBufferAttribute(p,i+1)
+ for(let j=0;j<=20;j++){
+  query.lerpVectors(a,b,j/20)
+  let d=Infinity
+  for(const chord of chords)d=Math.min(d,chord.closestPointToPoint(query,true,nearest).distanceTo(query))
+  gap=Math.max(gap,d)
+ }
+}
+assert(gap<.003)
+console.log('Signal boat gunwale, maximum centreline offset (m)',gap)
+
+// Compare travel to the horizontal projection of the actual rolled bow.
+// Sample four possible last signals in landscape/portrait and both modes.
+let slip=0,previous=0,steps=0,maxSlip=0,maxStern=0,maxTurn=0,peak=0,maxPose=0,freeboard=1,draft=1
+const point=new Vector3()
+for(const portrait of [0,1])for(const motion of [1,.14])for(const launch of [30,40,50,59]){
+ const scale=1-.272*portrait
+ let reference
+ for(const hz of [120,60,30,18]){
+  const skiff=new Group(),trim=trimSkiff(),trail=new Vector4(),log=[]
+  const axis=new Vector3()
+  let prior
+  for(let i=-hz;i<=12*hz;i++){
+   const t=launch+i/hz
+   const yaw=skiffCourse(skiff,trail,t,i<0?undefined:launch,portrait,motion)
+   trim(skiff,t,1/hz,motion,yaw)
+   const {x,y,z}=skiff.position
+   const span=Math.hypot(trail.z,trail.w)
+   if(i<=0)assert(x===6.7*scale&&z===-18&&span===0)
+   if(i>=10*hz)assert(Math.abs(x-22.7*scale)<1e-8&&z===-41)
+   if(i>=11.76*hz)assert(span===0)
+   if(i%(hz/6)===0)log.push(x,y,z,skiff.rotation.x,yaw,skiff.rotation.z)
+   if(i>0){
+    axis.set(1,0,0).applyQuaternion(skiff.quaternion)
+    if(i<=10*hz){
+     const course=Math.atan2(prior.z-z,x-prior.x)
+     const actual=Math.atan2(-axis.z,axis.x)
+     const old=.27+.14*Math.sin(t*.41)*motion
+     previous+=Math.abs(Math.sin(Math.atan2(23,16*scale)-old))
+     const lateral=Math.abs(Math.sin(course-actual))
+     slip+=lateral;maxSlip=Math.max(maxSlip,lateral);steps++
+    }
+    if(span>.3){
+     maxStern=Math.max(maxStern,Math.hypot(trail.x-x+1.36*axis.x,trail.y-z+1.36*axis.z))
+     peak=Math.max(peak,span)
+     assert(trail.z*axis.x+trail.w*axis.z<0,'wake ahead of bow')
+    }
+    maxTurn=Math.max(maxTurn,Math.abs(yaw-prior.yaw)*hz)
+    // Test the undisturbed swell before the breaking wall is raised.
+    if(t<65)for(const s of [-1,0,1]){
+     point.set(1.71*.84*s,-.61+.1*s*s,0).applyQuaternion(skiff.quaternion).add(skiff.position)
+     draft=Math.min(draft,level(point.x,point.z,t)-point.y)
+     point.set(1.71*s,.22+.22*s*s,0).applyQuaternion(skiff.quaternion).add(skiff.position)
+     freeboard=Math.min(freeboard,point.y-level(point.x,point.z,t))
+    }
+   }
+   prior={x,z,yaw}
+  }
+  reference??=log
+  for(let k=0;k<log.length;k++)maxPose=Math.max(maxPose,Math.abs(log[k]-reference[k]))
+ }
+}
+assert(slip/steps<.004&&maxSlip<.03&&maxTurn<.47&&maxPose<.02)
+assert(peak>7&&peak<8.5&&maxStern<.038)
+assert(draft>.05&&freeboard>.17)
+console.log('Signal boat',{vertices,triangles,steps,old:previous/steps,slip:slip/steps,maxSlip,maxStern,peak,maxPose,draft,freeboard})

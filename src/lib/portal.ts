@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {beads,impulses,silver,waveVertex} from './mercury.ts'
 import {reach,liquidLayer} from './sluice.ts'
+import {liquidPicker} from './liquid-picker.ts'
 
 // A view through the mercury, authored entirely in this material. Nothing from
 // the campaign (including its audio and sky shaders) is needed in the studio.
@@ -8,6 +9,7 @@ const fragment=`
 varying vec2 st;
 varying vec3 world,screen;
 varying vec4 slope;
+varying vec2 wakeSlope;
 uniform float time,approach,dive;
 uniform vec3 opening;
 ${silver}
@@ -151,9 +153,17 @@ void main(){
   // The scene follows the incident ray in mirror coordinates. Refraction
   // is strongest next to the curled lip and settles towards the centre.
   vec2 vista=p*.29+dir.xy/max(.43,-dir.z)*.59+vec2(0.,.022)+slope2*(.006+.066*smoothstep(-.18,.0,rim));
+  // A touch bends the distant view through the clear centre as well.
+  // Fade back into the existing refraction at the steep metal lip.
+  float inner=1.-smoothstep(-.19,-.014,rim);
+  vec2 bend=wakeSlope*inversesqrt(1.+dot(wakeSlope,wakeSlope));
+  vista+=.026*inner*bend;
   float window=1.-smoothstep(.64,.92,dive);
   float pixel=max(length(dFdx(vista)),length(dFdy(vista)));
   vec3 horizon=signalBoat(vista,passage(vista),pixel);
+  float fresnel=dot(bend,bend)*inner;
+  horizon=mix(horizon,metal,.41*fresnel);
+  horizon+=ice*fresnel*(.13+.42*max(0.,bend.y));
   float mask=1.-smoothstep(-.065,.001,rim);
   color=mix(metal,horizon,window*mask);
   color+=window*ice*(.21*exp(-abs(rim)*12.)+1.6*exp(-abs(rim)*127.));
@@ -181,8 +191,14 @@ export function pool(parent:T.Group,lite:boolean,reduced:boolean){
   defines:lite?{LIGHT:1}:{},side:T.DoubleSide,
   vertexShader:waveVertex,fragmentShader:fragment
  })
- const grid=(low:boolean)=>new T.PlaneGeometry(.612,1.12,low?48:96,low?88:176)
+ const grid=(low:boolean)=>{
+  const mesh=new T.PlaneGeometry(.612,1.12,low?48:96,low?88:176)
+  // waveVertex limits displacement to 8 mm ±31 mm, rails included.
+  mesh.boundingBox=new T.Box3(new T.Vector3(-.306,-.56,-.023),new T.Vector3(.306,.56,.039))
+  return mesh
+ }
  const film=new T.Mesh(grid(lite),surface)
+ liquidPicker(film)
  film.layers.enable(liquidLayer)
  film.position.z=.006;film.userData.liquid=true;parent.add(film)
  const spray=beads(parent,lite,lighting)

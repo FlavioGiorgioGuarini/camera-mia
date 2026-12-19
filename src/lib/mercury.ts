@@ -25,6 +25,7 @@ export const waveVertex=`
  varying vec2 st;
  varying vec3 world,screen;
  varying vec4 slope;
+ varying vec2 wakeSlope;
  uniform float time,approach,dive;
  uniform vec3 wake[4];
  vec4 relief(vec2 uv){
@@ -62,6 +63,7 @@ export const waveVertex=`
   float phase=kCap*front-t*1.6;
   h+=crest+cap*cos(phase);
   g-=radial*(98.*front*crest+cap*(kCap*sin(phase)+18.*front*cos(phase)));
+  vec2 base=g;
   for(int i=0;i<4;i++){
    vec3 touch=wake[i];
    if(touch.z>=2.6)continue;
@@ -81,6 +83,7 @@ export const waveVertex=`
   float free=pin.x*pin.y;
   vec2 pull=-sign(uv)*(6./.18)*w*(1.-w)*pin.yx;
   vec2 grad=free*(1.-k*k)*g*aspect+h*pull;
+  wakeSlope=free*(1.-k*k)*(g-base)*aspect/vec2(.306,.56);
   return vec4(grad/vec2(.306,.56),free*h,free);
  }
  void main(){

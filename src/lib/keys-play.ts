@@ -44,6 +44,7 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
   display(names.slice(-4).join(' · '))
  }
  const notes:Notes={
+  cutTails(channelIndex){synth?.stopMidiTails(channelIndex)},
   wheel(channel,bend){
    // The global LX wheel drives the visual model. The decoder already
    // bends its own channel, independently of any virtual notes.
@@ -74,7 +75,7 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
    const lower=zoned&&channel===undefined&&split&&tone.key-offset<point
    const useB=lower||zoned&&(channel===lxZones.layerChannel||channel===lxZones.splitChannel)
    active.set(name,tone)
-   synth?.send({type:'on',id:name,tone,pad,program:useB?secondary:program})
+   synth?.send({type:'on',id:name,tone,pad,program:useB?secondary:program,channelIndex})
    if(zoned&&channel===undefined&&layer&&!lower){
     doubled.add(name)
     synth?.send({type:'on',id:'layer:'+name,tone,program:secondary})

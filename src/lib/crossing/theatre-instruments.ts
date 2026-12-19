@@ -2,6 +2,7 @@ import * as T from 'three'
 import {Plate} from './club-print.ts'
 import {mapleBridge,shaft,soundHoles,soundbox} from './theatre-lutherie.ts'
 import {pianoNote} from './theatre-score.ts'
+import {bindScore,spread} from './theatre-stand.ts'
 
 const {PI,sin,cos}=Math
 const black=0x171418,iron=0x35323a,ebony=0x231819,brass=0xc8994b,glint=0xf5d58b,paper=0xffefd8
@@ -112,11 +113,17 @@ export const drumScale=1.26,headHeight=.848,feltRadius=.027,stickLength=.41
 
 // Share the footprint with the stage shadows. Shearing a vertical taper
 // gives the brace a flat sole instead of balancing it on a skewed cap.
-export const tripod=Array.from({length:3},(_,i)=>[.153*cos(i*2*PI/3),.153*sin(i*2*PI/3)])
+// Keep one foot towards the chair so the other two stay on the narrow treads.
+export const tripod=Array.from({length:3},(_,i)=>{
+ const a=i*2*PI/3+.73
+ return [.153*cos(a),.153*sin(a)]
+})
 export const kettleFeet=[[.32,0],[0,.32],[-.32,0],[0,-.32]]
 export const pianoX=-4.52,pianoZ=-14.63,pianoFeet=[[.25,.586],[.25,-.59],[2.25,-.376]]
 function brace(p:Plate,x:number,z:number,h:number,inset:number,r:number){
- const leg=new T.CylinderGeometry(r,r*1.52,h,6)
+ // On a tripod the pole encloses the upper ring and the deck closes
+ // the sole. The off-axis timpani supports still need their caps.
+ const leg=new T.CylinderGeometry(r,r*1.52,h,6,1,inset===1)
  leg.applyMatrix4(new T.Matrix4().makeShear(0,0,-x*inset/h,-z*inset/h,0,0))
  p.put(leg,black,0,x*(1-inset*.5),h*.5,z*(1-inset*.5))
 }
@@ -219,19 +226,17 @@ export function wind(kind:'horn'|'flute'|'reed'|'drum',high:boolean){
 
 export function stand(high:boolean){
  const b=new Plate()
- b.tube([0,0,0],[0,.847,0],.013,iron)
+ b.tube([0,0,0],[0,.847,0],.013,iron,0,.013,high?8:6)
  for(const [x,z] of tripod)brace(b,x,z,.16,1,.011)
+ b.tube([-.049,.845,.004],[.049,.845,.004],.027,brass,0,.027,high?10:6)
  b.put(new T.BoxGeometry(.417,.315,.014),black,0,0,.9,0,.37)
- b.box(0,.751,-.086,.416,.012,.069,iron)
- for(const s of [-1,1]){
-  b.put(new T.BoxGeometry(.184,.278,.008),paper,0,s*.094,.909,-.014,.37,-s*.05)
-  if(high)for(let i=0;i<5;i++){
-   const y=.813+i*.045
-   for(const k of [-1,0,1])b.box(s*.094,y+.006*k,-.025+(y-.909+.006*k)*.388,.151,.0014,.001,ebony)
-   for(const k of [-1,1])b.box(s*.094+k*.042,y+.004*sin(i),-.026+(y-.909)*.388,.009,.006,.003,ebony)
-  }
+ b.box(0,.754,-.086,.416,.012,.074,iron)
+ if(high){
+  b.box(0,.758,-.125,.416,.013,.005,brass)
+  b.tube([0,.672,0],[0,.691,0],.019,brass)
  }
- return carved(b)
+ b.put(spread(high),paper,1)
+ return bindScore(b.bake())
 }
 
 export function podium(parent:T.Group,mat:T.Material){

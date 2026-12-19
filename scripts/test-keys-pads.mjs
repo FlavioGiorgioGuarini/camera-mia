@@ -220,5 +220,55 @@ assert.deepEqual([...fast.visible.keys()],[50])
 fast.off('final',.45)
 assert(!fast.visible.size)
 fast.close()
+// Exercise the hardware decoder, visible key state and synth together.
+// A mode switch ends the old chord without individual Note Off messages.
+for(const id of ['m','rise','lx']){
+  const player=keysPlay(id,()=>({ctx,bus:node()}),stage,()=>{},1)
+  await player.plug(options,x=>assert.equal(x,'connected'))
+  for(const mode of [124,125,126,127]){
+    const start=osc.length
+    for(const key of [60,64,67])send(0x91,key,100)
+    const voices=osc.slice(start)
+    assert.equal(voices.length,6)
+    send(0xb1,mode,mode===126?1:0)
+    send(0x92,62,90);send(0x82,62,60)
+    assert.equal(player.active.size,0)
+    assert.equal(player.visible.size,0)
+    assert.ok(voices.every(o=>o.cut>ctx.currentTime+.017&&o.cut<=ctx.currentTime+3.8))
+  }
+  // Released voices are no longer in the active map. Cut the old tail
+  // and a retrigger on channel 2, preserving the other input and touch.
+  send(0x91,65,112);send(0x81,65,0)
+  const tail=osc.at(-2)
+  send(0x91,65,112)
+  const repeat=osc.at(-2)
+  send(0x92,66,100);send(0x82,66,0)
+  const other=osc.at(-2),otherStop=other.cut
+  player.virtual('finger',69);player.off('finger',.5)
+  const finger=osc.at(-2),fingerStop=finger.cut
+  ctx.currentTime+=.02
+  const stop=ctx.currentTime+.017
+  assert.ok(tail.cut>stop)
+  send(0xb1,120,0)
+  assert.equal(tail.cut,stop);assert.equal(repeat.cut,stop)
+  assert.equal(other.cut,otherStop);assert.equal(finger.cut,fingerStop)
+  send(0xb0,120,0)
+  assert.equal(other.cut,id==='lx'?otherStop:stop)
+  if(id==='lx'){
+    const key=lxPads[0][0]
+    send(0x99,key,100);send(0x89,key,0)
+    const pad=hits.at(-1)
+    send(0xb1,120,0);assert.equal(pad.cut,undefined)
+    send(0xb9,120,0);assert.equal(pad.cut,stop)
+  }
+  ctx.currentTime+=.005
+  send(0xb1,120,0)
+  assert.equal(tail.cut,stop);assert.equal(repeat.cut,stop)
+  player.unplug()
+  assert.equal(other.cut,id==='lx'?ctx.currentTime+.017:stop)
+  assert.equal(finger.cut,fingerStop)
+  player.close()
+}
+console.log('PASS · 3 instruments × 4 channel modes, scoped MIDI tails and pad cut')
 unit.dispose()
 console.log('PASS · LX88+ · 32 routes, 24 pad sounds, split + layer, zone lamps, MIDI 1/2/3/10, sustain, polyphony and cleanup')

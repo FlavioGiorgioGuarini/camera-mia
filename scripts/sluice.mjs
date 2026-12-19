@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert'
-import { Group, PerspectiveCamera, Vector2 } from 'three'
+import { Group, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three'
 import { liquidLayer, gateClock, opening, rendezvous } from '../src/lib/sluice.ts'
 import { impulses } from '../src/lib/mercury.ts'
 import { pool } from '../src/lib/portal.ts'
@@ -86,6 +86,26 @@ for (const still of [false,true]) {
   assert.equal(fields.time.value,still ? .5 : .6)
   assert.equal(fields.wake.value[0].z,still?9:.1)
   assert.equal(drops.count,20)
+  // The axis-aligned case has no cell boundary crossing in either axis.
+  // The ray must also stop at the edge for a skim along the surface.
+  const cast=new Raycaster(new Vector3(0,0,.8),new Vector3(0,0,-1),0,1)
+  const direct=cast.intersectObject(film)
+  assert.equal(direct.length,1)
+  assert(direct[0].uv.distanceTo(new Vector2(.5,.5))<1e-6)
+  cast.far=direct[0].distance-.0001
+  assert.equal(cast.intersectObject(film).length,0)
+  cast.near=direct[0].distance+.0001;cast.far=2
+  assert.equal(cast.intersectObject(film).length,0)
+  cast.near=0
+  cast.set(new Vector3(-1,0,.038),new Vector3(1,0,0))
+  assert.equal(cast.intersectObject(film).length,0)
+  cast.set(new Vector3(0,0,.044),new Vector3(0,0,-1))
+  assert.equal(cast.intersectObject(film).length,1)
+  cast.set(new Vector3(-.2,.1,-.3),new Vector3(0,0,1))
+  const back=cast.intersectObject(film)[0]
+  assert(back&&back.object===film&&Math.abs(back.point.x+.2)<1e-7)
+  cast.ray.origin.x=.31
+  assert.equal(cast.intersectObject(film).length,0)
   panel.quality(false)
   assert.equal(drops.count,42)
   assert.equal(film.geometry.parameters.widthSegments,96)

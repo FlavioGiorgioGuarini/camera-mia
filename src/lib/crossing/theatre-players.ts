@@ -7,6 +7,7 @@ import {actionAt,bowed,carved,grand,neckBack,noteZ,pit,podium,stand,wind,rise,st
  windFinish,fluteLip,lipDepth,mouthCup,buttons,drumScale,headHeight,feltRadius,stickLength,
  tripod,kettleFeet,pianoX,pianoZ,pianoFeet} from './theatre-instruments.ts'
 import {codaStart,pianoNote,quarter} from './theatre-score.ts'
+import {standFinish} from './theatre-stand.ts'
 import {flavioMark,type TheatreCue} from './theatre-cues.ts'
 import {flavioPortrait,readerEyes,readerHead} from './theatre-portrait.ts'
 import {concertCoat,deskHead} from './theatre-desks.ts'
@@ -708,7 +709,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  risers.position.y=pit;stage.add(risers)
  const n=players.length
  const chairs=batch('Sedie',chair(),n,stage,satin,false)
- const desks=batch('Leggii',stand(high),n,stage,satin,false)
+ const desks=batch('Leggii',stand(high),n,stage,standFinish(high),false)
  const legs=[false,true].map(a=>batch('Pantaloni e scarpe',lower(a),n*2,cast,satin,false))
  const lowStrings=players.filter(p=>p.role==='bass'||p.role==='cello')
  const pins=batch('Puntali',new T.CylinderGeometry(.006,.006,1,6),lowStrings.length*8,stage,warm,false)
@@ -718,7 +719,10 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
   const {space,role,lift,index}=p
   if(!lift)put(chairs,space)
   if(role==='drum')place(percussion,space,0,0,.494,0,0,0,1,drumScale,1)
-  else if(role!=='piano'&&index>1&&index%2===0)place(desks,space,role==='maestro'?0:.349,0,role==='maestro'?.313:.626,0,-.22)
+  else if(role!=='piano'&&index>1&&index%2===0){
+   const x=role==='maestro'?0:.349,z=role==='maestro'?.313:.626
+   place(desks,space,x,0,z,0,Math.atan2(x,z))
+  }
   if(role==='cello'||role==='bass'){
    const height=lift?.562:.219
    place(pins,space,0,height/2,lift?.314:.418,0,0,0,1,height,1,0x88868b)
@@ -931,7 +935,11 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
      place(sticks,space,s*.1,skinY+(.009+feltRadius)*.5,.478,tilt,0,0,1,stickLength,1,brass)
      place(felt,space,s*.1,skinY+feltRadius,.478+stickLength*.5*sin(tilt),0,0,0,1,1,1,shirt)
     }
-    if(lead)place(sticks,space,0,.765,.236,0,0,PI/2,1,.35,1,shirt)
+    if(lead){
+     // Rest both ends of the tapered, seven-sided stick on the tray.
+     const edge=sin(4*PI/7),tilt=Math.atan(.004*edge/batonLength)
+     place(sticks,space,0,.760+.007*edge*cos(tilt),.214,0,0,PI/2+tilt,1,batonLength,1,shirt)
+    }
    }
    const t=(lead&&frozen?15:time)+p.phase,wave=sin(t*1.62)*.006*movement
    const entry=keys||lead?0:low?4:role==='violin'?12:role==='horn'||drum?16:8

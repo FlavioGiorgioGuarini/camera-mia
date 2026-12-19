@@ -103,7 +103,7 @@ varying vec3 surface,normalWater,keel;
 varying vec4 breaker;
 uniform float immersion;
 uniform mat4 toSkiff;
-uniform vec4 mastLight;
+uniform vec4 mastLight,sternTrail;
 void main(){
  float hull=.96*(1.-.89*sq(keel.z/2.63))*clamp(.716+.495*(keel.y-.022*keel.z*keel.z),.59,1.07);
  float border=abs(keel.x)-hull;
@@ -111,12 +111,21 @@ void main(){
  // Match the second hull's flared sides in its moving local frame. The
  // white fringe follows the waterline even while the mast rolls.
  vec3 boat=(toSkiff*vec4(surface,1.)).xyz;
- float u=clamp((boat.y+.49-.22*sq(boat.x/1.71))/.71,0.,1.);
- float alongHull=abs(boat.x)/(1.71*(.84+.16*u));
- float gap=abs(boat.z)-(.04+(.23+.35*u)*(1.-sq(alongHull)));
- if(alongHull<1.&&gap<0.&&boat.y<.22+.22*sq(alongHull))discard;
- float contact=(1.-smoothstep(.0,.32,abs(gap)))*(1.-smoothstep(.92,1.08,alongHull));
- contact*=1.-smoothstep(.21,.56,abs(boat.y+.11));
+ float contact=0.;
+ if(abs(boat.x)<1.86&&abs(boat.z)<.96){
+  float u=clamp((boat.y+.49-.22*sq(boat.x/1.71))/.71,0.,1.);
+  float alongHull=abs(boat.x)/(1.71*(.84+.16*u));
+  // Refine the height at the flared stem using its narrower lower beam.
+  u=clamp((boat.y+.49-.22*sq(alongHull))/.71,0.,1.);
+  alongHull=abs(boat.x)/(1.71*(.84+.16*u));
+  float h=sq(alongHull);
+  float bilge=clamp((boat.y+.61-.1*h)/(.12+.12*h),0.,1.);
+  float tip=.04*clamp(12.*(1.-alongHull),0.,1.);
+  float gap=abs(boat.z)-bilge*(tip+(.23+.35*u)*(1.-h));
+  if(alongHull<1.&&gap<0.&&boat.y<.22+.22*h)discard;
+  contact=(1.-smoothstep(.0,.32,abs(gap)))*(1.-smoothstep(.92,1.08,alongHull));
+  contact*=1.-smoothstep(.21,.56,abs(boat.y+.11));
+ }
  vec3 eye=normalize(cameraPosition-surface);
  float dist=length(surface-cameraPosition);
  float storm=powerUp(),rise=breaker.x;
@@ -168,6 +177,22 @@ void main(){
  C=mix(C,front,smoothstep(.016,.54,rise));
  float white=clamp(tongue*lace*.86+veil*(.18+.45*spray)+breaker.y*.16,0.,1.);
  float wake=(1.-smoothstep(0.,.42,abs(border)))*(1.-smoothstep(2.31,2.88,abs(keel.z)));
+ // Two broken foam lines on the displaced sea itself. Length also
+ // controls intensity, fading the wake in still water and at rest.
+ float span2=dot(sternTrail.zw,sternTrail.zw);
+ if(span2>.09){
+  vec2 rel=surface.xz-sternTrail.xy;
+  float trail=dot(rel,sternTrail.zw)/span2;
+  if(trail>0.&&trail<1.&&dot(rel,rel)<span2+5.){
+   float crosswake=length(rel-trail*sternTrail.zw);
+   float reach=trail*sqrt(span2);
+   float arm=abs(crosswake-.19-reach*.217+(froth-.5)*.24);
+   float fan=1.-smoothstep(.025,.205+.21*trail,arm);
+   float wash=(1.-smoothstep(.0,.34+.43*trail,crosswake))*(1.-trail);
+   float wet=smoothstep(.09,16.,span2)*smoothstep(.0,.09,trail)*(1.-smoothstep(.38,1.,trail));
+   contact+=(.84*fan+.37*wash)*wet*(1.-rise);
+  }
+ }
  white+=smoothstep(.61,.8,froth+.095*shore)*.54+smoothstep(.28,.65,froth)*(wake*.64+contact*.76);
  C=mix(C,vec3(.64,.79,.84)*(.51+.42*q.y+.13*capillary.x),min(1.,white));
  C=mix(C,sky(-eye)*(1.-storm*.63),smoothstep(19.,116.,dist)*.87);
@@ -262,9 +287,9 @@ export function waterGrid(high:boolean){
  grid.boundingSphere=new T.Sphere(new T.Vector3(),45*Math.SQRT2)
  return grid
 }
-export function openWater(scene:T.Scene,boat:T.Group,toSkiff:T.Matrix4,high:boolean,tm:{value:number},mastLight:T.Vector4){
+export function openWater(scene:T.Scene,boat:T.Group,toSkiff:T.Matrix4,high:boolean,tm:{value:number},mastLight:T.Vector4,sternTrail=new T.Vector4(0,0,0,0)){
  const wall={value:-120},toKeel={value:new T.Matrix4()},immersion={value:0},pixels={value:0}
- const veil={value:1},uniforms={...windSea(!high),tm,veil,wall,toKeel,toSkiff:{value:toSkiff},mastLight:{value:mastLight},immersion,pixels}
+ const veil={value:1},uniforms={...windSea(!high),tm,veil,wall,toKeel,toSkiff:{value:toSkiff},mastLight:{value:mastLight},sternTrail:{value:sternTrail},immersion,pixels}
  const sea=new T.Mesh(waterGrid(high),new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:oceanVertex,fragmentShader:oceanFragment}))
  sea.frustumCulled=false;scene.add(sea)
  const spray=new T.BufferGeometry(),pts=new Float32Array((high?17200:5900)*3)

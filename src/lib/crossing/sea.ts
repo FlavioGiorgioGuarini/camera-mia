@@ -15,7 +15,7 @@ import dialogue from './dialogue.json'
 import {base} from '../catalog'
 
 import {noise,sky,openWater} from './ocean'
-import {canvasSail,spareSail,trimSkiff} from './rigging'
+import {canvasSail,skiffCourse,skiffRail,skiffSkin,spareSail,trimSkiff} from './rigging'
 const skyFragment=noise+sky+`
 varying vec3 v;uniform float tm;
 void main(){
@@ -104,8 +104,8 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
  }
  yield
  const skiff=new T.Group(),trim=trimSkiff(),toSkiff=new T.Matrix4()
- const mastLight=new T.Vector4()
- const waves=openWater(s,boat,toSkiff,w.high,tm,mastLight)
+ const mastLight=new T.Vector4(),sternTrail=new T.Vector4(0,0,0,0)
+ const waves=openWater(s,boat,toSkiff,w.high,tm,mastLight,sternTrail)
  yield
  const dive=undertow(s,c,boat,lamp,light,w.high)
  yield
@@ -117,14 +117,9 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
  // Tapered hull, stays, a reefed sail and an old cage lantern on the other boat.
  const framing:T.BufferGeometry[]=[]
  const stay=(p:T.Vector3[],r:number)=>framing.push(new T.TubeGeometry(new T.CatmullRomCurve3(p),20,r,5))
+ const port=skiffSkin(-1),starboard=skiffSkin(1)
+ framing.push(port,starboard,skiffRail(port,starboard))
  for(const side of [-1,1]){
-  const skin=new T.PlaneGeometry(1,1,24,4),p=skin.attributes.position
-  for(let i=0;i<p.count;i++){
-   const x=p.getX(i)*2,k=p.getY(i)+.5
-   p.setXYZ(i,1.71*x*(.84+.16*k),-.49+.71*k+.22*x*x,side*(.04+(.23+.35*k)*(1-x*x)))
-  }
-  skin.computeVertexNormals();framing.push(skin)
-  stay([v(-1.69,.448,.04*side),v(0,.224,.62*side),v(1.69,.448,.04*side)],.038)
   stay([v(side*1.6,.416,0),v(side*.84,1.11,0),v(0,2.13,0)],.014)
   stay([v(side*.138,2.21,0),v(side*.15,2.4,0),v(side*.137,2.53,0)],.014)
  }
@@ -155,12 +150,9 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
  function signals(t:number,dt:number,press:boolean){
   const window=calls.findIndex(x=>t>=x&&t<x+4.4)
   const ready=window>=0&&answer!==window&&received<3
-  const returning=received===3?T.MathUtils.smoothstep(t,lastResponse,lastResponse+10):0
-  skiff.position.set(6.7+returning*16,0,-18-returning*23)
-  // Leave daylight between the signal mast and the ferryman in portrait.
-  skiff.position.x*=1-.272*portrait
   const motion=w.reduced?.14:1
-  trim(skiff,t,dt,motion)
+  const yaw=skiffCourse(skiff,sternTrail,t,received===3?lastResponse:undefined,portrait,motion)
+  trim(skiff,t,dt,motion,yaw)
   skiff.updateMatrixWorld()
   toSkiff.copy(skiff.matrixWorld).invert()
   billow(t,motion)

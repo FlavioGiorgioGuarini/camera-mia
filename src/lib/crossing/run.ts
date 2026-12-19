@@ -25,6 +25,7 @@ import {stagePreferences,stageMenu} from './stage-menu'
 import {printCaption} from './stage-caption'
 import {labels} from './messages'
 import {texts} from '../catalog'
+import {base} from '../base'
 import {chapters,chapterNumber,checkpointSlot,type Visit} from './chapters'
 type Options={phoneLook?:boolean;replay?:boolean;hold?:Promise<void>;onVisible?:()=>void;lang:string;lite:boolean;reduced:boolean;low:boolean;volume:number;music:boolean;onExit:()=>void;onMac:()=>void;setVolume:(v:number)=>void;visit:Visit}
 function release(scene:T.Scene){
@@ -718,6 +719,17 @@ export function run(host:HTMLElement,o:Options){
    // Overlap scene construction, first uploads and voice decoding. The
    // mixer stays paused until resume(), including lines queued on entry.
    const voice=sound.narration(chapter).catch(()=>{})
+   // A resumed line can start on the very first frame. Decode just the
+   // relevant artwork during assembly, never hold the scene for an image.
+   const phase=chapter===9?(visit.data as {phase?:string}|undefined)?.phase:undefined
+   if(preferences.prefs.props&&preferences.prefs.subtitles&&
+     (chapter===0||phase==='alarm'||phase==='incident'||phase==='resolve')){
+    for(const sheet of phase==='resolve'?['souvenir']:['props','souvenir']){
+     const image=new Image()
+     image.src=base+'stage/'+sheet+'.webp'
+     void image.decode?.().catch(()=>{})
+    }
+   }
    const module=await code
    if(token!==serial||signal.aborted)return
    const factory=chapter===1&&supplies?supplies:module

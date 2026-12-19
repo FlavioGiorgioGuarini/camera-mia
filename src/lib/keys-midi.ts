@@ -6,6 +6,7 @@ export type Notes={
  on:(id:string,tone:Tone,channelIndex?:number)=>void
  change:(id:string,tone:Tone)=>void
  off:(id:string,lift:number,panic?:boolean)=>void
+ cutTails?:(channelIndex?:number)=>void
  wheel?:(channelIndex:number,bend:number)=>void
  batch?:(apply:()=>void)=>void
 }
@@ -43,6 +44,7 @@ export function midiKeyboard(mpe:boolean,notes:Notes,control?:(ch:number,cc:numb
   if(mpe&&f.channel!==0)f.sustained={bend:bend(c),slide:c.slide,pressure:f.pressed??c.pressure}
  }
  function reset(){
+  notes.cutTails?.()
   for(const id of active.keys())release(id,0,true)
   for(let i=0;i<16;i++){
    if(channels[i].wheel)notes.wheel?.(i,0)
@@ -74,7 +76,11 @@ export function midiKeyboard(mpe:boolean,notes:Notes,control?:(ch:number,cc:numb
    control?.(i,a,b)
    switch(a){
     case 64:c.pedal=b>=64;break
-    case 120:case 123:
+    // Omni, Mono and Poly mode changes include All Notes Off. Like
+    // ordinary key releases they respect both pedals. All Sound Off
+    // also cuts already released tails on the addressed channel/zone.
+    case 120:case 123:case 124:case 125:case 126:case 127:
+     if(a===120)notes.cutTails?.(mpe&&i===0?undefined:i)
      for(const [k,f] of active)if(applies(i,f)){
       if(a===120)release(k,0,true)
       else lift(k,0)
@@ -98,6 +104,7 @@ export function midiKeyboard(mpe:boolean,notes:Notes,control?:(ch:number,cc:numb
    }
   }
   for(const [k,f] of active)if(applies(i,f)){
+   if(op===11&&a===121&&f.channel===i)delete f.pressed
    if(f.held!==undefined&&!channels[f.channel].pedal&&!(mpe&&channels[0].pedal))release(k,f.held)
    else if(!f.sustained||i===0||op===11&&(a===7||a===11||a===121))notes.change(k,tone(f))
   }
