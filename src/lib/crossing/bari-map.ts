@@ -56,6 +56,65 @@ function stoneMaterial(){
   }
   return m
 }
+
+// Pedestrian view only. lightStreet supplies the same world position used
+// for the horizon, so the courses turn the corners without another sampler.
+function streetStone(m:T.MeshStandardMaterial){
+  m.onBeforeCompile=s=>{
+    const face='varying vec4 vTower;\n'
+    s.vertexShader=face+s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+      vTower=vec4(0.);
+      // Only the two tall square tower drums have these spans. Send the
+      // horizontal station and width of each face, not the box diagonal.
+      if(instanceMatrix[1].y>20. && abs(normal.y)<.1){
+        vec2 span=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz));
+        if(min(span.x,span.y)>7.5 && max(span.x,span.y)<10.){
+          bool side=abs(normal.x)>.5;
+          float width=side?span.y:span.x;
+          vTower=vec4((side?position.z:position.x)*width,position.y+.5,width,instanceMatrix[1].y);
+        }
+      }`)
+    s.fragmentShader=face+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      vec3 axis=abs(cross(dFdx(vStreet),dFdy(vStreet)));
+      vec2 stone=axis.y>max(axis.x,axis.z)?vStreet.xz:vec2(axis.x>axis.z?vStreet.z:vStreet.x,vStreet.y);
+      vec2 block=stone*vec2(1.05,2.24);
+      // Filter the two directions separately. On a receding flank the
+      // narrow vertical joints can vanish while courses are still legible.
+      vec2 pixel=max(fwidth(block),vec2(.0001));
+      vec2 filterSize=min(vec2(.46),.5*pixel);
+      vec2 detail=1.-smoothstep(vec2(.28),vec2(.94),pixel);
+      float course=floor(block.y);
+      block.x+=.5*mod(course,2.)+.17*fract(course*.38197);
+      vec2 edge=fract(block+.5)-.5;
+      vec2 joint=vec2(.013,.029);
+      vec2 cover=min(edge+filterSize,joint)-max(edge-filterSize,-joint);
+      vec2 gap=detail*max(cover,vec2(0.))/(2.*filterSize);
+      float mortar=max(gap.x,gap.y);
+      float chip=fract(sin(dot(floor(block),vec2(41.8,53.27)))*3273.72)-.5;
+      float pores=fract(sin(dot(floor(stone*68.),vec2(19.2,73.1)))*824.39)-.5;
+      float shell=chip*detail.x*detail.y;
+      float lamina=(fract(.71*course)-.5)*detail.y;
+      float dust=pores*(1.-smoothstep(.007,.036,max(pixel.x,pixel.y)));
+      diffuseColor.rgb*=vec3(1.,.992,.98)+shell*vec3(.21,.246,.292)+.09*lamina+.15*dust;
+      diffuseColor.rgb*=1.-.57*mortar;
+      diffuseColor.rgb*=.57+.43*smoothstep(-.05,1.93,vStreet.y+.4*shell);
+      if(vTower.z>0.){
+        float u=abs(vTower.x),height=vTower.w,y=vTower.y*height;
+        float shoulder=.5*vTower.z-u-(.71+.12*(2.*mod(course,2.)-1.)*detail.y);
+        float aa=min(.43,.58*pixel.x);
+        float quoin=1.-smoothstep(-.02-aa,.02+aa,shoulder);
+        float seam=1.-smoothstep(.0,.08+aa,abs(shoulder));
+        // Deep cornices, a central pair of openings and their returned sill.
+        float ledge=min(abs(y-5.22),min(abs(y-height+4.37),abs(y-height+.49)));
+        float reveal=length(vec2(abs(u-.84),max(y-height+1.50,0.)))-.74;
+        float recess=max(height-3.25-y,reveal);
+        float sill=max(u-1.6,abs(y-height+3.41));
+        diffuseColor.rgb*=1.+.145*quoin-.23*seam-.36*(1.-smoothstep(.03,.54,ledge));
+        diffuseColor.rgb*=.67+.33*smoothstep(.0,.32,min(recess,sill));
+      }`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+      roughnessFactor=clamp(.839+.13*mortar+.127*shell+.08*dust,.68,1.);`)
+  }
+}
 function shade(additive:boolean){
   const n=48,bytes=new Uint8Array(4*n*n)
   for(let i=0;i<n*n;i++){
@@ -529,6 +588,14 @@ function masonry(){
           vec3 wall=diffuseColor.rgb*(1.-.33*shade);
           vec3 frame=vec3(.31,.245,.18)*(.68+.32*smoothstep(.627,.867,p.y));
           vec3 sky=mix(vec3(.016,.022,.03),vec3(.086,.126,.159),p.y);
+          #ifdef USE_AOMAP
+            // Return on the shaded jamb, upper reveal and the cast below the sill.
+            float under=max(abs(p.x-.467)-.227,abs(p.y-.127)*.75);
+            wall*=.61+.39*smoothstep(.0,.066,under);
+            float recess=max(.5-p.x-.165,p.y-.77);
+            frame*=1.24-.74*smoothstep(-.06,.023,recess);
+            sky*=.65+.54*smoothstep(.32,.68,p.x);
+          #endif
           vec3 bay=mix(wall,frame,reveal);
           bay=mix(bay,vec3(.029,.032,.029),glass);
           bay=mix(bay,sky*(1.-.62*smoothstep(.58,.8,p.y)),pane);
@@ -836,6 +903,10 @@ function piazza(a:Atelier,data:Data){
   // Centred on the same sills and spring lines as the original openings.
   function screen(x:number,y:number,z:number,w:number,h:number){
     const slats=w>2?3:2,span=w/slats,rise=h-w*.5
+    // Keep a dark return around the glass. The blue-grey pane catches the
+    // sky behind the grille, below the transom and clear of the arch.
+    put('box',0x35444b,x,y+rise*.46,z+.065,w*.845,rise*.875,.021)
+    wall(0x73604f,x,y-.208,z+.052,w*1.22,.136,.331)
     wall(0xab977e,x,y-.058,z+.15,w*1.32,.19,.57)
     put('box',0x675342,x,y+rise,z+.095,w,.093,.076)
     if(w<2)for(let i=1;i<slats;i++)put('box',0x736455,x-w/2+i*span,y+rise*.5,z+.091,.055,rise,.055)
@@ -888,9 +959,13 @@ function piazza(a:Atelier,data:Data){
     for(const k of [-1,1]){
       a.arch(k*.84,h-3.25,.06,1.22,2.36,.41)
       screen(k*.84,h-3.25,.06,1.22,2.36)
+      wall(cream,k*2.2,h-2.26,.076,.27,3.37,.29)
+      wall(cream,k*2.2,h-3.91,.148,.57,.265,.29)
     }
     a.shaft(milk,0,h-3.26,.34,.27,1.76)
-    if(a.high)a.arch(0,10.3,.06,.64,2.23,.32)
+    a.arch(0,10.3,.06,.64,2.23,.32)
+    wall(milk,0,10.248,.122,.97,.15,.47)
+    put('box',0x645541,0,11.251,.146,.057,1.902,.064)
     a.at('San Nicola',x0,z0,-pi/2)
   }
   put('ball',cream,0,22.94,.53,.52,.52,.28,'stone')
@@ -996,6 +1071,7 @@ function towns(a:Atelier,data:Data,path:Waypoint[],streetView:boolean){
     light.block(unpack(data.special['417998763']),16)
     light.block(unpack(data.special['418005660']),18.6)
     const map=light.bake()
+    streetStone(a.mat.stone)
     for(const surface of [mat,a.mat.stone,a.mat.paint,a.mat.metal])lightStreet(surface,map)
   }
   for(const [key,g] of blocks)g.end(a.root,mat,'Bari · '+key)

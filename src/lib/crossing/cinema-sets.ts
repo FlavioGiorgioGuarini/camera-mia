@@ -1,6 +1,7 @@
 import {base} from '../base.ts'
 import {clubFrame,danceCell} from './club-track'
 import {shutter} from './club-passage'
+import {catwalk} from './club-catwalk'
 import {doors} from './cinema-doors'
 import {gateZ,thresholdZ,lobbyExit,side,doorZ,hinge,spans,backZ} from './cinema-camera'
 import {puppet} from './cinema-puppet'
@@ -161,10 +162,10 @@ function ravePoster(parent:T.Group,high:boolean){
   const mat=new T.MeshBasicMaterial({map})
   const backdrop=new T.Mesh(new T.PlaneGeometry(13.18,6.59),mat)
   backdrop.position.set(-10.31,1.08,-25.5);parent.add(backdrop)
-  for(let i=0;i<4;i++){
-    const flyer=new T.Mesh(new T.PlaneGeometry(4.31,2.155),mat)
-    flyer.rotation.y=-PI/2;flyer.position.set(1.784,1.85,.88-i*5.52);parent.add(flyer)
-  }
+  const flyers=new T.InstancedMesh(new T.PlaneGeometry(4.31,2.155),mat,4)
+  const pose=new T.Matrix4().makeRotationY(-PI/2)
+  for(let i=0;i<4;i++)flyers.setMatrixAt(i,pose.setPosition(1.784,1.85,.88-i*5.52))
+  parent.add(flyers)
 }
 export function club(parent:T.Scene,high:boolean,prefs:World){
   const p=group(parent),b=new Batch(p,1100),crowd=dance(p,high,prefs)
@@ -178,33 +179,23 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
   b.put(0,black,0,-.18,-7,3.8,.36,28)
   ravePoster(p,high)
   // Narrow gantry with sight line over the floor.
+  catwalk(p,b,high)
   for(let i=0;i<27;i++){
     const z=5.5-i*.92
-    b.put(0,i%2?0x2d1f45:dark,0,.001,z,3.61,.024,.91)
-    for(const s of [-1,1]){
-      b.put(0,0x522d55,s*1.41,.016,z,.39,.016,.84)
-      for(let j=0;j<5;j++)b.put(0,black,s*1.41,.028,z+.16*(j-2),.23,.009,.038)
-      if(i%4===0)b.put(1,0x995875,s*.148,.019,z,.048,.009,.449,s*.74)
-    }
     if(i%3===1){
       b.put(0,black,1.74,4.24,z,.54,.29,2.79)
       b.put(0,black,-1.62,4.14,z,.45,.27,2.79)
       for(let k=0;k<8;k++)b.put(0,0x503054,-1.62,4.41,z+(k-4)*.35,.116,.48,.087,0,k%2?.82:-.82)
       for(let k=0;k<4;k++)b.put(1,i%2?0x55cec9:0xe67863,1.433,4.21,z+(k-2)*.36,.06,.12,.19)
     }
-    b.put(1,pink,1.73,.024,z,.04,.025,.91)
-    b.put(1,cyan,-1.69,.035,z,.025,.029,.88)
-    b.put(0,dark,-1.69,.535,z,.048,1.08,.055)
     if(i%3===0){
       b.put(0,black,1.77,2,z,.17,4,.28)
-      b.put(1,i%2?cyan:pink,1.668,2,z,.018,2.73,.055)
+      b.put(1,i%2?0x62d0cf:0xe54c66,1.668,2,z,.018,2.73,.055)
       b.put(0,black,-5.7,5.3,z,16,.47,.29)
       for(let j=0;j<4;j++)b.put(0,0x241d2c,-3.3-j*3.1,4.63,z,.36,.91,.39,0,.68,j*.43)
       b.put(1,cyan,-5.7,5.06,z,11,.05,.1)
     }
   }
-  for(const h of [.33,1.03])b.put(0,black,-1.69,h,-6.5,.075,.08,26)
-  b.put(1,cyan,-1.69,1.074,-6.5,.04,.017,26)
   for(const x of [-1.46,1.46])b.put(1,pink,x,1.72,-19,.09,3.44,.14)
   b.put(1,pink,0,3.45,-19,3.04,.08,.14)
   // A real opening onto the lobby, with opaque side returns.

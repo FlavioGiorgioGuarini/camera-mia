@@ -15,12 +15,13 @@ const map=new T.Color()
 // rotation, brow lift and lid closure, so seeking never replays a simulation.
 function sculpt(expressive=false){
  const positions:number[]=[],tri:number[]=[],colours:number[]=[]
- const jaw:number[]=[],brow:number[]=[],blink:number[]=[]
- function sample(x:number,y:number,z:number,c:Tint,j=0,b=0,l=0,protrude=0){
+ const jaw:number[]=[],brow:number[]=[],blink:number[]=[],strands:number[]=[]
+ function sample(x:number,y:number,z:number,c:Tint,j=0,b=0,l=0,protrude=0,across=0,along=0){
   positions.push(x,y,z)
   const {r,g,b:blue}=typeof c==='number'?map.setHex(c):c
   colours.push(r,g,blue)
   if(expressive){
+   strands.push(Math.round(across*65535),Math.round(along*65535))
    jaw.push(0,j,j*.196+protrude)
    brow.push(0,b,0)
    blink.push(0,l,abs(l)*.34)
@@ -48,6 +49,7 @@ function sculpt(expressive=false){
   g.setAttribute('color',new T.Float32BufferAttribute(colours,3))
   g.setIndex(tri);g.computeVertexNormals()
   if(expressive){
+   g.setAttribute('uv',new T.Uint16BufferAttribute(strands,2,true))
    g.morphTargetsRelative=true
    g.morphAttributes.position=[jaw,brow,blink].map((a,i)=>{
     const attr=new T.Float32BufferAttribute(a,3)
@@ -144,6 +146,12 @@ function features(b:Sculpt,high:boolean,female:boolean,solo:boolean){
   col.multiplyScalar((.79+.21*ease(z,-.026,.092))*shadeY*(1+.024*jitter))
   // Carry the roots into the skin itself where the crown meets the temples.
   const root=.057+.013*ease(z,.024,.094)-.102*(1-ease(z,-.078,.037))
+  if(!female&&y>.011){
+   // Extend the dark roots onto the forehead under each lock. This also
+   // leaves a soft contact shadow at the temples at low resolution.
+   const edge=.068-.024*ease(a,.037,.083)+.0023*sin(x*212)-.005*bell(x+.019,.013)
+   col.lerp(moustache,.84*ease(y,edge-.013,edge+.003)*ease(z,.012,.066))
+  }
   if(y>root)col.lerp(moustache,ease(y,root,root+.008))
   const jaw=-.0102*(1-ease(y,-.099,-.078))*ease(z,-.058,.064)
   const brow=.0037*bell(a-.027,.028)*bell(y-.013,.012)*ease(z,.04,.07)
@@ -263,12 +271,16 @@ function hair(b:Sculpt,high:boolean,female:boolean,solo:boolean){
  b.strip(high?66:42,rows,(u,v)=>{
   const t=(u-.5)*tau,a=abs(t)
   const line=.069-.016*ease(a,.35,.98)-.068*ease(a,.94,1.51)-.062*ease(a,1.43,2.52)
+    +(female?0:.0027*sin(15*t)+.0023*cos(32*t)-.0039*bell(t+.23,.165))
   const phi=(1-v)*Math.acos((line-.006)/.137)
   const radius=sin(phi),comb=.51+.29*sin(36*t+13*v)+.19*sin(62*t+7*v)
-  const x=(.096+.0027*comb)*radius*sin(t)
+  const y=.006+.137*cos(phi)
+  const root=female?0:(1-ease(v,0,.18))*(1-ease(a,1.,1.5))
+  const x=(.096+.0027*comb-.007*root)*radius*sin(t)
   const z=(.12+.0019*comb)*radius*cos(t)-.004
-  shade.copy(base).lerp(light,.219*comb+.094*v)
-  b.sample(x,.006+.137*cos(phi),z,shade)
+  const contact=root>0?T.MathUtils.lerp(z,front(x,y,false)+.0001,root):z
+  shade.copy(base).lerp(light,.219*comb+.094*v).multiplyScalar(1-.29*root)
+  b.sample(x,y,contact,shade,0,0,0,0,.1+.9*u,v)
  })
  // Convex ribbons follow a spline with their normal pointing away from
  // the skull. Taper both width and depth at the tips.
@@ -299,7 +311,8 @@ function hair(b:Sculpt,high:boolean,female:boolean,solo:boolean){
    const lift=height*f*(1-x*x)-.0024*f*x*x,d=width*f*x
    const ridge=.43+.19*sin(37*v+index)+.13*cos(v*27+u*5)
    shade.copy(base).lerp(light,(detail?.61:.24+.46*ridge)*(.35+.65*bell(u-.46,.291))*(1-.56*x*x))
-   b.sample(p.x+axis.x*d+normal.x*lift,p.y+axis.y*d+normal.y*lift,p.z+axis.z*d+normal.z*lift,shade)
+   b.sample(p.x+axis.x*d+normal.x*lift,p.y+axis.y*d+normal.y*lift,p.z+axis.z*d+normal.z*lift,shade,
+    0,0,0,0,.12+.013*(index%19)+v*width*2.9,u)
   })
  }
  for(const s of [-1,1]){
@@ -329,9 +342,10 @@ function hair(b:Sculpt,high:boolean,female:boolean,solo:boolean){
   // Broken front edge, with the old side part kept above the left brow.
   for(let i=0;i<(high?12:7);i++){
    const k=i/(high?11:6)
-   wave([[.038-.047*k,.108+.014*sin(PI*k),.079],[.007-.047*k,.102,.093-.016*k],
-    [-.025-.042*k,.08+.006*cos(k*8),.095-.026*k],
-    [-.036-.034*k,.056+.012*sin(9*k),.088-.032*k]],.006,.0028,i%2!==0)
+   const x=-.021-.049*k,y=.057+.006*sin(12*k)
+   wave([[.057-.046*k,.097+.013*sin(PI*k),.077],[.034-.058*k,.088,.103-.014*k],
+    [-.004-.053*k,.078+.006*cos(k*8),.103-.033*k],
+    [x,y,front(x,y,false)-.0007]],.0054,.0032,i%2!==0)
   }
  }
 }
@@ -344,6 +358,7 @@ function neck(b:Sculpt,female:boolean,solo=false){
   const radius=.049+(female?-.011:.02)*(1-ease(v,0,.46))+.006*v+.0027*tendon
   const x=radius*sin(t),z=(radius+.006)*cos(t)-.013+.003*bell(v-.5,.093)*bell(t,.31)
   colour.setHex(skin).multiplyScalar((.57+.32*sin(PI*v)+.055*tendon)*(1-.41*ease(v,.44,.74)))
+  if(!female)colour.multiplyScalar(.94-.59*ease(v,.49,.69)-.43*bell(v-.53,.039))
   b.sample(x,-.244+.179*v,z,colour)
  })
 }
@@ -366,14 +381,19 @@ function cornea(high:boolean){
    b.sample(atEye(s,t),T.MathUtils.lerp(fissure(t,false),fissure(t,true),v),orbit(t)+.00023*sin(v*PI),ivory)
   },s<0)
  }
- const focus=new T.Vector2()
+ const focus=new T.Vector2(),opening={value:1}
  const material=new T.ShaderMaterial({
-  uniforms:{focus:{value:focus}},
+  uniforms:{focus:{value:focus},opening},
   vertexShader:`
    varying vec2 at;
+   uniform float opening;
    void main(){
-    at=position.xy-vec2(sign(position.x)*.033,-.009);
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    vec3 surface=position;
+    float t=(abs(position.x)-.033)/.0164;
+    float seam=-.009+.00112*t-.00054*pow(max(0.,1.-t*t),.715);
+    surface.y=mix(seam,position.y,opening);
+    at=surface.xy-vec2(sign(position.x)*.033,-.009);
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(surface,1.);
    }`,
   fragmentShader:`
    varying vec2 at;
@@ -389,8 +409,8 @@ function cornea(high:boolean){
     iris=mix(vec3(.006,.004,.004),iris,smoothstep(.35,.47,r));
     vec3 white=mix(vec3(.88,.77,.673),vec3(.404,.182,.113),smoothstep(.008,.017,abs(at.x)));
     vec3 c=mix(iris,white,smoothstep(.955,1.071,r));
-    float lid=smoothstep(.0007,.0053,at.y);
-    c*=.81-.48*lid;
+    float lid=smoothstep(-.0016,.0053,at.y);
+    c*=.77-.48*lid-.26*smoothstep(.007,.016,abs(at.x));
     c+=vec3(1.,.945,.84)*1.58*(1.-smoothstep(.056,.207,distance(p,vec2(-.3,.34))));
     c+=vec3(.57,.74,.96)*.69*(1.-smoothstep(.01,.147,distance(p,vec2(.31,-.23))));
     gl_FragColor=vec4(c,1.);
@@ -398,7 +418,7 @@ function cornea(high:boolean){
     #include <colorspace_fragment>
    }`
  })
- return {mesh:new T.Mesh(b.finish(),material),focus}
+ return {mesh:new T.Mesh(b.finish(),material),focus,opening}
 }
 
 function collar(){
@@ -419,9 +439,10 @@ function collar(){
 export function flavioPortrait(root:T.Group,face:T.Group,high:boolean,mark:number){
  const skin=new T.MeshStandardMaterial({vertexColors:true,roughness:.64})
  skin.onBeforeCompile=shader=>{
-  shader.vertexShader='varying vec3 localSkin;\n'+shader.vertexShader.replace(
-   '#include <begin_vertex>','#include <begin_vertex>\nlocalSkin=position;')
-  shader.fragmentShader='varying vec3 localSkin;\n'+shader.fragmentShader
+  const varying='varying vec3 localSkin;\nvarying vec2 comb;\n'
+  shader.vertexShader=varying+shader.vertexShader.replace(
+   '#include <begin_vertex>','#include <begin_vertex>\nlocalSkin=position;comb=uv;')
+  shader.fragmentShader=varying+shader.fragmentShader
    .replace('#include <color_fragment>',`
     #include <color_fragment>
     float exposed=smoothstep(.17,.43,diffuseColor.r);
@@ -429,11 +450,29 @@ export function flavioPortrait(root:T.Group,face:T.Group,high:boolean,mark:numbe
     float stipple=fract(dot(pores,pores.yzx+13.72));
     float beard=(1.-smoothstep(-.105,-.077,localSkin.y-.25*abs(localSkin.x)))*
       smoothstep(-.14,-.121,localSkin.y);
-    diffuseColor.rgb*=1.+(stipple-.5)*(.051+.183*beard)*exposed;`)
+    diffuseColor.rgb*=1.+(stipple-.5)*(.051+.183*beard)*exposed;
+    vec2 side=vec2(abs(localSkin.x),localSkin.y);
+    float plane=smoothstep(.058,.081,localSkin.z);
+    vec2 socket=(side-vec2(.033,-.007))*vec2(40.,61.);
+    vec2 wing=(side-vec2(.012,-.052))*vec2(78.,167.);
+    float smile=side.x-.017+.39*(side.y+.052);
+    float crease=exp(-smile*smile*41000.)*(1.-smoothstep(.007,.023,abs(side.y+.068)));
+    float occlusion=.38*exp(-dot(socket,socket))+.31*exp(-dot(wing,wing))+.18*crease;
+    diffuseColor.rgb*=vec3(1.)-vec3(.84,1.,1.09)*occlusion*plane;
+    // Ribbon coordinates stay locked to the combing even during a camera push.
+    // Fade individual fibres below a pixel instead of sampling noisy highlights.
+    float hairMask=step(.09,comb.x);
+    float strand=comb.x*790.+.64*sin(7.*comb.y+comb.x*96.);
+    float widthPx=fwidth(strand);
+    float locks=sin(strand)*(1.-smoothstep(.65,3.,widthPx));
+    float strands=sin(3.7*strand)*(1.-smoothstep(.25,.79,widthPx));
+    diffuseColor.rgb*=1.+hairMask*(-.21+.26*locks+.17*strands);`)
    .replace('#include <opaque_fragment>',`
     float grazing=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
     outgoingLight+=diffuseColor.rgb*vec3(.128,.093,.069)*exposed;
     outgoingLight+=vec3(.16,.085,.043)*grazing*grazing*(.25+.75*exposed);
+    float sheen=1.-smoothstep(.0,.32,abs(normal.y-.49+.044*locks));
+    outgoingLight+=vec3(.036,.024,.017)*sheen*sheen*hairMask*(1.+.45*locks);
     #include <opaque_fragment>`)
  }
  const head=new T.Mesh(headGeometry(high,false),skin)
@@ -442,7 +481,9 @@ export function flavioPortrait(root:T.Group,face:T.Group,high:boolean,mark:numbe
  eyes.mesh.name='Flavio · sguardo'
  const mouth=new T.Mesh(speakingMouth(high),new T.MeshStandardMaterial({roughness:.51,vertexColors:true}))
  mouth.name='Flavio · labiale'
- const throat=new T.Mesh(collar(),skin)
+ const knit=collar()
+ knit.setAttribute('uv',new T.Uint16BufferAttribute(new Uint16Array(knit.getAttribute('position').count*2),2,true))
+ const throat=new T.Mesh(knit,skin)
  throat.position.set(0,mark,.019)
  throat.name='Flavio · collo'
  root.add(throat);face.add(head,eyes.mesh,mouth)
@@ -453,8 +494,14 @@ export function flavioPortrait(root:T.Group,face:T.Group,high:boolean,mark:numbe
   f[0]=mouth.morphTargetInfluences![0]=articulation
   f[1]=concern+(reduced?0:.118*sin(time*2.35)+.14*articulation)
   f[2]=1-open
+  eyes.opening.value=open
+  eyes.mesh.visible=open>.001
   f[3]=mouth.morphTargetInfluences![3]=reduced?0:clamp(timbre,-1,1)*ease(articulation,.025,.57)
-  const glance=reduced?0:.00058*Math.tanh(5*sin(time*2.12+.17))
-  eyes.focus.set((call?-.00136:appeal?.00158:-.00081)+glance,.00039+(reduced?0:.00052*sin(time*.95)))
+  // Two short fixations on the balconies, then meet the lens. Time is
+  // relative to the line so seeking or pausing never leaves a lagging iris.
+  const turn=reduced?0:ease(time,.53,.597)-ease(time,1.08,1.15)
+  const back=reduced?0:ease(time,2.38,2.461)-ease(time,2.74,2.8)
+  const glance=(call?1:-1)*(.00157*turn-.00109*back)
+  eyes.focus.set((call?-.00136:appeal?.00158:-.00081)+glance,.00039+.00087*turn-.00036*back)
  }
 }

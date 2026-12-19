@@ -22,6 +22,34 @@ for(const high of [false,true]){
  const root=new T.Group(),face=new T.Group()
  const pose=flavioPortrait(root,face,high,1.58)
  const mouth=face.getObjectByName('Flavio · labiale'),head=face.getObjectByName('Flavio · lineamenti')
+ const eyes=face.getObjectByName('Flavio · sguardo')
+ const {opening,focus}=eyes.material.uniforms
+ const gaze=(time,open,reduced=false)=>{
+  pose(time,.2,open,true,false,reduced)
+  assert.equal(eyes.visible,open>.001)
+  assert.equal(opening.value,open)
+  assert.equal(head.morphTargetInfluences[2],1-open)
+  return focus.value.toArray()
+ }
+ const start=gaze(0,1)
+ const shift=gaze(.85,.5)
+ assert.notDeepEqual(shift,start)
+ assert.deepEqual(gaze(2.6,0,true),start)
+ assert.deepEqual(gaze(.85,.5),shift)
+ assert.deepEqual(gaze(3.1,1),start)
+ for(const mesh of [head,root.getObjectByName('Flavio · collo')]){
+  const {uv,position}=mesh.geometry.attributes
+  assert.equal(uv.count,position.count)
+  assert(uv.normalized)
+  let locks=0
+  for(let i=0;i<uv.count;i++){
+   if(uv.getX(i)<.09)continue
+   locks++
+   assert(position.getY(i)>-.095)
+   assert(Number.isFinite(position.getZ(i)))
+  }
+  assert(mesh===head?locks>1000:locks===0)
+ }
  const v=new T.Vector3(),box=new T.Box3()
  function sample(voice,shape,still=false){
   pose(1.35,voice,.84,false,true,still,shape)
