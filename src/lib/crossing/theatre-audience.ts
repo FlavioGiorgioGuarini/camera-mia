@@ -16,19 +16,63 @@ const skin=[0xdba378,0xd18c66,0x985e43,0xe7b593,0xb47c5e,0x754533]
 const lapel=[0xf1ba4e,0x93d3cb,0xe8788a,0x8eacc8,0xf2daae,0xa3bd7d]
 const bone=0xffeed3,burgundy=0x8a1633,ebony=0x27191a,white=0xffffff
 
+// The three supports leave darker, tighter marks than the seat above.
+// One footprint per chair, independent of the moving audience's shadows.
+function seatShadow(high:boolean){
+ const n=high?64:48,data=new Uint8Array(n*n*4).fill(255)
+ for(let row=0;row<n;row++)for(let col=0;col<n;col++){
+  const x=abs((col+.5)/n-.5),z=(.5-(row+.5)/n)*1.12
+  const base=1-smoothstep(Math.hypot(x/.16,z/.146),.63,1.56)
+  const post=1-smoothstep(Math.hypot((x-.291)/.045,(z-.023)/.064),.51,1.7)
+  const fall=1-smoothstep(Math.hypot(x/.496,(z-.015)/.541),.22,1)
+  data[(row*n+col)*4+3]=Math.round(255*min(.91,.42*fall+.55*base+.69*post))
+ }
+ const map=new T.DataTexture(data,n,n)
+ map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
+ map.generateMipmaps=true;map.needsUpdate=true
+ return new T.MeshBasicMaterial({map,color:0x10080b,transparent:true,depthWrite:false})
+}
+
+// Closed, rolled ends. The padded top and the supporting polished rail
+// share the same curved shell. The rear end is in close-up in the stalls.
+function armrest(high:boolean){
+ const loop=high?8:6,xyz:number[]=[],tri:number[]=[]
+ const stations=high?[[-.251,.46],[-.219,1],[.19,.96],[.248,.52]]:
+  [[-.25,.53],[-.205,1],[.248,.82]]
+ for(let i=0;i<stations.length;i++){
+  const [z,r]=stations[i]
+  for(let j=0;j<loop;j++){
+   const a=j*2*PI/loop,c=cos(a),s=sin(a)
+   xyz.push(.041*r*c,.662+.02*z+.037*r*s,z)
+   if(!i)continue
+   const p=(i-1)*loop+j,q=(i-1)*loop+(j+1)%loop
+   tri.push(p,q,p+loop,q,q+loop,p+loop)
+  }
+ }
+ const end=(stations.length-1)*loop
+ for(let j=1;j<loop-1;j++)tri.push(0,j+1,j,end,end+j,end+j+1)
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+ g.setIndex(tri);g.computeVertexNormals()
+ return g
+}
+
 function fauteuil(high:boolean,boxSeat=false){
  const b=new Plate()
  // Sweep the velvet in lateral sections. The rim rises over the shoulders
  // and returns into the padded sides. Profiles run clockwise in YZ.
  function cushion(back:boolean){
   const sections=high?6:boxSeat?3:4,points:number[]=[],triangles:number[]=[]
-  const n=back?6:5
+  const n=back?(boxSeat?6:high?8:7):5
   for(let i=0;i<=sections;i++){
    const u=sin(PI*(i/sections-.5)),edge=u*u,roll=edge**6
    const x=(back?.267:.261)*u,h=1.062-.048*edge-.019*roll,z=.033*edge
    const contour=back?[
     [.414,-.115+z],[.719,-.139+z-.02*roll],[h-.034,-.2+z-.02*roll],
-    [h,-.251+z],[h-.018,-.302+z+.019*roll],[.414,-.232+z]
+    [h,-.251+z],[h-.018,-.302+z+.019*roll],
+    ...(boxSeat?[]:[[.772,-.303+z+.022*roll]]),
+    ...(high?[[.455,-.253+z+.018*roll]]:[]),
+    [.414,-.232+z]
    ]:[
     [.381,-.154],[.394,.196-.029*roll],[.44,.227-.021*edge-.032*roll],
     [.487-.02*roll,.16],[.492-.018*roll,-.15]
@@ -47,23 +91,31 @@ function fauteuil(high:boolean,boxSeat=false){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(points,3))
   g.setIndex(triangles);g.computeVertexNormals()
-  b.put(g,back?0x791128:burgundy)
+  b.put(g,back?0x791128:burgundy,back?1:2)
  }
- b.box(0,.222,0,.224,.438,.235,ebony)
+ if(boxSeat)b.box(0,.222,0,.224,.438,.235,ebony)
+ else b.shell([[0,.162,.148],[.032,.152,.14],[.068,.079,.081],
+   ...(high?[[.325,.08,.079]]:[]),[.399,.143,.13]],0x362626,3,high?6:4)
  cushion(false);cushion(true)
  for(const s of [-1,1]){
+  if(!boxSeat){
+   const post=new T.CylinderGeometry(.031,.037,.648,4,1,true).scale(1,1,1.56)
+   b.put(post,0x663428,5,s*.291,.324,.023)
+   b.put(armrest(high),0x823f29,4,s*.291)
+   continue
+  }
   b.box(s*.291,.346,.023,.042,.599,.081,0x57241e)
-  const rail=new T.CylinderGeometry(.036,.042,.494,high?7:boxSeat?4:5,1,true)
+  const rail=new T.CylinderGeometry(.036,.042,.494,4,1,true)
   rail.scale(1,1,.76)
   b.put(rail,0x80472d,0,s*.291,.662,0,PI/2-.022)
-  if(!boxSeat)b.put(new T.CircleGeometry(.036,high?7:5).scale(1,.76,1),0xbc8457,0,s*.291,.667,.247)
-  if(high)b.put(new T.CircleGeometry(.042,7).scale(1,.76,1),ebony,0,s*.291,.657,-.247,0,PI)
  }
- const chair=carved(b),pos=chair.getAttribute('position'),uv=new Float32Array(pos.count*2)
+ const chair=b.bake(),pos=chair.getAttribute('position'),uv=new Float32Array(pos.count*2)
+ chair.setAttribute('color',chair.getAttribute('pigment'))
+ chair.deleteAttribute('pigment')
  for(let i=0;i<pos.count;i++){
   const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
   uv[2*i]=.5+x*1.52
-  uv[2*i+1]=y>.495||z<-.16?(y-.41)*1.5:.5-z*1.5
+  uv[2*i+1]=chair.getAttribute('finish').getX(i)===1?(y-.41)*1.5:.5-z*1.5
  }
  chair.setAttribute('uv',new T.BufferAttribute(uv,2))
  return chair
@@ -336,13 +388,14 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
  }
  // The platea and each bank of boxes are spatially separate. Keep the
  // same upholstery and vertex data, cull the whole bank behind the camera.
- const seat=fauteuil(high),fabric=upholstery(scene,high,true)
+ const seat=fauteuil(high),fabric=upholstery(scene,high,'seating')
  const chairs=batch(house,seat,240,fabric)
  // The balcony parapet conceals the front of the rails. Reserve the denser
  // upholstery and armrest caps for the stalls, close to the moving camera.
  const boxSeat=fauteuil(false,true)
  const boxes=Array.from({length:3},()=>batch(house,boxSeat,64,fabric))
- const shade=batch(house,new T.PlaneGeometry(1.09,1.22).rotateX(-PI/2),384,contact(scene))
+ const shade=batch(house,new T.PlaneGeometry(1,1.12).rotateX(-PI/2),240,seatShadow(high))
+ chairs.name='IX · Poltrone';shade.name='IX · Ombre delle poltrone'
  const breath={value:0},reaction={value:0},flinch={value:0},activity={value:0},motion=reduced?.26:1
  const people=satin.clone()
  people.map=portraitPrint(high)
@@ -425,7 +478,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
    const x=side*seatX(i),yaw=PI+.019*x
    base.makeRotationY(yaw).setPosition(x,0,z)
    put(chairs,white,0,0,0)
-   put(shade,white,0,.009,.023)
+   put(shade,white,0,.002,0)
    if(i===0&&(r<6||r===6&&side===1))continue
    observer(x,0,z,yaw)
   }

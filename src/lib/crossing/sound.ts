@@ -2,7 +2,7 @@ import {sceneFetch} from './scene-fetch'
 import {chapterDub} from './dub-cast'
 import {newCaption} from './dub-captions'
 import {dialogueMix,faceTime,peakGuard,scoreLevel,voicePlan} from './dialogue-mix'
-import {expression,faceFile,intensity,validatedTrack,type Role,type Track} from './performance'
+import {expression,faceFile,intensity,lipTimbre,validatedTrack,type Role,type Track} from './performance'
 import {encounterText} from './mars-lines'
 import {localVoiceFor} from './local-voice'
 import {keys,speech} from './voices'
@@ -254,6 +254,10 @@ export function orchestra(lang:string){
   const at=offsetVoice+ctx.currentTime-saidAt
   if(at<origin||at>=until||at>=dialogue.duration)return 0
   return intensity(dialogue,at)
+ }
+ function lineTimbre(key:string){
+  if(stopped||!dialogue||voice?.buffer!==dialogue||current!==key||!cast||!Object.hasOwn(cast.lines,key))return 0
+  return lipTimbre(dialogue,offsetVoice+ctx.currentTime-saidAt,origin,until)
  }
  let faces:Track={},origin=0
  function face(actor:Role){
@@ -555,5 +559,5 @@ export function orchestra(lang:string){
  }
  function dispose(){clear();cached=undefined;abort.abort();active.forEach(n=>{n.onended=null;n.stop();n.disconnect()});active.clear();output.disconnect();limiter.disconnect();bus.disconnect()}
  levels(0,true)
- return {unavailable,retryVoice,balance,audio:{ctx,fx,narrator,forestMix,musicBus:amb,noise,immersion,stare,raveTime,aperture,face,vocalPower,linePower,takeLength,italianCast},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
+ return {unavailable,retryVoice,balance,audio:{ctx,fx,narrator,forestMix,musicBus:amb,noise,immersion,stare,raveTime,aperture,face,vocalPower,linePower,lineTimbre,takeLength,italianCast},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
 }

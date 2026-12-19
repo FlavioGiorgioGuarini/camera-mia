@@ -52,3 +52,26 @@ export function intensity(buffer:AudioBuffer,seconds:number){
  for(let i=from;i<end;i+=12)sum+=samples[i]*samples[i]
  return Math.min(1,7*Math.sqrt(12*sum/Math.max(1,end-from)))
 }
+
+// A signed expression hint, not phoneme recognition. Compare a dark vowel
+// with a brighter articulation using two damped resonators. The window is
+// centred on the recording clock, so a seek needs no analyser history.
+export function lipTimbre(buffer:AudioBuffer,seconds:number,start:number,stop:number){
+ const sr=buffer.sampleRate
+ if(sr<8000||seconds<start||seconds>=stop)return 0
+ const pcm=buffer.getChannelData(0)
+ const radius=Math.round(.034*sr),mid=Math.round(seconds*sr)
+ const from=Math.max(0,mid-radius,Math.ceil(start*sr)),to=Math.min(pcm.length,mid+radius,Math.floor(stop*sr))
+ const pole=Math.exp(-Math.PI*470/sr),decay=pole*pole
+ const bass=2*pole*Math.cos(2*Math.PI*640/sr),treble=2*pole*Math.cos(2*Math.PI*2180/sr)
+ let l1=0,l2=0,h1=0,h2=0,lo=0,hi=0,last=0,prev=0
+ for(let i=from;i<to;i++){
+  const x=pcm[i]-prev
+  prev=last;last=pcm[i]
+  const low=x+bass*l1-decay*l2,high=x+treble*h1-decay*h2
+  const w=1-Math.abs(i-mid)/radius
+  lo+=low*low*w;hi+=high*high*w
+  l2=l1;l1=low;h2=h1;h1=high
+ }
+ return (lo-3.5*hi)/(lo+3.5*hi+radius*.002)
+}

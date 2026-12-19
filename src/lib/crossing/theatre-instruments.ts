@@ -199,8 +199,66 @@ export function podium(parent:T.Group,mat:T.Material){
 
 // A0–C8. The keyboard runs along Z, hinged lid along X.
 const naturals=[0,2,4,5,7,9,11]
-function keyIndex(midi:number){return Math.floor(midi/12)*7+naturals.indexOf(midi%12)-12}
-export const noteZ=(midi:number)=>(keyIndex(midi)-25.5)*.0236
+export function noteZ(midi:number){
+ const pitch=midi%12,white=naturals.indexOf(pitch)
+ const slot=white<0?naturals.indexOf(pitch-1)+.5:white
+ return (Math.floor(midi/12)*7+slot-12-25.5)*.0236
+}
+
+// The stage has no environment map. Reflect the soft bands of the house
+// lights in the varnish, in piano space, using the actual ambient irradiance.
+// One material and a byte per vertex for hardware, lacquer, veneer and spruce.
+const lacquer=1,veneer=2,spruce=3
+function pianoCase(body:Plate){
+ const g=body.bake()
+ g.setAttribute('color',g.getAttribute('pigment'));g.deleteAttribute('pigment')
+ g.setAttribute('finish',new T.Uint8BufferAttribute(g.getAttribute('finish').array,1))
+ const mat=new T.MeshStandardMaterial({vertexColors:true,metalness:.48,roughness:.27})
+ mat.onBeforeCompile=shader=>{
+  const varyings='varying vec4 vCase; varying vec3 vGlaze;\n'
+  shader.vertexShader='attribute float finish;\n'+varyings+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   vCase=vec4(position,finish);
+   vec3 observer=(cameraPosition-modelMatrix[3].xyz)*mat3(modelMatrix);
+   vGlaze=reflect(position-observer,normal);
+  `)
+  shader.fragmentShader=varyings+shader.fragmentShader
+   .replace('#include <metalnessmap_fragment>',`
+    #include <metalnessmap_fragment>
+    float surface=vCase.w;
+    float footprint=fwidth(vCase.y)+fwidth(vCase.z);
+    if(surface>.5){
+     metalnessFactor=0.;
+     roughnessFactor=surface>2.5?.47:.19;
+     if(surface>1.5){
+      // Local grain follows the soundboard and the open lid. Fade both
+      // scales before they become subpixel during the camera move.
+      float along=vCase.x;
+      float across=surface>2.5?vCase.z:dot(vCase.yz-vec2(.984,-.716),vec2(.87236,.48887));
+      float ring=across+.021*sin(4.3*along+7.*across)+.007*sin(9.*along-15.*across);
+      float broad=sin(57.*ring+1.6*sin(24.*ring));
+      float fine=sin(460.*ring+3.*broad);
+      diffuseColor.rgb*=1.+.139*broad*(1.-smoothstep(.012,.036,footprint))
+                           +.106*fine*(1.-smoothstep(.002,.006,footprint));
+     }
+    }
+   `)
+   .replace('#include <opaque_fragment>',`
+    if(surface>.5 && surface<2.5){
+     vec3 ray=normalize(vGlaze);
+     float band=abs(ray.y+.73+.19*ray.x);
+     float balcony=1.-smoothstep(.018,.17,band);
+     float rail=1.-smoothstep(.0,.032,abs(band-.069));
+     float foot=1.-smoothstep(.0,.28,abs(ray.y+.08-.12*ray.x));
+     vec3 house=vec3(.109,.067,.042)*balcony+vec3(.064,.046,.029)*rail
+               +vec3(.055,.042,.044)*foot;
+     outgoingLight+=house*irradiance;
+    }
+    #include <opaque_fragment>
+   `)
+ }
+ return new T.Mesh(g,mat)
+}
 export function grand(parent:T.Group,high:boolean){
  const body=new Plate(),path=new T.Shape(),origin=new T.Group()
  origin.name='Pianoforte · lacca nera'
@@ -210,25 +268,27 @@ export function grand(parent:T.Group,high:boolean){
  path.bezierCurveTo(1.33,.226,1.26,.716,.815,.716)
  path.lineTo(.23,.716);path.closePath()
  const lid=.984
- body.put(cut(path,.304,high,.008),black,0,0,lid,0,PI/2)
- body.put(cut(path,.021,high),brass,0,0,lid+.004,0,PI/2)
- body.box(.147,.666,0,.354,.085,1.43,black)
+ const lacquerTint=0x342129
+ // Keep the top cap below the spruce instead of two coincident y=.992 faces.
+ body.put(cut(path,.296,high,.008),lacquerTint,lacquer,0,lid-.008,0,PI/2)
+ body.put(cut(path,.021,high),0xc68347,spruce,0,lid+.004,0,PI/2)
+ body.box(.147,.666,0,.354,.085,1.43,lacquerTint,lacquer)
  body.box(.254,.759,0,.021,.113,1.26,ebony)
  body.box(.241,.804,0,.008,.007,1.25,glint)
  body.box(.238,.772,0,.014,.012,1.25,0x7d1a2e)
  for(const s of [-1,1]){
-  body.box(.118,.768,s*.666,.282,.211,.085,black)
+  body.box(.118,.768,s*.666,.282,.211,.085,lacquerTint,lacquer)
   body.box(.13,.852,s*.709,.29,.012,.013,brass)
  }
  for(const [x,z] of [[.25,.586],[.25,-.59],[2.25,-.376]]){
-  body.tube([x,.07,z],[x,.691,z],.05,black,0,.097,8)
+  body.tube([x,.07,z],[x,.691,z],.05,lacquerTint,lacquer,.097,8)
   body.tube([x,.018,z],[x,.099,z],.059,brass)
   body.oval(x,.031,z,.053,.031,.053,iron)
  }
  for(const d of [-1,1])body.tube([.22,.084,d*.077],[.32,.629,d*.118],.025,black)
  body.box(.222,.082,0,.1,.073,.237,black)
  for(let i=-1;i<=1;i++)body.tube([.221,.057,i*.051],[.04,.042,i*.051],.012,glint,0,.021)
- body.tube([.577,lid,.456],[.637,2.124,-.026],.017,black)
+ body.tube([.577,lid,.456],[.637,2.124,-.026],.017,lacquerTint,lacquer)
  // Cast frame, felt, tuning pins and lid hinges, all part of one static draw.
  for(const x of [.44,1.08,1.83]){
   body.tube([x-.056,lid,-.719],[x+.056,lid,-.719],.014,brass)
@@ -250,17 +310,29 @@ export function grand(parent:T.Group,high:boolean){
   body.tube([.338,.999,z],[2.398-.74*(z+.61)**2,.999,z-.42*(z+.61)],.0027,glint,0,.0027,3)
  }
  const angled=cut(path,.033,high,.009)
- angled.rotateX(PI/2).translate(0,0,.716).rotateX(-1.06)
- body.put(angled,0x12121a,0,0,lid,-.716)
+ // Classify the flat faces in the extrusion's frame before hinging the lid.
+ // Reuse its bevel as the gilded binding, including the curved tail.
+ body.put(angled,brass)
+ const normal=angled.getAttribute('normal'),finish=angled.getAttribute('finish'),tint=angled.getAttribute('pigment')
+ const wood=new T.Color(0x743921),enamel=new T.Color(lacquerTint)
+ for(let i=0;i<normal.count;i++){
+  const z=normal.getZ(i)
+  if(Math.abs(z)<.99)continue
+  const c=z>0?wood:enamel
+  finish.setX(i,z>0?veneer:lacquer)
+  tint.setXYZ(i,c.r,c.g,c.b)
+ }
+ angled.rotateX(PI/2).translate(0,0,.716).rotateX(-1.06).translate(0,lid,-.716)
  body.tube([.24,lid,-.72],[2.28,lid,-.72],.008,glint)
  body.cable([[.23,.995,.716],[.78,.995,.716],[1.12,.995,.621],[1.62,.995,.327],[2.29,.995,.222]],.008,glint)
  const keyboard=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.27}),88)
  const ivory=new T.Object3D(),color=new T.Color()
  const strike=(midi:number,down:number)=>{
   const white=naturals.includes(midi%12)
-  ivory.scale.set(white?.253:.152,.042,white?.02265:.0137)
-  ivory.position.set(white?.12:.17,(white?.73:.756)-down*.009,white?noteZ(midi):noteZ(midi-1)+.0118)
-  ivory.rotation.z=down*.05;ivory.updateMatrix()
+  const length=white?.253:.152,drop=down*(white?.009:.008),angle=Math.asin(drop/length)
+  ivory.scale.set(length,.042,white?.02265:.0137)
+  ivory.position.set((white?.12:.17)+length*.5*(1-cos(angle)),(white?.73:.756)-drop*.5,noteZ(midi))
+  ivory.rotation.z=angle;ivory.updateMatrix()
   keyboard.setMatrixAt(midi-21,ivory.matrix)
  }
  for(let i=21;i<=108;i++){
@@ -268,7 +340,7 @@ export function grand(parent:T.Group,high:boolean){
   keyboard.setColorAt(i-21,color.setHex(naturals.includes(i%12)?paper:black))
  }
  keyboard.instanceMatrix.setUsage(T.DynamicDrawUsage);origin.add(keyboard)
- const piano=new T.Mesh(carved(body),new T.MeshStandardMaterial({vertexColors:true,metalness:.22,roughness:.19}))
+ const piano=pianoCase(body)
  origin.add(piano)
  // An impossible reflection on the underside of the lid. No downloaded type or clock asset.
  const digits=(sequence:number[])=>{
@@ -292,11 +364,15 @@ export function grand(parent:T.Group,high:boolean){
   return glow
  }
  const cipher=digits([2,3]),clock=digits([3,0,-1,0,0])
- let last=-1
+ let last=-1,pressure=0
  return (beat:number,press:number,show:number,time:number,timer=false)=>{
   const note=pianoNote(beat)
-  if(note!==last&&last>=0)strike(last,0)
-  strike(note,press);last=note;keyboard.instanceMatrix.needsUpdate=true
+  if(press!==pressure||press>0&&note!==last){
+   if(note!==last&&pressure>0)strike(last,0)
+   if(press>0||note===last)strike(note,press)
+   keyboard.instanceMatrix.needsUpdate=true
+  }
+  last=note;pressure=press
   cipher.visible=show>.001&&!timer
   clock.visible=show>.001&&timer
   const reflection=timer?clock:cipher

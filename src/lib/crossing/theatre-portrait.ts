@@ -53,6 +53,17 @@ function sculpt(expressive=false){
     const attr=new T.Float32BufferAttribute(a,3)
     attr.name=['Mandibola','Sopracciglia','Palpebre'][i];return attr
    })
+   // Fit the same deformation to skin, lips, mouth cavity and teeth. The
+   // mandible stays independent of the width and forward reach of the lips.
+   const round=new T.BufferAttribute(new Float32Array(positions.length),3)
+   round.name='Arrotondamento'
+   for(let i=0;i<positions.length;i+=3){
+    const x=positions[i],y=positions[i+1],z=positions[i+2]
+    if(y<-.115||y>-.052||z<.055||abs(x)>.051)continue
+    const weight=(1-ease(abs(x),.019,.051))*(1-ease(abs(y+.082),.008,.03))*ease(z,.055,.086)
+    round.setXYZ(i/3,-.23*x*weight,(y+.082)*.15*weight,.0042*weight)
+   }
+   g.morphAttributes.position.push(round)
   }
   return g
  }
@@ -435,14 +446,15 @@ export function flavioPortrait(root:T.Group,face:T.Group,high:boolean,mark:numbe
  throat.position.set(0,mark,.019)
  throat.name='Flavio · collo'
  root.add(throat);face.add(head,eyes.mesh,mouth)
- return (time:number,voice:number,open:number,call:boolean,appeal:boolean,reduced:boolean)=>{
+ return (time:number,voice:number,open:number,call:boolean,appeal:boolean,reduced:boolean,timbre=0)=>{
   const articulation=clamp(voice,0,1)
   const concern=call?.41:appeal?.77:.063
   const f=head.morphTargetInfluences!
   f[0]=mouth.morphTargetInfluences![0]=articulation
   f[1]=concern+(reduced?0:.118*sin(time*2.35)+.14*articulation)
   f[2]=1-open
+  f[3]=mouth.morphTargetInfluences![3]=reduced?0:clamp(timbre,-1,1)*ease(articulation,.025,.57)
   const glance=reduced?0:.00058*Math.tanh(5*sin(time*2.12+.17))
-  eyes.focus.set((call?-.00136:appeal?.00158:-.00081)+glance,.00039+.00052*sin(time*.95))
+  eyes.focus.set((call?-.00136:appeal?.00158:-.00081)+glance,.00039+(reduced?0:.00052*sin(time*.95)))
  }
 }

@@ -573,7 +573,7 @@ export function theatreFlavio(parent:T.Object3D,high:boolean,reduced:boolean){
   mesh.scale.set(width,axis.length(),width)
   mesh.quaternion.setFromUnitVectors(up,axis.normalize())
  }
- return (cue:TheatreCue|undefined,age:number,voice:number)=>{
+ return (cue:TheatreCue|undefined,age:number,voice:number,timbre:number)=>{
   root.visible=cue?.speaker==='flavio'
   if(!root.visible||!cue)return
   const t=reduced?0:age-cue.start,calling=cue.phase==='alarm',pleading=cue.phase==='incident'
@@ -582,7 +582,7 @@ export function theatreFlavio(parent:T.Object3D,high:boolean,reduced:boolean){
   const blink=reduced?1:ease(Math.abs(sin(t*.94+.62)),0,.091)
   face.position.set(0,flavioMark.y+.004*sin(t*2.7),.018+.016*gesture)
   face.rotation.set(-.065+.027*sin(t*3.1)+(reduced?0:.044*voice),direction+.055*sin(t*1.52),.029*sin(t*2.39),'YXZ')
-  perform(t,voice,blink,calling,pleading,reduced)
+  perform(t,voice,blink,calling,pleading,reduced,timbre)
   for(const {s,upper,lower,palm} of sides){
    // One raised palm to stop the music, both palms open in the appeal.
    const lift=gesture*(pleading?.73:s<0?1:.19)
@@ -750,7 +750,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
   put(mesh,basis.multiplyMatrices(space,local.matrix),color)
  }
  // Solve each pair of rigid arm bones backwards from the key, bow frog or baton.
- function arm(space:T.Matrix4,s:number,y:number,z:number,skin:number,palm:number,near:boolean,turn=0,gripped=false,lead=false){
+ function arm(space:T.Matrix4,s:number,y:number,z:number,skin:number,palm:number,near:boolean,turn=0,gripped=false,lead=false,roll=.087){
   shoulder.set(s*.192,y,z)
   if(lead)shoulder.applyMatrix4(pivot)
   axis.subVectors(wrist,shoulder)
@@ -760,11 +760,11 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
   elbow.lerpVectors(shoulder,wrist,.495).addScaledVector(bend,Math.sqrt(Math.max(.001,.309**2-.25*reach**2)))
   bone(cloth,space,shoulder,elbow,.072)
   bone(cuffs,space,elbow,wrist,.064)
-  if(!gripped)place(near?fingers[s<0?0:1]:hands,space,wrist.x,wrist.y,wrist.z,palm,turn,s*.087+(!near&&s<0?PI:0),1,1,1,skin)
+  if(!gripped)place(near?fingers[s<0?0:1]:hands,space,wrist.x,wrist.y,wrist.z,palm,turn,s*roll+(!near&&s<0?PI:0),1,1,1,skin)
  }
  let previousCast:boolean|undefined
- return (seconds:number,phase:string,age:number,visible:boolean,cue?:TheatreCue,voice=0,view?:T.Frustum)=>{
-  flavio(cue,age,voice)
+ return (seconds:number,phase:string,age:number,visible:boolean,cue?:TheatreCue,voice=0,view?:T.Frustum,timbre=0)=>{
+  flavio(cue,age,voice,timbre)
   cast.visible=visible
   seats.count=visible?n*3:n
   const returning=phase==='resolve'
@@ -993,12 +993,19 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
       arm(space,s,.925+h,forward,skins[style],-.62-force*.34*figure,true,-.41+.22*force*stroke,s<0,true)
       continue
      }else if(keys){
-      const next=Math.min(returning?24:19,Math.floor(beat)+1)
-      const strike=s===(pianoNote(beat)<55?1:-1)
-      const x=-noteZ(pianoNote(beat))+(strike?0:s*.176)
-      const target=-noteZ(pianoNote(next))+(s===(pianoNote(next)<55?1:-1)?0:s*.176)
-      const contact=strike?press:0
-      wrist.set(x+(target-x)*ease(hit,.63,1),.827-.024*contact,.474)
+      const note=pianoNote(beat),next=pianoNote(Math.min(returning?24:19,Math.floor(beat)+1))
+      const strike=s===(note<55?1:-1),prepare=s===(next<55?1:-1)
+      // The free hand stays in its own register. Release the key before
+      // crossing over to the next one, then settle onto the index pad.
+      const rest=s>0?50:60
+      const x=-noteZ(strike?note:rest),target=-noteZ(prepare?next:rest)
+      const engage=playing?Math.max(strike?Math.max(press,1-ease(hit,.72,.865)):0,prepare?ease(hit,.865,1):0):0
+      const lift=(1-engage)*movement
+      // The rolled hand's pad is 6.9 mm inward and 70.4 mm below the wrist.
+      // This point, forward of the sharps, travels 6.3 mm on the hinged ivory.
+      wrist.set(x+(target-x)*ease(hit,.72,.965)+s*.0069,.82142+.014*lift-(strike?.0063*press:0),.455)
+      arm(space,s,.925+h,forward,skins[style],.27,true,-s*.13,false,false,.6-.37*lift)
+      continue
      }else if(drum){
       const distance=beat-(returning?22:s<0?16:18.5)
       const strike=playing&&(!returning||s<0)?ease(distance,-.22,0)*(1-ease(distance,0,.25)):0
@@ -1009,7 +1016,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
       bone(sticks,space,wrist,tip,1,brass)
       place(felt,space,tip.x,tip.y,tip.z,0,0,0,1,1,1,shirt)
      }
-     arm(space,s,.925+h,forward,skins[style],keys?.21:.18,index<5,-s*.13)
+     arm(space,s,.925+h,forward,skins[style],.18,index<5,-s*.13)
     }
    }
   }

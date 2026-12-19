@@ -190,11 +190,57 @@ function theatrePaint(high:boolean){
  return {boards,frieze,panels,sky,clock,labels,halo}
 }
 
+// Local coordinates keep the piping, ferrules and upholstery anchored to a
+// single instanced chair. Finish is constant across each separate component.
+const chairFinish=`
+ vec3 p=seatLocal.xyz;
+ float part=seatLocal.w;
+ float pile=step(.5,part)*(1.-step(2.5,part));
+ float brass=0.;
+ float aa=clamp(max(fwidth(p.x),fwidth(p.y)),.0006,.02);
+ float detail=1.-smoothstep(.005,.017,aa);
+ if(abs(part-1.)<.5){
+  // Rounded inset follows the crown of the backrest. The narrow shadow
+  // inside the piping opens onto gently raised, vertically brushed velvet.
+  float u=abs(p.x)/.267,e=u*u;
+  float crown=1.062-e*(.048+.019*e*e*e*e*e);
+  vec2 q=vec2(.042)-vec2(.267-abs(p.x),min(crown-p.y,p.y-.414));
+  float inset=.042-length(max(q,vec2(0.)))-min(0.,max(q.x,q.y));
+  pile=smoothstep(.011-aa,.016+aa,inset);
+  brass=(1.-smoothstep(.0008,.0023+aa,abs(inset-.015)))*detail;
+  float seam=1.-smoothstep(.001,.0035+aa,abs(inset-.032));
+  float roll=1.-smoothstep(.002,.009+aa,abs(inset-.024));
+  float pad=smoothstep(.424,.84,p.y)*(.74+.26*(1.-e));
+  vec3 velvet=diffuseColor.rgb*(.54+.77*pad+.41*roll-.38*seam);
+  velvet*=1.+.065*cos(33.*p.x)*smoothstep(.037,.096,inset);
+  diffuseColor.rgb=mix(vec3(.107,.025,.014),velvet,pile);
+ }else if(abs(part-2.)<.5){
+  diffuseColor.rgb*=.55+.45*smoothstep(.4,.483,p.y);
+ }else if(abs(part-3.)<.5){
+  brass=.33*(1.-smoothstep(.002,.006+aa,abs(p.y-.029)));
+ }else if(abs(part-4.)<.5){
+  float end=abs(p.z);
+  float pad=smoothstep(.654,.667,p.y-.02*p.z);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.183,.009,.023),pad);
+  brass=max(smoothstep(.239,.247,end),.75*(1.-smoothstep(.002,.006+aa,abs(end-.204)))*detail);
+ }else if(part>4.5){
+  brass=max(1.-smoothstep(.036,.043,p.y),1.-smoothstep(.003,.008+aa,abs(p.y-.59)));
+ }
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.58,.278,.078),brass);
+ pile*=1.-brass;
+ float napShade=(.68+.54*texelRoughness.b)*(.64+.36*texelRoughness.r);
+ diffuseColor.rgb*=mix(1.,napShade,pile);
+ roughnessFactor=mix(.44-.136*brass,roughnessFactor,pile);
+`
+
 // One pair of maps per visit, shared across every tier and seat. Start with
 // neutral texels so a slow request can't black out the auditorium.
 const fabrics=new WeakMap<T.Scene,{surface:T.Texture;normal:T.Texture}>()
-export function upholstery(scene:T.Scene,high:boolean,chair=false){
- const material=new T.MeshStandardMaterial({roughness:.96,vertexColors:chair,side:chair?T.FrontSide:T.DoubleSide})
+export function upholstery(scene:T.Scene,high:boolean,coloured:boolean|'seating'=false){
+ const chair=coloured==='seating'
+ const material=new T.MeshStandardMaterial({roughness:.96,vertexColors:!!coloured,side:coloured?T.FrontSide:T.DoubleSide})
+ // The curtain returns also use vertex colours, but have no seat coordinates.
+ if(chair)material.customProgramCacheKey=()=>'IX-seating-1'
  if(typeof Image==='undefined'||typeof document==='undefined')return material
  let maps=fabrics.get(scene)
  if(!maps){
@@ -228,12 +274,23 @@ export function upholstery(scene:T.Scene,high:boolean,chair=false){
  // R = cavity, G = roughness, B = dyed pile variation. Isolate the red
  // upholstery by pigment to keep the seat's carved wood and brass distinct.
  material.onBeforeCompile=s=>{
+  if(chair){
+   s.vertexShader='attribute float finish; varying vec4 seatLocal;\n'+s.vertexShader.replace(
+    '#include <begin_vertex>','#include <begin_vertex>\n seatLocal=vec4(position,finish);')
+   s.fragmentShader='varying vec4 seatLocal;\n'+s.fragmentShader.replace(
+    '#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n metalnessFactor=.39*brass;')
+    .replace('#include <normal_fragment_maps>',`
+     vec3 frameNormal=normal;
+     #include <normal_fragment_maps>
+     normal=normalize(mix(frameNormal,normal,pile));`)
+  }
   s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
    #include <roughnessmap_fragment>
+   ${chair?chairFinish:`
    float pile=smoothstep(.002,.012,diffuseColor.b-diffuseColor.g);
    float napShade=(.74+.39*texelRoughness.b)*(.68+.32*texelRoughness.r);
    diffuseColor.rgb*=mix(1.,napShade,pile);
-   roughnessFactor=mix(.5,roughnessFactor,pile);`)
+   roughnessFactor=mix(.5,roughnessFactor,pile);`}`)
   .replace('#include <opaque_fragment>',`
    float rim=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
    outgoingLight+=diffuseColor.rgb*(.08+.81*rim*rim)*pile;

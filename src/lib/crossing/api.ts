@@ -21,7 +21,7 @@ export interface World {
   mach?:number; kph?:number; speedLimit?:number; trip?:number; focus?:number; beam?:number; actions?:{label:string;run:()=>void}[]
   interference?:number
   audio?:{musicBus:GainNode;forestMix?:(cue:'voice'|'strike'|'reset')=>void;narrator?:GainNode;face?:(actor:import('./performance').Role)=>import('./performance').Expression|undefined
-    italianCast?:()=>boolean;vocalPower?:()=>number;linePower?:(key:string)=>number|undefined;takeLength?:(key?:string)=>number|undefined
+    italianCast?:()=>boolean;vocalPower?:()=>number;linePower?:(key:string)=>number|undefined;lineTimbre?:(key:string)=>number;takeLength?:(key?:string)=>number|undefined
     immersion?:(depth:number)=>void;ctx:AudioContext;fx:GainNode;noise:AudioBuffer;raveTime?:()=>number|undefined;stare?:(amount:number)=>void;aperture?:(open:number)=>void}
   ui?:HTMLElement
   exit?:()=>void

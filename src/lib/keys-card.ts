@@ -3,6 +3,7 @@ import {profiles,lxPads,lxZones,type InstrumentId} from './profiles'
 import {keysCopy,type KeyPart} from './keys-copy'
 import {keysPlay,noteName,type Source} from './keys-play'
 import {keyPresets} from './keys-synth'
+import {bindKeysInput} from './keys-input'
 import style from './keys-card.css?inline'
 
 const clamp=(v:number)=>Math.max(0,Math.min(v,1))
@@ -40,9 +41,11 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
  try{stage=keysStage(host,reduced,copy.title)}catch(e){console.error('Keyboard 3D',e);host.hidden=true}
  const toolbar=el(root,'div','kl-strip')
  const hint=el(toolbar,'span','kl-hint')
- const optics=el(toolbar,'div','kl-row')
+ const optics=el(toolbar,'div','kl-row');optics.dir='ltr'
  const minus=button(optics,'←',()=>stage?.orbit(-.12,0))
  const plus=button(optics,'→',()=>stage?.orbit(.12,0))
+ const higher=button(optics,'↑',()=>stage?.orbit(0,.1))
+ const lower=button(optics,'↓',()=>stage?.orbit(0,-.1))
  const range=el(optics,'input');range.type='range';range.min='1';range.max='5';range.step='.05';range.value='1'
  range.setAttribute('aria-label',copy.zoom)
  range.oninput=()=>{stage?.zoom(+range.value);access()}
@@ -102,7 +105,24 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
   return b
  })
  selector.onchange=remap
+ const guide=el(root,'small','kl-hint',copy.navigate);guide.id='kl-note-help'
+ const padGuide=el(guide,'bdi');padGuide.dir='ltr'
+ let layout=''
  const keyboard=el(root,'div','kl-notes');keyboard.dir='ltr'
+ keyboard.setAttribute('role','group');keyboard.setAttribute('aria-label',copy.parts.keys)
+ keyboard.setAttribute('aria-describedby',guide.id)
+ let cursor:HTMLButtonElement|undefined,heldPad:HTMLButtonElement|undefined
+ function selectNote(b:HTMLButtonElement){
+  if(cursor===b)return
+  if(cursor)cursor.tabIndex=-1
+  b.tabIndex=0;cursor=b
+ }
+ function moveNote(delta:number){
+  if(!cursor)return
+  const index=Number(cursor.value)-profiles[id].firstNote+delta
+  const b=keyboard.children[Math.max(0,Math.min(keyboard.childElementCount-1,index))] as HTMLButtonElement
+  b.focus()
+ }
  const footer=el(root,'div','kl-strip kl-specs')
  const dimensions=el(footer,'span');dimensions.dir='ltr'
  const links=el(footer,'div','kl-row')
@@ -123,7 +143,7 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
    if(b&&!lit.has(b)){b.dataset.sounding='';lit.add(b)}
   }
  }
- function silence(){touches.clear();player?.silence()}
+ function silence(){touches.clear();heldPad=undefined;player?.silence()}
  function unplug(){
   player?.unplug();connected=false
   ports.hidden=true;ports.replaceChildren();connect.textContent=copy.connect;status.textContent=''
@@ -166,7 +186,11 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
   player.transpose(offset)
   transpose.textContent=copy.octave+' '+(offset>0?'+':'')+(offset/12)
   down.disabled=p.firstNote+offset<12;up.disabled=p.firstNote+p.keyCount+offset>116
-  for(const b of keyboard.querySelectorAll('button'))b.textContent=noteName(Number(b.value)+offset)
+  for(const b of keyboard.querySelectorAll('button')){
+   const pitch=Number(b.value)+offset
+   b.textContent=noteName(pitch)
+   b.setAttribute('aria-label',b.textContent+' · MIDI '+pitch)
+  }
   if(id==='lx')for(let i=0;i<point.options.length;i++){
    const pitch=profiles.lx.firstNote+i+offset
    point.options[i].textContent=pitch+' · '+noteName(pitch)
@@ -175,7 +199,8 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
  function access(){
   const flat=mode==='play'
   range.disabled=!stage
-  for(const b of [minus,plus]){
+  higher.hidden=lower.hidden=flat
+  for(const b of [minus,plus,higher,lower]){
    b.disabled=!stage||flat&&+range.value<=1
    b.setAttribute('aria-label',(flat?copy.zoom:copy.rotate)+' '+b.textContent)
   }
@@ -195,7 +220,7 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
   notice.textContent=id==='lx'?copy.external:copy.schematic
   part(list[0])
   stage?.view(next);range.value='1';access()
-  keyboard.hidden=mode!=='play'
+  keyboard.hidden=guide.hidden=mode!=='play'
   zones.hidden=bank.hidden=id!=='lx'||mode!=='play'
  }
  function load(next:InstrumentId){
@@ -212,14 +237,20 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
   }
   player=keysPlay(id,source,stage,display,program.selectedIndex)
   primary.textContent=copy.preset+(id==='lx'?' A':'')
-  keyboard.replaceChildren()
+  cursor=undefined;keyboard.replaceChildren()
+  const anchor=id==='m'?48:60
   for(let i=0;i<p.keyCount;i++){
    const k=p.firstNote+i
    const b=button(keyboard,'',()=>{
+    selectNote(b)
     const name='n'+k,voice=player.virtual(name,k),owner=player
     setTimeout(()=>{if(owner.active.get(name)===voice)owner.off(name,.45)},410)
    })
-   b.value=String(k)
+   b.value=String(k);b.tabIndex=-1
+   b.onfocus=()=>selectNote(b)
+   if(k===anchor)selectNote(b)
+   const shortcut=keys[k-anchor]
+   if(shortcut)b.setAttribute('aria-keyshortcuts',shortcut)
    if(noteName(k).includes('♯'))b.className='kl-sharp'
   }
   remap();applyZones();octave(0);view('play')
@@ -286,19 +317,64 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
   for(const name of ['pointerup','pointercancel','lostpointercapture'] as const)canvas.addEventListener(name,end,{signal})
  }
  function key(e:KeyboardEvent){
-  if(e.target instanceof HTMLSelectElement||e.altKey||e.ctrlKey||e.metaKey||e.isComposing||e.code.length!==4)return
+  if(e.target instanceof HTMLSelectElement||e.altKey||e.ctrlKey||e.metaKey||e.isComposing||mode!=='play')return
+  if(cursor&&e.target===cursor){
+   const delta=noteMoves.get(e.key)
+   if(delta!==undefined){
+    e.preventDefault();e.stopPropagation();moveNote(delta);return
+   }
+   if(e.code==='Space'||e.key===' '){
+    e.preventDefault();e.stopPropagation()
+    if(!e.repeat)player.virtual('Space',Number(cursor.value))
+    return
+   }
+  }
+  if(e.code.length!==4)return
   const i=e.code.startsWith('Key')?keys.indexOf(e.code.slice(3)):-1
-  if(i<0||mode!=='play')return
+  if(i<0)return
   e.preventDefault();e.stopPropagation()
   if(!e.repeat)player.virtual(e.code,(id==='m'?48:60)+i)
  }
+ const noteMoves=new Map<string,number>([['ArrowLeft',-1],['ArrowRight',1],['ArrowUp',12],['ArrowDown',-12],['Home',-128],['End',128]])
  const card=body.closest('dialog')!
  function close(){abort.abort();player?.close();stage?.close();root.remove()}
  try{
   load(initial)
   if(stage)bind(stage)
+  bindKeysInput(card,signal,(p,dt,labels)=>{
+   if(labels&&labels.prev!==layout){
+    layout=labels.prev
+    padGuide.textContent=' · 🎮 ← → ±1 · '+labels.prev+' / '+labels.next+' ±12 · '+labels.use+' '+copy.play
+   }
+   const focused=document.activeElement
+   if(heldPad&&(!p?.use||p.skip||p.menuY||heldPad!==focused||mode!=='play')){
+    player.off('controller',.45);heldPad=undefined
+   }
+   if(!p||p.skip)return false
+   if(mode!=='play'){
+    // Keep ordinary right-stick scrolling elsewhere in the dialog.
+    if(stage&&optics.contains(focused)&&(p.lookX||p.lookY)&&!p.menuX&&!p.menuY&&!p.pressed){
+     stage.orbit(p.lookX*dt*.55,-p.lookY*dt*.82)
+     return true
+    }
+    return false
+   }
+   if(!cursor||cursor!==focused||p.menuY)return false
+   // Horizontal edges move by one pitch and shoulders by one octave.
+   // Up and down remain available to leave the row in a single press.
+   const delta=p.menuX||12*p.choice
+   if(delta)moveNote(delta)
+   if(p.pressed||heldPad&&heldPad!==cursor){
+    player.virtual('controller',Number(cursor.value));heldPad=cursor
+   }
+   return !!(delta||p.pressed)
+  })
   card.addEventListener('keydown',key,{signal})
-  window.addEventListener('keyup',e=>player.off(e.code,.45),{signal})
+  window.addEventListener('keyup',e=>{
+   const space=e.code==='Space'||e.key===' '
+   if(space&&player.active.has('Space'))e.preventDefault()
+   player.off(space?'Space':e.code,.45)
+  },{signal})
   window.addEventListener('blur',silence,{signal})
   document.addEventListener('visibilitychange',()=>document.hidden?silence():stage?.update(),{signal})
   return close

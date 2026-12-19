@@ -3,6 +3,7 @@ import {requestSony,watchSony} from './sony-hid'
 import './pad-status.css'
 import {gamepad,gamepadMenu,onPadSlot} from './crossing/gamepad'
 import {arcadeInput} from './arcade-input'
+import {keysInput} from './keys-input'
 import './studio-pad.css'
 
 type Room=Pick<Awaited<ReturnType<typeof import('./room').createRoom>>,'padMotion'|'padConfirm'|'cancelView'|'home'>
@@ -12,7 +13,7 @@ type Input=Parameters<typeof gamepadMenu>[1]
 function controls(panel:HTMLElement){
  return Array.from(panel.querySelectorAll<HTMLElement>('button:enabled,input:enabled:is([type=range],[type=checkbox],[type=radio]),select:enabled,summary'))
   .filter(e=>!e.closest('a,[inert],[hidden],[aria-hidden=true],[aria-disabled=true],#dpad,[data-id=logo],.pad-status')&&
-   e.getClientRects().length&&getComputedStyle(e).visibility==='visible')
+   !(e.tabIndex===-1&&e.closest('.kl-notes'))&&e.getClientRects().length&&getComputedStyle(e).visibility==='visible')
 }
 function navigate(panel:HTMLElement,p:Input,desk:boolean,studio:boolean){
  const list=controls(panel)
@@ -61,6 +62,7 @@ export function studioPad(room:()=>Room|undefined){
  const mirror=visit.querySelector<HTMLButtonElement>('#toDomain')!
  let frame=0,last=0
  function clear(disconnected=false){
+  keysInput()
   if(root.hasAttribute('data-studio-pad'))arcadeInput(arcade,disconnected?'disconnect':'release')
   room()?.padMotion()
   if(controller.active())controller.release(true)
@@ -108,6 +110,7 @@ export function studioPad(room:()=>Room|undefined){
   }else room()?.padMotion()
   if(!studio||p.choice||p.skip||p.pause||p.choose)delete root.dataset.padAim
   // Forward neutral frames too, so releasing a stick stops the paddle.
+  if(keysInput(layer,p,dt,controller.labels()))return
   if(layer===arcade&&arcadeInput(arcade,p))return
   if(!studio&&p.lookY)scroll(layer,p.lookY*dt*560)
   if(!(input.pressed||input.menuX||input.menuY||p.skip||p.pause||p.choose))return
