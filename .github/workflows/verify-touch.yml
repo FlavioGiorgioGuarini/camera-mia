@@ -1,0 +1,36 @@
+name: Public touch QA
+on:
+  push:
+    branches: ['codex/verify-touch-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  webkit:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+      STUDIO_ENGINE: webkit
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      SITE: https://flaviogiorgioguarini.github.io/camera-mia/
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.nvmrc
+            /package.json
+            /package-lock.json
+            /scripts/test-studio-park-browser.mjs
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - run: npm ci --prefer-offline --no-fund --no-audit
+      - run: ./node_modules/.bin/playwright install --with-deps webkit
+      - name: Verify the studio GPU while DOMAIN is visible
+        run: xvfb-run -a node scripts/test-studio-park-browser.mjs "$SITE"
+
