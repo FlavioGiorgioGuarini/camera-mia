@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {theatreVisions} from '../src/lib/crossing/theatre-visions.ts'
 import {articulation,theatreCues} from '../src/lib/crossing/theatre-cues.ts'
+import {theatreCamera} from '../src/lib/crossing/theatre-camera.ts'
 
 const pen={translate(){},scale(){},save(){},rotate(){},fillText(){},restore(){},fillRect(){}}
 globalThis.document={createElement(){return {getContext:()=>pen}}}
@@ -64,5 +65,53 @@ for(const high of [false,true])for(const reduced of [false,true]){
   assert.notDeepEqual(first,rest)
   assert(maxLift>.069)
  }
- console.log('PASS · articulated masks, 710 samples, grounded feet, fingers, rewind and comfort',{high,reduced})
+ // Inspect both speakers through the actual close-up lenses. Sample the
+ // spoken lines after the turn towards the camera and before release.
+ const cameras=[new T.PerspectiveCamera(68,16/9,.04,350),new T.PerspectiveCamera(79,390/844,.04,350)]
+ const nape=new T.Vector3(0,-.139,-.023),collar=new T.Vector3(0,1.581,-.023)
+ const crown=new T.Vector3(0,-.038,0),grip=new T.Vector3(0,-.083,.042)
+ const trim=[0xb7bdcf,0xd9ae6b,0x4d8993,0x985673].map(c=>new T.Color(c))
+ const dye=new T.Color(),direction=new T.Vector3(),eye=new T.Vector3()
+ let angle=0,probes=0,buried=0
+ for(const [phase,start] of [['alarm',13.5],['alarm',24],['alarm',33],['incident',20]]){
+  const cue=cueAt(phase,start),left=cue.speaker==='maskLeft'
+  const figure=get(left?'Maschera sinistra':'Maschera destra'),bust=figure.children[0]
+  const [coat,,,head,pendant]=bust.children
+  const {color,position}=coat.geometry.attributes
+  const bands=[[],[]]
+  for(let j=0;j<position.count;j++){
+   v.fromBufferAttribute(position,j)
+   if(Math.abs(v.x)<.17||v.y<1.36||v.y>1.51)continue
+   dye.fromBufferAttribute(color,j)
+   if(trim.some(c=>Math.abs(dye.r-c.r)<1e-5))bands[v.x<0?0:1].push(j)
+  }
+  assert(bands.every(points=>points.length>25))
+  for(let i=0;i<27;i++){
+   const age=start+.7+i*(cue.end-start-1.42)/26
+   tick(phase,age,found,0,0,9999,cue,articulation(cue,age))
+   scene.updateMatrixWorld(true)
+   assert(v.copy(nape).applyMatrix4(head.matrix).distanceTo(collar)<1e-6,'hood slipped off collar')
+   hands.getMatrixAt(left?0:3,m)
+   m.invert().multiply(figure.matrix).multiply(bust.matrix).multiply(pendant.matrix)
+   assert(v.copy(crown).applyMatrix4(m).distanceTo(grip)<1e-5,'pendant lost its grip')
+   head.getWorldPosition(eye);head.getWorldDirection(direction)
+   for(const camera of cameras){
+    theatreCamera({camera,reduced},phase,age,cue)
+    angle=Math.max(angle,direction.angleTo(v.subVectors(camera.position,eye)))
+   }
+   for(const [arm,points] of bands.entries()){
+    shoulders.getMatrixAt((left?0:2)+arm,m)
+    m.invert().multiply(figure.matrix).multiply(bust.matrix)
+    for(const j of points){
+     v.fromBufferAttribute(position,j).applyMatrix4(m)
+     if((v.x/.103)**2+(v.y/.087)**2+(v.z/.104)**2<1)buried++
+     probes++
+    }
+   }
+  }
+ }
+ assert(angle<8*Math.PI/180,'speaker looking past portrait lens')
+ assert.equal(buried,0,'braid cuts through shoulder pad')
+ console.log('PASS · articulated masks, 710 samples, feet, fingers, rewind and 216 sight lines',
+  {high,reduced,degrees:+(angle*180/Math.PI).toFixed(2),buried,probes})
 }

@@ -174,7 +174,7 @@ export function pool(parent:T.Group,lite:boolean,reduced:boolean){
    lite=low;surface.defines=low?{LIGHT:1}:{};surface.needsUpdate=true
    film.geometry.dispose();film.geometry=grid(low);spray.quality(low)
   },
-  touch(uv:T.Vector2){if(!reduced)water.tap(2*uv.x-1,(2*uv.y-1)*1.83)},
+  touch(uv:T.Vector2){return !reduced&&water.tap(2*uv.x-1,(2*uv.y-1)*1.83)},
   dive(n:number,u=0,aspect=1){
    dive.value=n;opening.set(u,reach(u,aspect),aspect)
    studio.w=T.MathUtils.smoothstep(n,.25,.93)

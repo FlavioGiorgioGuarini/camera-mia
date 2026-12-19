@@ -32,6 +32,35 @@ for(const [high,touch] of [[false,false],[true,false],[true,true]]){
  draw(0,4,.46,.2,0,0,0)
  assert.equal(weather.value,1)
  assert.equal(monument.position.x,14.5)
+ const fort=monument.getObjectByName('Bastione')
+ const image=monument.getObjectByName('Bastione · riflesso')
+ assert.equal(Boolean(image),high&&!touch)
+ if(image){
+  assert.equal(image.geometry,fort.geometry)
+  assert.equal(image.material,fort.material)
+  assert.equal(image.scale.y,-1)
+ }
+ const rock=fort.geometry
+ rock.computeBoundingBox()
+ assert.equal(rock.boundingBox.min.y,0)
+ assert.equal(rock.boundingBox.max.y,7,'statue contact height')
+ assert(rock.index.count/3<=500)
+ const {position,normal}=rock.attributes
+ for(let i=0;i<position.count;i++){
+  const p=new T.Vector3().fromBufferAttribute(position,i)
+  const n=new T.Vector3().fromBufferAttribute(normal,i)
+  assert(Math.abs(n.length()-1)<1e-5,'degenerate stone face')
+  assert(Math.hypot(p.x,p.z)<=10.501)
+  if(Math.abs(n.y)<.8)assert(p.x*n.x+p.z*n.z>0,'inward wall')
+ }
+ // No openings through the path from the edge of the fort to the plinth.
+ for(let i=0;i<44;i++)for(const r of [.1,2.88,5.32,7.77]){
+  const a=i/44*Math.PI*2+.023
+  const ray=new T.Raycaster(new T.Vector3(Math.cos(a)*r,9,Math.sin(a)*r),new T.Vector3(0,-1,0))
+  const land=ray.intersectObject(fort)[0]
+  assert(land&&land.point.y>1.95)
+  if(r<2.9)assert.equal(land.point.y,7)
+ }
  config.reduced=false;config.mild=true
  draw(0,5,1.8,.2,0,0,0)
  assert.equal(weather.value,1.42)

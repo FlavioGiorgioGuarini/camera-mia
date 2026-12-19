@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {costume} from './theatre-costume.ts'
-import {maskRig} from './theatre-masks.ts'
+import {maskGaze,maskRig} from './theatre-masks.ts'
 import {base} from '../base.ts'
 import {Plate} from './club-print.ts'
 import {carved} from './theatre-instruments.ts'
@@ -16,7 +16,9 @@ function faceplate(high:boolean){
  const hood=new Plate(),frame=new Plate(),n=high?28:16
  hood.shell([[-.165,.096,.112,-.03],[-.127,.124,.139,-.04],[-.026,.144,.158,-.029],[.092,.133,.137,-.025],
   [.153,.087,.11,-.028],[.179,.053,.066,-.04],[.189,.001,.002,-.046]],black,0,n)
- hood.oval(0,0,.041,.119,.155,.112,0x070810,0,n)
+ // The black ceramic shares the polished frame finish, keeping the
+ // reflection under the transparent parts of the original emblem.
+ frame.oval(0,0,.041,.119,.155,.112,0x070810,0,n)
  for(const s of side){
   hood.cable([[0,.155,.07],[s*.099,.102,.095],[s*.119,0,.083],[s*.063,-.123,.081],[0,-.153,.063]],.008,carbon,0,n)
   hood.cable([[s*.109,.064,.089],[s*.12,-.033,.08],[s*.105,-.12,.038],[s*.083,-.166,.026]],.014,0x191923)
@@ -270,7 +272,7 @@ export function theatreVisions(scene:T.Scene,high:boolean,reduced=false){
  const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.28,metalness:.54})
  const sheen=new T.MeshBasicMaterial({vertexColors:true})
  const hand=glove(high),crescent=eclipse(high),{hood,frame,plate,mark,glint}=faceplate(high)
- const gesture=maskRig(cast,high,satin)
+ const gesture=maskRig(cast,high,satin),gaze=maskGaze()
  const lining=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.8})
  const lightRing=new T.TorusGeometry(.145,.006,6,high?42:20).scale(1,.855,1)
  const contact=new T.CircleGeometry(1,20)
@@ -320,15 +322,15 @@ export function theatreVisions(scene:T.Scene,high:boolean,reduced=false){
    const advance=ease(line,.18,.99)*(1-ease(line,4.1,5.08))
    const phrase=ease(line,0,.86)*(1-ease(line,2.1,3.54))+
     .74*ease(line,4.52,5.78)*(1-ease(line,6.42,7.88))
-   if(!reduced||!posed)gesture(figure,bust,tails,lowered,s,time,phrase,voice,warning,advance)
    collar.material.emissiveIntensity=.33+voice*1.72
-   head.rotation.y=s*(.057*cos(1.37*time+s)-.08+.21*phrase-.084*warning)
-   head.rotation.x=reduced?.075:(prologue?.187:.075)+.032*sin(.83*time+s)+voice*.041-.094*warning
-   head.rotation.z=s*(.044*phrase-.084*warning)
    lowered.visible=!prologue
-   lowered.rotation.z=s*(.116+.032*sin(time*1.3+s)+.17*warning+.096*sin(PI*advance))
-   lowered.rotation.x=-.19*warning-.047*phrase
-   lowered.rotation.y=s*.34+.13*sin(time*.8+s)
+   if(!reduced||!posed){
+    lowered.rotation.set(-.19*warning-.047*phrase,s*.34+.13*sin(time*.8+s),
+     s*(.116+.032*sin(time*1.3+s)+.17*warning+.096*sin(PI*advance)))
+    gesture(figure,bust,tails,lowered,s,time,phrase,voice,warning,advance)
+    const address=speaking&&!reduced?ease(line,0,.57)*(1-ease(age,cue.end-.61,cue.end)):0
+    gaze(figure,bust,head,s,time,phrase,voice,warning,address,prologue,reduced)
+   }
    palm.visible=prologue&&age<2.9
    if(palm.visible){
     const away=ease(age,2,2.9)

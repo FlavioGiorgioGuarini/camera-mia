@@ -75,5 +75,34 @@ const light=await page.evaluate(()=>window.lighting())
 console.log('Reflected pixels',light)
 assert.equal(light.error,0)
 assert(light.stable&&light.isolated&&light.lit>10000&&light.warmer>100&&light.cooler>100)
+const drops=await page.evaluate(async()=>{
+ const {rippleSound}=await import('/mercury-audio.ts')
+ let out
+ const sound=rippleSound(()=>out)
+ const values=[]
+ for(const [side,y,mode] of [[-1,0,'hit'],[1,1,'hit'],[1,1,'still'],[0,.4,'muted'],[1,.9,'cancel']]){
+  const ctx=new OfflineAudioContext(2,24000,48000)
+  out=mode==='muted'?undefined:{ctx,bus:ctx.destination}
+  if(mode==='still'){
+   const T=await import('three'),{pool}=await import('/portal.ts')
+   const mirror=pool(new T.Group(),true,true)
+   if(mirror.touch(new T.Vector2(.5,.4)))sound.play(side,y)
+  }else{
+   // A burst of pointer events in one frame makes just one audible click.
+   for(let i=0;i<100;i++)sound.play(side,y)
+   if(mode==='cancel')sound.silence()
+  }
+  const result=await ctx.startRendering()
+  const peak=ch=>result.getChannelData(ch).reduce((p,x)=>Math.max(p,Math.abs(x)),0)
+  const end=result.getChannelData(side<0?0:1).findLastIndex(x=>Math.abs(x)>.0001)
+  values.push([peak(0),peak(1),end])
+ }
+ return values
+})
+assert(drops[0][0]>.12&&drops[0][0]<.16&&drops[0][0]>3*drops[0][1])
+assert(drops[1][1]>.12&&drops[1][1]<.16&&drops[1][1]>3*drops[1][0])
+assert(drops[0][2]>drops[1][2]*1.3,'height affects pitch and decay')
+for(const silent of drops.slice(2))assert.deepEqual(silent,[0,0,-1])
+console.log('PASS · stereo droplets, drag throttle, reduced motion, mute and cancel',drops.slice(0,2))
 assert.deepEqual(errors,[])
 }finally{await b.close()}

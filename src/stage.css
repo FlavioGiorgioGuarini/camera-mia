@@ -156,13 +156,17 @@
 #game .cr-shell .cr-caption:not(:empty){max-width:94vw}
 #game .cr-shell:not(.cr-driving,.cr-reading,.cr-watch,.cr-meeting,.cr-stage) .cr-caption{width:min(clamp(770px,54vw,1190px),84vw)}
 #game .cr-shell .cr-caption:not(:has(.cm-strap)){text-align:center;text-wrap:balance}
-#game .cr-shell :is(.cr-caption,.cm-demo):has(.cm-strap){padding-inline-start:calc(var(--chip) + 1.38em);min-height:calc(var(--chip) + 1.45em)}
+/* The HUD stays LTR. Reserve space for the pendant on the reading side
+   of the page, even when the name and the dialogue have different scripts. */
+html[dir=rtl] #game{--cm-reading:rtl}
+#game .cr-shell :is(.cr-caption,.cm-demo):has(.cm-strap){direction:var(--cm-reading,ltr);padding-inline-start:calc(var(--chip) + 1.38em);min-height:calc(var(--chip) + 1.45em)}
 #game .cr-shell .cr-caption .cm-words{display:block;max-height:38vh;overflow-y:auto;scrollbar-width:thin;touch-action:pan-y;pointer-events:auto}
 #game .cm-strap{
  color:var(--signal);display:flex;align-items:center;margin-bottom:.3em;gap:.8em;
  font:700 .78em/1.26 var(--cm-mono);text-transform:uppercase;letter-spacing:.08em;text-shadow:none
 }
 #game .cm-strap:before,#game .cm-strap:after{
+ direction:var(--cm-reading,ltr);
  content:"";width:var(--chip);height:var(--chip);position:absolute;inset-inline-start:1.04em;top:1.1em;pointer-events:none
 }
 #game .cm-strap:before{

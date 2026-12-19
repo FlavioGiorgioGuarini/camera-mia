@@ -1,22 +1,24 @@
 import * as T from 'three';
-import {lxPads} from './profiles.ts';
+import {lxPads,lxPresets,profiles as instruments} from './profiles.ts';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // Millimetres. Project the top photo onto the documented 1276 × 279 mm footprint.
-const X = (u: number) => (u - 750) * 1276 / 1466;
-const Z = (v: number) => (v - 573.5) * 279 / 315;
+const {widthMM,depthMM,firstNote,keyCount} = instruments.lx;
+const X = (u: number) => (u - 750) * widthMM / 1468;
+const Z = (v: number) => (v - 573.5) * depthMM / 315;
 const PI = Math.PI;
-const faders = [73, 75, 72, 91, 92, 93, 94, 95, 7];
-const switches = [0, 2, 3, 4, 6, 8, 9, 11, 65];
-const pots = [74, 71, 5, 84, 78, 76, 77, 10]; // LX88+ User Guide, preset 1 (GM)
-const potU = [870, 904, 939, 974, 887, 922, 957, 992];
+const {faders,buttons:switches,knobs:pots} = lxPresets[0];
+const sliderU = [413,441,470,499,528,557,585,614,643];
+const potU = [870,904,939,974,887,922,957,991];
+const padU = [1057,1101,1144,1187], wheelU = [211,258];
+const transportU = [880,901,921,943,964,986];
 const value = (n: number) => Math.min(1, Math.max(0, n));
 
 // A single printed layer for the deck and one for the keycaps, in photo coordinates.
 function printPanel(c: CanvasRenderingContext2D, buttons: boolean) {
   const ash = '#ced1d7', blue = '#7fbbdc';
   c.scale(2.5, 2.5);
-  c.translate(-17, -416);
+  c.translate(-16, -416);
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   function label(x: number, y: number, t: string, w: number, h = 4, ink = ash) {
@@ -32,7 +34,7 @@ function printPanel(c: CanvasRenderingContext2D, buttons: boolean) {
   if (buttons) {
     ['Mixer','Inst','Preset'].forEach((s,i) => label(727 + i*23, 482, s, 15, 4.3));
     ['Shift','◀ Track','Track ▶','◀ Patch','Patch ▶'].forEach((s,i) => label(704 + 23*i, 503, s, 16, 4.1));
-    ['↻','◀◀','▶▶','■','▶','●'].forEach((s,i) => label(880 + 21*i, 501, s, 13, 8, i === 5 ? '#ec4d42' : ash));
+    ['↻','◀◀','▶▶','■','▶','●'].forEach((s,i) => label(transportU[i], 502, s, 13, 8, i === 5 ? '#ec4d42' : ash));
     label(810, 459, 'Page', 15);
     label(1235, 437, 'Clips', 15);
     label(1235, 457, 'Scenes', 15);
@@ -56,7 +58,7 @@ function printPanel(c: CanvasRenderingContext2D, buttons: boolean) {
   });
   const envelopes = ['Attack','Decay','Sustain','Release'];
   faders.forEach((_,i) => {
-    const x = 412 + 29*i;
+    const x = sliderU[i];
     label(x,421,i===8 ? 'Volume' : envelopes[i%4],25,4.2,blue);
     for (let j=0; j<=10; ++j) {
       const v = 435 + j*4.4;
@@ -66,19 +68,19 @@ function printPanel(c: CanvasRenderingContext2D, buttons: boolean) {
     if (i<2) label(x,518,i ? 'Bank ▶' : '◀ Bank',23);
   });
   ['Mute','Snapshot','Null','Pad Learn','Setup'].forEach((s,i) => label(704+23*i,516,s,21));
-  ['|◀','Set L','Set R','Undo','Click','Mode'].forEach((s,i) => label(880+21*i,515,s,19));
+  ['|◀','Set L','Set R','Undo','Click','Mode'].forEach((s,i) => label(transportU[i],515,s,19));
   label(804,433,'Default',18,4,blue); label(804,443,'User',18);
   line(822,433,828,433); line(828,433,828,483); line(828,483,866,483);
   line(828,450,856,450,blue);
   potU.forEach((u,i) => {
-    const v = i<4 ? 435 : 468;
+    const v = i<4 ? 435 : 467;
     for (let j=0;j<=12;j++) {
       const a = (j-6)*PI/7.2, sin = Math.sin(a), cos = Math.cos(a), r = j%3 ? 13 : 14;
       line(u+11*sin,v-11*cos,u+r*sin,v-r*cos);
     }
     label(u,v+15,['Osc Tune','Osc Level','Osc Mod 1','Osc Mod 2','Cutoff','Resonance','Env Amt','LFO'][i],31,4.1,blue);
   });
-  for (let i=0;i<4;i++) label(1057+43.5*i,519,'Pad Map '+(i+1),33,4.5);
+  for (let i=0;i<4;i++) label(padU[i],519,'Pad Map '+(i+1),33,4.5);
   ['Ctrl Assign','Data 1','MIDI Ch Assign','Data 2','Assign Options','Drawbar','Save','Load',
     'Global MIDI Ch','Velocity Curve','Pad Vel Curve','Panic','Program','Bank LSB','Bank MSB','Memory Dump',
     'Low Pwr Mode','MIDI Out','−','+'].forEach((s,i) => label(303 + i*18,539+i%2*4.5,s,30,3.8));
@@ -87,10 +89,10 @@ function printPanel(c: CanvasRenderingContext2D, buttons: boolean) {
 
 function keyProfile(black: boolean, left: number, right: number) {
   if (black) {
-    const g = new RoundedBoxGeometry(12.9,25,91,1,.75).translate(0,22,45.5);
+    const g = new RoundedBoxGeometry(13.7,25,91,1,.75).translate(0,12.5,45.5);
     const p = g.getAttribute('position');
     for (let i=0;i<p.count;i++) {
-      const f = (p.getY(i)-9.5)/25;
+      const f = p.getY(i)/25;
       p.setX(i,p.getX(i)*(1-.1*f));
       if (p.getZ(i)>80) p.setZ(i,p.getZ(i)-8.5*f);
     }
@@ -105,6 +107,21 @@ function keyProfile(black: boolean, left: number, right: number) {
   if (left) { path.lineTo(-h,-93); path.lineTo(-h+left,-93); }
   path.closePath();
   return new T.ExtrudeGeometry(path,{depth:21,bevelSegments:2,bevelSize:.4,bevelThickness:.4}).rotateX(-PI/2);
+}
+
+// Shallow saddle and rolled ends seen in the oblique product view. The
+// nine moving caps share the section and their index marks follow its low point.
+function sliderCap(){
+  const section=new T.Shape();
+  section.moveTo(-4.25,-3.15);
+  section.lineTo(-5.1,2.7);
+  section.quadraticCurveTo(-5.1,3.83,-4,3.8);
+  section.quadraticCurveTo(0,1.8,4,3.8);
+  section.quadraticCurveTo(5.1,3.83,5.1,2.7);
+  section.lineTo(4.25,-3.15);
+  section.closePath();
+  return new T.ExtrudeGeometry(section,{depth:14.8,curveSegments:4,
+    bevelSegments:1,bevelSize:.4,bevelThickness:.4}).translate(0,0,-7.4).rotateY(PI/2);
 }
 
 export function buildLX() {
@@ -131,6 +148,10 @@ export function buildLX() {
   const dark = paint(0x060609,.79), nickel = paint(0xa6a5a4,.27,.68), mark = paint(0xe0e1e3,.37);
   const glow = (color:number) => new T.MeshBasicMaterial({color,toneMapped:false});
   const green = glow(0x36fa65), red = glow(0xee2726), amber = glow(0xffcd6c);
+  // User Guide p. 13. With note assignments the idle LEDs identify the map.
+  const mapLights = [green,glow(0xff8024),glow(0xffea38),red];
+  const strikeLight = glow(0xff9a93);
+  let mapLight = mapLights[0];
   const geoCache = new Map<string,T.BufferGeometry>();
   function rounded(w:number,h:number,d:number,r=0) {
     const id = [w,h,d,r].join('/');
@@ -158,14 +179,17 @@ export function buildLX() {
   const base = place(frame,rounded(1270,24,272,4),lower,0,15,0);
   base.receiveShadow = true;
   for (const x of [-572,0,572]) for (const z of [-96,96]) stamp(frame,cylinder(13,4),rubber,x,2,z);
-  place(frame,rounded(1216,10,153,2),dark,0,31,53);
+  // Leave the full key travel unobstructed. Only the rear lip rises to
+  // meet the key pivots. The lowest moving edge reaches y=27.8 mm.
+  place(frame,rounded(1216,1.3,153,.55),dark,0,26.7,53);
+  place(frame,rounded(1216,10,5,.55),dark,0,32,-21);
   place(frame,rounded(1214,14,10,1.3),polymer,0,33,134);
   const U = new T.Shape();
   U.moveTo(-636.5,-138); U.lineTo(-606,-138); U.lineTo(-606,21);
   U.lineTo(606,21); U.lineTo(606,-138); U.lineTo(636.5,-138); U.lineTo(636.5,138);
   U.lineTo(-467,138); U.lineTo(-467,131.4); U.lineTo(-599,131.4); U.lineTo(-599,138);
   U.lineTo(-636.5,138); U.closePath();
-  for (const u of [211,257]) {
+  for (const u of wheelU) {
     const x=X(u), z=-Z(472), hole = new T.Path();
     hole.moveTo(x-9,z-25); hole.lineTo(x-9,z+25); hole.lineTo(x+9,z+25); hole.lineTo(x+9,z-25); hole.closePath();
     U.holes.push(hole);
@@ -176,7 +200,7 @@ export function buildLX() {
   if (typeof document !== 'undefined') {
     for (const buttons of [false,true]) {
       const canvas = document.createElement('canvas');
-      canvas.width = 3665; canvas.height = 335;
+      canvas.width = 3670; canvas.height = 335;
       const ctx = canvas.getContext('2d');
       if (!ctx) continue;
       printPanel(ctx,buttons);
@@ -203,8 +227,8 @@ export function buildLX() {
       const tex = new T.CanvasTexture(canvas);
       tex.colorSpace = T.SRGBColorSpace;
       tex.anisotropy = 4;
-      const back = place(shell,new T.PlaneGeometry(132,19),
-        new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false}),520,45,-139.5);
+      const back = place(shell,new T.PlaneGeometry(94,16),
+        new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false}),544,45,-139.5);
       back.rotation.y=PI;
       back.material.polygonOffset=true;
       back.material.polygonOffsetFactor=-1;
@@ -214,11 +238,13 @@ export function buildLX() {
   }
 
   // Group by notch shape. Every key pivots from its rear edge, including the raised accidentals.
-  const offsets:Record<number,number> = {1:-1.9,3:1.9,6:-2.2,8:0,10:2.2};
+  // The G♯ lies on the gap. C♯/D♯ and F♯/A♯ are offset by different
+  // amounts in the top photograph. Use the same centres for the notches.
+  const offsets:Record<number,number> = {1:-2.2,3:2.2,6:-3.35,8:0,10:3.35};
   type Key = {note:number,x:number,press:number};
   const profiles = new Map<string,{black:boolean,geo:T.BufferGeometry,rows:Key[]}>();
   let whiteIndex = 0;
-  for (let n=21;n<=108;++n) {
+  for (let n=firstNote;n<firstNote+keyCount;++n) {
     const black = n%12 in offsets;
     const left = !black && n>21 && (n-1)%12 in offsets ? 7.7+offsets[(n-1)%12] : 0;
     const right = !black && n<108 && (n+1)%12 in offsets ? 7.7-offsets[(n+1)%12] : 0;
@@ -233,23 +259,24 @@ export function buildLX() {
     const mesh = new T.InstancedMesh(geo,black?ebony:ivory,rows.length);
     mesh.userData.notes = rows.map(k=>k.note);
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    rows.forEach(({x},i) => mesh.setMatrixAt(i,matrix.makeTranslation(x,37.5,-19)));
+    const pivot = black ? 47:37.5;
+    rows.forEach(({x},i) => mesh.setMatrixAt(i,matrix.makeTranslation(x,pivot,-19)));
     mesh.receiveShadow = mesh.castShadow = true;
     mesh.computeBoundingSphere();
     mesh.boundingSphere!.radius += 10;
     keys.add(mesh);
-    return {mesh,rows,black};
+    return {mesh,rows,black,pivot};
   });
 
   // CC 128 is a local view convention for the pitch wheel, centred at .5.
-  type Control = {node:T.Object3D,id:number,initial:number,current:number,draw:(v:number)=>void};
+  type Control = {id:number,initial:number,current:number,received:boolean,draw:(v:number,received:boolean)=>void};
   const driven:Control[] = [];
-  function bind(node:T.Object3D,id:number,kind:string,initial:number,draw:(v:number)=>void) {
+  function bind(node:T.Object3D,id:number,kind:string,initial:number,draw:Control['draw']) {
     Object.assign(node.userData,id===128 ? {bend:true,kind}:{cc:id,kind});
-    draw(initial);
-    driven.push({node,id,initial,current:initial,draw});
+    draw(initial,false);
+    driven.push({id,initial,current:initial,received:false,draw});
   }
-  for (const [i,u] of [211,257].entries()) {
+  for (const [i,u] of wheelU.entries()) {
     const x = X(u), z = Z(472);
     stamp(wheels,rounded(20,6,52,1.3),dark,x,52,z);
     const wheel = new T.Shape();
@@ -289,26 +316,30 @@ export function buildLX() {
     mesh.raycast=()=>{};
     controls.add(mesh);
   }
+  const cap=sliderCap();
   faders.forEach((id,i)=>{
-    const x=X(412+i*29);
+    const x=X(sliderU[i]);
     stamp(controls,rounded(16,.85,51, .42),lower,x,66.43,Z(457));
     stamp(controls,rounded(3,1,44,.45),dark,x,66.7,Z(457));
-    const grip=place(controls,rounded(15.6,7.1,11,1.5),rubber,x,71,Z(457));
+    const grip=place(controls,cap,rubber,x,70.7,Z(457));
     bind(grip,id,'slider',idleFaders[i],v=>{
       grip.position.z=Z(479-44*v);
-      stripe.setMatrixAt(i,matrix.makeTranslation(x,74.55,grip.position.z));
+      stripe.setMatrixAt(i,matrix.makeTranslation(x,73.94,grip.position.z));
       stripe.instanceMatrix.needsUpdate=true;
     });
     const ring = place(controls,cylinder(7.65,1.25),lamp[i],x,66.77,Z(503));
     const sw = place(controls,cylinder(6.55,3.25,5.86),rubber,x,68,Z(503));
-    bind(sw,switches[i],'toggle',0,v=>{
+    bind(sw,switches[i],'toggle',0,(v,received)=>{
       sw.position.y=68.15-v*1.1;
-      ring.material = v>.5 ? green:lamp[i];
+      // Photo state until the first CC. User Guide p. 18 specifies
+      // off at 0, green at 1–126 and red at 127.
+      const code=Math.round(v*127);
+      ring.material = !received ? lamp[i]:code===0 ? dark:code===127 ? red:green;
     });
     ring.userData = {...sw.userData};
   });
   potU.forEach((u,i)=>{
-    const x=X(u), z=Z(i<4 ? 435:468);
+    const x=X(u), z=Z(i<4 ? 435:467);
     stamp(controls,cylinder(8.7,1.5),dark,x,66.85,z);
     const knob=place(controls,cylinder(7.8,20.4,7.05),rubber,x,77.7,z);
     bind(knob,pots[i],'knob',.32,v=>{
@@ -323,12 +354,12 @@ export function buildLX() {
   }
   for (let i=0;i<3;i++) button(727+23*i,482);
   for (let i=0;i<5;i++) button(704+23*i,503);
-  for (let i=0;i<6;i++) button(880+21*i,501);
+  for (const u of transportU) button(u,502);
   button(810,459); button(1235,437); button(1235,457);
   stamp(controls,cylinder(1.15,.9),green,X(817),66.5,Z(433));
   stamp(controls,cylinder(1.15,.9),ebony,X(817),66.5,Z(443));
   const padNodes = Array.from({length:8},(_,i)=>{
-    const x=X(1057+43.5*(i%4)), z=Z(i<4 ? 495:451);
+    const x=X(padU[i%4]), z=Z(i<4 ? 494:451);
     const rim = place(pads,rounded(33.5,3.4,33.5,1.5),green,x,67.8,z);
     const pad = place(pads,rounded(29.35,4.7,29.35,2.1),rubber,x,69.8,z);
     pad.userData = {midi:lxPads[0][i],pad:i+1};
@@ -382,40 +413,75 @@ export function buildLX() {
     stamp(ports,cylinder(.9,.6),lower,-511+Math.sin(a)*4.5,44+Math.cos(a)*4.5,-142.82,-PI/2);
   }
   jack(-487,6.25);
-  place(ports,rounded(8,3,1,.4),dark,605,45,-145.6);
+  // The slot beside the rear wordmark belongs to the shell, not the
+  // connector bank at the opposite end of the instrument.
+  const slot = paint(0x050506,.77);
+  slot.polygonOffset=true;slot.polygonOffsetUnits=-1;slot.polygonOffsetFactor=-1;
+  place(shell,new T.PlaneGeometry(7.6,2.6),slot,605,42.5,-139.5).rotation.y=PI;
 
-  // Generic padded transport sleeve, independent of the instrument. No branded or internal parts.
-  const fabric = paint(0x191c22,.96,0), edge = paint(0x303337,.77,0);
-  const lid = new T.Group();
-  bag.add(lid);
-  lid.position.set(0,55,-157);
-  place(bag,new RoundedBoxGeometry(1320,67,319,4,19),fabric,0,21,0);
-  place(lid,new RoundedBoxGeometry(1320,56,319,4,19),fabric,0,28,157);
-  const path = new T.CurvePath<T.Vector3>();
-  const pt = (x:number,z:number) => new T.Vector3(x,0,z);
-  let p = pt(-635,-157);
-  for (const [start,corner,end] of [
-    [pt(635,-157),pt(657,-157),pt(657,-135)],
-    [pt(657,135),pt(657,157),pt(635,157)],
-    [pt(-635,157),pt(-657,157),pt(-657,135)],
-    [pt(-657,-135),pt(-657,-157),pt(-635,-157)]
-  ]) {
-    path.add(new T.LineCurve3(p,start));
-    path.add(new T.QuadraticBezierCurve3(start,corner,end));
-    p=end;
+  // Illustrative unbranded sleeve. Only perimeter padding surrounds the
+  // keyboard. The lid clears the top of the knobs, even before the last frame.
+  const fabric = paint(0x21242a,.91,0), edge = paint(0x31343b,.78,0);
+  const yarn = new Uint8Array(64*64*4);
+  let seed = 59;
+  for(let i=0;i<yarn.length;i+=4){
+    seed=Math.imul(seed,1664525)+1013904223|0;
+    const thread = ((i>>3)^(i>>9))&1;
+    yarn[i]=yarn[i+1]=yarn[i+2]=255-(seed>>>26)-thread*45;
+    yarn[i+3]=255;
   }
-  const piping = new T.TubeGeometry(path,220,3.8,8,true);
-  place(lid,piping,edge,0,5,157);
-  place(bag,piping,dark,0,52,0);
+  const weave = new T.DataTexture(yarn,64,64);
+  weave.wrapS=weave.wrapT=T.RepeatWrapping;
+  weave.repeat.set(28,7);
+  weave.generateMipmaps=true;
+  weave.minFilter=T.LinearMipmapLinearFilter;
+  weave.magFilter=T.LinearFilter;
+  weave.needsUpdate=true;
+  fabric.map=weave;
+  const lid = new T.Group();
+  lid.name='Cover';
+  bag.add(lid);
+  lid.position.set(0,55,-159.5);
+  function wall(height:number,thickness:number,offset:number) {
+    const outline=(path:T.Path,inset:number)=>{
+      const x=659-inset,z=158.5-inset,r=19-inset;
+      path.moveTo(-x+r,-z);
+      path.absarc(x-r,-z+r,r,-PI/2,0,false);
+      path.absarc(x-r,z-r,r,0,PI/2,false);
+      path.absarc(-x+r,z-r,r,PI/2,PI,false);
+      path.absarc(-x+r,-z+r,r,PI,1.5*PI,false);
+      path.closePath();
+    };
+    const contour=new T.Shape(),inside=new T.Path();
+    outline(contour,offset);outline(inside,offset+thickness);
+    contour.holes.push(inside);
+    const geo=new T.ExtrudeGeometry(contour,{depth:height,curveSegments:3,
+      bevelSize:.9,bevelThickness:.9,bevelSegments:2}).rotateX(-PI/2);
+    const {position:p,uv}=geo.attributes;
+    for(let i=0;i<p.count;i++)uv.setXY(i,(p.getX(i)+p.getZ(i))/1320,p.getY(i)/319);
+    return geo;
+  }
+  const cushion=(height:number)=>new RoundedBoxGeometry(1320,40,319,2,19).scale(1,height/40,1);
+  place(bag,cushion(13),fabric,0,-6.5,0);
+  place(bag,wall(59.3,11,0),fabric,0,-5.5,0);
+  place(lid,cushion(16),fabric,0,45,159.5);
+  place(lid,wall(42.8,11,0),fabric,0,1.1,159.5);
+  const piping=wall(2,2,-1.7);
+  place(bag,piping,dark,0,51.7,0);
+  place(lid,piping,edge,0,1.3,159.5);
   for (const x of [-94,94]) {
     stamp(bag,rounded(32,43,6,2.4),edge,x,26,158);
-    stamp(lid,rounded(32,34,6,2.4),edge,x,24,315);
-    stamp(lid,rounded(3,14,9,1),nickel,x+28,7,318);
+    stamp(lid,rounded(32,34,6,2.4),edge,x,23,317.5);
   }
-  const strap = new T.CatmullRomCurve3([[-94,0],[-81,38],[-55,47],[55,47],[81,38],[94,0]].map(([x,z])=>pt(x,z)));
-  const handle = new T.TubeGeometry(strap,40,8.5,12,false);
+  for(const sign of [-1,1]){
+    const x=-171+sign*7;
+    stamp(lid,rounded(11,7,5,1.4),nickel,x,2,320);
+    stamp(lid,rounded(5,16,2,.95),lower,x+sign*2,11,322);
+  }
+  const strap = new T.CatmullRomCurve3([[-94,0],[-81,38],[-55,47],[55,47],[81,38],[94,0]].map(([x,z])=>new T.Vector3(x,0,z)));
+  const handle = new T.TubeGeometry(strap,28,8.5,8,false);
   place(bag,handle,edge,0,29,157);
-  place(lid,handle,edge,0,24,314);
+  place(lid,handle,edge,0,24,316.5);
   for (const {parent,geo,mat,poses} of batches.values()) {
     const mesh = new T.InstancedMesh(geo,mat,poses.length);
     poses.forEach((m,i)=>mesh.setMatrixAt(i,m));
@@ -424,11 +490,13 @@ export function buildLX() {
   batches.clear();
 
   function tick(dt:number, active:ReadonlyMap<number,number>, explode:number, cover:number, cc:ReadonlyMap<number,number>) {
-    const c = value(cover), e = value(explode)*(1-c);
+    // The stage animates both controls concurrently. Finish reassembly
+    // first so that neither the case nor its hinge sweeps through the keys.
+    const c = value(cover-explode), e = value(explode-cover);
     model.visible = c<1;
     bag.visible = c>0;
-    bag.position.y = -125*(1-c);
-    lid.rotation.x = -(1-c)*1.46;
+    bag.position.y = -448*(1-T.MathUtils.smoothstep(c,0,.33));
+    lid.rotation.x = -(1-T.MathUtils.smoothstep(c,.33,1))*1.56;
     shell.position.set(0,90*e,-55*e);
     ports.position.set(0,75*e,6.6-165*e);
     keys.position.set(0,55*e,95*e);
@@ -442,7 +510,7 @@ export function buildLX() {
       face.emissive.setHex(on?0xe01320:0x000000);
     }
     const press = 1-Math.exp(-dt*72), release = 1-Math.exp(-dt*34);
-    for (const {mesh,rows,black} of keyGroups) {
+    for (const {mesh,rows,black,pivot} of keyGroups) {
       let dirty=false;
       for (let i=0;i<rows.length;i++) {
         const k=rows[i], velocity=value(active.get(k.note)??0);
@@ -450,7 +518,7 @@ export function buildLX() {
         if (k.press===target) continue;
         k.press += (target-k.press)*(target>k.press?press:release);
         if (Math.abs(k.press-target)<.001) k.press=target;
-        mesh.setMatrixAt(i,matrix.makeRotationX((black ? .079 : .066)*k.press).setPosition(k.x,37.5,-19));
+        mesh.setMatrixAt(i,matrix.makeRotationX((black ? .079 : .066)*k.press).setPosition(k.x,pivot,-19));
         dirty=true;
       }
       if (dirty) mesh.instanceMatrix.needsUpdate=true;
@@ -458,24 +526,24 @@ export function buildLX() {
     for (const {pad,rim} of padNodes) {
       const velocity = value(active.get(-pad.userData.pad)??0);
       pad.position.y = 69.8-velocity*1.65;
-      rim.material = velocity ? red:green;
+      rim.material = velocity ? (mapLight===red ? strikeLight:red):mapLight;
     }
     hold -= dt;
     for (const ctrl of driven) {
       const v=value(cc.get(ctrl.id)??ctrl.initial);
-      if (ctrl.current===v) continue;
-      ctrl.current=v;
-      ctrl.draw(v);
-      show(Math.round(v*127));
-      hold = 1.3;
+      const received=cc.has(ctrl.id);
+      if (ctrl.current===v&&ctrl.received===received) continue;
+      ctrl.current=v;ctrl.received=received;
+      ctrl.draw(v,received);
+      if(received){show(Math.round(v*127));hold=1.3;}
     }
     if (hold<=0) show(-1);
   }
   bag.visible=false;
-  bag.position.y=-125;
+  bag.position.y=-448;
   ports.position.z=6.6;
   function dispose() {
-    const geometry = new Set<T.BufferGeometry>(), materials = new Set<T.Material>([red,amber,green]);
+    const geometry = new Set<T.BufferGeometry>(), materials = new Set<T.Material>([...mapLights,amber,strikeLight]);
     root.traverse(node=>{
       if (!(node instanceof T.Mesh)) return;
       if (node instanceof T.InstancedMesh) node.dispose();
@@ -484,7 +552,7 @@ export function buildLX() {
     });
     for (const g of geometry) g.dispose();
     for (const m of materials) {
-      if (m instanceof T.MeshBasicMaterial) m.map?.dispose();
+      if (m instanceof T.MeshBasicMaterial || m instanceof T.MeshStandardMaterial) m.map?.dispose();
       m.dispose();
     }
     root.clear();
@@ -492,7 +560,11 @@ export function buildLX() {
   function padMap(index:number) {
     const notes=lxPads[index]
     if (!notes) return
-    for (const [i,{pad,rim}] of padNodes.entries()) pad.userData.midi=rim.userData.midi=notes[i]
+    mapLight=mapLights[index]
+    for (const [i,{pad,rim}] of padNodes.entries()) {
+      pad.userData.midi=rim.userData.midi=notes[i]
+      rim.material=mapLight
+    }
     show(index+1); hold=1.3
   }
   return {root,tick,dispose,padMap};

@@ -32,22 +32,30 @@ function skirts(high:boolean,actor:number,trim:number){
  g.setIndex(tri);g.computeVertexNormals()
  cloth.put(g,actor<0?0x202431:0x2d1f30)
  for(const edge of edges)cloth.cable(edge,.006,trim,0,rows,5)
- return carved(cloth)
+ const skirt=carved(cloth),colour=skirt.getAttribute('color')
+ // Indirect light fades beneath the belt and between the gathered folds.
+ for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+  const k=j*(cols+1)+i,t=j/rows
+  const light=(.71+.29*sin(PI*t*.85))*(1+.18*cos(24*PI*i/cols+.25*t))
+  colour.setXYZ(k,light*colour.getX(k),light*colour.getY(k),light*colour.getZ(k))
+ }
+ return skirt
 }
 
 export function costume(high:boolean,actor:number){
  const b=new Plate(),n=high?24:14
  const trim=actor<0?0xb7bdcf:0xd9ae6b,piping=actor<0?0x4d8993:0x985673
+ const wool=actor<0?0x1e2331:0x281e2e
  b.shell([[.86,.19,.128],[.965,.202,.143],[1.055,.182,.129],[1.148,.18,.124],
-  [1.31,.221,.147],[1.414,.259,.132],[1.46,.232,.115],[1.516,.093,.092]],black,0,n)
+  [1.31,.221,.147],[1.414,.259,.132],[1.46,.232,.115],[1.516,.093,.092]],wool,0,n)
  b.shell([[.961,.214,.158],[.976,.214,.158],[1.022,.199,.148],[1.036,.198,.145]],satin,0,n)
  b.box(0,.997,.152,.091,.054,.013,trim)
  b.box(0,.997,.161,.067,.041,.009,black)
  b.box(0,.997,.168,.026,.026,.006,piping,0,PI/4)
  b.tube([0,1.458,0],[0,1.611,0],.118,black,0,.087,n)
  b.shell([[1.442,.163,.134],[1.494,.154,.128],[1.554,.144,.121],[1.577,.14,.12]],satin,0,n)
- for(const y of [1.476,1.503,1.567])
-  b.put(new T.TorusGeometry(.144,.005,5,n).scale(1,.855,1),y===1.567?trim:lapel,0,0,y,0,PI/2)
+ for(const [y,r] of [[1.476,.157],[1.503,.153],[1.567,.144]])
+  b.put(new T.TorusGeometry(r,.005,5,n).scale(1,.855,1),y===1.567?trim:lapel,0,0,y,0,PI/2)
  for(const s of side){
   const outside=s===actor
   // Raised lapels frame a layered plastron, with a different badge on each side.
@@ -57,9 +65,17 @@ export function costume(high:boolean,actor:number){
    .0037,trim,0,n)
   b.cable([[s*.102,1.047,.113],[s*.116,1.19,.1],[s*.171,1.35,.098],[s*.218,1.43,.063]],.007,satin,0,n)
   for(let i=0;i<(outside?3:1);i++){
-   const h=i*.014
-   b.cable([[s*.108,1.48-h,.106],[s*.198,1.449-h,.094],[s*.245,1.431-h,.052],[s*.234,1.405-h,-.061]],
-    .007,(!outside||i===1)?trim:piping,0,n)
+   // Fit each braid around the raised shoulder instead of drawing a
+   // chord through the sleeve. The top strand follows a smaller radius.
+   const h=i*.016,braid=[[s*.108,1.493-h,.106]]
+   for(let j=0;j<=7;j++){
+    const theta=-.74+3.32*j/7,y=1.465-h+.012*cos(theta)
+    const r=.106*Math.sqrt(1-((y-1.409)/.099)**2)+(outside?.009:.015)
+    const x=.222+r*sin(theta),z=r*cos(theta)
+    const front=.134*Math.sqrt(Math.max(0,1-(x/.246)**2))
+    braid.push([s*x,y,Math.sign(z)*Math.max(Math.abs(z),front)])
+   }
+   b.cable(braid,.007,(!outside||i===1)?trim:piping,0,n)
   }
  }
  for(let i=0;i<5;i++){
@@ -72,7 +88,15 @@ export function costume(high:boolean,actor:number){
  b.box(actor*.137,1.377,.159,.031,.031,.009,piping,0,PI/4)
  for(let i=0;i<2;i++)b.cable([[actor*.137,1.36,.157],[actor*.104,1.26-.056*i,.146],
   [actor*.058,1.23-.05*i,.139],[actor*.018,1.256,.147]],.0028,trim,0,n,4)
- return {coat:carved(b),tails:skirts(high,actor,trim)}
+ const coat=carved(b),c=coat.getAttribute('color'),levels=[.68,.74,.85,.96,1,.97,.91,.58]
+ // Soft side darts on the wool only. Keep the chain, clasp and collar
+ // colours independent of the folds stitched into the body.
+ for(let j=0;j<8;j++)for(let i=0;i<n;i++){
+  const k=j*n+i,a=2*PI*i/n
+  const value=levels[j]*(1+.105*cos(6*a+.43*j)-.11*cos(a)**8)
+  c.setXYZ(k,c.getX(k)*value,c.getY(k)*value,c.getZ(k)*value)
+ }
+ return {coat,tails:skirts(high,actor,trim)}
 }
 
 // The shoulders, wrists, gloves and individual finger segments are shared

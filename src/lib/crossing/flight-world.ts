@@ -1,5 +1,6 @@
 // The drowned boroughs. Original skyline and river, their distances compressed for an arcade chase.
 import * as T from 'three'
+import {embankment} from './flight-monument.ts'
 export const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 export const TAU=Math.PI*2
 export function dice(seed:number){
@@ -435,9 +436,7 @@ export function harbour(scene:T.Scene,high:boolean,map:T.Texture,monument:T.Grou
   attach(city,monument,21,0,-49)
   // Soft blue light from the river separates the face from the sunset.
   const fill=attach(scene,new T.DirectionalLight(0xb9e8ff,1.58),24,24,46)
-  piece(monument,new T.CylinderGeometry(11,15,2,11),stone,0,.9)
-  piece(monument,new T.CylinderGeometry(4,6,6,4),stone,0,4)
-  piece(monument,new T.CylinderGeometry(4.44,4.7,.54,8),steel,0,6.73)
+  embankment(monument,deep,u.night)
   towers.flush(city,new T.ShaderMaterial({uniforms:u,vertexShader:towerVert,fragmentShader:towerFrag})).name='Manhattan'
   if(deep)towers.flush(city,new T.ShaderMaterial({uniforms:u,defines:{MIRROR:1},side:T.BackSide,vertexShader:towerVert,fragmentShader:towerFrag})).name='Manhattan · riflesso'
   struts.flush(city,steel);wharves.flush(city,stone);bulbs.flush(city,low)

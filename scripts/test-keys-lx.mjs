@@ -1,0 +1,130 @@
+// LX88+ mechanical checks in Node 25, using Three matrices and triangles.
+// The top-view markers are estimates from the product photo at 1500 px.
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {buildLX} from '../src/lib/keys-lx.ts'
+import {lxPads,lxPresets,profiles} from '../src/lib/profiles.ts'
+
+const {root,tick,padMap,dispose}=buildLX()
+const part=id=>root.getObjectByName(id)
+const keys=part('keys'), frame=part('frame'), controls=part('controls'), unit=keys.parent
+const bag=part('case'),lid=bag.getObjectByName('Cover')
+const {widthMM:w,depthMM:d,heightMM:h,keyCount,firstNote}=profiles.lx
+const empty=new Map(), all=new Map(Array.from({length:keyCount},(_,i)=>[i+firstNote,1]))
+function pose(notes=empty,cc=empty,e=0,f=0){
+  tick(.4,notes,e,f,cc)
+  root.updateMatrixWorld(true)
+}
+const vector=()=>new T.Vector3()
+const space=o=>new T.Box3().setFromObject(o,true)
+const mm=o=>o.getWorldPosition(vector()).multiplyScalar(1000)
+const x=pixel=>(pixel-750)*w/1468, z=pixel=>(pixel-573.5)*d/315
+const near=(a,b,tolerance=.001)=>assert(Math.abs(a-b)<tolerance,a+' vs '+b)
+function vertices(m,visit){
+  const p=m.geometry.getAttribute('position'),matrix=new T.Matrix4(),v=vector()
+  for(let i=0;i<(m.isInstancedMesh?m.count:1);i++){
+    if(m.isInstancedMesh)m.getMatrixAt(i,matrix)
+    if(m.isInstancedMesh)matrix.premultiply(m.matrixWorld)
+    else matrix.copy(m.matrixWorld)
+    for(let n=0;n<p.count;n++)visit(v.fromBufferAttribute(p,n).applyMatrix4(matrix),i)
+  }
+}
+try {
+  pose()
+  const envelope=space(unit)
+  near(envelope.getSize(vector()).multiplyScalar(1000).distanceTo(new T.Vector3(w,h,d)),0)
+  const sharps=[88,135,167,214,244.5,275.5,322,354,400.5,431,461.5,508.5,539.5,586.5,616.5,647.5,
+    694.5,726.5,773.5,804,834.5,881.5,913,959.5,990,1020.5,1066.5,1098.5,1145,1175.5,1206,1253,1285,1332,1362.5,1393]
+  const landmarks=new Map(),pivots=new Map()
+  for(const m of keys.children)for(const [i,note] of m.userData.notes.entries()){
+    const matrix=new T.Matrix4()
+    m.getMatrixAt(i,matrix)
+    pivots.set(note,vector().setFromMatrixPosition(matrix))
+  }
+  let naturals=0,raised=0
+  for(const n of all.keys()){
+    const pixel=[1,3,6,8,10].includes(n%12)?sharps[raised++]:71+26.65*naturals++
+    landmarks.set(n,Math.abs(pivots.get(n).x-x(pixel)))
+  }
+  assert.deepEqual([naturals,raised,pivots.size],[52,36,88])
+  const maxDelta=Math.max(...landmarks.values())
+  assert(maxDelta<1.6,'key centre delta '+maxDelta)
+  const bed=frame.children.map(m=>space(m))
+  let gap=Infinity
+  for(const strength of [0,.001,.25,.5,.75,1]){
+    pose(new Map([...all].map(([n])=>[n,strength])))
+    for(const m of keys.children){
+      const matrix=new T.Matrix4()
+      for(const [i,note] of m.userData.notes.entries()){
+        m.getMatrixAt(i,matrix)
+        assert(vector().setFromMatrixPosition(matrix).equals(pivots.get(note)),'pivot '+note)
+      }
+      vertices(m,(v,i)=>{
+        for(const support of bed)if(support.containsPoint(v))assert.fail('frame touches key '+m.userData.notes[i])
+        if(v.z>.11)gap=Math.min(gap,v.y*1000)
+      })
+    }
+  }
+  const floor=Math.max(...bed.filter(b=>b.min.z<=.12&&b.max.z>=.12).map(b=>b.max.y*1000))
+  gap-=floor
+  assert(gap>.35&&gap<1,'front clearance '+gap)
+  pose()
+  const driven=kind=>controls.children.filter(m=>m.userData.kind===kind)
+  for(const [i,fader] of driven('slider').entries())near(mm(fader).x,x([413,441,470,499,528,557,585,614,643][i]))
+  for(const [i,pot] of driven('knob').entries()){
+    near(mm(pot).x,x([870,904,939,974,887,922,957,991][i]))
+    near(mm(pot).z,z(i<4?435:467))
+  }
+  const rings=driven('toggle').filter(m=>m.position.y<67)
+  assert.deepEqual(rings.map(m=>m.userData.cc),lxPresets[0].buttons)
+  for(const [v,color] of [[0,0x060609],[1,0x36fa65],[126,0x36fa65],[127,0xee2726]]){
+    pose(empty,new Map(lxPresets[0].buttons.map(cc=>[cc,v/127])))
+    for(const m of rings)assert.equal(m.material.color.getHex(),color)
+  }
+  const pads=part('pads').children.filter(m=>m.position.y<68)
+  assert.equal(pads.length,8)
+  for(const [i,notes] of lxPads.entries()){
+    padMap(i)
+    const color=[0x36fa65,0xff8024,0xffea38,0xee2726][i]
+    for(const [k,pad] of pads.entries()){
+      near(mm(pad).x,x([1057,1101,1144,1187][k%4]))
+      near(mm(pad).z,z(k<4?494:451))
+      assert.equal(pad.userData.midi,notes[k])
+      assert.equal(pad.material.color.getHex(),color)
+      pose(new Map([[-1-k,1]]))
+      assert.notEqual(pad.material.color.getHex(),color)
+      pose()
+      assert.equal(pad.material.color.getHex(),color)
+    }
+  }
+  let poses=0
+  const inside=envelope.clone().expandByScalar(-1e-6)
+  for(const direction of [1,-1])for(let i=0;i<=100;i++){
+    const f=direction===1?i/100:1-i/100
+    pose(empty,empty,1-f,f)
+    if(!bag.visible)continue
+    assert(keys.position.length()===0&&part('shell').position.length()===0)
+    bag.traverse(m=>{
+      if(!m.isMesh)return
+      vertices(m,p=>{if(inside.containsPoint(p))assert.fail('case collision at '+f)})
+    })
+    poses++
+  }
+  pose(empty,empty,1,0)
+  pose(empty,empty,0,1)
+  assert(!unit.visible&&bag.visible&&space(bag).containsBox(envelope))
+  // Raycast the undersides at every knob; a closed solid block would fail.
+  for(const m of driven('knob')){
+    const p=m.getWorldPosition(vector()).setY(h/1000)
+    const hit=new T.Raycaster(p,new T.Vector3(0,1,0)).intersectObject(lid,true)[0]
+    assert(hit)
+    near(hit.distance*1000,4)
+  }
+  let triangles=0
+  bag.traverse(m=>{
+    if(m.isMesh)triangles+=(m.geometry.index?.count??m.geometry.attributes.position.count)/3*(m.count??1)
+  })
+  assert(triangles<6000)
+  console.log('LX88+ 88 pivots × 6 strengths, max photo delta',maxDelta.toFixed(2),'mm, key gap',gap.toFixed(2),
+    'mm, 36 CC states, 32 pad LEDs,',poses,'case poses, lid gap 4 mm,',triangles,'case triangles')
+} finally {dispose()}

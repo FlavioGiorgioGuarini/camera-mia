@@ -8,6 +8,31 @@ const side=[-1,1]
 const down=new T.Vector3(0,-1,0)
 const fingers=[.078,.088,.083,.068],phalanges=[.44,.32,.24]
 
+// Keep the base of the hood seated in the collar. The speaker addresses
+// the portrait lens, then both performers notice the portal downstage.
+export function maskGaze(){
+ const target=new T.Vector3(),inverse=new T.Quaternion(),nape=new T.Vector3(0,-.139,-.023)
+ return (figure:T.Group,bust:T.Group,head:T.Group,s:number,time:number,phrase:number,voice:number,
+         warning:number,address:number,prologue:boolean,reduced:boolean)=>{
+  let yaw=reduced?s*.121+.045:s*(.057*cos(1.37*time+s)-.08+.21*phrase-.084*warning)
+  let pitch=reduced?.075:(prologue?.187:.075)+.032*sin(.83*time+s)+voice*.041-.094*warning
+  const attention=address*.81+warning*.78
+  if(attention>0){
+   if(warning>0)target.set(-figure.position.x,-.02,22.32)
+   else target.set(.08,1.64,1.14)
+   target.applyQuaternion(inverse.copy(figure.quaternion).invert()).sub(bust.position)
+   target.applyQuaternion(inverse.copy(bust.quaternion).invert())
+   target.y-=1.72
+   yaw+=attention*(Math.atan2(target.x,target.z)-yaw)
+   pitch+=attention*(Math.atan2(-target.y,Math.hypot(target.x,target.z))-pitch)
+   pitch+=voice*.034*address
+  }
+  head.rotation.set(pitch,yaw,s*(.044*phrase-.084*warning),'YXZ')
+  head.position.copy(nape).applyQuaternion(head.quaternion).negate().add(nape)
+  head.position.y+=1.72
+ }
+}
+
 // Sample a complete pose from the scene clock. No integrated springs:
 // scrubbing, resuming and skipping a cut all land on the same foot.
 export function maskRig(cast:T.Group,high:boolean,cloth:T.Material){
@@ -34,15 +59,16 @@ export function maskRig(cast:T.Group,high:boolean,cloth:T.Material){
   joint.updateMatrix()
   mesh.setMatrixAt(index,part.multiplyMatrices(base,joint.matrix))
  }
- function fingersAt(index:number,arm:number,spread:number){
+ function fingersAt(index:number,arm:number,spread:number,point:number){
   let at=index*14
   for(let i=0;i<5;i++){
    const thumb=i===4,dir=(i-1.5)*arm
    // The thumb opposes the curled fingers. The index leads an open hand
    // while the little finger remains slightly flexed.
    joint.position.set(thumb?-arm*.038:dir*.021,thumb?-.03:-.074+.002*Math.abs(dir),.001)
-   const bend=thumb?.78-.37*spread:1.04-(.96-.064*i)*spread
-   const fan=thumb?-arm*(.56+.48*spread):dir*(.016+.135*spread)
+   const extension=i>0&&!thumb?spread*(1-.61*point):spread
+   const bend=thumb?.78-.37*spread:1.04-(.96-.064*i)*extension
+   const fan=thumb?-arm*(.56+.48*spread):dir*(.016+.135*extension)
    let pitch=bend
    for(let j=0;j<(thumb?2:3);j++){
     const length=thumb?.034:fingers[i]*phalanges[j]
@@ -80,11 +106,16 @@ export function maskRig(cast:T.Group,high:boolean,cloth:T.Material){
    wrist.rotation.set(-.17*lead,arm*(.35+.72*lead),arm*(.076+.28*lead),'YXZ')
    wrist.updateMatrix()
    wrist.matrix.premultiply(elbow.matrix)
-   if(!inner)lowered.position.set(0,-.091,.033).applyMatrix4(wrist.matrix)
+   if(!inner){
+    // The top of the pendant is 38 mm below its pivot. Compensate for
+    // its swinging angle to keep the crown between the curled fingers.
+    lowered.position.set(0,-.083,.042).applyMatrix4(wrist.matrix)
+    lowered.position.add(bone.set(0,.038,0).applyQuaternion(lowered.quaternion))
+   }
    jacket.setMatrixAt(index,part.multiplyMatrices(upper,shoulder.matrix))
    gloves.setMatrixAt(index,part.multiplyMatrices(upper,elbow.matrix))
    palms.setMatrixAt(index,hand.multiplyMatrices(upper,wrist.matrix))
-   fingersAt(index,arm,inner?.12+.88*lead:0)
+   fingersAt(index,arm,inner?.12+.88*lead:0,inner&&s<0?lead*(.7+.3*voice):0)
    // Solve two equal segments in the sagittal plane, keeping the support
    // ankle fixed in stage space through the entire weight transfer.
    hip.set(arm*.096,.938,0).applyMatrix4(bust.matrix)

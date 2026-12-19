@@ -30,7 +30,7 @@ async function ammo(signal:AbortSignal){
 }
 
 export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audio:ReturnType<typeof abyssAudio>){
- const [beast,rifle,bill]=await Promise.all([loadReaper(signal),loadRifle(signal,light),ammo(signal)])
+ const [beast,rifle,bill]=await Promise.all([loadReaper(signal,reduced),loadRifle(signal,light),ammo(signal)])
  signal.throwIfAborted()
  const scene=new T.Scene(),eye=new T.PerspectiveCamera(64,1,.035,104)
  const fog=new T.FogExp2(0x001731,.044),surface=fog.color.clone(),trench=new T.Color(0x010b13)
@@ -156,7 +156,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
    eye.aspect=aspect;eye.fov=64+16*(1-step(aspect,.44,1));eye.updateProjectionMatrix()
   }
   const cue=game.step(dt)
-  const {age,over,hull,health,charge,player,locked,red,dash}=game.data,b=game.boss
+  const {age,over,hull,health,charge,player,locked,red,dash,phase}=game.data,b=game.boss
   const mode=game.status(),playing=mode==='fight',victory=mode==='win'
   if((victory||mode==='loss')&&spent===0){
    spent=1;attack=false
@@ -173,10 +173,11 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   rim.intensity=3.8-descent*1.1+1.4*alarm
   beast.root.position.set(b.x,b.y-8*sinking,b.z-6*sinking)
   const bank=reduced?0:(-.15*b.yaw+.026*Math.sin(age*2.35)+.13*Math.sin(Math.PI*b.injury))*(1-sinking)
-  beast.root.rotation.set(.16*intro,b.yaw,bank+1.62*sinking,'YXZ')
-  beast.tick(age,b.danger,b.bite)
+  beast.root.rotation.set(.16*intro,b.yaw,bank+(reduced?.26:1.62)*sinking,'YXZ')
+  const release=mode==='loss'?1-step(over,.05,1.4):1
+  beast.tick(age,b.danger*release,b.bite*release,phase,victory?over:0)
   const shake=reduced?0:red*.12
-  eye.position.set(player+shake*Math.sin(age*87),intro*6+.08*Math.sin(age*1.6)+shake*Math.cos(age*64),0)
+  eye.position.set(player+shake*Math.sin(age*87),intro*6+(reduced?0:.08*Math.sin(age*1.6))+shake*Math.cos(age*64),0)
   nose.copy(beast.root.position);nose.y-=1;nose.z-=1.4
   water.tick(age,descent,alarm,nose)
   const follow=.33+.53*(1-step(aspect,.6,1.1))

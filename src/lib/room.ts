@@ -27,7 +27,8 @@ import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {gear,vision} from './catalog'
 import {makeStudio} from './studio'
-import {tide,touchSound} from './audio'
+import {switchBus,tide,touchSound} from './audio'
+import {rippleSound} from './mercury-audio'
 import {keyAudio} from './m96-audio'
 import {keyboardView} from './m96-view'
 import {partsView} from './parts-view'
@@ -64,6 +65,10 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  r.shadowMap.enabled=!lite;r.shadowMap.type=T.PCFShadowMap
  progress?.(31)
  const {keyboardRig,mouseRig,reflect,ripple,spool,wound,proof,printSign:printWall,targets,act:moveStudio,tick,revealTray,inspectMouse,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced,t,progress)
+ const chime=rippleSound(switchBus)
+ function disturb(uv:T.Vector2,x:number){
+  if(ripple.touch(uv)&&typeof AudioContext!=='undefined')chime.play(2*x/innerWidth-1,uv.y)
+ }
  function act(id:string,value?:number){
   moveStudio(id,value)
   if(id==='sash'&&engaged(id))award('window.open')
@@ -404,7 +409,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   }
   b.onclick=e=>{
    if(swiped&&e.detail)return
-   if(id==='mirror')ripple.touch(new T.Vector2(.5,.15))
+   if(id==='mirror')disturb(new T.Vector2(.5,.15),e.detail?e.clientX:innerWidth/2)
    choose(id)
   }
   tags.append(b);return b
@@ -464,7 +469,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(!dialog.classList.contains('clean')){
    const hit=pick(e),n=padAt(hit)
    if(hit?.object.userData.liquid&&hit.uv){
-    ripple.touch(hit.uv)
+    disturb(hit.uv,e.clientX)
     if(selected==='mirror'&&!touch){
      touch={id:e.pointerId,x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,drag:false,water:true}
      return
@@ -508,7 +513,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   }
   if(touch.drag&&touch.water){
    const hit=pick(e)
-   if(hit?.object.userData.liquid&&hit.uv)ripple.touch(hit.uv)
+   if(hit?.object.userData.liquid&&hit.uv)disturb(hit.uv,e.clientX)
    return
   }
   if(touch.drag){setFree();const d=follow(e.clientX-touch.px,e.clientY-touch.py,speed);yaw+=d.yaw;pitch=T.MathUtils.clamp(pitch+d.pitch,-1.19,1.19);touch.px=e.clientX;touch.py=e.clientY}
@@ -816,7 +821,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  function cross(){
   if(!dialog.open||lost||reduced||!running||document.hidden)return
-  focus('mirror');detour=false;crossing=true
+  chime.silence();focus('mirror');detour=false;crossing=true
   touch=undefined;hands.clear();stopWalk();dialog.classList.add('through')
   const ticket=gate=Object.assign(gateClock(),{start:c.position.clone(),aim:aim.clone(),offset:paneOffset})
   return {
@@ -837,7 +842,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   focus('mirror');motionPath.update(2,c.position,aim,goal,look)
  }
  function pause(){
-  running=false;cancelAnimationFrame(frame);cancelInput()
+  chime.silence();running=false;cancelAnimationFrame(frame);cancelInput()
   if(document.hidden&&dialog.open)calibrate()
   else resetSensors()
   gate?.cancel();unmask()

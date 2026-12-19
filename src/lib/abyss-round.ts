@@ -42,8 +42,14 @@ export function encounter(){
   player+=drive*(1-Math.exp(-11*dt));drive*=Math.exp(-11*dt)
   if(dash===0)player*=Math.exp(-.69*dt)
   player=Math.max(-6,Math.min(6,player))
+  // Only the part of this frame past the reveal advances the attack.
+  // Carry fractional steps into the next pass instead of losing one at
+  // every wrap on displays whose refresh rate does not divide 8.75 s.
   const prior=phase
-  phase+=dt*(1+.25*stress)
+  phase+=Math.min(dt,age-reveal)*(1+.25*stress)
+  if(phase>=8.75-1e-10){
+   phase=Math.max(0,phase-8.75);pass++;locked=hit=false
+  }
   const side=pass%2===0?1:-1
   if(phase<4.2){
    const f=phase/4.2
@@ -64,7 +70,6 @@ export function encounter(){
    boss.z=-2.2-13.8*f;boss.yaw=-side*1.15*Math.sin(Math.PI*f)
    boss.bite=0;boss.danger=1-ease(f*3)
   }
-  if(phase>=8.75){phase=0;pass++;locked=hit=false}
   if(phase>=6.38&&!hit){
    hit=true
    if(Math.abs(player-aim)>2.35)return 'clear'
