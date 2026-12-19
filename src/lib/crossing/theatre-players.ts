@@ -253,7 +253,7 @@ export function gaze(){
 const eyeY=-.009,eyeZ=.0875
 function lid(upper:boolean,high:boolean){
  const n=high?10:7,pos:number[]=[],tri:number[]=[]
- const lat=upper?[0,.14,.67,1.51]:[-1.53,-.78,-.47,-.36]
+ const lat=upper?[0,.115,.67,1.51]:[-1.53,-.78,-.45,-.316]
  const left=lat.length*(n-1),right=left+1
  for(let j=0;j<lat.length;j++)for(let i=1;i<n;i++){
   const a=PI*(i/n-.5),r=.0149*cos(a)
@@ -313,26 +313,33 @@ function stageHair(b:Plate,style:number,high:boolean){
  const n=high?64:40,rows=high?7:5
  const pos:number[]=[],tri:number[]=[],shades:number[]=[]
  function scalp(a:number,t:number){
-  const u=sin(a),back=(1-cos(a))*.5
-  const wave=sin(a*3+style)*.0034+cos(a*7+t*2)*.002
-  const edge=.063+.016*sweep*u-.152*back**1.4-(long?.082:.023)*back**2+wave
-  const start=Math.asin(clamp(edge/.16,-.95,.95))
+  const u=sin(a),back=(1-cos(a))*.5,front=1-back
+  const wave=sin(a*3+style)*.0034+cos(a*7-t*2)*.002
+  // A receding temple and a short point just in front of each ear. The
+  // conductor's longer cut curves back in towards the nape.
+  const temple=Math.exp(-((back-.17)**2)*166),sideburn=Math.exp(-((back-.38)**2)*244)
+  const edge=.062+(close?.006:.014)*sweep*u-.154*back**1.38-(long?.039:.009)*back**2+
+   (close?.019:.012)*temple-(long?.021:.033)*sideburn+wave
+  const height=close?.139:long?.15:.151
+  const start=Math.asin(clamp(edge/height,-.91,.91))
   const phi=start+(PI/2-start)*t
-  const az=a-sweep*t*.56+.043*sin(a*4+t*PI)
-  const ridge=(close?.0018:.0031)*sin(az*(close?15:11)+t*5)+.0012*sin(az*6+t*3)
-  const w=sin(PI*t),r=cos(phi)
-  const side=(long?.103:close?.096:.1)+w*.005+ridge
-  const x=side*r*sin(az)+sweep*.012*t*t
-  const y=(close?.136:long?.144:.147)*sin(phi)+w*(wave+ridge)
-  const z=(.124+w*.004+ridge)*r*cos(az)-.009-.011*t-(long?.057:.018)*back**2*(1-t)
-  return [x,y,z]
+  const az=a-sweep*t*(close?.14:.55)+.029*sin(a*4+t*PI)
+  // Keep the part, crests and reflected colour on the same flowing rows.
+  const lock=close?sin(15*a+10*t)*cos(16*t-a):sin(11*a+3*t)+.47*sin(6*a-2*t+style)
+  const part=close?0:Math.exp(-((1-cos(a+(long?.92:.57)))*106))
+  const ridge=(close?.0019:.0023)*lock-.003*part
+  const w=sin(PI*t),r=cos(phi),lift=w*front*front*(close?.001:long?.008:.011)
+  const x=((long?.104:close?.098:.101)+w*.006+ridge)*r*sin(az)+sweep*(close?.003:.012)*t*t
+  const y=height*sin(phi)+w*(wave+ridge)+lift
+  const z=(.124+w*.007+ridge)*r*cos(az)-.009-.009*t-(long?.042:.018)*back**2*(1-t)+lift*.36
+  const sheen=1+.15*lock+.09*cos(7*a-4*t+style)-.39*part
+  return [x,y,z,sheen]
  }
  for(let j=0;j<=rows;j++)for(let i=0;i<n;i++){
   const a=i*tau/n,t=Math.max(0,j-1)/rows
-  const [x,y,z]=scalp(a,t)
+  const [x,y,z,shine]=scalp(a,t)
   pos.push(j?x:.83*x,j?y:y+.006,j?z:.81*z)
-  const shine=.98+.16*sin(a*13+t*2)+.12*cos(a*8-t*3+style)
-  shades.push(j?(.63+.52*t)*shine:.51)
+  shades.push(j?(.55+.56*t+.13*sin(PI*t))*shine:.51)
   if(j){
    const u=(j-1)*n+i,v=(j-1)*n+(i+1)%n
    tri.push(u,v,u+n,v,v+n,u+n)
@@ -341,7 +348,8 @@ function stageHair(b:Plate,style:number,high:boolean){
  // Weld the crown to one pole instead of stacking a full ring of
  // coincident vertices with independent normals at the same point.
  const pole=(rows+1)*n
- pos.push(...scalp(0,1));shades.push(1.05)
+ const [x,y,z]=scalp(0,1)
+ pos.push(x,y,z);shades.push(1.05)
  for(let i=0;i<n;i++)tri.push(pole-n+i,pole-n+(i+1)%n,pole)
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
@@ -354,13 +362,39 @@ function stageHair(b:Plate,style:number,high:boolean){
  }
  if(bun)b.oval(-.008,.046,-.139,.067,.061,.057,hair[style],0,high?12:8)
 }
+// Seat the open base inside the chest for the full range of head tilt.
+// The two raised tendons run from behind the jaw towards the collar bones.
+function throat(b:Plate,tone:number,high:boolean){
+ const n=high?12:10,pos:number[]=[],tri:number[]=[],tints:number[]=[]
+ const pigment=new T.Color(tone)
+ const rings=[
+  [-.279,.048,.038,.004,.61],[-.224,.055,.047,.003,.78],
+  [-.174,.047,.048,-.003,.92],[-.121,.049,.049,-.008,.64],
+  [-.067,.053,.049,-.009,.61]
+ ]
+ for(const [j,[y,rx,rz,z,shade]] of rings.entries())for(let i=0;i<n;i++){
+  const a=i*tau/n,front=cos(a),side=sin(a)
+  const ridge=Math.exp(-18*(front-(1.26-.39*j))**2)
+  pos.push((rx+.003*ridge)*side,y,z+(rz+.004*ridge)*front)
+  const k=shade*(.91+.09*front+.13*ridge)
+  tints.push(pigment.r*k,pigment.g*k,pigment.b*k)
+  if(j){
+   const u=(j-1)*n+i,v=(j-1)*n+(i+1)%n
+   tri.push(u,v,u+n,v,v+n,u+n)
+  }
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ g.setIndex(tri);g.computeVertexNormals();b.put(g,tone)
+ g.setAttribute('pigment',new T.Float32BufferAttribute(tints,3))
+}
 function stagePortrait(style:number,high:boolean,guest=false){
  const b=new Plate(),tone=skins[style],dark=hair[style],jaw=guest?.055:[.063,.051,.056,0,0,.054][style]
  const beard=style===0||style===5
  // Rows from chin to cranium. Keep the nose bridge, nostrils, eye sockets,
  // cheekbones and lip groove on the same shaded surface to preserve profiles.
  const rows=[
-  [-.136,.008,.072,.062,.047,0],[-.128,jaw*.56,.087,.05,.024,0],
+  [-.128,jaw*.56,.087,.05,.024,0],
   [-.112,jaw,.093,.027,-.029,0],[-.097,.068,.092,.012,-.056,0],
   [-.084,.072,.096,.008,-.068,0],[-.072,.075,.097,.007,-.077,0],
   [-.061,.078,.099,.007,-.081,.002],[-.055,.079,.1,.006,-.085,.014],
@@ -368,9 +402,8 @@ function stagePortrait(style:number,high:boolean,guest=false){
   [-.029,.085,.101,.004,-.096,.014],[-.016,.085,.1,.002,-.099,.01],
   [-.008,.084,.099,0,-.101,.006],[.003,.083,.099,-.001,-.102,.003],
   [.014,.084,.1,-.002,-.105,0],[.025,.086,.099,-.003,-.106,0],
-  [.05,.085,.096,-.003,-.103,0],[.078,.081,.089,-.005,-.096,0],
-  [.101,.068,.069,-.009,-.082,0],[.119,.045,.045,-.012,-.059,0],
-  [.128,.003,.001,-.014,-.023,0]
+  [.05,.085,.096,-.003,-.103,0],[.078,.08,.088,-.005,-.096,0],
+  [.101,.065,.065,-.009,-.082,0],[.119,.041,.039,-.012,-.059,0]
  ]
  const samples=high?[0,.075,.147,.213,.29,.4,.52,.65,.79,.92,1]:[0,.104,.206,.32,.46,.64,.85,1]
  const front=samples.slice(1).reverse().map(x=>-x).concat(samples)
@@ -404,11 +437,21 @@ function stagePortrait(style:number,high:boolean,guest=false){
    tri.push(a,k,a+n,k,k+n,a+n)
   }
  }
+ // Single poles close the chin and crown. Spend the saved rim triangles
+ // on the transition into the collar instead.
+ const chin=pos.length/3,top=chin+1
+ pos.push(0,-.136,.062,0,.128,-.014)
+ pigment.copy(skin).lerp(mane,beard?.61:0).multiplyScalar(.64).toArray(tints,3*chin)
+ mane.toArray(tints,3*top)
+ for(let i=0;i<n;i++){
+  const k=(i+1)%n
+  tri.push(k,i,chin,chin-n+i,chin-n+k,top)
+ }
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  g.setIndex(tri);g.computeVertexNormals()
  b.put(g,tone);g.setAttribute('pigment',new T.Float32BufferAttribute(tints,3))
- b.tube([0,-.24,-.009],[0,-.07,-.009],.052,tone,0,.047,10)
+ throat(b,tone,high)
  stageHair(b,style,high)
  const blush=[0xb96f51,0xa55744,0x743f32,0,0,0x59322b][style]
  for(const s of [-1,1]){
@@ -930,7 +973,8 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
      const pitch=.057+.127*reading-glanceUp
      for(const s of [-1,1]){
       place(pupils,headSpace,s*.034,eyeY,eyeZ,pitch,s*.107+sweep,0)
-      place(lids,headSpace,s*.034,eyeY,eyeZ,.454-.864*open+.047*reading-.035*words,s*.3,0,1,1,1,skins[style])
+      // The upper lid tracks the descending iris when reading the score.
+      place(lids,headSpace,s*.034,eyeY,eyeZ,.476-(.815-.091*reading)*open-.035*words,s*.3,0,1,1,1,skins[style])
      }
     }else place(eyes,headSpace,.0004*sin(t)+.0009*glance,eyeY,.096,0,0,0,1,.07+.93*open,1)
     place(mouths,headSpace,0,-.083-.004*words,.095,0,0,0,.019-.004*words,.0028+.009*words,.006,0x5e2725)

@@ -5,9 +5,21 @@ import {limbs} from './theatre-costume.ts'
 import {armour,armourGeometry,armourMaterial} from './theatre-armour.ts'
 
 const {sin,cos,PI}=Math
+const {smootherstep:settle}=T.MathUtils
 const side=[-1,1]
 const down=new T.Vector3(0,-1,0)
 const fingers=[.078,.088,.083,.068],phalanges=[.44,.32,.24]
+
+// Load the fixed foot before the other boot leaves the floor. A brief
+// double support follows the landing. The return is a separate transfer,
+// so the hem and the pendant can trail the body in the opposite direction.
+function load(t:number){
+ return settle(t,0,.54)*(1-settle(t,.64,1.21))+
+  settle(t,3.94,4.52)*(1-settle(t,4.68,5.3))
+}
+function travel(t:number){
+ return settle(t,.18,.99)*(1-settle(t,4.1,5.08))
+}
 
 // Keep the base of the hood seated in the collar. The speaker addresses
 // the portrait lens, then both performers notice the portal downstage.
@@ -29,7 +41,8 @@ export function maskGaze(){
    // Nod with the two beats of the line, with a much smaller voice accent.
    pitch+=(.026*phrase+.005*voice)*address
   }
-  head.rotation.set(pitch,yaw,s*(.044*phrase-.084*warning),'YXZ')
+  // The neck compensates for part of the lateral shift while speaking.
+  head.rotation.set(pitch,yaw,s*(.044*phrase-.084*warning)-.64*bust.rotation.z,'YXZ')
   head.position.copy(nape).applyQuaternion(head.quaternion).negate().add(nape)
   head.position.y+=1.72
  }
@@ -85,11 +98,23 @@ export function maskRig(cast:T.Group,high:boolean,cloth:T.Material){
   }
  }
  return (figure:T.Group,bust:T.Group,tails:T.Mesh,lowered:T.Mesh,s:number,time:number,
-  phrase:number,voice:number,warning:number,step:number)=>{
+  phrase:number,voice:number,warning:number,step:number,line=-1)=>{
   const lift=sin(PI*step),breath=sin(time*2.08+s),sway=.014*sin(time*1.41+s)
-  bust.position.set(s*(.041*lift-.024*step+sway),.004*breath-.028*lift,.104*step)
-  bust.rotation.set(.019*phrase+.023*warning,-s*(.093*phrase+.042*step),s*(.016*lift+.011*phrase),'YXZ')
-  tails.rotation.set(-.14*lift-.12*step-.017*breath,.065*s*step,s*(.064*lift-.031*step),'YXZ')
+  const support=load(line),trail=load(line-.16)-support
+  const lag=travel(line-.18)-travel(line)
+  const plant=settle(line,.71,.99)*(1-settle(line,.99,1.39))+
+   settle(line,4.78,5.08)*(1-settle(line,5.08,5.5))
+  const weight=(.076+.28*sway)*support+(.041*lift-.017*step+sway)*(1-support)
+  bust.position.set(s*weight,.004*breath-.018*lift-.011*plant,.104*step-.022*lag)
+  bust.rotation.set(.019*phrase+.023*warning+.009*plant,-s*(.093*phrase+.042*step+.03*trail),
+   s*((.016*lift+.011*phrase)*(1-support)-.006*support),'YXZ')
+  tails.rotation.set(-.14*lift-.12*step-.017*breath-.19*lag,s*(.065*step+.074*lag),
+   s*(.064*lift-.031*step+.13*trail),'YXZ')
+  // A short second, opposing swing lets the pendant settle. Sample the
+  // same trajectory on seek instead of integrating last frame's velocity.
+  const recoil=load(line-.41)-load(line-.25)
+  lowered.rotation.z+=s*(.19*trail-.067*recoil-.077*lift)
+  lowered.rotation.x-=.21*lag
   figure.updateMatrix();bust.updateMatrix()
   base.copy(figure.matrix)
   upper.multiplyMatrices(base,bust.matrix)

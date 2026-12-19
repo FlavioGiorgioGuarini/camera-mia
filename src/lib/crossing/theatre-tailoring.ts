@@ -85,10 +85,17 @@ export function eveningWear(source:T.MeshStandardMaterial,aperture:{value:number
     outgoingLight+=vec3(.039,.032,.027)*edgeLight;
    }else if(cut.w>.05){
     float u=cloth.x+.007*sin(24.*cloth.y+cloth.x*37.)+.11*cloth.z;
+    if(cut.w>2.5){
+     vec2 knot=cloth.xy-vec2(-.009,.045);
+     float r=length(knot);
+     u=r+.006*sin(atan(knot.y,knot.x+.00001)*3.-r*67.);
+    }else if(cut.w>1.5){
+     u=cloth.x*(.72-1.6*cloth.y)+.082*cloth.z+.002*sin(42.*cloth.y+cloth.x*57.);
+    }
     float comb=.5+.5*sin(u*487.+1.75*sin(146.*u+cloth.y*12.));
     float strands=sin(u*1720.+1.9*sin(u*311.))*(1.-smoothstep(.0006,.0023,px));
     float sheen=1.-smoothstep(.003,.051,abs(cloth.y+.032+cloth.x*cloth.x*3.1));
-    float silk=cut.w*(1.-smoothstep(.002,.006,px));
+    float silk=min(1.,cut.w)*(1.-smoothstep(.002,.006,px));
     outgoingLight*=1.+silk*((comb-.5)*.36+.135*strands);
     outgoingLight+=vec3(.045,.033,.026)*silk*(.35+.65*comb)*(.32*sheen+edgeLight);
    }

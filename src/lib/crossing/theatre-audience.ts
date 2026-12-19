@@ -7,6 +7,7 @@ import {head,gaze,hand} from './theatre-players.ts'
 import {eveningWear,jacket,tailoring} from './theatre-tailoring.ts'
 import {aisleLeg,aisleWave} from './theatre-gait.ts'
 import {readerGesture} from './theatre-gesture.ts'
+import {thresholdReader} from './theatre-nape.ts'
 import {seats,seatX} from './theatre-map.ts'
 import {aperture,theatrePortal,firstLost,contacts,aisleTime,aisleX,distanceRun} from './theatre-portal.ts'
 
@@ -205,12 +206,13 @@ function seated(high:boolean,style:number){
 // The opening sits behind reader twelve. At the threshold the camera is
 // between readers nine and ten, with eleven passing just ahead of them.
 function reader(style:number,high:boolean){
+ if(style===4||style===5)return thresholdReader(style,skin[style],high)
  const g=head(style,high,style===2||style===1)
  if(style<2)return g
  const b=new Plate(),col=g.getAttribute('color')
  g.deleteAttribute('color');b.put(g,white);g.setAttribute('pigment',col)
- const long=style===2||style===4,grey=style===3
- const color=new T.Color(grey?0xb7a798:style===5?0x594036:style===4?0x2d2325:0x49332f)
+ const long=style===2,grey=style===3
+ const color=new T.Color(grey?0xb7a798:0x49332f)
  const n=style===2?(high?44:26):(high?26:18),vertices:number[]=[],tri:number[]=[],tones:number[]=[]
  const rows=[
   [long?-.207:-.126,.057,.058,long?-.049:-.023],[long?-.161:-.102,.085,.078,long?-.043:-.022],
@@ -453,13 +455,15 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
  const opening={value:0},clothes=eveningWear(satin,opening)
  const portraits=skin.map((_,i)=>{
   const g=reader(i,high)
-  const p=g.getAttribute('position'),strand=new Uint8Array(p.count)
-  for(let v=0;v<p.count;v++){
-   const z=p.getZ(v),y=p.getY(v),x=abs(p.getX(v))
-   // The fringe stops at the ear. Skin, jewellery and brows remain bare.
-   if(y>-.203&&(z<-.079||y>.059&&z<.016||x>.074&&z<-.036))strand[v]=1
+  if(!g.hasAttribute('weave')){
+   const p=g.getAttribute('position'),strand=new Uint8Array(p.count)
+   for(let v=0;v<p.count;v++){
+    const z=p.getZ(v),y=p.getY(v),x=abs(p.getX(v))
+    // The fringe stops at the ear. Skin, jewellery and brows remain bare.
+    if(y>-.203&&(z<-.079||y>.059&&z<.016||x>.074&&z<-.036))strand[v]=1
+   }
+   g.setAttribute('weave',new T.Uint8BufferAttribute(strand,1))
   }
-  g.setAttribute('weave',new T.Uint8BufferAttribute(strand,1))
   const portrait=batch(row,g,looks.filter(style=>style===i).length,clothes)
   portrait.name='IX · Volto '+i
   return portrait

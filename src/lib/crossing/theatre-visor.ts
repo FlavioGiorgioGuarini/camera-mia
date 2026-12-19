@@ -6,11 +6,22 @@ import * as T from 'three'
 export const visor={rx:.126,ry:.16,rz:.112,depth:.048}
 export function visorGeometry(high:boolean){
  const {rx,ry,rz,depth}=visor
- const g=new T.SphereGeometry(1,high?40:24,high?28:16).scale(rx,ry,rz).translate(0,0,depth)
- const {position,uv}=g.attributes
- for(let i=0;i<position.count;i++){
-  uv.setXY(i,.5+position.getX(i)/.176,.5+position.getY(i)/.188)
+ // Most of the rear hemisphere is sewn inside the hood. Redistribute its
+ // triangles to the brow and cheeks and keep the hidden shell closed.
+ const cols=high?36:20,rows=high?31:19,front=high?28:16
+ const g=new T.SphereGeometry(1,cols,rows)
+ const {position,normal,uv}=g.attributes
+ for(let i=0;i<=cols;i++){
+  const a=Math.PI*(i<=front?i/front:1+(i-front)/(cols-front))
+  const cx=-Math.cos(a),cz=Math.sin(a)
+  for(let j=0;j<=rows;j++){
+   const k=j*(cols+1)+i,y=position.getY(k),r=Math.sqrt(Math.max(0,1-y*y))
+   normal.setXYZ(k,cx*r,y,cz*r)
+   position.setXYZ(k,cx*r,y,cz*r)
+   uv.setXY(k,.5+rx*cx*r/.176,.5+ry*y/.188)
+  }
  }
+ g.scale(rx,ry,rz).translate(0,0,depth)
  return g
 }
 
@@ -50,6 +61,15 @@ export function ceramic(logo:T.Texture,accent:T.Color){
     float gold=1.-smoothstep(.0,.053,abs(gallery-.094));
     float collar=1.-smoothstep(.01,.27,abs(ray.y+.72));
     vec3 rail=vec3(.041,.032,.029)*silk+vec3(.096,.064,.035)*gold;
+    // Warm proscenium reflections travel across the cheeks as the head
+    // turns. The inset trim stays on the ceramic, clear of the emblem.
+    float arch=abs(abs(ray.x+.14*ray.z)-.83+.11*ray.y);
+    rail+=vec3(.068,.033,.016)*(1.-smoothstep(.016,.14,arch))*smoothstep(.25,.91,abs(ray.x));
+    vec2 shell=point/vec2(.126,.16);
+    float edge=dot(shell,shell);
+    float bevel=1.-smoothstep(.006,.026+fwidth(edge),abs(edge-.85));
+    rail*=1.-.49*smoothstep(.84,.94,edge);
+    rail+=vec3(.051,.044,.036)*bevel*(.5+.5*ray.y);
     outgoingLight+=rail*irradiance+emissive*(.087*collar+.215*rim*rim);
     #include <opaque_fragment>`)
    .replace('#include <tonemapping_fragment>',`#include <tonemapping_fragment>

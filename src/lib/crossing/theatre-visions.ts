@@ -316,7 +316,7 @@ export function theatreVisions(scene:T.Scene,high:boolean,reduced=false){
    if(!reduced||!posed){
     lowered.rotation.set(-.19*warning-.047*phrase,s*.34+.13*sin(time*.8+s),
      s*(.116+.032*sin(time*1.3+s)+.17*warning+.096*sin(PI*advance)))
-    gesture(figure,bust,tails,lowered,s,time,phrase,voice,warning,advance)
+    gesture(figure,bust,tails,lowered,s,time,phrase,voice,warning,advance,line)
     const address=speaking&&!reduced?ease(line,0,.57)*(1-ease(age,cue.end-.61,cue.end)):0
     gaze(figure,bust,head,s,time,phrase,voice,warning,address,prologue,reduced)
    }
