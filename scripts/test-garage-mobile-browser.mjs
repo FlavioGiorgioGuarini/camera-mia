@@ -45,6 +45,20 @@ try{
    chapter:2,data:{area:'store',food:0,cups:0,meters:0,hp:1200,count:0,bells:0}
   }))
   window.losses=0
+  // The shop's 1920 × 1280 product sheet must return on Back and be
+  // released again on the second descent. Check GL objects, not visibility.
+  const gl=WebGL2RenderingContext.prototype,store=gl.texStorage2D,release=gl.deleteTexture
+  const stock=new Set()
+  gl.texStorage2D=function(kind,levels,format,w,h){
+   if(kind===this.TEXTURE_2D&&w===1920&&h===1280&&this.canvas.closest('#game'))
+    stock.add(this.getParameter(this.TEXTURE_BINDING_2D))
+   return store.apply(this,arguments)
+  }
+  gl.deleteTexture=function(texture){
+   stock.delete(texture)
+   return release.apply(this,arguments)
+  }
+  window.stockSheets=()=>stock.size
   // Sample the resting position while the first unlock is still visible,
   // before a slow renderer or network can outlast the notification.
   window.addEventListener('cm:trophy',()=>queueMicrotask(()=>{
@@ -107,6 +121,7 @@ try{
  }
  await use.tap()
  await page.locator('[data-rm-garage=pin]').waitFor()
+ assert.equal(await page.evaluate(()=>window.stockSheets()),1,'shop atlas before boarding')
  // The Use button can disappear below a stationary finger. Its late
  // compatibility click must not be interpreted by the newly revealed 0.
  await option(11).evaluate(b=>b.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1})))
@@ -163,6 +178,7 @@ try{
  await use.tap()
  await page.locator('[data-rm-garage=show]').waitFor()
  const badge=await page.evaluate(()=>window.garageBadge)
+ assert.equal(await page.evaluate(()=>window.stockSheets()),0,'shop atlas in garage')
  if(process.env.CM_FRAME_DIR)await page.screenshot({path:process.env.CM_FRAME_DIR+'/garage-'+engine.name()+'-'+phone.viewport.width+'.png'})
  assert(badge?.gap>=5&&badge.nav>=5&&badge.paint>=5&&badge.bottom<page.viewportSize().height/3,'Garage badge '+JSON.stringify(badge))
  console.log('PASS · garage badge clears vehicle details',badge)
@@ -201,6 +217,7 @@ try{
  await option(6).tap()
  assert.equal(await page.evaluate(()=>window.cancelledTracks),1)
  await objective.filter({hasText:'GARAGE'}).waitFor()
+ await page.waitForFunction(()=>window.stockSheets()===1,null,{timeout:10000})
  // A valid tap should not require pointer capture or a stable viewport.
  await use.evaluate(b=>{
   b.setPointerCapture=()=>{throw new DOMException('expired','NotFoundError')}
@@ -215,6 +232,7 @@ try{
  await page.locator('[data-rm-garage=show]').waitFor()
  await page.locator('.rm-transfer').waitFor({state:'hidden'})
  await option(3).tap()
+ assert.equal(await page.evaluate(()=>window.stockSheets()),0,'shop atlas on second descent')
  await option(4).tap()
  await option(5).tap()
  await page.waitForFunction(()=>window.trackRequests===2,null,{timeout:10000})

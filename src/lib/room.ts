@@ -11,6 +11,7 @@ import {roomMotion} from './room-motion'
 import {clipRay,sightLines,visibleHit} from './sight'
 import {surface} from './finish'
 import {retireUndercoats} from './patina'
+import {parkMaps} from './park-maps'
 import {gallery} from './awards'
 import {gateClock,opening,rendezvous,liquidLayer} from './sluice'
 import {inks,type Proof} from './foil'
@@ -874,7 +875,10 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   post?.park()
   // The PMREM alone uses a 768 × 1024 half-float colour target plus
   // depth. On phones and low-memory devices give that space to the game.
-  if(compact)releaseLighting()
+  if(compact){
+   releaseLighting()
+   if(!lost)parkMaps(s)
+  }
   // The key light's shadow is rebuilt by Three on its next visible frame.
   for(const light of s.children){
    if(light instanceof T.DirectionalLight&&light.shadow.map){
@@ -940,6 +944,8 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   // context. A resize after restoration must only touch the new targets.
   releaseLighting()
   post?.park();retireUndercoats()
+  // Detach the old renderer's disposal listeners before it is restored.
+  parkMaps(s)
  })
  el.addEventListener('webglcontextrestored',()=>{
   // While DOMAIN owns the screen, leave the lighting map unallocated.

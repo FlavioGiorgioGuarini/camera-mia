@@ -28,17 +28,24 @@ try{
   const bind=proto.bindTexture,alloc=proto.texImage2D,release=proto.deleteTexture
   const attached=proto.framebufferTexture2D,attachBuffer=proto.framebufferRenderbuffer
   const sizes=new WeakMap(),targets=new Map(),lighting=new WeakSet()
+  const surfaces=new Map(),store=proto.texStorage2D
   let bound
   const studio=gl=>gl.canvas.parentElement?.id==='world'
   window.addEventListener('webglcontextlost',event=>{
    if(event.target.matches('#world canvas')){
     bound=undefined
     targets.clear()
+    surfaces.clear()
    }
   },true)
   proto.bindTexture=function(kind,texture){
    if(kind===this.TEXTURE_2D&&studio(this))bound=texture
    return bind.apply(this,arguments)
+  }
+  // Count actual source texels separately from the lighting and post targets.
+  proto.texStorage2D=function(kind,levels,format,width,height){
+   if(kind===this.TEXTURE_2D&&bound&&studio(this)&&levels>1)surfaces.set(bound,width*height)
+   return store.apply(this,arguments)
   }
   proto.texImage2D=function(kind,level,format,width,height){
    const c=this.canvas
@@ -63,12 +70,14 @@ try{
   }
   proto.deleteTexture=function(texture){
    targets.delete(texture)
+   surfaces.delete(texture)
    return release.apply(this,arguments)
   }
   window.studioSample=()=>{
    const c=document.querySelector('#world canvas')
    const gl=c.getContext('webgl2')
    return {size:[c.width,c.height],buffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],
+    texels:[...surfaces.values()].reduce((a,b)=>a+b,0),
     lights:[...targets.keys()].filter(texture=>lighting.has(texture)).length,targets:[...targets.values()]}
   }
  })
@@ -110,6 +119,19 @@ try{
  assert.equal(during.lights,compact?0:1)
  assert.deepEqual(during.targets,compact?[]:initial.targets.filter(environment))
  assert.deepEqual(rotated.targets,during.targets)
+ assert(initial.texels>1024*1024&&returned.texels>1024*1024,'missing room texture uploads')
+ if(compact){
+  assert(during.texels<initial.texels/5,'room surfaces still allocated behind DOMAIN')
+  assert.equal(rotated.texels,during.texels)
+  // The return looks at the mirror. Match the original desk view and
+  // orientation before comparing the textures that Three actually uses.
+  await page.setViewportSize(before)
+  await press('#controls button:first-child')
+  await page.waitForFunction(min=>window.studioSample().texels>=min,initial.texels*.95,{timeout:15000})
+  const desk=await sample()
+  console.log('PASS · parked studio surface texels',initial.texels,during.texels,desk.texels)
+  await page.setViewportSize(after)
+ }
  assert.equal(returned.lights,1)
  if(!compact){
   assert(initial.targets.some(([w,h])=>w===2048&&h===2048),'missing studio shadow before entry')
@@ -166,4 +188,15 @@ try{
  assert.equal(await page.locator('#game[open],#visit.through,#game canvas').count(),0)
  assert.deepEqual(errors,[])
  console.log('PASS ·',engine.name(),'late studio restoration and visible lighting on exit')
+ if(compact){
+  await press(enter)
+  await press('#card[open] .primary')
+  await page.waitForSelector('#game[open]:not(.diving,.surfacing) .cr-ui:not([hidden])')
+  assert((await sample()).texels<initial.texels/5)
+  await exit.tap()
+  await page.waitForSelector(enter)
+  await page.waitForFunction(()=>window.studioSample().texels>1024*1024)
+  assert.deepEqual(errors,[])
+  console.log('PASS · re-entry after WebGL restore')
+ }
 }finally{await browser.close()}

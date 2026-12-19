@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import * as T from 'three'
+import {parkMaps} from '../src/lib/park-maps.ts'
 
 const scope=new URL('../src/lib/',import.meta.url)
 const hooks=registerHooks({resolve(name,context,next){
@@ -35,6 +36,16 @@ try{
    assert.equal(m.colorSpace,i===0?T.SRGBColorSpace:T.NoColorSpace)
   }
   const image={width:2048,height:2048}
+  const surfaces=new T.Mesh(new T.PlaneGeometry(),[cloth,bag,cloth])
+  const plate=new T.WebGLRenderTarget()
+  cloth.alphaMap=plate.texture
+  let unloads=0
+  maps[3].addEventListener('dispose',()=>unloads++)
+  plate.texture.addEventListener('dispose',()=>assert.fail('offscreen texture owned by target'))
+  parkMaps(surfaces,true)
+  assert.equal(unloads,0)
+  parkMaps(surfaces)
+  assert.equal(unloads,1,'one upload shared across materials')
   let freed=0
   maps[3].addEventListener('dispose',()=>{freed++;assert.equal(maps[3].image.width,1)})
   requests[3].success(image)

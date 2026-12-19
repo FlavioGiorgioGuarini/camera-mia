@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {travelCopy} from './travel-copy.ts'
+import {isParking} from './park-maps.ts'
 
 type Pen=CanvasRenderingContext2D
 const pi=Math.PI,tau=2*pi,W=1500,H=1050
@@ -344,7 +345,10 @@ export function travelBook(lite:boolean,lang:string,url:string):T.Group{
  if(url){
   const image=new Image()
   image.decoding='async'
-  const stop=()=>{image.onload=image.onerror=null;face.removeEventListener('dispose',stop)}
+  const stop=()=>{
+   if(isParking(face))return
+   image.onload=image.onerror=null;face.removeEventListener('dispose',stop)
+  }
   image.onerror=stop
   image.onload=()=>{
    portrait(profile,image)

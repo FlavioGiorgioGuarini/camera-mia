@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {travelCopy} from '../src/lib/travel-copy.ts'
 import {inspection} from '../src/lib/inspection.ts'
+import {parkMaps} from '../src/lib/park-maps.ts'
 import {workbench} from '../src/lib/workbench.ts'
 
 // Model, motion, projection, and shared texture checks without a GPU.
@@ -68,6 +69,7 @@ for(const lite of [true,false]){
  assert.equal(clone.getObjectByName(page).material.map,source.getObjectByName(page).material.map)
  const before=rendered
  draw(2);assert.equal(rendered,before)
+ parkMaps(source)
  photo.onload();draw(2);assert.equal(rendered,before+1)
  assert.equal(photo.onload,null)
  for(let i=0;i<6;i++){preview.rotate(0);draw(15)}

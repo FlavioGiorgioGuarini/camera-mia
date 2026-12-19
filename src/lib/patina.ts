@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {base} from './base'
+import {isParking} from './park-maps.ts'
 
 // These maps belong to the whole visit, including the small 3D reader.
 // Do not dispose of a shared finish when changing the displayed object.
@@ -43,6 +44,7 @@ function undercoat(family:string,normal:boolean){
 }
 export function loadFinish(tex:T.Texture<ImageData|HTMLImageElement>,file:string,onRelease?:()=>void){
  function release(){
+  if(isParking(tex))return
   pending.delete(retire)
   tex.removeEventListener('dispose',release)
   onRelease?.()

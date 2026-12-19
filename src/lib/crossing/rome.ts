@@ -1,6 +1,7 @@
 import {encore} from './rome-encore'
 import {witness} from './rome-bruno'
 import {award} from '../awards-game'
+import {parkMaps} from '../park-maps'
 import {garage,garageRetry} from './rome-garage'
 import {fleetCar} from './rome-fleet-car'
 import {readBuild,specs,type CarId,type Build} from './rome-fleet'
@@ -380,6 +381,7 @@ export const create:Factory=(w,raw)=>{
     if(bill.leave){
       if(w.hp>0)award('checkout',cart(food))
       lift?.dispose();lift=undefined
+      parkMaps(shop,true)
       enter('street')
       streetTick({...f,dt:0,pressed:false})
     }

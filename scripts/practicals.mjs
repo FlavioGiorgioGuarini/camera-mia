@@ -11,6 +11,10 @@ for(const lite of [true,false]){
  const head=lamp.getObjectByName('Amber uplight')
  const lens=head.getObjectByName('Amber lens')
  const halo=head.getObjectByName('Amber penumbra')
+ const sprite=new T.Sprite()
+ assert.notEqual(halo.geometry,sprite.geometry,'room light must outlive a chapter release')
+ assert.notEqual(halo.geometry.index,sprite.geometry.index)
+ assert.notEqual(halo.geometry.attributes.position.data,sprite.geometry.attributes.position.data)
  const stem=lamp.getObjectByName('Flexible lamp neck')
  const wire=stem.geometry.attributes.position
  const bound=new T.Box3()

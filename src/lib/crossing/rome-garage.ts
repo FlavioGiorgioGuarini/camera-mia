@@ -1,4 +1,5 @@
 import {fitKit} from './rome-kit'
+import {parkMaps} from '../park-maps'
 import {award} from '../awards-game'
 import {showroomStills} from './rome-stills'
 import {vehicleDocs} from './rome-specs'
@@ -365,6 +366,8 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   display('lift');title.textContent='↓   −15 m';stats.textContent=''
   liftActions();progress()
   art.tick(0,index+shift,0)
+  // The first tick has moved the real cabin out of the shop.
+  parkMaps(shop,true)
  }
  function liftActions(){
   w.actions=jump?[{label:back,run:close}]:[{label:skip,run:()=>{jump=true;liftActions()}},{label:back,run:close}]

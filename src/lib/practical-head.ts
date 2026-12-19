@@ -27,6 +27,9 @@ function spill(){
  tex.needsUpdate=true
  const m=new T.SpriteMaterial({map:tex,color:0xff6a13,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false})
  const glow=new T.Sprite(m)
+ // Three shares a quad between every Sprite. DOMAIN disposes its own
+ // sprites on exit, even if the studio's GL context was just replaced.
+ glow.geometry=glow.geometry.clone()
  glow.name='Amber penumbra'
  glow.layers.set(1)
  glow.scale.set(.074,.074,1)
