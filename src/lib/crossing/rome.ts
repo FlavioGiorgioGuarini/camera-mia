@@ -13,7 +13,7 @@ import {crossingAt,releaseAt,throughXII,thresholdTime,unlock} from './rome-entry
 import {portion} from './staging'
 import {vigil} from './rome-vigil'
 import {nightShop} from './rome-checkout'
-import {cart} from './rome-basket'
+import {cart,panel} from './rome-basket'
 import {rigLine} from './rome-cable'
 import {vaultAudio} from './rome-foley'
 import * as T from 'three'
@@ -24,7 +24,7 @@ import {Art,amphitheatre,city,clamp,district,group,halo,passage,pi,prng,rung,sha
 
 type Built<T> = T extends Generator<void,infer R> ? R : never
 type Area='store'|'street'|'vault'|'roof'
-type Save={area:Area;encore?:boolean;food:number;meters:number;count:number;bells:number;chase?:boolean;cups?:number;hp?:number;score?:number;build?:Build}
+type Save={area:Area;encore?:boolean;food:number;meters:number;count:number;bells:number;chase?:boolean;cups?:number;hp?:number;score?:number;build?:Build;garageUnlocked?:boolean}
 const angle=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 const ar=(n:number)=>['↑','↖','←','↙','↓','↘','→','↗'][(8+Math.round(angle(n)*8/tau))%8]
 export const create:Factory=(w,raw)=>{
@@ -43,6 +43,7 @@ export const create:Factory=(w,raw)=>{
   let car:ReturnType<typeof fleetCar>|undefined,score:ReturnType<typeof overdrive>|undefined
   let pending=false,loadingSince=0
   let build=readBuild(resume?.build)
+  let garageUnlocked=resume?.area==='store'&&resume.garageUnlocked===true
   let lift:ReturnType<typeof garage>|undefined
   // Coffee progress and the chosen garage car are independent. Never
   // fabricate three espressos in the save or in the achievement engine.
@@ -231,7 +232,12 @@ export const create:Factory=(w,raw)=>{
   function* opening(){
     prepareCar()
     if(area==='store'){
-      lift=garage(w,main,build,select,prepared)
+      lift=garage(w,main,build,select,prepared,{
+        unlocked:garageUnlocked,
+        // Commit before starting any lift, car or music loads. Never save
+        // the digits, an in-flight transition or a fictitious car choice.
+        accept(){garageUnlocked=true;save()}
+      })
       till=yield* nightShop(w,a,shop,text,items=>{food=items;save()})
       yield* a.flush()
     }else{
@@ -264,6 +270,7 @@ export const create:Factory=(w,raw)=>{
   const cue=(d:number)=>area==='store'?'store':area==='street'?'rome':
     area==='roof'||(count===12&&d>=rung)?'escape':'sotto-la-dodicesima-arcata'
   const save=()=>w.checkpoint({area,food,meters:Math.floor(s+1e-7),count,bells,cups,hp:w.hp,...(build?{build}:{}),
+    ...(area==='store'&&garageUnlocked?{garageUnlocked:true}:{}),
     ...(seenEncore?{encore:true}:{}),
     ...(area==='street'?{chase,score:score?.time()}:{})} satisfies Save)
   const cameo=encore(w,seenEncore,()=>{seenEncore=true;save()},()=>w.music(cue(s)))
@@ -278,9 +285,12 @@ export const create:Factory=(w,raw)=>{
     guard?.reset()
     dash.visible=false
     if(area==='store'){
-      pos.set(0,0,4.92);w.yaw=0
+      // Continue faces the unlocked keypad in the clear cross aisle.
+      // Wait for explicit use so a failed load cannot restart itself.
+      if(garageUnlocked){pos.set(panel.x-1.82,0,panel.z);w.yaw=-pi/2}
+      else {pos.set(0,0,4.92);w.yaw=0}
       const packed=[text.soda,text.tea,text.rice].filter((_,i)=>food&(1<<i))
-      w.say(food?'✓ '+packed.join('  ·  '):text.intro,food?2.3:4)
+      if(food||!garageUnlocked)w.say(food?'✓ '+packed.join('  ·  '):text.intro,food?2.3:4)
     }else if(area==='roof'){
       pos.set(-141,15,0);w.yaw=pi/2
       if(fresh)w.line('bass',3.6)
@@ -342,7 +352,7 @@ export const create:Factory=(w,raw)=>{
     const bill=till!.tick(f,food,!!updateCity,cups,lift?.near)
     food=bill.food;shopBeam=bill.beam??0
     if(bill.panel&&lift){
-      w.hud('B / 02   ·   GARAGE',build?'✓ '+specs[build.id].name:'••••••',build?'GARAGE':'PIN')
+      w.hud('B / 02   ·   GARAGE',build?'✓ '+specs[build.id].name:garageUnlocked?'✓':'••••••',build||garageUnlocked?'GARAGE':'PIN')
       if(f.pressed){lift.open();return}
     }
     if(bill.drank&&cups<3){

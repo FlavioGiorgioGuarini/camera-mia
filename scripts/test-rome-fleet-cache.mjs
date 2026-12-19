@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {setImmediate as tick} from 'node:timers/promises'
 import {getEventListeners} from 'node:events'
+import {readFileSync} from 'node:fs'
 import {createFleetCache} from '../src/lib/crossing/rome-fleet-cache.ts'
 
 const bucket=new Map(),network=[]
@@ -39,7 +40,7 @@ const start=new AbortController()
 hold=true
 const preload=preloadFleet(start.signal)
 await tick()
-assert.deepEqual(network,[['/camera-mia/crossing/garage/full-dodge.glb.gz.part01','low']])
+assert.deepEqual(network,[['/camera-mia/crossing/garage/compact/dodge.glb','low']])
 start.abort();await preload
 assert(connections[0].signal.aborted)
 
@@ -135,3 +136,24 @@ reset()
  assert.equal(network.length,2)
 }
 console.log('PASS · lazy Dodge-first preload, priority, shared progress, abort, retry, disk and private-mode fallback')
+
+// A stale byte count would reject an otherwise valid replacement at runtime.
+const files=[]
+globalThis.fetch=async(url,{priority})=>{
+ const path=new URL(url,'https://example.test').pathname
+ assert.equal(priority,'low')
+ assert(path.startsWith('/camera-mia/crossing/garage/compact/'))
+ const data=readFileSync('public/'+path.slice('/camera-mia/'.length))
+ assert.equal(data.readUInt32LE(8),data.byteLength)
+ assert(data.length<9_000_000)
+ const json=JSON.parse(data.toString('utf8',20,20+data.readUInt32LE(12)))
+ for(const tag of ['FL','FR','RL','RR'])assert(json.nodes.some(n=>n.name==='Wheel'+tag))
+ files.push([path,data.byteLength])
+ return new Response(data)
+}
+await preloadFleet(new AbortController().signal)
+assert.equal(new Set(files.map(([path])=>path)).size,5)
+assert(files.reduce((sum,[,bytes])=>sum+bytes,0)<25_000_000)
+assert.equal(files.length,5)
+assert.equal(bucket.size,5,'cache accepted all exact GLB byte counts')
+console.log('PASS · five compact models, intact wheel nodes and bounded downloads')

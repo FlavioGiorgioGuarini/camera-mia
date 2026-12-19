@@ -23,7 +23,7 @@ try{
  })
  page.on('pageerror',err=>{issues.push(err.message);console.error(err.message)})
  page.on('console',msg=>{if(msg.type()==='error')console.error(msg.text().slice(0,200))})
- await page.route('**/crossing/garage/full-dodge.glb.gz.part01*',async request=>{
+ await page.route('**/crossing/garage/compact/dodge.glb*',async request=>{
   held++
   await hold
   await request.continue().catch(()=>{}) // superseded or closed
@@ -61,11 +61,14 @@ try{
  console.log('PASS · empty basket, wrong PIN retry, all six digits and elevator call')
  await page.locator('[data-rm-boarding=open]').waitFor()
  await page.locator('.rm-cancel-boarding').waitFor()
+ assert.equal(held,0,'car must not be loaded during boarding')
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('cm.crossing.1')).data.garageUnlocked),true)
  console.log('PASS · elevator doors open and separate back control')
  await key('KeyE')
  await page.locator('[data-rm-garage=lift],[data-rm-garage=show]').waitFor()
  await page.locator('[data-rm-garage=show]').waitFor()
  console.log('PASS · assisted walk and factory arrival')
+ if(!held)await page.waitForRequest('**/crossing/garage/compact/dodge.glb*',{timeout:15000})
  assert(held>0,'Expected pending Dodge download')
  const logState=async()=>console.log('Garage',await page.evaluate(()=>({
   status:document.querySelector('.cr-shell')?.className,

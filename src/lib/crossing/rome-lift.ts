@@ -42,14 +42,15 @@ function indicator(materials:Set<T.MeshStandardMaterial>){
 
 // Start before the keypad requests its external texture maps. Keep only the
 // bytes until the PIN is accepted, so a walk past the pad allocates no rig.
-export function cabinFile(){
+export function cabinFile(lite=false){
  const controller=new AbortController()
  let percent=0
  async function download(){
   const expire=()=>controller.abort()
   let timer=setTimeout(expire,90000)
   try{
-   const response=await sceneFetch(base+'crossing/garage/elevator.glb',{signal:controller.signal,priority:'high'})
+   const name=lite?'elevator-lite.glb':'elevator.glb'
+   const response=await sceneFetch(base+'crossing/garage/'+name,{signal:controller.signal,priority:'high'})
    if(!response.ok||!response.body)throw Error('Elevator HTTP '+response.status)
    // The GLB length counts decoded bytes even if HTTP compression is enabled.
    const header=new Uint8Array(12),view=new DataView(header.buffer)
@@ -77,7 +78,8 @@ export function cabinFile(){
  return {result,percent:()=>percent,dispose:()=>controller.abort()}
 }
 
-export function elevator(parent:T.Group,file=cabinFile()){
+export function elevator(parent:T.Group,initial?:ReturnType<typeof cabinFile>,lite=false){
+ let file=initial??cabinFile(lite)
  let cabin:T.Group|undefined,mixer:T.AnimationMixer|undefined,reflections:T.Texture|undefined
  let sign:ReturnType<typeof indicator>|undefined,failed=false,disposed=false
  let surround:ReturnType<typeof landing>|undefined
@@ -144,7 +146,7 @@ export function elevator(parent:T.Group,file=cabinFile()){
  }
  start()
  return {tick,dock,percent:()=>file.percent(),retry(){
-  if(failed&&!disposed){file.dispose();file=cabinFile();start()}
+  if(failed&&!disposed){file.dispose();file=cabinFile(lite);start()}
  },ready:()=>!!cabin,failed:()=>failed,dispose(){
   disposed=true;file.dispose();release()
  }}

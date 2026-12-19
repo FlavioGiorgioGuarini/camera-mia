@@ -334,7 +334,14 @@ function playedNote(note:number){
 import {keyboardBus} from './lib/audio'
 import type {InstrumentId} from './lib/profiles'
 function openObject(id:string,fromLink=false){
- if(id==='instruments'){openKeys('m');return}
+ if(id==='instrument-m'||id==='instrument-rise'||id==='instrument-lx'){
+  openKeys(id==='instrument-rise'?'rise':id==='instrument-lx'?'lx':'m');return
+ }
+ if(id==='instruments'){
+  if(!visit.open||!room){openKeys('m');return}
+  if(card.open)card.close()
+  room.focus('instruments');return
+ }
  if(id==='trophies'&&room){
   panel(awardWords(lang).title,id)
   room.focus(id)
@@ -739,6 +746,7 @@ el('menu').onclick=()=>{
  })
  for(const [id,k] of Object.entries(gear)){
   if(id==='push'){
+   if(visit.open&&room)add('ROLI · Nektar 3D',()=>openObject('instruments')).dataset.stand='keys'
    add('ROLI Seaboard M',()=>openKeys('m')).dataset.keyboard='m'
    add('ROLI Seaboard RISE 2',()=>openKeys('rise')).dataset.keyboard='rise'
    add('Nektar Impact LX88+',()=>openKeys('lx')).dataset.keyboard='lx'

@@ -33,7 +33,7 @@ const copy:Record<string,string[]>={
 }
 const {x:px,z:pz}=panel
 export function garageRetry(lang:string){return (copy[lang]??copy.en)[6]}
-export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(build:Build,carry:Map<CarId,T.Group>)=>void,prepared:(id:CarId)=>boolean){
+export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(build:Build,carry:Map<CarId,T.Group>)=>void,prepared:(id:CarId)=>boolean,access?:{unlocked:boolean;accept:()=>void}){
  const {scene,camera,ui}=w
  const [clue,wrong,back,choose,paint,engine,retry,favourite,skip]=copy[w.lang??'']??(w.it?copy.it:copy.en)
  const shop=main.children[0]??main
@@ -41,17 +41,18 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  let cabin:ReturnType<typeof cabinFile>|undefined
  function approach(){
   if(!pad)pad=entryPad(shop)
-  if(!cabin&&(near()||w.pos.x>1.3&&w.pos.z>2.3))cabin=cabinFile()
+  if(!cabin&&(near()||w.pos.x>1.3&&w.pos.z>2.3))cabin=cabinFile(!w.high)
  }
  function releasePad(){pad?.dispose();pad=undefined;cabin?.dispose();cabin=undefined}
  const near=()=>stage==='off'&&!w.cinematic&&fleet.length>0&&nearPanel(w.pos.x,w.pos.z,w.yaw)
  type Stage='off'|'pin'|'call'|'lift'|'show'
  let walk:ReturnType<typeof boarding>|undefined
- let stage:Stage='off',pin='',age=0,unlocked=!!initial,session=0
+ let stage:Stage='off',pin='',age=0,unlocked=!!initial||access?.unlocked===true,session=0
  const lamps=pinLights(shop)
  lamps(unlocked?6:0)
  let chosen=initial,index=0,art:ReturnType<typeof garageArt>|undefined
  let pending:{id:CarId,controller:AbortController}|undefined
+ let original:CarId|undefined
  let stills:ReturnType<typeof showroomStills>|undefined,bench:ReturnType<typeof workbench>|undefined
  let queued:''|'inspect'|'drive'=''
  const {inspect:inspectLabel,launch}=benchWords(w.lang??(w.it?'it':'en'))
@@ -77,7 +78,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   if(stage!=='show'&&stage!=='lift')return
   const id=builds[index].id
   const bytes=transfer.get(id)
-  feedback.hidden=!!art?.failed()||models.has(id)||failed.has(id)
+  feedback.hidden=!!art?.failed()||!stills||(models.has(id)&&!needsDetail())||failed.has(id)
   if(feedback.hidden)return
   const name=stage==='lift'?specs[id].name+'  ·  ':''
   if(bytes&&bytes[1]>0){
@@ -106,7 +107,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  }
  function close(){
   if(stage==='off')return
-  session++;queued=''
+  session++;queued='';original=undefined
   bench?.dispose();bench=undefined;stills?.dispose();stills=undefined
   pending?.controller.abort();pending=undefined
   display('off')
@@ -164,15 +165,27 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   queued=''
   index=(index+delta+builds.length)%builds.length
   const {id}=builds[index]
-  prepared(id)
+  // Keep the surrounding bays occupied without retaining their 3D meshes.
+  for(const [key,model] of models){
+   freeCar(model);stills?.restore(builds.find(b=>b.id===key)!)
+  }
+  models.clear();original=undefined
   prioritize(id)
   w.sound('click');update()
  }
- // Load the selected full-size model first, then its neighbours, one at a time.
+ // One selected vehicle, plus opponents only once the Twingo race is chosen.
  // A stale request can finish after a pause, shop return or chapter change.
  let loading=false,jump=false,retryShown=false
+ function needsDetail(){
+  const {id}=builds[index]
+  return w.high&&queued==='inspect'&&id!=='twingo'&&original!==id
+ }
+ function targets():CarId[]{
+  const {id}=builds[index]
+  return queued==='drive'&&id==='twingo'?[id,'dodge','ferrari','diablo']:[id]
+ }
  function prioritize(id:CarId){
-  if(models.has(id)||failed.has(id)||pending?.id===id)return
+  if(pending?.id===id)return
   // Only release this preview's reader. A shared background download can
   // still finish and populate the fleet cache. The loop re-reads index.
   pending?.controller.abort()
@@ -183,9 +196,10 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   loading=true
   try{
    while(art&&session===token){
-    const i=builds.map((_,k)=>k).filter(k=>!models.has(builds[k].id)&&!failed.has(builds[k].id))
-     .sort((a,b)=>Math.abs(a-index)-Math.abs(b-index))[0]
-    if(i===undefined)break
+    const detail=needsDetail()&&models.has(builds[index].id)
+    const id=detail?builds[index].id:targets().find(key=>!models.has(key)&&!failed.has(key))
+    if(!id)break
+    const i=builds.findIndex(b=>b.id===id)
     const build=builds[i]
     const controller=new AbortController()
     pending={id:build.id,controller}
@@ -194,17 +208,27 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
      car=await loadModel(build.id,controller.signal,(done,total)=>{
       if(session!==token)return
       const previous=transfer.get(build.id)
-      if(previous&&done<total&&done-previous[0]<100000)return
+      if(previous&&total===previous[1]&&done>0&&done<total&&done-previous[0]<100000)return
       transfer.set(build.id,[done,total])
       if(i===index)progress()
-     })
+     },detail)
      if(!art||session!==token){freeCar(car);return}
+     if(controller.signal.aborted||!targets().includes(id)){freeCar(car);continue}
      respray(car,build);fitKit(car,build);stills?.remove(build.id)
+     const previous=models.get(id)
+     if(previous)freeCar(previous)
+     if(detail)original=id
      art.slots[i+shift].add(car);models.set(build.id,car)
-    }catch{
+    }catch(error){
      if(car)freeCar(car)
      if(session!==token)return
      if(controller.signal.aborted){transfer.delete(build.id);continue}
+     // Keep a working compact model if a source file fails in inspection.
+     if(detail){
+      console.warn('Garage detail unavailable',id,error)
+      queued='';update();continue
+     }
+     console.warn('Garage model unavailable',id,error)
      failed.add(build.id)
      if(i===index)queued=''
     }finally{
@@ -218,15 +242,15 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   if(stage!=='show'||bench)return
   queued=task
   const id=builds[index].id
-  for(const key of task==='drive'&&id==='twingo'?[id,'dodge','ferrari','diablo'] as CarId[]:[id]){
-   if(failed.delete(key)){transfer.delete(key);void previews(session)}
+  for(const key of targets()){
+   if(failed.delete(key))transfer.delete(key)
   }
   prioritize(id)
   update()
  }
  function fulfill(){
   const b=builds[index],car=models.get(b.id)
-  if(!queued||!car||stage!=='show'||bench)return
+  if(!queued||!car||stage!=='show'||bench||needsDetail())return
   if(queued==='inspect'){
    queued='';update();award('explode')
    bench=workbench(w,car,b,back,engine,()=>{
@@ -244,7 +268,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   }
   chosen={...b}
   if(b.id==='twingo')award('twingo')
-  // Transfer ownership of the exact full-size meshes already on screen.
+  // Transfer ownership of the exact meshes already on screen.
   // Don't decode the same car a second time during the checkout.
   const carry=new Map<CarId,T.Group>()
   for(const [id,car] of models){
@@ -281,10 +305,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   for(const id of fleet)builds.push(chosen?.id===id?{...chosen}:{id,paint:0,tune:0})
   index=Math.max(0,builds.findIndex(b=>b.id===(chosen?.id??'dodge')))
   art=garageArt(w,cabin);cabin=undefined
-  stills=showroomStills(art.slots,builds)
-  prepared(builds[index].id)
   display('call')
-  w.music('garage-redline')
   tag.textContent='ROMA  /  B02';title.textContent='✓  GARAGE';stats.textContent=''
   w.actions=[{label:back,run:close}]
   walk=boarding(w,shop,art)
@@ -311,10 +332,8 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
    }
    return
   }
-  // Don't compete with the elevator for bandwidth on the first frame.
   if(info.isConnected){
    feedback.hidden=true;info.remove()
-   void previews(session)
   }
   const done=walk.tick(f)
   if(!done){
@@ -337,6 +356,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   releasePad()
   for(const obj of scene.children)if(obj!==camera&&obj.visible){obj.visible=false;hidden.push(obj)}
   art.enter();w.headlight=true
+  w.music('garage-redline')
   w.sound('rush')
  }
  function digit(value:string){
@@ -344,7 +364,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   pad?.press(value)
   if(value==='↵'){w.sound('click');return}
   pin=value==='⌫'?pin.slice(0,-1):pin+value
-  if(pin==='141103'){w.sound('chime');callLift();return}
+  if(pin==='141103'){access?.accept();w.sound('chime');callLift();return}
   const bad=pin.length===6
   if(bad)pin=''
   lamps(bad?-1:pin.length)
@@ -421,6 +441,10 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   if(!art)return
   if(stage==='call'){approachCabin(f);return}
   if(stage==='lift'){
+   if(art.ready()&&!stills){
+    stills=showroomStills(art.slots,builds)
+    void previews(session)
+   }
    if(art.failed()){
     if(!retryShown){
      retryShown=true

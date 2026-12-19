@@ -61,7 +61,13 @@ const partSizes:Record<CarId,number[]>={
  diablo:[15_214_308],panda:[42_082_256],twingo:[1_061_232]
 }
 type Progress=(received:number,total:number)=>void
-function parts(id:CarId){
+// Background transfers and racing models are bounded on every platform.
+// Only an explicit inspection on a high detail device needs the source GLB.
+const compactSizes:Record<CarId,number>={
+ dodge:7_473_672,ferrari:8_529_848,panda:2_836_708,diablo:3_896_004,twingo:1_061_224
+}
+function parts(id:CarId,original=false){
+ if(!original)return [{path:'compact/'+id+'.glb',size:compactSizes[id]}]
  const sizes=partSizes[id]
  return sizes.map((size,i)=>({path:sizes.length===1?id+'.glb':'full-'+id+'.glb.gz.part0'+(i+1),size}))
 }
@@ -69,10 +75,10 @@ let store:ReturnType<typeof createFleetCache>|undefined
 function binaries(){return store??=createFleetCache(dir)}
 export function preloadFleet(signal:AbortSignal){
  const order:CarId[]=['dodge','diablo','twingo','panda','ferrari']
- return binaries().warm(order.flatMap(parts),signal)
+ return binaries().warm(order.flatMap(id=>parts(id)),signal)
 }
-async function trackedBytes(id:CarId,signal?:AbortSignal,report?:Progress){
- const list=parts(id),total=list.reduce((sum,p)=>sum+p.size,0),storage=binaries()
+async function trackedBytes(id:CarId,list:ReturnType<typeof parts>,signal?:AbortSignal,report?:Progress){
+ const total=list.reduce((sum,p)=>sum+p.size,0),storage=binaries()
  signal?.throwIfAborted()
  report?.(0,total)
  const first=await storage.read(list[0],signal,n=>report?.(n,total))
@@ -100,14 +106,15 @@ async function trackedBytes(id:CarId,signal?:AbortSignal,report?:Progress){
  if(written!==data.length)throw Error('Incomplete GLB '+id)
  return data.buffer
 }
-export async function loadModel(id:CarId,signal?:AbortSignal,report?:Progress){
+export async function loadModel(id:CarId,signal?:AbortSignal,report?:Progress,original=false){
  if(!fleet.includes(id))throw Error('Unavailable vehicle')
  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js')
- const data=await binaries().foreground(()=>trackedBytes(id,signal,report))
+ const list=parts(id,original)
+ const data=await binaries().foreground(()=>trackedBytes(id,list,signal,report))
  signal?.throwIfAborted()
  const view=new DataView(data)
  if(view.getUint32(0,true)!==0x46546c67||view.getUint32(8,true)!==data.byteLength){
-  await binaries().drop(parts(id))
+  await binaries().drop(list)
   throw Error('Incomplete GLB '+id)
  }
  const {scene}=await new GLTFLoader().parseAsync(data,'')

@@ -145,6 +145,12 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    const tan=Math.tan(c.fov*Math.PI/360)
    goal.copy(p).add(v(0,0,.06+Math.max(.375/tan,.264/(tan*c.aspect))))
   }
+  else if(id==='instruments'){
+   p.y+=.62;p.z+=.072
+   const tan=Math.tan(c.fov*Math.PI/360)
+   const d=.185+Math.max(.55/tan,.795/(tan*c.aspect))
+   goal.copy(p).add(v((c.aspect<1?.06:.16)*d,.625*d,.781*d))
+  }
   else if(id==='mirror'){
    const tan=Math.tan(c.fov*Math.PI/360)
    goal.copy(p).add(v(0,c.aspect<1?.224:.39,Math.max(.764/tan,.417/(tan*c.aspect))))
@@ -584,7 +590,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   targets.sponsor.position.fromArray(view.mount)
   sizeBuffer()
   if(mode==='home')home()
-  else if(!crossing&&['cv','logo','sponsor','push','volt','mirror','ring','tape','passport','adam','bed','window','fan','phone','sit','wires','chair','lamp','lens','garland'].includes(mode))focus(mode)
+  else if(!crossing&&['cv','logo','sponsor','push','volt','mirror','ring','tape','passport','adam','bed','window','fan','phone','sit','wires','chair','lamp','lens','garland','instruments'].includes(mode))focus(mode)
  }
  const lights=[v(1.562,-.368,.076),v(1.562,-.246,.076),v(1.605,.13,.214),
   v(1.926,.203,-.112),v(1.926,.445,.829),v(1.926,.149,-.743),
@@ -723,7 +729,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    if(id==='logo'){pos.z+=.32;pos.y-=.493;pos.x-=.028}
    if(id==='trophies'){pos.y-=.291;pos.z+=.06}
    if(id==='mirror')pos.y-=.406
-   if(id==='instruments'){pos.z+=.218;pos.y+=.072}
+   if(id==='instruments'){pos.z+=.15;pos.y+=.403}
    if(id==='thm'||id==='boot'){pos.z-=.055;pos.y-=.348}
    if(id==='sponsor'){pos.x-=.056;pos.y-=.11;pos.z-=.137}
    if(id==='mic'){pos.y+=.46;pos.z+=.1}

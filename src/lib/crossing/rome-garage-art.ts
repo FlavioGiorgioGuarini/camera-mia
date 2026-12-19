@@ -20,17 +20,28 @@ export function garageArt(w:World,file?:ReturnType<typeof cabinFile>){
  const slots=Array.from({length:5},(_,i)=>{
   const g=new T.Group();g.position.x=bay(i);g.rotation.y=-angle;hall.add(g);return g
  })
- const lift=elevator(room,file)
+ const lift=elevator(room,file,!w.high)
  let floor:ReturnType<typeof garageFloor>|undefined
  const controller=new AbortController()
  let factory:T.Group|undefined,missing=false
  async function load(){
+  const packed=!w.high&&typeof DecompressionStream!=='undefined'
+  const name=packed?'factory-lite.glb.gz':'factory.glb'
   const [{GLTFLoader},response]=await Promise.all([
    import('three/addons/loaders/GLTFLoader.js'),
-   sceneFetch(base+'crossing/garage/factory.glb',{signal:controller.signal})
+   sceneFetch(base+'crossing/garage/'+name,{signal:controller.signal})
   ])
   if(!response.ok)throw Error('Factory HTTP '+response.status)
-  const data=await response.arrayBuffer()
+  let data:ArrayBuffer
+  if(packed){
+   // Some hosts have already decoded Content-Encoding: gzip.
+   const blob=await response.blob()
+   const magic=new Uint8Array(await blob.slice(0,2).arrayBuffer())
+   if(controller.signal.aborted)return
+   data=magic[0]===31&&magic[1]===139?
+    await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'),{signal:controller.signal})).arrayBuffer():
+    await blob.arrayBuffer()
+  }else data=await response.arrayBuffer()
   if(controller.signal.aborted)return
   const gltf=await new GLTFLoader().parseAsync(data,'')
   if(controller.signal.aborted){freeCar(gltf.scene);return}
@@ -51,11 +62,12 @@ export function garageArt(w:World,file?:ReturnType<typeof cabinFile>){
    missing=true;console.warn('Old Factory',error)
   })
  }
- loadFloor()
- // The camera and the shop stay intact until the first drawable cabin frame.
+ // enterCabin releases the keypad first. Decode the hall during descent,
+ // never during the PIN, approach or a cancelled boarding.
  function enter(){
-  if(room.visible)return
+  if(room.visible||controller.signal.aborted)return
   scene.add(room);room.visible=true
+  loadFloor()
   scene.fog=new T.FogExp2(0x18202a,.029)
   scene.background=new T.Color(0x070d13)
  }

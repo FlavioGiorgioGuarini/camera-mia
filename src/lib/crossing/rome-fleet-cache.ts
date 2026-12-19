@@ -6,7 +6,7 @@ type Reader=(received:number)=>void
 type Chunk=Uint8Array<ArrayBuffer>
 type Job={controller:AbortController;readers:Set<Reader>;received:number;promise:Promise<Chunk>}
 type Part={path:string;size:number}
-const capacity=80*1024*1024
+const capacity=24*1024*1024
 // Bump with the source models, including any same-size replacement.
 const version='garage-117'
 
@@ -23,7 +23,7 @@ export function createFleetCache(dir:string){
  function remember(path:string,data:Chunk){
   // When disk storage is unavailable, prefer the starting cars. Other
   // responses can still come from the browser's regular HTTP cache.
-  if(!recent.has(path)&&used+data.byteLength<=capacity){
+  if(data.byteLength<=9*1024*1024&&!recent.has(path)&&used+data.byteLength<=capacity){
    used+=data.byteLength;recent.set(path,data)
   }
  }

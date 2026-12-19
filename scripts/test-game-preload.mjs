@@ -40,6 +40,11 @@ const garage='crossing/garage/'
 const audio='crossing/garage-redline.mp3'
 const queue=[garage+'keypad-panel.glb',garage+'elevator.glb',audio,garage+'factory.glb']
 assert.deepEqual(playing.slice(0,4),queue)
+globalThis.innerWidth=440
+const phone=await capture(2,2)
+globalThis.innerWidth=1000
+assert.deepEqual(phone.slice(0,3),[queue[0],garage+'elevator-lite.glb',audio])
+assert(!phone.some(u=>/factory|hellcat|\/elevator\.glb/.test(u)))
 assert.deepEqual(room.slice(0,5),['crossing/store.mp3',...queue])
 assert(bytes(playing.slice(0,3))<5*1024*1024)
 assert(room.includes(garage+'giudizio.mp3'))

@@ -38,8 +38,9 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
  const add=(...paths:string[])=>paths.forEach(path=>files.add(path))
  const club=()=>add('crossing/gianluca-dance.png','crossing/hard-core-techno-380591.mp3','crossing/club/ob-lod.glb')
  const garage=()=>{
-  add('crossing/garage/keypad-panel.glb','crossing/garage/elevator.glb')
+  add('crossing/garage/keypad-panel.glb','crossing/garage/'+(lite?'elevator-lite':'elevator')+'.glb')
   audio('garage-redline')
+  if(lite)return
   add('crossing/garage/factory.glb')
   audio('garage/hellcat')
   add('crossing/diablo/drift-night.opus')

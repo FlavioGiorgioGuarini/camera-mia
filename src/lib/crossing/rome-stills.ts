@@ -27,7 +27,9 @@ export function showroomStills(slots:T.Group[],builds:Build[]){
    frame.mesh.visible=true
   })
  }
- builds.forEach((build,i)=>{
+ function restore(build:Build){
+  if(frames.has(build.id))return
+  const i=builds.indexOf(build)
   const mesh=new T.Mesh(screen,new T.MeshBasicMaterial({transparent:true,depthWrite:false,toneMapped:false,fog:false}))
   mesh.visible=false
   mesh.name='Preview '+build.id
@@ -39,7 +41,8 @@ export function showroomStills(slots:T.Group[],builds:Build[]){
   slots[i].add(mesh)
   frames.set(build.id,{mesh,paint:-1})
   update(build)
- })
+ }
+ builds.forEach(restore)
  const rotation=new T.Quaternion(),local=new T.Vector3(),anchor=new T.Vector3(0,.56,0)
  function align(camera:T.Camera){
   for(const {mesh} of frames.values()){
@@ -48,5 +51,5 @@ export function showroomStills(slots:T.Group[],builds:Build[]){
    mesh.position.lerpVectors(local,anchor,mesh.scale.x)
   }
  }
- return {remove,update,align,dispose(){for(const id of frames.keys())remove(id);screen.dispose()}}
+ return {remove,restore,update,align,dispose(){for(const id of frames.keys())remove(id);screen.dispose()}}
 }

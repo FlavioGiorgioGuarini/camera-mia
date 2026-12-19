@@ -4,6 +4,7 @@ import {paintRoom} from './plaster'
 import {studioChair} from './studio-chair'
 import {contact} from './contact'
 import {luggage} from './luggage'
+import {keyboardStand} from './keyboard-stand'
 import {bedside} from './bedside'
 import {bedding} from './duvet'
 import {reverseChair} from './reverse-chair'
@@ -136,8 +137,11 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  // The bottom bag needs room for 1,276 mm plus padding.
  cases.scale.x=1.15
  cases.userData.id='instruments'
- targets.instruments=cases
  luggage(targets.bag,cases,lite,coal)
+ const standKeys=keyboardStand(lite)
+ standKeys.position.set(cases.position.x,F,cases.position.z)
+ targets.instruments=standKeys
+ house.add(standKeys)
  const shoes=group(1.751,F,-1.346,-Math.PI/2)
  for(let i=0;i<4;i++)box(shoes,white,0,i*.155+.025,0,.596,.018,.283,.009)
  for(const k of [-1,1])for(const d of [-1,1])cyl(shoes,nickel,.281*k,.255,.123*d,.01,.51)
@@ -158,6 +162,7 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
   [-.266,-.59,.102,.105,.74],[-.266,.59,.102,.105,.74],
   [-1.12,-.015,1.39,1.049,.77],[-1.761,1.301,.658,.724,.78],[-.542,-1.62,.231,.179,.86],
   [.48,-1.71,.89,.395,.87],[1,-1.422,.24,.137,.74],[1.776,-1.39,.32,.49,.59],
+  [-.227,-1.642,.065,.411,.78],[1.247,-1.642,.065,.411,.78],
   [1.435,-.953,.227,.177,.67],[-1.722,-1.481,.397,.38,.38],[.53,1.67,.37,.31,.37],
   [1.639,.98,.18,.18,.78],[1.65,1.626,.13,.346,.68],[1.55,0,.66,1.17,.54],
   [1.56,.74,.53,.091,.87],[1.56,-.74,.53,.091,.87],[-1.063,-1.869,.563,.174,.53],

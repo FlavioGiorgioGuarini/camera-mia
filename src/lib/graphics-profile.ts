@@ -15,7 +15,9 @@ export function graphics():Profile{
 // low-memory hardware. The choice still controls resolution on these devices.
 export function compactDevice(){
  const memory=(navigator as Navigator&{deviceMemory?:number}).deviceMemory
- return innerWidth<800||matchMedia('(pointer:coarse)').matches||(memory??8)<=4
+ // A tablet with a trackpad can report a fine primary pointer in landscape.
+ return innerWidth<800||matchMedia('(pointer:coarse)').matches||(memory??8)<=4||
+  (navigator.maxTouchPoints>1&&/Macintosh|iPad|iPhone|Android/i.test(navigator.userAgent))
 }
 
 const labels:Record<string,[string,string,string,string,string,string,string,string]>={
