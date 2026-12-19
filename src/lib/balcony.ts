@@ -178,7 +178,8 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
     if(document.activeElement===ui||document.activeElement===document.body)fish.focus({preventScroll:true})
    }
   }
-  rig.paint(t,index,spin,visible)
+  // The room advances the sea by this same step immediately after the rod.
+  rig.paint(t,index,spin,visible,reduced?0:dt)
  }
  // A tab or instrument card can resume the room mid-dive. Preserve the
  // current crossfade (or silence) until the player actually resurfaces.

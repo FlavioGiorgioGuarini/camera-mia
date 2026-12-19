@@ -860,8 +860,16 @@ export function run(host:HTMLElement,o:Options){
    if((locked||freeMouse)&&!canLook())unlock()
    root.classList.toggle('cr-driving',!!w.driving)
    setHidden(jump,!w.cinematic||!!w.driving||reading||(chapter===3&&!!w.actions))
+   // A narrow desktop window can wrap the help over a dialogue even in portrait.
+   // Defer both hints and phone notices without spending their reading time.
+   const captioned=!!text.firstChild
+   const canHint=!ui.hasAttribute('data-folio')&&!(controller.active()?w.actions||w.driving:touch||w.cinematic)
+   if(captioned){
+    if(noticeUntil)noticeUntil+=dt
+    if(canHint&&hintUntil>elapsed)hintUntil+=dt
+   }
    if(noticeUntil&&elapsed>=noticeUntil){noticeUntil=0;tip.textContent=movementHelp()}
-   setHidden(tip,!noticeUntil&&(ui.hasAttribute('data-folio')||elapsed>hintUntil||(controller.active()?!!w.actions||!!w.driving:touch||w.cinematic)))
+   setHidden(tip,captioned||!noticeUntil&&(!canHint||elapsed>hintUntil))
    setPressed(light,lantern);setPressed(sprint,f.run)
    if(lastHealth!==w.hp){
     lastHealth=w.hp

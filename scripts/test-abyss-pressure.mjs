@@ -56,7 +56,7 @@ function source(type){
 }
 const ctx={
  currentTime:1,sampleRate:48000,
- createBuffer(k,n){buffers++;return {getChannelData:()=>new Float32Array(n)}},
+ createBuffer(k,n,rate){buffers++;return {duration:n/rate,getChannelData:()=>new Float32Array(n)}},
  createBufferSource:()=>source('buffer'),createOscillator:()=>source('tone'),
  createGain:()=>node({gain:param()}),
  createBiquadFilter:()=>node({frequency:param()}),
@@ -75,7 +75,12 @@ a.follow(6,-19,.8,.28)
 assert(panners[0].pan.value>0)
 for(const sound of ['splash','fire','fire','roar','hit','bite','evade','clear','sink'])a.sound(sound,-1)
 assert.equal(panners[1].pan.value,-.65)
-assert.equal(buffers,1)
+assert.equal(buffers,3)
+const call=sources.find(s=>s.buffer?.duration===1.68)
+const lastCry=sources.find(s=>s.buffer?.duration===2.4)
+assert(call&&lastCry&&call.out===lastCry.out&&call.out.out===panners[0])
+a.sound('roar');assert.equal(sources.at(-1).buffer,call.buffer)
+assert.equal(buffers,3)
 a.pause(true)
 assert(sources.every(s=>s.stopped&&!s.out))
 assert(panners.every(s=>!s.out))
@@ -95,6 +100,12 @@ globalThis.fx=globalThis.music=undefined
 const end=new AbortController(),silent=abyssAudio(end.signal)
 silent.start();silent.sound('fire');silent.follow(0,0,1,.1);end.abort()
 assert.equal(m,sources.length)
+const wake=new AbortController(),late=abyssAudio(wake.signal)
+globalThis.fx={ctx,bus:node()};globalThis.music={ctx,bus:node()}
+late.start();await new Promise(r=>setImmediate(r))
+assert(sources.slice(m).some(s=>s.buffer?.duration===5&&s.started&&s.loop))
+assert(sources.slice(m).some(s=>s.kind==='tone'))
+wake.abort();globalThis.fx=globalThis.music=undefined
 console.log('PASS mock Web Audio: stereo direction, single noise buffer, pause, OST offset, abort, muted case')
 Object.assign(replacements,{
  './audio':replacements['./audio']+',fx=()=>{}',
@@ -119,7 +130,8 @@ function element(){
  get firstChild(){return {nodeValue:this.textContent}}
  }
 }
-globalThis.document={documentElement:{lang:'it'},createElement:element}
+globalThis.document=Object.assign(new EventTarget(),{documentElement:{lang:'it'},createElement:element})
+globalThis.window=new EventTarget()
 const {secret}=await import('../src/lib/abyss-launch.ts')
 for(const reduced of [true,false]){
  const dialog=element(),bar=element(),fish=element(),hint=element()
@@ -164,7 +176,17 @@ for(const reduced of [true,false]){
  for(let i=0;i<250;i++)tick()
  assert.equal(colour,0x010b13)
  assert.equal(ui.dataset.phase,'fight')
- secretFight.cancel();assert.equal(ui.dataset.phase,'pause')
+ let captured=-1
+ ui.setPointerCapture=id=>captured=id
+ ui.hasPointerCapture=id=>captured===id
+ ui.releasePointerCapture=id=>{assert.equal(id,7);captured=-1}
+ ui.onpointerdown({target:{closest:()=>false},pointerId:7,button:0,preventDefault(){},clientX:21,clientY:45})
+ assert.equal(captured,7)
+ window.dispatchEvent(new Event('blur'))
+ document.hidden=true;document.dispatchEvent(new Event('visibilitychange'))
+ assert.equal(captured,-1)
+ document.hidden=false;document.dispatchEvent(new Event('visibilitychange'))
+ assert.equal(ui.dataset.phase,'pause')
  secretFight.confirm()
  for(let i=0;i<1100;i++)tick()
  assert.equal(ui.dataset.phase,'loss')

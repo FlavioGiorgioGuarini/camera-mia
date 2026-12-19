@@ -104,6 +104,17 @@ for(const cv of [true,false]){
   fire(win,'focusin','',mail)
   assert(!pdf.open&&mail.revealed===1)
   pdf.open=true;assert(fire(win,'keydown','Escape',pdf));assert(!pdf.open&&win.open)
+  // Controller Back and a system close request must unwind the list first.
+  pdf.open=true
+  assert(fire(win,'cancel'))
+  assert(!pdf.open&&win.open)
+  assert.equal(document.activeElement,pdf.selectors.summary)
+  assert(!fire(win,'cancel'))
+  // Turning a page scrolls to the top, away from the contact at its end.
+  article.append(mail);article.scrollTop=500;mail.focus()
+  assert(fire(win,'keydown','ArrowLeft',mail))
+  assert.equal(article.scrollTop,0)
+  assert.equal(document.activeElement,article,'focus stays on the newly visible page')
  }
  picker.focus();picker.value='en';fire(picker,'change')
  article.focus();await tick();assert.equal(document.activeElement,article)

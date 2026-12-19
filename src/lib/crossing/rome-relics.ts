@@ -81,6 +81,48 @@ function chalk(){
   return map
 }
 
+// One chamfered bronze socket for each of the twelve finds. The index line
+// at local +X faces its matching illuminated flute on the stationary plinth.
+export function sockets(stone:T.Texture){
+  const plate=new T.CylinderGeometry(.331,.341,.016,24)
+  const bronze=new T.MeshStandardMaterial({map:stone,roughness:.43,metalness:.48})
+  bronze.onBeforeCompile=shader=>{
+    const link='varying vec3 vSocket;\n'
+    shader.vertexShader=link+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      vSocket=position;`)
+    shader.fragmentShader=link+shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+        vec2 face=vSocket.xz;
+        float radius=length(face);
+        float pixel=max(.0006,length(fwidth(face)));
+        float aa=min(.011,pixel*.52);
+        float perimeter=smoothstep(.312-aa,.317+aa,radius);
+        float seam=1.-smoothstep(.001,.004+aa,min(abs(radius-.229),abs(radius-.301)));
+        // Twelve radial graduations, with a longer illuminated index.
+        float angle=atan(face.y,face.x+.00001)*1.90985932;
+        float sector=abs(fract(angle+.5)-.5);
+        float pointer=step(abs(angle),.5);
+        float tick=1.-smoothstep(.022-aa*7.,.049+aa*7.,sector);
+        tick*=smoothstep(.249-.049*pointer-aa,.259-.049*pointer+aa,radius)
+             *(1.-smoothstep(.286-aa,.292+aa,radius));
+        float focus=1.-smoothstep(.002,.021,pixel);
+        float inlay=max(perimeter,max(seam,tick)*focus);
+        vec3 patina=mix(vec3(.051,.023,.014),vec3(.236,.118,.049),smoothstep(.04,.246,radius));
+        diffuseColor.rgb*=mix(patina,vec3(.76,.411,.165),inlay);
+        roughnessFactor=.48-.23*inlay;
+        float warm=perimeter*.91+focus*(seam*.09+tick*(.13+.73*pointer));
+        totalEmissiveRadiance+=vec3(1.,.254,.049)*(warm+.068*exp(-radius*9.));
+      `)
+  }
+  return (parent:T.Group,index:number)=>{
+    const socket=new T.Mesh(plate,bronze)
+    socket.name='socket-'+(index+1)
+    socket.position.y=.77+.008-1.328
+    socket.rotation.y=-index*PI/6
+    parent.add(socket)
+  }
+}
+
 export function relics(high:boolean):(parent:T.Group,index:number)=>void{
   const map=chalk()
   const bone=new T.MeshStandardMaterial({map,vertexColors:true,roughness:.79,emissive:0x261506,

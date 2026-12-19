@@ -38,6 +38,15 @@ function navigate(panel:HTMLElement,p:Input,desk:boolean,studio:boolean){
  return true
 }
 function scroll(panel:HTMLElement,dy:number){
+ // The D-pad moves between controls. The right stick reads the active
+ // document without moving focus onto an email address or a download.
+ if(panel.id==='macCV'||panel.id==='macLetter'){
+  const paper=panel.id==='macCV'
+   ?panel.querySelector<HTMLElement>('details[open] .resFiles')??panel.querySelector<HTMLElement>('.paperText')
+   :panel.querySelector<HTMLElement>('.letterBody')
+  if(paper)paper.scrollTop+=dy
+  return
+ }
  let el=document.activeElement instanceof HTMLElement?document.activeElement:null
  while(el&&panel.contains(el)&&el!==panel){
   if(el.scrollHeight>el.clientHeight&&/^(auto|scroll)$/.test(getComputedStyle(el).overflowY))break

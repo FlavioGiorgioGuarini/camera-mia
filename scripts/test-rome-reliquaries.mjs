@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {registerHooks,stripTypeScriptTypes} from 'node:module'
+import * as T from 'three'
+const hooks=registerHooks({
+ resolve(id,context,next){
+  if(id.startsWith('.')&&!/\.\w+$/.test(id))id+='.ts'
+  const result=next(id,context)
+  if(id.endsWith('.json'))result.importAttributes={type:'json'}
+  return result
+ },
+ load(url,context,next){
+  if(!url.endsWith('/rome-art.ts'))return next(url,context)
+  const source=stripTypeScriptTypes(readFileSync(new URL(url),'utf8'),{mode:'transform'})
+  return {format:'module',shortCircuit:true,source}
+ }
+})
+const art=await import('../src/lib/crossing/rome-art.ts')
+const {hypogeum}=await import('../src/lib/crossing/rome-hypogeum.ts')
+hooks.deregister()
+const {passage,shards,Art,along}=art
+
+// Exercise the actual number plates with a minimal canvas. Nothing is loaded.
+const labels=[]
+const pen={fillRect(){},strokeRect(){},fillText(s,x,y,max){
+ assert.equal(this.textAlign,'center')
+ assert.equal(x,this.canvas.width/2)
+ assert(y>0&&y<this.canvas.height&&max>0&&max<this.canvas.width)
+ labels.push(s)
+},createRadialGradient(){return {addColorStop(){}}}}
+globalThis.document={createElement:()=>({getContext(){return {...pen,canvas:this}}})}
+const down=new T.Vector3(0,-1,0),ray=new T.Raycaster(new T.Vector3(),down,0,.8)
+const m=new T.Matrix4(),v=new T.Vector3()
+for(const high of [false,true]){
+ labels.length=0
+ const a=new Art(),route=new T.Group()
+ const relics=art.reliquaries(a,route,high)
+ for(const _ of a.flush()){}
+ route.updateMatrixWorld(true)
+ const tunnel=new T.Group()
+ hypogeum(a,tunnel,high)
+ const paving=tunnel.getObjectByName('Hypogeum · vault and paving')
+ const shader={...T.ShaderLib.standard}
+ paving.material.onBeforeCompile(shader)
+ assert(shader.fragmentShader.includes('alongPath-pitch*station'))
+ assert(shader.fragmentShader.includes('2.35*sin('))
+ // A monotonic UV is not height. Check both spring lines and the crown
+ // against the authored mesh, including stations on the sloping entry.
+ const {position,uv}=paving.geometry.attributes
+ let heightError=0
+ for(let i=0;i<position.count;i++){
+  const u=Math.abs(uv.getX(i))
+  if(u<2.62)continue
+  const arc=u-2.61
+  const h=arc<=3.12?arc:3.12+2.35*Math.sin((arc-3.12)/2.46)
+  const localHeight=position.getY(i)-passage.point(uv.getY(i)).y
+  heightError=Math.max(heightError,Math.abs(h-localHeight))
+ }
+ assert(heightError<.00002)
+ const plinths=route.children.find(o=>o.isInstancedMesh&&o.material===a.mats.wall)
+ const markers=route.children.find(o=>o.isInstancedMesh&&o.material===a.mats.light)
+ assert.equal(relics.length,12)
+ assert.equal(markers.count,12)
+ assert.deepEqual(labels,shards.map((_,i)=>String(i+1).padStart(2,'0')))
+ let labelBytes=0,draws=0,triangles=0,maxGap=-Infinity,minLip=Infinity
+ let offset=0,contact=0,clearance=Infinity
+ const materials=new Set()
+ route.traverse(o=>{
+  if(!o.isMesh)return
+  if(o.material.map?.isCanvasTexture){
+   const {width,height}=o.material.map.image
+   labelBytes+=width*height*4
+   return
+  }
+  draws++
+  triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.count??1)
+ })
+ for(const [i,d] of shards.entries()){
+  const root=relics[i],pedestal=passage.point(d),hd=passage.heading(d)
+  const base=along(pedestal,hd,0,i%2===0?1.13:-1.13)
+  assert(root.position.distanceTo(base.clone().add(new T.Vector3(0,1.328,0)))<1e-6)
+  // Probe all fourteen corners on the actual triangulated sloping deck.
+  plinths.getMatrixAt(i*6,m)
+  const verts=plinths.geometry.attributes.position
+  for(let n=0;n<verts.count;n++){
+   v.fromBufferAttribute(verts,n)
+   if(v.y>0)continue
+   v.applyMatrix4(m)
+   ray.ray.origin.copy(v);ray.ray.origin.y+=.4
+   const [hit]=ray.intersectObject(paving)
+   maxGap=Math.max(maxGap,v.y-hit.point.y)
+   minLip=Math.min(minLip,v.y+m.elements[5]-hit.point.y)
+  }
+  ray.ray.origin.copy(base);ray.ray.origin.y+=.4
+  const [hit]=ray.intersectObject(paving)
+  const centre=new T.Vector2((i%2?-1:1)*art.shardOffset,d)
+  offset=Math.max(offset,centre.distanceTo(hit.uv))
+  // Neither the mount nor the tunnel skin should obscure the target at
+  // the existing pickup threshold, even on the first two steep stations.
+  const eye=passage.point(d-2.92);eye.y+=1.6
+  const sight=root.position.clone().sub(eye)
+  const line=new T.Raycaster(eye,sight.clone().normalize(),0,sight.length())
+  assert.equal(line.intersectObjects([paving,plinths],false).length,0)
+  const socket=root.getObjectByName('socket-'+(i+1))
+  const bone=root.getObjectByName('relic-'+(i+1)),cracks=root.getObjectByName('fissure-'+(i+1))
+  assert.equal(cracks.parent,bone.parent)
+  const label=bone.parent.parent.children.find(o=>o.material?.map?.isCanvasTexture)
+  materials.add(socket.material)
+  const fixed=socket.matrixWorld.clone()
+  plinths.getMatrixAt(i*6+5,m)
+  const top=m.elements[13]+m.elements[5]/2
+  const foot=new T.Box3().setFromObject(socket,true)
+  contact=Math.max(contact,Math.abs(top-foot.min.y))
+  // Index line in the socket lines up with the illuminated rib on the side.
+  markers.getMatrixAt(i,m)
+  const rib=new T.Vector3().setFromMatrixPosition(m).sub(base)
+  rib.y=0;rib.normalize()
+  assert(rib.dot(new T.Vector3(1,0,0).transformDirection(fixed))>.99999)
+  for(const reduced of [false,true])for(const angle of [0,.9,-2.1])for(const t of [Math.PI/2,1.5*Math.PI,0]){
+   root.orient(angle,t/2.47,reduced)
+   root.updateMatrixWorld(true)
+   assert(socket.matrixWorld.equals(fixed))
+   assert.equal(label.parent.rotation.y,angle)
+   assert.equal(label.parent.rotation.z,0)
+   assert(Math.abs(bone.parent.rotation.z-(reduced?0:.067*Math.sin(t)))<1e-8)
+   clearance=Math.min(clearance,new T.Box3().setFromObject(bone,true).min.y-foot.max.y)
+  }
+ }
+ console.log(high?'high':'lite',{draws,triangles,labelBytes,maxGap,minLip,offset,contact,clearance,heightError})
+ assert(maxGap<0&&minLip>.019)
+ assert(offset<.08&&contact<1e-6&&clearance>.04)
+ assert.equal(materials.size,1)
+ assert(draws<=40&&triangles<=(high?34332:22068))
+ assert(labelBytes<=(high?4000000:1800000))
+}
+console.log('PASS · twelve plinths, paving, light and numeral alignment, tilt, comfort and draw budgets')

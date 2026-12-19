@@ -64,6 +64,7 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-concert-hall ]]; then tests="keys-browser keys-audio threshold-browser chapters-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-orbit ]]; then tests="foley-audio ether-book-browser chapters-browser threshold-browser forest-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-auditorium ]]; then tests="ether-book-browser chapters-browser threshold-browser dyson-browser"; fi
+          if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-deep ]]; then tests="mac-documents-browser chapters-browser garage-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-forest ]]; then tests="forest-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-flight ]]; then tests="flight-browser dyson-browser"; export FLIGHT_EVIDENCE=ci; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-dyson ]]; then tests="dyson-browser"; export FLIGHT_EVIDENCE=ci; fi

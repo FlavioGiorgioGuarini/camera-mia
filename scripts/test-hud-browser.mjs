@@ -5,6 +5,21 @@ import {chromium} from 'playwright'
 const site=new URL(process.argv[2]||'http://127.0.0.1:4321/camera-mia/')
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
 try{
+ {
+  const page=await browser.newPage({locale:'ar',viewport:{width:390,height:844},serviceWorkers:'block'})
+  await page.addInitScript(()=>{
+   Object.defineProperty(navigator,'connection',{value:{saveData:true}})
+   localStorage.setItem('cm.graphics.1','low')
+   localStorage.setItem('cm.crossing.1',JSON.stringify({chapter:2,data:{area:'vault',food:7,meters:13,hp:1200,count:0,bells:0}}))
+  })
+  await page.goto(new URL('ar/?cm-retry=1#domain-2',site).href,{waitUntil:'domcontentloaded'})
+  await page.locator('#card[open] .primary').click()
+  await page.waitForSelector('.cr-ui:not([hidden]) .cr-caption:not(:empty)')
+  assert.equal(await page.locator('.cr-tip').isVisible(),false)
+  await page.waitForSelector('.cr-caption:empty ~ .cr-tip:not([hidden])')
+  await page.close()
+  console.log('PASS · vault Arabic keyboard hint follows the subtitle in portrait')
+ }
  for(const chapter of [2,9]){
   const page=await browser.newPage({locale:'it-IT',viewport:{width:960,height:540},serviceWorkers:'block'})
   const issues=[]

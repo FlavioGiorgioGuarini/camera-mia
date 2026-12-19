@@ -2,7 +2,7 @@ import {rideLine} from './rome-line'
 import {forecourt} from './rome-piazza'
 import {porta} from './rome-gate'
 import {hypogeum} from './rome-hypogeum'
-import {relics} from './rome-relics'
+import {relics,sockets} from './rome-relics'
 import * as T from 'three'
 import data from './rome-osm.json'
 
@@ -58,6 +58,7 @@ export const passage=new Track([
 ])
 export const rung=passage.lengths[115]
 export const shards=Array.from({length:12},(_,i)=>16+i*(rung-21)/11)
+export const shardOffset=1.13
 
 function rock(){
   const n=256,a=new Uint8Array(n*n*4),rand=prng(78)
@@ -242,13 +243,15 @@ export class Art{
   }
 }
 // Street signs use original canvas-painted lettering. Geometry remains testable without a DOM.
-export function sign(g:T.Object3D,text:string,x:number,y:number,z:number,width:number,height:number,ink='#ecf7f1',bg='#122827',angle=0){
+export function sign(g:T.Object3D,text:string,x:number,y:number,z:number,width:number,height:number,ink='#ecf7f1',bg='#122827',angle=0,pixels=768){
   if(typeof document==='undefined')return
-  const can=document.createElement('canvas'); can.width=768;can.height=Math.max(56,Math.round(768*height/width))
+  const can=document.createElement('canvas'); can.width=pixels;can.height=Math.max(56,Math.round(pixels*height/width))
   const c=can.getContext('2d')!
-  c.fillStyle=bg;c.fillRect(0,0,can.width,can.height);c.strokeStyle=ink;c.lineWidth=3;c.strokeRect(7,7,754,can.height-14)
+  const inset=Math.round(pixels*7/768)
+  c.fillStyle=bg;c.fillRect(0,0,can.width,can.height);c.strokeStyle=ink;c.lineWidth=Math.max(1,pixels/256)
+  c.strokeRect(inset,inset,pixels-inset*2,can.height-inset*2)
   c.fillStyle=ink;c.font='bold '+Math.floor(can.height*.58)+'px system-ui';c.textAlign='center';c.textBaseline='middle'
-  c.fillText(text,384,can.height*.47,708)
+  c.fillText(text,can.width/2,can.height*.47,can.width-2*Math.round(pixels*30/768))
   const map=new T.CanvasTexture(can);map.colorSpace=T.SRGBColorSpace
   const plane=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map}))
   plane.position.set(x,y,z);plane.rotation.y=angle;g.add(plane)
@@ -1113,27 +1116,7 @@ export function* amphitheatre(a:Art,g:T.Group,high:boolean){
     a.rod(route,from,to,.114,0x512212,'iron')
   }
   hypogeum(a,route,high)
-  const sculpt=relics(high)
-  const fragment=shards.map((d,i)=>{
-    const p=passage.point(d),hd=passage.heading(d),b=along(p,hd,0,i%2===0?1.13:-1.13)
-    for(const [y,h,r,c] of [[.055,.15,1.04,0x453533],[.19,.15,.887,0x877566],[.4,.4,.675,0x645249],
-        [.619,.056,.746,0x916748],[.675,.07,.87,0x39211b],[.74,.06,.923,0x715946]]){
-      a.put(route,'round',c,b.x,b.y+y,b.z,r,h,r,hd,'wall')
-    }
-    for(let n=0;n<12;n++){
-      const theta=n*tau/12
-      box(route,n===i?0xff9958:0xb49369,b.x+.318*Math.cos(theta),b.y+.418,b.z+.318*Math.sin(theta),.076,.36,.065,-theta,n===i?'light':'iron')
-    }
-    a.put(route,'pool',0x1e0f0b,b.x,b.y+.774,b.z,1.1,1,1.1,hd,'shade')
-    const relic=group(route,b.x,b.y+1.328,b.z)
-    sculpt(relic,i)
-    a.put(relic,'round',0xfd8f49,0,-.55,0,.68,.009,.68,0,'light')
-    a.put(relic,'round',0x462921,0,-.547,0,.646,.01,.646)
-    halo(relic,0xff8a35,0,-.464,0,1.29,.49,.5)
-    halo(relic,0xffa65e,0,.02,-.25,2.1,2.16,.22)
-    sign(relic,String(i+1).padStart(2,'0'),0,.703,0,.38,.215,'#ffdead','#241512')
-    return relic
-  })
+  const fragment=reliquaries(a,route,high)
   const exit=group(g,-147,15,0)
   for(const s of [-1,1]){
     const tank=vec(-6,1.8,s*6.28)
@@ -1156,4 +1139,37 @@ export function* amphitheatre(a:Art,g:T.Group,high:boolean){
   box(exit,0x82ffdb,-1.99,3.12,0,.09,.13,2.65,0,'light')
   sign(exit,'USCITA   ↗',-1.97,3.63,0,2.09,.46,'#bbffe9','#072e2a',pi/2)
   return {route,fragment,door,open}
+}
+
+export function reliquaries(a:Art,route:T.Group,high:boolean){
+  const sculpt=relics(high),socket=sockets(a.stone),box=a.box.bind(a)
+  return shards.map((d,i)=>{
+    const p=passage.point(d),hd=passage.heading(d),b=along(p,hd,0,i%2===0?shardOffset:-shardOffset)
+    // Sink the foot into the slope and keep its reveal clear on the uphill
+    // side. The cap and pickup anchor stay level at the original datum.
+    const delta=passage.point(d+.6).sub(passage.point(d-.6))
+    const fall=.52*Math.abs(delta.y)/Math.hypot(delta.x,delta.z)
+    const bottom=-.02-fall,top=.13+Math.max(0,fall-.09)
+    for(const [y,h,r,c] of [[(bottom+top)/2,top-bottom,1.04,0x453533],[.19,.15,.887,0x877566],[.4,.4,.675,0x645249],
+        [.619,.056,.746,0x916748],[.675,.07,.87,0x39211b],[.74,.06,.923,0x715946]]){
+      a.put(route,'round',c,b.x,b.y+y,b.z,r,h,r,hd,'wall')
+    }
+    for(let n=0;n<12;n++){
+      const theta=n*tau/12
+      box(route,n===i?0xff9958:0xb49369,b.x+.318*Math.cos(theta),b.y+.418,b.z+.318*Math.sin(theta),.076,.36,.065,-theta,n===i?'light':'iron')
+    }
+    a.put(route,'pool',0x1e0f0b,b.x,b.y+.774,b.z,1.1,1,1.1,hd,'shade')
+    const relic=group(route,b.x,b.y+1.328,b.z)
+    const direction=group(relic),specimen=group(direction)
+    sculpt(specimen,i);socket(relic,i)
+    halo(relic,0xff8a35,0,-.464,0,1.29,.49,.5)
+    halo(direction,0xffa65e,0,.02,-.25,2.1,2.16,.22)
+    sign(direction,String(i+1).padStart(2,'0'),0,.703,0,.38,.215,'#ffdead','#241512',0,high?384:256)
+    // Only the suspended bone oscillates. The number faces the player
+    // without tilting, and the bronze seat remains fixed when turning.
+    return Object.assign(relic,{orient(heading:number,time:number,reduced:boolean){
+      direction.rotation.y=heading
+      specimen.rotation.z=reduced?0:.067*Math.sin(time*2.47)
+    }})
+  })
 }

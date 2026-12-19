@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {along,passage,pi,prng,rung,yaw,type Art} from './rome-art'
+import {along,passage,pi,prng,rung,shards,shardOffset,yaw,type Art} from './rome-art'
 
 // A single lining follows the actual joints of the descent. UVs are measured
 // along the path and around the tunnel so mortar never flips at a corner.
@@ -43,23 +43,27 @@ function lining(a:Art,route:T.Group,high:boolean){
    vec2 pathUV=vMapUv;
    float ringDist=abs(pathUV.x);
    bool paving=ringDist<2.62;
-   float heightAbove=max(0.,ringDist-2.61);
+   // The UV continues around the entire arch. Its second half descends
+   // to the opposite spring instead of rising another 3.86 metres.
+   float heightAbove=max(0.,ringDist-${half});
+   if(heightAbove>${spring})heightAbove=${spring}+2.35*sin((heightAbove-${spring})/2.46);
    vec2 course=paving?pathUV:pathUV.yx;
    float chip=texture2D(map,course*vec2(.73,.61)).r;
    float wash=texture2D(map,course*vec2(.16,.103)+chip*.026).r;
    float runnel=texture2D(map,course*vec2(.54,.022)+chip*.013).r;
    vec2 pattern=course*(paving?vec2(1.13,1.63):vec2(2.87,8.4));
    pattern+=vec2(chip-.79,wash-.79)*(paving?.078:.128);
+   // Measure the continuous course before staggering the next row.
+   vec2 footprint=fwidth(pattern);
    pattern.x+=.51*mod(floor(pattern.y),2.);
    vec2 stoneID=floor(pattern);
    vec2 joint=abs(fract(pattern)-.5);
-   vec2 footprint=fwidth(pattern);
    vec2 aa=clamp(footprint*.62,.007,.21);
    vec2 margin=paving?vec2(.487,.481):vec2(.478,.445);
    vec2 seam=smoothstep(margin-aa,margin+aa,joint);
    float detail=1.-smoothstep(.06,.68,length(footprint));
    float grout=max(seam.x,seam.y)*detail;
-   float vari=fract(sin(dot(mod(stoneID,73.),vec2(17.3,1.73)))*810.72);
+   float vari=mix(.5,fract(sin(dot(mod(stoneID,73.),vec2(17.3,1.73)))*810.72),detail);
    float silt=1.-smoothstep(.62,.85,.39*wash+.61*runnel);
    float edgeFade=paving?smoothstep(1.36,2.71,ringDist):1.-smoothstep(.07,1.12,heightAbove);
    float wet=smoothstep(.72,.86,wash*.62+chip*.085+runnel*.295+.06*edgeFade);
@@ -69,6 +73,17 @@ function lining(a:Art,route:T.Group,high:boolean){
    if(paving){
     tint=mix(vec3(.139,.102,.081),vec3(.192,.161,.132),vari);
     tint*=1.-.72*grout-.26*wet;
+    // The stone feet remain after pickup. Reconstruct the nearest footprint
+    // in the same path coordinates as the twelve actual mounts.
+    float pitch=${(shards[1]-shards[0]).toFixed(7)};
+    float alongPath=pathUV.y-${shards[0].toFixed(1)};
+    float station=clamp(floor(alongPath/pitch+.5),0.,${(shards.length-1).toFixed(1)});
+    vec2 foot=vec2(pathUV.x-${shardOffset}*(1.-2.*mod(station,2.)),alongPath-pitch*station);
+    float distance2=dot(foot,foot);
+    float contact=1.-smoothstep(.231,.526,distance2);
+    float wear=1.-smoothstep(.405,1.71,distance2);
+    tint*=(1.-.71*contact)*(1.-.22*wear);
+    wet*=1.-.72*contact;
     // At a shallow viewing angle the water between flags catches the
     // amber sconces and a pale trace of the daylight at the portal.
     float graz=1.-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.);
@@ -77,6 +92,7 @@ function lining(a:Art,route:T.Group,high:boolean){
     float lampZ=mod(pathUV.y+3.9,9.)-4.5;
     float ribbon=exp(-lampX*lampX*2.7-lampZ*lampZ*.31);
     totalEmissiveRadiance+=pool*(vec3(.048,.068,.094)+vec3(.205,.071,.019)*ribbon);
+    totalEmissiveRadiance+=vec3(.037,.012,.003)*wear*(1.-contact)*(.43+.57*wet);
    }else{
     float salt=smoothstep(.74,.904,wash*.68+runnel*.32);
     tint=mix(vec3(.128,.047,.021),vec3(.213,.102,.052),vari);

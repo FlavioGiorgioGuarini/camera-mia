@@ -98,7 +98,10 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
  }
  function freeze(value:boolean){
   if(game.status()==='win'||game.status()==='loss')return
-  paused=value;attack=false;blind=0;audio.pause(value);last=''
+  if(paused===value)return
+  paused=value;attack=false;blind=0
+  if(lock>=0&&ui.hasPointerCapture(lock))ui.releasePointerCapture(lock)
+  lock=-1;audio.pause(value);last=''
   paint()
  }
  function paint(){
@@ -123,7 +126,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   const rect=ui.getBoundingClientRect()
   mouse.set(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height)
  }
- ui.onpointermove=e=>{if(e.pointerType==='mouse'||e.pointerId===lock)point(e)}
+ ui.onpointermove=e=>{if(!paused&&(e.pointerType==='mouse'||e.pointerId===lock))point(e)}
  ui.onpointerdown=e=>{
   if((e.target as Element).closest('button')||e.button!==0||paused||game.status()!=='fight')return
   e.preventDefault();ui.setPointerCapture(e.pointerId);lock=e.pointerId
@@ -148,13 +151,14 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   else returnToDeck()
  }
  function steer(dx:number,dy:number){
+  if(paused)return
   mouse.x=clamp(mouse.x+dx*1.6,-1,1);mouse.y=clamp(mouse.y+dy*1.6,-1,1)
  }
  function render(r:T.WebGLRenderer,aspect:number,dt:number,keys:Set<string>){
-  if(paused){r.render(scene,eye);return}
   if(aspect!==eye.aspect){
    eye.aspect=aspect;eye.fov=64+16*(1-step(aspect,.44,1));eye.updateProjectionMatrix()
   }
+  if(paused){r.render(scene,eye);return}
   const cue=game.step(dt)
   const {age,over,hull,health,charge,player,locked,red,dash,phase}=game.data,b=game.boss
   const mode=game.status(),playing=mode==='fight',victory=mode==='win'
@@ -277,6 +281,11 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
  return {ui,render,confirm,steer,open(exit:()=>void,night=false){
    surface.setHex(night?0x022033:0x074b61)
    returnToDeck=exit;paint();ui.focus({preventScroll:true})
+   // Preload starts while fishing. Install listeners only once the player
+   // is in the water. A pointer-up in another tab never reaches this UI.
+   const away=()=>freeze(true)
+   document.addEventListener('visibilitychange',()=>{if(document.hidden)away()},{signal})
+   window.addEventListener('blur',away,{signal})
   },
   cancel(){if(paused||game.status()==='win'||game.status()==='loss')returnToDeck();else freeze(true)}}
 }

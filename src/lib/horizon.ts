@@ -17,6 +17,39 @@ export function waterline(x:number,z:number,t:number){
  }
  return level
 }
+// A cast stays on one triangle even while the rod and camera move.
+// Locate it once on the same stretched grid the vertex shader displaces.
+const seas=new WeakMap<T.Object3D,T.PlaneGeometry>()
+export function floatSite(frame:T.Group,x:number,z:number){
+ const sea=seas.get(frame)
+ if(!sea)return (t:number,slope:T.Vector2)=>{slope.set(0,0);return waterline(x,z,t)}
+ const n=sea.parameters.widthSegments,row=n+1,p=sea.attributes.position
+ const col=(at:(i:number)=>number,q:number)=>{
+  let lo=0,hi=n
+  while(lo+1<hi){
+   const mid=(lo+hi)>>1
+   if(at(mid)<=q)lo=mid
+   else hi=mid
+  }
+  return lo
+ }
+ const k=col(j=>p.getZ(j*row),z)*row
+ const z0=p.getZ(k),z1=p.getZ(k+row),v=(z-z0)/(z1-z0)
+ const across=(i:number)=>T.MathUtils.lerp(p.getX(k+i),p.getX(k+row+i),v)
+ const j=k+col(across,x)
+ const east=p.getX(j+1),south=p.getX(j+row)
+ const diagonal=T.MathUtils.lerp(east,south,v)
+ const first=x<=diagonal
+ const corner=p.getX(first?j:j+row+1)
+ const u=first?(x-diagonal)/(corner-east):(x-diagonal)/(corner-south)
+ // The contact height and both gradients share just three wave evaluations.
+ return (t:number,slope:T.Vector2)=>{
+  const e=waterline(east,z0,t),s=waterline(south,z1,t),a=waterline(corner,first?z0:z1,t)
+  const dx=first?(a-e)/(corner-east):(a-s)/(corner-south)
+  slope.set(dx,(s-e-dx*(south-east))/(z1-z0))
+  return T.MathUtils.lerp(e,s,v)+u*(a-(first?e:s))
+ }
+}
 // One disturbance per window. No extra pass or transparent coplanar ring.
 const floats=new WeakMap<T.Object3D,T.Vector4>()
 export function floatWake(frame:T.Object3D){
@@ -233,6 +266,7 @@ export function horizon(root:T.Group,lite:boolean,reflection:T.Texture){
   v.setXYZ(i,u*(12+38*u*u+221*d*d),0,-.08-35*d-188*d*d*d)
  }
  const water=surface(sea,waves,swell);water.position.y=tide
+ seas.set(root.parent??root,sea)
  water.renderOrder=3
  return (t:number,dusk:number)=>{uniforms.time.value=t;uniforms.dusk.value=dusk}
 }

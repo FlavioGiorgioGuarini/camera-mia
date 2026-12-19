@@ -59,8 +59,11 @@ export function resumeWindow(desk:HTMLElement,signal:AbortSignal){
   download.open=false
   if(win.open){
    const tab=index.children[i] as HTMLButtonElement
+   // The end-of-page contact is now off screen. Keep Enter from activating
+   // an invisible mail link after a keyboard page change.
+   const insidePage=focused!==content&&content.contains(focused)
    if(index.contains(focused))tab.focus()
-   else if((focused===prev&&prev.disabled)||(focused===next&&next.disabled))content.focus({preventScroll:true})
+   else if(insidePage||(focused===prev&&prev.disabled)||(focused===next&&next.disabled))content.focus({preventScroll:true})
    tab.scrollIntoView({block:'nearest',inline:'nearest'})
   }
  }
@@ -91,9 +94,18 @@ export function resumeWindow(desk:HTMLElement,signal:AbortSignal){
   // Prevent a tap on a page control reaching the desktop underneath.
   e.stopPropagation()
  },{signal})
+ function dismissFiles(event:Event){
+  if(!download.open||!event.cancelable)return false
+  event.preventDefault()
+  download.open=false
+  download.querySelector('summary')!.focus()
+  return true
+ }
+ // System Back and the gamepad send cancel, a keyboard sends Escape.
+ win.addEventListener('cancel',dismissFiles,{signal})
  win.addEventListener('keydown',e=>{
   e.stopPropagation()
-  if(e.key==='Escape'&&download.open){e.preventDefault();download.open=false;download.querySelector('summary')!.focus();return}
+  if(e.key==='Escape'&&dismissFiles(e))return
   if(e.target instanceof HTMLSelectElement||download.open||e.altKey||e.ctrlKey||e.metaKey)return
   if((e.key==='Home'||e.key==='End')&&content.contains(e.target as Node))return
   const to=({'ArrowRight':page+1,'ArrowLeft':page-1,Home:0,End:8} as Record<string,number>)[e.key]

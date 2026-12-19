@@ -504,8 +504,7 @@ export const create:Factory=(w,raw)=>{
     fragment.forEach((relic,i)=>{
       relic.visible=i>=count&&shards[i]-s<45
       if(i===count){
-        relic.rotation.y=yaw(pos,relic.position)
-        relic.rotation.z=w.reduced?0:.067*Math.sin(f.time*2.47)
+        relic.orient(yaw(pos,relic.position),f.time,w.reduced)
       }
     })
     if(count){
