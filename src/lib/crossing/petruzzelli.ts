@@ -63,6 +63,7 @@ export function create(w:World,resume?:unknown):Level{
  const overlay=theatreHud(w,s,copy)
  const shell=w.ui?.parentElement
  const outside=new T.Group(),inside=new T.Group()
+ const morning={value:0}
  const view=new T.Frustum(),projection=new T.Matrix4()
  const sun=new T.DirectionalLight(0xffdfb5,2.1)
  sun.position.set(-6,13,7)
@@ -95,8 +96,8 @@ export function create(w:World,resume?:unknown):Level{
   for(const item of scene.children.slice(n))inside.add(item)
  }
  function* opening(){
-  theatreFront(outside,high)
-  theatrePlaza(outside,high)
+  theatreFront(outside,high,morning)
+  theatrePlaza(outside,high,morning)
   yield
   yield* paintShell(high)
   openingGroup(()=>{hall=theatreHall(scene,high)});yield
@@ -126,10 +127,11 @@ export function create(w:World,resume?:unknown):Level{
   w.eye=1.64+(street?.31*(1-ease(pos.z,34,36))*ease(pos.z,31.9,32.8)*(1-ease(Math.abs(pos.x),9,11)):0)
   stub.visible=closeup||p==='ticket';stub.rotation.z=.046*Math.sin(age*.91)
   const daylight=p==='resolve'?ease(age,3.8,11):p==='won'||p==='tour'?1:0
+  morning.value=daylight
   const dim=p==='prologue'&&!closeup?.38:p==='lost'?.03:p==='search'?.84:1
   const blend=street?1-approach:0
-  sky.intensity=T.MathUtils.lerp(1.55+daylight*.64,1.26,blend)*dim
-  sun.intensity=T.MathUtils.lerp(1.17+daylight*1.1,1.68,blend)*dim
+  sky.intensity=T.MathUtils.lerp(1.55+daylight*.64,1.26+daylight*.5,blend)*dim
+  sun.intensity=T.MathUtils.lerp(1.17+daylight*1.1,1.68+daylight*.54,blend)*dim
   const pull=p==='incident'?ease(age,2.4,4.87)*(1-ease(age,12,14.2)):0
   spill.position.lerpVectors(stageMark,doorLight,pull)
   spill.color.lerpColors(footlights,thresholdLight,pull)

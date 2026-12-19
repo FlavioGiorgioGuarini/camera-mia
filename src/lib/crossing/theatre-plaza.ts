@@ -23,24 +23,83 @@ const output=`
  #include <colorspace_fragment>
 `
 
-function dusk(){
+type Daylight={value:number}
+const moonDirection=new T.Vector3(.86,.335,-.43).normalize()
+// Keep the disc large enough to read in the wide arrival shot. The
+// painted highlands, maria and ejecta suggest relief at about 30 pixels.
+function lunarPlate(high:boolean){
+ const n=high?64:32,bytes=new Uint8Array(n*n)
+ const oval=(x:number,y:number)=>{
+  const t=Math.max(0,Math.min(1,1.6-1.42*(x*x+y*y)))
+  return t*t*(3-2*t)
+ }
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const x=(i+.5)*2/n-1,y=(j+.5)*2/n-1
+  const limb=Math.sqrt(Math.max(0,1-x*x-y*y))
+  const grit=.5*sin(83*x+56*y)+.34*sin(45*x-58*y)+.16*cos(149*x+137*y)
+  const u=x+.046*sin(17*y+4*x)+.021*grit,v=y+.042*cos(18*x+7*y)+.026*grit
+  const sea=Math.max(oval((u+.58)/.285,(v-.065)/.465),oval((u+.224)/.31,(v-.372)/.287),
+   oval((u-.255)/.194,(v-.32)/.202),oval((u-.394)/.252,(v-.042)/.167),
+   oval((u-.67)/.145,(v-.275)/.097),oval((u-.535)/.151,(v+.202)/.165),
+   oval((u+.211)/.143,(v+.203)/.129))
+  const dx=x+.165,dy=y+.586,r=Math.hypot(dx,dy)
+  const ray=Math.max(0,cos(11*Math.atan2(dy,dx)+grit*.56))
+  const ejecta=Math.max(0,1-r*1.9)*(.27+.73*ray**6)+.52*oval(dx*16,dy*16)
+  const rock=.845-.377*sea+.077*grit+.053*cos(16*u+11*v)+.174*ejecta
+  bytes[j*n+i]=Math.round(255*Math.min(1,rock*(.73+.27*limb)))
+ }
+ const map=new T.DataTexture(bytes,n,n,T.RedFormat)
+ map.name='IX · Luna';map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true
+ return map
+}
+
+function dusk(high:boolean,daylight:Daylight){
  const sky=new T.Mesh(new T.SphereGeometry(195,28,14),new T.ShaderMaterial({
+  uniforms:{daylight,lunar:{value:lunarPlate(high)},moon:{value:moonDirection},radius:{value:.0178}},
   vertexShader:vertex,side:T.BackSide,depthWrite:false,
   fragmentShader:`
   varying vec3 point;
+  uniform sampler2D lunar;
+  uniform vec3 moon;
+  uniform float radius,daylight;
   ${noise}
   void main(){
    vec3 ray=normalize(point-cameraPosition);
-   vec3 sun=normalize(vec3(.86,.335,-.43));
-   float height=max(0.,ray.y),d=length(ray-sun);
-   vec3 sky=mix(vec3(.159,.102,.164),vec3(.022,.038,.113),smoothstep(.015,.37,height));
-   sky=mix(sky,vec3(.003,.007,.035),smoothstep(.24,1.,height));
+   float height=max(0.,ray.y),d=length(ray-moon);
+   float aa=clamp(.65*fwidth(d),.00031,.006);
    vec2 p=ray.xz/(height+.108)*vec2(2.6,6.8);
-   float cloud=mist(p)*.54+.32*mist(p*2.35)+.14*mist(p*5.7);
-   sky=mix(sky,vec3(.018,.018,.047),smoothstep(.392,.74,cloud)*.68);
-   sky+=vec3(.056,.026,.057)*smoothstep(.45,.66,cloud)*(1.-smoothstep(.67,.8,cloud));
-   sky+=vec3(.55,.65,.89)*(.13*exp(-5.4*d)+.24*exp(-31.*d)+2.*(1.-smoothstep(.019,.022,d)));
-   gl_FragColor=vec4(sky,1.);
+   float cloud=${high?'.54*mist(p)+.32*mist(p*2.35)+.14*mist(p*5.7)':'.64*mist(p)+.36*mist(p*2.35)'};
+   float veil=smoothstep(.35,.8,cloud);
+   float fringe=4.*veil*(1.-veil);
+   float haze=1.-smoothstep(.0,.48,height);
+   vec3 night=vec3(0.),dawn=vec3(0.);
+   if(daylight<1.){
+    night=mix(vec3(.146,.09,.133),vec3(.014,.028,.086),smoothstep(.012,.39,height));
+    night=mix(night,vec3(.003,.008,.031),smoothstep(.26,1.,height));
+    // The wider aureole scatters in the same cloud field as the disc.
+    float halo=.126*exp(-5.3*d)+.38*exp(-31.*d);
+    night+=vec3(.61,.74,1.)*halo;
+    if(d<radius+aa){
+     vec3 east=normalize(cross(moon,vec3(0.,1.,0.)));
+     vec3 north=cross(east,moon);
+     vec2 uv=vec2(dot(ray,east),dot(ray,north))*(.5/radius)+.5;
+     float albedo=texture2D(lunar,uv).r;
+     vec3 face=vec3(1.48,1.42,1.31)*albedo+vec3(.08,.09,.13);
+     night=mix(night,face,1.-smoothstep(radius-aa,radius+aa,d));
+    }
+    vec3 vapour=vec3(.015,.021,.047)+vec3(.091,.046,.039)*haze;
+    night=mix(night,vapour,.84*veil);
+    night+=vec3(.41,.54,.79)*halo*(.48*veil+.74*fringe)+vec3(.022,.012,.021)*fringe;
+   }
+   if(daylight>0.){
+    // Dawn in the tour shares the hall's existing progression.
+    float eastGlow=smoothstep(-.16,1.,dot(ray.xz,vec2(-.651,.759)));
+    dawn=mix(vec3(.921,.493,.26),vec3(.109,.251,.504),smoothstep(.018,.58,height));
+    dawn+=vec3(.69,.425,.173)*haze*eastGlow;
+    dawn=mix(dawn,vec3(.443,.34,.34)+vec3(.48,.348,.24)*haze,veil*.82);
+    dawn+=vec3(.18,.106,.056)*fringe;
+   }
+   gl_FragColor=vec4(mix(night,dawn,daylight),1.);
    ${output}
   }`
  }))
@@ -50,11 +109,20 @@ function dusk(){
 
 // Flat walkable surface. The kerbs, grates and worn paint are shading, never
 // steps. Align the apron and pools of amber with the lamps in theatreFront.
-function pavement(){
+const apron=new T.Vector4(1.63,2.983,32.78,5.63)
+function pavement(daylight:Daylight){
  const floor=new T.Mesh(new T.PlaneGeometry(190,190).rotateX(-PI/2),new T.ShaderMaterial({
+  uniforms:{daylight,apron:{value:apron},moon:{value:moonDirection}},
   vertexShader:vertex,
   fragmentShader:`
   varying vec3 point;
+  uniform vec4 apron;
+  uniform vec3 moon;
+  uniform float daylight;
+  vec2 lampAt(float x){
+   float bay=clamp(floor((abs(x)-apron.x)/apron.y+.5),0.,3.);
+   return vec2((x<0.?-1.:1.)*(apron.x+apron.y*bay),apron.z);
+  }
   ${noise}
   float spot(vec2 v){return 1./(1.+dot(v,v));}
   float edge(float x,float w,float aa){return 1.-smoothstep(w-aa,w+aa,abs(x));}
@@ -84,7 +152,8 @@ function pavement(){
    paint*=smoothstep(4.,4.46,max(abs(road.x),abs(road.y)));
    tar+=vec3(.356,.328,.29)*paint*(.64+.24*wet+.47*noiseFine);
    tar*=1.-.36*edge(dist-3.59,.195,aa);
-   vec3 ground=mix(stone,tar,edge(dist,3.82,aa));
+   float roadMask=edge(dist,3.82,aa);
+   vec3 ground=mix(stone,tar,roadMask);
    ground+=vec3(.19,.168,.135)*edge(dist-3.983,.136,aa);
    ground*=1.-.68*edge(dist-3.8,.062,aa);
    float facade=max(x-20.74,max(z-29.93,-38.26-z));
@@ -93,13 +162,42 @@ function pavement(){
    facade=min(facade,max(x-10.87,max(z-34.64,27.-z)));
    ground*=.34+.66*smoothstep(-.1,1.8,facade);
    ground*=.73+.27*smoothstep(0.,6.,facade);
-   float lx=mod(x-1.63+1.4915,2.983)-1.4915;
-   float pools=spot(vec2(lx*.75,(z-33.)*.49));
-   float streaks=spot(vec2((lx+.12*noiseFine)*3.76,(z-36.)*.21));
-   ground+=vec3(.213,.106,.034)*(pools+streaks*(.17+.59*wet))*(1.-smoothstep(10.9,12.58,x));
-   ground+=vec3(.122,.061,.033)*spot(vec2((x-26.74)*.53,(z-30.)*.37));
+   float night=1.-daylight;
+   // Cool skylight on horizontal stone, warmer light after the concert.
+   ground*=mix(vec3(.615,.704,.895),vec3(1.19,.989,.834),daylight);
+   if(night>0.){
+    float direct=spot((p-lampAt(p.x))*vec2(.59,.332));
+    float nearStreet=spot(vec2(x-25.745,z>0.?z-30.:z+35.23)*.321);
+    float sideStreet=spot(vec2(x-38.965,z-14.1*clamp(floor(z/14.1+.5),-2.,2.))*.318);
+    float laneX=x<13.29?6.93:(x<24.475?19.65:29.3);
+    float endStreet=spot(vec2(x-laneX,z>0.?z-54.285:z+54.475)*.304);
+    float lampPool=nearStreet*nearStreet+sideStreet*sideStreet+endStreet*endStreet;
+    ground+=vec3(.236,.118,.038)*night*(direct*direct+.94*lampPool)*(.7+.4*wet);
+
+    // Intersect the eye-to-virtual-lamp ray with the pavement. Broaden
+    // along the sightline to approximate reflection by damp rough stone.
+    vec2 eye=cameraPosition.xz;
+    float eyeY=max(.01,cameraPosition.y-point.y);
+    float mirror=eyeY/(eyeY+apron.w-point.y);
+    float dz=apron.z-eye.y;
+    float t=(p.y-eye.y)*dz/(dz*dz+.01);
+    float guessed=eye.x+(p.x-eye.x)/clamp(t,.04,1.);
+    vec2 path=lampAt(guessed)-eye;
+    vec2 axis=path*inversesqrt(dot(path,path)+.0001);
+    vec2 offset=p-eye-path*mirror;
+    float across=dot(offset,vec2(-axis.y,axis.x)),alongRay=dot(offset,axis);
+    float blur=.023+aa*.39+.074*(1.-wet);
+    float strip=spot(vec2((across+.098*noiseFine*closeup)/(.147+blur),alongRay*.258));
+    float sheen=strip*strip*smoothstep(.0,.11,t)*(1.-smoothstep(.85,1.08,t));
+    float rough=clamp(.19+.96*wet+.51*noiseFine*closeup,.06,1.1);
+    ground+=vec3(.344,.175,.057)*night*sheen*rough*(.68+.54*roadMask);
+    vec3 reflected=normalize(vec3(p.x-eye.x,eyeY,p.y-eye.y));
+    float glint=smoothstep(.965,.999,dot(reflected,moon));
+    ground+=vec3(.062,.092,.146)*glint*rough*night*roadMask;
+   }
    float haze=smoothstep(33.,126.,distance(cameraPosition,point));
-   gl_FragColor=vec4(mix(ground,vec3(.297,.149,.174),haze*.7),1.);
+   vec3 horizon=mix(vec3(.144,.094,.141),vec3(.884,.51,.29),daylight);
+   gl_FragColor=vec4(mix(ground,horizon,haze*.7),1.);
    ${output}
   }`
  }))
@@ -109,8 +207,9 @@ function pavement(){
 
 // Repeating window bays are a single instanced plane per facade. Balcony slabs,
 // cornices, awnings, parapets and rooftop aerials retain their own silhouettes.
-function windows(){
+function windows(daylight:Daylight){
  return new T.ShaderMaterial({
+  uniforms:{daylight},
   vertexShader:`
   varying vec2 bay;
   varying float seed;
@@ -124,6 +223,7 @@ function windows(){
   }`,
   fragmentShader:`
   varying vec2 bay;
+  uniform float daylight;
   varying float seed;
   varying vec3 paint;
   ${noise}
@@ -139,6 +239,8 @@ function windows(){
    if(x<w&&y>.123&&y<.799){
     colour=vec3(.029,.033,.052);
     if(id>.656||shop&&id>.22)colour=vec3(.941,.48,.171)*(.58+.343*y+.183*sin(uv.x*38.));
+    vec3 glass=mix(vec3(.171,.21,.26),vec3(.558,.384,.271),1.-y);
+    colour=mix(colour,glass*(.75+.42*id),daylight);
     if(x<.012||abs(y-.584)<.018||shop&&abs(x-.162)<.011)colour*=.137;
    }
    if(!shop&&x>w+.041&&x<.376&&y>.087&&y<.837){
@@ -146,7 +248,7 @@ function windows(){
     colour*=.812+.212*smoothstep(.0,.364,fract(y*24.));
    }
    if(x<w+.084&&y>.044&&y<.098)colour=vec3(.46,.382,.31);
-   gl_FragColor=vec4(colour,1.);
+   gl_FragColor=vec4(colour*mix(vec3(.79,.821,.895),vec3(1.11,1.,.876),daylight),1.);
    ${output}
   }`
  })
@@ -197,9 +299,9 @@ function falloff(glow:boolean){
  return m
 }
 
-export function theatrePlaza(root:T.Group,high:boolean){
+export function theatrePlaza(root:T.Group,high:boolean,daylight={value:0}){
  const scene=new T.Group();scene.name='IX · Piazza'
- root.add(scene);scene.add(dusk(),pavement())
+ root.add(scene);scene.add(dusk(high,daylight),pavement(daylight))
  const masonry=new T.MeshStandardMaterial({roughness:.83})
  const lamp=new T.MeshBasicMaterial({toneMapped:false})
  const plane=new T.PlaneGeometry()
@@ -218,11 +320,21 @@ export function theatrePlaza(root:T.Group,high:boolean){
    colors.push(c)
   }
  }
- const box=batch(new T.BoxGeometry(),masonry),panes=batch(plane,windows())
+ const box=batch(new T.BoxGeometry(),masonry),panes=batch(plane,windows(daylight))
  const post=batch(new T.CylinderGeometry(.42,.5,1,high?10:7),masonry)
  const foliage=batch(crown(high),new T.MeshStandardMaterial({roughness:.9,vertexColors:true,side:T.DoubleSide}))
  const light=batch(new T.SphereGeometry(.5,8,6),lamp)
- const shadow=batch(new T.PlaneGeometry().rotateX(-PI/2),falloff(false)),aura=batch(plane,falloff(true))
+ const glow=falloff(true)
+ const shadow=batch(new T.PlaneGeometry().rotateX(-PI/2),falloff(false)),aura=batch(plane,glow)
+ for(const m of [lamp,glow]){
+  const compile=m.onBeforeCompile
+  m.onBeforeCompile=(s,r)=>{
+   compile.call(m,s,r)
+   s.uniforms.daylight=daylight
+   s.fragmentShader='uniform float daylight;\n'+s.fragmentShader.replace('#include <color_fragment>',
+    '#include <color_fragment>\n diffuseColor.rgb*=1.-daylight*'+(m===glow?'1.':'.58')+';')
+  }
+ }
  function place(x:number,z:number,yaw=0){local.makeRotationY(yaw).setPosition(x,0,z)}
  function palms(x:number,z:number,h:number){
   place(x,z)
@@ -314,7 +426,7 @@ export function theatrePlaza(root:T.Group,high:boolean){
    standard(s*x,-55.47,0)
   }
   place(0,0)
-  for(let i=0;i<4;i++)aura(0xffca79,s*(1.63+i*2.983),5.63,32.905,3.8,3.8,1)
+  for(let i=0;i<4;i++)aura(0xffca79,s*(apron.x+i*apron.y),apron.w,apron.z+.125,3.8,3.8,1)
  }
  for(const flush of batches)flush()
 }

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {BariLight,lightStreet} from './bari-light.ts'
+import {casements} from './theatre-casements.ts'
 
 // Geographic layer in public/bari/bari.json, © OpenStreetMap contributors (ODbL).
 // X east, Z south. Footprints use decimetres, route and elevations use metres.
@@ -385,9 +386,9 @@ function memorial(a:Atelier,data:Data,figure?:Figure){
   p('ring',gold,0,3.23,-.163,.873,.873,.458)
 }
 
-export function theatreFront(root:T.Group,high:boolean){
+export function theatreFront(root:T.Group,high:boolean,daylight={value:0}){
   const a=new Atelier(root,high)
-  theatre(a)
+  theatre(a,undefined,daylight)
   a.finish()
 }
 
@@ -399,17 +400,20 @@ export function theatreDoors(parent:T.Group,high:boolean){
     leaf.position.set(side*1.41,0,31.42)
     const box=(c:number,x:number,y:number,z:number,w:number,h:number,d:number,f:Finish='paint')=>
       a.add('box',c,-side*x,y,z,w,h,d,f)
-    box(0x39211b,.705,1.396,0,1.398,2.788,.102)
+    box(0x45231a,.705,1.396,0,1.398,2.788,.102)
     for(const face of [-1,1]){
       for(const x of [.065,1.344])box(0x684831,x,1.4,.064*face,.113,2.751,.038)
       for(const y of [.29,1.47,2.66])box(0x69432b,.704,y,.064*face,1.17,.094,.038)
       for(const y of [.874,2.063]){
-        box(0x583620,.705,y,.059*face,.992,.905,.025)
+        box(0x633924,.705,y,.059*face,.992,.905,.025)
+        box(0x77412a,.705,y,.072*face,.854,.768,.024)
         for(const x of [.184,1.226])box(0xad8150,x,y,.066*face,.023,.967,.022,'metal')
         for(const y1 of [y-.482,y+.482])box(0xc49362,.705,y1,.066*face,1.064,.023,.022,'metal')
       }
-      box(0xcd9a4f,1.333,1.41,.138*face,.049,.454,.047,'metal')
-      for(const y of [1.223,1.594])box(0xe4c783,1.333,y,.108*face,.058,.06,.105,'metal')
+      box(0x936138,1.333,1.41,.086*face,.084,.524,.014,'metal')
+      box(0xe5b86b,1.333,1.41,.138*face,.049,.454,.047,'metal')
+      for(const y of [1.223,1.594])box(0xe4c783,1.333,y,.118*face,.062,.063,.071,'metal')
+      box(0x96663a,.705,.128,.058*face,1.157,.143,.019,'metal')
     }
     a.finish()
     return {leaf,side}
@@ -419,8 +423,9 @@ export function theatreDoors(parent:T.Group,high:boolean){
   }
 }
 
-function theatre(a:Atelier,data?:Data){
+function theatre(a:Atelier,data?:Data,daylight={value:1}){
   const put=a.add.bind(a),wall=a.wall.bind(a),red=0xb43224,darkRed=0x812d27
+  const glazing=casements(a.high,daylight)
   if(data){
     const edge=data.special['418005660'], x=(edge[28]+edge[30])/20,z=(edge[29]+edge[31])/20
     a.at('Teatro Petruzzelli',x,z,-pi/2+Math.atan2(edge[28]-edge[30],edge[29]-edge[31]))
@@ -448,8 +453,15 @@ function theatre(a:Atelier,data?:Data){
     for(const y of [.37,6.53,7.41,15.75,18.4,18.92])wall(cream,side*15.3,y,-.98,11.2,.399,.84)
     for(const i of [0,1]){
       const bx=side*(12.83+i*4.45)
-      a.arch(bx,.27,-.88,2.23,5.61,.71)
-      a.arch(bx,8.52,-1.21,1.79,5.19,.67)
+      a.arch(bx,.27,-.88,2.23,5.61,.71,cream,0)
+      a.arch(bx,8.52,-1.21,1.79,5.19,.67,cream,0)
+      // The proud plinth buries the lower 30 cm of the masonry opening.
+      glazing.light(bx,.57,-.816,2.23,5.31)
+      glazing.light(bx,8.52,-1.15,1.79,5.19)
+      for(const [sill,z,width,rise] of [[.57,-.816,2.23,4.195],[8.52,-1.15,1.79,4.295]]){
+        put('box',0x94602f,bx,sill+rise*.5,z+.055,.07,rise,.113,'metal')
+        put('box',0xb18a54,bx,sill+rise,z+.063,width,.082,.141,'metal')
+      }
       wall(milk,bx,14.07,-.89,2.61,.36,.83)
       put('box',iron,bx,8.51,-.22,2.59,.094,.16,'metal')
       for(let j=-4;j<=4;j++)put('box',iron,bx+j*.282,8.001,-.209,.033,.978,.052,'metal')
@@ -481,37 +493,36 @@ function theatre(a:Atelier,data?:Data){
   put('halo',milk,0,22.79,.48,17.11,6.87,.12,'stone')
   for(const s of [-1,0,1]){
     const h=s?1.5:2.18
-    put('cone',cream,s*1.03,25.99+h*.32,.24,.71,h*.86,.64)
+    put('cone',cream,s*1.03,25.99+h*.32,.24,.71,h*.86,.64,'stone')
     put('ball',milk,s*1.03,25.99+h*.86,.24,.476,.58,.478)
     for(const k of [-1,1])put('cone',cream,s*1.03+.525*k,26.18+h*.48,.18,.214,.74,.205,'stone',k*1.27)
   }
   for(let j=-1;j<=1;j++){
     const bx=j*4.86,opening=!data&&j===0
-    a.arch(bx,.02,.323,2.82,6.091,.82,milk,opening?0:0x251a19)
+    a.arch(bx,.02,.323,2.82,6.091,.82,milk,0)
     if(!opening){
-      for(const sign of [-1,1])put('box',0x493024,bx+.68*sign,1.57,.408,1.334,3.11,.195)
-      put('box',0xbb8b47,bx,1.57,.551,.056,3.12,.067,'metal')
-    }
-    put('box',cream,bx,3.45,.467,2.821,1.397,.23,'stone')
-    put('arch',0x24212a,bx,4.11,.566,2.81,3.04,.119)
-    for(let i=-4;i<=4;i++){
-      const t=i*pi/9
-      put('box',milk,bx+.72*Math.sin(t),4.102+.72*Math.cos(t),.67,.055,1.436,.076,'stone',-t)
-    }
-    put('box',milk,bx,4.094,.649,3.114,.137,.256,'stone')
-    a.arch(bx,8.46,.092,2.54,7.724,.63,milk)
-    if(Math.abs(j)<2){
+      glazing.doors(bx)
       for(const sign of [-1,1]){
-        a.shaft(milk,bx+sign*1.451,7.89,.51,.444,9.68)
-        put('box',0xd1a665,bx+sign*.492,11.7,.295,.088,6.33,.092,'metal')
+        put('box',0x43251c,bx+.705*sign,1.401,.41,1.404,2.798,.206)
+        const x=bx+.091*sign
+        put('box',0x936138,x,1.41,.525,.084,.524,.014,'metal')
+        put('box',0x96663a,bx+.705*sign,.128,.525,1.157,.143,.019,'metal')
+        put('box',0xdeac61,x,1.41,.594,.049,.454,.047,'metal')
+        for(const y of [1.223,1.594])put('box',0xe4c783,x,y,.552,.062,.063,.092,'metal')
       }
-      for(let i=0;i<4;i++)put('box',0xc79962,bx,9.72+i*1.38,.29,2.37,.092,.14,'metal')
-    }else{
-      put('box',0x392724,bx,11.74,.411,1.94,6.341,.152)
-      put('ring',0xf3cb8e,bx,12.11,.519,1.45,1.45,1.01,'metal')
-      for(let k=0;k<8;k++)put('box',0xc15a42,bx,12.61-k*.29,.518,1.4-k*.14,.12,.1,'paint',.284)
     }
+    wall(cream,bx,2.908,.467,2.821,.216,.23)
+    glazing.light(bx,3.01,.54,2.82,3.101)
+    put('box',0xc59b62,bx,4.701,.599,2.82,.094,.133,'metal')
+    a.arch(bx,8.46,.092,2.54,7.724,.63,milk,0)
+    glazing.light(bx,8.46,.206,2.54,7.724)
+    for(const sign of [-1,1]){
+      a.shaft(milk,bx+sign*1.451,7.89,.51,.444,9.68)
+      put('box',0xd1a665,bx+sign*.464,11.687,.258,.081,6.454,.108,'metal')
+    }
+    for(let i=1;i<=5;i++)put('box',0xc79962,bx,8.46+i*6.454/5,.266,2.54,.085,.139,'metal')
   }
+  glazing.finish(a.root,a.local)
   wall(cream,0,7.69,1.24,15.8,.324,2.63)
   for(const y of [7.89,8.84])put('box',iron,0,y,2.36,15.19,.113,.13,'metal')
   for(let i=-37;i<=37;i++){

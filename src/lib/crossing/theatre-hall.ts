@@ -5,6 +5,7 @@ import {annexes} from './theatre-annex.ts'
 import {shellCurve,shellZ} from './theatre-map.ts'
 import {galleryFinishes} from './theatre-loggia.ts'
 import {wings,canopyLight} from './theatre-wings.ts'
+import {runner,thresholdSpill} from './theatre-runner.ts'
 
 const {PI,sin,cos,abs}=Math,tau=2*PI
 const bone=0xf5dfba,ivory=0xffefcf,red=0x9b142f,wine=0x560d22,gold=0xe6b35a,brass=0xb68140,umber=0x6a3d26
@@ -248,30 +249,17 @@ export function theatreHall(scene:T.Scene,high:boolean){
    float pool=(.72+.28*cos(bay))/(1.+1.28*falloff*falloff);
    float shade=1.-.53*smoothstep(8.13,13.8,length(vec2(aisle,max(0.,stall.y))));
    float stage=.86/(1.+.23*pow(abs(stall.y+11.64),2.)+.026*aisle*aisle);
-   float runner=max(aisle,abs(stall.y-1.6)*.095);
-   float trim=abs(runner-.897);
-   float edge=max(.002,fwidth(runner));
-   vec3 cloth=vec3(.197,.009,.021)*(.82+.6*diffuseColor.r);
-   diffuseColor.rgb=mix(cloth,diffuseColor.rgb,smoothstep(.964-edge,.964+edge,runner));
-   diffuseColor.rgb+=vec3(.58,.289,.069)*(1.-smoothstep(.012,.012+edge,trim));
+   ${runner}
    diffuseColor.rgb*=shade+vec3(1.,.658,.337)*(pool*1.72+stage);
+  `).replace('#include <roughnessmap_fragment>',`
+   #include <roughnessmap_fragment>
+   roughnessFactor=mix(roughnessFactor,.935-.34*goldThread,textile);
+  `).replace('#include <normal_fragment_maps>',`
+   #include <normal_fragment_maps>
+   normal=normalize(mix(normal,nonPerturbedNormal,textile));
   `).replace('#include <emissivemap_fragment>',`
    #include <emissivemap_fragment>
-   // Grazing light catches the brass more strongly than the pile of the runner.
-   vec2 q=stall-vec2(0.,9.);
-   if(thresholdLight.x>0. && abs(q.x)<2.2 && abs(q.y)<2.5){
-    float clock=thresholdLight.y;
-    float blur=dot(q,q*vec2(.24,.18));
-    float halo=1.-smoothstep(.0,1.,blur);
-    float foot=q.y+.026*sin(10.*q.x+clock*1.6);
-    float sheen=1./(1.+6.*q.x*q.x+36.*foot*foot);
-    float strand=cos(17.*foot+4.8*q.x+clock*1.73);
-    float metal=1.-smoothstep(.014,.028,trim);
-    vec3 spill=mix(vec3(.035,.65,.95),vec3(1.,.46,.082),
-                   .5+.5*sin(clock*.17+1.57+3.46*q.x));
-    totalEmissiveRadiance+=spill*thresholdLight.x*halo*
-      (.063+(.36+.09*strand)*sheen+.23*metal);
-   }
+   ${thresholdSpill}
   `)
  }
  place(floor,parquet,0xd7beba,0,0,0)

@@ -57,8 +57,10 @@ export function theatrePortal(scene:T.Scene,high:boolean,reduced:boolean){
   vertexShader:`
    varying vec2 screen;
    varying vec2 sight;
+   varying float aboveFloor;
    void main(){
     screen=uv*2.-1.;
+    aboveFloor=(modelMatrix*vec4(position,1.)).y;
     vec3 eye=cameraPosition-modelMatrix[3].xyz;
     sight=eye.xy*inversesqrt(dot(eye,eye)+.25);
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
@@ -67,6 +69,7 @@ export function theatrePortal(scene:T.Scene,high:boolean,reduced:boolean){
    uniform float age,strike;
    varying vec2 screen;
    varying vec2 sight;
+   varying float aboveFloor;
    void main(){
     vec2 p=screen;
     float r=length(p);
@@ -118,6 +121,7 @@ export function theatrePortal(scene:T.Scene,high:boolean,reduced:boolean){
     #endif
     colour=colour*shadow+tunnel*(1.-smoothstep(.57,.81,r));
     float alpha=1.-smoothstep(.84,.99,d);
+    alpha*=smoothstep(-.006,.078,aboveFloor);
     gl_FragColor=vec4(colour,alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
