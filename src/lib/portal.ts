@@ -6,7 +6,8 @@ import {reach,liquidLayer} from './sluice.ts'
 // the campaign (including its audio and sky shaders) is needed in the studio.
 const fragment=`
 varying vec2 st;
-varying vec3 world,slope,screen;
+varying vec3 world,screen;
+varying vec4 slope;
 uniform float time,approach,dive;
 uniform vec3 opening;
 uniform mat3 basis;
@@ -74,13 +75,14 @@ void main(){
  vec2 slope2=slope.xy;
  // Only the smallest capillary waves are finer than the displacement grid.
  float cap=sin(21.*p.x+t+3.*sin(9.*p.y-time));
- float fade=1.-smoothstep(.82,1.,max(abs(st.x),abs(st.y)));
  float weave=5.*p.x-t;
- slope2+=fade*(.017*vec2(cap,cos(27.*p.y-t+cap*1.4))+
-    .00265*cos(29.*p.y+3.7*sin(weave)+1.2*t)*vec2(18.5*cos(weave),29.));
+ vec2 fine=.017*vec2(cap,cos(27.*p.y-t+cap*1.4))+
+    .00265*cos(29.*p.y+3.7*sin(weave)+1.2*t)*vec2(18.5*cos(weave),29.);
  #ifndef LIGHT
- slope2+=.008*vec2(cos(74.*p.y+time+cap),sin(61.*p.x-t+cap));
+ fine+=.008*vec2(cos(74.*p.y+time+cap),sin(61.*p.x-t+cap));
  #endif
+ // Micro-ripples inherit the same pinned boundary in both quality tiers.
+ slope2+=slope.w*fine;
  float d=0.,drift=0.,band=0.;
  if(dive>.48){
   vec2 point=screen.xy/screen.z*vec2(opening.z,1.);

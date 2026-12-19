@@ -17,7 +17,7 @@ const {lang}=Astro.props, l=routeLabels(lang), t=texts(lang), m=resumeCopy(lang)
   <div class="paperActions">
    <EditionPicker lang={lang} label={e.language}/>
    <details id="macSave">
-    <summary><span>{m.download}</span> <bdi>PDF ↓</bdi></summary>
+    <summary aria-label={m.download+' · PDF'}><span>{m.download}</span> <bdi>PDF ↓</bdi></summary>
     <ResumeFiles lang={lang}/>
    </details>
   </div>

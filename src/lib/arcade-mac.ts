@@ -1,4 +1,5 @@
 import {arcadeCopy} from './arcade-copy'
+import {bindArcadeInput} from './arcade-input'
 import {Chords,Patience,Rally,Wire,rank,stock,suit,waste,type Direction} from './arcade-rules'
 import {screen} from './arcade-paint'
 import arcadeStyle from './arcade-mac.css?inline'
@@ -102,10 +103,16 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
   if(machine instanceof Patience){
    const cards=machine
    const board=add(field,'div','arc-cards')
-   const back=button(controls,'arc-undo','↶ '+undo,()=>{cards.undo();deal();if(back.disabled)board.querySelector('button')?.focus()})
+   const back=button(controls,'arc-undo','↶ '+undo,()=>{cards.undo();deal()})
+   bindArcadeInput(panel,signal,p=>{
+    if(typeof p==='string')return false
+    if(p.skip){hub(id);return true}
+    if(p.choose&&!cards.result){back.click();return true}
+    return false
+   })
    function deal(focus?:number){
-    board.replaceChildren()
     const oldFocus=document.activeElement
+    board.replaceChildren()
     let toFocus:HTMLButtonElement|undefined
     const order=[stock,waste,7,8,9,10,0,1,2,3,4,5,6]
     for(const pile of order){
@@ -148,7 +155,7 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
     showScore()
     if(cards.result)finish()
     else if(toFocus)toFocus.focus({preventScroll:true})
-    else if(!focus&&oldFocus!==back)board.querySelector('button')?.focus({preventScroll:true})
+    else if(oldFocus!==back||back.disabled)board.querySelector<HTMLButtonElement>('button:enabled')?.focus({preventScroll:true})
    }
    deal();return
   }
@@ -158,10 +165,10 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
   canvas.setAttribute('aria-describedby',help.id)
   const paint=screen(canvas,m)
   let running=false,started=false,timer=0,previous=0
-  let paddle=0,pointer:{id:number,x:number,y:number}|undefined
+  let paddle=0,stick=0,pointer:{id:number,x:number,y:number}|undefined
   const held=new Set<Direction>()
   function clear(){
-   running=false;previous=0;held.clear();pointer=undefined;paddle=0
+   running=false;previous=0;held.clear();pointer=undefined;paddle=stick=0
    if(m instanceof Rally)m.target=undefined
    cancelAnimationFrame(timer);timer=0
   }
@@ -182,7 +189,7 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
    const before=m.score
    if(m instanceof Rally){
     const hits=m.hits,rival=m.rival
-    m.step(dt,Number(held.has('down'))-Number(held.has('up'))||paddle)
+    m.step(dt,Number(held.has('down'))-Number(held.has('up'))||paddle||stick)
     if(m.hits>hits)beep(260+13*m.hits,m.vx>0?-.6:.6)
     refresh(before,rival)
    }else{
@@ -216,6 +223,26 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
    m.steer(direction)
    if(m instanceof Chords)refresh(before)
   }
+  bindArcadeInput(panel,signal,p=>{
+   if(typeof p==='string'){
+    stick=0
+    if(p==='disconnect'&&running)stop()
+    return false
+   }
+   if(p.skip){if(running)stop();else hub(id);return true}
+   if(m.result)return false
+   if(p.pause){if(running)stop();else go();return true}
+   if(!running)return false
+   // While playing, steer the machine directly. The ordinary dialog focus
+   // order is available again on pause, at game over and in the launcher.
+   if(m instanceof Rally){
+    stick=p.dpadY||-p.forward
+    if(stick)m.target=undefined
+   }else if(p.menuY)command(p.menuY<0?'up':'down')
+   else if(p.menuX)command(p.menuX<0?'left':'right')
+   else if(m instanceof Chords&&(p.pressed||p.choose))command(p.pressed?'up':'down')
+   return true
+  })
   const pad=add(controls,'div','arc-pad')
   pad.dir='ltr'
   const keys:Direction[]=m instanceof Rally?['up','down']:['left','up','down','right']

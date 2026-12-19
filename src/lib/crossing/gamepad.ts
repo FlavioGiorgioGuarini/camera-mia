@@ -68,6 +68,8 @@ export function gamepad(){
   const dx=Number(hit(15))-Number(hit(14)),dy=Number(hit(13))-Number(hit(12))
   return {
    right:left.x,forward:-left.y,lookX:right.x,lookY:right.y,
+   // Continuous travel for a paddle. Menu navigation remains edge-triggered.
+   dpadY:Number(down(p,13))-Number(down(p,12)),
    run:down(p,7)||down(p,10),use:down(p,0),pressed:hit(0),pause:hit(9),
    skip:hit(1),choose:hit(2),light:hit(3),
    choice:dx||dy||Number(hit(5))-Number(hit(4)),

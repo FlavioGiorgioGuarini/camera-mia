@@ -23,10 +23,11 @@ export function impulses(){
 // needs one evaluation per vertex, including on the low-resolution mesh.
 export const waveVertex=`
  varying vec2 st;
- varying vec3 world,slope,screen;
+ varying vec3 world,screen;
+ varying vec4 slope;
  uniform float time,approach,dive;
  uniform vec3 wake[4];
- vec3 relief(vec2 uv){
+ vec4 relief(vec2 uv){
   vec2 aspect=vec2(1.,1.83);
   vec2 p=uv*aspect;
   float t=.79*time+dive*2.;
@@ -73,12 +74,14 @@ export const waveVertex=`
   }
   float k=tanh((h-.008)/.031);
   h=.008+.031*k;
-  vec2 border=abs(uv);
-  float w=clamp((max(border.x,border.y)-.82)/.18,0.,1.);
-  vec2 edge=sign(uv)*(border.x>border.y?vec2(1.,0.):vec2(0.,1.));
-  float freeze=1.-w*w*(3.-2.*w);
-  vec2 grad=freeze*(1.-k*k)*g*aspect-h*edge*(6./.18)*w*(1.-w);
-  return vec3(grad/vec2(.306,.56),freeze*h);
+  // A product of two cubic tapers pins height and slope to all four rails.
+  // Its gradient stays continuous across the mitre, even under a steep wave.
+  vec2 w=clamp((1.-abs(uv))/.18,0.,1.);
+  vec2 pin=w*w*(3.-2.*w);
+  float free=pin.x*pin.y;
+  vec2 pull=-sign(uv)*(6./.18)*w*(1.-w)*pin.yx;
+  vec2 grad=free*(1.-k*k)*g*aspect+h*pull;
+  return vec4(grad/vec2(.306,.56),free*h,free);
  }
  void main(){
   st=uv*2.-1.;
@@ -105,7 +108,10 @@ vec3 alloy(vec3 dir,vec3 normal,float depth){
  vec3 cold=vec3(.48,.79,1.),fire=vec3(1.,.44,.125);
  float x=r.x-.15*r.y;
  float y=r.y+.19*r.x;
- vec2 footprint=clamp(fwidth(vec2(x,y))*.91,vec2(.005),vec2(.27));
+ // Filter the warm strips along their own normal. At grazing angles a
+ // large horizontal derivative can project onto that axis, or cancel out.
+ float amber=y+.22*x;
+ vec3 footprint=clamp(fwidth(vec3(x,y,amber))*.91,vec3(.005),vec3(.27));
  vec3 steel=mix(vec3(.008,.015,.029),vec3(.11,.18,.23),smoothstep(.0,.48,y));
  steel+=cold*(.16+.2*r.z)*smoothstep(.24,.74,-y);
  steel+=cold*strip(y-.54,.148,.061+footprint.y)*(.24+.76*smoothstep(-.67,.35,x));
@@ -113,8 +119,8 @@ vec3 alloy(vec3 dir,vec3 normal,float depth){
  steel+=cold*1.16*strip(y-.24,.014,footprint.y+.006);
  steel*=.16+.84*smoothstep(.03,.065+footprint.x,abs(x-.44));
  steel+=cold*1.07*strip(x+.65,.072,footprint.x+.033)*smoothstep(-.65,.3,r.y);
- steel+=fire*(.11+.78*smoothstep(-.67,.22,-x))*strip(y+.34+.22*x,.11,footprint.y+.056);
- steel+=vec3(1.,.83,.56)*1.95*strip(y+.44+.22*x,.017,footprint.y+.008);
+ steel+=fire*(.11+.78*smoothstep(-.67,.22,-x))*strip(amber+.34,.11,footprint.z+.056);
+ steel+=vec3(1.,.83,.56)*1.95*strip(amber+.44,.017,footprint.z+.008);
  steel+=cold*(.72*strip(x-.86,.036,footprint.x)+.61*strip(y+.09,.009,footprint.y));
  float lamp=max(0.,dot(r,vec3(-.590,.175,.788)));
  steel+=vec3(.99,.88,.71)*(4.*pow(lamp,78.)+.41*pow(lamp,8.));

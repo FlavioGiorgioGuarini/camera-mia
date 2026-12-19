@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict'
+import {registerHooks} from 'node:module'
+
+// Real polling, gamepad edges, session lifetime and game rules. Only the
+// DOM, canvas drawing, telemetry and animation clock are stand-ins.
+const stub={
+ './pad-status':'export function padStatus(){} export function setPadTelemetry(){}',
+ './sony-hid':'export function requestSony(){} export function watchSony(){}',
+ './arcade-paint':'export function screen(canvas,model){canvas.model=model;return ()=>{}}'
+}
+const hook=registerHooks({resolve(id,context,next){
+ const text=stub[id]??(id.includes('.css')?'export default ""':undefined)
+ if(text)return {url:'data:text/javascript,'+encodeURIComponent(text),shortCircuit:true}
+ return next(id.startsWith('.')&&!id.endsWith('.ts')?id+'.ts':id,context)
+}})
+const {studioPad}=await import('../src/lib/studio-pad.ts')
+const {mountArcade}=await import('../src/lib/arcade-mac.ts')
+hook.deregister()
+
+class Element extends EventTarget{
+ constructor(tag='div',parent){
+  super();this.tag=tag;this.children=[];this.dataset={};this.style={};this.attrs={}
+  this.classList={add(){}};this.className=''
+  parent?.append(this)
+ }
+ append(node){this.children.push(node);node.parent=this}
+ replaceChildren(){if(this.contains(document.activeElement))document.activeElement=document.body;this.children=[]}
+ contains(node){return node===this||this.children.some(n=>n.contains(node))}
+ remove(){}
+ focus(){document.activeElement=this}
+ click(){if(!this.disabled)this.onclick?.({detail:0})}
+ hasAttribute(name){return name==='data-studio-pad'&&'studioPad' in this.dataset}
+ setAttribute(name,value){this.attrs[name]=value}
+ getClientRects(){return !this.hidden&&(!this.parent||this.parent.getClientRects().length)?[1]:[]}
+ closest(selector){
+  if(selector==='dialog'||selector==='dialog[open]')return panel
+  return null
+ }
+ matches(selector){return this.tag===selector}
+ descendants(){return this.children.flatMap(n=>[n,...n.descendants()])}
+ querySelectorAll(){return this.descendants().filter(n=>n.tag==='button'&&!n.disabled)}
+ querySelector(selector){
+  if(selector==='header strong')return title
+  if(selector==='#macArcade')return panel
+  if(selector.startsWith('#'))return chrome
+  if(selector==='button:enabled')return this.querySelectorAll()[0]
+  return this.descendants().find(n=>n.className===selector.slice(1))
+ }
+}
+globalThis.window=new EventTarget()
+Object.defineProperty(globalThis,'localStorage',{value:{getItem(){return null},setItem(){}}})
+globalThis.HTMLSelectElement=class{}
+globalThis.HTMLInputElement=class{}
+globalThis.getComputedStyle=()=>({visibility:'visible'})
+const panel=new Element('dialog'),title=new Element('strong',panel),app=new Element('div',panel)
+const chrome=new Element(),visit=new Element('dialog'),game=new Element('dialog')
+panel.open=visit.open=true
+panel.requestClose=()=>{panel.open=false}
+const root=new Element('html')
+root.dataset.arriving='desktop'
+globalThis.document=Object.assign(new EventTarget(),{
+ documentElement:root,body:new Element('body'),hasFocus:()=>true,
+ createElement:t=>new Element(t),querySelector:s=>s==='#visit'?visit:game
+})
+const pad={index:0,id:'DualSense',connected:true,mapping:'standard',axes:[0,0,0,0],
+ buttons:Array.from({length:16},()=>({pressed:false,value:0}))}
+Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]})
+let id=0,time=0
+const queue=new Map()
+globalThis.requestAnimationFrame=fn=>{queue.set(++id,fn);return id}
+globalThis.cancelAnimationFrame=key=>queue.delete(key)
+function frame(button=-1,x=0,y=0){
+ pad.buttons.forEach((b,i)=>b.pressed=button===i)
+ pad.axes=[x,y,0,0]
+ time+=20
+ for(const [key,fn] of [...queue])if(queue.delete(key))fn(time)
+}
+const tap=i=>{frame(i);frame()}
+const life=new AbortController()
+mountArcade(app,'en',life.signal,()=>{})
+studioPad(()=>undefined)
+const cover=()=>app.querySelector('.arc-cover')
+const machine=()=>app.querySelector('.arc-screen').model
+const focused=()=>document.activeElement
+assert.equal(focused().dataset.machine,'chords')
+tap(0);tap(0)
+const chords=machine(),start=chords.x
+assert(cover().hidden)
+for(let i=0;i<5;i++)frame(14)
+assert.equal(chords.x,start-1)
+assert.equal(focused().className,'arc-pause')
+tap(0);assert.equal(chords.turn,1)
+tap(2);assert.equal(chords.drops,1)
+frame(1);frame(1);frame()
+assert(panel.open&&!cover().hidden)
+assert.equal(focused().className,'arc-play')
+tap(9);assert(cover().hidden&&machine()===chords)
+tap(9);tap(1)
+assert.equal(focused().dataset.machine,'chords')
+tap(15);tap(0)
+assert.equal(app.dataset.arcade,'patience')
+assert.equal(focused().textContent,'24')
+tap(0);assert.equal(focused().textContent,'23')
+tap(2);assert.equal(focused().textContent,'24')
+tap(1);assert.equal(focused().dataset.machine,'patience')
+tap(15);tap(0);tap(0)
+const snake=machine()
+frame(-1,0,-1)
+for(let i=0;i<11;i++)frame()
+assert.equal(snake.direction,'up')
+tap(1);tap(1)
+assert.equal(focused().dataset.machine,'wire')
+tap(15);tap(0);tap(0)
+const rally=machine()
+for(let i=0;i<6;i++)frame(13)
+assert(rally.player>120)
+frame()
+const held=rally.player
+for(let i=0;i<4;i++)frame()
+assert.equal(rally.player,held)
+for(let i=0;i<3;i++)frame(-1,0,-1)
+assert(rally.player<held)
+pad.connected=false;frame()
+assert(panel.open&&!cover().hidden)
+pad.connected=true;window.dispatchEvent(new Event('gamepadconnected'))
+frame(0);frame(0);frame()
+assert(!cover().hidden,'held confirmation must not resume a disconnected controller')
+tap(0)
+assert(cover().hidden&&machine()===rally)
+window.dispatchEvent(new Event('blur'))
+assert(!cover().hidden)
+window.dispatchEvent(new Event('focus'))
+frame(0);frame()
+assert(!cover().hidden)
+tap(0)
+assert(cover().hidden)
+tap(1);tap(1)
+assert.equal(focused().dataset.machine,'rally')
+tap(1)
+assert(!panel.open,'normal dialog close is restored on the launcher')
+life.abort()
+console.log('PASS · Macintosh controller routing, four games, held paddle, pause, disconnect, blur, focus and exit')

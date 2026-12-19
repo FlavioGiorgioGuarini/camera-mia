@@ -35,18 +35,22 @@ export async function allowPhone(){
 export function phoneInput(accept:()=>boolean,missing:()=>void,ready?:()=>void){
  const look=phoneLook()
  let listener:AbortController|undefined,waiting=0,paint=0,received=false
+ function clearWait(){
+  cancelAnimationFrame(paint);clearTimeout(waiting);paint=waiting=0
+ }
  function orient(e:DeviceOrientationEvent){
+  if(document.hidden)return
   const angle=window.screen.orientation?.angle??window.orientation??0
   if(look.sample(e,angle)&&!received){
    received=true
-   cancelAnimationFrame(paint);clearTimeout(waiting);paint=waiting=0
+   clearWait()
    ready?.()
   }
-  if(document.hidden||!accept())look.reset()
+  if(!accept())look.reset()
  }
  function stop(){
   listener?.abort();listener=undefined
-  cancelAnimationFrame(paint);clearTimeout(waiting);paint=waiting=0;look.reset()
+  clearWait();look.reset()
  }
  function start(){
   if(listener)return
@@ -56,12 +60,23 @@ export function phoneInput(accept:()=>boolean,missing:()=>void,ready?:()=>void){
   window.addEventListener('deviceorientation',orient,options)
   window.addEventListener('orientationchange',look.reset,options)
   window.screen.orientation?.addEventListener?.('change',look.reset,options)
+  document.addEventListener('visibilitychange',visibility,options)
+  visibility()
+ }
+ function visibility(){
+  clearWait();look.reset()
+  // Do not charge a backgrounded permission prompt or app switch
+  // against the first reading. A stationary device need not send twice.
+  if(document.hidden||received)return
   // Accept samples immediately. The first WebGL frame can take seconds
   // to present, so start the missing-sensor clock after the first paint.
   paint=requestAnimationFrame(()=>{
    paint=requestAnimationFrame(()=>{
     paint=0
-    waiting=window.setTimeout(()=>{stop();missing()},3500)
+    waiting=window.setTimeout(()=>{
+     if(document.hidden)return
+     stop();missing()
+    },3500)
    })
   })
  }
@@ -108,14 +123,17 @@ export function phoneLook(){
   if(relative)forward.applyQuaternion(reference)
   const x=forward.x,y=relative?-forward.z:forward.y,up=relative?forward.y:forward.z
   const horizontal=Math.hypot(x,y)
-  const h=Math.atan2(x,y),v=Math.atan2(up,horizontal)
+  const h=Math.atan2(x,y),v=Math.atan2(up,horizontal),stable=horizontal>.1
   if(!first){
    const dx=shortest(h-heading),dy=v-elevation
    // Reject a compass reset or a heading flip when pointing straight down.
-   if(horizontal>.1&&Math.abs(dx)<2)pendingX+=dx
+   if(stable&&Math.abs(dx)<2)pendingX+=dx
    if(Math.abs(dy)<Math.PI/2)pendingY+=dy
   }
-  heading=h;elevation=v
+  // Keep the last reliable heading. A near-vertical lens can change
+  // azimuth by 90° on a tiny wobble, even on the way back out.
+  if(stable)heading=h
+  elevation=v
   return true
  }
  function step(dt:number){

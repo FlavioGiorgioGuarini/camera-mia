@@ -2,6 +2,7 @@ import {padStatus,setPadTelemetry} from './pad-status'
 import {requestSony,watchSony} from './sony-hid'
 import './pad-status.css'
 import {gamepad,gamepadMenu,onPadSlot} from './crossing/gamepad'
+import {arcadeInput} from './arcade-input'
 import './studio-pad.css'
 
 type Room=Pick<Awaited<ReturnType<typeof import('./room').createRoom>>,'padMotion'|'padConfirm'|'cancelView'|'home'>
@@ -53,12 +54,14 @@ export function studioPad(room:()=>Room|undefined){
  const visit=document.querySelector<HTMLDialogElement>('#visit')!
  const game=document.querySelector<HTMLDialogElement>('#game')!
  const desk=visit.querySelector<HTMLElement>('#retro')!
+ const arcade=desk.querySelector<HTMLDialogElement>('#macArcade')!
  const app=desk.querySelector<HTMLButtonElement>('#cameraFile')!
  const power=visit.querySelector<HTMLButtonElement>('#macWake')!
  const menu=visit.querySelector<HTMLButtonElement>('#menu')!
  const mirror=visit.querySelector<HTMLButtonElement>('#toDomain')!
  let frame=0,last=0
- function clear(){
+ function clear(disconnected=false){
+  if(root.hasAttribute('data-studio-pad'))arcadeInput(arcade,disconnected?'disconnect':'release')
   room()?.padMotion()
   if(controller.active())controller.release(true)
   delete root.dataset.studioPad
@@ -76,7 +79,7 @@ export function studioPad(room:()=>Room|undefined){
   if(game.open||document.hidden||!document.hasFocus()){suspend();return}
   let pads:ReadonlyArray<Gamepad|null>
   try{pads=navigator.getGamepads()??[]}catch{suspend();return}
-  if(!pads.some(g=>g?.connected&&g.mapping==='standard')){clear();return}
+  if(!pads.some(g=>g?.connected&&g.mapping==='standard')){clear(true);return}
   wake()
   const dt=Math.max(0,Math.min(.06,(now-last)/1000));last=now
   const active=document.activeElement
@@ -86,7 +89,7 @@ export function studioPad(room:()=>Room|undefined){
    clear();controller.release();return
   }
   const p=controller.read(pads)
-  if(!p){clear();return}
+  if(!p){clear(true);return}
   if(!root.hasAttribute('data-studio-pad')){
    root.dataset.studioPad=''
    const keys=controller.labels()
@@ -104,6 +107,8 @@ export function studioPad(room:()=>Room|undefined){
    room()?.padMotion(p)
   }else room()?.padMotion()
   if(!studio||p.choice||p.skip||p.pause||p.choose)delete root.dataset.padAim
+  // Forward neutral frames too, so releasing a stick stops the paddle.
+  if(layer===arcade&&arcadeInput(arcade,p))return
   if(!studio&&p.lookY)scroll(layer,p.lookY*dt*560)
   if(!(input.pressed||input.menuX||input.menuY||p.skip||p.pause||p.choose))return
   if(layer!==visit){
@@ -147,7 +152,7 @@ export function studioPad(room:()=>Room|undefined){
   }else if(!navigate(visit,input,false,true))room()?.padConfirm()
  }
  window.addEventListener('gamepadconnected',wake)
- window.addEventListener('gamepaddisconnected',e=>{if(controller.active(e.gamepad.index))clear()})
+ window.addEventListener('gamepaddisconnected',e=>{if(controller.active(e.gamepad.index))clear(true)})
  window.addEventListener('blur',suspend)
  window.addEventListener('focus',wake)
  window.addEventListener('pagehide',suspend)
@@ -156,7 +161,7 @@ export function studioPad(room:()=>Room|undefined){
  window.addEventListener('pointerdown',e=>{
   if(!(e.target instanceof Element&&e.target.closest('.pad-status')))clear()
  },true)
- window.addEventListener('keydown',clear,true)
+ window.addEventListener('keydown',()=>clear(),true)
  game.addEventListener('close',wake)
  wake()
 }

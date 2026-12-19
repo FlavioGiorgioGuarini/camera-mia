@@ -45,6 +45,26 @@ try{
    await start.tap()
    await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
    await start.waitFor()
+   if(name==='rally'){
+    await page.evaluate(async()=>{
+     const buttons=Array.from({length:17},()=>({pressed:false,value:0,touched:false}))
+     const pad={index:0,mapping:'standard',connected:true,id:'Arcade controller',axes:[0,0,0,0],buttons}
+     Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>pad.connected?[pad]:[]})
+     const frame=()=>new Promise(requestAnimationFrame)
+     window.dispatchEvent(Object.assign(new Event('gamepadconnected'),{gamepad:pad}))
+     window.dispatchEvent(new Event('focus'))
+     await frame();await frame()
+     buttons[9].pressed=true;buttons[9].value=1
+     await frame();await frame()
+     buttons[9].pressed=false;buttons[9].value=0
+     await frame()
+     window.disconnectPad=()=>{pad.connected=false}
+    })
+    await start.waitFor({state:'hidden',timeout:4000})
+    await page.evaluate(()=>window.disconnectPad())
+    await start.waitFor({timeout:4000})
+    console.log('PASS · virtual controller start and disconnect pause')
+   }
    await modal.locator('.arc-reset').tap()
   }
   for(const [width,height] of [[320,568],[844,390],[1280,790]]){

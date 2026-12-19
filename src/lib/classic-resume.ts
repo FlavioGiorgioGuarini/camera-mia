@@ -1,4 +1,4 @@
-import {chooseLanguage} from './letters'
+import {chooseLanguage,returnToFile} from './letters'
 import {direction} from './cv-edition'
 import {containTabOrder} from './focus-dialog'
 
@@ -12,6 +12,16 @@ export function resumeWindow(desk:HTMLElement,signal:AbortSignal){
  const next=win.querySelector<HTMLButtonElement>('.nextSheet')!
  const status=win.querySelector('output')!
  containTabOrder(win,signal)
+ returnToFile(desk,win,'#resumeFile',signal)
+ // The nested dialog trap uses preventScroll. Reveal only the focused
+ // control in the document, including PDF choices on short screens.
+ win.addEventListener('focusin',event=>{
+  const target=event.target as HTMLElement
+  if(!download.contains(target))download.open=false
+  if(target.matches('.paperIndex button, .resFiles a, .paperText a')){
+   target.scrollIntoView({block:'nearest',inline:'nearest'})
+  }
+ },{signal})
  // The first edition is embedded in the Mac, independent of the network.
  let edition=document.documentElement.lang
  let sections=Array.from(document.querySelector<HTMLTemplateElement>('#cvData')!.content.querySelectorAll('.chapter'),chapter=>({
@@ -22,6 +32,7 @@ export function resumeWindow(desk:HTMLElement,signal:AbortSignal){
  let page=0
  function read(i:number){
   if(!sections[i])return
+  const focused=document.activeElement
   page=i
   const {title,entries}=sections[i]
   content.dir=index.dir=picker.dir=direction(edition)
@@ -46,7 +57,12 @@ export function resumeWindow(desk:HTMLElement,signal:AbortSignal){
   }
   content.scrollTop=0
   download.open=false
-  if(win.open)index.children[i]?.scrollIntoView({block:'nearest'})
+  if(win.open){
+   const tab=index.children[i] as HTMLButtonElement
+   if(index.contains(focused))tab.focus()
+   else if((focused===prev&&prev.disabled)||(focused===next&&next.disabled))content.focus({preventScroll:true})
+   tab.scrollIntoView({block:'nearest',inline:'nearest'})
+  }
  }
  function populate(){
   index.replaceChildren();picker.replaceChildren()
@@ -79,6 +95,7 @@ export function resumeWindow(desk:HTMLElement,signal:AbortSignal){
   e.stopPropagation()
   if(e.key==='Escape'&&download.open){e.preventDefault();download.open=false;download.querySelector('summary')!.focus();return}
   if(e.target instanceof HTMLSelectElement||download.open||e.altKey||e.ctrlKey||e.metaKey)return
+  if((e.key==='Home'||e.key==='End')&&content.contains(e.target as Node))return
   const to=({'ArrowRight':page+1,'ArrowLeft':page-1,Home:0,End:8} as Record<string,number>)[e.key]
   if(typeof to==='number'){e.preventDefault();read(to)}
  },{signal})
