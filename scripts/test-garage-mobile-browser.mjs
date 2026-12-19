@@ -51,8 +51,13 @@ try{
    const panel=document.querySelector('[data-rm-garage=show] .rm-panel')
    const medal=document.querySelector('.medal-alert')
    if(!panel||!medal||window.garageBadge)return
-   const top=parseFloat(getComputedStyle(medal).top)
-   window.garageBadge={gap:top-panel.getBoundingClientRect().bottom,bottom:top+medal.offsetHeight}
+   const style=getComputedStyle(medal),top=parseFloat(style.top)
+   const right=innerWidth-parseFloat(style.right),left=right-medal.offsetWidth,bottom=top+medal.offsetHeight
+   const gap=element=>{
+    const b=element.getBoundingClientRect()
+    return Math.max(top-b.bottom,b.top-bottom,left-b.right,b.left-right)
+   }
+   window.garageBadge={gap:gap(panel),bottom,nav:gap(document.querySelector('.cr-nav')),paint:gap(document.querySelector('.rm-paints'))}
   }))
   window.inputLog=[]
   for(const name of ['pointerdown','pointerup','pointercancel','click']){
@@ -154,7 +159,7 @@ try{
  await page.locator('[data-rm-garage=show]').waitFor()
  const badge=await page.evaluate(()=>window.garageBadge)
  if(process.env.CM_FRAME_DIR)await page.screenshot({path:process.env.CM_FRAME_DIR+'/garage-'+engine.name()+'-'+phone.viewport.width+'.png'})
- assert(badge?.gap>=5 && badge.bottom<page.viewportSize().height/3,'Garage badge '+JSON.stringify(badge))
+ assert(badge?.gap>=5&&badge.nav>=5&&badge.paint>=5&&badge.bottom<page.viewportSize().height/3,'Garage badge '+JSON.stringify(badge))
  console.log('PASS · garage badge clears vehicle details',badge)
  if(slowDisk)await page.waitForFunction(()=>window.saving)
  await page.locator('.rm-transfer').waitFor({state:'hidden'})
