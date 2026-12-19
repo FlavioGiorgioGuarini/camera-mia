@@ -1,10 +1,12 @@
 import * as T from 'three'
 import {SVGLoader} from 'three/addons/loaders/SVGLoader.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {base} from './catalog'
+import artwork from '../../public/art/visionoir.svg?raw'
 
-export async function edition(frame:T.Group,lite:boolean,reduced:boolean){
- const svg=await new SVGLoader().loadAsync(base+'art/visionoir.svg')
+export function edition(frame:T.Group,lite:boolean,reduced:boolean){
+ // Keep the original paths in the lazy room bundle. A missing request for
+ // this small wall relief must not prevent the visitor entering the studio.
+ const svg=new SVGLoader().parse(artwork)
  // A single black sheet. Only the actual paths of the mark cross its plane in projection.
  const board=new T.Mesh(new RoundedBoxGeometry(.94,1.24,.025,2,.005),
   new T.MeshBasicMaterial({color:0x030303,toneMapped:false}))

@@ -64,8 +64,8 @@ export function cabinFile(lite=false){
  return {result,percent:()=>percent,dispose:()=>controller.abort()}
 }
 
-export function elevator(parent:T.Group,initial?:ReturnType<typeof cabinFile>,lite=false){
- let file=initial??cabinFile(lite)
+export function elevator(parent:T.Group,file?:ReturnType<typeof cabinFile>,lite=false){
+ file??=cabinFile(lite)
  let cabin:T.Group|undefined,mixer:T.AnimationMixer|undefined,reflections:T.Texture|undefined
  let sign:ReturnType<typeof indicator>|undefined,failed=false,disposed=false
  let surround:ReturnType<typeof landing>|undefined
@@ -83,12 +83,13 @@ export function elevator(parent:T.Group,initial?:ReturnType<typeof cabinFile>,li
  }
  function tick(t:number,metres:number){
   if(!cabin||!mixer)return
+  // This is a one-way ride. Release the rig at the former visibility
+  // cutoff, including a direct skip, before inspecting any vehicle.
+  if(t>=4.36){release();return}
   if(surround){
    surround.dispose();surround=undefined
    parent.add(cabin);cabin.rotation.y=0
   }
-  cabin.visible=t<4.36
-  if(!cabin.visible)return
   cabin.position.set(-.023,metres+.024,-12.2666)
   sign?.draw(clamp(Math.ceil(metres/3),0,5))
   mixer.setTime(4.08*clamp((t-2.8)/1.11,0,1))
@@ -100,7 +101,10 @@ export function elevator(parent:T.Group,initial?:ReturnType<typeof cabinFile>,li
   reflections?.dispose();reflections=undefined;cabin=undefined;mixer=undefined
  }
  async function load(){
+  if(!file)return
   const [{GLTFLoader},result]=await Promise.all([import('three/addons/loaders/GLTFLoader.js'),file.result])
+  // A settled promise retains its entire GLB even after the mixer is gone.
+  file=undefined
   if(disposed)return
   if('error' in result)throw result.error
   const {scene,animations}=await new GLTFLoader().parseAsync(result.data,'')
@@ -131,9 +135,9 @@ export function elevator(parent:T.Group,initial?:ReturnType<typeof cabinFile>,li
   })
  }
  start()
- return {tick,dock,percent:()=>file.percent(),retry(){
-  if(failed&&!disposed){file.dispose();file=cabinFile(lite);start()}
+ return {tick,dock,percent:()=>file?.percent()??100,retry(){
+  if(failed&&!disposed){file?.dispose();file=cabinFile(lite);start()}
  },ready:()=>!!cabin,failed:()=>failed,dispose(){
-  disposed=true;file.dispose();release()
+  disposed=true;file?.dispose();file=undefined;release()
  }}
 }

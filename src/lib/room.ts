@@ -64,10 +64,12 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  function releaseLighting(){
   s.environment=null;env?.dispose();env=undefined
  }
- lightRoom()
  r.shadowMap.enabled=!lite;r.shadowMap.type=T.PCFShadowMap
  progress?.(31)
  const {keyboardRig,mouseRig,reflect,ripple,spool,wound,proof,printSign:printWall,targets,act:moveStudio,tick,revealTray,inspectMouse,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced,t,progress)
+ // The browser may have recycled WebGL during the network wait, before
+ // our listeners were installed. resume() lights only a usable context.
+ lost=context.isContextLost()
  const chime=rippleSound(switchBus)
  function disturb(uv:T.Vector2,x:number){
   if(ripple.touch(uv)&&typeof AudioContext!=='undefined')chime.play(2*x/innerWidth-1,uv.y)

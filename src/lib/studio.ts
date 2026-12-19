@@ -165,7 +165,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  const logo=group('logo',scene,1.923,.806,-1.388)
  logo.rotation.y=-Math.PI/2
  progress?.(39)
- const turnLogo=await edition(logo,lite,reduced)
+ const turnLogo=edition(logo,lite,reduced)
  progress?.(48)
  const mir=group('mirror',scene,-1.03,-.1491,-1.778);mir.rotation.x=-.105
  finishSurface(portalFrame(mir,lite),'steel')

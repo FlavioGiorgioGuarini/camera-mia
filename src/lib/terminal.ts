@@ -50,7 +50,10 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
    file.focus({preventScroll:true})
    return
   }
-  if(!available){if(!fault.open)fault.showModal();return}
+  // Finishing the background download doesn't imply that the browser
+  // has restored WebGL. Keep the desktop usable until the next attempt.
+  const gl=available&&world.querySelector('canvas')?.getContext('webgl2')
+  if(!gl||gl.isContextLost()){if(!fault.open)fault.showModal();return}
   phase('enter')
   resume()
   if(reduced)finish()

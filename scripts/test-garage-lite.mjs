@@ -123,8 +123,38 @@ for(const high of [false,true]){
  await wait(art.ready)
  assert(!art.failed())
  assert.deepEqual(calls,high?[floor]:[floor,floor])
+ const car=w.scene.getObjectByName('Elevator cabin')
+ assert(car)
+ const resources=new Set()
+ car.traverse(o=>{
+  if(!o.isMesh)return
+  resources.add(o.geometry)
+  for(const material of [o.material].flat()){
+   resources.add(material)
+   for(const value of Object.values(material))if(value?.isTexture)resources.add(value)
+  }
+ })
+ const geometries=[...resources].filter(r=>r.isBufferGeometry).length
+ const textures=[...resources].filter(r=>r.isTexture).length
+ assert(geometries&&textures)
+ const freed=new Set()
+ for(const resource of resources)resource.addEventListener('dispose',()=>{
+  assert(!freed.has(resource),'duplicate elevator resource release')
+  freed.add(resource)
+ })
+ // The normal ride still shows the cabin up to the end of the tracking
+ // shot. Reduced motion jumps straight to the showroom.
+ if(!high){
+  art.tick(5.55,2,1/60)
+  assert(car.parent&&car.visible)
+  assert.equal(freed.size,0)
+ }
  art.tick(6.7,2,1/60)
+ assert.equal(freed.size,resources.size,'showroom must release the departed cabin')
+ assert.equal(car.parent,null)
+ art.tick(120,2,1/60)
  art.dispose()
+ console.log('PASS ·',cabin,'released once before inspection',{geometries,textures})
  assert.equal(w.scene.children.length,0)
 }
 unpack=true
