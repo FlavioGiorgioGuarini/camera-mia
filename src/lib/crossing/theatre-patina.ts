@@ -1,7 +1,9 @@
 import * as T from 'three'
 import {engravings} from './theatre-paper.ts'
+import {annex} from './theatre-map.ts'
 
-export const finish={walnut:0,metal:1,leather:2,glass:3,bulb:4,stone:5,score:6,print:7,book:8,floor:9,enamel:10,plaster:11}
+export const finish={walnut:0,metal:1,leather:2,glass:3,bulb:4,stone:5,score:6,print:7,book:8,floor:9,enamel:10,plaster:11,lining:12,runner:13}
+export const bay=(annex.landing-annex.door)/4,firstLamp=annex.door+.53*bay
 
 // Two fixed light sources belong only to these small rooms. Their masks,
 // contact shadows and reflections stay in the local coordinates of the set.
@@ -54,6 +56,47 @@ export function patina(high:boolean){
     vec2 g=vec2(p.x*.62+p.z*.72,p.y*.84+p.z*.38);
     vec3 rough=texture2D(grain,g*.79).rgb-.5;
     vec3 fleck=texture2D(grain,g*4.14).rgb-.5;
+    if(kind>11.5){
+     // Work in metres on the pitched floor. Each pool stays attached to
+     // its sconce, including the vertical offset between the two stations.
+     float slope=warm?0.:${annex.depth/(4*bay)};
+     float level=p.y-(${annex.landing}-p.z)*slope;
+     float side=abs(p.x);
+     float dz=${firstLamp}-p.z;
+     vec3 a=vec3(1.38-side,1.64-level-slope*dz,dz);
+     vec3 b=a+vec3(0.,-slope,1.)*${2*bay};
+     float pool=.69/(.246+dot(a,a))+.69/(.246+dot(b,b));
+     vec3 lamps=warm?vec3(1.,.51,.19):vec3(.39,.78,.96);
+     vec3 ambient=warm?vec3(.38,.31,.29):vec3(.21,.33,.51);
+     float crossbar=abs(fract((p.z-${firstLamp})/${bay}+.5)-.5);
+     float fade=min(.042,fwidth(p.z));
+     float seam=0.,shadow=1.;
+     if(kind>12.5){
+      // Narrow inlaid border, protected against aliasing down the ramp.
+      float line=abs(abs(side-.816)-.042);
+      seam=1.-smoothstep(.004,.012+fade,line);
+      shadow=.73+.27*smoothstep(.0,.11,.986-side);
+      base*=.87+.28*rough.b+.17*fleck.g;
+     }else{
+      // Recessed textile panels above the rail, coffers on the soffit.
+      float inset=abs(N.y)>.5?min(1.338-side,(.432-crossbar)*${bay})
+                 :min(.519-abs(level-1.558),(.421-crossbar)*${bay});
+      float edge=abs(inset);
+      float recess=smoothstep(.0,.045,inset);
+      seam=1.-smoothstep(.004,.012+fade,abs(inset+.019));
+      shadow=.41+.59*smoothstep(.0,.148,min(level,2.733-level));
+      shadow*=.61+.39*smoothstep(.0,.077,edge);
+      shadow*=.73+.27*smoothstep(.0,.094,abs(level-.958));
+      base*=.57+.47*recess+.18*rough.r+.16*fleck.b;
+     }
+     vec3 thread=warm?vec3(.72,.343,.103):vec3(.113,.392,.464);
+     vec3 c=mix(base,thread,seam*.79)*(ambient+lamps*pool)*shadow;
+     c+=lamps*(.018+.056*seam)*pool;
+     gl_FragColor=vec4(c,1.);
+     #include <tonemapping_fragment>
+     #include <colorspace_fragment>
+     return;
+    }
     float variation=texture2D(grain,g*.042).r-.5;
     if(wood){
      vec2 uv=vec2(p.x+.34*p.z,p.z*.69+1.17*p.y);
@@ -71,7 +114,12 @@ export function patina(high:boolean){
      base*=texture2D(paper,uv).rgb;
     }else if(abs(kind-8.)<.1){
      float band=min(abs(st.y-.78),abs(st.y-.18));
-     base=mix(base,vec3(.69,.391,.126),1.-smoothstep(.005,.021,band));
+     vec2 cartouche=abs(st-vec2(.5,.608))-vec2(.347,.091);
+     float plate=max(cartouche.x*.46,cartouche.y);
+     base*=.43+.57*smoothstep(-.006,.009,plate);
+     float tooling=min(band,abs(plate));
+     base=mix(base,vec3(.69,.391,.126),1.-smoothstep(.003,.014,tooling));
+     if(N.y>.7)base=mix(base,vec3(.62,.44,.255),smoothstep(.03,.13,min(st.x,1.-st.x)));
      base*=.68+.46*sin(st.x*3.14159)+.14*rough.b;
     }else if(abs(kind-5.)<.1||tile){
      base*=1.+.38*variation+.19*rough.r+.15*fleck.r;
@@ -97,6 +145,13 @@ export function patina(high:boolean){
      ao=warm?.39+.61*stamp(vec2(side-.864,p.z-20.438),vec2(.317,.384),.257)
             :.15+.85*smoothstep(.372,.612,length(p.xz-vec2(0.,20.307)));
      ao*=.59+.41*smoothstep(-.03,.453,min(2.81-side,20.74-p.z));
+    }
+    if(p.z<18.85){
+     float entrance=p.z-${annex.landing};
+     float jamb=length(vec2(max(1.437-side,0.),entrance));
+     if(tile)ao*=.37+.63*smoothstep(.0,.45,jamb);
+     float spill=1.-smoothstep(.12,1.41,length(vec2(entrance,max(0.,side-1.06))));
+     lit+=key*spill*(.19+.23*sat(-N.z));
     }
     float rad=length(p.xy-vec2(0.,1.406));
     vec3 target=warm?vec3(-.801,1.406,20.349):vec3((p.xy-vec2(0.,1.406))*.834/max(rad,.001)+vec2(0.,1.406),20.472);
@@ -130,6 +185,10 @@ export function patina(high:boolean){
     }else{
      lit+=vec3(.028,.256,.454)/(.42+sq(rad-.84)+sq(p.z-20.38));
      if(p.z>20.62)ao*=.45+.55*smoothstep(.02,.167,abs(rad-.86));
+     if(side>2.51&&p.z<20.12){
+      lit+=vec3(.023,.16,.241)/(.29+sq(side-2.82)+sq(2.46-p.y));
+      ao*=.38+.62*smoothstep(.0,.239,abs(side-2.935)+max(.0,p.y-.16));
+     }
     }
     vec3 c=base*lit*ao;
     if(metal||glass){

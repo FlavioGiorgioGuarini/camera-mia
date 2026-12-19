@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {patina,finish} from './theatre-patina.ts'
+import {patina,finish,firstLamp,bay} from './theatre-patina.ts'
 import type {workshop} from './theatre-ornaments.ts'
 import {annex,annexHeight} from './theatre-map.ts'
 
@@ -10,7 +10,7 @@ const {PI,sin,cos}=Math
 export function annexes(set:ReturnType<typeof workshop>,high:boolean){
  const {local,box,place,shaft,cube,plane,relief,gilt,velvet,timber,sconce,hall}=set
  const surface=patina(high)
- const {door,landing,back,side}=annex,mid=(door+landing)*.5
+ const {door,landing}=annex,mid=(door+landing)*.5
  for(const sign of [-1,1]){
   const office=sign===1,h=annexHeight(sign*landing)
   const angle=Math.atan2(-h,landing-door),run=Math.hypot(h,landing-door)
@@ -22,9 +22,10 @@ export function annexes(set:ReturnType<typeof workshop>,high:boolean){
   box(wall,0,2.483,13.996,3.52,.597,.28)
   box(gold,0,2.205,13.871,3.39,.085,.081,gilt)
   place(plane,relief,0xffffff,0,2.473,13.848,3.17,.43)
-  box(wall,0,-.055,13.93,3.18,.107,.166)
-  place(cube,timber,office?0xdeb999:0x736866,0,h*.5-.065,mid,3.16,.116,run+.026,0,0,angle)
-  place(cube,velvet,lining,0,h*.5-.009,mid,1.976,.021,run+.004,0,0,angle)
+  box(wall,0,-.055,13.914,3.18,.107,.172)
+  // The vertical thickness of the tilted deck is t / cos(pitch). Leave
+  // the same 10.5 mm beneath the runner on the flat and descending sides.
+  place(cube,timber,office?0xdeb999:0x736866,0,h*.5-.009-.058/cos(angle),mid,3.16,.116,run+.026,0,0,angle)
   place(cube,velvet,wall,0,h*.5+2.724,mid,3.215,.16,run+.24,0,0,angle)
   for(const s of [-1,1]){
    box(bone,s*1.573,1.121,13.968,.239,2.236,.298)
@@ -34,12 +35,27 @@ export function annexes(set:ReturnType<typeof workshop>,high:boolean){
     place(cube,gilt,y>.9?gold:bronze,s*1.477,y+h*.5,mid,.065,.057,run+.075,0,0,angle)
    }
    for(let j=0;j<4;j++){
-    const z=door+(j+.53)*(landing-door)/4,y=annexHeight(sign*z)
+    const z=firstLamp+j*bay,y=annexHeight(sign*z)
     place(shaft,gilt,bronze,s*1.448,y+.49,z,.046,.954,.046)
-    if(j%2===0)sconce(s*1.38,y+1.61,z)
+    if(j%2===0){
+     box(bronze,s*1.449,y+1.41,z,.151,.042,.058,gilt)
+     box(p,s*1.478,y+1.447,z,.044,.248,.174,gilt)
+     sconce(s*1.38,y+1.61,z)
+    }
    }
    place(cube,gilt,p,s*.934,h*.5+.002,mid,.034,.014,run,0,0,angle)
-   box(wall,s*(side+1.53)*.5,h+1.38,landing,side-1.42,3.08,.14)
+  }
+  // Returned pilasters and transverse ribs meet the runner at the same
+  // station on both inclines. Keep the centre of each bay clear.
+  for(const z of [door+.14,mid,landing-.14]){
+   const y=annexHeight(sign*z)
+   box(wall,0,y+2.545,z,3,.199,.092)
+   box(p,0,y+2.443,z,2.93,.021,.111,gilt)
+   for(const s of [-1,1]){
+    box(wall,s*1.467,y+1.263,z,.065,2.572,.108)
+    box(p,s*1.427,y+1.739,z,.019,1.406,.049,gilt)
+    box(p,s*1.416,y+2.392,z,.165,.097,.15,gilt)
+   }
   }
   const room=interior(office,high,surface)
   room.rotation.y=sign*PI/2;room.position.y=h;hall.add(room)
@@ -108,8 +124,28 @@ function joinery(high:boolean){
 }
 type Tools=ReturnType<typeof joinery>
 
+// Four sheets on the existing shell, batched with the room. Their local
+// coordinates are measured from the landing, even on the way downhill.
+function passage(t:Tools,office:boolean){
+ const {add,plane,box}=t,{door,depth}=annex
+ const rise=office?0:depth,span=landing-door,run=Math.hypot(rise,span)
+ const z=(door+landing)/2,y=rise*.5,angle=Math.atan2(rise,span)
+ const wall=office?0x693223:0x213341,lining=office?0x90263e:0x133846
+ add(plane,finish.runner,lining,0,y+.0015,z,1.976,run,1,angle-PI/2)
+ add(plane,finish.lining,wall,0,y+2.616,z,2.989,run,1,angle+PI/2)
+ for(const s of [-1,1]){
+  add(plane,finish.lining,lining,s*1.485,y+1.29,z,span,2.72+rise,1,0,-s*PI/2)
+  box(plaster,wall,s*(side+1.53)*.5,1.38,landing,side-1.42,3.08,.14)
+  box(office?walnut:stone,wall,s*1.501,1.227,landing+.078,.161,2.466,.135)
+  box(metal,office?bronze:silver,s*1.453,1.228,landing+.15,.036,2.46,.025)
+ }
+ box(office?walnut:stone,wall,0,2.612,landing,3.19,.401,.23)
+ box(metal,office?gold:bronze,0,2.409,landing+.033,3.19,.045,.244)
+}
+
 function interior(office:boolean,high:boolean,material:T.Material){
  const work=joinery(high),{add,box,rod,ball,finishMesh}=work
+ passage(work,office)
  const width=side*2,depth=back-landing+.1
  const wall=office?0x653224:0x253241
  box(floor,office?0xac6840:0x344351,0,-.065,mid,width,.128,depth)
@@ -120,7 +156,7 @@ function interior(office:boolean,high:boolean,material:T.Material){
   for(const y of [.13,2.565])box(metal,bronze,s*(side-.105),y,mid,.123,.092,depth)
   const ax=s*(office?1.086:1.425)
   // Sconce, ribbed housing, opal shade and turned brass finial.
-  box(metal,bronze,ax,1.547,20.68,.148,.294,.158)
+  box(metal,bronze,ax,1.547,20.714,.148,.294,.226)
   box(metal,brass,ax,1.476,20.514,.044,.034,.218)
   rod(brass,ax,1.497,20.412,.082,.135)
   for(const y of [1.555,1.829])rod(gold,ax,y,20.412,.165,.043)
@@ -147,6 +183,8 @@ function library(t:Tools,high:boolean){
  for(const s of [-1,1]){
   for(const rear of [false,true]){
    const count=rear?13:18
+   if(rear)box(walnut,0x502718,s*2.087,.071,20.553,1.637,.146,.452)
+   else box(walnut,0x502718,s*2.992,.071,mid,.454,.146,2.899)
    for(let i=0;i<7;i++){
     const y=.162+i*.402
     if(rear)box(walnut,wood,s*2.087,y,20.553,1.637,.046,.452)
@@ -155,7 +193,7 @@ function library(t:Tools,high:boolean){
     for(let k=0;k<count;k++){
      const ix=k+i*count+(s+1)*16+(rear?23:0)
      const h=.271+.076*sin(ix*4.29),c=bindings[(ix*3+i*5+Math.floor(ix*.24))%bindings.length]
-     const z=.035*cos(ix*2.93),cy=y+.025+h/2
+     const z=.035*cos(ix*2.93),cy=y+(rear?.023:.0235)+h/2
      if(rear)box(book,c,s*(1.343+k*.121),cy,20.557+z,.112,h,.369)
      else box(book,c,s*(2.964+z),cy,mid+(k-8.5)*.156,.305,h,.146)
     }
@@ -263,6 +301,14 @@ function resonator(t:Tools,high:boolean){
  }
  for(const s of [-1,1]){
   box(stone,black,s*2.15,1.346,20.66,1.57,2.411,.156)
+  // The side ranks stop before the return pier. Seat every foot in the
+  // wind chest, with the cap high enough to overlap the pipe's lower rim.
+  const first=landing+.363,step=.267,centre=first+4*step
+  box(stone,black,s*2.983,.073,centre,.403,.154,2.451)
+  box(metal,bronze,s*2.976,.151,centre,.422,.045,2.461)
+  box(stone,black,s*3.13,1.32,centre,.129,2.46,2.448)
+  box(metal,bronze,s*2.976,2.527,centre,.414,.11,2.461)
+  box(bulb,0x4ab3c9,s*2.819,2.461,centre,.082,.022,2.33)
   for(const x of [1.328,2.938]){
    box(stone,black,s*x,1.39,20.431,.178,2.553,.407)
    box(metal,ox,s*x,1.39,20.223,.116,2.497,.018)
@@ -271,7 +317,7 @@ function resonator(t:Tools,high:boolean){
   for(const row of [0,1]){
    const count=row?9:7
    for(let j=0;j<count;j++){
-    const x=s*(row?2.945:1.602+j*.187),z=row?mid+(j-4)*.343:20.395
+    const x=s*(row?2.945:1.602+j*.187),z=row?first+j*step:20.395
     const h=row?1.54+.606*cos(j*.528)**2:1.134+.834*(.51+.49*cos(j*PI/3))
     const d=row?.213:.146
     const c=j%3?0xb68654:silver
@@ -283,7 +329,7 @@ function resonator(t:Tools,high:boolean){
     const px=x-(row?s*.5*d:0),pz=z-(row?0:.5*d)
     box(enamel,0x0a0d11,px,.497,pz,row?.015:.084,.083,row?.099:.016)
     box(bulb,0x358a91,px,.456,pz,row?.019:.081,.011,row?.078:.019)
-    add(cuff,metal,black,x,.167,z,d*.52,.184,d*.52)
+    add(cuff,metal,black,x,.171,z,d*.52,.19,d*.52)
    }
   }
   for(const y of [.178,2.384]){

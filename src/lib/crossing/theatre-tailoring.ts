@@ -7,13 +7,14 @@ const {sin,cos,PI,min,max,sqrt}=Math
 // Back, waist, shoulder blades and a turned collar, all in coat space.
 // The two shallow darts are tinted into the cloth instead of separate tubes.
 export function jacket(high:boolean){
- const b=new Plate(),n=high?18:14
+ const b=new Plate(),n=high?24:16
  b.shell([
   [-.1,.207,.166,-.014],[-.085,.211,.17,-.014],[-.005,.211,.164,-.012],
   [.065,.191,.14,-.005],
-  [.176,.151,.102],[.266,.165,.11,.004],[.355,.191,.122,.006],
-  [.404,.199,.119,.003],[.445,.19,.102],[.467,.167,.089],
-  [.494,.105,.071],[.506,.081,.064],[.524,.077,.064],[.533,.066,.059,.003]
+  [.143,.162,.116],[.176,.154,.105],[.209,.151,.104,.001],
+  [.266,.165,.11,.004],[.355,.191,.122,.006],
+  [.404,.199,.119,.003],[.445,.194,.102],[.467,.171,.089],
+  [.494,.104,.071],[.497,.089,.073],[.504,.09,.078],[.527,.085,.072],[.533,.065,.059,.003]
  ],0xffffff,0,n)
  const g=carved(b),c=g.getAttribute('color'),p=g.getAttribute('position')
  for(let i=0;i<p.count;i++){
@@ -22,15 +23,80 @@ export function jacket(high:boolean){
   const centre=Math.exp(-x*x/.0004)
   const waist=1-T.MathUtils.smoothstep(y,.065,.294)
   const folds=sin(theta*6+.87*sin(16*y)+.45)*waist
-  const tuck=shoulder*(.6*cos(theta*4)-centre)
+  const tuck=shoulder*(.42*cos(theta*4)-.64*centre)
+  if(y>.1&&y<.404){
+   // The side seams gather the fabric diagonally above the waist.
+   const pinch=Math.sin(theta*3+12*y)*Math.abs(x)*T.MathUtils.smoothstep(y,.1,.18)
+   p.setY(i,y+pinch*.058)
+  }
   p.setZ(i,z+Math.sign(z)*(.005*folds+.009*tuck))
   const collar=y>.495
   const seam=z<0&&y<.49?centre:0
-  const shade=(collar?.76:y>.488?.38:y<-.095?.51:1)+.14*folds+.18*tuck-.16*seam
+  const shade=(collar?(y<.5?.24:y<.52?.96:.63):y>.488?.38:y<-.095?.51:1)+.14*folds+.18*tuck-.1*seam
   c.setXYZ(i,shade,shade,shade*(collar?1.09:1))
  }
  g.computeVertexNormals()
+ g.setAttribute('weave',new T.Int8BufferAttribute(new Int8Array(p.count).fill(-1),1))
  return g
+}
+
+// Heads and coats share one material. Positive weights mark combed hair,
+// zero leaves faces untouched, negative weights select the woven jacket.
+export function eveningWear(source:T.MeshStandardMaterial,aperture:{value:number}){
+ const material=source.clone()
+ material.emissive=source.emissive
+ material.onBeforeCompile=s=>{
+  s.uniforms.opening=aperture
+  s.vertexShader=`
+   attribute float weave;
+   varying vec4 cut;
+   varying float fringe;
+   uniform float opening;
+  `+s.vertexShader.replace('#include <project_vertex>',`
+    #include <project_vertex>
+    cut=vec4(position,weave);
+    vec3 surface=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
+    vec3 portal=vec3(0.,1.16,9.)-surface;
+    float falloff=1./(1.+.32*dot(portal,portal));
+    vec3 towards=mat3(viewMatrix)*portal;
+    fringe=opening*falloff*max(0.,dot(normalize(transformedNormal),towards*inversesqrt(dot(towards,towards)+.001))+.44);
+  `)
+  s.fragmentShader=`
+   varying vec4 cut;
+   varying float fringe;
+  `+s.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 cloth=cut.xyz;
+   float px=max(.00001,length(fwidth(cloth))*.63);
+   float glancing=1.-abs(dot(normal,normalize(vViewPosition)));
+   float edgeLight=glancing*glancing;
+   if(cut.w<-.5){
+    float x=abs(cloth.x), y=cloth.y;
+    float back=1.-smoothstep(-.072,-.033,cloth.z);
+    float dart=abs(x-.078-1.42*(y-.21)*(y-.21));
+    float dartEnd=smoothstep(.04,.13,y)*(1.-smoothstep(.341,.412,y));
+    float hem=abs(y-.427+1.073*x*x);
+    float join=min(min(x,hem),dart+.03*(1.-dartEnd));
+    float seam=(1.-smoothstep(.0007,.00145+px,join))*.0014/(.0014+px);
+    float cord=(1.-smoothstep(.0004,.0009+px,abs(join-.0027)))*.001/(.001+px);
+    float crease=sin(134.*y+69.*x+1.34*sin(x*40.+y*4.));
+    float gathers=smoothstep(.061,.155,x)*(1.-smoothstep(.037,.184,abs(y-.189)));
+    float nap=(1.-smoothstep(.00095,.0027,px))*sin(cloth.x*1340.+cloth.z*725.)*sin(y*1450.);
+    outgoingLight*=1.+back*(.178*crease*gathers-.68*seam+.67*cord)+.072*nap;
+    outgoingLight+=vec3(.039,.032,.027)*edgeLight;
+   }else if(cut.w>.05){
+    float u=cloth.x+.007*sin(24.*cloth.y+cloth.x*37.)+.11*cloth.z;
+    float comb=.5+.5*sin(u*487.+1.75*sin(146.*u+cloth.y*12.));
+    float strands=sin(u*1720.+1.9*sin(u*311.))*(1.-smoothstep(.0006,.0023,px));
+    float sheen=1.-smoothstep(.003,.051,abs(cloth.y+.032+cloth.x*cloth.x*3.1));
+    float silk=cut.w*(1.-smoothstep(.002,.006,px));
+    outgoingLight*=1.+silk*((comb-.5)*.36+.135*strands);
+    outgoingLight+=vec3(.045,.033,.026)*silk*(.35+.65*comb)*(.32*sheen+edgeLight);
+   }
+   outgoingLight+=vec3(.23,.56,.78)*fringe*(.083+edgeLight);
+   #include <opaque_fragment>
+  `)
+ }
+ return material
 }
 
 // All 24 arms share one indexed draw. Sweep the fabric through a tangent

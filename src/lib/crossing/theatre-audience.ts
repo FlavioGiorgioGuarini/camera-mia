@@ -3,11 +3,11 @@ import {Plate} from './club-print.ts'
 import {contact,upholstery} from './theatre-ornaments.ts'
 import {carved} from './theatre-instruments.ts'
 import {head,gaze,hand} from './theatre-players.ts'
-import {jacket,tailoring} from './theatre-tailoring.ts'
+import {eveningWear,jacket,tailoring} from './theatre-tailoring.ts'
 import {aisleLeg,aisleWave} from './theatre-gait.ts'
 import {readerGesture} from './theatre-gesture.ts'
 import {seats,seatX} from './theatre-map.ts'
-import {theatrePortal,firstLost,contacts,aisleTime,aisleX,distanceRun} from './theatre-portal.ts'
+import {aperture,theatrePortal,firstLost,contacts,aisleTime,aisleX,distanceRun} from './theatre-portal.ts'
 
 const {PI,sin,cos,abs,min,max}=Math
 const {smoothstep}=T.MathUtils
@@ -284,11 +284,11 @@ function reader(style:number,high:boolean){
  ]
  for(const [j,[height,width,r,depth]] of rows.entries())for(let i=0;i<=n;i++){
   const u=i/n-.5,a=u*3.108,jitter=sin(23*u+1.6*j+style)
-  const curl=.5+.5*cos(n*1.95*u+.72*sin(8*u+.64*j)+.4*j)
-  const y=height+(.048-.075*smoothstep(j,4,7))*abs(u)+.009*jitter*max(0,1-j*.4)
+  const curl=.5+.5*cos(31*u+1.36*sin(8*u+.64*j)+.4*j+style)
+  const y=height+(.048-.075*smoothstep(j,4,7))*abs(u)+.006*jitter*max(0,1-j*.4)
   const x=width*sin(a)+.006*sin(j*.91+u*4+style)
   vertices.push(x,y,depth-(r+.005*curl)*cos(a))
-  const value=(.49+.71*curl)*(.87+.16*jitter)*(.63+.52*smoothstep(j,1,6))
+  const value=(.68+.46*curl)*(.95+.12*jitter)*(.63+.52*smoothstep(j,1,6))
   tones.push(color.r*value,color.g*value,color.b*value)
   if(i&&j){
    const v=j*(n+1)+i
@@ -501,7 +501,23 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
  }
  // The near row uses articulated limbs. A scene-relative time also reconstructs
  // the gesture exactly when playback resumes half-way through the sequence.
- const portraits=skin.map((_,i)=>batch(row,reader(i,high),2))
+ // Only the woman delivering the stalls line needs the detailed speaking
+ // portrait. The other spectator previously duplicated her entire face.
+ const looks=[1,0,5,4,3,2,4,0,5,4,3,2]
+ const opening={value:0},clothes=eveningWear(satin,opening)
+ const portraits=skin.map((_,i)=>{
+  const g=reader(i,high)
+  const p=g.getAttribute('position'),strand=new Uint8Array(p.count)
+  for(let v=0;v<p.count;v++){
+   const z=p.getZ(v),y=p.getY(v),x=abs(p.getX(v))
+   // The fringe stops at the ear. Skin, jewellery and brows remain bare.
+   if(y>-.203&&(z<-.079||y>.059&&z<.016||x>.074&&z<-.036))strand[v]=1
+  }
+  g.setAttribute('weave',new T.Uint8BufferAttribute(strand,1))
+  const portrait=batch(row,g,looks.filter(style=>style===i).length,clothes)
+  portrait.name='IX · Volto '+i
+  return portrait
+ })
  const eyes=batch(row,gaze(),12)
  const joint=batch(row,new T.SphereGeometry(1,high?7:6,4),12*6,cloth)
  joint.name='IX · Articolazioni'
@@ -518,7 +534,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
  const arms=tailoring(row,high,satin)
  const hands=[-1,1].map(s=>batch(row,hand(s,high,true),12))
  hands[0].name='IX · Mani sinistre';hands[1].name='IX · Mani destre'
- const coat=batch(row,jacket(high),12)
+ const coat=batch(row,jacket(high),12,clothes)
  coat.name='IX · Lettori'
  const paper=batch(row,programme(high),24)
  paper.name='IX · Programmi'
@@ -565,7 +581,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   openBook(.15*(1-progress),false)
  }
  function spectator(i:number,phase:string,age:number,voice:number){
-  const side=i%2?1:-1,r=Math.floor(i/2),style=(i*5+1)%6
+  const side=i%2?1:-1,r=Math.floor(i/2),style=looks[i]
   const incident=phase==='incident',resolve=phase==='resolve'
   const t=incident?aisleTime(i,age):0
   const rise=smoothstep(t,0,.63),step=smoothstep(t,.517,1.278)
@@ -671,6 +687,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
  return (phase:string,age:number,empty:boolean,audienceTime:number,voice=0,view?:T.Frustum,mild=false,aftermath=false,clock=age)=>{
   for(const m of fixed)m.visible=!view||view.intersectsBox(m.boundingBox!)
   gate(phase,age,mild,aftermath,clock)
+  opening.value=aperture(phase,age)
   crowd.visible=row.visible=!empty
   if(empty)return
   // Only the ten halted short of the iris rewind into their chairs.

@@ -22,6 +22,33 @@ function loop(p:T.Group,m:T.Material,r:number,w:number,z:number){
 function tube(p:T.Group,m:T.Material,r:number,a:T.Vector3[]){
  return part(p,new T.TubeGeometry(new T.CatmullRomCurve3(a),24,r,6,false),m)
 }
+// A scooped blade flares from the shaft to a broad, thin working edge.
+// The grain runs continuously down both faces and the tip is capped.
+function paddle(high:boolean){
+ const stations=[[1.21,.024,.021],[1.281,.041,.021],[1.407,.091,.019],
+  [1.617,.119,.016],[1.871,.126,.013],[1.995,.12,.011],[2.035,.089,.009]]
+ const xyz:number[]=[],uv:number[]=[],index:number[]=[],n=high?12:8
+ for(const [i,[x,width,thickness]] of stations.entries()){
+  const u=(x-1.21)/.825
+  for(let j=0;j<n;j++){
+   const z=width*Math.sin(tau*j/n)
+   const cup=.064*u*(1-u)*(1-z*z/(width*width))
+   xyz.push(x,thickness*Math.cos(tau*j/n)+cup,z)
+   uv.push(.07+.86*u,.5+3.46*z)
+   if(i){
+    const a=(i-1)*n+j,b=(i-1)*n+(j+1)%n
+    index.push(a,b,a+n,b,b+n,a+n)
+   }
+  }
+ }
+ const last=n*(stations.length-1)
+ for(let j=1;j<n-1;j++)index.push(0,j+1,j,last,last+j,last+j+1)
+ const blade=new T.BufferGeometry()
+ blade.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+ blade.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ blade.setIndex(index);blade.computeVertexNormals()
+ return blade
+}
 // Batch rigid details under each joint. No hand, socket or gimbal is baked
 // into the next moving part.
 function combine(p:T.Group){
@@ -113,8 +140,7 @@ export function ferryman(boat:T.Group,body:T.Group,head:T.Group,wood:T.Material,
   const x=i<10?-.076+i*.014:i===10?-.819:1.26
   rod(scull,V(x,0,0),V(x+.009,0,0),i===10?.036:.031,i<10?graphite:brass)
  }
- const paddle=new T.SphereGeometry(1,24,14)
- const blade=part(scull,paddle,wood,1.6);blade.scale.set(.442,.028,.125)
+ part(scull,paddle(high),wood)
  rod(scull,V(1.2,0,0),V(1.91,0,0),.031,wood,.024)
  const hand=group(scull,-.735,.033,0)
  const left=group(boat),digits:T.Group[]=[]
@@ -187,7 +213,12 @@ export function ferryman(boat:T.Group,body:T.Group,head:T.Group,wood:T.Material,
  return (t:number,speaking:boolean,motion:number,tip:T.Vector3,heel:T.Vector3,level=0)=>{
   const hush=beat(t,65,68),sweep=t*1.16
   const action=(1-hush)*(.46+.54*motion)
-  scull.rotation.set(.21*Math.cos(sweep)*action,.43*Math.sin(sweep)*action,-.486+.175*Math.cos(sweep)*action,'YZX')
+  // Square the face for the drive, then feather it on the recovery.
+  // The asymmetric sweep leaves the grip inside the two 37 cm links.
+  const phase=Math.cos(sweep),square=beat(-phase,-.12,.54)
+  // Keep the face partly squared when comfort mode limits wrist travel.
+  const feather=-.92*(1-motion)+(.11-1.45*square)*motion*(1-hush)
+  scull.rotation.set(feather,(.30*Math.sin(sweep)-.117)*action,-.486+.175*phase*action,'YZX')
   scull.localToWorld(tip.set(2.035,0,0))
   scull.localToWorld(heel.set(1.21,0,0))
   const ask=(beat(t,31.9,33)-beat(t,35,36))+(beat(t,59,61)-beat(t,65,66.7))
