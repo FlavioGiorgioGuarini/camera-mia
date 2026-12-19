@@ -252,8 +252,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  const spool=(seconds:number)=>{
   if(reduced)return
   wound=seconds
-  reels[0].rotation.z=seconds*2.88
-  reels[1].rotation.z=seconds*3.71
+  reels.wind(seconds)
  }
  for(const [x,z,width,depth] of [[-.302,-.211,.192,.226],[-.153,-.211,.192,.226],[.015,-.132,.081,.047]])add(desk,new T.PlaneGeometry(width,depth),shadow.material,x,.17286,z).rotation.x=-Math.PI*.5
  const frozen=new Set<T.Object3D>([...Object.values(targets),remote,power,...reels,...boom.moving,...casework.moving,...sets.map(s=>s.pivot),earLead.wire,laptop,mobile.glass,...monitors.moving,...preamp.moving,...deck.moving,keyboardRig.root,keyboardRig.dial,strip,lamp.getObjectByName('Amber uplight')!])

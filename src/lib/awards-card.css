@@ -99,3 +99,44 @@
  .medal-alert strong{font-size:14px}
 }
 @media(prefers-reduced-motion:reduce){.medal-alert,.medal-alert::after,.medal-alert svg{animation:none}}
+
+/* Preserve the playing surface. The centred dialog leaves a 6dvh gutter
+   on either side of the block axis. In a wide room the mixer docks at
+   inline-end and the opposite corner remains free. */
+#card > .medal-alert {
+ top:max(env(safe-area-inset-top),1px);
+ right:max(14px,env(safe-area-inset-right));
+ max-width:calc(100vw - 28px - env(safe-area-inset-left) - env(safe-area-inset-right));
+ padding:0 12px;
+ gap:8px;
+ min-height:0;
+ height:clamp(18px,5.5dvh,42px);
+}
+#card > .medal-alert .medal-icon {width:clamp(16px,4dvh,32px);height:auto;aspect-ratio:1}
+#card > .medal-alert svg {width:76%;height:auto}
+#card > .medal-alert > span + span {display:flex;align-items:center;gap:10px;min-width:0}
+#card > .medal-alert strong {font-size:clamp(13px,2.1dvh,16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:760px),(max-height:520px) {
+ #card > .medal-alert > span + span > span {
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap
+ }
+}
+@media(max-width:1049px) {
+ /* Reserve the notification lane before playing. An unlock must never
+    slide a pad out from under a finger held on the grid. */
+ #card:is([data-item=push],[data-item=volt],[data-item=adam],[data-item=tape]) {
+  --strip:calc(clamp(18px,5.5dvh,42px) + 3px);
+  --edge:calc(env(safe-area-inset-top) + var(--strip));
+  inset-block:var(--edge) env(safe-area-inset-bottom);
+  max-height:min(88dvh,calc(100dvh - var(--edge) - env(safe-area-inset-bottom) - 4px));
+  max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 10px);
+ }
+}
+@media(min-width:1050px) {
+ body:has(#visit[open]):not(:has(#computer[open])) #card:is([data-item=push],[data-item=volt],[data-item=adam],[data-item=tape]) > .medal-alert {
+  top:calc(max(env(safe-area-inset-top),clamp(22px,3vw,45px)) + 58px);
+  right:auto;inset-inline-start:max(3vw,env(safe-area-inset-left),env(safe-area-inset-right));
+  padding:12px 18px;height:auto;gap:14px;max-width:min(370px,40vw)
+ }
+ body:has(#visit[open]) #card:is([data-item=push],[data-item=volt],[data-item=adam],[data-item=tape]) > .medal-alert > span + span {display:grid;gap:3px}
+}

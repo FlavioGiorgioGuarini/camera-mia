@@ -16,6 +16,45 @@ const colors=[0x52f6a0,0x70e09b,0xafecca,0x7aeacb,0x56cff4,0x8aacff,0xb599ff,0xf
 const ink=0x141619,graphite=0x28282a,rubber=0x39383a,shadow=0x09090c
 const white='#e6e5df',dim='#bfbdbc',mint='#99feda'
 
+// One indexed silicone moulding. Each ring gives the inset, height above
+// the backing, corner radius (mm), and transmission. The opaque backing
+// closes the skirt. Preserve the playing surface's original height and throw.
+const backing=1.48,padHeight=5.515-backing,throwMm=1.28
+function membrane(lite:boolean){
+ const steps=lite?2:4,n=4*(steps+1)
+ const profile=[
+  [.19,0,1.58,.12], [0,1.74,1.63,.32],
+  ...(lite?[]:[[.052,2.52,1.59,.42]]),
+  [.38,3.44,1.49,.72],[1.18,3.94,1.13,.94],
+  ...(lite?[]:[[2.46,4.007,1.04,.985]])
+ ]
+ const positions:number[]=[],transmission:number[]=[],triangles:number[]=[]
+ for(const [j,[inset,y,r,tone]] of profile.entries()){
+  for(let corner=0;corner<4;corner++){
+   const x=(corner<2?1:-1)*(13.375-inset-r)
+   const z=(corner===0||corner===3?1:-1)*(9.83-inset-r)
+   for(let k=0;k<=steps;k++){
+    const a=(corner+k/steps)*Math.PI/2,s=Math.sin(a),c=Math.cos(a)
+    positions.push((x+r*s)*mm,y*mm,(z+r*c)*mm)
+    const light=Math.round(255*clamp(tone+(.023*s-.048*c)*(1-tone)))
+    transmission.push(light,light,light)
+    if(j){
+     const i=corner*(steps+1)+k,u=(j-1)*n+i,v=(j-1)*n+(i+1)%n
+     triangles.push(u,v,u+n,v,v+n,u+n)
+    }
+   }
+  }
+ }
+ const apex=positions.length/3,ring=apex-n
+ positions.push(0,padHeight*mm,0);transmission.push(255,255,255)
+ for(let i=0;i<n;i++)triangles.push(ring+i,ring+(i+1)%n,apex)
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+ g.setAttribute('color',new T.Uint8BufferAttribute(transmission,3,true))
+ g.setIndex(triangles);g.computeVertexNormals()
+ return g
+}
+
 function screen(lite:boolean,roomName:string){
  const canvas=document.createElement('canvas'),s=lite?.625:1
  canvas.width=1280*s;canvas.height=224*s
@@ -26,20 +65,23 @@ function screen(lite:boolean,roomName:string){
  // The eight little envelopes represent the gain and occupied steps of each
  // lane. Quantise the meters before the comparison to avoid needless uploads.
  const levels=new Int16Array(8),peaks=new Int16Array(8),patterns=new Int16Array(8)
+ // The pad envelope decays faster than this LCD refreshes. Latch each
+ // row's peak between frames without scheduling any extra texture upload.
+ const pending=new Uint8Array(8)
  const hues=colors.map(c=>'#'+c.toString(16).padStart(6,'0'))
  let elapsed=1,lastBpm=-1,lastColumn=-2
- function redraw(dt:number,values:readonly number[],steps:ReadonlySet<number>,col:number,v:readonly number[],bpm:number){
+ function redraw(dt:number,values:readonly number[],steps:ReadonlySet<number>,col:number,bpm:number){
   elapsed+=dt
   if(elapsed<1/(lite?10:16))return
   let change=lastBpm!==bpm||lastColumn!==col
   for(let i=0;i<8;i++){
-   let peak=0,bits=0
+   let bits=0
    for(let j=0;j<8;j++){
     const n=i*8+j
-    peak=Math.max(peak,v[n]||0)
     if(steps.has(n+1))bits|=1<<j
    }
-   const level=Math.round(clamp(values[i]??.75)*100),meter=Math.round(clamp(peak)*12)
+   const level=Math.round(clamp(values[i]??.75)*100),meter=pending[i]
+   pending[i]=0
    if(levels[i]!==level||peaks[i]!==meter||patterns[i]!==bits)change=true
    levels[i]=level;peaks[i]=meter;patterns[i]=bits
   }
@@ -76,7 +118,7 @@ function screen(lite:boolean,roomName:string){
   }
   map.needsUpdate=true
  }
- return {map,redraw}
+ return {map,redraw,pending}
 }
 
 export function controller(root:T.Group,lite:boolean,roomName:string){
@@ -236,15 +278,8 @@ export function controller(root:T.Group,lite:boolean,roomName:string){
 
  // One hit-testable grid. The rim stays darker than the luminous silicone,
  // with small fixed variations in diffusion between neighbouring pads.
- slab(shadow,-1.06,1.21,59.94,234,.54,175.8,.26)
- const rubberPad=new RoundedBoxGeometry(.02675,.00385,.01966,lite?1:2,.00138)
- const normal=rubberPad.getAttribute('normal'),tone=new Float32Array(3*normal.count)
- for(let i=0;i<normal.count;i++){
-  const factor=.36+.64*Math.max(0,normal.getY(i))
-  tone.set([factor,factor,factor],3*i)
- }
- rubberPad.setAttribute('color',new T.BufferAttribute(tone,3))
- const pads=new T.InstancedMesh(rubberPad,new T.MeshBasicMaterial({vertexColors:true}),64)
+ slab(shadow,lane(3.5),backing-.27,row(3.5),234,.54,175.8,.26)
+ const pads=new T.InstancedMesh(membrane(lite),new T.MeshBasicMaterial({vertexColors:true}),64)
  pads.userData.matrix=true;pads.instanceMatrix.setUsage(T.DynamicDrawUsage);moving.push(pads);root.add(pads)
  const scratch=new T.Matrix4(),rgb=new T.Color(),columnTint=new T.Color(0xffefd7)
  const active=colors.map(c=>new T.Color(c)),idle=active.map(c=>new T.Color(0xbebed9).lerp(c,.13))
@@ -257,7 +292,8 @@ export function controller(root:T.Group,lite:boolean,roomName:string){
    if(Math.abs(gap)>.00001)e.rotation.y=reduced||Math.abs(gap)<.001?angle:e.rotation.y+gap*(1-Math.exp(-dt*21))
   }
   for(let i=0;i<64;i++){
-   const r=i>>3,c=i&7,weight=Math.round(32*clamp(velocity[i]||0))
+   const r=i>>3,c=i&7,pressure=clamp(velocity[i]||0),weight=Math.round(32*pressure)
+   if(pressure)lcd.pending[r]=Math.max(lcd.pending[r],Math.round(12*pressure))
    const enabled=steps.has(i+1),lit=column===c
    const level=weight+(enabled?64:0)+(lit?128:0)
    if(level!==lightCodes[i]){
@@ -271,13 +307,17 @@ export function controller(root:T.Group,lite:boolean,roomName:string){
    const depth=reduced?0:weight
    if(depth!==travel[i]){
     travel[i]=depth
-    scratch.makeTranslation(lane(c)*mm,(3.59-depth*.04)*mm,row(r)*mm)
+    // Compress from the fixed base, with slight lateral expansion. Even
+    // under a full strike the cap stays inside its own hit-test cell.
+    const squeeze=depth/32,spread=1+.009*squeeze
+    scratch.makeScale(spread,1-throwMm*squeeze/padHeight,spread)
+    scratch.setPosition(lane(c)*mm,backing*mm,row(r)*mm)
     pads.setMatrixAt(i,scratch);keysDirty=true
    }
   }
   if(keysDirty)pads.instanceMatrix.needsUpdate=true
   if(ledsDirty&&pads.instanceColor)pads.instanceColor.needsUpdate=true
-  lcd.redraw(dt,values,steps,column,velocity,bpm)
+  lcd.redraw(dt,values,steps,column,bpm)
  }
  update(0,[],new Set(),-1,[],96,true)
  pads.instanceColor?.setUsage(T.DynamicDrawUsage)
