@@ -9,8 +9,9 @@ import {actionAt,bowed,carved,grand,neckBack,noteZ,pit,podium,stand,wind,rise,st
 import {codaStart,pianoNote,quarter} from './theatre-score.ts'
 import {standFinish} from './theatre-stand.ts'
 import {flavioMark,type TheatreCue} from './theatre-cues.ts'
-import {flavioPortrait,readerEyes,readerHead} from './theatre-portrait.ts'
+import {flavioPortrait,portraitEyes,portraitSkin,readerEyes,readerHead,speakingFace} from './theatre-portrait.ts'
 import {concertCoat,deskHead} from './theatre-desks.ts'
+import {soloJacket} from './theatre-tailoring.ts'
 import {chamberLips,chamberNeck} from './theatre-chamber.ts'
 
 const {sin,cos,PI}=Math,tau=PI*2
@@ -32,33 +33,16 @@ function chair(){
  }
  return carved(p)
 }
-function jacket(high:boolean,solo=false,guest=false){
+function guestJacket(high:boolean){
  const b=new Plate()
  b.shell([[.392,.103,.08],[.438,.183,.134],[.599,.157,.115],[.797,.146,.114,.01],[.894,.195,.114,.02],[.968,.213,.088,.012],[1.025,.082,.07]],0x26232a,0,high?13:8)
- b.tube([0,.765,.127],[0,1.016,.091],.008,guest?0x175659:solo?0x4b3546:shirt,0,.077)
+ b.tube([0,.765,.127],[0,1.016,.091],.008,0x175659,0,.077)
  for(const s of [-1,1]){
-  b.tube([s*.006,.761,.136],[s*.128,.974,.075],.009,solo?0x41323e:lapel,0,.033,6)
-  if(guest){
-   b.cable([[0,.771,.146],[s*.074,.894,.133],[s*.134,.967,.104],[s*.09,1.006,.059]],.0026,0x68b4ac,0,9,4)
-  }else if(solo){
-   b.cable([[0,.771,.146],[s*.074,.894,.133],[s*.134,.967,.104],[s*.09,1.006,.059]],.0026,0xcfa26e,0,9,4)
-   b.cable([[0,.96,.175],[s*.048,.978,.159],[s*.075,1.029,.064],[s*.058,1.061,.012]],.0028,brass,0,11,4)
-   b.oval(s*.16,.945,.083,.061,.041,.018,0x382d3a,0,7)
-  }else{
-   b.tube([0,.971,.154],[s*.057,.968,.147],.012,ink,0,.024,5)
-   b.tube([s*.036,.991,.139],[s*.108,1.026,.018],.02,shirt,0,.014,5)
-  }
+  b.tube([s*.006,.761,.136],[s*.128,.974,.075],.009,lapel,0,.033,6)
+  b.cable([[0,.771,.146],[s*.074,.894,.133],[s*.134,.967,.104],[s*.09,1.006,.059]],.0026,0x68b4ac,0,9,4)
  }
- if(guest){
-  b.hoop(.134,.936,.115,.014,.0024,brass,0,0,0,12)
-  b.oval(.134,.936,.116,.008,.008,.005,0x6cdac6)
- }else if(solo){
-  b.oval(0,.944,.176,.009,.018,.006,0xc7e3cf,0,8)
-  b.hoop(0,.944,.172,.013,.002,brass,0,0,0,9)
- }else{
-  b.box(-.119,.869,.113,.053,.015,.017,shirt,0,.091)
-  b.box(-.119,.859,.117,.077,.012,.02,lapel,0,.091)
- }
+ b.hoop(.134,.936,.115,.014,.0024,brass,0,0,0,12)
+ b.oval(.134,.936,.116,.008,.008,.005,0x6cdac6)
  for(let i=0;i<3;i++)b.box(0,.66+i*.054,.121,.011,.011,.014,brass)
  return carved(b)
 }
@@ -654,7 +638,7 @@ export function theatreFlavio(parent:T.Object3D,high:boolean,reduced:boolean){
   const mesh=new T.Mesh(geometry,material);parent.add(mesh);return mesh
  }
  const perform=flavioPortrait(root,face,high,flavioMark.y)
- part(root,jacket(high,false,true)).position.y=.501
+ part(root,guestJacket(high)).position.y=.501
  const leg=lower(true)
  const top=sleeveShape(false,high),cuff=sleeveShape(true,high)
  const sides=[-1,1].map(s=>{
@@ -851,19 +835,25 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const tailcoat=batch('Frac',tails(high),1)
  const wand=batch('Direzione · presa',baton(high,skins[2]),1)
  const conduct=conductingFrame()
- const silk=batch('Primo violino · seta',jacket(high,true),1)
+ const silk=batch('Primo violino · seta',soloJacket(high),1)
  const faces=skins.map((tone,i)=>batch('Ritratti · '+(i+1),deskHead(i,tone,hair[i],high),Math.ceil(n/6)))
  // These four portraits are the only faces seen close up. Keep all other
  // chairs instanced in six groups, and leave the audience geometry untouched.
  const portraits=new Map<number,T.InstancedMesh>()
  for(const [index,name] of [[0,'Primo violoncello'],[1,'Primo violino'],[2,'Direttore'],[5,'Secondo violoncello']] as const){
-  portraits.set(index,batch(name,index===1?readerHead(high,true):stagePortrait(index,high),1))
+  portraits.set(index,batch(name,index===1?readerHead(high,true):stagePortrait(index,high),1,cast,index===1?portraitSkin():satin))
  }
  const eyes=batch('Sguardi',farGaze(),n)
- const soloEyes=batch('Primo violino · sguardo',readerEyes(),1)
+ const articulate=speakingFace(portraits.get(1)!)
+ const soloEyes=portraitEyes(high)
+ soloEyes.mesh.name='Primo violino · sguardo'
+ soloEyes.mesh.matrixAutoUpdate=false
+ cast.add(soloEyes.mesh)
  const pupils=batch('Iridi',iris(high),portraits.size*2,cast,cornea())
  const lids=batch('Palpebre',lashes(high),portraits.size*2)
- const mouths=batch('Labiale',new T.SphereGeometry(1,6,4),n,cast,warm)
+ // The first violin has sculpted lips. For the other desks the back of
+ // the lip is buried in the face. Keep only the forward half of the sphere.
+ const mouths=batch('Labiale',new T.SphereGeometry(1,3,4,0,PI),n-1,cast,warm)
  // The front of a six-sided equator is a chord, not the unit radius.
  const lipPlane=.095+.006*cos(PI/6)
  const hands=batch('Mani',distantHand(),n*2)
@@ -892,7 +882,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const pivot=new T.Matrix4(),torso=new T.Matrix4(),pose=new T.Euler(0,0,0,'YXZ')
  const headSpace=new T.Matrix4(),mount=new T.Matrix4(),frogSpace=new T.Matrix4()
  const flex=new T.Matrix4()
- const endPin=new T.Vector3(),lean=new T.Euler(0,0,0,'YXZ')
+ const endPin=new T.Vector3(),chin=new T.Vector3(),lean=new T.Euler(0,0,0,'YXZ')
  // Each close-up string runs bridge–finger–nut, in the instrument's
  // coordinates. Keep the instance order fixed for tinting and scrub seeks.
  function wire(x0:number,y0:number,z0:number,x1:number,y1:number,z1:number,tone:number){
@@ -952,7 +942,10 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
   recolor=previousCast!==visible
   previousCast=visible
   const movement=reduced?.26:1
-  const reply=cue?.speaker==='violinist'?voice:0
+  const answering=cue?.speaker==='violinist'
+  const reply=answering?clamp(voice,0,1):0
+  const lowered=returning?1-ease(age,codaStart+.24,codaStart+1.32):
+   Number(phase==='incident'||phase==='montage'||phase==='search'||phase==='lost')
   for(const mesh of dynamic)mesh.count=0
   for(const p of players){
    const {role,index,space,style,lift}=p
@@ -997,6 +990,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
    const start=returning?1-ease(age,codaStart+3.41,codaStart+4.4):ease(beat,entry-.34+lag,entry+lag)
    const delay=low?2.16:bow?1.13:.46
    const stop=alarm?ease(age,delay+lag,delay+.61+lag):0
+   const release=role==='violin'?(alarm?stop:lowered):0
    const energy=playing?start:frozen&&!keys?1-stop:returning&&(bow||lead)?.24:0
    const pulse=sin((beat-lag)*PI)
    const raised=index===0?(phase==='seat'?ease(age,.33,1.75):phase==='concert'?1-ease(beat,3.47,4):phase==='resolve'?sin(PI*clamp(age/1.76,0,1)):0):0
@@ -1023,19 +1017,38 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
     }
     const body=lead?torso:space
     place(lead?tailcoat:index===1?silk:shells,body,0,h,forward,0,0,0,style%2?.94:1,1,1)
-    const nod=.067+(keys?.212:0)+(pulse*.061*energy+words*.051)*movement+(cello?.12*(1-watch)+.042*phrase:0)
+    const nod=.067+(keys?.212:0)+(pulse*.061*energy+(reduced?0:words*.051))*movement+(cello?.12*(1-watch)+.042*phrase:0)
     const turn=(bow&&!low?.16*energy:0)+sin(t*.72)*.045*movement+glance*(reduced?.57:1)+(cello?.14-.38*watch:0)
     const cant=cello?.06+.051*phrase:bow&&!low?-.062-.148*energy:0
     const portrait=portraits.get(index)
-    place(portrait??faces[style],body,cello?-.019-.012*phrase:0,(cello?1.228:1.246)+h,.047+forward,nod,turn,cant)
+    if(index===1){
+     // Keep the nape in the collar as she inclines towards the violin.
+     const yaw=T.MathUtils.lerp(.49+.046*sin(t*.72)*movement,turn,release)
+     const roll=T.MathUtils.lerp(-.09-.04*energy*movement,cant,release)
+     pose.set(nod,yaw,roll)
+     tip.set(0,.214,.013).applyEuler(pose)
+     tip.y+=1.032+h;tip.z+=.02+forward
+     chin.set(0,-.127,.064).applyEuler(pose).add(tip)
+     place(portrait!,body,tip.x,tip.y,tip.z,nod,yaw,roll)
+    }else place(portrait??faces[style],body,cello?-.019-.012*phrase:0,(cello?1.228:1.246)+h,.047+forward,nod,turn,cant)
     headSpace.copy(basis)
     const cycle=(t+p.phase)*.784+.29*sin(t*.61),blink=Math.abs(sin(cycle))
     const open=ease(blink,0,.074)
     if(index===1){
-     // Keep the entire almond on the socket, including in the three-quarter
-     // reply. The original turn and the baton cue drive a small fixation.
-     const focus=.00122*glance+movement*.00033*sin(t*1.84)
-     place(soloEyes,headSpace,focus,eyeY-.00054+.00079*words,.093,0,0,0,1,.053+.947*open,1)
+     // Look to the lid just before turning. On the second line the eyes
+     // follow the two figures in the aisle. Use the cut clock for seeks.
+     const shift=alarm?ease(age,10.05,10.16):ease(age,30.54,30.67)
+     const fixation=answering?(alarm?.00153:.00108)*(1-2*shift):0
+     const aperture=reduced?1:ease(blink,.014,sin(2*cycle)>0?.103:.061)
+     const stress=answering?(alarm?.69:.37)+.19*words:0
+     const round=reduced?0:clamp(timbre,-1,1)*ease(words,.025,.57)
+     articulate(words,reduced?0:stress,1-aperture,round)
+     soloEyes.mesh.matrix.copy(headSpace)
+     soloEyes.mesh.matrixWorldNeedsUpdate=true
+     soloEyes.mesh.visible=aperture>.001
+     soloEyes.opening.value=aperture
+     if(reduced)soloEyes.focus.set(0,0)
+     else soloEyes.focus.set(.00122*glance+fixation+.00033*sin(t*1.84),-.00054+.00079*words)
     }else if(portrait){
      // The first desk watches the baton, then looks down at the strings.
      // A short fixation precedes the violinist's answer. The eyelid, not
@@ -1060,11 +1073,10 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
       place(lids,headSpace,s*.034,eyeY,eyeZ,.476-(.815-.091*reading)*aperture-.035*words,s*.3,0,1,1,1,skins[style])
      }
     }else place(eyes,headSpace,.0004*sin(t)+.0009*glance,eyeY,.096,0,0,0,1,.07+.93*open,1)
-    place(mouths,headSpace,0,-.083-.004*words,.095,0,0,0,.019-.004*words,.0028+.009*words,.006,0x5e2725)
+    if(index!==1)place(mouths,headSpace,0,-.083,.095,0,0,0,.019,.0028,.006,0x5e2725)
    }
    if(bow){
     const size=low?(lift?1.46:1):violinScale
-    const release=(alarm?stop:phase==='incident'?1:0)*(low?0:1)
     const y=low?.579+1.05*lift:1.074-.178*release
     const yaw=low?-.08:.578+PI-.222*release
     const pitch=low?(lift?-.144:-.224):-1.543-.13*release
@@ -1074,7 +1086,14 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
      lean.set(-.303+.015*phrase,yaw+.046*phrase,-.223-.009*(index%3)+.018*phrase)
      endPin.set(0,.37,0).applyEuler(lean)
      place(index<2?principal:strings,space,endPin.x,.211+endPin.y,.418+endPin.z,lean.x,lean.y,lean.z)
-    }else place(index<2?principal:strings,space,low?0:.117,y,low?.238:.19+.075*release,pitch,yaw,low?-.066:.012,size,size,size)
+    }else if(index===1){
+     // Carry the bridge, bow and both hands with the soundbox. Fit the
+     // chin to the bass side of the lower bout, clear of the tailpiece.
+     lean.set(pitch,yaw,.012)
+     tip.set(.095,-.351,.0747).multiplyScalar(size).applyEuler(lean)
+     chin.sub(tip).lerp(bend.set(.117,y,.265),release)
+     place(principal,space,chin.x,chin.y,chin.z,pitch,yaw,.012,size,size,size)
+    }else place(strings,space,low?0:.117,y,low?.238:.19+.075*release,pitch,yaw,low?-.066:.012,size,size,size)
     mount.copy(basis)
     const bowBeat=bowPhase(beat,low)
     const strokeAngle=PI*((alarm?bowPhase(19.999,low)+age/quarter:bowBeat)-lag)

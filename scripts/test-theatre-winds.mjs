@@ -36,6 +36,8 @@ for(const high of [false,true])for(const reduced of [false,true]){
  const get=name=>scene.getObjectByName(name)
  const sticks=get('Bacchette'),felt=get('Feltri'),heads=get('Timpani')
  const mouths=get('Labiale'),hands=get('Mani'),cuffs=get('Polsini')
+ // Chair 1 has her own articulated mouth, before all the wind desks.
+ const lipsOf=player=>matrix(mouths,player-1)
  const front=Math.max(...Array.from({length:mouths.geometry.attributes.position.count},(_,i)=>mouths.geometry.attributes.position.getZ(i)))
  const {position,finish}=heads.geometry.attributes
  let skin=0
@@ -67,7 +69,7 @@ for(const high of [false,true])for(const reduced of [false,true]){
    for(let i=0;i<wind.count;i++){
     const player=index+i+(name==='Ottoni'&&i>=3?2:0)
     const instrument=matrix(wind,i)
-    lip=Math.max(lip,near(at(matrix(mouths,player),0,0,front),at(instrument,...contact)))
+    lip=Math.max(lip,near(at(lipsOf(player),0,0,front),at(instrument,...contact)))
     for(let s=0;s<2;s++){
      const palm=matrix(hands,36+2*(player-30)+s)
      heel=Math.max(heel,near(at(palm),at(matrix(cuffs,player*2+s),0,.5)))
@@ -107,7 +109,7 @@ for(const high of [false,true])for(const reduced of [false,true]){
  assert.equal(hands.count,0)
  drums(-1,true)
  render(0,'alarm',4,true)
- assert(near(at(matrix(mouths,30),0,0,front),at(matrix(get('Flauti'),0),...families[0][2]))>.2)
+ assert(near(at(lipsOf(30),0,0,front),at(matrix(get('Flauti'),0),...families[0][2]))>.2)
 }
 console.log('Maximum distances in mm',Object.fromEntries(Object.entries({lip,hand,heel,stick,impact,grip}).map(([k,v])=>[k,v*1000])))
 assert(lip<.000003&&hand<.002&&heel<.00151)

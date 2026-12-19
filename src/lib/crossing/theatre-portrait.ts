@@ -252,7 +252,7 @@ function lips(b:Sculpt,high:boolean,female:boolean){
    const x=.0251*t
    const border=upper?.0042+.0025*bell(a-.29,.172):.00645
    const y=-.082-.00217*a*a+(upper?1:-1)*(.00071+v*border)*width
-   // The spectator's existing speech mesh must clear both vermilion edges.
+   // The vermilion edges sit just in front of the oral cavity.
    const z=T.MathUtils.lerp((female?.09917:.1013)-.0074*t*t,front(x,y,female)-.00037,v)+
     (female?(upper?.00159:.00098):.00313)*sin(v*PI)*width
    shade.copy(red).lerp(deep,.31*a+.32*(1-v)+(upper?.15:0))
@@ -383,20 +383,32 @@ function neck(b:Sculpt,female:boolean,solo=false){
  })
 }
 function headGeometry(high:boolean,female:boolean,solo=false){
- const reader=female&&!solo
- const b=sculpt(!female||reader)
+ const b=sculpt(true)
  features(b,high,female,solo)
  for(const s of [-1,1])eyelids(b,s,high,female,solo)
  lips(b,high,female)
- // Her entire face occupies a single instanced draw, including the teeth.
- if(reader)mouthInterior(b,high,true)
+ // Both speaking women use one instanced draw, including their teeth.
+ if(female)mouthInterior(b,high,true)
  hair(b,high,female,solo)
  if(female)neck(b,true,solo)
  return b.finish()
 }
 export const readerHead=(high:boolean,solo=false)=>headGeometry(high,true,solo)
 
-function cornea(high:boolean){
+// A speaking portrait has a single instance. Keep the weights local to
+// that actor and avoid a texture upload when returning to the same pose.
+export function speakingFace(speaker:T.InstancedMesh){
+ const expression=new T.Mesh(speaker.geometry,speaker.material)
+ const weights=expression.morphTargetInfluences!
+ return (jaw:number,brow:number,lids:number,round:number)=>{
+  if(speaker.morphTexture&&weights[0]===jaw&&weights[1]===brow&&weights[2]===lids&&weights[3]===round)return
+  weights[0]=jaw;weights[1]=brow;weights[2]=lids;weights[3]=round
+  speaker.setMorphAt(0,expression)
+  speaker.morphTexture!.needsUpdate=true
+ }
+}
+
+export function portraitEyes(high:boolean){
  const b=sculpt()
  for(const s of [-1,1]){
   b.strip(high?24:16,6,(u,v)=>{
@@ -459,8 +471,9 @@ function collar(){
  return b.finish()
 }
 
-export function flavioPortrait(root:T.Group,face:T.Group,high:boolean,mark:number){
+export function portraitSkin(bearded=false){
  const skin=new T.MeshStandardMaterial({vertexColors:true,roughness:.64})
+ if(bearded)skin.defines={...skin.defines,BEARD:1}
  skin.onBeforeCompile=shader=>{
   const varying='varying vec3 localSkin;\nvarying vec2 comb;\n'
   shader.vertexShader=varying+shader.vertexShader.replace(
@@ -471,8 +484,12 @@ export function flavioPortrait(root:T.Group,face:T.Group,high:boolean,mark:numbe
     float exposed=smoothstep(.17,.43,diffuseColor.r);
     vec3 pores=fract(localSkin*vec3(891.,673.,593.));
     float stipple=fract(dot(pores,pores.yzx+13.72));
+    #ifdef BEARD
     float beard=(1.-smoothstep(-.105,-.077,localSkin.y-.25*abs(localSkin.x)))*
       smoothstep(-.14,-.121,localSkin.y);
+    #else
+    float beard=0.;
+    #endif
     diffuseColor.rgb*=1.+(stipple-.5)*(.051+.183*beard)*exposed;
     vec2 side=vec2(abs(localSkin.x),localSkin.y);
     float plane=smoothstep(.058,.081,localSkin.z);
@@ -498,9 +515,14 @@ export function flavioPortrait(root:T.Group,face:T.Group,high:boolean,mark:numbe
     outgoingLight+=vec3(.036,.024,.017)*sheen*sheen*hairMask*(1.+.45*locks);
     #include <opaque_fragment>`)
  }
+ return skin
+}
+
+export function flavioPortrait(root:T.Group,face:T.Group,high:boolean,mark:number){
+ const skin=portraitSkin(true)
  const head=new T.Mesh(headGeometry(high,false),skin)
  head.name='Flavio · lineamenti'
- const eyes=cornea(high)
+ const eyes=portraitEyes(high)
  eyes.mesh.name='Flavio · sguardo'
  const mouth=new T.Mesh(speakingMouth(high),new T.MeshStandardMaterial({roughness:.51,vertexColors:true}))
  mouth.name='Flavio · labiale'

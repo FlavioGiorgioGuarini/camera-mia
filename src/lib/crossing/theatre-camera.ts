@@ -32,8 +32,13 @@ export function theatreCamera(w:World,phase:Phase,t:number,cue=cueAt(phase,t)){
     const x=-seatX(0),z=seats[0].z
     return shot(x+.19,1.26,z-distance,x,1.19,z)
    }
-   // Leave the lowered violin and the bow above the subtitle band.
-   case 'violinist':return shot(-1.04,2.49,-14.94+distance+.45,-1.29,2.218,-14.94)
+   case 'violinist':{
+    // On wide screens frame the bridge above the caption band. Move to
+    // the other side of the bow in the reverse shot, leaving the piano clear.
+    const landscape=blend(lens.aspect,1,1.8)
+    const x=phase==='alarm'?-1.035:-1.31
+    return shot(x,2.39,-14.94+distance+.42+.29*landscape,-1.22,2.218-.082*landscape,-14.94)
+   }
    case 'maskLeft':case 'maskRight':{
     // Keep the glove above the dialogue on wide displays, without
     // moving the lens away from the character's line of sight.

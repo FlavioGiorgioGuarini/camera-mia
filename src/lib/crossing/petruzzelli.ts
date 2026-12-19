@@ -150,10 +150,10 @@ export function create(w:World,resume?:unknown):Level{
   const cue=cueAt(p,age)
   const voice=cue&&cue.speaker!=='maskLeft'&&cue.speaker!=='maskRight'?
    w.audio?.linePower?.(cue.key)??articulation(cue,age):0
-  const timbre=(cue?.speaker==='flavio'||cue?.speaker==='stalls')&&voice>.025&&!w.reduced?w.audio?.lineTimbre?.(cue.key):0
+  const timbre=cue&&voice>.025&&!w.reduced?w.audio?.lineTimbre?.(cue.key):0
   crowd(p,age,empty,audienceTime,cue?.speaker==='stalls'?voice:0,frustum,w.mild,aftermath,gateClock(p,age,s.remaining),timbre)
   const music=p==='concert'?age:p==='seat'||p==='foyer'?0:p==='resolve'?Math.max(0,age-8):15
-  players(music,p,age,!empty,cue,voice,frustum,cue?.speaker==='flavio'?timbre:0)
+  players(music,p,age,!empty,cue,voice,frustum,timbre)
  }
  function move(f:Frame){
   const n=Math.max(1,Math.hypot(f.right,f.forward))

@@ -5,6 +5,71 @@ import {carved} from './theatre-instruments.ts'
 
 const {sin,cos,PI,min,max,sqrt}=Math
 
+// The first violin wears a plum velvet coat. Cut the shawl lapels and
+// their gold cord on the same rings as the bodice, so they cannot float in
+// the oblique shots. Measurements are in mm, from the seat to the collar.
+export function soloJacket(high:boolean){
+ const rows=[
+  [396,145,98,-2],[417,179,128,-3],[487,174,128,-6],
+  [582,158,115,0],[646,149,112,1],[704,148,111,1],
+  [751,153,115,4],[781,162,119,6],[834,174,127,11],
+  [887,191,134,11],[921,202,126,11],[944,213,110,13],
+  [966,215,97,13],[991,184,86,10],[1016,126,72,8],
+  [1028,87,68,9],[1033,86,69,9],[1051,78,67,10],[1055,72,63,10]
+ ]
+ const n=high?24:16,cloth=0x251e29,brass=0xc99a60
+ const b=new Plate()
+ b.shell(rows.map(row=>row.map(v=>v*.001)),cloth,0,n)
+ const body=carved(b),p=body.getAttribute('position'),c=body.getAttribute('color')
+ const tone=new T.Color()
+ for(let i=0;i<p.count;i++){
+  const y=p.getY(i),x=p.getX(i),z=p.getZ(i),a=i%n*2*PI/n
+  const flare=T.MathUtils.smoothstep(.67-y,0,.26)
+  const gather=sin(5*a+11*y)*flare
+  const collar=y>1.026
+  const opening=z>0&&y>.745&&Math.abs(x)<.012+.24*(y-.745)
+  const seam=collar&&y<1.035
+  const shade=(.81+.14*cos(a*6)+.13*gather)*(y<.404?.42:1)
+  tone.setHex(seam?brass:collar?0x492c43:opening?0x683f55:cloth).multiplyScalar(shade)
+  c.setXYZ(i,tone.r,tone.g,tone.b)
+  p.setZ(i,z+.012*gather)
+ }
+ body.computeVertexNormals()
+ const trim=new Plate(),pos:number[]=[],tri:number[]=[],col:number[]=[]
+ for(const side of [-1,1]){
+  for(let i=6;i<=15;i++){
+   const [y,w,r,centre]=rows[i],u=(y-751)/277
+   const inner=u*62,span=min(w-inner-5,11+24*sin(u*PI*.78)+17*sin(u*PI)**6)
+   for(let j=0;j<=4;j++){
+    const x=inner+[0,3,6,.64*span,span][j]*(i===6?.45:1)
+    const front=centre+r*sqrt(1-(x/w)**2)
+    const z=front+[2,5,4,8,-2][j]
+    pos.push(side*x*.001,y*.001,z*.001)
+    tone.setHex([0x856041,0xe3bd86,0x523345,0x644059,0x281925][j])
+    col.push(tone.r,tone.g,tone.b)
+    if(j&&i>6){
+     const v=pos.length/3-1
+     if(side>0)tri.push(v-6,v-5,v-1,v-1,v-5,v)
+     else tri.push(v-6,v-1,v-5,v-1,v,v-5)
+    }
+   }
+  }
+ }
+ const folds=new T.BufferGeometry()
+ folds.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ folds.setAttribute('color',new T.Float32BufferAttribute(col,3))
+ folds.setIndex(tri);folds.computeVertexNormals()
+ // Curved clasp, gilded bezel and cabochon at the throat.
+ trim.hoop(0,.944,.124,.015,.003,brass,0,.5,0,high?14:10)
+ trim.oval(0,.944,.125,.014,.017,.007,0x55c4ae,0,high?10:7)
+ for(const [y,z] of [[.704,.112],[.646,.113],[.582,.115]]){
+  trim.oval(0,y,z,.009,.009,.004,brass,0,6)
+ }
+ const parts=[body,folds,carved(trim)],coat=mergeGeometries(parts)
+ for(const part of parts)part.dispose()
+ return coat
+}
+
 // Back, waist, shoulder blades and a turned collar, all in coat space.
 // The two shallow darts are tinted into the cloth instead of separate tubes.
 export function jacket(high:boolean){

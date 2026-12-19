@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {theatreCamera} from '../src/lib/crossing/theatre-camera.ts'
 import {theatrePlayers} from '../src/lib/crossing/theatre-players.ts'
+import {codaStart} from '../src/lib/crossing/theatre-score.ts'
 import {theatreAudience} from '../src/lib/crossing/theatre-audience.ts'
 import {contacts,aisleTime,distanceRun,gateClock} from '../src/lib/crossing/theatre-portal.ts'
 import {performanceState,budgetMs,duration} from '../src/lib/crossing/theatre-state.ts'
@@ -67,6 +68,11 @@ for(const reduced of [false,true]){
    if(flavio.visible)face.getWorldPosition(target)
    else if(speaker==='violinist'||speaker==='stalls'){
     const actor=speaker==='violinist'?violin:stalls.children[1]
+    if(reduced&&speaker==='violinist'){
+     const pose=new T.Mesh(violin.geometry)
+     violin.getMorphAt(0,pose)
+     assert.deepEqual(pose.morphTargetInfluences.slice(1),[0,0,0])
+    }
     actor.getMatrixAt(0,matrix)
     target.setFromMatrixPosition(matrix)
    }else target.set(speaker==='maskLeft'?-3.2:3.2,2.92,-13.38)
@@ -191,3 +197,86 @@ for(const reduced of [false,true]){
 }
 console.log('PASS · theatre portal, ten survivors, two empty chairs, search caching, comfort, seek and standalone tour')
 console.log('PASS · theatre speakers, 14 languages, portrait and landscape, reduced motion and reverse shots')
+
+// Inspect the rendered surfaces, including the actual deformed mouth. A
+// changing morph weight alone would not reveal a sealed lip or a floating head.
+for(const high of [false,true]){
+ const scene=new T.Scene(),render=theatrePlayers(scene,high)
+ const face=scene.getObjectByName('Primo violino'),eyes=scene.getObjectByName('Primo violino · sguardo')
+ const jacket=scene.getObjectByName('Primo violino · seta'),instrument=scene.getObjectByName('Archi · tavola armonica')
+ for(const a of Object.values(jacket.geometry.attributes))assert(a.array.every(Number.isFinite),'finite lapels')
+ const skin=new T.Mesh(face.geometry),table=new T.Mesh(instrument.geometry)
+ const head=new T.Matrix4(),torso=new T.Matrix4(),body=new T.Matrix4()
+ const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-1)),c=new T.Color()
+ function teeth(){
+  let count=0
+  for(let mm=78;mm<=98;mm+=.5){
+   ray.ray.origin.set(0,-mm/1000,.3)
+   const [hit]=ray.intersectObject(skin)
+   assert(hit)
+   const pigment=c.fromBufferAttribute(skin.geometry.attributes.color,hit.face.a).getHex()
+   if(pigment===0xd8b598||pigment===0xaa7d69)count++
+  }
+  return count
+ }
+ function separation(){
+  face.getMatrixAt(0,head)
+  jacket.getMatrixAt(0,torso)
+  instrument.getMatrixAt(1,body)
+  const nape=new T.Vector3(0,-.214,-.013).applyMatrix4(head).applyMatrix4(torso.invert())
+  assert(nape.distanceTo(new T.Vector3(0,1.032,.02))<1e-5,'neck moved out of the collar')
+  const chin=new T.Vector3(0,-.127,.064).applyMatrix4(head)
+  return chin.distanceTo(new T.Vector3(.095,-.351,.0747).applyMatrix4(body))
+ }
+ const points=face.geometry.attributes.position,chin=[]
+ for(let i=0;i<points.count;i++){
+  const v=new T.Vector3().fromBufferAttribute(points,i)
+  if(v.y<=-.108&&v.y>=-.128&&v.z>=.017)chin.push(v)
+ }
+ const gaps=[],q=new T.Vector3()
+ for(let f=0;f<=120;f++){
+  const t=f/8
+  render(t,'concert',t,true)
+  assert(separation()<1e-5)
+  const rel=body.invert().multiply(head)
+  let gap=Infinity
+  for(const p of chin){
+   q.copy(p).applyMatrix4(rel)
+   if(q.y>=-.1)continue
+   ray.ray.origin.set(q.x,q.y,.3)
+   const [hit]=ray.intersectObject(table)
+   if(hit)gap=Math.min(gap,(q.z-hit.point.z)*466)
+  }
+  assert(gap>=0&&gap<2.5,'chin to soundboard at '+t+' s: '+gap+' mm')
+  gaps.push(gap)
+ }
+ for(const [phase,t] of [['alarm',10],['incident',29]]){
+  const cue=at(phase,t)
+  const say=()=>render(15,phase,t,true,cue,1,undefined,-1)
+  say()
+  assert(separation()>.14)
+  face.getMorphAt(0,skin)
+  const [jaw,brow,lid,round]=skin.morphTargetInfluences
+  assert(jaw===1&&brow>.3&&round===-1)
+  assert(Math.abs(eyes.material.uniforms.opening.value+lid-1)<1e-6)
+  assert(teeth()>3,'teeth visible through open lips')
+  const version=face.morphTexture.version
+  say()
+  assert.equal(face.morphTexture.version,version)
+  for(const [fov,aspect] of [[68,16/9],[79,390/844]]){
+   const camera=new T.PerspectiveCamera(fov,aspect,.04,350)
+   theatreCamera({camera,reduced:false},phase,t,cue)
+   camera.updateMatrixWorld()
+   const bridge=new T.Vector3(0,-.064,.15).applyMatrix4(body).project(camera)
+   assert(Math.abs(bridge.x)<1&&bridge.y>-.2&&bridge.y<1&&Math.abs(bridge.z)<1,'bridge behind subtitles')
+  }
+  render(15,phase,t,true,cue,0)
+  face.getMorphAt(0,skin)
+  assert.equal(teeth(),0)
+ }
+ render(15,'search',4,true)
+ assert(separation()>.14)
+ render(15,'resolve',codaStart+1.32,true)
+ assert(separation()<1e-5,'instrument ready for the reprise')
+ console.log('PASS · first violin',high?'high':'low',gaps.length,'poses, chin clearance (mm)',Math.min(...gaps).toFixed(2),Math.max(...gaps).toFixed(2))
+}

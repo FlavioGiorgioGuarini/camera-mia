@@ -4,6 +4,7 @@ import {face as portrait,mane,portraitPrint,sitterHead} from './theatre-sitters.
 import {contact,upholstery} from './theatre-ornaments.ts'
 import {carved} from './theatre-instruments.ts'
 import {head,gaze,hand} from './theatre-players.ts'
+import {speakingFace} from './theatre-portrait.ts'
 import {eveningWear,frostEdge,jacket,tailoring} from './theatre-tailoring.ts'
 import {aisleLeg,aisleWave} from './theatre-gait.ts'
 import {readerGesture} from './theatre-gesture.ts'
@@ -569,15 +570,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
  eyes.name='IX · Sguardi'
  // Style 1 has one instance. Update its four facial weights only when
  // the expression changes, leaving the other eleven readers rigid.
- const speaker=portraits[1]
- const expression=new T.Mesh(speaker.geometry,clothes)
- const weights=expression.morphTargetInfluences!
- function articulate(jaw:number,brow:number,lids:number,round:number){
-  if(speaker.morphTexture&&weights[0]===jaw&&weights[1]===brow&&weights[2]===lids&&weights[3]===round)return
-  weights[0]=jaw;weights[1]=brow;weights[2]=lids;weights[3]=round
-  speaker.setMorphAt(0,expression)
-  speaker.morphTexture!.needsUpdate=true
- }
+ const articulate=speakingFace(portraits[1])
  const joint=batch(row,new T.SphereGeometry(1,high?7:6,4),12*6,cloth)
  joint.name='IX · Articolazioni'
  const last=new Plate(),shoeSides=high?12:8
