@@ -38,6 +38,16 @@ try{
    chapter:2,data:{area:'store',food:0,cups:0,meters:0,hp:1200,count:0,bells:0}
   }))
   window.losses=0
+  window.inputLog=[]
+  for(const name of ['pointerdown','pointerup','pointercancel','click']){
+   window.addEventListener(name,e=>{
+    const stage=document.querySelector('.cr-ui')?.dataset
+    if(!stage)return
+    const b=e.target.closest('button')
+    window.inputLog.push([name,b?.textContent||e.target.tagName,e.pointerType,Math.round(e.timeStamp),stage.rmGarage,stage.rmBoarding].join(' '))
+    if(window.inputLog.length>20)window.inputLog.shift()
+   },true)
+  }
   window.addEventListener('webglcontextlost',()=>window.losses++,true)
   if(checkDisk){
    const original=Cache.prototype.put
@@ -52,6 +62,19 @@ try{
    }
   }
  },slowDisk)
+ async function checkLift(open=true){
+  try{
+   if(open)await page.locator('[data-rm-boarding=open]').waitFor()
+   else await page.locator('[data-rm-boarding]').waitFor({state:'attached',timeout:12000})
+  }catch(error){
+   console.error('Lift trace',await page.evaluate(()=>({
+    events:window.inputLog,panel:document.querySelector('.rm-panel')?.innerText,
+    stage:{...document.querySelector('.cr-ui')?.dataset},objective:document.querySelector('.cr-objective')?.textContent,
+    action:document.querySelector('.cr-use')?.textContent
+   })),errors,garage.slice(-5))
+   throw error
+  }
+ }
  await page.goto(new URL('en/',site).href,{waitUntil:'domcontentloaded'})
  await resume()
  await objective.filter({hasText:'0/3'}).waitFor()
@@ -61,8 +84,21 @@ try{
  await page.locator('[data-scene=pause] .cr-main').tap()
  await use.tap()
  await page.locator('[data-rm-garage=pin]').waitFor()
+ // Neither a cancellation nor a release outside the button enters a digit.
+ await option(2).evaluate(b=>{
+  const {left,top}=b.getBoundingClientRect()
+  function send(type,x=left+5){
+   b.dispatchEvent(new PointerEvent(type,{pointerType:'touch',pointerId:45,isPrimary:true,clientX:x,clientY:top+5}))
+  }
+  send('pointerdown');send('pointercancel');send('pointerup')
+  send('pointerdown');send('pointerup',left-5)
+ })
+ assert.equal(await page.locator('.rm-panel strong').textContent(),'––––––')
+ // The OS can consume a compatibility click after delivering pointerup.
+ // Exercise this on the first repeated number, without slowing down input.
+ await option(1).evaluate(b=>b.addEventListener('touchend',e=>e.preventDefault(),{once:true,passive:false}))
  for(const digit of '141103')await option(digit==='0'?11:+digit).tap()
- await page.locator('[data-rm-boarding]').waitFor({state:'attached'})
+ await checkLift(false)
  assert.equal((await saved()).garageUnlocked,true)
  // Force the document interruption at the point where a phone might stop it.
  await page.reload({waitUntil:'domcontentloaded'})
@@ -70,7 +106,7 @@ try{
  await objective.filter({hasText:'GARAGE'}).waitFor()
  assert.equal(await page.locator('[data-rm-boarding]').count(),0)
  await use.tap()
- await page.locator('[data-rm-boarding=open]').waitFor()
+ await checkLift()
  assert(garage.includes('garage/elevator-lite.glb'))
  assert(!garage.some(r=>/full-|factory|hellcat|compact|garage-redline/.test(r)))
  await use.tap()
@@ -110,8 +146,16 @@ try{
  await option(6).tap()
  assert.equal(await page.evaluate(()=>window.cancelledTracks),1)
  await objective.filter({hasText:'GARAGE'}).waitFor()
+ // A valid tap should not require pointer capture or a stable viewport.
+ await use.evaluate(b=>{
+  b.setPointerCapture=()=>{throw new DOMException('expired','NotFoundError')}
+  b.addEventListener('pointerup',()=>{
+   delete b.setPointerCapture
+   window.dispatchEvent(new Event('resize'))
+  },{once:true})
+ })
  await use.tap()
- await page.locator('[data-rm-boarding=open]').waitFor()
+ await checkLift()
  await use.tap()
  await page.locator('[data-rm-garage=show]').waitFor()
  await page.locator('.rm-transfer').waitFor({state:'hidden'})

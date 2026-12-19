@@ -156,6 +156,29 @@ export function run(host:HTMLElement,o:Options){
  const controller=gamepad()
  let padAvailable=typeof navigator.getGamepads==='function',padPresent=false,hintUntil=0,verb=''
  const options=make('div',ui,'choices')
+ // Touch browsers can deliver pointerup without a compatibility click.
+ // Match the contact, not a time interval (the PIN has repeated digits).
+ function touchRelease(b:HTMLButtonElement,act:()=>void){
+  let contact:number|undefined,handled=false
+  b.addEventListener('pointerdown',e=>{
+   if(e.button!==0||!e.isPrimary)return
+   // hold() runs first on Use. Only fall back when capture was refused.
+   const held=b.hasAttribute('data-held')
+   const direct=e.pointerType==='touch'||e.pointerType==='pen'
+   handled=held||direct
+   contact=direct&&!held?e.pointerId:undefined
+  })
+  b.onpointercancel=e=>{if(contact===e.pointerId)contact=undefined}
+  b.onpointerup=e=>{
+   if(contact!==e.pointerId)return
+   contact=undefined
+   const r=b.getBoundingClientRect()
+   if(state==='play'&&!ui.hidden&&r.width&&r.height&&
+      e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)act()
+  }
+  // Keep keyboard, assistive technology and non-pointer activation.
+  b.onclick=e=>{if(e.detail===0||!handled)act()}
+ }
  function labelChoices(){
   const active=controller.active(),{choose}=controller.labels()
   const pin=ui.dataset.rmGarage==='pin'
@@ -176,7 +199,10 @@ export function run(host:HTMLElement,o:Options){
   root.classList.toggle('cr-watch',chapter===2&&!!seenActions)
   root.classList.toggle('cr-choose',chapter!==2&&!!seenActions)
   root.classList.toggle('cr-meeting',chapter===6&&w.cinematic&&!!seenActions)
-  seenActions?.forEach(({label,run})=>btn(options,'choice',label,run))
+  seenActions?.forEach(({label,run})=>{
+   const b=btn(options,'choice',label,run)
+   if(ui.dataset.rmGarage==='pin')touchRelease(b,run)
+  })
   labelChoices()
   if(hadFocus)(options.querySelector('button')??canvas).focus({preventScroll:true})
  }
@@ -312,7 +338,7 @@ export function run(host:HTMLElement,o:Options){
   return release
  })
  const releaseUse=hold(use,()=>{held=true;activate()},()=>{held=false})
- use.onclick=e=>{if(e.detail===0)activate()}
+ touchRelease(use,activate)
  function steer(dx:number,dy:number,direct=false){
   if(!w||state!=='play'||(!dx&&!dy)||readingFolio())return
   const d=follow(dx,dy,sens,-1)
@@ -443,7 +469,10 @@ export function run(host:HTMLElement,o:Options){
   controller.release()
   phone.reset()
   if(!keepMouse)unlock()
-  releaseUse();keys.clear();finger=undefined;pressedAt=undefined;held=tap=skip=runFast=false;pads.forEach(f=>f())
+  // A mobile viewport resize between the tap and the next frame must
+  // release continuous movement without eating a queued interaction.
+  if(!keepMouse){pressedAt=undefined;tap=false}
+  releaseUse();keys.clear();finger=undefined;held=skip=runFast=false;pads.forEach(f=>f())
  }
  const code=(k:string)=>Number(keys.has(k))
  const mixAxis=(base:number,axis=0)=>axis?clamp(base+axis,-1,1):base
