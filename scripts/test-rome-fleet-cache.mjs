@@ -127,6 +127,89 @@ reset()
  assert.equal(bucket.size,1)
 }
 
+// CacheStorage can be much slower than the network. A foreground player
+// must be able to parse the car immediately while warm writes stay serial.
+for(const mode of ['shared','full','discard','direct','leave']){
+ reset()
+ const entered=Promise.withResolvers(),disk=Promise.withResolvers()
+ const events=[]
+ globalThis.caches={async open(){return {
+  async keys(){return []},
+  async match(){},
+  async put(key,res){
+   events.push('put')
+   assert.equal(res.headers.get('Content-Length'),'4')
+   entered.resolve()
+   await disk.promise
+   if(mode==='full')throw Error('QuotaExceededError')
+   assert.deepEqual([...new Uint8Array(await res.arrayBuffer())],[0,1,2,3])
+   events.push('stored')
+  },
+  async delete(){events.push('deleted')}
+ }}}
+ const api=store(),owner=new AbortController()
+ const work=mode==='direct'?api.read(dodge):api.warm(mode==='shared'?[dodge,panda]:[dodge],owner.signal)
+ await entered.promise
+ if(mode==='leave'){owner.abort();await work}
+ let ready
+ const a=api.foreground(()=>api.read(dodge)).then(data=>{ready=data;return data})
+ await tick()
+ assert(ready,'player waited for a cache write')
+ assert.deepEqual([...ready],[0,1,2,3])
+ assert.equal(network.length,1)
+ const other=await api.read(dodge)
+ assert.equal(other,ready)
+ assert.deepEqual(events,['put'])
+ const deleting=mode==='discard'?api.drop([dodge]):undefined
+ await tick()
+ assert.deepEqual(events,['put'])
+ disk.resolve()
+ await Promise.all([a,work,deleting])
+ await tick()
+ if(mode==='shared')assert.deepEqual(events,['put','stored','put','stored'])
+ if(mode==='discard')assert.deepEqual(events,['put','stored','deleted'])
+ if(mode==='full')assert.equal(await api.read(dodge),ready)
+ assert.equal(network.length,mode==='shared'?2:1)
+ assert.equal(getEventListeners(owner.signal,'abort').length,0)
+}
+console.log('PASS · immediate foreground data during serial writes, one GET, disk quota and discard after delivery')
+
+reset()
+{
+ const path='compact/twingo.glb'
+ const original=readFileSync('public/crossing/garage/'+path)
+ const stale=Buffer.from(original)
+ stale.writeUInt32LE(0,8)
+ const part={path,size:stale.length}
+ let downloads=0,deleted=0,writes=0
+ globalThis.caches={async open(){return {
+  async match(){return new Response(stale)},
+  async delete(){deleted++},
+  async put(key,response){
+   const reader=response.body.getReader()
+   let offset=0
+   for(;;){
+    const {value,done}=await reader.read()
+    if(done)break
+    assert(value.length<=256*1024)
+    assert(original.subarray(offset,offset+value.length).equals(value))
+    offset+=value.length
+   }
+   assert.equal(original.length,offset)
+   writes++
+  }
+ }}}
+ const native=globalThis.fetch
+ globalThis.fetch=async()=>new Response(++downloads===1?stale:original)
+ const api=store()
+ await assert.rejects(api.read(part),/Incomplete/)
+ assert.equal(writes,0)
+ assert(original.equals(await api.read(part,undefined,undefined,true)))
+ assert.deepEqual({downloads,deleted,writes},{downloads:2,deleted:2,writes:1})
+ globalThis.fetch=native
+}
+console.log('PASS · invalid same-length GLB rejected before delivery, repaired cache matches Twingo byte for byte')
+
 reset()
 {
  globalThis.caches={async open(){throw Error('disabled')}}

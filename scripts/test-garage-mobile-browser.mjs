@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {chromium,webkit} from 'playwright'
 const site=new URL(process.argv[2]||'http://127.0.0.1:4321/camera-mia/')
 const engine=process.env.GARAGE_ENGINE==='webkit'?webkit:chromium
+const slowDisk=process.env.GARAGE_CACHE_CHECK==='1'
 const browser=await engine.launch({executablePath:engine===chromium?process.env.CHROMIUM_PATH:undefined})
 try{
  const page=await browser.newPage({viewport:{width:440,height:810},deviceScaleFactor:3,
@@ -29,7 +30,7 @@ try{
   await page.locator('html:not([data-arriving]) #visit[open] #toDomain').tap()
   await page.locator('#card[open] .primary').tap()
  }
- await page.addInitScript(()=>{
+ await page.addInitScript(checkDisk=>{
   // With speculative requests off, the network log also tests load order.
   Object.defineProperty(navigator,'connection',{value:Object.assign(new EventTarget(),{saveData:true})})
   localStorage.setItem('cm.graphics.1','cinematic')
@@ -38,7 +39,19 @@ try{
   }))
   window.losses=0
   window.addEventListener('webglcontextlost',()=>window.losses++,true)
- })
+  if(checkDisk){
+   const original=Cache.prototype.put
+   const gate=new Promise(resolve=>{window.allowWrite=resolve})
+   Cache.prototype.put=async function(key,response){
+    if(!String(key).includes('/compact/v2/dodge.glb'))return original.call(this,key,response)
+    window.saving=true
+    await gate
+    await original.call(this,key,response)
+    const stored=await this.match(key)
+    window.savedBytes=(await stored.arrayBuffer()).byteLength
+   }
+  }
+ },slowDisk)
  await page.goto(new URL('en/',site).href,{waitUntil:'domcontentloaded'})
  await resume()
  await objective.filter({hasText:'0/3'}).waitFor()
@@ -62,8 +75,15 @@ try{
  assert(!garage.some(r=>/full-|factory|hellcat|compact|garage-redline/.test(r)))
  await use.tap()
  await page.locator('[data-rm-garage=show]').waitFor()
+ if(slowDisk)await page.waitForFunction(()=>window.saving)
  await page.locator('.rm-transfer').waitFor({state:'hidden'})
  assert(!/⚠/.test(await page.locator('.rm-panel').innerText()))
+ if(slowDisk){
+  await page.evaluate(()=>window.allowWrite())
+  await page.waitForFunction(()=>window.savedBytes>0)
+  assert.equal(await page.evaluate(()=>window.savedBytes),8641244)
+  console.log('PASS ·',engine.name(),'Dodge ready before cache commit, verified stored bytes')
+ }
  assert(garage.some(r=>r.endsWith('/dodge.glb')))
  assert(garage.some(r=>r.includes('garage-redline')))
  assert(!garage.some(r=>/full-|hellcat|panda|ferrari|diablo|twingo/.test(r)&&!r.includes('stills')))
@@ -111,6 +131,7 @@ try{
  assert.deepEqual(state.build,{id:'dodge',paint:1,tune:1})
  assert.equal(state.garageUnlocked,undefined)
  assert(garage.some(r=>r.endsWith('/hellcat.mp3')))
+ if(slowDisk)assert.equal(garage.filter(r=>r.endsWith('/dodge.glb')).length,1)
  assert.equal(await page.evaluate(()=>window.losses),0)
  assert.deepEqual(documents,[new URL('en/',site).href,new URL('en/',site).href],
   'Unexpected navigation during garage recovery: '+JSON.stringify(documents))

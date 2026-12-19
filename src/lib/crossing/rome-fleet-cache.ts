@@ -4,11 +4,19 @@ import {visibleAgain} from './background.ts'
 // while preloading. The last departing reader cancels the transfer.
 type Reader=(received:number)=>void
 type Chunk=Uint8Array<ArrayBuffer>
-type Job={controller:AbortController;readers:Set<Reader>;received:number;promise:Promise<Chunk>}
+type Job={controller:AbortController;readers:Set<Reader>;received:number;saving:boolean;ready:Promise<Chunk>;promise:Promise<Chunk>}
 type Part={path:string;size:number}
 const capacity=25*1024*1024
 // Bump with the source models, including any same-size replacement.
 const version='garage-117'
+
+function validPart({path,size}:Part,data:Chunk){
+ if(data.byteLength!==size)return false
+ if(!path.endsWith('.glb'))return true
+ if(size<20)return false
+ const view=new DataView(data.buffer,data.byteOffset,size)
+ return view.getUint32(0,true)===0x46546c67&&view.getUint32(4,true)===2&&view.getUint32(8,true)===size
+}
 
 export function createFleetCache(dir:string){
  const jobs=new Map<string,Job>(),recent=new Map<string,Chunk>()
@@ -28,7 +36,7 @@ export function createFleetCache(dir:string){
   }
  }
  const url=(path:string)=>dir+path+'?cm='+version
- async function transfer(part:Part,job:Job,low:boolean){
+ async function transfer(part:Part,job:Job,low:boolean,ready:(bytes:Chunk)=>void){
   const {path,size}=part,key=url(path),signal=job.controller.signal
   const cache=await open()
   signal.throwIfAborted()
@@ -36,7 +44,10 @@ export function createFleetCache(dir:string){
   if(cached){
    const buffer=await cached.arrayBuffer().catch(()=>undefined)
    signal.throwIfAborted()
-   if(buffer?.byteLength===size)return new Uint8Array(buffer)
+   if(buffer){
+    const bytes=new Uint8Array(buffer)
+    if(validPart(part,bytes))return bytes
+   }
    await cache?.delete(key).catch(()=>{})
   }
   signal.throwIfAborted()
@@ -51,10 +62,25 @@ export function createFleetCache(dir:string){
    }
   }),{signal})
   signal.throwIfAborted()
-  if(job.received!==size)throw Error('Incomplete '+path)
+  if(job.received!==size||!validPart(part,data))throw Error('Incomplete '+path)
   if(cache){
+   // The parser only reads this data. Let it start while the disk cache
+   // commits, keeping the job shared and the warm queue serialized.
+   job.saving=true
+   ready(data)
    try{
-    await cache.put(key,new Response(data,{headers:{'Content-Length':String(size)}}))
+    // A BufferSource response copies the entire part (up to 48 MB) up front.
+    // Supply read-only views as the cache asks for them instead.
+    let offset=0
+    const body=new ReadableStream<Chunk>({
+     pull(out){
+      const end=Math.min(size,offset+256*1024)
+      out.enqueue(data.subarray(offset,end))
+      offset=end
+      if(offset===size)out.close()
+     }
+    })
+    await cache.put(key,new Response(body,{headers:{'Content-Length':String(size)}}))
     return data
    }catch{/* Disk full. Use the bounded fallback below. */}
   }
@@ -68,7 +94,9 @@ export function createFleetCache(dir:string){
   let pending=jobs.get(path)
   if(!pending){
    const controller=new AbortController(),readers=new Set<Reader>()
-   const job:Job={controller,readers,received:0,promise:Promise.resolve().then(()=>transfer(part,job,low)).finally(()=>{
+   let publish!:(bytes:Chunk)=>void
+   const ready=new Promise<Chunk>(resolve=>{publish=resolve})
+   const job:Job={controller,readers,received:0,saving:false,ready,promise:Promise.resolve().then(()=>transfer(part,job,low,publish)).finally(()=>{
     if(jobs.get(path)===job)jobs.delete(path)
    })}
    pending=job;jobs.set(path,job)
@@ -81,14 +109,15 @@ export function createFleetCache(dir:string){
    }
    function cancel(){
     leave()
-    if(!job.readers.size&&jobs.get(path)===job){jobs.delete(path);job.controller.abort()}
+    if(!job.readers.size&&!job.saving&&jobs.get(path)===job){jobs.delete(path);job.controller.abort()}
     reject(signal?.reason)
    }
    // A listener per call. Callers are allowed to share a callback.
    const reader=(n:number)=>progress?.(n)
    job.readers.add(reader)
    signal?.addEventListener('abort',cancel,{once:true})
-   job.promise.then(data=>{
+   const available=low?job.promise:Promise.race([job.ready,job.promise])
+   available.then(data=>{
     if(!job.readers.has(reader))return
     leave()
     if(job.received<size)reader(size)
@@ -133,6 +162,10 @@ export function createFleetCache(dir:string){
  async function drop(parts:Part[]){
   const cache=await open()
   for(const {path} of parts){
+   // A bad GLB can be detected after delivery but before cache.put settles.
+   // Delete only after the pending write so it cannot resurrect that part.
+   const job=jobs.get(path)
+   if(job?.saving)await job.promise.catch(()=>{})
    used-=recent.get(path)?.byteLength??0;recent.delete(path)
    await cache?.delete(url(path)).catch(()=>{})
   }
