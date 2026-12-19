@@ -2,7 +2,7 @@ import * as T from 'three'
 import {engravings} from './theatre-paper.ts'
 import {annex} from './theatre-map.ts'
 
-export const finish={walnut:0,metal:1,leather:2,glass:3,bulb:4,stone:5,score:6,print:7,book:8,floor:9,enamel:10,plaster:11,lining:12,runner:13}
+export const finish={walnut:0,metal:1,leather:2,glass:3,bulb:4,stone:5,score:6,print:7,book:8,floor:9,enamel:10,plaster:11,lining:12,runner:13,leaves:14}
 export const bay=(annex.landing-annex.door)/4,firstLamp=annex.door+.53*bay
 
 // Two fixed light sources belong only to these small rooms. Their masks,
@@ -51,12 +51,13 @@ export function patina(high:boolean){
     bool warm=office>.5;
     bool metal=abs(kind-1.)<.1;
     bool glass=abs(kind-3.)<.1;
+    float foil=0.;
     bool tile=abs(kind-9.)<.1;
     bool wood=kind<.5||(warm&&tile);
     vec2 g=vec2(p.x*.62+p.z*.72,p.y*.84+p.z*.38);
     vec3 rough=texture2D(grain,g*.79).rgb-.5;
     vec3 fleck=texture2D(grain,g*4.14).rgb-.5;
-    if(kind>11.5){
+    if(kind>11.5&&kind<13.5){
      // Work in metres on the pitched floor. Each pool stays attached to
      // its sconce, including the vertical offset between the two stations.
      float slope=warm?0.:${annex.depth/(4*bay)};
@@ -107,20 +108,42 @@ export function patina(high:boolean){
      if(tile){
       vec2 panel=fract(vec2((p.x+.54*floor(p.z*4.))* .772,p.z*4.));
       vec2 joint=min(panel,1.-panel);
-      base*=.42+.58*smoothstep(0.,.003,min(joint.x*1.295,joint.y*.25));
+      vec2 span=max(fwidth(p.xz),vec2(.002));
+      vec2 seams=(1.-smoothstep(vec2(0.),span,joint*vec2(1.295,.25)))*min(vec2(1.),.003/span);
+      base*=1.-.57*max(seams.x,seams.y);
      }
     }else if(kind>5.5&&kind<7.5){
      vec2 uv=vec2(.006+.988*st.x,.004+.492*st.y+step(kind,6.5)*.5);
      base*=texture2D(paper,uv).rgb;
+    }else if(kind>13.5){
+     float fine=1.-smoothstep(.001,.004,fwidth(p.y));
+     base*=(.73+.26*st.y)*(.96+.09*rough.g+.12*fine*sin(p.y*2600.+rough.b));
     }else if(abs(kind-8.)<.1){
-     float band=min(abs(st.y-.78),abs(st.y-.18));
-     vec2 cartouche=abs(st-vec2(.5,.608))-vec2(.347,.091);
-     float plate=max(cartouche.x*.46,cartouche.y);
-     base*=.43+.57*smoothstep(-.006,.009,plate);
-     float tooling=min(band,abs(plate));
-     base=mix(base,vec3(.69,.391,.126),1.-smoothstep(.003,.014,tooling));
-     if(N.y>.7)base=mix(base,vec3(.62,.44,.255),smoothstep(.03,.13,min(st.x,1.-st.x)));
-     base*=.68+.46*sin(st.x*3.14159)+.14*rough.b;
+     float x=fract(st.x)-.5,y=st.y;
+     float footprint=max(fwidth(y),fwidth(st.x)*.36);
+     float aa=clamp(footprint*.43,.002,.038);
+     if(st.x<1.5){
+      // Rolled leather catches the banker's lamp. Dull the gilt along
+      // the shoulders and fade hairlines before they shimmer at distance.
+      vec3 across=vec3(N.z,0.,-N.x);
+      float band=min(abs(y-.795),abs(y-.167));
+      float rib=min(band,abs(band-.043));
+      float plate=max((abs(x)-.334)*.36,abs(y-.614)-.095);
+      float crest=abs(abs(x)*.28+abs(y-.371)-.054);
+      float tooling=min(min(abs(plate),rib),crest);
+      float boss=1.-smoothstep(.006,.026,abs(rib-.021));
+      base*=.39+.61*smoothstep(-.008,.009,plate);
+      base*=.69+.38*cos(x*3.14)+.13*boss+.18*rough.b;
+      float worn=.86+.19*rough.g+.24*fleck.r-.26*abs(x);
+      foil=worn*(1.-smoothstep(.008-aa,.008+aa,tooling))*(1.-smoothstep(.026,.11,footprint));
+      base=mix(base,vec3(.78,.45,.144),foil);
+      N=normalize(N+across*x*(.91+3.1*x*x)+.043*rough);
+     }else if(st.x<3.5){
+      base*=.54+.18*rough.b+.24*smoothstep(.04,.18,abs(x));
+     }else{
+      vec3 stock=vec3(.64,.485,.281)*(.88+.21*rough.r+.13*fleck.g);
+      base=mix(base,stock,1.-smoothstep(.416,.465,abs(x)));
+     }
     }else if(abs(kind-5.)<.1||tile){
      base*=1.+.38*variation+.19*rough.r+.15*fleck.r;
      N=normalize(N+.097*rough+.044*fleck);
@@ -201,7 +224,8 @@ export function patina(high:boolean){
      c+=glint*(metal?.86:.22)+(.39+.61*base)*key*fresnel*.53;
      if(glass)c+=vec3(.004,.189,.086)*(.45+2.21*exp(-19.*abs(p.y-1.397)));
     }else{
-     c+=glint*(wood?.116:tile?.193:.021);
+     c+=glint*(wood?.116:tile?.193:.021+.66*foil);
+     c+=vec3(.43,.244,.092)*foil*(.19+fresnel);
     }
     if(abs(kind-4.)<.1)c=base*(1.74+.44*sat(N.y));
     // Mirror the light source in the slate, broadening towards the camera.

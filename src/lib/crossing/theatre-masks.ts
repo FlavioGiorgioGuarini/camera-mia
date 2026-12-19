@@ -15,7 +15,7 @@ export function maskGaze(){
  return (figure:T.Group,bust:T.Group,head:T.Group,s:number,time:number,phrase:number,voice:number,
          warning:number,address:number,prologue:boolean,reduced:boolean)=>{
   let yaw=reduced?s*.121+.045:s*(.057*cos(1.37*time+s)-.08+.21*phrase-.084*warning)
-  let pitch=reduced?.075:(prologue?.187:.075)+.032*sin(.83*time+s)+voice*.041-.094*warning
+  let pitch=reduced?.075:(prologue?.187:.075)+.032*sin(.83*time+s)+voice*.009-.094*warning
   const attention=address*.81+warning*.78
   if(attention>0){
    if(warning>0)target.set(-figure.position.x,-.02,22.32)
@@ -25,7 +25,8 @@ export function maskGaze(){
    target.y-=1.72
    yaw+=attention*(Math.atan2(target.x,target.z)-yaw)
    pitch+=attention*(Math.atan2(-target.y,Math.hypot(target.x,target.z))-pitch)
-   pitch+=voice*.034*address
+   // Nod with the two beats of the line, with a much smaller voice accent.
+   pitch+=(.026*phrase+.005*voice)*address
   }
   head.rotation.set(pitch,yaw,s*(.044*phrase-.084*warning),'YXZ')
   head.position.copy(nape).applyQuaternion(head.quaternion).negate().add(nape)
@@ -94,13 +95,18 @@ export function maskRig(cast:T.Group,high:boolean,cloth:T.Material){
   for(const arm of side){
    const index=(s<0?0:2)+(arm<0?0:1),inner=arm!==s
    const lead=inner?phrase*(.91+.09*cos(time*2.7)):warning*.72+phrase*.17
-   const articulation=lead*(.88+.12*voice)
+   // The shoulder follows the phrase. Give syllables to the glove and
+   // collar instead of swinging the entire forearm at the vocal rate.
+   const articulation=lead*((inner?.96:.88)+.009*voice)
+   // Bring the free hand across the lapel and lift the forearm on the
+   // second, quieter beat so both gestures read in the portrait crop.
+   const present=inner?phrase*(1.55-.55*phrase):0
    const drift=.035*sin(time*1.41+arm+s)
    shoulder.position.set(arm*.222,1.395+.012*lead+.004*breath,0)
    shoulder.rotation.set(.086-.88*articulation+drift+(inner?.14:-.12)*lift,
-    arm*(.13+.47*lead),arm*(.29+.17*lead),'YZX')
+    arm*(.13+.47*lead-.89*present),arm*(.29+.17*lead),'YZX')
    shoulder.updateMatrix()
-   elbow.rotation.set(-.48-.94*articulation-drift*.5,0,-arm*(.27+.22*lead),'ZXY')
+   elbow.rotation.set(-.48-.94*articulation-drift*.5-(.34+.23*(1-lead))*present,0,-arm*(.27+.22*lead),'ZXY')
    elbow.updateMatrix()
    elbow.matrix.premultiply(shoulder.matrix)
    wrist.rotation.set(-.17*lead,arm*(.35+.72*lead),arm*(.076+.28*lead),'YXZ')
@@ -115,7 +121,7 @@ export function maskRig(cast:T.Group,high:boolean,cloth:T.Material){
    jacket.setMatrixAt(index,part.multiplyMatrices(upper,shoulder.matrix))
    gloves.setMatrixAt(index,part.multiplyMatrices(upper,elbow.matrix))
    palms.setMatrixAt(index,hand.multiplyMatrices(upper,wrist.matrix))
-   fingersAt(index,arm,inner?.12+.88*lead:0,inner&&s<0?lead*(.7+.3*voice):0)
+   fingersAt(index,arm,inner?.12+.88*lead:0,inner&&s<0?lead*(.83+.07*voice):0)
    // Solve two equal segments in the sagittal plane, keeping the support
    // ankle fixed in stage space through the entire weight transfer.
    hip.set(arm*.096,.938,0).applyMatrix4(bust.matrix)

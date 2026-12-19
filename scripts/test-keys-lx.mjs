@@ -68,6 +68,64 @@ try {
   const floor=Math.max(...bed.filter(b=>b.min.z<=.12&&b.max.z>=.12).map(b=>b.max.y*1000))
   gap-=floor
   assert(gap>.35&&gap<1,'front clearance '+gap)
+  // The keyboard must clear the front rail before sliding forwards, even
+  // if MIDI holds the chord or the release is still visible at high refresh.
+  const rail=bed.find(b=>b.min.z>.128)
+  let samples=0
+  function checkRail(){
+    samples++
+    for(const mesh of keys.children){
+      let low=Infinity,front=-Infinity
+      vertices(mesh,v=>{low=Math.min(low,v.y);front=Math.max(front,v.z)})
+      assert(front<rail.min.z||low>rail.max.y,'keybed crosses rail at '+keys.position.z)
+    }
+  }
+  for(let i=0;i<=100;i++){pose(all,empty,i/100);checkRail()}
+  for(const hz of [30,60,90,120,144,240]){
+    pose(all)
+    for(let i=1;i<=Math.ceil(hz*.05);i++){
+      tick(1/hz,empty,1-Math.exp(-10*i/hz),0,empty)
+      root.updateMatrixWorld(true)
+      checkRail()
+    }
+  }
+  const black=keys.children.find(m=>m.userData.notes.includes(22)).geometry
+  const corners=new Map(),{position,normal}=black.attributes
+  for(let i=0;i<position.count;i++){
+    const vertex=vector().fromBufferAttribute(position,i).toArray().join('/')
+    const surface=vector().fromBufferAttribute(normal,i)
+    near(surface.length(),1)
+    if(corners.has(vertex))assert(surface.distanceTo(corners.get(vertex))<.001,'faceted black key')
+    corners.set(vertex,surface)
+  }
+  assert(corners.size<position.count)
+  pose()
+  const wheels=part('wheels').children.filter(m=>m.userData.kind==='wheel')
+  assert.equal(wheels.length,2)
+  let minRib=Infinity,maxRib=-Infinity
+  for(const wheel of wheels){
+    const hub=wheel.getWorldPosition(vector()),trim=wheel.children[0],local=new T.Matrix4()
+    const distance=dir=>new T.Raycaster(hub,dir).intersectObject(part('shell'),true)[0].distance
+    const width=Math.min(distance(vector().set(1,0,0)),distance(vector().set(-1,0,0)))
+    const radius=Math.min(distance(vector().set(0,0,1)),distance(vector().set(0,0,-1)))
+    // Axial and radial limits bound every angle of the physical wheel.
+    for(const layer of [wheel,trim])vertices(layer,v=>{
+      assert(Math.abs(v.x-hub.x)<width&&Math.hypot(v.y-hub.y,v.z-hub.z)<radius)
+    })
+    assert.equal(trim.count,8)
+    for(const setting of [0,.5,1]){
+      pose(empty,new Map([[wheel.userData.cc??128,setting]]))
+      for(let i=0;i<trim.count;i++){
+        trim.getMatrixAt(i,local)
+        const n=vector().setFromMatrixPosition(local).normalize().applyQuaternion(wheel.quaternion)
+        const ray=new T.Raycaster(hub.clone().addScaledVector(n,.08),n.negate())
+        const raised=(ray.intersectObject(wheel,false)[0].distance-ray.intersectObject(trim)[0].distance)*1000
+        minRib=Math.min(minRib,raised);maxRib=Math.max(maxRib,raised)
+      }
+    }
+  }
+  assert(minRib>.3&&maxRib<.6,'grip must contact the wheel and remain exposed')
+  console.log('LX88+ rail clearance',samples,'poses, rib projection',minRib.toFixed(3),maxRib.toFixed(3),'mm')
   pose()
   const driven=kind=>controls.children.filter(m=>m.userData.kind===kind)
   for(const [i,fader] of driven('slider').entries())near(mm(fader).x,x([413,441,470,499,528,557,585,614,643][i]))

@@ -175,31 +175,60 @@ function interior(office:boolean,high:boolean,material:T.Material){
  return mesh
 }
 
+// One reusable folio. Only the spine, the two boards and the cut paper
+// face the visitor. The other surfaces touch the shelf or face its back.
+function folio(){
+ const p:number[]=[],n:number[]=[],uv:number[]=[],indices:number[]=[]
+ function face(a:T.Vector3,b:T.Vector3,zone:number){
+  const normal=a.clone().cross(b),v=new T.Vector3(),start=p.length/3
+  for(const [u,w] of [[0,0],[1,0],[0,1],[1,1]]){
+   v.copy(normal).multiplyScalar(.5).addScaledVector(a,u-.5).addScaledVector(b,w-.5)
+   p.push(v.x,v.y,v.z);n.push(normal.x,normal.y,normal.z);uv.push(zone+u,w)
+  }
+  for(const i of [0,1,2,2,1,3])indices.push(start+i)
+ }
+ const x=new T.Vector3(1,0,0),y=new T.Vector3(0,1,0),z=new T.Vector3(0,0,1)
+ face(x.clone().negate(),y,0)
+ face(z,y,2);face(z.clone().negate(),y,2)
+ face(x,z.clone().negate(),4)
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(p,3))
+ g.setAttribute('normal',new T.Float32BufferAttribute(n,3))
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ return g.setIndex(indices)
+}
+
 function library(t:Tools,high:boolean){
  const {add,box,rod,turned,plane,ball,post}=t
+ const volume=folio()
  // The upper walls hold scores in alternating bindings. Stagger the
  // fore-edges and shelf heights to leave shadows under the oak rails.
  const bindings=[0x752135,0x244439,0x90442a,0x293449,0x93774f,0x663223,0xb5854b]
  for(const s of [-1,1]){
   for(const rear of [false,true]){
    const count=rear?13:18
-   if(rear)box(walnut,0x502718,s*2.087,.071,20.553,1.637,.146,.452)
+   if(rear)box(walnut,0x502718,s*2.016,.071,20.553,1.498,.146,.452)
    else box(walnut,0x502718,s*2.992,.071,mid,.454,.146,2.899)
    for(let i=0;i<7;i++){
     const y=.162+i*.402
-    if(rear)box(walnut,wood,s*2.087,y,20.553,1.637,.046,.452)
+    if(rear)box(walnut,wood,s*2.016,y,20.553,1.498,.046,.452)
     else box(walnut,wood,s*2.992,y,mid,.454,.047,2.899)
     if(i===6)break
     for(let k=0;k<count;k++){
      const ix=k+i*count+(s+1)*16+(rear?23:0)
      const h=.271+.076*sin(ix*4.29),c=bindings[(ix*3+i*5+Math.floor(ix*.24))%bindings.length]
-     const z=.035*cos(ix*2.93),cy=y+(rear?.023:.0235)+h/2
-     if(rear)box(book,c,s*(1.343+k*.121),cy,20.557+z,.112,h,.369)
-     else box(book,c,s*(2.964+z),cy,mid+(k-8.5)*.156,.305,h,.146)
+     const z=.023*cos(ix*2.93),cy=y+(rear?.023:.0235)+h/2
+     if(rear){
+      // Seven scores in the inner bay, six in the narrower outer one.
+      // Allow for the wider plinths at the top and bottom of each post.
+      const step=k<7?.087:.072
+      const x=k<7?1.35+(k+.5)*step:2.144+(k-6.5)*step
+      add(volume,book,c,s*x,cy,20.534+z,step-.005,h,.341)
+     }else add(volume,book,c,s*(2.964+z),cy,mid+.019+(k-8.5)*.154,.146,h,.305,0,s*PI/2)
     }
    }
   }
-  for(const x of [1.258,2.148,2.929]){
+  for(const x of [1.258,2.052,2.67]){
    box(walnut,wood,s*x,1.362,20.422,.103,2.514,.288)
    box(metal,bronze,s*x,1.362,20.271,.017,2.385,.019)
    for(const y of [.177,2.535])box(walnut,0x864022,s*x,y,20.404,.174,.149,.38)
@@ -246,17 +275,31 @@ function library(t:Tools,high:boolean){
  }
  // Embossed covers with real paper edges, a shallow curved open spread,
  // and a slight lift at the top so the music can be read from the doorway.
- box(leather,0x4e2118,0,.886,20.298,.778,.017,.527)
- const sheet=new T.PlaneGeometry(.749,.5,high?42:22,6).rotateX(-PI/2).rotateY(PI)
+ box(leather,0x4e2118,0,.8845,20.298,.778,.017,.527)
+ const cols=high?42:22,rows=4
+ const sheet=new T.PlaneGeometry(.749,.5,cols,rows).rotateX(-PI/2).rotateY(PI)
  const pos=sheet.getAttribute('position')
  for(let i=0;i<pos.count;i++){
   const a=Math.abs(pos.getX(i))/.375,z=pos.getZ(i)+.25
   pos.setY(i,.018+.043*sin(a*PI)**.7+.088*z)
  }
  sheet.computeVertexNormals()
- for(let j=0;j<3;j++)add(sheet,j===2?score:leather,j===2?0xffffff:0xdfbe85,0,.893+j*.007,20.297+j*.002,1.013-.0065*j,1,1)
+ add(sheet,score,0xffffff,0,.907,20.301)
+ // Follow every vertex along the curled score. Close the page block all
+ // the way down to the leather cover, including the ends of the gutter.
+ for(const [start,step,count] of [[0,1,cols],[cols,cols+1,rows],
+  [pos.count-1,-1,cols],[rows*(cols+1),-cols-1,rows]]){
+  const edge=new T.PlaneGeometry(1,1,count,1),p=edge.attributes.position
+  for(let i=0;i<=count;i++){
+   const k=start+i*step
+   p.setXYZ(i,pos.getX(k),pos.getY(k),pos.getZ(k))
+   p.setXYZ(i+count+1,pos.getX(k),-.014,pos.getZ(k))
+  }
+  edge.computeVertexNormals()
+  add(edge,finish.leaves,0xecc890,0,.907,20.301)
+ }
  for(let i=0;i<3;i++){
-  const h=.869+i*.079,angle=(i-1)*.134,c=bindings[i*2+1]
+  const h=.8705+i*.078,angle=(i-1)*.134,c=bindings[i*2+1]
   box(leather,0xecd69a,.887,h+.034,20.36,.391,.059,.465,angle)
   for(const dy of [0,.068])box(leather,c,.887,h+dy,20.36,.418,.01,.483,angle)
   box(leather,c,.887-.198*cos(angle),h+.034,20.36+.198*sin(angle),.024,.071,.478,angle)

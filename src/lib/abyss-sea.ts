@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {spreadSchool} from './abyss-school.ts'
 
 // A periodic wave field with a cellular caustic mask. Kept in a single
 // mipmapped sampler, shared by the water ceiling, bed and shafts of light.
@@ -311,14 +312,17 @@ export function abyssSea(scene:T.Scene,light:boolean,reduced=false){
   geo.instanceCount=count
   for(let i=0;i<count;i++){
    const k=i%3,sign=k===1?-1:1
-   const z=shark?[-24,-37,-59,-46,-70][i]:-(19+17*k+(deep?11:0))
-   const y=shark?[6.9,-4.65,4.36,8.2,-4.38][i]:(deep?[-5.46,7.8,-4.1]:[5,4.12,-6.1])[k]
+   // Keep the rear silhouettes inside the fog's useful depth. Beyond
+   // 59 m less than 0.04% of their light reaches the submerged camera.
+   const z=shark?[-22,-29.5,-37.5,-40,-46][i]:-(19+10*k+(deep?7:0))
+   const y=shark?[7.7,-3,3.2,9,3.6][i]:(deep?[-5.46,7.8,-4.1]:[5,4.12,-6.1])[k]
    route.push((k-1)*(shark?3.5:6),y,z,shark?12:8.6)
    const f=random(),span=Math.sqrt(Math.max(.01,1-(2*f-1)**2))
    offset.push(shark?0:(f-.5)*8,shark?0:range(-1.28,1.28)*span,shark?0:range(-1.9,1.9)*span,random()*6.28)
    size.push(shark?range(3.75,5.25):range(.29,deep?.7:.55),shark?i*2.71+.28:k*2.7+(deep?1:0),
      sign*(shark?.126:.208),shark?1:range(.7,1.15))
   }
+  if(!shark)spreadSchool(offset,size,route[3])
   for(const [attribute,data] of Object.entries({route,offset,size})){
    geo.setAttribute(attribute,new T.InstancedBufferAttribute(new Float32Array(data),4))
   }
@@ -331,25 +335,37 @@ export function abyssSea(scene:T.Scene,light:boolean,reduced=false){
   attribute vec3 tone;
   varying vec3 colour;
   void main(){
-   float a=time*size.z+size.y;
-   vec3 path=route.xyz+vec3(route.w*sin(a),.75*cos(a*1.78),route.w*.39*cos(a));
-   vec3 away=path+offset.xyz-mouth;
-   float flee=(1.-smoothstep(6.,17.,length(away)))*alarm*${shark?'.16':'1.'};
-   float stroke=time*${shark?'3.4':'9.4'}+offset.w+flee*4.;
-   float lean=offset.y*.14+.25*sin(.47*time+offset.w);
-   path+=away*flee*(.27+.11*sin(offset.w));
-   vec3 forward=normalize(vec3(cos(a),-.096*sin(1.78*a),-.39*sin(a)))*sign(size.z);
+   // Along-track spacing is a phase delay, not a rigid offset swung
+   // around the leader. Each lane follows its own analytic tangent.
+   float clockTime=${reduced?'time*.32':'time'};
+   float dir=sign(size.z);
+   float a=clockTime*size.z+size.y+dir*offset.x/route.w;
+   float sa=sin(a),ca=cos(a),heave=2.7*a+offset.w;
+   float rx=route.w+dir*offset.z,rz=.39*route.w+dir*offset.z;
+   vec3 path=route.xyz+vec3(rx*sa,offset.y+.75*cos(1.78*a)+.12*sin(heave),rz*ca);
+   vec3 tangent=vec3(rx*ca,-1.335*sin(1.78*a)+.324*cos(heave),-rz*sa)*dir;
+   vec3 away=path-mouth;
+   float flee=(1.-smoothstep(6.,17.,length(away)))*alarm*${reduced?'.06':shark?'.16':'1.'};
+   away.y*=.38;
+   path+=away*(.24*flee);
+   vec3 forward=normalize(tangent+away*(.082*flee));
    vec3 lateral=normalize(cross(forward,vec3(0.,1.,0.)));
    vec3 up=cross(lateral,forward);
    vec3 p=position;
-   p.z+=smoothstep(.0,.63,-p.x)*.14*sin(stroke+p.x*4.);
-   p.y+=p.z*lean;
-   p=offset.xyz+size.x*p;
-   p.y+=.18*sin(stroke*.26)+sign(route.y)*flee*1.4;
-   vec3 point=path+forward*p.x+up*p.y+lateral*p.z;
+   // Smaller bodies beat faster. Roll the fins and tail into the bend
+   // without shearing the cross section or tilting the entire shoal.
+   float stroke=clockTime*(${shark?'4.35-.21*size.x':'10.8-3.1*size.x'})+offset.w+sa*ca+.65*flee;
+   p.z+=smoothstep(.0,.63,-p.x)*(.14+.035*flee)*sin(stroke+p.x*4.);
+   float lean=dir*(.045+.21*sa*sa)+.06*sin(heave);
+   vec2 roll=normalize(vec2(1.,lean));
+   p.yz=vec2(dot(p.yz,roll),p.z*roll.x-p.y*roll.y);
+   vec3 point=path+size.x*(forward*p.x+up*p.y+lateral*p.z);
    vec3 albedo=mix(${shark?'vec3(.001,.008,.017),vec3(.024,.068,.084)':
     deep?'vec3(.005,.046,.069),vec3(.06,.274,.197)':'vec3(.003,.051,.096),vec3(.17,.33,.41)'},tone.x);
-   float glint=pow(.5+.5*cos(stroke*.74+offset.w),11.)*(1.-tone.y);
+   // Silver reads broadside through the murk. No strobing with tailbeats.
+   float facing=dot(forward,normalize(cameraPosition-path));
+   float flank=1.-facing*facing;
+   float glint=flank*flank*(.12+.18*sin(heave)*sin(heave))*(1.-tone.y);
    colour=max(vec3(.0005),albedo*size.w+glint*vec3(.24,.48,.58)*${shark?'.021':'.75'});
    vec4 mvPosition=modelViewMatrix*vec4(point,1.);
    gl_Position=projectionMatrix*mvPosition;

@@ -90,13 +90,20 @@ function printPanel(c: CanvasRenderingContext2D, buttons: boolean) {
 function keyProfile(black: boolean, left: number, right: number) {
   if (black) {
     const g = new RoundedBoxGeometry(13.7,25,91,1,.75).translate(0,12.5,45.5);
-    const p = g.getAttribute('position');
+    const p = g.getAttribute('position'), normals = g.getAttribute('normal');
+    const n = new T.Vector3(), taper = .1/25, slope = 8.5/(91*25);
     for (let i=0;i<p.count;i++) {
-      const f = p.getY(i)/25;
-      p.setX(i,p.getX(i)*(1-.1*f));
-      if (p.getZ(i)>80) p.setZ(i,p.getZ(i)-8.5*f);
+      const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+      const sx=1-y*taper, sz=1-y*slope;
+      p.setXYZ(i,x*sx,y,z*sz);
+      // Transform the original rounded normals by the inverse transpose
+      // of the taper. Recomputing per-triangle normals facets the shoulder.
+      n.fromBufferAttribute(normals,i);
+      n.x/=sx; n.z/=sz;
+      n.y+=x*taper*n.x+z*slope*n.z;
+      n.normalize();
+      normals.setXYZ(i,n.x,n.y,n.z);
     }
-    g.computeVertexNormals();
     return g;
   }
   const h = (1205/52-1.6)/2;
@@ -276,24 +283,27 @@ export function buildLX() {
     draw(initial,false);
     driven.push({id,initial,current:initial,received:false,draw});
   }
+  // Keep the crest at the same height while clearing the 47 mm slot
+  // throughout rotation and removal. Follow the thumb recess with each rib.
+  const wheel = new T.Shape();
+  const radius = (a:number)=>22-4.8*Math.exp(-a*a/.067);
+  for (let k=0;k<96;++k) {
+    const t = k*PI/48, r = radius(Math.min(t,2*PI-t));
+    const a = Math.sin(t)*r, b = Math.cos(t)*r;
+    if (k===0) wheel.moveTo(a,b); else wheel.lineTo(a,b);
+  }
+  wheel.closePath();
+  const rotor = new T.ExtrudeGeometry(wheel,{depth:12.8,bevelSize:.72,bevelThickness:.7,bevelSegments:2})
+    .translate(0,0,-6.4).rotateY(-PI/2);
+  const rib = new T.CylinderGeometry(.425,.425,11,8).rotateZ(PI/2).scale(1,.84,1);
   for (const [i,u] of wheelU.entries()) {
     const x = X(u), z = Z(472);
-    stamp(wheels,rounded(20,6,52,1.3),dark,x,52,z);
-    const wheel = new T.Shape();
-    for (let k=0;k<96;++k) {
-      const t = k*PI/48;
-      const r = 28 - 4.8*Math.exp(-t*t/.067)-4.8*Math.exp(-((2*PI-t)**2)/.067);
-      const a = Math.sin(t)*r, b = Math.cos(t)*r;
-      if (k===0) wheel.moveTo(a,b); else wheel.lineTo(a,b);
-    }
-    wheel.closePath();
-    const g = new T.ExtrudeGeometry(wheel,{depth:12.8,bevelSize:.72,bevelThickness:.7,bevelSegments:2})
-      .translate(0,0,-6.4).rotateY(-PI/2);
-    const m = place(wheels,g,rubber,x,49,z);
+    stamp(wheels,rounded(14.55,1.8,46,.7),dark,x,29.2,z);
+    const m = place(wheels,rotor,rubber,x,55,z);
     for (let j=-6;j<=6;j++) {
       if (Math.abs(j)<3) continue;
-      const a = j*.106;
-      stamp(m,rounded(11,.7,.85,.29),lower,0,Math.cos(a)*28,Math.sin(a)*28,a);
+      const a = j*.106, r = radius(a)+.81;
+      stamp(m,rib,lower,0,Math.cos(a)*r,Math.sin(a)*r,a);
     }
     bind(m,i ? 1:128,'wheel',i ? 0:.5,v=>{m.rotation.x=(.5-v)*.87;});
   }
@@ -499,7 +509,9 @@ export function buildLX() {
     lid.rotation.x = -(1-T.MathUtils.smoothstep(c,.33,1))*1.56;
     shell.position.set(0,90*e,-55*e);
     ports.position.set(0,75*e,6.6-165*e);
-    keys.position.set(0,55*e,95*e);
+    // Clear the front rail even with a fully depressed key. The same
+    // path is safe in reverse and while switching from play to inspection.
+    keys.position.set(0,55*e,95*T.MathUtils.smoothstep(e,.12,1));
     controls.position.set(0,172*e,-55*e);
     wheels.position.set(0,172*e,-55*e);
     pads.position.set(0,172*e,-55*e);

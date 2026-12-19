@@ -3,7 +3,7 @@ import * as T from 'three'
 import {workshop} from '../src/lib/crossing/theatre-ornaments.ts'
 import {annexes} from '../src/lib/crossing/theatre-annex.ts'
 import {annex,annexHeight,floor,fragments} from '../src/lib/crossing/theatre-map.ts'
-import {bay,firstLamp} from '../src/lib/crossing/theatre-patina.ts'
+import {bay,firstLamp,finish} from '../src/lib/crossing/theatre-patina.ts'
 
 assert.equal(fragments.length,23)
 const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0),up=new T.Vector3(0,1,0)
@@ -26,6 +26,52 @@ for(const high of [false,true]){
  assert(triangles<=(high?48052:28722)+1100)
  assert(bytes<=(high?2838892:1973928)+44000)
  const office=scene.getObjectByName('IX · Direzione musicale')
+ // Each bound volume is emitted once, in shelf order. Probe the actual
+ // vertices in local coordinates including the right-angle corner joint.
+ const {position,pigment}=office.geometry.attributes
+ const volumes=[],posts=[]
+ const bounds=(i,count)=>new T.Box3().setFromArray(position.array.subarray(i*3,(i+count)*3))
+ const count=2*6*(13+18)
+ let vertices=0
+ for(let i=0;i<position.count;i++)if(pigment.getW(i)===finish.book)vertices++
+ const stride=vertices/count
+ assert(Number.isInteger(stride)&&stride>0)
+ for(let i=0;i<position.count;i++){
+  if(pigment.getW(i)===finish.book){
+   volumes.push(bounds(i,stride));i+=stride-1
+  }else if(pigment.getW(i)===finish.walnut&&i+24<=position.count){
+   const box=bounds(i,24),size=box.getSize(new T.Vector3())
+   if(Math.abs(size.y-2.514)<1e-5&&Math.abs(size.x-.103)<1e-5){posts.push(box);i+=23}
+  }
+ }
+ assert.equal(posts.length,6)
+ assert.equal(volumes.length,count)
+ const collisions=volumes.filter((v,i)=>posts.some(p=>v.intersectsBox(p))
+   ||volumes.some((b,j)=>j<i&&v.intersectsBox(b)))
+ console.log('library',{volumes:volumes.length,collisions:collisions.length,stride})
+ assert.equal(collisions.length,0)
+ for(const v of volumes){
+  const y=v.min.y-.162,dy=y-.402*Math.round(y/.402)
+  assert(Math.min(Math.abs(dy-.023),Math.abs(dy-.0235))<1e-6,'binding is not resting on shelf')
+  assert(v.max.y-v.min.y<.355)
+ }
+ // The curved score is joined edge-to-edge to the gilded leaves. The
+ // underside of the page block must touch the book cover.
+ const key=i=>[position.getX(i),position.getY(i),position.getZ(i)].join(',')
+ const surface=new Set(),edge=new Set()
+ let feet=0
+ for(let i=0;i<position.count;i++){
+  if(pigment.getW(i)===finish.score){
+   const uv=office.geometry.attributes.uv
+   if([0,1].includes(uv.getX(i))||[0,1].includes(uv.getY(i)))surface.add(key(i))
+  }
+  if(pigment.getW(i)===finish.leaves){
+   if(office.geometry.attributes.uv.getY(i))edge.add(key(i))
+   else{assert(Math.abs(position.getY(i)-.893)<1e-6);feet++}
+  }
+ }
+ assert(feet>50)
+ assert.deepEqual(edge,surface)
  const vault=scene.getObjectByName('IX · Cripta delle risonanze')
  assert.equal(office.material,vault.material)
  const solid=meshes.filter(o=>!o.material.transparent)
