@@ -25,6 +25,12 @@ for(const obj of [langs,json('desktop-text'),json('domain-text')]){
 for(const lang of ['',...Object.keys(langs)]){
  const html=fs.readFileSync(dist+(lang?lang+'/':'')+'index.html','utf8')
  const locale=langs[lang||'it']
+ const early=[...html.matchAll(/<link rel="modulepreload" href="([^"]+)"/g)].map(m=>m[1])
+ assert.equal(early.length,2,lang+' Mac imports')
+ for(const name of ['shared','chapters']){
+  const url=early.find(href=>href.startsWith('/camera-mia/_astro/'+name+'.'))
+  assert.ok(url&&fs.existsSync(dist+url.slice('/camera-mia/'.length)),lang+' '+name+' preload')
+ }
  assert(locale.myRoom&&html.includes('<title>'+locale.myRoom+' — Flavio Giorgio Guarini</title>'),lang+' localized room title')
  if((lang||'it')!=='it')assert(!/Camera\s+mia/i.test(html),lang+' no untranslated room name in page or CV')
  assert(!/href="[^"]*_astro[^"]*\/(?:desktop|domain|run|forest|cinema|rome|sea|mars|flight|ether|return|bari)\./.test(html),'early game or desktop dependency')
@@ -184,11 +190,22 @@ console.log('PASS · 27 additional music cues, 5 voice banks, 120 clips, 4 more 
 // A tab from an earlier deployment can still ask Pages for these URLs.
 // Verify exact responses, including shared dependencies of the last chapters.
 const supported=JSON.parse(fs.readFileSync('scripts/compat.json','utf8'))
+const builtFiles=new Set(fs.readdirSync(dist+'_astro'))
+// Check the dependency closure, including old Vite import(`./file.js`)
+// calls. A valid checksum on the importer doesn't make its children load.
+function checkLinks(file,data){
+ if(!file.endsWith('.js'))return
+ for(const [,name] of data.toString('utf8').matchAll(/(?:["'`/(]|^)([\w.-]+\.[\w-]{8}\.(?:js|css))["'`?)\s]/g)){
+  assert(builtFiles.has(name),file+' imports missing '+name)
+ }
+}
 for(const [file,expected] of Object.entries(supported)){
  assert(/^[a-zA-Z0-9._-]+\.(?:css|js)$/.test(file))
  const data=fs.readFileSync(dist+'_astro/'+file)
  assert.equal(createHash('sha256').update(data).digest('hex'),expected,file)
+ checkLinks(file,data)
 }
+for(const file of builtFiles)if(!supported[file]&&file.endsWith('.js'))checkLinks(file,fs.readFileSync(dist+'_astro/'+file))
 for(const file of fs.readdirSync('public/_astro'))assert.ok(supported[file],file)
 console.log('PASS ·',Object.keys(supported).length,'published module and stylesheet URLs still available')
 

@@ -751,6 +751,20 @@ el('menu').onclick=()=>{
   }
  }
 }
+function startRoomPreload(){
+ // Start only once the room has its first view. Keep the same downloads
+ // alive when the mirror pauses the studio and while navigating Domain.
+ let warm:AbortController|undefined
+ function prepareGame(){
+  if(warm&&!warm.signal.aborted)return
+  warm=new AbortController()
+  const {signal}=warm
+  void import('./lib/crossing/game-preload').then(({warmGame})=>warmGame(signal,document.documentElement.lang)).catch(()=>{})
+ }
+ window.addEventListener('pagehide',()=>warm?.abort())
+ window.addEventListener('pageshow',prepareGame)
+ prepareGame()
+}
 const loadRoom=()=>import('./lib/room')
 async function enterRoom(signal?:AbortSignal,progress?:(percent:number)=>void){
  if(isLoading||signal?.aborted)return false
@@ -766,7 +780,10 @@ async function enterRoom(signal?:AbortSignal,progress?:(percent:number)=>void){
   })
   if(!source||signal?.aborted)return false
   progress?.(20)
-  room??=await source.createRoom(visit,t,openObject,progress)
+  if(!room){
+   room=await source.createRoom(visit,t,openObject,progress)
+   startRoomPreload()
+  }
   if(signal?.aborted)return false
   progress?.(93)
   if(room.engaged('lamp')!==document.body.classList.contains('night')){

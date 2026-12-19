@@ -901,17 +901,5 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  el.addEventListener('webglcontextrestored',()=>{lightRoom();reflect.invalidate();lost=false;status.textContent='';state()})
  window.addEventListener('orientationchange',cancelInput)
  window.addEventListener('resize',resize);resize();home();motionPath.update(2,c.position,aim,goal,look)
- // Start only once the room has its first view. Keep the same downloads
- // alive when the mirror pauses the studio and while navigating Domain.
- let warm:AbortController|undefined
- function prepareGame(){
-  if(warm&&!warm.signal.aborted)return
-  warm=new AbortController()
-  const {signal}=warm
-  void import('./crossing/game-preload').then(({warmGame})=>warmGame(signal,document.documentElement.lang)).catch(()=>{})
- }
- window.addEventListener('pagehide',()=>warm?.abort())
- window.addEventListener('pageshow',prepareGame)
- prepareGame()
  return {padMotion,padConfirm,mouseDevice,keyboard,awardsView:()=>wall.viewer(r,()=>s.environment,()=>running,reduced),balcony,cancelView,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate,phoneSensitivity,hasMotion:phone.active,light:()=>lite,speed:(x:number)=>speed=x,home}
 }
