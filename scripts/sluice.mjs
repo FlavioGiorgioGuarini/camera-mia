@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { Group, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three'
 import { liquidLayer, gateClock, opening, rendezvous } from '../src/lib/sluice.ts'
 import { impulses } from '../src/lib/mercury.ts'
+import { dropPitch, returns } from '../src/lib/mercury-audio.ts'
 import { pool } from '../src/lib/portal.ts'
 
 // A long task must never skip the approach. Release the game only after
@@ -58,6 +59,25 @@ for (let i=1;i<=4;i++) {
   assert(wake.tap(.21*i,0))
 }
 assert(wake.points.every(v => v.x > 0 && v.z <= .211))
+// A tap between two 10 fps frames uses only the elapsed time since contact.
+// Simulated movement stays capped while the sound and wake finish together.
+{
+ let now=8
+ const frame=new Group(),camera=new PerspectiveCamera(60,.56,.01,200)
+ const panel=pool(frame,true,false,()=>now)
+ const fields=frame.children.find(m=>m.userData.liquid).material.uniforms
+ camera.position.z=.8;camera.updateMatrixWorld()
+ panel.tick(.06,camera)
+ now+=.08
+ assert(panel.touch(new Vector2(.5,.5)))
+ for(let i=0;i<4;i++){
+  now=8.1+i*.1
+  panel.tick(.06,camera)
+  assert(Math.abs(fields.wake.value[0].z-(.02+.1*i))<1e-8)
+ }
+ assert(fields.wake.value[0].z>returns[1]/dropPitch(.5))
+ assert(Math.abs(fields.time.value-.8)<1e-8)
+}
 for (const still of [false,true]) {
   const frame = new Group(), camera = new PerspectiveCamera(60,.56,.01,200)
   const panel = pool(frame,true,still)
@@ -124,4 +144,31 @@ for (const still of [false,true]) {
   panel.tick(.1,camera)
   assert.equal(fields.time.value,before)
 }
-console.log('PASS · liquid gate timing, aperture, impulses, tier switch and culling')
+// Follow two independent impacts in mirror-local metres. A dropped frame
+// must not throw a particle farther, or delay its return to the film.
+for(const lite of [true,false]){
+ const frame=new Group(),camera=new PerspectiveCamera(60,.56,.01,200)
+ camera.position.z=.86
+ camera.updateMatrixWorld()
+ const panel=pool(frame,lite,false)
+ const drops=frame.children.find(m=>m.isInstancedMesh)
+ const at=i=>new Vector3().fromArray(drops.instanceMatrix.array,16*i+12)
+ const origin=new Vector2(.28,.65)
+ const duration=returns[0]/dropPitch(origin.y)
+ assert(panel.touch(origin))
+ panel.tick(0,camera)
+ assert(at(0).distanceTo(new Vector3(-.44*.306,.3*.56,.012))<1e-6)
+ panel.tick(duration/2,camera)
+ const peak=at(0)
+ assert(Math.abs(peak.z-(.012+4.3*duration*duration/4))<1e-6)
+ assert(panel.touch(new Vector2(.73,.43)))
+ for(let i=0;i<5;i++)panel.tick((duration/2-.001)/5,camera)
+ assert(at(0).z<.014&&at(1).z>.04&&at(1).x>0)
+ assert(at(4).z>.025,'second return must lag the first')
+ panel.tick(.7,camera)
+ const idle=new Group(),control=pool(idle,lite,false)
+ control.tick(duration-.001+.7,camera)
+ const other=idle.children.find(m=>m.isInstancedMesh)
+ assert(drops.instanceMatrix.array.every((n,i)=>Math.abs(n-other.instanceMatrix.array[i])<1e-6))
+}
+console.log('PASS · liquid gate timing, aperture, impulses, drop trajectories, tier switch and culling')

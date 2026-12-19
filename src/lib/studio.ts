@@ -169,7 +169,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  progress?.(48)
  const mir=group('mirror',scene,-1.03,-.1491,-1.778);mir.rotation.x=-.105
  finishSurface(portalFrame(mir,lite),'steel')
- const ripple=pool(mir,lite,reduced)
+ const ripple=pool(mir,lite,reduced,()=>performance.now()*.001)
  const sponsor=group('sponsor',scene,1.87,.55,1.288);sponsor.rotation.y=-Math.PI/2
  const spin=marquee(sponsor,t,lite,reduced)
  group('bed',scene,-1.17,.08,.05);group('rack',scene,1.79,.032,1.68)

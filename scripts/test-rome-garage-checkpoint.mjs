@@ -31,6 +31,10 @@ const fixtures={
  './staging':'export const portion=steps=>steps.next().done',
  './rome-checkout':`
   export function* nightShop(w,a,g,text,save){
+   const map=new THREE.CanvasTexture({})
+   w.evicted=0
+   map.addEventListener('dispose',()=>w.evicted++)
+   g.add(new THREE.Mesh(new THREE.PlaneGeometry(),new THREE.MeshBasicMaterial({map})))
    w.buy=save
    return {*prepare(){},tick:(f,food,ready,cups,near)=>({food,panel:near(),leave:f.leave})}
   }
@@ -140,8 +144,10 @@ performance.getEntriesByType=originalEntries
 
 const checkout=start(original.saves[0])
 checkout.w.buy(7)
+assert.equal(checkout.w.evicted,0,'keep labels visible during checkout')
 assert.deepEqual(checkout.saves[0],{...old,food:7,garageUnlocked:true})
 checkout.step(false,true)
+assert.equal(checkout.w.evicted,1,'release labels when leaving without the lift')
 assert.equal(checkout.saves.at(-1).area,'street')
 assert(!('garageUnlocked' in checkout.saves.at(-1)))
 console.log('Rome PIN checkpoint passed: legacy, malformed, wrong PIN, interrupted lift, explicit retry, checkout')

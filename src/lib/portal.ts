@@ -181,8 +181,8 @@ void main(){
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`
-export function pool(parent:T.Group,lite:boolean,reduced:boolean){
- const time={value:.5},approach={value:0},dive={value:0},water=impulses()
+export function pool(parent:T.Group,lite:boolean,reduced:boolean,contactTime?:()=>number){
+ const time={value:.5},approach={value:0},dive={value:0},water=impulses(contactTime)
  const opening=new T.Vector3(0,0,1),basis=new T.Matrix3()
  const studio=new T.Vector4(1,0,0,0)
  const lighting={basis:{value:basis},studio:{value:studio},amberSource:{value:new T.Vector3(1.724,.15,.234)}}
@@ -224,7 +224,7 @@ export function pool(parent:T.Group,lite:boolean,reduced:boolean){
     glow.intensity=.38+.1*Math.sin(time.value*1.53)+.26*dive.value
    }
    if(opening.x>0&&c instanceof T.PerspectiveCamera)spray.burst(opening.x,opening.y,c)
-   else spray.tick(time.value,approach.value,dive.value)
+   else spray.tick(time.value,approach.value,dive.value,water.points)
   },
   quality(low:boolean){
    if(lite===low)return

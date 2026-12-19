@@ -1,8 +1,9 @@
-import {chromium} from 'playwright'
+import {chromium,webkit} from 'playwright'
 import {readFileSync as read} from 'node:fs'
 import ts from 'typescript'
 import assert from 'node:assert/strict'
-const dir='src/lib/',b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
+const engine=process.env.STUDIO_ENGINE==='webkit'?webkit:chromium
+const dir='src/lib/',b=await engine.launch({executablePath:engine===chromium?process.env.CHROMIUM_PATH:undefined})
 const page=await b.newPage({serviceWorkers:'block',viewport:{width:420,height:740}}),errors=[]
 try{
 page.on('pageerror',e=>errors.push(e.message))
@@ -85,7 +86,7 @@ console.log('Reflected pixels',light)
 assert.equal(light.error,0)
 assert(light.stable&&light.isolated&&light.lit>10000&&light.warmer>100&&light.cooler>100)
 const drops=await page.evaluate(async()=>{
- const {rippleSound}=await import('/mercury-audio.ts')
+ const {rippleSound,returns,dropPitch}=await import('/mercury-audio.ts')
  let out
  const sound=rippleSound(()=>out)
  const values=[]
@@ -104,6 +105,14 @@ const drops=await page.evaluate(async()=>{
   const result=await ctx.startRendering()
   const peak=ch=>result.getChannelData(ch).reduce((p,x)=>Math.max(p,Math.abs(x)),0)
   const end=result.getChannelData(side<0?0:1).findLastIndex(x=>Math.abs(x)>.0001)
+  if(mode==='hit'){
+   const channel=result.getChannelData(side<0?0:1)
+   for(const at of returns){
+    const start=Math.floor(at*ctx.sampleRate/dropPitch(y))
+    const loudness=i=>channel.subarray(i,i+350).reduce((max,x)=>Math.max(max,Math.abs(x)),0)
+    if(loudness(start)<.007||loudness(start)<1.9*loudness(start-360))throw Error('Missing mercury return at '+at)
+   }
+  }
   values.push([peak(0),peak(1),end])
  }
  return values

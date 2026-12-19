@@ -1,3 +1,7 @@
+// The first two beads return to the film at these offsets in the sample.
+export const returns=[.234,.298] as const
+export const dropPitch=(height:number)=>.87+.37*height
+
 // One small mono sample shared by all impacts on the film. The first
 // partial bends upwards like a trapped bubble. The film rings out longer.
 export function drop(){
@@ -9,6 +13,12 @@ export function drop(){
   const ring=Math.sin(tau*439*t)+.57*Math.sin(tau*714*t)+.21*Math.sin(tau*1281*t)
   const envelope=Math.min(1,t*245,(pcm.length-1-i)/480)
   pcm[i]=envelope*(.124*body*Math.exp(-21*t)+.052*bubble*Math.exp(-38*t)+.038*ring*Math.exp(-12*t))
+  for(let n=0;n<returns.length;n++){
+   const u=t-returns[n]
+   if(u<0)continue
+   const kiss=Math.sin(tau*((864-256*n)*u-790*u*u))+.42*Math.sin(tau*1482*u)
+   pcm[i]+=envelope*kiss*(.019-.008*n)*Math.min(1,u*700)*Math.exp(-60*u)
+  }
  }
  return {pcm,rate}
 }
@@ -38,7 +48,7 @@ export function rippleSound(output:()=>Output|undefined){
    if(ctx.currentTime<next||active.size>=4)return
    const source=ctx.createBufferSource(),pan=ctx.createStereoPanner()
    source.buffer=buffer!
-   source.playbackRate.value=.87+.37*height
+   source.playbackRate.value=dropPitch(height)
    pan.pan.value=Math.max(-.72,Math.min(.72,horizontal*.82))
    source.connect(pan).connect(bus)
    active.set(source,pan)

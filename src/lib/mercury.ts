@@ -1,15 +1,25 @@
 import * as T from 'three'
 import {flank,liquidLayer} from './sluice.ts'
+import {dropPitch,returns} from './mercury-audio.ts'
 
-// Time lives on the surface, and does not advance when the mirror is culled.
 // Keep four separate impacts so that dragging produces a spreading wake.
-export function impulses(){
+// In the room only these impacts use elapsed seconds. The surface and the
+// camera still use the capped simulation step, even after a stalled frame.
+export function impulses(clock?:()=>number){
  const points=Array.from({length:4},()=>new T.Vector3(0,0,9))
- let head=3
+ let head=3,lastTime=0
+ function tick(dt:number){
+  if(clock){
+   const now=clock()
+   dt=Math.max(0,now-lastTime)
+   lastTime=now
+  }
+  for(const p of points)p.z=Math.min(9,p.z+dt)
+ }
  return {
-  points,
-  tick(dt:number){for(const p of points)p.z=Math.min(9,p.z+dt)},
+  points,tick,
   tap(x:number,y:number){
+   if(clock)tick(0)
    const last=points[head]
    if(last.z<.045||last.z<.16&&Math.hypot(last.x-x,last.y-y)<.09)return false
    head=(head+1)%points.length
@@ -204,15 +214,45 @@ export function beads(parent:T.Group,lite:boolean,lighting:{basis:{value:T.Matri
  }
  function quality(low:boolean){drops.count=low?20:42}
  quality(lite)
- function tick(t:number,near:number,dive:number){
+ const velocity=new T.Vector3()
+ function tick(t:number,near:number,dive:number,wakes:T.Vector3[]){
   drops.visible=near>.025&&dive<.81
   if(!drops.visible)return
+  const strength=near*(1-T.MathUtils.smoothstep(dive,.28,.81))
   for(let i=0;i<drops.count;i++){
+   // Each of the four contacts borrows its own lanes from the orbit.
+   // Position comes from age, so skipped frames never change the landing.
+   const hit=wakes[i%4],dt=hit.z
+   let orbit=1
+   if(dt<.46){
+    const rank=Math.floor(i/4),phase=rank*2.39996+hit.x*.83+hit.y*.51
+    const pitch=dropPitch(.5+.5*hit.y/1.83)
+    const duration=(returns[rank]??(.24+.075*Math.sin(1.71*rank)))/pitch
+    if(dt<duration){
+     // Ballistic fall along the inclined glass and a restoring pull
+     // normal to the surface. Bias edge strikes back towards the frame.
+     const vx=.49*Math.cos(phase)-.32*hit.x
+     const vy=4.88*duration+.42*Math.sin(phase)-.18*hit.y
+     const x=.306*hit.x+vx*dt,y=.56*hit.y/1.83+dt*(vy-4.88*dt)
+     const z=.012+4.3*dt*(duration-dt)
+     const edge=T.MathUtils.smoothstep(Math.min(.306-Math.abs(x),.56-Math.abs(y)),0,.022)
+     const radius=1e-6+strength*edge*(.0098/(1+.24*rank))*
+      T.MathUtils.smoothstep(Math.min(dt,duration-dt),0,.031)
+     velocity.set(vx,vy-9.76*dt,4.3*(duration-2*dt))
+     const stretch=1+.39*velocity.lengthSq(),width=radius/Math.sqrt(stretch)
+     q.position.set(x,y,z)
+     q.quaternion.setFromUnitVectors(axis,velocity.normalize())
+     q.scale.set(width,width,radius*stretch)
+     q.updateMatrix();drops.setMatrixAt(i,q.matrix)
+     continue
+    }
+    orbit=T.MathUtils.smoothstep(dt-duration,0,.09)
+   }
    const j=i%3,seed=Math.floor(i/3)*2.39996
    const age=(t*(.26+.034*Math.sin(i))+seed*.79+.973*j)%1
    const a=seed+t*.188+j*.047+.34*age
    const rise=Math.sin(age*Math.PI)
-   const size=(.0066-j*.00175)*(.77+.27*Math.sin(i*1.47))*rise*near*(1-T.MathUtils.smoothstep(dive,.28,.81))
+   const size=(.0066-j*.00175)*(.77+.27*Math.sin(i*1.47))*rise*strength*orbit
    const radius=(.063+.12*near+.025*rise+.023*Math.sin(seed+3.1*a))*(1-.5*dive)
    q.position.set(Math.cos(a)*radius,Math.sin(a)*radius*1.227,.019+rise*(.088+.036*Math.cos(i)))
    q.scale.set(size*(1+age*.53)+1e-6,size+1e-6,size*(1.71-age)+1e-6)
