@@ -37,7 +37,16 @@ try{
  // A synthetic compatibility click must not switch modes on WebKit.
  await page.setViewportSize({width:844,height:390})
  await page.locator('[data-stand=keys]').tap()
- await page.waitForTimeout(1930)
+ // Room motion advances by at most 60 ms per frame. On software WebGL
+ // a wall-clock delay can end halfway through the 1.06 s approach.
+ await page.evaluate(async()=>{
+  let last=performance.now(),elapsed=0
+  for(let i=0;elapsed<1120&&i<360;i++){
+   const now=await new Promise(resolve=>requestAnimationFrame(resolve))
+   elapsed+=Math.max(0,Math.min(60,now-last))
+   last=now
+  }
+ })
  await page.touchscreen.tap(553,149)
  const stand=page.locator('#card[open] .keys-lab')
  await stand.locator('canvas').waitFor()
