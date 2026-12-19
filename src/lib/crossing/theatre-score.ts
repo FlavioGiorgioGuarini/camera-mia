@@ -1,4 +1,5 @@
 import type {World} from './api'
+import {annex} from './theatre-map.ts'
 
 // La ventitreesima battuta · five measures, four beats each. The keyboard and
 // the camera read the same transport as the orchestra, even with sound off.
@@ -121,7 +122,7 @@ function positioner(ctx:BaseAudioContext,part:Section,detailed:boolean){
    head=ctx.createPanner()
    head.rolloffFactor=0
    head.panningModel='HRTF'
-   if(head.positionX&&head.panningModel==='HRTF')return head
+   if(head.positionX&&head.positionY&&head.positionZ&&head.panningModel==='HRTF')return head
   }catch{/* Some mobile WebViews only implement equal-power panning. */}
   head?.disconnect()
  }
@@ -129,13 +130,15 @@ function positioner(ctx:BaseAudioContext,part:Section,detailed:boolean){
 }
 function band(ctx:BaseAudioContext,out:AudioNode,listener?:Listener){
  const detailed=!listener||listener.high&&!listener.touch&&!listener.mild&&!listener.reduced
- const blend=ctx.createGain(),room=ctx.createConvolver(),wet=ctx.createGain()
- const active=new Set<AudioScheduledSourceNode>(),waves=new Map<Section,PeriodicWave>()
+ const send=ctx.createGain(),wet=ctx.createGain()
+ const active=new Map<AudioScheduledSourceNode,()=>void>(),waves=new Map<Section,PeriodicWave>()
  let seed=230923
  const air=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648-1)
  // One shared stereo impulse. Side walls, balcony fronts and dome give
  // different arrival times. High frequencies decay before the warm tail.
  const decay=detailed?1.52:.79
+ // Preserve wall absorption and reflection widths at the device rate.
+ const scale=48000/ctx.sampleRate,fast=1-.67**scale,slow=1-.921**scale
  const impulse=ctx.createBuffer(2,Math.round(ctx.sampleRate*decay),ctx.sampleRate)
  for(let c=0;c<2;c++){
   const data=impulse.getChannelData(c)
@@ -143,62 +146,94 @@ function band(ctx:BaseAudioContext,out:AudioNode,listener?:Listener){
   for(let i=0;i<data.length;i++){
    const t=i/ctx.sampleRate
    const hiss=air()
-   low+=.33*(hiss-low)
-   velvet+=.079*(low-velvet)
+   low+=fast*(hiss-low)
+   velvet+=slow*(low-velvet)
    if(t>.031)data[i]=(velvet+.47*low*Math.exp(-5*t))*Math.exp(-6.5*t/decay)
   }
   for(const [ms,energy] of [[17+c*4,.94],[36-c*6,-.76],[59+c*5,.64],[91-c*5,-.51],[128+c*3,.27]]){
    const at=Math.round(ctx.sampleRate*ms/1000)
-   for(let j=0;j<20;j++)data[at+j]+=energy*Math.exp(-j*.32)
+   for(let j=0;j<20/scale;j++)data[at+j]+=energy*Math.exp(-j*.32*scale)
   }
  }
- room.buffer=impulse;wet.gain.value=detailed?.235:.145
- blend.connect(out);blend.connect(room).connect(wet).connect(out)
- const lanes=new Map<Section,{air:BiquadFilterNode;seat:PannerNode|StereoPannerNode;gain:GainNode}>()
+ // The direct sound follows the player. A mono feed before panning lets
+ // both walls answer even a hard-left piano, without a second convolution.
+ function hall(){
+  const room=ctx.createConvolver()
+  room.buffer=impulse
+  send.connect(room).connect(wet)
+  return room
+ }
+ let room=hall(),pausedAt=-Infinity
+ wet.gain.value=(detailed?.235:.145)*Math.SQRT1_2
+ wet.connect(out)
+ const lanes=new Map<Section,{air:BiquadFilterNode;seat:PannerNode|StereoPannerNode;gain:GainNode;until:number;fresh:boolean}>()
  for(const part of sections){
   const air=ctx.createBiquadFilter(),gain=ctx.createGain()
   const seat=positioner(ctx,part,!!listener&&detailed)
   air.type='lowpass';air.frequency.value=Math.min(17000,ctx.sampleRate*.46)
   if(air.Q)air.Q.value=-2
   if('pan' in seat)seat.pan.value=colour[part][0]
-  air.connect(seat).connect(gain).connect(blend)
-  lanes.set(part,{air,seat,gain})
+  air.connect(gain)
+  gain.connect(seat).connect(out)
+  gain.connect(send)
+  lanes.set(part,{air,seat,gain,until:-1,fresh:true})
  }
  const local=listener?.camera.position.clone(),inverse=listener?.camera.quaternion.clone()
- let lastPosition=-1
+ const previous=local?.clone(),orientation=inverse?.clone()
+ const unit=(x:number)=>Math.max(0,Math.min(1,x))
+ let lastPosition=-1,lastComfort=false,dirty=false,until=-1
  function spatial(now:number){
-  if(!listener||!local||!inverse||now-lastPosition<(detailed?.032:.063))return
+  if(!listener||!local||!inverse||!previous||!orientation||now>=until)return
+  if(!dirty&&now-lastPosition<(detailed?.032:.063))return
   const {camera,mild,reduced}=listener
   const {x,y,z}=camera.position,comfort=mild||reduced
+  const moved=lastPosition<0||comfort!==lastComfort||previous.distanceToSquared(camera.position)>.000016||
+   1-Math.abs(orientation.dot(camera.quaternion))>.00000038
+  if(!dirty&&!moved)return
   inverse.copy(camera.quaternion).invert()
-  // Apertures correspond to theatre-map.ts. Close the direct sound behind
-  // the foyer wall, but leave a softer, diffuse return from the auditorium.
-  const arch=Math.min(1,Math.max(0,(Math.abs(x)-.85)/1.35))
-  const lobby=Math.min(1,Math.max(0,(z-13.25)/1.6))
-  const wall=z>31.95||z< -26||Math.abs(x)>19?.94:z< -21.4?.55:
-   Math.max(lobby*(.5+.43*arch),y>3&&Math.hypot(x,Math.max(0,z))>12.55?.34:0)
-  const target=(p:AudioParam,v:number)=>{
-   if(lastPosition<0)p.setValueAtTime(v,now)
+  // The door is the apparent source from the foyer or a side room.
+  // Attenuation still uses the distance to the actual section, so crossing
+  // a threshold never pulls the orchestra up to full volume.
+  const arch=unit((Math.abs(x)-.85)/1.35),lobby=unit((z-13.25)/1.6)
+  const wing=y<3?unit((Math.abs(x)-annex.door+.32)/(annex.landing-annex.door)):0
+  const gallery=y>3?.34*unit((Math.hypot(x,Math.max(0,z))-12.29)/.61):0
+  const wall=z>31.95||z< -26||Math.abs(x)>annex.back?.94:
+   Math.max(lobby*(.5+.43*arch),gallery,wing*(.71+.16*unit(1.5-y)),.55*unit(-z-21.1))
+  const aperture=Math.max(lobby,wing)
+  const target=(p:AudioParam,v:number,fresh:boolean)=>{
+   if(fresh)p.setValueAtTime(v,now)
    else p.setTargetAtTime(v,now,comfort?.11:.044)
   }
-  for(const [part,{air,seat,gain}] of lanes){
+  for(const [part,lane] of lanes){
+   const {air,seat,gain,fresh}=lane
+   if(lane.until<=now||!moved&&!fresh)continue
    const [sx,sy,sz]=stations[part]
-   local.set(sx,sy,sz).sub(camera.position).applyQuaternion(inverse)
+   const distance=local.set(sx,sy,sz).distanceTo(camera.position)
+   if(aperture>0)local.set(sx*(1-aperture)+Math.sign(x)*annex.door*wing,sy+(1.65-sy)*aperture,sz*(1-aperture)+13.25*lobby)
+   local.sub(camera.position).applyQuaternion(inverse)
    const d=Math.max(.45,local.length()),behind=Math.max(0,local.z/d)
    const width=comfort?.55:.94
-   if('pan' in seat)target(seat.pan,width*local.x/d)
+   if('pan' in seat)target(seat.pan,width*local.x/d,fresh)
    else{
-    target(seat.positionX,width*local.x/d)
-    target(seat.positionY,width*local.y/d)
-    target(seat.positionZ,comfort?-.88:local.z/d)
+    target(seat.positionX,width*local.x/d,fresh)
+    target(seat.positionY,width*local.y/d,fresh)
+    target(seat.positionZ,comfort?-.88:local.z/d,fresh)
    }
-   const presence=1/(1+.022*Math.max(0,d-3))
+   const presence=1/(1+.022*Math.max(0,distance-3))
    const cutoff=(2600+13900*presence**2)*(1-.83*wall)*(1-.42*behind)
-   target(air.frequency,Math.min(ctx.sampleRate*.46,cutoff))
-   target(gain.gain,(.52+.53*presence)*(1-.48*wall)*(1-.12*behind))
+   target(air.frequency,Math.min(ctx.sampleRate*.46,cutoff),fresh)
+   target(gain.gain,(.52+.53*presence)*(1-.48*wall)*(1-.12*behind),fresh)
+   lane.fresh=false
   }
-  target(wet.gain,(comfort?.104:detailed?.194:.144)+.083*wall)
-  lastPosition=now
+  if(moved){
+   const depth=unit((Math.hypot(x,y-2.4,z+16.9)-3)/26)
+   const reflected=(comfort?.104:detailed?.194:.144)*(.67+.53*depth)+.074*wall
+   target(wet.gain,reflected*Math.SQRT1_2,lastPosition<0)
+   previous.copy(camera.position);orientation.copy(camera.quaternion)
+   lastComfort=comfort
+   lastPosition=now
+  }
+  dirty=false
  }
  // The felt, bow attack and breath use short coloured transients. Synthesise
  // them once per scene so no sample request can delay the first downbeat.
@@ -219,32 +254,65 @@ function band(ctx:BaseAudioContext,out:AudioNode,listener?:Listener){
   const [,attack,fade,harmonics]=colour[part]
   const now=ctx.currentTime,start=Math.max(now,origin+at),finish=origin+end
   if(finish-start<.009)return
+  // A suspended context also freezes the impulse response. On a quick
+  // resume, discard that old tail before it can leak into the next cue.
+  if(pausedAt>-Infinity){
+   if(now-pausedAt<decay){
+    send.disconnect();room.disconnect()
+    room=hall()
+   }
+   pausedAt=-Infinity
+  }
+  const lane=lanes.get(part)!
+  if(lane.until<=now){lane.fresh=true;dirty=true}
+  lane.until=Math.max(lane.until,finish)
+  until=Math.max(until,finish)
   const pitch=440*2**((midi-69)/12),duration=end-at
   const struck=part==='piano'||part==='timpani',hold=duration>100
   const shape=ctx.createGain()
-  shape.connect(lanes.get(part)!.air)
+  shape.connect(lane.air)
   const lowpass=ctx.createBiquadFilter()
   lowpass.connect(shape)
-  lowpass.frequency.setValueAtTime(struck?pitch*(reverse?2.3:19):pitch*14,start)
-  if(struck)lowpass.frequency.exponentialRampToValueAtTime(pitch*(reverse?19:2.3),Math.min(finish,start+.71))
+  const seek=Math.max(0,start-origin-at)
+  // Resume a hammer in its decay instead of replaying the initial pitch
+  // bend and opening the felt filter on an already sustained note.
+  function sweep(param:AudioParam,from:number,to:number,length:number){
+   const span=Math.min(duration,length)
+   param.setValueAtTime(seek>=span?to:from*(to/from)**(seek/span),start)
+   if(seek<span)param.exponentialRampToValueAtTime(to,origin+at+span)
+  }
+  if(struck)sweep(lowpass.frequency,pitch*(reverse?2.3:19),pitch*(reverse?19:2.3),.71)
+  else lowpass.frequency.setValueAtTime(pitch*14,start)
+  let sources=0
+  function watch(source:AudioScheduledSourceNode,extra?:GainNode){
+   sources++
+   const release=()=>{
+    if(!active.delete(source))return
+    source.onended=null
+    source.disconnect();extra?.disconnect()
+    if(--sources===0){lowpass.disconnect();shape.disconnect()}
+   }
+   active.set(source,release)
+   source.onended=release
+  }
   const amp=shape.gain,peak=level*(hold?.61:1)
   const up=Math.min(attack,duration*.3),tail=Math.min(fade,duration*.46)
   const points=[[0,0],[up,1],[duration-tail,struck?.15:hold?.21:.765],[duration,0]]
   if(hold)points.splice(2,0,[4,.34])
   if(reverse)points.reverse().forEach(p=>p[0]=duration-p[0])
   amp.setValueAtTime(0,start)
-  const seek=start-origin-at
   if(!reverse&&seek<.041){
    const noise=ctx.createBufferSource()
    noise.buffer=attackNoise.get(part)!
-   noise.connect(shape);active.add(noise)
-   noise.onended=()=>{active.delete(noise);noise.disconnect()}
+   noise.connect(shape);watch(noise)
    noise.start(start,Math.max(0,seek));noise.stop(finish)
   }
   for(let i=1;i<points.length;i++){
    const [t,value]=points[i], [before,prev]=points[i-1]
    if(seek>=t)continue
-   if(seek>before+.001)amp.linearRampToValueAtTime(peak*(prev+(value-prev)*(seek-before)/(t-before)),Math.min(start+.01,origin+at+t))
+   // A seek exactly on a breakpoint must restore that breakpoint too.
+   // Missing the four-second hold would fade up from zero over an hour.
+   if(seek>.001&&seek>=before)amp.linearRampToValueAtTime(peak*(prev+(value-prev)*(seek-before)/(t-before)),Math.min(start+.01,origin+at+t))
    amp.linearRampToValueAtTime(peak*value,origin+at+t)
   }
   if(!waves.has(part))waves.set(part,ctx.createPeriodicWave(new Float32Array(harmonics.length+1),Float32Array.of(0,...harmonics)))
@@ -256,8 +324,7 @@ function band(ctx:BaseAudioContext,out:AudioNode,listener?:Listener){
    gain.gain.value=i===0?(layers===1?1:.73):.42
    osc.frequency.value=pitch*offset
    if(part==='timpani'||part==='piano'){
-    osc.detune.setValueAtTime(part==='timpani'?114:7,start)
-    osc.detune.exponentialRampToValueAtTime(.1,start+.094)
+    sweep(osc.detune,part==='timpani'?114:7,.1,.094)
    }else if(!hold){
     const bends=new Float32Array(84)
     for(let k=0;k<bends.length;k++){
@@ -267,20 +334,22 @@ function band(ctx:BaseAudioContext,out:AudioNode,listener?:Listener){
     osc.detune.setValueCurveAtTime(bends,start,finish-start)
    }
    osc.connect(gain).connect(lowpass)
-   active.add(osc)
-   osc.onended=()=>{active.delete(osc);osc.disconnect();gain.disconnect()}
+   watch(osc,gain)
    osc.start(start);osc.stop(finish)
   }
  }
  function silence(){
-  for(const source of active){source.stop();source.disconnect()}
-  active.clear()
+  for(const [source,release] of active){source.stop();release()}
+  for(const lane of lanes.values())lane.until=-1
+  until=-1;dirty=false
  }
  function pause(){
+  const now=ctx.currentTime
+  if(listener&&until+decay>now&&until>=0)pausedAt=now
   silence()
   if(listener){
-   wet.gain.cancelScheduledValues(ctx.currentTime)
-   wet.gain.setTargetAtTime(0,ctx.currentTime,.009)
+   wet.gain.cancelScheduledValues(now)
+   wet.gain.setValueAtTime(0,now)
    lastPosition=-1
   }
  }
@@ -288,7 +357,7 @@ function band(ctx:BaseAudioContext,out:AudioNode,listener?:Listener){
   silence()
   for(const {air,seat,gain} of lanes.values()){air.disconnect();seat.disconnect();gain.disconnect()}
   lanes.clear();attackNoise.clear();waves.clear()
-  blend.disconnect();wet.disconnect();room.disconnect()
+  send.disconnect();wet.disconnect();room.disconnect()
  }}
 }
 
@@ -301,16 +370,28 @@ export function scheduleTheatreStem(ctx:OfflineAudioContext,part?:Section,phase:
 }
 
 export function theatreScore(audio:World['audio'],listener?:Listener){
- let orchestra=audio?band(audio.ctx,audio.musicBus,listener):undefined
- let last='',origin=0,index=0,list:Note[]=[],holdAt=0,lastTime=0
+ const muted=(a:NonNullable<World['audio']>)=>a.musicBus.gain?.value===0||a.ctx.state&&a.ctx.state!=='running'
+ let orchestra=audio&&!muted(audio)?band(audio.ctx,audio.musicBus,listener):undefined
+ let disposed=false
+ let last='',origin=0,index=0,list:Note[]=[],holdAt=0,lastTime=0,held=0,holding=false
  function pause(){
+  if(holding&&audio)held=Math.max(0,audio.ctx.currentTime-holdAt)
+  holding=false
   orchestra?.pause();last=''
  }
  function tick(phase:string,age:number,remaining:number,found:number,taken:number,stretch=1){
-  if(!audio||!orchestra)return
+  if(!audio||disposed)return
   const now=audio.ctx.currentTime,waiting=phase==='stand'||phase==='centre'
-  orchestra.spatial(now)
-  if(waiting&&last!=='hold')holdAt=now
+  if(waiting&&!holding)holdAt=now-held
+  holding=waiting;held=0
+  // Respect the shared score channel. Never touch master, speech or
+  // effects gains. A silent channel can rejoin at the current cue age.
+  if(muted(audio)){
+   if(last)orchestra?.pause()
+   last=''
+   return
+  }
+  orchestra??=band(audio.ctx,audio.musicBus,listener)
   const elapsed=Math.max(0,1800-remaining/1000)
   const bar=Math.floor(elapsed/3)
   const key=waiting?'hold':phase==='search'?'search-'+bar:phase
@@ -336,6 +417,7 @@ export function theatreScore(audio:World['audio'],listener?:Listener){
    orchestra.voice(note(part,0,1.11,pitch,.121),now)
    orchestra.voice(note('piano',.186,.97,pitch+7,.078),now)
   }
+  orchestra.spatial(now)
  }
- return {tick,pause,dispose(){orchestra?.dispose();orchestra=undefined}}
+ return {tick,pause,dispose(){disposed=true;orchestra?.dispose();orchestra=undefined}}
 }

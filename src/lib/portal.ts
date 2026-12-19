@@ -10,7 +10,6 @@ varying vec3 world,screen;
 varying vec4 slope;
 uniform float time,approach,dive;
 uniform vec3 opening;
-uniform mat3 basis;
 ${silver}
 float hash(vec2 p){
  vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -101,7 +100,7 @@ void main(){
  vec3 normal=normalize(vec3(-slope2,1.));
  vec3 dir=normalize((world-cameraPosition)*basis);
  vec3 gold=vec3(1.,.57,.26),ice=vec3(.26,.86,1.);
- vec3 metal=alloy(dir,normal,slope.z);
+ vec3 metal=alloy(dir,normal,slope.z,world);
  float edge=max(abs(st.x),abs(st.y));
  metal+=ice*(.12+.09*sin(time+8.*p.y))*pow(edge,54.);
  float rim=h-(.165+.42*approach)*(1.-smoothstep(.27,.91,dive));
@@ -134,8 +133,10 @@ void main(){
 export function pool(parent:T.Group,lite:boolean,reduced:boolean){
  const time={value:.5},approach={value:0},dive={value:0},water=impulses()
  const opening=new T.Vector3(0,0,1),basis=new T.Matrix3()
+ const studio=new T.Vector4(1,0,0,0)
+ const lighting={basis:{value:basis},studio:{value:studio},amberSource:{value:new T.Vector3(1.724,.15,.234)}}
  const surface=new T.ShaderMaterial({
-  uniforms:{time,approach,dive,wake:{value:water.points},opening:{value:opening},basis:{value:basis}},
+  uniforms:{time,approach,dive,wake:{value:water.points},opening:{value:opening},...lighting},
   defines:lite?{LIGHT:1}:{},side:T.DoubleSide,
   vertexShader:waveVertex,fragmentShader:fragment
  })
@@ -143,16 +144,23 @@ export function pool(parent:T.Group,lite:boolean,reduced:boolean){
  const film=new T.Mesh(grid(lite),surface)
  film.layers.enable(liquidLayer)
  film.position.z=.006;film.userData.liquid=true;parent.add(film)
- const spray=beads(parent,lite,time)
+ const spray=beads(parent,lite,lighting)
  const glow=new T.PointLight(0x71deff,.34,1.7)
  glow.position.set(0,0,.19);parent.add(glow)
  const frustum=new T.Frustum(),pv=new T.Matrix4(),center=new T.Vector3()
  return {
+  light(daylight:number,warmth:number,blue:number,source:T.Object3D){
+   studio.set(daylight,warmth,blue,studio.w)
+   source.getWorldPosition(lighting.amberSource.value)
+  },
   tick(dt:number,c:T.Camera){
+   // The culling test runs before renderer.render updates the scene. The
+   // first frame after moving or restoring the mirror needs today's pose.
+   film.updateWorldMatrix(true,false)
    if(!frustum.setFromProjectionMatrix(pv.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)).intersectsObject(film)){
     spray.hide();return
    }
-   parent.getWorldPosition(center);basis.setFromMatrix4(parent.matrixWorld)
+   center.setFromMatrixPosition(parent.matrixWorld);basis.setFromMatrix4(parent.matrixWorld)
    approach.value=1-T.MathUtils.smoothstep(c.position.distanceTo(center),1.2,2.95)
    if(!reduced){
     time.value+=dt;water.tick(dt)
@@ -169,6 +177,7 @@ export function pool(parent:T.Group,lite:boolean,reduced:boolean){
   touch(uv:T.Vector2){if(!reduced)water.tap(2*uv.x-1,(2*uv.y-1)*1.83)},
   dive(n:number,u=0,aspect=1){
    dive.value=n;opening.set(u,reach(u,aspect),aspect)
+   studio.w=T.MathUtils.smoothstep(n,.25,.93)
   }
  }
 }

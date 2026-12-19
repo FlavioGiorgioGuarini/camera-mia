@@ -22,6 +22,33 @@ await page.evaluate(async()=>{
  const s=new T.Scene(),group=new T.Group();s.add(group)
  const mirror=pool(group,false,false)
  document.body.appendChild(r.domElement)
+ window.lighting=()=>{
+   group.position.set(-1.03,-.1491,-1.778)
+   group.rotation.x=-.105
+   c.position.copy(group.localToWorld(new T.Vector3(0,0,1.215)))
+   c.lookAt(group.position);c.updateMatrixWorld()
+   const amber=new T.Object3D()
+   amber.position.set(1.724,.15,.234)
+   const gl=r.getContext()
+   function sample(day,warm,blue){
+    mirror.light(day,warm,blue,amber);mirror.tick(0,c);r.render(s,c)
+    const px=new Uint8Array(4*360*640)
+    gl.readPixels(30,50,360,640,gl.RGBA,gl.UNSIGNED_BYTE,px)
+    return px
+   }
+   mirror.dive(0)
+   const dark=sample(0,0,0),day=sample(1,0,0),red=sample(0,1,0),blue=sample(0,0,1)
+   const repeat=sample(0,0,0)
+   let cooler=0,warmer=0,lit=0
+   for(let p=0;p<day.length;p+=4){
+    if(day[p+1]>dark[p+1]+10)lit++
+    if(red[p]>dark[p]+15)warmer++
+    if(blue[p+2]>dark[p+2]+15)cooler++
+   }
+   mirror.dive(1,.34,c.aspect)
+   const closed=sample(0,0,0),bright=sample(1,1,1)
+   return {lit,warmer,cooler,stable:dark.every((v,i)=>v===repeat[i]),isolated:bright.every((v,i)=>v===closed[i]),error:gl.getError()}
+ }
  window.draw=(i)=>{
    c.position.set(i===1?.43:0,.04,i===2?.71:1.215)
    c.lookAt(0,0,0); c.updateMatrixWorld(); group.updateMatrixWorld()
@@ -44,5 +71,9 @@ for (let i=0;i<3;i++){
  assert(colors>64,'missing liquid reflections')
  console.log('PASS · portal',i,'calls',calls,'triangles',triangles,'colors',colors)
 }
+const light=await page.evaluate(()=>window.lighting())
+console.log('Reflected pixels',light)
+assert.equal(light.error,0)
+assert(light.stable&&light.isolated&&light.lit>10000&&light.warmer>100&&light.cooler>100)
 assert.deepEqual(errors,[])
 }finally{await b.close()}

@@ -88,3 +88,39 @@ export const arcadeCopy:Record<string,Labels>={
  'מחליקים או משתמשים בחצים כדי לאסוף פירות. יש להימנע מהקירות ומהזנב.',
  'המחבט שלך משמאל. גוררים או משתמשים בחצים ↑ ↓. הראשון שמגיע ל־7 מנצח.']
 }
+
+// Pronounce suit symbols, face cards and destination highlights even with
+// screen reader punctuation turned off. Order follows the deck in arcade-rules.
+type CardLabels=[spades:string,hearts:string,clubs:string,diamonds:string,
+ ace:string,jack:string,queen:string,king:string,waste:string,foundation:string,
+ column:string,empty:string,valid:string,recycle:string,hidden:string]
+export const cardCopy:Record<string,CardLabels>={
+ it:['Picche','Cuori','Fiori','Quadri','Asso','Fante','Regina','Re',
+ 'Scarti','Base','Colonna','Vuota','Destinazione valida','Rigira gli scarti','Carte coperte'],
+ en:['Spades','Hearts','Clubs','Diamonds','Ace','Jack','Queen','King',
+ 'Waste','Foundation','Column','Empty','Valid destination','Turn over the waste','Face-down cards'],
+ fr:['Pique','Cœur','Trèfle','Carreau','As','Valet','Dame','Roi',
+ 'Défausse','Fondation','Colonne','Vide','Destination valide','Retourner la défausse','Cartes cachées'],
+ es:['Picas','Corazones','Tréboles','Diamantes','As','Jota','Reina','Rey',
+ 'Descarte','Base','Columna','Vacía','Destino válido','Voltear el descarte','Cartas boca abajo'],
+ 'pt-BR':['Espadas','Copas','Paus','Ouros','Ás','Valete','Dama','Rei',
+ 'Descarte','Base','Coluna','Vazia','Destino válido','Virar o descarte','Cartas viradas para baixo'],
+ ja:['スペード','ハート','クラブ','ダイヤ','エース','ジャック','クイーン','キング',
+ '捨て札','組札','列','空き','移動できます','捨て札を裏返す','裏向きのカード'],
+ 'zh-Hans':['黑桃','红桃','梅花','方块','A 牌','杰克','王后','国王',
+ '弃牌堆','收牌区','列','空位','可以移到这里','翻转弃牌堆','背面朝上的牌'],
+ ko:['스페이드','하트','클럽','다이아몬드','에이스','잭','퀸','킹',
+ '버린 카드','완성 더미','열','비어 있음','이동 가능','버린 카드 뒤집기','뒷면 카드'],
+ ru:['Пики','Червы','Трефы','Бубны','Туз','Валет','Дама','Король',
+ 'Сброс','Дом','Столбец','Пусто','Можно переместить сюда','Перевернуть сброс','Закрытые карты'],
+ uk:['Піки','Чирви','Трефи','Бубни','Туз','Валет','Дама','Король',
+ 'Скид','База','Стовпець','Порожньо','Можна перемістити сюди','Перевернути скид','Закриті карти'],
+ pl:['Pik','Kier','Trefl','Karo','As','Walet','Dama','Król',
+ 'Stos odkryty','Stos bazowy','Kolumna','Puste miejsce','Dostępny cel','Odwróć stos odkryty','Zakryte karty'],
+ sw:['Jembe','Moyo','Kilabu','Almasi','Asi','Jack','Malkia','Mfalme',
+ 'Kadi zilizotupwa','Msingi','Safu','Tupu','Unaweza kuhamisha hapa','Geuza kadi zilizotupwa','Kadi zilizofichwa'],
+ ar:['البستوني','القلوب','السباتي','الديناري','آس','شاب','ملكة','ملك',
+ 'الأوراق المكشوفة','الأساس','عمود','فارغ','وجهة صالحة','اقلب الأوراق المكشوفة','أوراق مقلوبة'],
+ he:['עלה','לב','תלתן','יהלום','אס','נסיך','מלכה','מלך',
+ 'ערימת הקלפים הגלויים','ערימת יסוד','טור','ריק','יעד אפשרי','הפיכת ערימת הקלפים הגלויים','קלפים הפוכים']
+}

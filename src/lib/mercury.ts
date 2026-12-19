@@ -97,12 +97,15 @@ export const waveVertex=`
 // reflected direction. Integrate very narrow strips over a pixel footprint
 // so ripples catch light without switching on and off as they move.
 export const silver=`
+uniform mat3 basis;
+uniform vec4 studio;
+uniform vec3 amberSource;
 float strip(float x,float width,float footprint){
  float b=inversesqrt(width*width+footprint*footprint);
  float v=x*b;
  return width*b/(1.+v*v*(2.5+1.5*v*v));
 }
-vec3 alloy(vec3 dir,vec3 normal,float depth){
+vec3 alloy(vec3 dir,vec3 normal,float depth,vec3 hit){
  vec3 r=reflect(dir,normal);
  float f=pow(1.-clamp(abs(dot(normal,dir)),0.,1.),5.);
  vec3 cold=vec3(.48,.79,1.),fire=vec3(1.,.44,.125);
@@ -124,12 +127,28 @@ vec3 alloy(vec3 dir,vec3 normal,float depth){
  steel+=cold*(.72*strip(x-.86,.036,footprint.x)+.61*strip(y+.09,.009,footprint.y));
  float lamp=max(0.,dot(r,vec3(-.590,.175,.788)));
  steel+=vec3(.99,.88,.71)*(4.*pow(lamp,78.)+.41*pow(lamp,8.));
- return steel*(.84+smoothstep(-.018,.032,depth)*.31)+cold*(.27*f);
+ // Reflect the practical lights in world space. The horizontal LED
+ // runs along world Z, under the near edge of the desk. Use the same
+ // footprint for the strip's highlight on the film and on the droplets.
+ float day=studio.x;
+ vec3 ray=basis*r;
+ vec2 led=(hit.yz-vec2(-.035,0.))*ray.x+(1.43-hit.x)*ray.yz;
+ float facing=smoothstep(.15,.43,ray.x);
+ float lens=max(0.,dot(ray,normalize(amberSource-hit)));
+ float ledWidth=min(.35,fwidth(led.x));
+ vec3 accent=vec3(.11,.35,1.)*studio.z*strip(led.x,.044,ledWidth)
+    *(1.-smoothstep(.48,.65,abs(led.y)))*facing;
+ accent+=vec3(1.,.34,.075)*studio.y*(3.25*pow(lens,185.)+.32*pow(lens,32.));
+ // Cold specular floor for the portal's own light. Daylight and the
+ // blind modulate the room return, independently of the breach.
+ vec3 bounce=mix(vec3(.26,.39,.61),vec3(1.07,1.,.93),day);
+ steel*=mix(bounce,vec3(1.),studio.w)*(.72+smoothstep(-.018,.032,depth)*.45);
+ return steel+cold*(.27*f)+(1.-studio.w)*accent;
 }`
 
-export function beads(parent:T.Group,lite:boolean,time:{value:number}){
+export function beads(parent:T.Group,lite:boolean,lighting:{basis:{value:T.Matrix3},studio:{value:T.Vector4},amberSource:{value:T.Vector3}}){
  const mat=new T.ShaderMaterial({
-  uniforms:{time},
+  uniforms:lighting,
   vertexShader:`
    varying vec3 v,n;
    void main(){
@@ -141,13 +160,12 @@ export function beads(parent:T.Group,lite:boolean,time:{value:number}){
     gl_Position=projectionMatrix*viewMatrix*p;
    }`,
   fragmentShader:`
-   uniform float time;
    varying vec3 v,n;
    `+silver+`
    void main(){
-    vec3 nor=normalize(n),eye=normalize(v);
+    vec3 nor=normalize(n*basis),eye=normalize(v*basis);
     float edge=pow(1.-max(0.,dot(-eye,nor)),2.);
-    gl_FragColor=vec4(alloy(eye,nor,.021)+vec3(.31,.78,1.)*edge,1.);
+    gl_FragColor=vec4(alloy(eye,nor,.021,cameraPosition+v)+vec3(.31,.78,1.)*edge,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
    }`

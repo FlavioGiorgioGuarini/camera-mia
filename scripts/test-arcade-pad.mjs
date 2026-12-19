@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
+import {Patience,stock,waste} from '../src/lib/arcade-rules.ts'
+import {cardCopy} from '../src/lib/arcade-copy.ts'
 
 // Real polling, gamepad edges, session lifetime and game rules. Only the
 // DOM, canvas drawing, telemetry and animation clock are stand-ins.
@@ -66,13 +68,14 @@ const pad={index:0,id:'DualSense',connected:true,mapping:'standard',axes:[0,0,0,
  buttons:Array.from({length:16},()=>({pressed:false,value:0}))}
 Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]})
 let id=0,time=0
+Object.defineProperty(performance,'now',{value:()=>time})
 const queue=new Map()
 globalThis.requestAnimationFrame=fn=>{queue.set(++id,fn);return id}
 globalThis.cancelAnimationFrame=key=>queue.delete(key)
-function frame(button=-1,x=0,y=0){
+function frame(button=-1,x=0,y=0,ms=20){
  pad.buttons.forEach((b,i)=>b.pressed=button===i)
  pad.axes=[x,y,0,0]
- time+=20
+ time+=ms
  for(const [key,fn] of [...queue])if(queue.delete(key))fn(time)
 }
 const tap=i=>{frame(i);frame()}
@@ -89,6 +92,9 @@ assert(cover().hidden)
 for(let i=0;i<5;i++)frame(14)
 assert.equal(chords.x,start-1)
 assert.equal(focused().className,'arc-pause')
+const elapsed=chords.elapsed
+frame(-1,0,0,250)
+assert(Math.abs(chords.elapsed-elapsed-.25)<1e-8,'4 Hz frame must retain 250 milliseconds')
 tap(0);assert.equal(chords.turn,1)
 tap(2);assert.equal(chords.drops,1)
 frame(1);frame(1);frame()
@@ -100,8 +106,50 @@ assert.equal(focused().dataset.machine,'chords')
 tap(15);tap(0)
 assert.equal(app.dataset.arcade,'patience')
 assert.equal(focused().textContent,'24')
-tap(0);assert.equal(focused().textContent,'23')
+// Capture the live model once using its public tap entry point.
+const originalTap=Patience.prototype.tap
+let cards
+Patience.prototype.tap=function(...args){cards=this;return originalTap.apply(this,args)}
+try{tap(0)}finally{Patience.prototype.tap=originalTap}
+assert.equal(focused().textContent,'23')
 tap(2);assert.equal(focused().textContent,'24')
+const board=app.querySelector('.arc-cards')
+const pile=n=>board.children.find(p=>p.dataset.pile===String(n)).children
+for(let n=0;n<24;n++)pile(stock)[0].click()
+assert.match(pile(stock)[0].attrs['aria-label'],/Turn over the waste · 24/)
+pile(stock)[0].click()
+assert.equal(focused().textContent,'24')
+// Select a run, not the top card, and keep keyboard focus on its head.
+cards.piles=Array.from({length:13},()=>[])
+cards.hidden.fill(0)
+cards.piles[0]=[11,23,9]
+cards.piles[1]=[25]
+cards.piles[stock]=Array.from({length:52},(_,i)=>i).filter(i=>![11,23,9,25].includes(i))
+pile(stock)[0].click()
+pile(0)[0].click()
+assert.equal(focused(),pile(0)[0])
+assert.match(focused().attrs['aria-label'],/Queen · Spades/)
+assert.match(pile(1)[0].attrs['aria-label'],/Valid destination/)
+focused().click()
+assert.equal(focused(),pile(0)[0])
+assert.equal(focused().attrs['aria-pressed'],'false')
+focused().click()
+pile(1)[0].click()
+assert.deepEqual(cards.piles[1],[25,11,23,9])
+// Last draw, win, undo by button, win again, undo by controller.
+cards.piles=Array.from({length:13},()=>[])
+for(let i=0;i<51;i++)cards.piles[7+Math.floor(i/13)].push(i)
+cards.piles[stock]=[51]
+pile(stock)[0].click()
+for(const undo of [()=>app.querySelector('.arc-undo').click(),()=>tap(2)]){
+ pile(waste)[0].click();pile(10)[0].click()
+ assert.equal(cards.score,52)
+ assert(board.inert&&!cover().hidden)
+ undo()
+ assert.equal(cards.score,51)
+ assert(!board.inert&&cover().hidden,'undo must uncover the game')
+ assert.equal(new Set(cards.piles.flat()).size,52)
+}
 tap(1);assert.equal(focused().dataset.machine,'patience')
 tap(15);tap(0);tap(0)
 const snake=machine()
@@ -112,6 +160,12 @@ tap(1);tap(1)
 assert.equal(focused().dataset.machine,'wire')
 tap(15);tap(0);tap(0)
 const rally=machine()
+for(const type of ['keydown','keyup']){
+ panel.dispatchEvent(Object.assign(new Event(type),{key:'ArrowUp'}))
+}
+frame(-1,0,0,100)
+assert.equal(rally.player,76,'short key tap between frames')
+rally.player=100;rally.target=undefined
 for(let i=0;i<6;i++)frame(13)
 assert(rally.player>120)
 frame()
@@ -139,4 +193,17 @@ assert.equal(focused().dataset.machine,'rally')
 tap(1)
 assert(!panel.open,'normal dialog close is restored on the launcher')
 life.abort()
-console.log('PASS · Macintosh controller routing, four games, held paddle, pause, disconnect, blur, focus and exit')
+panel.open=true
+for(const [lang,names] of Object.entries(cardCopy)){
+ const lifetime=new AbortController()
+ mountArcade(app,lang,lifetime.signal,()=>{})
+ app.descendants().find(n=>n.dataset.machine==='patience').click()
+ const zone=app.querySelector('.arc-cards')
+ const label=n=>zone.children.find(p=>p.dataset.pile===String(n)).children.at(-1).attrs['aria-label']
+ for(let i=0;i<4;i++)assert.equal(label(7+i),names[9]+' · '+names[11]+' · '+names[i])
+ assert(label(2).includes(names[10]+' 3')&&label(2).endsWith(names[14]+' 2'))
+ focused().click()
+ assert(label(waste).startsWith(names[8]))
+ lifetime.abort()
+}
+console.log('PASS · Macintosh controller routing, 4 Hz frame, quick keyboard tap, card labels and run focus, undo after win, paddle, pause, disconnect, blur and exit')

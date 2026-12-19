@@ -69,6 +69,15 @@ for (const still of [false,true]) {
   assert(!frame.layers.test(camera.layers))
   camera.layers.set(0)
   const fields = film.material.uniforms
+  const desk=new Group(),amber=new Group()
+  desk.position.x=1.55;desk.rotation.y=-Math.PI/2
+  amber.position.set(.234,.15,-.174);desk.add(amber)
+  panel.light(.28,.65,.82,amber)
+  assert.equal(drops.material.uniforms.studio,fields.studio)
+  assert.equal(drops.material.uniforms.basis,fields.basis)
+  assert.deepEqual(fields.studio.value.toArray(),[.28,.65,.82,0])
+  const lamp=fields.amberSource.value
+  assert(Math.abs(lamp.x-1.724)<1e-6&&Math.abs(lamp.z-.234)<1e-6)
   camera.position.z = .8
   camera.updateMatrixWorld()
   frame.updateMatrixWorld()
@@ -81,6 +90,7 @@ for (const still of [false,true]) {
   assert.equal(drops.count,42)
   assert.equal(film.geometry.parameters.widthSegments,96)
   panel.dive(1,.31,camera.aspect)
+  assert.equal(fields.studio.value.w,1)
   panel.tick(.033,camera)
   assert(drops.visible && drops.instanceMatrix.array.every(Number.isFinite))
   panel.quality(true)

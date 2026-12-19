@@ -332,6 +332,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   orangeLight.position.set(.234+.065*mix.z,.15,-.174)
   orangeLight.intensity=(.113-.044*dusk)*mix.x
   under.intensity=(.59-.24*dusk)*mix.y
+  ripple.light((1-dusk)*(1-.72*shade),mix.x,mix.y,orangeLight)
   keyboardRig.tick(dt,now);mouseRig.tick(now/1000)
   // Leave the user's manual grip and drawer setting untouched while the
   // inspection opens the tray. Raise only once clear of the desktop.

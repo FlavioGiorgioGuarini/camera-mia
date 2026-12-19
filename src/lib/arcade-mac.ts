@@ -1,4 +1,4 @@
-import {arcadeCopy} from './arcade-copy'
+import {arcadeCopy,cardCopy} from './arcade-copy'
 import {bindArcadeInput} from './arcade-input'
 import {Chords,Patience,Rally,Wire,rank,stock,suit,waste,type Direction} from './arcade-rules'
 import {screen} from './arcade-paint'
@@ -102,17 +102,26 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
   }
   if(machine instanceof Patience){
    const cards=machine
+   const names=cardCopy[lang]??cardCopy.en
+   const [,,,,ace,jack,queen,king,discard,foundation,column,empty,valid,recycle,hidden]=names
+   const rankNames=[ace,...ranks.slice(1,10),jack,queen,king]
    const board=add(field,'div','arc-cards')
+   board.setAttribute('role','group')
+   board.setAttribute('aria-label',words[id+1])
+   board.setAttribute('aria-describedby',help.id)
    const back=button(controls,'arc-undo','↶ '+undo,()=>{cards.undo();deal()})
    bindArcadeInput(panel,signal,p=>{
     if(typeof p==='string')return false
     if(p.skip){hub(id);return true}
-    if(p.choose&&!cards.result){back.click();return true}
+    if(p.choose){back.click();return true}
     return false
    })
-   function deal(focus?:number){
+   function deal(focus?:number,focusAt?:number){
     const oldFocus=document.activeElement
     board.replaceChildren()
+    board.inert=!!cards.result
+    // Undoing a winning move reopens the board, including keyboard input.
+    if(!cards.result)cover.hidden=true
     let toFocus:HTMLButtonElement|undefined
     const order=[stock,waste,7,8,9,10,0,1,2,3,4,5,6]
     for(const pile of order){
@@ -132,23 +141,33 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
        hidden.style.top=i*step+'%';continue
       }
       const key=button(col,'arc-card',caption,()=>{
+       if(signal.aborted||cards.result)return
        const before=cards.moves
        cards.tap(pile,depth)
-       if(cards.moves!==before)beep(cards.score===52?740:412)
-       deal(pile)
+       if(cards.moves!==before&&!cards.result)beep(412)
+       deal(pile,cards.moves===before?depth:undefined)
       })
       if(pile<7)key.style.top=i*step+'%'
       if(isStock){
-       key.setAttribute('aria-label',draw+' · '+stack.length)
+       key.setAttribute('aria-label',blank?recycle+' · '+cards.piles[waste].length:draw+' · '+stack.length)
        if(!blank)key.classList.add('arc-stock')
-      }else if(!blank&&suit(n)%2)key.classList.add('arc-red')
-      else if(blank)key.classList.add('arc-blank')
+      }else{
+       const zone=pile<7?column+' '+(pile+1):pile===waste?discard:foundation
+       const card=blank?empty+(pile===waste?'':' · '+(pile<7?king:names[pile-7])):
+        rankNames[rank(n)]+' · '+names[suit(n)]
+       const position=pile<7&&!blank?' · '+(i+1)+'/'+stack.length+(face?' · '+hidden+' '+face:''):''
+       key.setAttribute('aria-label',zone+' · '+card+position+(dest&&i===Math.max(0,stack.length-1)?' · '+valid:''))
+       if(blank)key.classList.add('arc-blank')
+       else if(suit(n)%2)key.classList.add('arc-red')
+      }
       if(blank&&(pile===waste||isStock&&!cards.piles[waste].length))key.disabled=true
       if(!blank&&!isStock){
        key.setAttribute('aria-pressed',String(cards.from?.pile===pile&&cards.from.at<=depth))
        if(i===stack.length-1)add(key,'span','',suits[suit(n)]).setAttribute('aria-hidden','true')
       }
-      if(pile===focus&&!key.disabled)toFocus=key
+      // Selecting or toggling a run keeps focus on its head. An actual
+      // move puts focus on the new top card of the destination.
+      if(pile===focus&&!key.disabled&&(focusAt===undefined||focusAt===depth))toFocus=key
      }
     }
     back.disabled=!cards.history.length
@@ -164,11 +183,12 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
   canvas.setAttribute('aria-label',words[id+1])
   canvas.setAttribute('aria-describedby',help.id)
   const paint=screen(canvas,m)
-  let running=false,started=false,timer=0,previous=0
+  let running=false,started=false,timer=0,previous=0,pending=0
   let paddle=0,stick=0,pointer:{id:number,x:number,y:number}|undefined
   const held=new Set<Direction>()
+  let quickTap:{direction:Direction,player:number}|undefined
   function clear(){
-   running=false;previous=0;held.clear();pointer=undefined;paddle=stick=0
+   running=false;previous=pending=0;held.clear();pointer=quickTap=undefined;paddle=stick=0
    if(m instanceof Rally)m.target=undefined
    cancelAnimationFrame(timer);timer=0
   }
@@ -184,8 +204,12 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
   function frame(now:number){
    if(!running||signal.aborted)return
    if(document.hidden||!panel.open){stop();return}
-   const dt=previous?Math.min(.1,(now-previous)/1000):0
-   previous=now
+   // Bound work per frame without dropping game time on a slow display.
+   // Blur, visibility loss and pause clear the backlog before resuming.
+   pending+=Math.max(0,now-previous)/1000
+   previous=Math.max(previous,now)
+   const dt=Math.min(1,pending)
+   pending-=dt
    const before=m.score
    if(m instanceof Rally){
     const hits=m.hits,rival=m.rival
@@ -194,8 +218,9 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
     refresh(before,rival)
    }else{
     const token=m instanceof Chords?m.y:m.body[0]
+    const drops=m instanceof Chords?m.drops:0
     m.step(dt)
-    if(m.result||token!==(m instanceof Chords?m.y:m.body[0]))refresh(before)
+    if(m.result||token!==(m instanceof Chords?m.y:m.body[0])||m instanceof Chords&&m.drops!==drops)refresh(before)
    }
    if(running)timer=requestAnimationFrame(frame)
   }
@@ -210,6 +235,7 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
   function go(){
    if(running||m.result||document.hidden||signal.aborted)return
    running=started=true
+   previous=performance.now()
    toggle.textContent=pause;cover.hidden=true
    toggle.focus({preventScroll:true})
    timer=requestAnimationFrame(frame)
@@ -274,9 +300,18 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
    if(!direction||!keys.includes(direction))return
    e.preventDefault();e.stopPropagation()
    if(e.repeat&&(m instanceof Rally||direction==='down'||direction==='up'))return
+   if(m instanceof Rally)quickTap={direction,player:m.player}
    held.add(direction);command(direction)
   },{signal})
-  panel.addEventListener('keyup',e=>{const dir=arrows.get(e.key);if(dir)held.delete(dir)},{signal})
+  panel.addEventListener('keyup',e=>{
+   const dir=arrows.get(e.key)
+   if(!dir||!held.delete(dir))return
+   // A quick key tap can begin and end between two animation frames.
+   if(m instanceof Rally&&quickTap?.direction===dir){
+    if(!held.size&&m.player===quickTap.player)m.target=m.player+(dir==='up'?-24:24)
+    quickTap=undefined
+   }
+  },{signal})
   function swipe(e:PointerEvent){
    if(!pointer||e.pointerId!==pointer.id||!running)return
    const r=canvas.getBoundingClientRect()

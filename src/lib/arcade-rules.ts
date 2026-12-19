@@ -5,6 +5,8 @@ export type Result='win'|'loss'|null
 const vector:Record<Direction,Point>={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}}
 const index=(n:number)=>Math.floor(Math.random()*n)
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v))
+// Repeated fractions of a frame can end just below the next simulation tick.
+const epsilon=1e-10
 
 export class Wire {
  readonly width=21
@@ -23,8 +25,8 @@ export class Wire {
  }
  step(seconds:number){
   this.elapsed+=seconds
-  while(!this.result&&this.elapsed>=this.interval){
-   this.elapsed-=this.interval
+  while(!this.result&&this.elapsed+epsilon>=this.interval){
+   this.elapsed=Math.max(0,this.elapsed-this.interval)
    this.direction=this.turns.shift()??this.direction
    const v=vector[this.direction]
    const x=this.body[0].x+v.x,y=this.body[0].y+v.y
@@ -68,11 +70,11 @@ export class Rally {
  step(seconds:number,move:number){
   const dt=1/120
   this.elapsed+=seconds
-  while(!this.result&&this.elapsed>=dt){
-   this.elapsed-=dt
+  while(!this.result&&this.elapsed+epsilon>=dt){
+   this.elapsed=Math.max(0,this.elapsed-dt)
    const delta=move?move*235*dt:this.target===undefined?0:clamp(this.target-this.player,-3,3)
    this.player=clamp(this.player+delta,this.span,this.height-this.span)
-   if(this.wait>0){this.wait-=dt;continue}
+   if(this.wait>epsilon){this.wait=Math.max(0,this.wait-dt);continue}
    const aim=this.vx>0?this.y+Math.sin(this.x*.05+this.hits)*10:100
    const limit=dt*(128+Math.min(35,this.hits*4))
    this.cpu=clamp(this.cpu+clamp(aim-this.cpu,-limit,limit),this.span,this.height-this.span)
@@ -139,6 +141,7 @@ export class Chords {
  elapsed=0
  drops=0
  result:Result=null
+ get interval(){return Math.max(.24,.81-this.drops*.008)}
  spots(x=this.x,y=this.y,turn=this.turn){
   const v=spin[turn]
   return [{x,y},{x:x+v.x,y:y+v.y}]
@@ -148,7 +151,7 @@ export class Chords {
  }
  steer(command:Direction){
   if(this.result)return
-  if(command==='down'){while(this.fits(this.x,this.y+1,this.turn))this.y++;this.deposit()}
+  if(command==='down'){while(this.fits(this.x,this.y+1,this.turn))this.y++;this.elapsed=0;this.deposit()}
   else if(command==='up'){
    const turn=(this.turn+1)%4
    for(const [dx,dy] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]]){
@@ -166,15 +169,16 @@ export class Chords {
   }
   const result=resolveChords(this.board)
   this.chain=result.chain;this.score+=result.score;this.drops++
-  this.x=3;this.y=0;this.turn=0;this.elapsed=0;this.pair=this.next;this.next=notes()
+  this.x=3;this.y=0;this.turn=0;this.pair=this.next;this.next=notes()
   if(!this.fits(this.x,this.y,this.turn))this.result='loss'
  }
  step(seconds:number){
   if(this.result)return
   this.elapsed+=seconds
-  const interval=Math.max(.24,.81-this.drops*.008)
-  if(this.elapsed>=interval){
-   this.elapsed-=interval
+  // Keep the rest of the frame on automatic landings. The new pair can
+  // have a shorter interval. Only an explicit drop starts a fresh timer.
+  while(!this.result&&this.elapsed+epsilon>=this.interval){
+   this.elapsed=Math.max(0,this.elapsed-this.interval)
    if(this.fits(this.x,this.y+1,this.turn))this.y++
    else this.deposit()
   }
@@ -226,6 +230,7 @@ export class Patience {
   return this.from.at===source.length-1&&suit(card)===dest-7&&rank(card)===this.piles[dest].length
  }
  tap(pile:number,at=this.piles[pile].length-1){
+  if(this.result)return
   const cards=this.piles[pile]
   if(pile===stock){
    this.from=undefined

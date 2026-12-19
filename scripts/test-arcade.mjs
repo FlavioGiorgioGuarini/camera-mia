@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Chords,Patience,Rally,Wire,resolveChords,toneCols,toneRows,stock,waste} from '../src/lib/arcade-rules.ts'
-import {arcadeCopy} from '../src/lib/arcade-copy.ts'
+import {arcadeCopy,cardCopy} from '../src/lib/arcade-copy.ts'
 
 const langs=['it','en','fr','pt-BR','es','ja','zh-Hans','ar','he','ko','sw','pl','ru','uk']
 assert.deepEqual(Object.keys(arcadeCopy).sort(),langs.sort())
+assert.deepEqual(Object.keys(cardCopy).sort(),langs)
+for(const labels of Object.values(cardCopy)){
+ assert.equal(labels.length,15)
+ assert(labels.every(t=>t.trim().length))
+ assert.equal(new Set(labels.slice(0,4)).size,4)
+}
 for(const labels of Object.values(arcadeCopy)){
  assert.equal(labels.length,19)
  assert(labels.every(t=>t.trim().length))
@@ -41,6 +47,32 @@ for(const hz of [30,60,120]){
  defeat.rival=6;defeat.wait=0;defeat.x=1;defeat.step(.1,0)
  assert.equal(defeat.result,'loss')
 }
+
+// Constant note pairs make the same landings and clears deterministic.
+// Check the fractional remainder as well as the visible board.
+const originalRandom=Math.random
+try{
+ Math.random=()=>.75
+ const reference=new Chords()
+ reference.step(40)
+ assert.equal(reference.drops,4)
+ assert.equal(reference.y,4)
+ assert(Math.abs(reference.elapsed-.172)<1e-8)
+ for(const hz of [1,5,8,10,24,30,60,90,120,144,240]){
+  const c=new Chords(),r=new Rally(),w=new Wire()
+  for(let n=0;n<40*hz;n++)c.step(1/hz)
+  assert.deepEqual(c.board,reference.board)
+  assert.equal(c.drops,reference.drops)
+  assert.equal(c.y,reference.y)
+  assert.equal(c.score,reference.score)
+  assert(Math.abs(c.elapsed-reference.elapsed)<1e-8)
+  for(let n=0;n<hz;n++){r.step(1/hz,0);w.step(1.01/hz)}
+  assert(Math.abs(r.x-97.2)<1e-8,hz+' Hz: missed rally step')
+  assert.equal(w.body[0].x,14)
+  c.steer('down')
+  assert.equal(c.elapsed,0)
+ }
+}finally{Math.random=originalRandom}
 
 const board=Array(toneCols*toneRows).fill(0)
 const last=board.length-toneCols
@@ -96,4 +128,13 @@ for(let i=51;i>=0;i--)win.piles[stock].push(i)
 for(let i=0;i<52;i++){win.tap(stock);win.tap(waste);win.tap(7+Math.floor(i/13))}
 assert.equal(win.result,'win')
 assert.equal(win.score,52)
-console.log('PASS · Four Macintosh games, 14 languages, solitaire stock and undo, 52-card win, snake turns, 30/60/120 Hz paddle physics, chain reactions and collision rules')
+win.tap(10)
+assert.equal(win.from,undefined)
+win.undo()
+assert.equal(win.result,null)
+assert.equal(win.score,51)
+assert.deepEqual(win.piles[waste],[51])
+win.tap(waste);win.tap(10)
+assert.equal(win.result,'win')
+assert.equal(new Set(win.piles.flat()).size,52)
+console.log('PASS · Four Macintosh games, 14 languages, stock and undo through 52-card win, snake turns, 11 refresh rates from 1 to 240 Hz, chord chains and collisions')
