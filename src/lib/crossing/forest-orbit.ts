@@ -1,5 +1,13 @@
 import * as T from 'three'
 
+// The still shot needs enough clearance for the widest point in the split.
+export function orbitDistance(aspect:number,split=1,lift=1,focus=1){
+ const pixels=Math.max(.31,Math.min(aspect,1.2))
+ const distance=10.4+(17.6+10.7*split)*lift
+ const fit=1+Math.max(0,(.72+.1*split)/pixels-1)*focus
+ return distance*fit
+}
+
 // Time in seconds from the first view above the cloud deck. Run the same
 // simulation backwards after maximum expansion. No velocities to reset on skip.
 export function orbitState(age:number,aspect:number){
@@ -11,11 +19,7 @@ export function orbitState(age:number,aspect:number){
  const ignition=smooth(t,1.58,2.83)
  const lift=smooth(t,0,2.18)
  const focus=smooth(t,0,1.85)
- const pixels=Math.max(.31,Math.min(aspect,1.2))
- // Both pieces and the expanding front must fit in the shorter axis.
- const distance=10.4+(17.6+10.7*split)*lift
- const fit=1+Math.max(0,(.72+.1*split)/pixels-1)*focus
- return {time:t,split,pressure,ignition,distance:distance*fit}
+ return {time:t,split,pressure,ignition,distance:orbitDistance(aspect,split,lift,focus)}
 }
 
 // Optional local Earth data. Keep the procedural surface usable offline if

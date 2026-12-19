@@ -91,7 +91,11 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
  const turns=[1,-1,1,-1]
  const cold=new T.Color(0x8ab2f7),whole=new T.Color(0x98f1da)
  let shoulder=0
- const rings=Array.from({length:7},(_,i)=>mesh(space,new T.TorusGeometry(2,.032,5,50),i%2?led:silver))
+ const rings=Array.from({length:7},(_,i)=>{
+  const ring=mesh(space,new T.TorusGeometry(2,.032,5,50),i%2?led:silver)
+  ring.visible=false // A land checkpoint skips the cockpit update.
+  return ring
+ })
  // The land checkpoint can also start the dive directly in portrait.
  let entryZ=c.aspect<1?-201:-133,frameZ=c.aspect<1?2.16:.32,entrySpeed=0
  const start=resume?.land?3:resume?.earth?2:0
@@ -123,9 +127,10 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
    earth.sphere.position.z=entryZ
    earth.sphere.rotation.z=.13
    seam.advance(f.time,w.reduced,w.mild)
-   black.rotation.y=f.time*.88
-   black.position.z=-45;black.position.x=phase===1?ease(time,0,8)*-61+34:27
-   black.position.y=8+Math.sin(time)*2;black.scale.setScalar(phase===1?3.5:1.55)
+   const drift=w.reduced?0:time
+   black.rotation.y=w.reduced?0:f.time*.88
+   black.position.z=-45;black.position.x=phase===1?ease(drift,0,8)*-61+34:27
+   black.position.y=8+Math.sin(drift)*2;black.scale.setScalar(phase===1?3.5:1.55)
    const dir=turns[count]??0
    shoulder=T.MathUtils.damp(shoulder,Number(phase===1),8,f.dt)
    consoleLight.color.copy(cold).lerp(whole,charge)
@@ -142,7 +147,9 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
     tap(-s*.82,.09+.041*(1-charge),.544,.61+.39*Math.max(charge,shoulder))
    })
    rings.forEach((g,i)=>{
-    g.visible=phase===1
+    // The cockpit instruments retain the steering cue without optic flow.
+    g.visible=phase===1&&!w.reduced
+    if(!g.visible)return
     const u=(f.time*.59+i/7)%1
     g.position.set(Math.sin(i*2.1)*12-side*4,2*Math.cos(i),-73+u*66)
     g.scale.setScalar(1+u*4)
@@ -172,20 +179,22 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
    }
   }else if(phase===3){
    if(enter){w.line('echo',5);w.music('adriatic')}
-   const dive=ease(time,0,4.52)
+   const motion=w.reduced?0:time,dive=ease(motion,0,4.52)
    earth.split(0);attic.visible=black.visible=false
    // Match both position and closing speed at the last frame of the repair.
    // Preserve the original arrival radius, orientation and handoff time.
-   earth.sphere.position.z=T.MathUtils.lerp(entryZ,-51,dive)+entrySpeed*time*(1-limit(time/4.52,0,1))**2
+   earth.sphere.position.z=T.MathUtils.lerp(entryZ,-51,dive)+entrySpeed*motion*(1-limit(motion/4.52,0,1))**2
    earth.sphere.rotation.z=.13
-   earth.sphere.rotation.y=.4*ease(time,0,1.3)+dive*.84
+   earth.sphere.rotation.y=.4*ease(motion,0,1.3)+dive*.84
    sun.position.x=10+dive*12
    c.position.set(0,0,frameZ*(1-dive));c.lookAt(0,0,-1)
    if(time>4.5||f.skip)change(4)
    w.hud(t[4],'41°08′ N  ·  16°52′ E')
   }else{
    if(enter){space.visible=false;town.visible=true;scene.fog=fog}
-   const d=ease(time,0,12.6),h=1-(1-d)**2.82
+   // Cut directly to the square in reduced motion. The subtitle, score and
+   // chapter handoff remain on the same timeline as the aerial descent.
+   const d=w.reduced?1:ease(time,0,12.6),h=1-(1-d)**2.82
    c.position.set(-180+(a.x+180)*h,1.72+173*(1-d)**1.39,-150+(a.z+150)*h)
    view.sky.position.copy(c.position)
    view.wind.value=w.reduced?0:f.time

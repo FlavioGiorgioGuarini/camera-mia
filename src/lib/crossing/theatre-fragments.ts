@@ -122,14 +122,54 @@ function leaf(i:number){
  return g
 }
 
+// A different cut for each inscription. The four families follow the route
+// through the foyer, stalls, boxes and stage. Facets share one draw per stone.
+function jewel(index:number){
+ const zone=index<8?0:index<11?1:index<19?2:3
+ const sides=[5,6,8,7,9,10,12,11,6,9,12,5,7,8,9,10,11,12,14,6,8,10,12][index]
+ const vertices:number[]=[],tints:number[]=[]
+ const stone=new T.Color([0x4afcd2,0x68c8ff,0xa0ffe6,0xffd790][zone])
+ const point=(n:number,y:number,r:number,phase=0)=>{
+  const a=(n+phase)*2*PI/sides
+  const radius=r*(zone===2&&n%2?.79:1)
+  return [Math.cos(a)*radius,y,sin(a)*radius]
+ }
+ function face(a:number[],b:number[],c:number[],shade:number){
+  vertices.push(...a,...b,...c)
+  for(let i=0;i<3;i++){
+   const k=shade*(i===0?1.12:i===1?.93:1)
+   tints.push(stone.r*k,stone.g*k,stone.b*k)
+  }
+ }
+ const crown=[.042,.022,.035,.045][zone],width=[.046,.055,.05,.043][zone]
+ const ankle=[-.012,-.021,-.007,-.017][zone]
+ const twist=zone===1?.33:zone===3?-.46:0
+ for(let n=0;n<sides;n++){
+  const m=(n+1)%sides
+  const a=point(n,crown,width*.55,twist),b=point(m,crown,width*.55,twist)
+  const c=point(n,0,width),d=point(m,0,width)
+  const e=point(n,ankle,width*.87),f=point(m,ankle,width*.87)
+  const l=.5+.3*sin(13*n+index*2)
+  face([0,.058,0],b,a,1.3-l*.5)
+  face(a,b,c,l+.32);face(c,b,d,.93-l*.6)
+  face(c,d,e,.18+l*.6);face(d,f,e,.22+l*.6)
+  face(e,f,[0,-.061,0],.92-l)
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+ g.setAttribute('color',new T.Float32BufferAttribute(tints,3))
+ g.computeVertexNormals()
+ return g
+}
+
 export function theatreFragments(scene:T.Scene,high:boolean,copy:ReturnType<typeof theatreCopy>,lang:string){
- const frame=mounting(high),prism=new T.OctahedronGeometry(.065).scale(.65,1,.65)
+ const frame=mounting(high)
  const brass=new T.MeshStandardMaterial({vertexColors:true,metalness:.48,roughness:.36})
  const paper=new T.MeshBasicMaterial({map:folios(copy.graffiti,lang,high),toneMapped:false})
  const camera=scene.children.find(o=>o instanceof T.PerspectiveCamera)
  const items=fragments.map((p,i)=>{
-  const glow=new T.MeshStandardMaterial({flatShading:true,roughness:.23})
-  const item=new T.Group(),gem=new T.Mesh(prism,glow)
+  const glow=new T.MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.18})
+  const item=new T.Group(),gem=new T.Mesh(jewel(i),glow)
   item.name='IX / '+String(i+1).padStart(2,'0')
   item.position.set(p.x,p.y+1.14,p.z)
   item.visible=false
@@ -148,7 +188,8 @@ export function theatreFragments(scene:T.Scene,high:boolean,copy:ReturnType<type
    if(!item.visible)continue
    const near=phase==='search'&&close===i+1
    const t=reduced?0:age*1.7+i*2.4
-   gem.material.emissive.setHex(near?0xffce70:0x26d4ae)
+   gem.material.emissive.setHex(near?0xffbc53:0x18b6ac)
+   gem.material.emissiveIntensity=near?.68:.24
    gem.rotation.y=t+.45
    gem.scale.setScalar((near?1.19:1)+.06*sin(t*2))
    item.rotation.set(0,yaw+.055*sin(t),.012*sin(t*1.2))

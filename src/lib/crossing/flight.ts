@@ -41,12 +41,17 @@ function breach(root:T.Group){
   const fragments=attach(rig,new T.InstancedMesh(new T.IcosahedronGeometry(1),new T.MeshStandardMaterial({color:0x452a29,emissive:0x511209}),84))
   fragments.frustumCulled=false
   const rand=dice(881),matrix=new T.Object3D()
+  let lastClock=-1
   const pieces=Array.from({length:fragments.count},()=>[rand()*TAU,1.21+rand()**1.68*3.91,.042+rand()*.16])
   function draw(clock:number,x:number,y:number,z:number,rx:number,ry:number,locked:boolean,intensity:number){
     rig.visible=true
     rig.position.set(x,y,z);rig.scale.set(rx,ry,1)
     vars.time.value=clock;vars.safe.value=locked?1:0;vars.weight.value=intensity
     edge.color.setHex(locked?0x47ffe2:0x54c5ff)
+    // Even in stopped time the pilot can steer into or out of the ring.
+    // Only the local debris transforms are frozen.
+    if(lastClock===clock)return
+    lastClock=clock
     for(const [i,[a,d,r]] of pieces.entries()){
       const u=a+clock*.12
       matrix.position.set(Math.cos(u)*d,Math.sin(u)*d,1.26*Math.sin(u*4.))
@@ -177,7 +182,7 @@ export const create:Factory=(w,resume)=>{
       if(phase===0&&segment===0&&!active&&u<.55&&!w.touch)note=t.help
       w.hud(t.phase[phase]+'   '+(segment+1)+' / '+path.length,
         symbol+'   '+Math.max(.1,Math.ceil((limit-age)*10)/10).toFixed(1)+' s   ·   '+note)
-      gate.draw(clock,tx,altitude+ty,z-gap,radius,height,active,w.mild?.52:.83)
+      gate.draw(w.reduced?0:clock,tx,altitude+ty,z-gap,radius,height,active,w.mild?.52:.83)
       frame(dt,z,0,0,0)
       if(u===1){
         if(!active){

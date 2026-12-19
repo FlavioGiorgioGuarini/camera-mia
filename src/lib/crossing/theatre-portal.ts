@@ -24,6 +24,13 @@ export function aisleTime(i:number,age:number){
 }
 export const distanceRun=(i:number,t:number)=>max(0,t-1.131)*speed(i)
 
+// The pool of light and the opening share one envelope, even on a seek.
+export function aperture(phase:string,t:number){
+ if(phase==='incident')return smoothstep(t,0,.948)
+ if(phase==='resolve')return 1-smoothstep(t,.2,3.8)
+ return phase==='montage'||phase==='search'||phase==='lost'?1:0
+}
+
 export function theatrePortal(scene:T.Scene,high:boolean,reduced:boolean){
  const m=new T.ShaderMaterial({
   uniforms:{age:{value:0},strike:{value:0}},transparent:true,side:T.DoubleSide,forceSinglePass:true,depthWrite:false,
@@ -124,7 +131,7 @@ export function theatrePortal(scene:T.Scene,high:boolean,reduced:boolean){
   spray(incident?t:9,!mild&&!reduced&&(incident&&t>=contacts[1]||affected))
   iris.visible=incident||phase==='montage'||phase==='search'||phase==='lost'||resolve&&t<3.8
   if(!iris.visible)return
-  const s=incident?smoothstep(t,0,.948):resolve?1-smoothstep(t,.2,3.8):1
+  const s=aperture(phase,t)
   iris.scale.set(s*s,s,1)
   m.uniforms.age.value=reduced?0:t
   m.uniforms.strike.value=!incident||reduced||mild?0:

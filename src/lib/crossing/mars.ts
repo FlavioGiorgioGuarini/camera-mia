@@ -98,7 +98,8 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
   const dt=f.dt;age+=dt;beatTime+=dt
   const beat=Math.exp(-((beatTime*170/60)%1)*6)
   if(stage===0){
-   const fall=ease(age,0,7.44)
+   // Keep the planet in a medium shot while the impact cue plays.
+   const fall=w.reduced?.55:ease(age,0,7.44)
    globe.sphere.position.set(6*(1-fall),-9+fall*8.6,-168+fall*117)
    globe.sphere.rotation.set(.16,.33+fall*.71,.29)
    c.position.set(0,0,0);c.lookAt(0,0,-1)
@@ -108,13 +109,13 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
   }else if(stage===1){
    const wake=ease(age,0,3.8),reach=ease(age,7.54,9.67)*(1-ease(age,9.73,11.38))
    const y=1.69-(w.reduced?0:1.04*(1-wake))
-   const close=ease(age,1.37,5.75)*(1-ease(age,7.21,9.23))+.8*ease(age,12,16)*(1-ease(age,24,30))
+   const close=w.reduced?0:ease(age,1.37,5.75)*(1-ease(age,7.21,9.23))+.8*ease(age,12,16)*(1-ease(age,24,30))
    const framing=Math.min(1,c.aspect*1.52)
    veil.position.x=w.reduced?0:Math.sin(age*.17)*5
-   c.position.set(-.19*close,y+.51*close,2.24-.4*reach-.96*close+(1-framing)*.93)
+   c.position.set(-.19*close,y+.51*close,2.24-(w.reduced?0:.4*reach)-.96*close+(1-framing)*.93)
    c.lookAt(0,2.19+.26*close,.19)
    if(!w.reduced)c.rotateZ(-.32*(1-wake))
-   visitor.animate(age,reach,w.audio?.face?.('visitor'))
+   visitor.animate(w.reduced?0:age,reach,w.audio?.face?.('visitor'))
    visitor.g.position.set(0,0,.41*reach);const awakening=ease(age,9,10)
    visitor.iris.visible=awakening>.01
    visitor.iris.scale.y=awakening
@@ -122,15 +123,15 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
     w.line(contact[index],starts[index+1]-starts[index]-.09);index++
    }
    if(reach>.91&&called<0){called=1;w.sound('chime')}
-   w.trip=w.mild?0:reach*.42
+   w.trip=w.mild||w.reduced?0:reach*.42
    w.hud(t[13],'Mars')
    if(f.skip||age>starts[6]){w.line('',0);teleport(2)}
   }else if(stage<=5){
-   const beatScale=w.mild?.08:.36
-   updateHall(age,stage>=4?beat*beatScale:0)
+   const beatScale=w.reduced?0:w.mild?.08:.36
+   updateHall(w.reduced?0:age,stage>=4?beat*beatScale:0)
    dance(f.time,stage===2?0:stage===3?ease(age,.62,4.13):1,beat*beatScale,w.reduced,w.audio?.face?.('dj'))
    pulse.intensity=55+66*beat*beatScale;counter.intensity=55+42*beat*beatScale
-   counter.position.x=5*Math.sin(.84*f.time)
+   counter.position.x=w.reduced?0:5*Math.sin(.84*f.time)
    if(stage!==5&&guests.tick(f)){
     pulse.intensity=8;counter.intensity=6
     return
@@ -147,11 +148,11 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
       cue(song+1)
      }
      effect=Math.max(0,effect-dt)
-     w.trip=ease(effect,0,1.4)*strength*(w.mild?.17:1)
+     w.trip=w.reduced?0:ease(effect,0,1.4)*strength*(w.mild?.17:1)
      w.hud(t[17]+'   /   '+String(song+1).padStart(2,'0')+' · 12','170 BPM  ·  '+t[28],t[18])
     }
    }else if(stage===3){
-    const k=ease(age,0,4.45)
+    const k=w.reduced?.5:ease(age,0,4.45)
     const narrow=1-ease(c.aspect,.51,1.16)
     c.position.set(w.reduced?0:Math.sin(k*3)*2.1,2.42+k*.52+1.7*narrow,-4.5-2*k+3.5*narrow)
     c.lookAt(0,1.35,-9.12);w.hud(t[16])

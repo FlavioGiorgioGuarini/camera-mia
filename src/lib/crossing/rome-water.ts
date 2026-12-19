@@ -34,7 +34,7 @@ export function roadLens(){
 
 export function roadWater(w:World,wet:T.MeshStandardMaterial){
  const {eye,projection,align}=roadLens()
- const portrait=w.camera.aspect<1
+ let portrait=w.camera.aspect<1
  const width=w.high?512:288,height=w.high?352:208
  const plate=new T.WebGLRenderTarget(portrait?height:width,portrait?width:height,{
   generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
@@ -81,14 +81,19 @@ export function roadWater(w:World,wet:T.MeshStandardMaterial){
  function draw(r:T.WebGLRenderer,t:number,delta:number,onStreet=!!w.driving){
   const c=w.camera
   if(!onStreet||c.position.y<.14){wetness.value=0;ready=false;return}
+  if(portrait!==(c.aspect<1)){
+   portrait=c.aspect<1
+   plate.setSize(portrait?height:width,portrait?width:height)
+   ready=false
+  }
   if(!w.reduced)clock.value=t
   const turn=Math.abs(rotation.dot(c.quaternion))
   const jump=turn<.982||origin.distanceToSquared(c.position)>49
   // Reproject between updates; never leave an old street in a reverse shot.
   const slow=delta>.028
   interval=T.MathUtils.lerp(interval,slow?.091:w.high?.029:.045,slow?.36:.05)
-  if(ready&&!jump&&t-last<interval)return
-  if(!align(c)){wetness.value=0;return}
+  if(ready&&!jump&&eye.aspect===c.aspect&&t-last<interval)return
+  if(!align(c)){wetness.value=0;ready=false;return}
   const back=r.getRenderTarget(),prior=wet.visible
   // Hide lens overlays and the cockpit, but leave the light slots on the
   // camera intact. Hiding the entire camera recompiles the street at launch.

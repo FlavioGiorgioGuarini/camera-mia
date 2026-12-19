@@ -144,8 +144,12 @@ export const create:Factory=(w,resume)=>{
     if(flight>=0){
       flight+=f.dt
       const k=clip(flight/4.5,0,1)
-      camera.quaternion.copy(oldRotation).slerp(newRotation,1-(1-clip(k*4,0,1))**3)
-      if(!w.reduced)camera.position.copy(origin).lerp(portal,clip(k*1.85,0,1)**2).addScaledVector(through,Math.max(0,k-.54)**2*54)
+      // Interaction works from any direction. Keep the chosen view during
+      // the reduced-motion fade, even if the gate is behind the reader.
+      if(!w.reduced){
+        camera.quaternion.copy(oldRotation).slerp(newRotation,1-(1-clip(k*4,0,1))**3)
+        camera.position.copy(origin).lerp(portal,clip(k*1.85,0,1)**2).addScaledVector(through,Math.max(0,k-.54)**2*54)
+      }
       w.hud(t.mars,t.leave)
       if(f.skip||flight>=(w.reduced?1.8:4.5)){w.done();return}
     }else if(reading>=0)read(f)

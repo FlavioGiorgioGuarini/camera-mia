@@ -658,10 +658,10 @@ export function theatre(parent:T.Scene,high:boolean,it:boolean,prefs:Preferences
     shade.put(3,pink,.155*d,2.22,.19,.047,.029,.026)
   }
   shade.end()
-  let frame=-1
+  let frame=-1,lastTime=-1,lastSignal=-1,lastBow=0,lastText=false,lastReduced=false
   function enter(id:number){
     build(id)
-    frame=-1
+    frame=lastTime=-1
     const s=side(id),x=s*4.94,z=1.89
     booth.begin()
     booth.put(0,black,x,1.1,z,.62,2.21,.66)
@@ -707,24 +707,8 @@ export function theatre(parent:T.Scene,high:boolean,it:boolean,prefs:Preferences
     actor.position.set(s*4.79,.313,-3.869)
     actor.rotation.y=-s*.655
   }
-  function animate(id:number,seconds:number,signal=-1,bow=0,externalText=false){
-    const {reduced}=prefs
-    const t=reduced?0:seconds*PI*(6+id%4)/4,s=side(id),x=s*4.94,z=1.89
-    visitor.visible=!prefs.mild&&id%4===2&&seconds>2.9&&seconds<5.68
-    if(visitor.visible){
-      const f=flip((seconds-2.9)/2.78)
-      visitor.position.x=s*(prefs.reduced?3.54:5.22-10.44*f)
-      visitor.rotation.z=.13*sin(6.28*f)
-      visitor.scale.setScalar(.32+1.02*Math.sin(f*PI))
-    }
-    const tick=Math.floor(seconds*(reduced?6:12))
-    if(frame!==tick){
-      paint(ctx,id,seconds,it,reduced,copy,undefined,externalText);map.needsUpdate=true;frame=tick
-      // Fade the existing spill on the upholstery with the projected cuts.
-      const spill=reduced?0:flip((seconds-1.31)/1.3)*(1-flip((seconds-5.3)/1.16))
-      light.color.copy(tint).lerp(stock,.61-.22*spill)
-      light.intensity=31+11*spill
-    }
+  function projector(id:number,s:number,seconds:number){
+    const t=seconds*PI*(6+id%4)/4,x=s*4.94,z=1.89
     lamp.begin()
     for(const d of [-1,1]){
       const X=x-s*.097,Y=3.307,Z=z+d*.44
@@ -736,12 +720,36 @@ export function theatre(parent:T.Scene,high:boolean,it:boolean,prefs:Preferences
     }
     // A few motes close to the lens. Avoid drawing over the movie.
     if(high)for(let i=0;i<22;i++){
-      const d=(i+.5)/22,cycle=3.72*i+(reduced?0:seconds*PI/4)
+      const d=(i+.5)/22,cycle=3.72*i+seconds*PI/4
       const r=.002+.004*(1+cos(cycle))
       lamp.put(3,cream,shaft.position.x*(1-d*.42)+.47*d*sin(cycle),
         shaft.position.y+d*(.16+.52*cos(cycle)),shaft.position.z-d*2.35,r,r,r)
     }
     lamp.end()
+  }
+  function animate(id:number,seconds:number,signal=-1,bow=0,externalText=false){
+    const {reduced}=prefs,s=side(id)
+    visitor.visible=!prefs.mild&&id%4===2&&seconds>2.9&&seconds<5.68
+    if(visitor.visible){
+      const f=flip((seconds-2.9)/2.78)
+      visitor.position.x=s*(reduced?3.54:5.22-10.44*f)
+      visitor.rotation.z=reduced?0:.13*sin(6.28*f)
+      visitor.scale.setScalar(reduced?1:.32+1.02*Math.sin(f*PI))
+    }
+    const tick=Math.floor(seconds*(reduced?6:12))
+    if(frame!==tick||lastText!==externalText||lastReduced!==reduced){
+      paint(ctx,id,seconds,it,reduced,copy,undefined,externalText);map.needsUpdate=true;frame=tick
+      lastText=externalText
+      const spill=reduced?0:flip((seconds-1.31)/1.3)*(1-flip((seconds-5.3)/1.16))
+      light.color.copy(tint).lerp(stock,.61-.22*spill)
+      light.intensity=31+11*spill
+    }
+    // The movie continues in reduced motion. The projector and performer
+    // have a separate, still pose until a hand signal or answer changes.
+    const sample=reduced?0:seconds
+    if(sample!==lastTime||reduced!==lastReduced)projector(id,s,sample)
+    else if(lastSignal===signal&&lastBow===bow)return
+    lastTime=sample;lastSignal=signal;lastBow=bow;lastReduced=reduced
     pose(id,s,seconds,signal,festival[id][4],palettes[id][2],reduced,bow)
   }
   function restore(seconds:number,recovered:Echoes){

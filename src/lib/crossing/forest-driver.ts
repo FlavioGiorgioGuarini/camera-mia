@@ -1,5 +1,16 @@
 import * as T from 'three'
 
+// On the cut to the back seat the front of the car is behind the viewer.
+// Hold that reverse shot in reduced motion instead of sweeping through 180°.
+export function turnView(camera:T.PerspectiveCamera,z:number,age:number,reduced:boolean){
+ const stare=T.MathUtils.smoothstep(age,2.4,4.24)
+ const turn=reduced?1:T.MathUtils.smoothstep(age,.57,2.4)
+ const pull=reduced?0:stare
+ camera.position.set(-1.28,1.61,z-.86)
+ camera.lookAt(-1.1-9*Math.sin(turn*Math.PI),1.4+2.42*turn+.8*pull,z-9*Math.cos(turn*Math.PI)-5.8*pull)
+ return stare
+}
+
 // Millimetres at the grip. Positive s follows the rim towards 12 o'clock,
 // r runs out across the tyre, z points back at the driver.
 type Section=[s:number,r:number,z:number,width:number,depth:number,shade?:number]

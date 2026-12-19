@@ -6,8 +6,12 @@ import {chapters,theatreId} from '../src/lib/crossing/chapters.ts'
 const site=new URL(process.argv[2]||'http://127.0.0.1:4321/camera-mia/')
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
 const issues=[]
+const quiet=process.env.CM_COMFORT==='1'
+const evidence=process.env.CM_FRAME_DIR
 async function open(chapter,won=false){
- const page=await browser.newPage({locale:'it-IT',viewport:{width:960,height:540},serviceWorkers:'block'})
+ const page=await browser.newPage({locale:'it-IT',serviceWorkers:'block',
+  viewport:quiet?{width:412,height:837}:{width:960,height:540},
+  reducedMotion:quiet?'reduce':'no-preference',hasTouch:quiet})
  page.setDefaultTimeout(45000)
  const fail=message=>issues.push(chapter+' '+message)
  page.on('pageerror',error=>fail(error.message))
@@ -78,6 +82,16 @@ async function open(chapter,won=false){
    console.log('PASS ·',chapter,'started with guest requests still pending')
   }
   assert.equal(await page.locator('.cr-ui:not([hidden])').count(),1)
+  if(quiet){
+   assert(await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches))
+   await page.setViewportSize({width:837,height:412})
+   await page.waitForFunction(()=>Array.from(document.querySelectorAll('canvas')).some(c=>{
+    const r=c.getBoundingClientRect()
+    return r.width>=innerWidth-1&&r.height>=innerHeight-1&&Math.abs(c.width/c.height-innerWidth/innerHeight)<.04
+   }))
+   assert.equal(await page.locator('.cr-ui:visible').count(),1)
+  }
+  if(evidence)await page.screenshot({path:evidence+'/chapter-'+chapter+'.jpg',quality:90})
   console.log('PASS ·',chapter,chapters[chapter].key,'HUD and audio signal')
  }finally{await page.close()}
 }

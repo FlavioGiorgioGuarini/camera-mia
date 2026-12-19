@@ -195,6 +195,7 @@ export async function create(w:World,raw?:{at?:number}){
  let dist=Number.isFinite(saved)?limit(saved,0,total):0,index=marks.filter(x=>x<dist).length
  let state=Number.isFinite(saved)?2:0,run=Number.isFinite(saved),age=0,side=0,cool=0,attack=0,fall=0
  let progress=0,hit=false,pass=false,spawn=false,hand=1,retreat=0,next=dist+162
+ let spin=0
  const swing=V(),heading=V(),finish=V(226.5,6.45,739.92)
  const turn=(s:number)=>{state=s;age=0;w.driving=s===2}
  function start(){
@@ -206,7 +207,12 @@ export async function create(w:World,raw?:{at?:number}){
  w.driving=state===2
  return {dispose:cars.dispose,tick(f:Frame){
   const dt=f.dt
-  age+=dt;cool=Math.max(0,cool-dt);attack=Math.max(0,attack-dt*2.7)
+  age+=dt;cool=Math.max(0,cool-dt)
+  // Integrate the linear strike envelope. Multiplying its instantaneous
+  // speed by elapsed level time caused larger jumps with every encounter.
+  const old=attack,decay=2.7
+  attack=Math.max(0,old-dt*decay)
+  spin=(spin+(old*old-attack*attack)/(2*decay))%tau
   const p=place(rig,dist,side)
   canopy.position.copy(rig.position)
   wind.value=w.reduced?0:f.time
@@ -248,8 +254,8 @@ export async function create(w:World,raw?:{at?:number}){
    c.lookAt(swing.add(heading))
    const delta=marks[index]-dist
    place(goal,dist+Math.min(7,total-dist))
-   beams.forEach((v,i)=>{v.visible=(i+Math.floor(f.time*4))%3!==0})
-   crystal.position.set(.224*Math.min(1,c.aspect),-.206-.006*Math.cos(dist*2),-.453-.11*attack)
+   beams.forEach((v,i)=>{v.visible=w.reduced||(i+Math.floor(f.time*4))%3!==0})
+   crystal.position.set(.224*Math.min(1,c.aspect),-.206-(w.reduced?0:.006*Math.cos(dist*2)),-.453-.11*attack)
    if(!spawn&&delta<=1){
     spawn=true;fall=0;progress=0;hit=false;pass=false
     hand=index%3===0?-1:1;w.sound('growl',hand*.63)
@@ -300,8 +306,8 @@ export async function create(w:World,raw?:{at?:number}){
     turn(3);w.line('door',4.7);w.music('curtain');w.sound('chime')
    }
   }else{
-   const b=point(total)
-   c.position.set(b.x-5*ease(age,0,4),1.72+3.63*ease(age,0,4),b.z-3)
+   const b=point(total),pan=w.reduced?0:ease(age,0,4)
+   c.position.set(b.x-5*pan,1.72+3.63*pan,b.z-3)
    c.lookAt(finish);w.hud(t[10],'Bari · Corso Cavour')
    if(age>6.1||f.skip)w.done()
   }
@@ -309,12 +315,13 @@ export async function create(w:World,raw?:{at?:number}){
   if(crystal.visible){
    const u=state===1?ease(age,.35,1.84):1
    const z=.037+.114*u+.077*attack
-   crystal.scale.setScalar(state===2?(c.aspect<1?.29:.46):caseFit*(.54+.34*u)*ease(age,.43,.78));loop.rotation.set(f.time,2.2*f.time,0)
+   const clock=w.reduced?0:f.time
+   crystal.scale.setScalar(state===2?(c.aspect<1?.29:.46):caseFit*(.54+.34*u)*ease(age,.43,.78));loop.rotation.set(clock,2.2*clock,0)
    cast.material.opacity=.29+attack*.45;light.intensity=.39+attack*1.1
    shards.forEach((g,i)=>{
-    const a=i/11*tau+f.time*(.4+attack)
+    const a=i/11*tau+(w.reduced?0:clock*.4+spin)
     g.position.set(Math.cos(a)*z,Math.sin(a)*z,.047*Math.sin(2*a))
-    g.rotation.set(a,f.time,a);g.scale.y=1+.8*attack
+    g.rotation.set(a,clock,a);g.scale.y=1+.8*attack
    })
   }
  }}

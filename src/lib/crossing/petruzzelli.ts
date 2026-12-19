@@ -6,7 +6,7 @@ import {theatrePlaza} from './theatre-plaza'
 import {theatreHall} from './theatre-hall'
 import {foyer} from './theatre-foyer'
 import {theatreAudience} from './theatre-audience'
-import {contacts} from './theatre-portal.ts'
+import {aperture,contacts} from './theatre-portal.ts'
 import {theatreVisions} from './theatre-visions'
 import {theatrePlayers} from './theatre-players'
 import {theatreScore} from './theatre-score'
@@ -131,7 +131,7 @@ export function create(w:World,resume?:unknown):Level{
   scene.background=street?skyColor:night
   if(!inside.visible)return
   const time=w.reduced?0:breath
-  hall(time,daylight);lobby(time)
+  hall(time,daylight,aperture(p,age),w.reduced?0:age);lobby(time)
   visions(p,age,s.found,insert,Math.min(1,insertAge/.62),s.remaining,cue,voice)
   shards(p,age,s.found,near,w.reduced)
  }

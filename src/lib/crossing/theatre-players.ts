@@ -4,6 +4,7 @@ import {contact} from './theatre-ornaments.ts'
 import {bowed,carved,grand,noteZ,pit,podium,stand,wind,rise,stringZ} from './theatre-instruments.ts'
 import {codaStart,pianoNote,quarter} from './theatre-score.ts'
 import {flavioMark,type TheatreCue} from './theatre-cues.ts'
+import {flavioPortrait,readerEyes,readerHead} from './theatre-portrait.ts'
 
 const {sin,cos,PI}=Math,tau=PI*2
 const {smoothstep:ease,clamp}=T.MathUtils
@@ -32,7 +33,6 @@ function jacket(high:boolean,solo=false,guest=false){
   b.tube([s*.006,.761,.136],[s*.128,.974,.075],.009,solo?0x41323e:lapel,0,.033,6)
   if(guest){
    b.cable([[0,.771,.146],[s*.074,.894,.133],[s*.134,.967,.104],[s*.09,1.006,.059]],.0026,0x68b4ac,0,9,4)
-   b.tube([s*.028,.981,.153],[s*.089,1.038,.029],.017,0x214949,0,.022,6)
   }else if(solo){
    b.cable([[0,.771,.146],[s*.074,.894,.133],[s*.134,.967,.104],[s*.09,1.006,.059]],.0026,0xcfa26e,0,9,4)
    b.cable([[0,.96,.175],[s*.048,.978,.159],[s*.075,1.029,.064],[s*.058,1.061,.012]],.0028,brass,0,11,4)
@@ -178,6 +178,7 @@ export function coiffure(b:Plate,tone:number,style:number,high:boolean,portrait:
  }
 }
 export function head(style:number,high:boolean,portrait=false){
+ if(portrait&&style===1)return readerHead(high)
  const b=new Plate(),tone=skins[style],mane=hair[style],n=portrait?(high?24:16):high?11:8
  const jaw=[.063,.051,.056,.064,.053,.054][style]
  // Keep the temples and occiput inside the swept cap even on the coarser
@@ -236,13 +237,7 @@ export function head(style:number,high:boolean,portrait=false){
  return carved(b)
 }
 export function gaze(){
- const b=new Plate()
- for(const s of [-1,1]){
-  b.oval(s*.034,0,0,.017,.006,.008,0xe6d7c1,0,6)
-  b.oval(s*.034,0,.006,.006,.006,.003,0x342622,0,6)
-  b.box(s*.034-.002,.002,.009,.0026,.0026,.0015,shirt)
- }
- return carved(b)
+ return readerEyes()
 }
 // The front desk gets a continuous face, recessed eyes and hinged lids.
 // Keep the public head/gaze helpers above for the much larger house cast.
@@ -554,18 +549,14 @@ export function theatreFlavio(parent:T.Object3D,high:boolean,reduced:boolean){
  function part(parent:T.Object3D,geometry:T.BufferGeometry,material=cloth){
   const mesh=new T.Mesh(geometry,material);parent.add(mesh);return mesh
  }
- part(face,stagePortrait(0,high,true))
+ const perform=flavioPortrait(root,face,high,flavioMark.y)
  part(root,jacket(high,false,true)).position.y=.501
- const mouth=part(face,new T.SphereGeometry(1,10,6),new T.MeshStandardMaterial({color:0x5e2725}))
- mouth.name='Flavio · labiale'
- const leg=lower(true),eye=iris(high),lid=lashes(high)
+ const leg=lower(true)
  const top=sleeveShape(false,high),cuff=sleeveShape(true,high)
  const sides=[-1,1].map(s=>{
-  const iris=part(face,eye),lashes=part(face,lid,skin)
-  iris.position.set(s*.034,eyeY,eyeZ);lashes.position.copy(iris.position)
   part(root,leg).position.set(s*.108,0,s*.029)
   const upper=part(root,top),lower=part(root,cuff),palm=part(root,hand(s,true),skin)
-  return {s,iris,lashes,upper,lower,palm}
+  return {s,upper,lower,palm}
  })
  const up=new T.Vector3(0,1,0),axis=new T.Vector3()
  const shoulder=new T.Vector3(),elbow=new T.Vector3(),wrist=new T.Vector3()
@@ -584,11 +575,8 @@ export function theatreFlavio(parent:T.Object3D,high:boolean,reduced:boolean){
   const blink=reduced?1:ease(Math.abs(sin(t*.94+.62)),0,.091)
   face.position.set(0,flavioMark.y+.004*sin(t*2.7),.018+.016*gesture)
   face.rotation.set(-.065+.027*sin(t*3.1)+(reduced?0:.044*voice),direction+.055*sin(t*1.52),.029*sin(t*2.39),'YXZ')
-  mouth.position.set(0,-.083-.004*voice,.095)
-  mouth.scale.set(.019-.004*voice,.0028+.009*voice,.006)
-  for(const {s,iris,lashes,upper,lower,palm} of sides){
-   iris.rotation.set(-.087,s*.107+.034*sin(t*1.74),0,'YXZ')
-   lashes.rotation.set(.454-.864*blink,s*.3,0,'YXZ')
+  perform(t,voice,blink,calling,pleading,reduced)
+  for(const {s,upper,lower,palm} of sides){
    // One raised palm to stop the music, both palms open in the appeal.
    const lift=gesture*(pleading?.73:s<0?1:.19)
    const pitch=.2+lift*.98,bend=.26+lift*1.86
@@ -697,9 +685,10 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  // chairs instanced in six groups, and leave the audience geometry untouched.
  const portraits=new Map<number,T.InstancedMesh>()
  for(const [index,name] of [[0,'Primo violoncello'],[1,'Primo violino'],[2,'Direttore'],[5,'Secondo violoncello']] as const){
-  portraits.set(index,batch(name,stagePortrait(index,high),1))
+  portraits.set(index,batch(name,index===1?readerHead(high,true):stagePortrait(index,high),1))
  }
  const eyes=batch('Sguardi',farGaze(),n)
+ const soloEyes=batch('Primo violino · sguardo',readerEyes(),1)
  const pupils=batch('Iridi',iris(high),portraits.size*2)
  const lids=batch('Palpebre',lashes(high),portraits.size*2)
  const mouths=batch('Labiale',new T.SphereGeometry(1,6,4),n,cast,warm)
@@ -834,7 +823,12 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
     headSpace.copy(basis)
     const blink=Math.abs(sin((t+p.phase)*.784+.29*sin(t*.61)))
     const open=ease(blink,0,.074)
-    if(portrait){
+    if(index===1){
+     // Keep the entire almond on the socket, including in the three-quarter
+     // reply. The original turn and the baton cue drive a small fixation.
+     const focus=.00122*glance+movement*.00033*sin(t*1.84)
+     place(soloEyes,headSpace,focus,eyeY-.00054+.00079*words,.093,0,0,0,1,.053+.947*open,1)
+    }else if(portrait){
      // The first desk watches the baton, then looks down at the strings.
      // A short fixation precedes the violinist's answer. The eyelid, not
      // the iris, traverses the cornea on the original blink envelope.

@@ -154,10 +154,12 @@ export function theatreHall(scene:T.Scene,high:boolean){
  // The centre runner and its two brass edges stay flush with the ground,
  // including the fallen programmes at the far end of the aisle.
  const parquet=timber.clone()
+ const threshold={value:new T.Vector2()}
  parquet.onBeforeCompile=shader=>{
+  shader.uniforms.thresholdLight=threshold
   shader.vertexShader='varying vec2 stall;\n'+shader.vertexShader.replace(
    '#include <begin_vertex>','#include <begin_vertex>\n stall=position.xz;')
-  shader.fragmentShader='varying vec2 stall;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+  shader.fragmentShader='varying vec2 stall;\nuniform vec2 thresholdLight;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
    float aisle=abs(stall.x);
    float falloff=abs(length(vec2(aisle,max(0.,stall.y)))-10.85);
@@ -172,6 +174,23 @@ export function theatreHall(scene:T.Scene,high:boolean){
    diffuseColor.rgb=mix(cloth,diffuseColor.rgb,smoothstep(.964-edge,.964+edge,runner));
    diffuseColor.rgb+=vec3(.58,.289,.069)*(1.-smoothstep(.012,.012+edge,trim));
    diffuseColor.rgb*=shade+vec3(1.,.658,.337)*(pool*1.72+stage);
+  `).replace('#include <emissivemap_fragment>',`
+   #include <emissivemap_fragment>
+   // Grazing light catches the brass more strongly than the pile of the runner.
+   vec2 q=stall-vec2(0.,9.);
+   if(thresholdLight.x>0. && abs(q.x)<2.2 && abs(q.y)<2.5){
+    float clock=thresholdLight.y;
+    float blur=dot(q,q*vec2(.24,.18));
+    float halo=1.-smoothstep(.0,1.,blur);
+    float foot=q.y+.026*sin(10.*q.x+clock*1.6);
+    float sheen=1./(1.+6.*q.x*q.x+36.*foot*foot);
+    float strand=cos(17.*foot+4.8*q.x+clock*1.73);
+    float metal=1.-smoothstep(.014,.028,trim);
+    vec3 spill=mix(vec3(.035,.65,.95),vec3(1.,.46,.082),
+                   .5+.5*sin(clock*.17+1.57+3.46*q.x));
+    totalEmissiveRadiance+=spill*thresholdLight.x*halo*
+      (.063+(.36+.09*strand)*sheen+.23*metal);
+   }
   `)
  }
  place(floor,parquet,0xd7beba,0,0,0)
@@ -568,7 +587,8 @@ export function theatreHall(scene:T.Scene,high:boolean){
  submit()
  const night=new T.Color(0x36bce7),noon=new T.Color(0xfff3c8)
  const crimson=new T.Color(0xf64927),amber=new T.Color(0xffbf72)
- return (time:number,daylight:number)=>{
+ return (time:number,daylight:number,opening=0,portalTime=0)=>{
+  threshold.value.set(opening,portalTime)
   minute.rotation.z=-tau*(23+time/60)/60
   hour.rotation.z=-tau*(10+(23+time/60)/60)/12
   glass.emissive.lerpColors(night,noon,daylight)

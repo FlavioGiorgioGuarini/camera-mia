@@ -21,7 +21,8 @@ import type {World,Frame,Level} from './api'
 import {glowMap,vec,seed,places,car,woodland,group,mesh,halo,TAU} from './forest-land'
 import {base as siteBase} from '../catalog'
 import {detours} from './forest-detour'
-import {driver} from './forest-driver'
+import {driver,turnView} from './forest-driver'
+import {orbitDistance} from './forest-orbit'
 import {motor} from './forest-motor'
 import {detour,lanes,roadEnd,gearbox} from './forest-road'
 import {washout} from './forest-washout'
@@ -513,7 +514,7 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
     const clue=can?target:arrow(guide[0],guide[1])+'  '+target+' · '+Math.ceil(d)+' '+text.metre
     if(i>=0){
       const o=letters[i]!
-      o.flame.material.opacity=.74+.08*Math.sin(f.time*3)
+      o.flame.material.opacity=w.reduced?.74:.74+.08*Math.sin(f.time*3)
     }
     ember.position.set(x,2,z+.34)
     const prompt=can?(i===-1?text.start:text.read):''
@@ -549,21 +550,14 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
       if((f.skip||f.pressed)&&elapsed<5&&!roadStart)w.line('',0)
       if(elapsed>=9.5||f.skip||f.pressed)stageTo('turn')
     }else if(stage==='turn'){
-      const p=ease(elapsed,.57,2.4)
-      c.position.set(-1.28,1.61,b.z-.86)
-      const turn=p*Math.PI
-      c.lookAt(aim.set(-1.1-9*Math.sin(turn),1.4+2.42*p,b.z-9*Math.cos(turn)))
+      const stare=turnView(c,b.z,elapsed,w.reduced)
       stalker.position.set(-1.51,0,b.z+21-17.8*ease(elapsed,.8,4.72))
       stalker.rotation.y=Math.PI
-      const stare=ease(elapsed,2.4,4.24)
       monster.pose(f.dt,5.75,elapsed<4.7,0,stare,false,true,4,undefined,true,c.position,false,false,undefined,undefined,7,w.reduced)
       engine?.update(0,0,true,-1.51,stalker.position.z-b.z,stare,f.time,w.mild)
       ember.color.setHex(0x9bd9dd)
       ember.position.set(-2.51,5.63,stalker.position.z+.61)
       ember.intensity=7.8*stare
-      if(!w.reduced){
-        c.lookAt(aim.set(-1.1-9*Math.sin(turn),1.4+2.42*p+.8*stare,b.z-9*Math.cos(turn)-5.8*stare))
-      }
       red.position.set(-1.51,3.8,stalker.position.z-1.6);red.intensity=w.mild?4:11
       if(elapsed>=2.62&&!warn){warn=1;w.sound('growl',.2)}
       w.hud(text.shadow)
@@ -640,7 +634,7 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
     if(t<4.2){
       quake.split(t)
       const phase=ease(t,0,4.1)
-      const k=w.reduced?phase:phase*(.21+.79*phase**2)
+      const k=w.reduced?1:phase*(.21+.79*phase**2)
       const shake=w.reduced?0:(1-ease(t,1.35,2.7))*.054*Math.sin(39*t)
       const sweep=w.reduced?0:Math.sin(Math.PI*phase)
       c.position.copy(initial).lerp(aim.set(1.4,w.reduced?57:82,-136),k)
@@ -648,7 +642,8 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
       c.position.z+=sweep*2.7
       c.position.y+=shake
       const lift=ease(t,1.28,2.69)
-      c.lookAt(aim.set(0,.1+lift*1.6,-145+lift*5.2))
+      if(w.reduced)c.lookAt(0,1.7,-139.8)
+      else c.lookAt(aim.set(0,.1+lift*1.6,-145+lift*5.2))
       if(w.scene.fog instanceof T.FogExp2)w.scene.fog.density=.028*(1-.79*k)
       red.position.set(0,1.5,-145);red.intensity=w.mild?8:13
       // As the road tears, fibre tries to bridge the gap. Limit its reach
@@ -671,7 +666,7 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
       const dist=quake.orbit(u,c.aspect,w.reduced||w.mild)
       const pull=ease(u,0,2.1)*(1-ease(u,7.37,8.75))
       const pan=w.reduced?0:Math.sin(Math.PI*pull)
-      c.position.set(.66*pan,.39*pan,dist)
+      c.position.set(.66*pan,.39*pan,w.reduced?orbitDistance(c.aspect):dist)
       c.lookAt(aim.set(0,0,0))
     }
     if(!transitioned&&(t>12.95||f.skip||f.pressed)){transitioned=true;rewind.dispose();w.done()}
