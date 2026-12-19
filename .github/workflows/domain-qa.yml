@@ -59,6 +59,7 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-audio ]]; then tests="chapters-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-garage ]]; then tests="garage-browser keypad-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-storage ]]; then tests="garage-mobile-browser garage-browser keypad-browser chapters-browser"; export GARAGE_CACHE_CHECK=1; fi
+          if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-touch ]]; then tests="garage-mobile-browser mac-documents-browser early-mac-browser"; export GARAGE_DIRECT=1; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-badges ]]; then tests="garage-mobile-browser hud-browser"; export GARAGE_CACHE_CHECK=1; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-restore ]]; then tests="game-recovery-browser domain-return chapters-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-weather ]]; then tests="forest-browser garage-browser chapters-browser gyro-browser"; fi

@@ -5,6 +5,8 @@ import {chromium,webkit} from 'playwright'
 const site=new URL(process.argv[2]||'http://127.0.0.1:4321/camera-mia/')
 const engine=process.env.GARAGE_ENGINE==='webkit'?webkit:chromium
 const slowDisk=process.env.GARAGE_CACHE_CHECK==='1'
+// Follow the uninterrupted phone path with normal background downloads.
+const direct=process.env.GARAGE_DIRECT==='1'
 const browser=await engine.launch({executablePath:engine===chromium?process.env.CHROMIUM_PATH:undefined})
 try{
  const page=await browser.newPage({viewport:{width:440,height:810},deviceScaleFactor:3,
@@ -30,9 +32,9 @@ try{
   await page.locator('html:not([data-arriving]) #visit[open] #toDomain').tap()
   await page.locator('#card[open] .primary').tap()
  }
- await page.addInitScript(checkDisk=>{
+ await page.addInitScript(({checkDisk,direct})=>{
   // With speculative requests off, the network log also tests load order.
-  Object.defineProperty(navigator,'connection',{value:Object.assign(new EventTarget(),{saveData:true})})
+  if(!direct)Object.defineProperty(navigator,'connection',{value:Object.assign(new EventTarget(),{saveData:true})})
   localStorage.setItem('cm.graphics.1','cinematic')
   if(!localStorage.getItem('cm.crossing.1'))localStorage.setItem('cm.crossing.1',JSON.stringify({
    chapter:2,data:{area:'store',food:0,cups:0,meters:0,hp:1200,count:0,bells:0}
@@ -70,7 +72,7 @@ try{
     window.savedBytes=(await stored.arrayBuffer()).byteLength
    }
   }
- },slowDisk)
+ },{checkDisk:slowDisk,direct})
  async function checkLift(open=true){
   try{
    if(open)await page.locator('[data-rm-boarding=open]').waitFor()
@@ -89,8 +91,10 @@ try{
  await objective.filter({hasText:'0/3'}).waitFor()
  await page.keyboard.down('KeyD')
  try{await objective.filter({hasText:'GARAGE'}).waitFor()}finally{await page.keyboard.up('KeyD')}
- await page.locator('.cr-nav .cr-round').first().tap()
- await page.locator('[data-scene=pause] .cr-main').tap()
+ if(!direct){
+  await page.locator('.cr-nav .cr-round').first().tap()
+  await page.locator('[data-scene=pause] .cr-main').tap()
+ }
  await use.tap()
  await page.locator('[data-rm-garage=pin]').waitFor()
  // The Use button can disappear below a stationary finger. Its late
@@ -117,20 +121,25 @@ try{
  for(const digit of '141103')await option(digit==='0'?11:+digit).tap()
  await checkLift(false)
  assert.equal((await saved()).garageUnlocked,true)
- // Force the document interruption at the point where a phone might stop it.
- await page.reload({waitUntil:'domcontentloaded'})
- const warning=page.locator('#card[open] .primary')
- await warning.waitFor({timeout:15000})
- assert.match(await warning.innerText(),/continue\s*·\s*02/i)
- assert.equal(await page.locator('#game[open],#visit[open]').count(),0)
- assert.equal(await page.evaluate(()=>history.state?.cmGarageAt),undefined)
- await warning.tap()
- await objective.filter({hasText:'GARAGE'}).waitFor()
- assert.equal(await page.locator('[data-rm-boarding]').count(),0)
- await use.tap()
+ if(direct){
+  await page.setViewportSize({width:810,height:440})
+ }else{
+  // Force the document interruption at the point where a phone might stop it.
+  await page.reload({waitUntil:'domcontentloaded'})
+  const warning=page.locator('#card[open] .primary')
+  await warning.waitFor({timeout:15000})
+  assert.match(await warning.innerText(),/continue\s*·\s*02/i)
+  assert.equal(await page.locator('#game[open],#visit[open]').count(),0)
+  assert.equal(await page.evaluate(()=>history.state?.cmGarageAt),undefined)
+  await warning.tap()
+  await objective.filter({hasText:'GARAGE'}).waitFor()
+  assert.equal(await page.locator('[data-rm-boarding]').count(),0)
+  await use.tap()
+ }
  await checkLift()
  assert(garage.includes('garage/elevator-lite.glb'))
- assert(!garage.some(r=>/full-|factory|hellcat|compact|garage-redline/.test(r)))
+ if(direct)await page.setViewportSize({width:440,height:810})
+ else assert(!garage.some(r=>/full-|factory|hellcat|compact|garage-redline/.test(r)))
  await use.tap()
  await page.locator('[data-rm-garage=show]').waitFor()
  const badge=await page.evaluate(()=>window.garageBadge)
@@ -147,7 +156,7 @@ try{
  }
  assert(garage.some(r=>r.endsWith('/dodge.glb')))
  assert(garage.some(r=>r.includes('garage-redline')))
- assert(!garage.some(r=>/full-|hellcat|panda|ferrari|diablo|twingo/.test(r)&&!r.includes('stills')))
+ if(!direct)assert(!garage.some(r=>/full-|hellcat|panda|ferrari|diablo|twingo/.test(r)&&!r.includes('stills')))
  // Hold the first two race tracks while leaving the showroom and switching
  // to inspection. A later confirmed selection must still load the real mix.
  await page.evaluate(()=>{
@@ -203,9 +212,10 @@ try{
  assert(garage.some(r=>r.endsWith('/hellcat.mp3')))
  if(slowDisk)assert.equal(garage.filter(r=>r.endsWith('/dodge.glb')).length,1)
  assert.equal(await page.evaluate(()=>window.losses),0)
- assert.deepEqual(documents,[new URL('en/',site).href,new URL('en/',site).href],
+ assert.deepEqual(documents,Array(direct?1:2).fill(new URL('en/',site).href),
   'Unexpected navigation during garage recovery: '+JSON.stringify(documents))
  assert(!garage.some(r=>/full-/.test(r)))
  assert.deepEqual(errors,[])
- console.log('PASS ·',engine.name(),'touch, pause, PIN, explicit reload, resume, lift, garage, two cancelled tracks, inspection, street')
+ console.log('PASS ·',engine.name(),direct?'touch, PIN, uninterrupted boarding and rotation':'touch, pause, PIN, explicit reload, resume',
+  'lift, garage, two cancelled tracks, inspection, street')
 }finally{await browser.close()}
