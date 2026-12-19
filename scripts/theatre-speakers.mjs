@@ -198,6 +198,28 @@ for(const reduced of [false,true]){
 console.log('PASS · theatre portal, ten survivors, two empty chairs, search caching, comfort, seek and standalone tour')
 console.log('PASS · theatre speakers, 14 languages, portrait and landscape, reduced motion and reverse shots')
 
+// All chin rays follow -Z in instrument space. Keep each original triangle
+// in every XY cell its bounds touch, then let Three test the exact surface.
+function soundboardCells({attributes:{position},index}){
+ const cells=new Map(),cell=x=>Math.floor(x/.02),triangle=new T.Triangle()
+ for(let i=0;i<index.count;i+=3){
+  const a=index.getX(i),b=index.getX(i+1),c=index.getX(i+2)
+  triangle.setFromAttributeAndIndices(position,a,b,c)
+  const {min,max}=new T.Box3().setFromPoints([triangle.a,triangle.b,triangle.c])
+  for(let x=cell(min.x);x<=cell(max.x);x++)for(let y=cell(min.y);y<=cell(max.y);y++){
+   const key=x+','+y
+   if(!cells.has(key))cells.set(key,[])
+   cells.get(key).push(a,b,c)
+  }
+ }
+ const meshes=new Map()
+ for(const [key,indices] of cells){
+  const geometry=new T.BufferGeometry().setAttribute('position',position).setIndex(indices)
+  meshes.set(key,new T.Mesh(geometry))
+ }
+ return ({x,y})=>meshes.get(cell(x)+','+cell(y))
+}
+
 // Inspect the rendered surfaces, including the actual deformed mouth. A
 // changing morph weight alone would not reveal a sealed lip or a floating head.
 for(const high of [false,true]){
@@ -205,7 +227,7 @@ for(const high of [false,true]){
  const face=scene.getObjectByName('Primo violino'),eyes=scene.getObjectByName('Primo violino · sguardo')
  const jacket=scene.getObjectByName('Primo violino · seta'),instrument=scene.getObjectByName('Archi · tavola armonica')
  for(const a of Object.values(jacket.geometry.attributes))assert(a.array.every(Number.isFinite),'finite lapels')
- const skin=new T.Mesh(face.geometry),table=new T.Mesh(instrument.geometry)
+ const skin=new T.Mesh(face.geometry),tableAt=soundboardCells(instrument.geometry)
  const head=new T.Matrix4(),torso=new T.Matrix4(),body=new T.Matrix4()
  const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-1)),c=new T.Color()
  function teeth(){
@@ -243,6 +265,8 @@ for(const high of [false,true]){
   for(const p of chin){
    q.copy(p).applyMatrix4(rel)
    if(q.y>=-.1)continue
+   const table=tableAt(q)
+   if(!table)continue
    ray.ray.origin.set(q.x,q.y,.3)
    const [hit]=ray.intersectObject(table)
    if(hit)gap=Math.min(gap,(q.z-hit.point.z)*466)

@@ -12,6 +12,7 @@ import {flavioMark,type TheatreCue} from './theatre-cues.ts'
 import {flavioPortrait,portraitEyes,portraitSkin,readerEyes,readerHead,speakingFace} from './theatre-portrait.ts'
 import {concertCoat,deskHead} from './theatre-desks.ts'
 import {soloJacket} from './theatre-tailoring.ts'
+import {bowHand,heel,wristPose} from './theatre-bow-hand.ts'
 import {chamberLips,chamberNeck} from './theatre-chamber.ts'
 
 const {sin,cos,PI}=Math,tau=PI*2
@@ -524,19 +525,6 @@ export function hand(sign:number,detail:boolean,grip=false){
 }
 // Both grips are defined in the instrument's local frame. Sleeve IK ends
 // at the heel of each palm, leaving the fingertips on the frog and strings.
-function frogGrip(high:boolean){
- const p=new Plate()
- p.oval(.009,.036,.006,.048,.023,.034,0xfff6ec,0,high?9:6)
- p.tube([-.031,.043,-.021],[.005,.034,.002],.028,0xfff3e7,0,.032,7)
- p.cable([[.036,.033,-.006],[.054,.022,-.007],[.055,.005,.006],[.046,-.005,.013]],.0095,0xf0cfbd,0,5,5)
- for(let i=0;i<4;i++){
-  const x=.05-.019*i,y=i===3?.002:-.008+i*.002
-  p.cable([[x-.012,.039,.013],[x,.033,.031],[x+.004,.014,.036],[x+.004,y,.028]],.0083,0xffebdc,0,high?5:4,high?5:4)
-  p.oval(x+.004,y,.028,.0079,.008,.008,0xfbdacb,0,high?5:3)
-  if(high)p.oval(x+.004,y+.003,.035,.0054,.006,.0016,0xffeee6,0,4)
- }
- return carved(p)
-}
 const thumbReach=.118,thumbRadius=.012,heelDepth=.061
 function neckGrip(high:boolean){
  const p=new Plate()
@@ -561,17 +549,21 @@ function stoppingFinger(high:boolean){
  if(high)p.oval(-.006,0,.011,.002,.0056,.0065,0xffede4,0,4)
  return carved(p)
 }
-function horsehair(){
+function horsehair(high:boolean){
  const b=new Plate()
- b.cable([[-.069,0,.022],[.094,0,.019],[.494,0,.012],[.671,0,.02],[.688,0,.004]],.0048,0x683824,0,9,4)
+ b.cable([[-.063,0,.022],[.094,0,.019],[.494,0,.012],[.671,0,.02],[.688,0,.004]],.0048,0x683824,0,high?13:9,high?6:4)
  // The flat ribbon meets the strings at its underside, 3.3 mm below
  // the bow reference. A brass ferrule holds it at the ebony frog.
  b.box(.3445,0,-.00165,.679,.01,.0033,0xfff0ce)
  b.box(.04,0,.003,.008,.016,.012,brass)
  b.box(.013,0,.01,.062,.015,.022,0x241815)
  b.box(.684,0,.009,.012,.009,.019,shirt)
- b.box(-.048,0,.022,.032,.012,.012,brass)
- b.box(.013,.0076,.01,.007,.002,.007,shirt)
+ // Closed adjuster, ebony centre, brass collars and inset pearl.
+ b.tube([-.069,0,.022],[-.032,0,.022],.0064,high?ink:brass,0,.0064,high?8:6)
+ if(high){
+  for(const x of [-.069,-.051,-.036])b.tube([x-.0005,0,.022],[x+.004,0,.022],.007,brass,0,.007,8)
+  for(const s of [-1,1])b.tube([-.006,.007*s,.01],[-.006,.0078*s,.01],.004,shirt,0,.004,9)
+ }else b.box(-.006,0,.01,.007,.0156,.007,shirt)
  b.box(.054,0,.017,.024,.012,.012,lapel)
  return carved(b)
 }
@@ -861,7 +853,8 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  // The first two violin chairs also use the articulated grips. Rotate
  // them in the neck frame rather than mirroring instanced normals.
  const closeStrings=players.filter(({role,index})=>role==='cello'||role==='violin'&&index<5).length
- const frogs=batch('Violoncello · presa',frogGrip(high),closeStrings)
+ const frogs=batch('Violoncello · presa',bowHand(high),closeStrings)
+ const bowWrist=wristPose(frogs),toGrip=new T.Matrix4(),toSeat=new T.Matrix4()
  const grips=batch('Violoncello · pollice',neckGrip(high),closeStrings)
  const stops=batch('Violoncello · dita',stoppingFinger(high),4*closeStrings)
  const cloth=batch('Maniche',sleeveShape(false,high,true),n*2)
@@ -869,7 +862,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const strings=batch('Archi',bowed(high),n,stage,polished)
  const principal=batch('Archi · tavola armonica',bowed(high,true),2,stage,polished)
  const courses=batch('Archi · corde',new T.CylinderGeometry(wireRadius,wireRadius,1,high?5:3,1,true),16,stage,warm)
- const bows=batch('Archetti',horsehair(),n,stage,polished)
+ const bows=batch('Archetti',horsehair(high),n,stage,polished)
  const winds={
   flute:batch('Flauti',wind('flute',high),4,stage,alloy),
   reed:batch('Oboi',wind('reed',high),4,stage,alloy),
@@ -907,14 +900,17 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
   put(mesh,basis.multiplyMatrices(space,local.matrix),color)
  }
  // Solve each pair of rigid arm bones backwards from the key, bow frog or baton.
- function arm(space:T.Matrix4,s:number,y:number,z:number,skin:number,palm:number,near:boolean,turn=0,gripped=false,lead=false,roll=.087){
-  shoulder.set(s*.192,y,z)
-  if(lead)shoulder.applyMatrix4(pivot)
+ function bendArm(s:number){
   axis.subVectors(wrist,shoulder)
   const reach=axis.length()
   axis.normalize();bend.set(s*.43,-1,-.16)
   bend.addScaledVector(axis,-bend.dot(axis)).normalize()
   elbow.lerpVectors(shoulder,wrist,.495).addScaledVector(bend,Math.sqrt(Math.max(.001,.309**2-.25*reach**2)))
+ }
+ function arm(space:T.Matrix4,s:number,y:number,z:number,skin:number,palm:number,near:boolean,turn=0,gripped=false,lead=false,roll=.087){
+  shoulder.set(s*.192,y,z)
+  if(lead)shoulder.applyMatrix4(pivot)
+  bendArm(s)
   bone(cloth,space,shoulder,elbow,.072)
   bone(cuffs,space,elbow,wrist,.064)
   if(!gripped)place(near?fingers[s<0?0:1]:hands,space,wrist.x,wrist.y,wrist.z,palm,turn,s*roll+(!near&&s<0?PI:0),1,1,1,skin)
@@ -1158,9 +1154,20 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
      }
     }
     for(const s of [-1,1]){
-     if(articulated){
-      if(s<0)wrist.set(-.031,.043,-.021).applyMatrix4(frogSpace)
-      else wrist.set(side*.077*handScale,shift-side*.044*handScale,gripZ-heelDepth).applyMatrix4(mount)
+     if(articulated&&s<0){
+      // Estimate the forearm in bow coordinates before fitting the
+      // flexible wrist. Solve again from the adjusted cuff in arm().
+      toSeat.copy(space).invert().multiply(frogSpace)
+      toGrip.copy(toSeat).invert()
+      shoulder.set(-.192,.925+h,forward)
+      wrist.set(...heel).applyMatrix4(toSeat)
+      bendArm(s)
+      axis.subVectors(wrist,elbow).transformDirection(toGrip)
+      wrist.copy(bowWrist.aim(frogs.count-1,axis,low,flex.elements[6])).applyMatrix4(toSeat)
+      arm(space,s,.925+h,forward,skins[style],.36,true,0,true)
+      continue
+     }else if(articulated){
+      wrist.set(side*.077*handScale,shift-side*.044*handScale,gripZ-heelDepth).applyMatrix4(mount)
      }else if(s<0)wrist.set(0,0,0).applyMatrix4(frogSpace)
      else if(!low)wrist.set(-.065,shift,neckZ-.078).applyMatrix4(mount)
      else wrist.set(.022,.49+energy*(.058*sin(bowBeat*1.74)+.005*sin(time*35)),.076).applyMatrix4(mount)
@@ -1247,6 +1254,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
     }
    }
   }
+  bowWrist.commit()
   for(const mesh of dynamic){
    mesh.instanceMatrix.needsUpdate=true
    if(recolor&&mesh.instanceColor)mesh.instanceColor.needsUpdate=true

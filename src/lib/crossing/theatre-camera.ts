@@ -73,6 +73,13 @@ export function theatreCamera(w:World,phase:Phase,t:number,cue=cueAt(phase,t)){
    else if(t<3)shot(1.54,1.25,1,0,2.55,-14)
    else if(t<6)shot(2.94,2.32,-12.9-.3*blend(t,3,6),2.05,2.24,-14.8)
    else if(t<9)shot(-.36,3.54,-12.2,0,2.61,-16.1)
+   else if(t<11.25){
+    // Three beats at the entry of the first violins. Leave lead room
+    // for the hand on the return stroke, especially on narrow phones.
+    const advance=blend(t,9,11.25),frame=Math.max(1,.82/lens.aspect)
+    shot(-1.135+(.575-.054*advance)*frame,2.38+.485*frame,
+     -14.73+(.54-.048*advance)*frame,-1.135,2.38,-14.73)
+   }
    else if(t<12.97)shot(-6.19+1.52*blend(t,9,13),3.18,-10.9,0,2.12,-15)
    else lid()
    break
