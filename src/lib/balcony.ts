@@ -63,8 +63,8 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
  ui.append(readout,count,dots,hint,controls);dialog.append(ui)
  let rig:ReturnType<typeof tackle>|undefined
  const waterSounds:AudioBuffer[]=[]
- let wash:AudioBufferSourceNode|undefined
- function splash(haul:boolean){
+ let wash:{source:AudioBufferSourceNode;stereo:StereoPannerNode;stamp:number;side:number}|undefined
+ function splash(haul:boolean,side:number){
   const fx=switchBus()
   if(!fx)return
   const {ctx,bus}=fx,bank=Number(haul)
@@ -74,13 +74,14 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
    waterSounds[bank].copyToChannel(pcm,0)
   }
   const source=ctx.createBufferSource(),stereo=ctx.createStereoPanner()
-  stereo.pan.value=clamp(turn-castAngle,-.8,.8)
+  stereo.pan.value=side
   source.buffer=waterSounds[bank]
   source.connect(stereo).connect(bus)
-  source.onended=()=>{source.disconnect();stereo.disconnect();if(wash===source)wash=undefined}
-  wash?.stop();wash=source;source.start()
+  source.onended=()=>{source.disconnect();stereo.disconnect();if(wash?.source===source)wash=undefined}
+  wash?.source.stop()
+  wash={source,stereo,stamp:Math.floor(ctx.currentTime*60),side}
+  source.start()
  }
- let castAngle=0
  let arrived=0,leaving=false,index=-1,next=0,t=0,yaw=0,pitch=0,spin=0,lean=0,turn=0
  const startAt=new T.Vector3(),from=new T.Quaternion(),home=frame.getWorldPosition(new T.Vector3()),view=new T.Vector3()
  const pose=new T.Quaternion(),euler=new T.Euler(0,0,0,'YXZ')
@@ -106,7 +107,7 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
  }
  function stop(){
   if(ui.hidden)return
-  wash?.stop();wash=undefined
+  wash?.source.stop();wash=undefined
   abyss.release();rig?.hide();ui.hidden=true;dialog.classList.remove('atSea')
   tide(engaged('sash')?'window':'inside')
  }
@@ -161,12 +162,10 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
   eye.quaternion.slerpQuaternions(from,pose,approach)
   eye.getWorldDirection(aim);aim.add(eye.position)
   const visible=smoothstep(arrived,1.92,2.4)
+  const before=t
   if(!leaving&&visible===1&&index>=0&&t<duration){
-   if(t===0){rig.target();castAngle=turn}
-   const before=t
+   if(t===0)rig.target()
    t=reduced?duration:Math.min(duration,t+dt)
-   if(!reduced&&before<contact&&t>=contact)splash(false)
-   if(!reduced&&before<extraction&&t>=extraction)splash(true)
    if(!reduced&&before<2.1&&t>=2.1)fx(318,.11,.11)
    if(t===duration){
     next=(index+1)%names.length
@@ -180,6 +179,18 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
   }
   // The room advances the sea by this same step immediately after the rod.
   rig.paint(t,index,spin,visible,reduced?0:dt)
+  if(!reduced&&before<contact&&t>=contact)splash(false,rig.waterPan())
+  if(!reduced&&before<extraction&&t>=extraction)splash(true,rig.waterPan())
+  if(wash){
+   const now=wash.source.context.currentTime,stamp=Math.floor(now*60)
+   if(stamp===wash.stamp)return
+   wash.stamp=stamp
+   const side=rig.waterPan()
+   if(Math.abs(side-wash.side)>.001){
+    wash.stereo.pan.setTargetAtTime(side,now,.012)
+    wash.side=side
+   }
+  }
  }
  // A tab or instrument card can resume the room mid-dive. Preserve the
  // current crossfade (or silence) until the player actually resurfaces.

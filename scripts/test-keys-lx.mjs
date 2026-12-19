@@ -135,6 +135,31 @@ try {
   }
   const rings=driven('toggle').filter(m=>m.position.y<67)
   assert.deepEqual(rings.map(m=>m.userData.cc),lxPresets[0].buttons)
+  // The keyboard may sleep between a control event and the LED timeout.
+  // Read the actual segments, including the three idle dashes.
+  const led=controls.children.find(m=>m.isInstancedMesh&&m.count===21&&m.instanceColor)
+  const bits=()=>Array.from({length:3},(_,n)=>{
+    let mask=0
+    for(let i=0;i<7;i++)if(led.instanceColor.getX(7*n+i)>.5)mask|=1<<i
+    return mask
+  })
+  const cc=new Map([[rings[0].userData.cc,1]])
+  assert.equal(tick(.016,empty,0,0,cc,500),1800)
+  assert.deepEqual(bits(),[6,91,7])
+  assert.equal(tick(.001,empty,0,0,cc,1799),1800)
+  cc.set(rings[0].userData.cc,64/127)
+  assert.equal(tick(.001,empty,0,0,cc,1799),3099)
+  assert.equal(tick(.001,empty,0,0,cc,1800),3099)
+  assert.deepEqual(bits(),[0,125,102])
+  assert.equal(tick(.001,empty,0,0,cc,3099),0)
+  assert.deepEqual(bits(),[64,64,64])
+  const restored=buildLX(cc)
+  try{
+    restored.padMap(2,false)
+    assert.equal(restored.tick(.016,empty,0,0,cc,0),0)
+    restored.padMap(1)
+    assert(restored.tick(.016,empty,0,0,cc,0)>0)
+  }finally{restored.dispose()}
   for(const [v,color] of [[0,0x060609],[1,0x36fa65],[126,0x36fa65],[127,0xee2726]]){
     pose(empty,new Map(lxPresets[0].buttons.map(cc=>[cc,v/127])))
     for(const m of rings)assert.equal(m.material.color.getHex(),color)

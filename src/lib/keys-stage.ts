@@ -32,7 +32,7 @@ export function keysStage(host:HTMLElement,reduced:boolean,caption:string){
  let id:InstrumentId='m',model:ReturnType<typeof buildLX|typeof buildROLI>|undefined
  let mode:KeysMode='play',yaw=0,pitch=1.28,zoom=1,pan=0,w=1,h=1
  let ex=0,cov=0,frame=0,last=0,to=0,killed=false
- let lost=false,dpr=0,bank:number|undefined
+ let lost=false,dpr=0,bank:number|undefined,ledTimer=0
  const origin=new T.Vector3()
  const fit=inspectorFrame()
  function align(){
@@ -57,12 +57,17 @@ export function keysStage(host:HTMLElement,reduced:boolean,caption:string){
   const approach=(x:number,b:boolean)=>Math.abs(+b-x)<.002||reduced?+b:T.MathUtils.damp(x,+b,10,dt)
   ex=approach(ex,mode==='explode')
   cov=approach(cov,mode==='cover')
-  model.tick(dt,active,ex,cov,cc)
+  const until=model.tick(dt,active,ex,cov,cc)
   align()
   renderer.render(world,camera)
   if(now<to||ex!==+(mode==='explode')||cov!==+(mode==='cover'))frame=requestAnimationFrame(paint)
+  else if(until){
+   // A resting keyboard needs just one more frame to clear the display.
+   ledTimer=window.setTimeout(()=>{ledTimer=0;update(0)},Math.max(1,Math.ceil(until-performance.now())))
+  }
  }
  function update(ms=350){
+  if(ledTimer){clearTimeout(ledTimer);ledTimer=0}
   to=Math.max(to,performance.now()+ms)
   if(!killed&&!lost&&!frame&&!document.hidden)frame=requestAnimationFrame(paint)
  }
@@ -78,6 +83,7 @@ export function keysStage(host:HTMLElement,reduced:boolean,caption:string){
  const observer=new ResizeObserver(resize)
  observer.observe(host)
  function release(){
+  if(ledTimer){clearTimeout(ledTimer);ledTimer=0}
   if(!model)return
   world.remove(model.root);model.dispose();model=undefined
  }
@@ -93,8 +99,8 @@ export function keysStage(host:HTMLElement,reduced:boolean,caption:string){
   key.shadow.camera.updateProjectionMatrix()
   key.shadow.normalBias=size*.0015
   if(id==='lx'){
-   const lx=buildLX()
-   if(bank!==undefined)lx.padMap(bank)
+   const lx=buildLX(cc)
+   if(bank!==undefined)lx.padMap(bank,false)
    model=lx
   }else model=buildROLI(id)
   model.root.traverse(m=>{if(m instanceof T.Mesh){m.castShadow=true;m.receiveShadow=true}})
@@ -151,7 +157,7 @@ export function keysStage(host:HTMLElement,reduced:boolean,caption:string){
  return {canvas,active,cc,instrument,view,pick,update,
   padMap(index:number){
    bank=index
-   if(model&&'padMap' in model){model.padMap(index);update(1400)}
+   if(model&&'padMap' in model){model.padMap(index);update(0)}
   },
   orbit(dx:number,dy:number){
    if(mode==='play'){pan=clamp(pan+dx,-.5+.5/zoom,.5-.5/zoom)}

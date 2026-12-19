@@ -132,7 +132,7 @@ function sliderCap(){
     bevelSegments:1,bevelSize:.4,bevelThickness:.4}).translate(0,0,-7.4).rotateY(PI/2);
 }
 
-export function buildLX() {
+export function buildLX(restored?:ReadonlyMap<number,number>) {
   const root = new T.Group();
   root.name = 'Nektar Impact LX88+';
   const unit = new T.Group();
@@ -281,8 +281,10 @@ export function buildLX() {
   const driven:Control[] = [];
   function bind(node:T.Object3D,id:number,kind:string,initial:number,draw:Control['draw']) {
     Object.assign(node.userData,id===128 ? {bend:true,kind}:{cc:id,kind});
-    draw(initial,false);
-    driven.push({id,initial,current:initial,received:false,draw});
+    // Rehydrate the physical pose without treating a held CC as new input.
+    const current=value(restored?.get(id)??initial), received=restored?.has(id)??false;
+    draw(current,received);
+    driven.push({id,initial,current,received,draw});
   }
   // Keep the crest at the same height while clearing the 47 mm slot
   // throughout rotation and removal. Follow the thumb recess with each rib.
@@ -390,7 +392,7 @@ export function buildLX() {
     });
   }
   controls.add(led);
-  let readout = -2, hold = 0;
+  let readout = -2, until = 0;
   function show(n:number) {
     if (readout === n) return;
     readout=n;
@@ -499,7 +501,7 @@ export function buildLX() {
   }
   batches.clear();
 
-  function tick(dt:number, active:ReadonlyMap<number,number>, explode:number, cover:number, cc:ReadonlyMap<number,number>) {
+  function tick(dt:number, active:ReadonlyMap<number,number>, explode:number, cover:number, cc:ReadonlyMap<number,number>, now=performance.now()) {
     // The stage animates both controls concurrently. Finish reassembly
     // first so that neither the case nor its hinge sweeps through the keys.
     const c = value(cover-explode), e = value(explode-cover);
@@ -540,16 +542,16 @@ export function buildLX() {
       pad.position.y = 69.8-velocity*1.65;
       rim.material = velocity ? (mapLight===red ? strikeLight:red):mapLight;
     }
-    hold -= dt;
     for (const ctrl of driven) {
       const v=value(cc.get(ctrl.id)??ctrl.initial);
       const received=cc.has(ctrl.id);
       if (ctrl.current===v&&ctrl.received===received) continue;
       ctrl.current=v;ctrl.received=received;
       ctrl.draw(v,received);
-      if(received){show(Math.round(v*127));hold=1.3;}
+      if(received){show(Math.round(v*127));until=now+1300;}
     }
-    if (hold<=0) show(-1);
+    if (now>=until){show(-1);until=0;}
+    return until;
   }
   bag.visible=false;
   bag.position.y=-448;
@@ -569,7 +571,7 @@ export function buildLX() {
     }
     root.clear();
   }
-  function padMap(index:number) {
+  function padMap(index:number,announce=true) {
     const notes=lxPads[index]
     if (!notes) return
     mapLight=mapLights[index]
@@ -577,7 +579,7 @@ export function buildLX() {
       pad.userData.midi=rim.userData.midi=notes[i]
       rim.material=mapLight
     }
-    show(index+1); hold=1.3
+    if(announce){show(index+1);until=performance.now()+1300;}
   }
   return {root,tick,dispose,padMap};
 }

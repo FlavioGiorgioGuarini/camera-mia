@@ -86,6 +86,13 @@ export function tackle(scene:T.Scene,eye:T.PerspectiveCamera,frame:T.Group,reduc
  }
  const centre=frame.getWorldPosition(new T.Vector3()),slope=new T.Vector2(),axis=tip.clone(),offset=tip.clone()
  let site:ReturnType<typeof floatSite>|undefined
+ let waterY=0
+ function waterPan(){
+  // Keep the sound with the spray. The catch and line leave the water
+  // while the player can still turn through the tail of the splash.
+  offset.set(land.x,waterY,land.z).applyMatrix4(eye.matrixWorldInverse)
+  return T.MathUtils.clamp(offset.x/Math.max(.001,Math.hypot(offset.x,offset.z)),-.8,.8)
+ }
  function target(){
   // A slow decode must not change the rod length halfway through a cast.
   fallback=!action
@@ -140,6 +147,7 @@ export function tackle(scene:T.Scene,eye:T.PerspectiveCamera,frame:T.Group,reduc
   const u=land.x-centre.x,z=land.z-centre.z
   sea.copy(land)
   const level=idle?0:site?.(phase,slope)??0
+  waterY=land.y+level
   const impact=Math.max(0,t-contact)
   mist?.(idle?0:t,land,level)
   const bob=reduced?0:-.068*sin(impact*17)*Math.exp(-5.3*impact)
@@ -208,5 +216,5 @@ export function tackle(scene:T.Scene,eye:T.PerspectiveCamera,frame:T.Group,reduc
   }
   buffer.attributes.position.needsUpdate=true
  }
- return {target,paint,hide:()=>{base.visible=false;wake.w=0}}
+ return {target,paint,waterPan,hide:()=>{base.visible=false;wake.w=0}}
 }

@@ -56,14 +56,16 @@ const mocks={
  './balcony.css':'export {}',
  './awards-game':'export const award=()=>{},catalog=[],progress=()=>({})',
  './landing':'export const names=["catch"]',
- './angling':'export const duration=3.45,tackle=()=>({target(){},paint(){},hide(){}})',
+ './finish':'export const surface=()=>{}',
  './abyss-launch':'export const secret=()=>({active:()=>globalThis.inDive,release(){},prepare(){},insist(){globalThis.inDive=true}})'
 }
 const hooks=registerHooks({resolve(id,context,next){
+ if(id==='./landing'&&context.parentURL.endsWith('/angling.ts'))return next(id+'.ts',context)
  if(id in mocks)return {url:'data:text/javascript,'+encodeURIComponent(mocks[id]),shortCircuit:true}
- return next(['./audio','./sea-spray'].includes(id)?id+'.ts':id,context)
+ return next(['./audio','./sea-spray','./angling','./horizon'].includes(id)?id+'.ts':id,context)
 }})
-const param=()=>({value:0,setTargetAtTime(v){this.value=v},setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}})
+const param=()=>({value:0,steps:[],setTargetAtTime(v,t,d){this.value=v;this.steps.push([v,t,d])},
+ setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}})
 const sources=[],filters=[]
 function node(){
  return {connect(o){this.out=o;return o},disconnect(){this.out=null},start(){},stop(){this.onended?.()},
@@ -78,7 +80,7 @@ class Context {
  createAnalyser=node
  createOscillator=node
  createStereoPanner=node
- createBufferSource(){const n=node();sources.push(n);return n}
+ createBufferSource(){const n=node();n.context=this;sources.push(n);return n}
  createBiquadFilter(){const n=node();filters.push(n);return n}
  createBuffer(c,n){return {length:n,getChannelData:()=>new Float32Array(n),copyToChannel(){}}}
  async suspend(){this.state='suspended'}
@@ -89,6 +91,8 @@ function element(){
 }
 globalThis.AudioContext=Context
 globalThis.window=new EventTarget()
+const previousHeight=globalThis.innerHeight
+globalThis.innerHeight=640
 globalThis.document=Object.assign(new EventTarget(),{documentElement:{lang:'it'},createElement:element})
 const {tide,gameContext,hushSea,controls,update:mix}=await import('../src/lib/audio.ts')
 const {fishing}=await import('../src/lib/balcony.ts')
@@ -136,6 +140,65 @@ assert.equal(air.frequency.value,7650)
 trip.enter();trip.resume()
 assert.equal(sources.length,3,'single loop survives deck return')
 assert.equal(level.gain.value,1)
-trip.stop();hushSea()
+trip.stop()
+// Exercise the real float, spray and balcony camera. Reverse the view
+// during each transient while the water contact remains in world space.
+controls.fx=.32;mix()
+let checks=0,wrongIfFixed=0,worst=0
+for(const fps of [18,30,60,120]){
+ const scene=new T.Scene(),eye=new T.PerspectiveCamera(),frame=new T.Group()
+ const trip=fishing(element(),scene,eye,frame,false,{},id=>id==='sash',()=>{},()=>{},()=>true)
+ const dt=1/fps,step=()=>{ctx.currentTime+=dt;trip.advance(dt,keys,aim)}
+ trip.enter()
+ for(let i=0;i<3*fps;i++)step()
+ const count=sources.length,spray=scene.getObjectByName('Float spray')
+ trip.start()
+ let time=0
+ for(const t of [contact,extraction]){
+  const dir=t===contact?1:-1
+  while(time<t-.31){step();time+=dt}
+  trip.drag(dir*.33,0)
+  while(time<t){step();time+=dt}
+  const pan=sources.at(-1).out.pan,initial=pan.value
+  let value=initial,target=initial,stamp=ctx.currentTime,lag=1
+  const settle=at=>{value=target+(value-target)*Math.exp((stamp-at)/lag);stamp=at}
+  trip.drag(-1.22*dir,0)
+  for(let i=0;i<Math.round(fps*.12);i++)step()
+  time+=Math.round(fps*.12)*dt
+  assert(spray.visible)
+  const p=spray.position.clone().applyMatrix4(eye.matrixWorldInverse)
+  const expected=p.x/Math.hypot(p.x,p.z)
+  if(initial*expected<0)wrongIfFixed++
+  assert(pan.value*expected>0,'sound and spray must have the same bearing')
+  assert(pan.steps.length>0&&pan.steps.length<=9,'at most 60 targets/s')
+  // Integrate the scheduled smoothing up to 8 ms after this frame,
+  // before even a 120 Hz display would deliver the next camera pose.
+  for(const [v,at,d] of pan.steps){settle(at);target=v;lag=d}
+  settle(ctx.currentTime+.008)
+  assert(value*expected>0,'smoothed stereo output on the wrong side')
+  worst=Math.max(worst,Math.abs(expected-pan.value))
+  checks++
+ }
+ assert.equal(sources.length,count+2)
+ const last=sources.at(-1),path=last.out
+ trip.stop()
+ assert(!last.out&&!path.out)
+}
+assert.equal(wrongIfFixed,checks)
+assert(worst<.055)
+console.log('PASS · stereo spray, cast and retrieval',{checks,wrongIfFixed,worst})
+
+const quietScene=new T.Scene()
+const quiet=fishing(element(),quietScene,new T.PerspectiveCamera(),new T.Group(),true,{},id=>id==='sash',()=>{},()=>{},()=>true)
+quiet.enter();quiet.advance(1/30,keys,aim)
+const active=sources.length
+quiet.start();quiet.advance(1/30,keys,aim)
+assert.equal(sources.length,active,'reduced mode skipped the two impacts')
+assert(!quietScene.getObjectByName('Float spray'))
+quiet.stop()
+
+if(previousHeight===undefined)delete globalThis.innerHeight
+else globalThis.innerHeight=previousHeight
+hushSea()
 assert(!air.out&&!level.out&&!loop.out)
 console.log('PASS · surface loop, FX mute, separate EQ, tab suspension, room resume, deck return, cleanup')

@@ -327,12 +327,57 @@ function library(t:Tools,high:boolean){
  add(ball,metal,gold,x-.166,1.152,20.327,.023,.042,.023)
 }
 
+// The front sector is omitted between the two lips. Share the same angular
+// cuts with the barrel, collars and shoe so even the lite rank closes cleanly.
+function pipes(t:Tools,high:boolean){
+ const {add,plane}=t,n=high?13:9,sector=2*PI/n
+ // Only the two front facets are split vertically. The rest of the
+ // circumference runs the full length without two redundant rings.
+ const body=new T.CylinderGeometry(.5,.5,1,n-2,1,true,sector,2*PI-2*sector)
+ const lip=new T.CylinderGeometry(.5,.5,1,2,1,true,-sector,2*sector)
+ const profile=(rows:number[][])=>new T.LatheGeometry(rows.map(([r,y])=>new T.Vector2(r,y)),n)
+ const cuff=profile([[.498,-.031],[.55,-.012],[.498,.031]])
+ const shoe=profile([[.26,.146],[.26,.226],[.5,.26]])
+ const rim=profile([[.5,-.082],[.55,-.043],[.5,0],[.418,0],[.403,-.068]])
+ const bore=new T.CircleGeometry(.408,n,-PI/2)
+ const bridge=new T.PlaneGeometry()
+ bridge.attributes.position.setXYZ(0,0,.5,0)
+ bridge.setIndex([2,3,0])
+ return (x:number,z:number,h:number,d:number,yaw:number,c:number)=>{
+  const top=.26+h
+  const cylinder=(g:T.BufferGeometry,low:number,end:number)=>{
+   add(g,metal,c,x,(low+end)*.5,z,d,end-low,d,0,yaw)
+  }
+  cylinder(body,.26,top-.082)
+  cylinder(lip,.26,.437)
+  cylinder(lip,.551,top-.082)
+  add(shoe,metal,0x51371e,x,0,z,d,1,d,0,yaw)
+  for(const y of [.31,.599])add(cuff,metal,bronze,x,y,z,d,1,d,0,yaw)
+  add(rim,metal,gold,x,top,z,d,1,d,0,yaw)
+  add(bore,enamel,0x090d17,x,top-.067,z,d,d,1,-PI/2,yaw)
+
+  // Recessed flue, two cheeks and a folded brass lip. The cyan seam
+  // lives on the back of the throat and is occluded at grazing angles.
+  const u=sin(yaw),v=cos(yaw),width=d*sin(sector),edge=.5*d*cos(sector)
+  const back=.166*d,run=edge-back
+  function patch(kind:number,tint:number,a:number,y:number,b:number,w:number,h:number,pitch=0,turn=0){
+   add(plane,kind,tint,x+b*u+a*v,y,z+b*v-a*u,w,h,1,pitch,yaw+turn)
+  }
+  patch(enamel,0x0b121a,0,.494,back,width,.114)
+  patch(bulb,0x469ba7,0,.453,back+.002,width*.92,.012)
+  for(const s of [-1,1])patch(metal,0x765435,s*width/2,.494,back+run*.5,run,.114,0,-s*PI/2)
+  patch(metal,bronze,0,.437,back+run*.5,width,run,-PI/2)
+  patch(metal,gold,0,.536,back+run*.5,width,Math.hypot(run,.03),Math.atan2(run,.03))
+  // Bridge the arc to the straight lip at each end of the opening.
+  const nose=(edge+d*.5)/2
+  for(const y of [.437,.551])add(bridge,metal,brass,x+nose*u,y,z+nose*v,width,d*.5-edge,1,PI/2,yaw)
+ }
+}
+
 function resonator(t:Tools,high:boolean){
- const {add,box,rod,turned,ring,ball,post}=t
+ const {add,box,rod,turned,ring,post}=t
  const sky=0x5cecff,black=0x18202b,ox=0x497e7f
- const pipe=new T.CylinderGeometry(.5,.5,1,high?16:10)
- // The pipe hides the two end caps of each cuff and the ends of its foot.
- const cuff=new T.CylinderGeometry(.5,.5,1,high?16:10,1,true)
+ const pipe=pipes(t,high)
  const screw=new T.CylinderGeometry(.5,.5,1,high?9:6)
  // Recessed masonry and banks of speaking pipes. Crimped feet and
  // rectangular mouths pick up the grazing light of the cyan strips.
@@ -364,15 +409,7 @@ function resonator(t:Tools,high:boolean){
     const h=row?1.54+.606*cos(j*.528)**2:1.134+.834*(.51+.49*cos(j*PI/3))
     const d=row?.213:.146
     const c=j%3?0xb68654:silver
-    add(pipe,metal,c,x,.26+h/2,z,d,h,d)
-    for(const dy of [.31,.582,h+.21]){
-     add(cuff,metal,bronze,x,dy,z,d*1.1,.039,d*1.1)
-     add(cuff,metal,gold,x,dy+.022,z,d*1.1,.011,d*1.1)
-    }
-    const px=x-(row?s*.5*d:0),pz=z-(row?0:.5*d)
-    box(enamel,0x0a0d11,px,.497,pz,row?.015:.084,.083,row?.099:.016)
-    box(bulb,0x358a91,px,.456,pz,row?.019:.081,.011,row?.078:.019)
-    add(cuff,metal,black,x,.171,z,d*.52,.19,d*.52)
+    pipe(x,z,h,d,row?-s*PI/2:PI,c)
    }
   }
   for(const y of [.178,2.384]){
