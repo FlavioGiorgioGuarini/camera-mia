@@ -205,9 +205,9 @@ console.log('PASS · upright–flat–upright sensor path, ±1° wobble, 30/60/1
 
 // Generate equivalent ZXY readings for portrait and rotated displays.
 const rad=Math.PI/180
-function rotateScreen(alpha,beta,gamma){
+function rotateScreen(alpha,beta,gamma,angle=orientation.angle){
  const rotation=new Quaternion().setFromEuler(new Euler(beta*rad,gamma*rad,alpha*rad,'ZXY'))
- rotation.multiply(new Quaternion().setFromAxisAngle(new Vector3(0,0,1),orientation.angle*rad))
+ rotation.multiply(new Quaternion().setFromAxisAngle(new Vector3(0,0,1),angle*rad))
  const e=new Euler().setFromQuaternion(rotation,'ZXY')
  send(e.z/rad,e.x/rad,e.y/rad)
 }
@@ -282,3 +282,46 @@ for(const hz of [30,60,120])for(const angle of [0,90,270])for(const limit of [1.
 }
 assert(sparseDrift<.14,JSON.stringify({sparseDrift}))
 console.log('PASS · coalesced sensor readings and return', {sweeps,sparseDrift})
+
+// Wake on a desk, lift into the playing position, pan across north and
+// back. Turning while upright must not lower the lens or lose a heading.
+let lifts=0,turns=0,maxError=0
+for(const angle of [0,90,270])for(const mismatch of [false,true]){
+ win.orientation=angle===270?-90:angle
+ orientation.angle=mismatch?(angle?0:90):angle
+ orientation.type=angle?'landscape-primary':'portrait-primary'
+ const sample=(a,b,g=0)=>rotateScreen(a,b,g,angle)
+ for(const start of [0,5,15,25,26])for(const hz of [30,60,120])for(const gain of [50,100,200]){
+  phoneSensitivity(gain)
+  room.start()
+  let x=0,y=0
+  const pose=(a,b,g=0)=>{
+   sample(a,b,g)
+   for(let i=0;i<hz;i++){
+    const d=room.step(1/hz)
+    x+=d.yaw/rad;y+=d.pitch/rad
+   }
+  }
+  pose(355,start);pose(355,90)
+  const raised=(90-start)*gain/100
+  const check=pan=>{maxError=Math.max(maxError,Math.abs(x-pan*gain/100),Math.abs(y-raised))}
+  check(0)
+  pose(325,90);check(30)
+  pose(333,90,-8);check(30) // roll around the lens
+  pose(25,90);check(-30)
+  pose(355,90);check(0)
+  pose(355,start)
+  maxError=Math.max(maxError,Math.abs(x),Math.abs(y))
+  room.stop();idle();lifts++
+ }
+ phoneSensitivity(100)
+ for(const tilt of [10,18,22,25,30,39,45,90]){
+  room.start();sample(0,0);sample(0,tilt)
+  expect(room,0,tilt)
+  // Interpolating two compass angles can cause a large jump at 180°.
+  for(let i=1;i<=360;i++){sample(360-i,tilt);expect(room,1,0)}
+  room.stop();idle();turns++
+ }
+}
+assert(maxError<.14,'desk lift error '+maxError+'°')
+console.log('PASS · flat calibration, lift, roll and full pan', {lifts,turns,maxError})

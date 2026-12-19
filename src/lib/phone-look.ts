@@ -4,6 +4,10 @@ type Reading=Pick<DeviceOrientationEvent,'alpha'|'beta'|'gamma'|'absolute'>
 const rad=Math.PI/180
 const z=new Vector3(0,0,1)
 const shortest=(angle:number)=>Math.atan2(Math.sin(angle),Math.cos(angle))
+function blend(t:number){
+ const u=Math.min(1,Math.max(0,t))
+ return u*u*(3-2*u)
+}
 
 // Persist only the sensitivity. A fresh visit never enables a sensor.
 const sensitivityKey='cm.phoneSensitivity.1'
@@ -32,6 +36,17 @@ export async function allowPhone(){
  }catch{return false}
 }
 
+function displayAngle(){
+ const display=window.screen.orientation,legacy=window.orientation
+ const angle=display?.angle??legacy??0
+ // Some WebKit phones report portrait-primary with angle 90 and
+ // window.orientation 0. Only break a quarter-turn disagreement when
+ // the named orientation also supports the legacy phone axes.
+ if(Number.isFinite(legacy)&&(angle-legacy)%180!==0&&
+    display?.type?.startsWith(legacy%180===0?'portrait':'landscape'))return legacy
+ return angle
+}
+
 export function phoneInput(accept:()=>boolean,missing:()=>void,ready?:()=>void){
  const look=phoneLook()
  let listener:AbortController|undefined,waiting=0,paint=0,received=false
@@ -40,8 +55,7 @@ export function phoneInput(accept:()=>boolean,missing:()=>void,ready?:()=>void){
  }
  function orient(e:DeviceOrientationEvent){
   if(document.hidden)return
-  const angle=window.screen.orientation?.angle??window.orientation??0
-  if(look.sample(e,angle)&&!received){
+  if(look.sample(e,displayAngle())&&!received){
    received=true
    clearWait()
    ready?.()
@@ -90,6 +104,7 @@ export function phoneLook(){
  const euler=new Euler(),device=new Quaternion(),screenTurn=new Quaternion(),reference=new Quaternion()
  const forward=new Vector3(),top=new Vector3(),neutral=new Vector3(),delta={yaw:0,pitch:0}
  let screenAngle=NaN,source='',heading=0,elevation=0,relative=false
+ let flatStart=false
  let pendingX=0,pendingY=0,excess=0
  function reset(){
   screenAngle=NaN
@@ -114,13 +129,13 @@ export function phoneLook(){
   // With the phone nearly flat, compass heading of the lens is undefined.
   // Use the calibrated screen axes there, and for tilt-only sensors.
   if(first){
-   relative=Math.abs(forward.z)>.9||alpha===null
-   reference.copy(device).invert()
-   if(relative)neutral.set(0,1,0)
+   relative=alpha===null
+   flatStart=!relative&&Math.abs(forward.z)>.9
+   if(!flatStart)reference.copy(device).invert()
+   if(relative||flatStart)neutral.set(0,1,0)
    else{
-    // At rest use gravity to identify the upright edge. WebKit's screen
-    // and window angles can disagree by 90 degrees in portrait. The same
-    // calibration also works on a tablet with landscape as its native pose.
+    // At rest use gravity to identify the upright edge. The same
+    // calibration works on a tablet with landscape as its native pose.
     neutral.copy(z).applyQuaternion(reference)
     neutral.z=0
     neutral.normalize()
@@ -130,7 +145,7 @@ export function phoneLook(){
   const x=forward.x,y=relative?-forward.z:forward.y,up=relative?forward.y:forward.z
   const horizontal=Math.hypot(x,y)
   let h=Math.atan2(x,y)
-  const v=Math.atan2(up,horizontal)
+  let v=Math.atan2(up,horizontal)
   top.copy(neutral).applyQuaternion(device)
   if(relative)top.applyQuaternion(reference)
   const upright=relative?top.y:top.z
@@ -141,13 +156,22 @@ export function phoneLook(){
    // lowering and raising the phone on different arcs leaves no drift.
    const sign=up>0?-1:1
    const edge=Math.atan2(sign*top.x,sign*(relative?-top.z:top.y))
-   const t=Math.min(1,Math.max(0,(horizontal-.14)/.5))
    // After crossing straight down, the two projections can oppose
    // each other. Use the same lateral deflection on either side.
    const roll=shortest(h-edge)
    const lateral=Math.abs(roll)>Math.PI/2?Math.sign(roll)*Math.PI-roll:roll
    // Keep the folded branch even when leaving the cone backwards.
-   h=edge+lateral*t*t*(3-2*t)
+   if(flatStart&&horizontal<.64){
+    // On a desk the screen's right and top edges give independent tilt
+    // controls. Blend only the deflection from the top edge, never two
+    // compass angles. A full pan thus crosses the 180° seam continuously.
+    // right = forward × top. Both vertical components are safe near flat.
+    const lean=Math.asin(sign*(x*top.y-y*top.x))
+    const tilt=sign*(Math.asin(upright)-Math.PI/2)
+    const t=blend((horizontal-.20)/.44)
+    h=edge+lean+(lateral-lean)*t
+    v=tilt+(v-tilt)*t
+   }else h=edge+lateral*blend((horizontal-.14)/.5)
   }
   if(!first){
    const dx=shortest(h-heading)
