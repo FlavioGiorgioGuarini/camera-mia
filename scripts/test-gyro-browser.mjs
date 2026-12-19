@@ -87,6 +87,17 @@ try{
  await page.waitForTimeout(1250)
  await send(350,87,0)
  await expectDelta(first,12,7,'portrait')
+ // Travel past the room's pitch stop, wobble at the pole, then return
+ // to the same pose. Neither axis should retain a spurious offset.
+ const level=await pose()
+ await send(350,5,4)
+ const down=await settle()
+ const wobble=(down[0]-level[0]+540)%360-180
+ assert(Math.abs(wobble)<.25&&down[1]<-60,'unexpected turn looking down '+[wobble,down[1]])
+ await send(350,5,-4)
+ await expectDelta(down,0,0,'flat handset roll')
+ await send(350,87,0)
+ await expectDelta(level,0,0,'pitch limit recovery')
  const before=await pose()
  await page.mouse.move(180,420);await page.mouse.down()
  await page.mouse.move(232,420,{steps:4})

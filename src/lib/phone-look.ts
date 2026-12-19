@@ -80,23 +80,20 @@ export function phoneInput(accept:()=>boolean,missing:()=>void,ready?:()=>void){
    })
   })
  }
- function step(dt:number){
-  const delta=look.step(dt)
-  const multiplier=phoneSensitivity()/100
-  delta.yaw*=multiplier;delta.pitch*=multiplier
-  return delta
+ function step(dt:number,pitch=0,limit=Infinity){
+  return look.step(dt,phoneSensitivity()/100,pitch,limit)
  }
  return {start,stop,reset:look.reset,active:()=>!!listener,step}
 }
 
 export function phoneLook(){
  const euler=new Euler(),device=new Quaternion(),screenTurn=new Quaternion(),reference=new Quaternion()
- const forward=new Vector3(),delta={yaw:0,pitch:0}
+ const forward=new Vector3(),top=new Vector3(),neutral=new Vector3(),delta={yaw:0,pitch:0}
  let screenAngle=NaN,source='',heading=0,elevation=0,relative=false
- let pendingX=0,pendingY=0
+ let pendingX=0,pendingY=0,excess=0
  function reset(){
   screenAngle=NaN
-  pendingX=pendingY=0
+  pendingX=pendingY=excess=0
  }
  function sample({alpha,beta,gamma,absolute}:Reading,angle:number){
   if(beta===null||gamma===null||!Number.isFinite(beta)||!Number.isFinite(gamma)||
@@ -118,31 +115,66 @@ export function phoneLook(){
   // Use the calibrated screen axes there, and for tilt-only sensors.
   if(first){
    relative=Math.abs(forward.z)>.9||alpha===null
-   if(relative)reference.copy(device).invert()
+   reference.copy(device).invert()
+   if(relative)neutral.set(0,1,0)
+   else{
+    // At rest use gravity to identify the upright edge. WebKit's screen
+    // and window angles can disagree by 90 degrees in portrait. The same
+    // calibration also works on a tablet with landscape as its native pose.
+    neutral.copy(z).applyQuaternion(reference)
+    neutral.z=0
+    neutral.normalize()
+   }
   }
   if(relative)forward.applyQuaternion(reference)
   const x=forward.x,y=relative?-forward.z:forward.y,up=relative?forward.y:forward.z
   const horizontal=Math.hypot(x,y)
-  const h=Math.atan2(x,y),v=Math.atan2(up,horizontal),stable=horizontal>.1
+  let h=Math.atan2(x,y)
+  const v=Math.atan2(up,horizontal)
+  top.copy(neutral).applyQuaternion(device)
+  if(relative)top.applyQuaternion(reference)
+  const upright=relative?top.y:top.z
+  if(horizontal<.64||upright<0){
+   // Near the floor or ceiling, a small hand roll can turn the projected
+   // lens by almost 180°. Here the calibrated edge has a stable
+   // horizontal projection. Resolve each pose independently so that
+   // lowering and raising the phone on different arcs leaves no drift.
+   const sign=up>0?-1:1
+   const edge=Math.atan2(sign*top.x,sign*(relative?-top.z:top.y))
+   const t=Math.min(1,Math.max(0,(horizontal-.14)/.5))
+   // After crossing straight down, the two projections can oppose
+   // each other. Use the same lateral deflection on either side.
+   const roll=shortest(h-edge)
+   const lateral=Math.abs(roll)>Math.PI/2?Math.sign(roll)*Math.PI-roll:roll
+   // Keep the folded branch even when leaving the cone backwards.
+   h=edge+lateral*t*t*(3-2*t)
+  }
   if(!first){
    const dx=shortest(h-heading),dy=v-elevation
-   // Reject a compass reset or a heading flip when pointing straight down.
-   if(stable&&Math.abs(dx)<2)pendingX+=dx
+   // Reject compass resets.
+   if(Math.abs(dx)<2)pendingX+=dx
    if(Math.abs(dy)<Math.PI/2)pendingY+=dy
   }
-  // Keep the last reliable heading. A near-vertical lens can change
-  // azimuth by 90° on a tiny wobble, even on the way back out.
-  if(stable)heading=h
+  heading=h
   elevation=v
   return true
  }
- function step(dt:number){
+ function step(dt:number,multiplier=1,pitch=0,limit=Infinity){
   // Filter on the frame clock, keeping tiny movements until they add up.
   // Return only this frame's contribution, preserving manual look offsets.
   const gain=-Math.expm1(-dt/.045)
   delta.yaw=Math.abs(pendingX)<.001?0:pendingX*gain
   delta.pitch=Math.abs(pendingY)<.001?0:pendingY*gain
   pendingX-=delta.yaw;pendingY-=delta.pitch
+  delta.yaw*=multiplier
+  // Keep the part of a tilt beyond the camera stop. Discarding it
+  // permanently offsets the view when the handset returns to neutral.
+  // A manual turn or a new anchor takes precedence over that remainder.
+  if(excess&&Math.abs(pitch-Math.sign(excess)*limit)>1e-8)excess=0
+  const wanted=pitch+excess+delta.pitch*multiplier
+  const visible=Math.min(limit,Math.max(-limit,wanted))
+  excess=wanted-visible
+  delta.pitch=visible-pitch
   return delta
  }
  return {sample,reset,step}

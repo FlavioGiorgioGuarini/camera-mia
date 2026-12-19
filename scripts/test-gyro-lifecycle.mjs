@@ -2,6 +2,7 @@
 // Synthetic sensor events and a deterministic scheduler, no device required.
 import assert from 'node:assert/strict'
 import {getEventListeners} from 'node:events'
+import {Euler,Quaternion,Vector3} from 'three'
 import {allowPhone,phoneInput,phoneSensitivity} from '../src/lib/phone-look.ts'
 
 Object.defineProperty(globalThis,'localStorage',{value:{getItem:()=>null,setItem(){}}})
@@ -201,3 +202,51 @@ for(const hz of [30,60,120])for(const tilt of [-1,1]){
  room.stop();idle()
 }
 console.log('PASS · upright–flat–upright sensor path, ±1° wobble, 30/60/120 Hz')
+
+// Generate equivalent ZXY readings for portrait and rotated displays.
+const rad=Math.PI/180
+function rotateScreen(alpha,beta,gamma){
+ const rotation=new Quaternion().setFromEuler(new Euler(beta*rad,gamma*rad,alpha*rad,'ZXY'))
+ rotation.multiply(new Quaternion().setFromAxisAngle(new Vector3(0,0,1),orientation.angle*rad))
+ const e=new Euler().setFromQuaternion(rotation,'ZXY')
+ send(e.z/rad,e.x/rad,e.y/rad)
+}
+let paths=0,peakYaw=0,drift=0
+for(const hz of [30,60,120])for(const angle of [0,90,270])for(const limit of [1.19,1.35]){
+ orientation.angle=angle
+ for(const side of [1,-1])for(const gain of [100,200]){
+  room.start()
+  phoneSensitivity(gain)
+  let pitch=0,yaw=0,stop=false
+  function tick(dt){
+   const d=room.step(dt,pitch,limit)
+   yaw+=d.yaw;pitch+=d.pitch
+   assert(Math.abs(pitch)<=limit+1e-8)
+   if(Math.abs(pitch)>=limit-1e-8)stop=true
+  }
+  for(const [incline,wobble] of [[85,0],[40,0],[5,4],[5,-4],[0,0],[-45,3],[10,-5],[45,-4],[85,0]]){
+   rotateScreen(1,90+side*(incline-90),wobble)
+   for(let i=0;i<hz;i++)tick(1/hz)
+   if(incline===5)peakYaw=Math.max(peakYaw,Math.abs(yaw)/rad)
+  }
+  assert(stop)
+  drift=Math.max(drift,Math.abs(yaw)/rad,Math.abs(pitch)/rad)
+  rotateScreen(359,90-5*side,0)
+  tick(.8)
+  assert(Math.abs(yaw/rad-2*gain/100)<.15)
+  room.stop();idle();paths++
+ }
+}
+assert(peakYaw<.14&&drift<.14,JSON.stringify({peakYaw,drift}))
+console.log('PASS · screen rotation, edge travel and return', {paths,peakYaw,drift})
+phoneSensitivity(100)
+// Portrait sensors with a stale landscape display angle should still
+// project the same upright edge, even if window.orientation disagrees.
+orientation.angle=90
+room.start()
+send(10,80,0)
+send(10,5,4)
+expect(room,0,Math.acos(Math.cos(5*rad)*Math.cos(4*rad))/rad-80)
+send(10,5,-4)
+expect(room)
+room.stop();idle()

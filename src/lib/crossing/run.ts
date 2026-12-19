@@ -354,7 +354,7 @@ export function run(host:HTMLElement,o:Options){
   }
   if(!phone.active())phone.start()
   if(otherLook||manualLook()){phone.reset();return false}
-  const d=phone.step(dt)
+  const d=w.cinematic?phone.step(dt):phone.step(dt,w.pitch,1.35)
   if(!d.yaw&&!d.pitch)return false
   // The room's horizontal angle increases clockwise. Three's YXZ yaw
   // increases counterclockwise, so pitch alone keeps the same sign.

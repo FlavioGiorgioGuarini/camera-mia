@@ -614,7 +614,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
     else{
      // Keep the walk physics cap independent of the sensor filter.
      // Visibility changes reset the anchor explicitly in pause().
-     const d=phone.step(Math.max(0,gap)*.001)
+     const d=phone.step(Math.max(0,gap)*.001,pitch,1.19)
      yaw+=d.yaw
      pitch=T.MathUtils.clamp(pitch+d.pitch,-1.19,1.19)
     }
