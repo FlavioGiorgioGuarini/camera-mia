@@ -7,6 +7,7 @@ import {voicePlan} from './dialogue-mix'
 import {chapterDub} from './dub-cast'
 import takes from './takes.json'
 import {preloadFleet} from './rome-fleet'
+import {visibleAgain} from './background.ts'
 
 type Network=EventTarget&{saveData?:boolean;type?:string;effectiveType?:string;downlink?:number}
 const connection=()=> (navigator as Navigator&{connection?:Network}).connection
@@ -110,10 +111,20 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
  return {order,files}
 }
 
-function idle(){
+function idle(signal:AbortSignal){
  return new Promise<void>(resolve=>{
-  if(typeof requestIdleCallback==='function')requestIdleCallback(()=>resolve(),{timeout:1300})
-  else setTimeout(resolve,80)
+  const native=typeof requestIdleCallback==='function'
+  function ready(){
+   signal.removeEventListener('abort',cancel)
+   resolve()
+  }
+  function cancel(){
+   if(native)globalThis.cancelIdleCallback?.(id)
+   else clearTimeout(id)
+   ready()
+  }
+  const id=native?requestIdleCallback(ready,{timeout:1300}):window.setTimeout(ready,80)
+  signal.addEventListener('abort',cancel,{once:true})
  })
 }
 
@@ -122,14 +133,19 @@ function idle(){
 function session(){
  const stop=new AbortController(),{signal}=stop,owners=new Set<AbortSignal>()
  let routes:number[]=[],assets:string[]=[],work:Promise<void>|undefined
+ let resolveWork:()=>void
+ type Queue='routes'|'assets'|'fleet'
+ const running=new Set<Queue>()
  const visited=new Set<number|string>()
  const net=connection()
  function check(){if(limited())stop.abort()}
  async function process<T extends number|string>(next:()=>T|undefined,load:(key:T)=>Promise<unknown>){
   while(!signal.aborted){
-   await idle()
+   if(document.hidden)await visibleAgain(signal)
+   if(signal.aborted)return
+   await idle(signal)
    if(signal.aborted||limited())return
-   if(document.hidden){await new Promise(r=>setTimeout(r,950));continue}
+   if(document.hidden)continue
    const key=next()
    if(key===undefined)return
    if(visited.has(key))continue
@@ -137,11 +153,26 @@ function session(){
    try{await load(key)}catch{/* The normal route can retry. */}
   }
  }
- const finished=()=>{
+ function launch(queue:Queue,task:()=>Promise<unknown>){
+  if(running.has(queue))return
+  running.add(queue)
+  const done=()=>{running.delete(queue);schedule()}
+  // An unexpected scheduling error must not retry the same queue forever.
+  void task().then(done,error=>{console.warn('Preload stopped',queue,error);stop.abort();done()})
+ }
+ // A new visit can add work to either drained queue while the other one
+ // or the fleet is still busy. Wake just that queue, preserving the job.
+ function schedule(){
+  if(!signal.aborted&&!limited()){
+   if(routes.length)launch('routes',()=>process(()=>routes.shift(),i=>chapters[i].load()))
+   if(assets.length)launch('assets',()=>process(()=>assets.shift(),file=>primeScene(base+file,signal)))
+  }
+  if(running.size)return
   net?.removeEventListener?.('change',check)
   work=undefined
   for(const owner of owners)owner.removeEventListener('abort',release)
   owners.clear()
+  resolveWork()
  }
  function release(this:AbortSignal){
   owners.delete(this)
@@ -151,16 +182,14 @@ function session(){
   const {order,files}=plan(visit??resume(),!!visit,lang,lightScene(graphics(),compactDevice()))
   routes=order.filter(i=>i!==visit?.chapter&&!visited.has(i))
   assets=[...files].filter(path=>!visited.has(path))
-  if(owners.has(owner)||!work&&!routes.length&&!assets.length)return work
+  if(!work&&!routes.length&&!assets.length)return
   owners.add(owner);owner.addEventListener('abort',release,{once:true})
   if(!work){
    net?.addEventListener?.('change',check)
-   work=Promise.allSettled([
-    preloadFleet(signal),
-    process(()=>routes.shift(),i=>chapters[i].load()),
-    process(()=>assets.shift(),file=>primeScene(base+file,signal))
-   ]).then(finished)
+   work=new Promise<void>(resolve=>{resolveWork=resolve})
+   launch('fleet',()=>preloadFleet(signal))
   }
+  schedule()
   return work
  }
  return {join,signal}

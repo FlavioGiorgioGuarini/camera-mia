@@ -70,13 +70,18 @@ export function studioPad(room:()=>Room|undefined){
  const menu=visit.querySelector<HTMLButtonElement>('#menu')!
  const mirror=visit.querySelector<HTMLButtonElement>('#toDomain')!
  let frame=0,last=0
- function clear(disconnected=false){
+ let heldIn:HTMLElement|undefined
+ function stopInput(disconnected=false){
+  heldIn=undefined
   keysInput()
   if(root.hasAttribute('data-studio-pad'))arcadeInput(arcade,disconnected?'disconnect':'release')
   room()?.padMotion()
+  delete root.dataset.padAim
+ }
+ function clear(disconnected=false){
+  stopInput(disconnected)
   if(controller.active())controller.release(true)
   delete root.dataset.studioPad
-  delete root.dataset.padAim
  }
  function suspend(){
   cancelAnimationFrame(frame);frame=0;last=0
@@ -99,16 +104,27 @@ export function studioPad(room:()=>Room|undefined){
   if(!layer||active!==document.body&&!layer.contains(active)){
    clear();controller.release();return
   }
+  // The desktop and room share #visit. Require neutral when a continuous
+  // gesture crosses that boundary or a dialog, retaining the selected pad.
+  const phase=root.dataset.arriving,studio=layer===visit&&phase===undefined
+  const owner=layer===visit&&!studio?desk:layer
+  if(heldIn&&heldIn!==owner){
+   stopInput()
+   controller.release()
+  }
   const p=controller.read(pads)
-  if(!p){clear(true);return}
+  if(!p){
+   if(!controller.active())clear(true)
+   return
+  }
   if(!root.hasAttribute('data-studio-pad')){
    root.dataset.studioPad=''
    const keys=controller.labels()
    menu.dataset.padKey=keys.menu;mirror.dataset.padKey=keys.choose
    app.dataset.padKey=power.dataset.padKey=keys.use
   }
-  const phase=root.dataset.arriving,studio=layer===visit&&phase===undefined
   const moving=!!(p.right||p.forward||p.lookX||p.lookY)
+  heldIn=moving||p.use||p.dpadY||p.run?owner:undefined
   // Left-stick menu edges are for dialogs. In the studio only the D-pad and
   // shoulder buttons change focus; walking cannot select a button.
   const input=studio?{...p,menuX:p.choice&&p.menuX,menuY:p.menuX?0:p.choice}:p

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {setImmediate as tick} from 'node:timers/promises'
+import {getEventListeners} from 'node:events'
 import {createFleetCache} from '../src/lib/crossing/rome-fleet-cache.ts'
 
 const bucket=new Map(),network=[]
@@ -41,6 +42,31 @@ await tick()
 assert.deepEqual(network,[['/camera-mia/crossing/garage/full-dodge.glb.gz.part01','low']])
 start.abort();await preload
 assert(connections[0].signal.aborted)
+
+reset()
+{
+ globalThis.document=Object.assign(new EventTarget(),{hidden:true})
+ const api=store(),cancel=new AbortController()
+ const hidden=api.warm([dodge],cancel.signal)
+ await tick()
+ assert.equal(getEventListeners(document,'visibilitychange').length,1)
+ cancel.abort();await hidden
+ assert.equal(getEventListeners(document,'visibilitychange').length,0)
+ const next=api.warm([panda],new AbortController().signal)
+ await tick()
+ assert.equal(network.length,0)
+ let release
+ const active=api.foreground(()=>new Promise(resolve=>{release=resolve}))
+ document.hidden=false
+ document.dispatchEvent(new Event('visibilitychange'))
+ await tick()
+ assert.equal(network.length,0)
+ release();await active;await next
+ assert.deepEqual(network,[['/g/panda','low']])
+ assert.equal(getEventListeners(document,'visibilitychange').length,0)
+ delete globalThis.document
+ console.log('PASS · hidden fleet paused, abort clean, active player has priority on return')
+}
 
 reset()
 {

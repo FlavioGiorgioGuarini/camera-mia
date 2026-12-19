@@ -4,6 +4,7 @@ import {hold} from '../hold'
 import {gamepad,gamepadMenu} from './gamepad'
 import {prepare} from './staging'
 import {lightScene,sampling} from './quality'
+import {viewport} from './viewport'
 import {compactDevice,graphics,graphicsControl} from '../graphics-profile'
 import {reopen} from './recovery'
 import {shore} from './shore'
@@ -68,7 +69,7 @@ export function run(host:HTMLElement,o:Options){
  let injuryView:ReturnType<typeof parasite>|undefined,fatal=0,ambush=-18
  let serial=0,save=o.visit,chapter=save.chapter,finished=false,sens=1,lantern=true,music=o.music,mute=false,volume=o.volume
  let held=false,tap=false,skip=false,runFast=false,walkX=0,walkZ=0,lookX=0,lookY=0
- const resolution=sampling(compact)
+ const resolution=sampling(compact),lens=viewport()
  let ratio=1,step=0,clock=0
  let finger:{id:number;x:number;y:number;drag:boolean;signal:number;action?:()=>void}|undefined
  const clamp=T.MathUtils.clamp
@@ -488,7 +489,7 @@ export function run(host:HTMLElement,o:Options){
   else finger=undefined
   ratio=resolution.resize(innerWidth,innerHeight,devicePixelRatio,profile)
   r.setDrawingBufferSize(innerWidth,innerHeight,ratio);pendingSize=false
-  if(w){w.camera.aspect=innerWidth/innerHeight;w.camera.updateProjectionMatrix()}
+  if(w)lens.resize(w.camera,innerWidth,innerHeight)
  }
  window.addEventListener('resize',resize,{signal})
  window.addEventListener('orientationchange',()=>reset(true),{signal})
@@ -683,7 +684,7 @@ export function run(host:HTMLElement,o:Options){
   r.renderLists.dispose();speech=elapsed=injury=step=fatal=0;ambush=-18;text.textContent='';lantern=true
   hintUntil=7
   mark.textContent='DOMAIN   /   '+chapterNumber(chapter);hud('');cover.style.opacity='0'
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(innerWidth<660?79:68,innerWidth/innerHeight,.04,350)
+  const scene=new T.Scene(),camera=lens.create(innerWidth,innerHeight)
   land=washedAshore&&!o.reduced?shore(camera):undefined
   injuryView=chapter&&chapter!==1&&chapter<9?parasite(camera,!lite):undefined
   scene.add(camera);scene.background=new T.Color(0x040608)
@@ -809,6 +810,7 @@ export function run(host:HTMLElement,o:Options){
   if(elapsed>speech&&text.firstChild)text.replaceChildren()
   try{
    if(fatal===0)l.tick(f)
+   lens.afterTick(w.camera)
    // A trophy replay is a screening only. Never advance the campaign.
    if(o.replay&&(w.driving||finished)){o.onExit();return}
    if(chapter===0){

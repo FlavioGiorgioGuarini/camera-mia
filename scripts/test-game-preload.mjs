@@ -1,4 +1,5 @@
 import {registerHooks} from 'node:module'
+import {getEventListeners} from 'node:events'
 import {statSync,readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {chapters} from '../src/lib/crossing/chapters.ts'
@@ -6,7 +7,7 @@ import {primeScene,sceneFetch} from '../src/lib/crossing/scene-fetch.ts'
 const root='/camera-mia/'
 const net=Object.assign(new EventTarget(),{saveData:false,effectiveType:'4g'})
 const hooks=registerHooks({resolve(name,ctx,next){
- if(name==='./rome-fleet')return next('data:text/javascript,export async function preloadFleet(){}',ctx)
+ if(name==='./rome-fleet')return next('data:text/javascript,export async function preloadFleet(){await globalThis.parked}',ctx)
  if(name==='./takes.json')return next('data:text/javascript;base64,'+Buffer.from('export default '+readFileSync('src/lib/crossing/takes.json')).toString('base64'),ctx)
  return next(name.startsWith('.')&&!name.includes('.ts')?name+'.ts':name,ctx)
 }})
@@ -58,6 +59,68 @@ assert.deepEqual(await capture(1),[])
 net.saveData=false
 net.type='cellular'
 assert.deepEqual(await capture(2),[])
+net.type='wifi'
+// Simulate a very long car download. The media and module queues both drain
+// while the active flight supplies its own cast. Switching back to a different
+// chapter must wake both queues without waiting for the last vehicle.
+{
+ const {warmGame}=await import('../src/lib/crossing/game-preload.ts?case=late')
+ const loaded=[],files=[]
+ let finish
+ globalThis.parked=new Promise(done=>{finish=done})
+ for(const [id,chapter] of chapters.entries())chapter.load=async()=>{loaded.push(id)}
+ globalThis.fetch=async url=>{files.push(url.slice(root.length));return new Response('body')}
+ const a=new AbortController(),b=new AbortController()
+ const job=warmGame(a.signal,'it',{chapter:4})
+ const turn=()=>new Promise(done=>setImmediate(done))
+ for(let i=0;i<180;i++)await turn()
+ assert.equal(loaded.length,chapters.length-1)
+ assert(files.length>30&&!files.includes(flight+'liberty.glb'))
+ const same=warmGame(a.signal,'it',{chapter:0})
+ for(let i=0;i<60;i++)await turn()
+ assert(loaded.includes(4),'the current owner should also wake a drained queue')
+ const extra=warmGame(b.signal,'en',{chapter:0})
+ a.abort()
+ for(let i=0;i<60;i++)await turn()
+ assert(loaded.includes(4),'late chapter was stranded while the fleet was pending')
+ assert(files.includes(flight+'liberty.glb'),'late cast was stranded while the fleet was pending')
+ assert.equal(new Set(loaded).size,loaded.length)
+ assert.equal(new Set(files).size,files.length)
+ finish();await Promise.all([job,same,extra])
+ delete globalThis.parked
+}
+{
+ const {warmGame}=await import('../src/lib/crossing/game-preload.ts?case=background')
+ globalThis.document=Object.assign(new EventTarget(),{hidden:true})
+ let requests=0,idles=0
+ const idle=globalThis.requestIdleCallback
+ globalThis.requestIdleCallback=()=>++idles
+ globalThis.fetch=async()=>{requests++;return new Response('body')}
+ const a=new AbortController()
+ const work=warmGame(a.signal,'it')
+ const listeners=()=>getEventListeners(document,'visibilitychange').length
+ assert.equal(listeners(),2)
+ document.dispatchEvent(new Event('visibilitychange'))
+ assert.equal(listeners(),2)
+ assert.equal(idles,0)
+ document.hidden=false
+ document.dispatchEvent(new Event('visibilitychange'))
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(listeners(),0)
+ assert.equal(idles,2)
+ a.abort()
+ await work
+ assert.equal(requests,0)
+ assert.equal(getEventListeners(net,'change').length,0)
+ document.hidden=true
+ const b=new AbortController()
+ const hidden=warmGame(b.signal,'it')
+ b.abort();await hidden
+ assert.equal(listeners(),0)
+ document.hidden=false
+ globalThis.requestIdleCallback=idle
+ console.log('PASS · late wake, same and new owner, hidden, frozen idle callback, abort')
+}
 hooks.deregister()
 console.log('PASS · Rome Factory, bytes ahead',bytes(playing.slice(0,3)),'· room and active chapter priorities, save-data, cellular')
 

@@ -21,21 +21,29 @@ class Element extends EventTarget{
  get scrollTop(){return this.top}
  set scrollTop(value){this.top=Math.max(0,Math.min(this.scrollHeight-this.clientHeight,value))}
  hasAttribute(name){return name==='data-studio-pad'&&'studioPad' in this.dataset}
- closest(selector){return selector==='dialog[open]'?panel:null}
+ closest(selector){return selector==='dialog[open]'?layer:null}
  contains(node){return node===this||!!node?.parentElement&&this.contains(node.parentElement)}
  querySelector(key){return this.selectors[key]??null}
  focus(){document.activeElement=this}
 }
 globalThis.HTMLElement=Element
+globalThis.HTMLSelectElement=class extends Element{}
+globalThis.HTMLInputElement=class extends Element{}
 globalThis.window=new EventTarget()
-globalThis.getComputedStyle=node=>({overflowY:node===panel?'hidden':'auto'})
+globalThis.getComputedStyle=node=>({overflowY:node===panel?'hidden':'auto',visibility:'visible'})
 const panel=new Element('macCV'),root=new Element('html'),desk=new Element('retro')
 const visit=new Element('visit'),game=new Element('game'),control=new Element('button',panel)
+let layer=panel
+visit.classList={contains:()=>false}
+visit.querySelectorAll=()=>[]
 const text=new Element('cv',panel),letter=new Element('letter',panel)
 const files=new Element('files',panel),index=new Element('index',panel)
 const tab=new Element('button',index)
 for(const page of [text,letter,files,index])page.scrollHeight=1800
-const chrome=new Element('chrome')
+const chrome=new Element('chrome',desk)
+desk.parentElement=visit
+chrome.getClientRects=()=>[1]
+desk.querySelectorAll=()=>[chrome]
 root.dataset.arriving='desktop'
 visit.selectors={'#retro':desk,'#macWake':chrome,'#menu':chrome,'#toDomain':chrome}
 desk.selectors={'#macArcade':new Element('macArcade'),'#cameraFile':chrome}
@@ -51,7 +59,13 @@ Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]})
 let now=0,tick
 globalThis.requestAnimationFrame=fn=>{tick=fn;return 1}
 globalThis.cancelAnimationFrame=()=>{tick=null}
-studioPad(()=>undefined)
+let movement,confirmations=0,steps=0
+const room={
+ padMotion(p){movement=p;if(p)steps++},
+ padConfirm(){confirmations++},
+ cancelView(){return true}
+}
+studioPad(()=>room)
 function scroll(direction,hz=60){
  pad.axes[3]=direction
  for(let i=0;i<hz/2;i++)tick(now+=1000/hz)
@@ -75,5 +89,70 @@ for(const hz of [20,60,120]){
  console.log(hz+' Hz · CV, CV from index, PDF, letter, unrelated scroller',readings)
  assert.deepEqual(readings,[280,280,280,280,280])
 }
+function frame(button=-1,left=0,right=0){
+ pad.buttons.forEach((b,i)=>b.pressed=button===i)
+ pad.axes=[0,left,0,right]
+ tick(now+=1000/60)
+}
+// Leave a dialog using B while the right stick is still scrolling.
+// Neither the camera nor the selection under the reticle should change.
+frame()
+delete root.dataset.arriving
+panel.requestClose=()=>{layer=visit;visit.focus()}
+frame(-1,0,.8)
+frame(1,0,.8)
+assert.equal(layer,visit)
+for(let i=0;i<30;i++)frame(-1,0,.8)
+console.log('camera updates from held scroll',steps)
+assert.equal(steps,0)
+assert(root.hasAttribute('data-studio-pad')&&!('padAim' in root.dataset))
+frame();frame(-1,0,.8)
+assert(movement.lookY>0)
+frame()
+// The same visit dialog hosts the desktop and room. Moving the menu
+// stick while entering the room must never start a walk.
+root.dataset.arriving='desktop'
+chrome.click=()=>{delete root.dataset.arriving;visit.focus()}
+chrome.focus()
+frame(0,-.52)
+assert.equal(root.dataset.arriving,undefined)
+const before=steps
+for(let i=0;i<30;i++)frame(-1,-.52)
+console.log('walking updates from held menu stick',steps-before)
+assert.equal(steps,before)
+frame();frame(-1,-.52)
+assert(movement.forward>0)
+// A launcher remains usable with D-pad buttons alone. No held press may
+// become an extra confirmation after the screen changes.
+frame()
+root.dataset.arriving='desktop';chrome.focus()
+for(let i=0;i<30;i++)frame(13)
+frame()
+for(let i=0;i<30;i++)frame(0)
+assert.equal(root.dataset.arriving,undefined)
+assert.equal(confirmations,0)
+frame();frame(-1,0,.8);assert(movement.lookY>0)
+// A disconnect clears any live motion. No confirmation on reconnect,
+// returning from a level, or regaining focus until the button is released.
+pad.connected=false
+window.dispatchEvent(Object.assign(new Event('gamepaddisconnected'),{gamepad:pad}))
+assert.equal(movement,undefined)
+frame()
+pad.connected=true
+window.dispatchEvent(Object.assign(new Event('gamepadconnected'),{gamepad:pad}))
+for(const transition of ['reconnect','chapter','focus']){
+ if(transition==='chapter'){
+  game.open=true;frame(0)
+  game.open=false;game.dispatchEvent(new Event('close'))
+ }else if(transition==='focus'){
+  window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'))
+ }
+ const start=confirmations
+ for(let i=0;i<30;i++)frame(0)
+ assert.equal(confirmations,start,transition+' held confirm')
+ frame();frame(0);frame(0)
+ assert.equal(confirmations,start+1,transition+' new confirm')
+}
+console.log('PASS · neutral sticks across dialog and desktop, disconnect, chapter and focus')
 window.dispatchEvent(new Event('pagehide'))
 assert.equal(tick,null)

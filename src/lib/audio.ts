@@ -46,6 +46,21 @@ let cue:Cue='home',start=0,revision=0,active=false
 let source:AudioBufferSourceNode|undefined,gain:GainNode|undefined
 const buffers=new Map<Cue,Promise<AudioBuffer>>()
 export const controls={music:.48,fx:.32,gain:levels[4],cutoff:16500,mono:false}
+let suspending:{audio:AudioContext;pending:Promise<void>}|undefined
+function syncVisibility(audio:AudioContext){
+ const hide=Boolean(document.hidden)
+ if(audio.state==='closed'||(hide?suspending?.audio===audio:audio.state==='running'))return
+ const pending=hide?audio.suspend():audio.resume()
+ suspending=hide?{audio,pending}:undefined
+ const release=()=>{if(suspending?.pending===pending)suspending=undefined}
+ // A fast tab switch can finish before the audio thread acknowledges
+ // suspend(). Recheck only on a visibility reversal, never loop on denied
+ // playback or let an old context wake its replacement.
+ void pending.then(()=>{
+  release()
+  if(ctx===audio&&hide!==Boolean(document.hidden))syncVisibility(audio)
+ },release)
+}
 function init(){
  const replace=ctx?.state==='closed'
  if(!ctx||replace){
@@ -83,7 +98,7 @@ function init(){
   if(active)void play(cue)
  }
  }
- if(ctx.state!=='running'&&ctx.state!=='closed'&&!document.hidden)void ctx.resume().catch(()=>{})
+ if(!document.hidden||ctx.state==='running')syncVisibility(ctx)
 }
 export function update(){
  levels[4]=controls.gain
@@ -255,7 +270,7 @@ export function mix(next:Cue){if(next!==cue){cue=next;if(active)void play(next)}
 export function toggle(){void play(cue,!active)}
 document.addEventListener('visibilitychange',()=>{
  if(!ctx)return
- if(document.hidden)void ctx.suspend().catch(()=>{})
+ if(document.hidden)syncVisibility(ctx)
  else init()
 })
 function wakeAudio(){if(ctx&&ctx.state!=='running')init()}

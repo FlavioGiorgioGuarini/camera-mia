@@ -113,9 +113,13 @@ export function dialogueMix(ctx:AudioContext,output:AudioNode){
   effects.gain.setTargetAtTime(1,at,.24)
   voice.gain.setTargetAtTime(1,at,.09)
  }
- function reset(){
+ function reset(bias=0){
   const at=ctx.currentTime
   for(const node of [music,effects,voice])node.gain.cancelScheduledValues(at)
+  // Direct narrator sources (e.g. the forest radio) bypass play(). Never
+  // carry the previous speaker's stereo position into another chapter.
+  pan.pan.cancelScheduledValues(at)
+  pan.pan.setTargetAtTime(bias,at,.024)
   release(at)
  }
  function speech(){
@@ -127,9 +131,7 @@ export function dialogueMix(ctx:AudioContext,output:AudioNode){
   const skip=from-origin
   const spans=voicedSpans(buffer.getChannelData(0),buffer.sampleRate,origin,duration+skip)
   const at=ctx.currentTime
-  reset()
-  const bias=key==='home'?.19:key==='save'?-.19:0
-  pan.pan.setTargetAtTime(bias,at,.024)
+  reset(key==='home'?.19:key==='save'?-.19:0)
   for(const s of spans){
    // Keep the beds down through quiet consonants below the detector.
    const end=s.end+.22

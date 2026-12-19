@@ -1,3 +1,5 @@
+import {visibleAgain} from './background.ts'
+
 // A job owns exactly one network body, even if the player reaches the car
 // while preloading. The last departing reader cancels the transfer.
 type Reader=(received:number)=>void
@@ -119,7 +121,10 @@ export function createFleetCache(dir:string){
    if(recent.has(part.path))continue
    // Cache hits on a warm visit need no buffer allocation or disk read.
    if(cache&&await cache.keys(url(part.path)).then(k=>k.length>0,()=>false))continue
-   while(players&&!signal.aborted)await pause(signal)
+   while(!signal.aborted&&(players||globalThis.document?.hidden)){
+    if(players)await pause(signal)
+    else await visibleAgain(signal)
+   }
    if(signal.aborted)return
    try{await read(part,signal,undefined,true)}
    catch{/* Foreground loading can retry any failed part. */}
