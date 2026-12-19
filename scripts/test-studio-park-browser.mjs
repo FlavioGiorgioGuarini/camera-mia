@@ -14,7 +14,11 @@ try{
  const errors=[]
  page.setDefaultTimeout(60000)
  page.on('pageerror',e=>errors.push(e.message))
- page.on('console',m=>{if(/GL_INVALID|WebGL: INVALID|Shader Error|context lost/i.test(m.text()))errors.push(m.text())})
+ let forcingLoss=false
+ page.on('console',m=>{
+  if(forcingLoss&&/^THREE\.WebGLRenderer: Context Lost\.?$/i.test(m.text()))return
+  if(/GL_INVALID|WebGL: INVALID|Shader Error|context lost/i.test(m.text()))errors.push(m.text())
+ })
  await page.addInitScript(()=>{
   Object.defineProperty(navigator,'connection',{value:{saveData:true}})
   Object.defineProperty(navigator,'deviceMemory',{value:8})
@@ -26,6 +30,12 @@ try{
   const sizes=new WeakMap(),targets=new Map()
   let bound
   const studio=gl=>gl.canvas.parentElement?.id==='world'
+  window.addEventListener('webglcontextlost',event=>{
+   if(event.target.matches('#world canvas')){
+    bound=undefined
+    targets.clear()
+   }
+  },true)
   proto.bindTexture=function(kind,texture){
    if(kind===this.TEXTURE_2D&&studio(this))bound=texture
    return bind.apply(this,arguments)
@@ -33,7 +43,7 @@ try{
   proto.texImage2D=function(kind,level,format,width,height){
    const c=this.canvas
    if(kind===this.TEXTURE_2D&&bound&&studio(this)&&level===0&&arguments[8]===null&&
-      (width===2048&&height===2048||width===c.width&&height===c.height&&width>1))sizes.set(bound,[width,height])
+      (width===768&&height===1024||width===2048&&height===2048||width===c.width&&height===c.height&&width>1))sizes.set(bound,[width,height])
    return alloc.apply(this,arguments)
   }
   proto.framebufferTexture2D=function(kind,attachment,textureKind,texture){
@@ -46,7 +56,8 @@ try{
   }
   window.studioSample=()=>{
    const c=document.querySelector('#world canvas')
-   return {size:[c.width,c.height],targets:[...targets.values()]}
+   const gl=c.getContext('webgl2')
+   return {size:[c.width,c.height],buffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],targets:[...targets.values()]}
   }
  })
  const sample=()=>page.evaluate(()=>window.studioSample())
@@ -82,8 +93,11 @@ try{
  assert(initial.size.every(x=>x>1))
  assert.deepEqual(during.size,[1,1])
  assert.deepEqual(rotated.size,[1,1])
- assert.deepEqual(during.targets,[])
- assert.deepEqual(rotated.targets,[])
+ const environment=([w,h])=>w===768&&h===1024
+ assert(initial.targets.some(environment),'missing studio lighting')
+ assert.deepEqual(during.targets,compact?[]:initial.targets.filter(environment))
+ assert.deepEqual(rotated.targets,during.targets)
+ assert.equal(returned.targets.filter(environment).length,1)
  if(!compact){
   assert(initial.targets.some(([w,h])=>w===2048&&h===2048),'missing studio shadow before entry')
   assert(returned.targets.some(([w,h])=>w===2048&&h===2048),'missing restored shadow')
@@ -91,4 +105,52 @@ try{
  }
  assert(Math.abs(returned.size[0]/returned.size[1]-after.width/after.height)<.01)
  assert.equal(await page.locator('#game[open],#visit.through,#game canvas').count(),0)
+
+ // Interrupt the real transition, before the game's first frame. Keep
+ // the studio context lost until DOMAIN has taken over the entire screen.
+ await press(enter)
+ forcingLoss=true
+ await page.evaluate(()=>{
+  const c=document.querySelector('#world canvas'),game=document.querySelector('#game')
+  const ext=c.getContext('webgl2').getExtension('WEBGL_lose_context')
+  if(!ext)throw Error('WEBGL_lose_context unavailable')
+  const observer=new MutationObserver(()=>{
+   if(!game.matches('[open].diving'))return
+   observer.disconnect()
+   c.addEventListener('webglcontextlost',()=>{window.roomLost=true},{once:true})
+   ext.loseContext()
+  })
+  observer.observe(game,{attributes:true})
+  window.restoreStudio=()=>new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>reject(Error('studio restore timeout')),10000)
+   c.addEventListener('webglcontextrestored',()=>{
+    clearTimeout(timer)
+    requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))
+   },{once:true})
+   ext.restoreContext()
+  })
+ })
+ await press('#card[open] .primary')
+ await page.waitForFunction(()=>window.roomLost)
+ await page.waitForSelector('#game[open]:not(.diving,.surfacing) .cr-ui:not([hidden])')
+ assert.deepEqual((await sample()).size,[1,1])
+ await page.evaluate(()=>window.restoreStudio())
+ forcingLoss=false
+ const restored=await sample()
+ console.log(engine.name(),'studio restored behind DOMAIN',JSON.stringify(restored))
+ assert.deepEqual(restored.size,[1,1])
+ assert.deepEqual(restored.buffer,[1,1])
+ assert.deepEqual(restored.targets,[])
+ assert.equal(await page.locator('.cr-ui .cr-hp').textContent(),'912 HP')
+ if(compact)await exit.tap()
+ else await exit.click()
+ await page.waitForSelector(enter)
+ await page.waitForFunction(()=>window.studioSample().targets.some(([w,h])=>w===768&&h===1024))
+ const resumed=await sample()
+ assert.equal(resumed.targets.filter(environment).length,1)
+ assert(resumed.buffer.every(x=>x>1))
+ assert(Math.abs(resumed.size[0]/resumed.size[1]-after.width/after.height)<.01)
+ assert.equal(await page.locator('#game[open],#visit.through,#game canvas').count(),0)
+ assert.deepEqual(errors,[])
+ console.log('PASS ·',engine.name(),'late studio restoration and visible lighting on exit')
 }finally{await browser.close()}

@@ -55,11 +55,14 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  let env:T.WebGLRenderTarget|undefined
  function lightRoom(){
- const factory=new T.PMREMGenerator(r),lighting=new RoomEnvironment()
- // Stay within PMREM's twenty taps on a 256px cube face.
- env=factory.fromScene(lighting,.039)
- s.environment=env.texture;s.environmentIntensity=.34
- lighting.dispose();factory.dispose()
+  const factory=new T.PMREMGenerator(r),lighting=new RoomEnvironment()
+  // Stay within PMREM's twenty taps on a 256px cube face.
+  env=factory.fromScene(lighting,.039)
+  s.environment=env.texture;s.environmentIntensity=.34
+  lighting.dispose();factory.dispose()
+ }
+ function releaseLighting(){
+  s.environment=null;env?.dispose();env=undefined
  }
  lightRoom()
  r.shadowMap.enabled=!lite;r.shadowMap.type=T.PCFShadowMap
@@ -591,7 +594,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   cancelInput()
   // Don't rebuild the hidden studio on every rotation or browser bar resize.
   // resume() always uses the latest viewport before drawing the first frame.
-  if(parked)return
+  if(parked||lost)return
   const view=composition(innerWidth,innerHeight)
   c.aspect=innerWidth/innerHeight;c.fov=view.fov;c.updateProjectionMatrix()
   targets.sponsor.position.fromArray(view.mount)
@@ -867,6 +870,9 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(parked)return
   parked=true
   post?.park()
+  // The PMREM alone uses a 768 × 1024 half-float colour target plus
+  // depth. On phones and low-memory devices give that space to the game.
+  if(compact)releaseLighting()
   // The key light's shadow is rebuilt by Three on its next visible frame.
   for(const light of s.children){
    if(light instanceof T.DirectionalLight&&light.shadow.map){
@@ -875,7 +881,10 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
     light.shadow.needsUpdate=true
    }
   }
-  if(!lost)r.setDrawingBufferSize(1,1,1)
+  // A context lost during the dive can be restored long after the HUD
+  // appears. Keep even the initial replacement buffer small in that case.
+  if(lost)el.width=el.height=1
+  else r.setDrawingBufferSize(1,1,1)
  }
  function resume(){
   if(lost||document.hidden||!dialog.open||document.querySelector('#cvScreen[open],#showcase[open],#acknowledgements[open],#game[open]:not(.diving,.surfacing),#computer[open],#card[open][data-item=instruments]'))return
@@ -886,6 +895,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   }
   if(running)return
   parked=false
+  if(!env)lightRoom()
   if(profile!==graphics()){setProfile(graphics());level.sync()}
   resize();lastTime=performance.now();frame=requestAnimationFrame(draw);running=true
  }
@@ -926,10 +936,16 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   e.preventDefault();lost=true;clean(false);pause();note(t.lost)
   // Release the old environment and postprocessing targets in the lost
   // context. A resize after restoration must only touch the new targets.
-  s.environment=null;env?.dispose();env=undefined
+  releaseLighting()
   post?.park();retireUndercoats()
  })
- el.addEventListener('webglcontextrestored',()=>{lightRoom();reflect.invalidate();lost=false;status.textContent='';state()})
+ el.addEventListener('webglcontextrestored',()=>{
+  // While DOMAIN owns the screen, leave the lighting map unallocated.
+  // resume() rebuilds it once when the player returns to the studio.
+  if(parked)r.setDrawingBufferSize(1,1,1)
+  else lightRoom()
+  reflect.invalidate();lost=false;status.textContent='';state()
+ })
  window.addEventListener('orientationchange',cancelInput)
  window.addEventListener('resize',resize);resize();home();motionPath.update(2,c.position,aim,goal,look)
  return {padMotion,padConfirm,mouseDevice,keyboard,awardsView:()=>wall.viewer(r,()=>s.environment,()=>running,reduced),balcony,cancelView,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,parkForGame,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate,phoneSensitivity,hasMotion:phone.active,light:()=>lite,speed:(x:number)=>speed=x,home}

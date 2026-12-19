@@ -39,6 +39,9 @@ jobs:
             if [ ! -f "../public/$asset" ]; then sha256sum "$asset"; fi
           done
       - run: ./node_modules/.bin/playwright install chromium --only-shell
+      - name: Install touch WebKit for studio transitions
+        if: endsWith(github.ref_name, '-handoff')
+        run: ./node_modules/.bin/playwright install --with-deps webkit
       - name: Check transitions, garage, HUD and chapter audio
         run: |
           ./node_modules/.bin/astro preview --host 127.0.0.1 --port 4321 --background
@@ -77,4 +80,7 @@ jobs:
           for test in $tests; do
             node "scripts/test-$test.mjs" || result=1
           done
+          if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-handoff ]]; then
+            STUDIO_ENGINE=webkit LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a node scripts/test-studio-park-browser.mjs || result=1
+          fi
           exit "$result"
