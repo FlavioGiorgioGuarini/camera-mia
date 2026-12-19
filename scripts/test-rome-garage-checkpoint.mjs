@@ -2,10 +2,12 @@ import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import * as T from 'three'
 import {canShop,nearPanel,panel} from '../src/lib/crossing/rome-basket.ts'
+import {markGarageTransfer,takeGarageTransfer} from '../src/lib/crossing/recovery.ts'
 
 // Run the actual shop state machine and garage digit actions. Stub expensive
 // scenery and fail at the very first lift allocation, before boarding starts.
 globalThis.window=new EventTarget()
+globalThis.history={state:{other:17},replaceState(state){this.state=state}}
 globalThis.document={createElement:()=>({setAttribute(){},append(){},remove(){}})}
 globalThis.HTMLCanvasElement=class {}
 globalThis.THREE=T
@@ -66,8 +68,12 @@ original.step(true)
 const digit=d=>original.w.actions.find(a=>a.label===d).run()
 for(const d of '00000014110')digit(d)
 assert.equal(original.saves.length,0)
+assert.deepEqual(history.state,{other:17})
 assert.throws(()=>digit('3'),/lift interrupted/)
 assert.deepEqual(original.saves,[{...old,garageUnlocked:true}])
+assert.equal(takeGarageTransfer(),true)
+assert.equal(takeGarageTransfer(),false)
+assert.deepEqual(history.state,{other:17})
 
 const {w,step,saves}=start(original.saves[0])
 assert.equal(w.hp,old.hp)
@@ -79,6 +85,17 @@ assert(!w.cinematic)
 assert.equal(saves.length,0)
 assert.throws(()=>step(true),/lift interrupted/)
 assert.equal(saves.length,0,'retry must not create another checkpoint or require digits')
+assert(Number.isSafeInteger(history.state.cmGarageAt))
+markGarageTransfer(false)
+assert.equal(takeGarageTransfer(),false)
+for(const at of [Date.now()-360000,Date.now()+60000,'bad',null]){
+ history.state.cmGarageAt=at
+ assert.equal(takeGarageTransfer(),false)
+ assert.deepEqual(history.state,{other:17})
+}
+history.replaceState=()=>{throw Error('storage disabled')}
+markGarageTransfer(true)
+assert.equal(takeGarageTransfer(),false)
 
 const checkout=start(original.saves[0])
 checkout.w.buy(7)

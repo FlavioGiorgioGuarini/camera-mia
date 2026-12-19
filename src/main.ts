@@ -15,7 +15,7 @@ import {keepsake} from './lib/replay'
 import {travelCopy} from './lib/travel-copy'
 import type {Proof} from './lib/foil'
 import {pressing} from './lib/vinyl'
-import {consumeRetry,reopen} from './lib/crossing/recovery'
+import {consumeRetry,reopen,takeGarageTransfer} from './lib/crossing/recovery'
 import {theatreId,entryLinks,chapterLinks,chapterNumber,readVisit,sideVisit,slot,theatreSlot,type Visit} from './lib/crossing/chapters'
 import {labels} from './lib/crossing/messages'
 import {base,langs,texts,gear,email} from './lib/catalog'
@@ -857,9 +857,18 @@ visit.addEventListener('cancel',e=>{
  e.preventDefault()
  if(!document.documentElement.hasAttribute('data-arriving'))room?.cancelView()
 })
-// Explicit game links retain their warning and do not allocate a spare renderer.
+// On an interrupted boarding, offer Continue once, before allocating the
+// Macintosh or studio. Never open the game or call the lift automatically.
+function interruptedGarage(){
+ if(!takeGarageTransfer()||location.hash||new URLSearchParams(location.search).has('inspect'))return false
+ try{
+  const save=readVisit(localStorage.getItem(slot))
+  const data=save?.data as {area?:string,garageUnlocked?:boolean}|undefined
+  return save?.chapter===2&&data?.area==='store'&&data.garageUnlocked===true
+ }catch{return false}
+}
 if(!redirecting){
- if(direct()){
+ if(interruptedGarage()||direct()){
   delete document.documentElement.dataset.arriving
   card.addEventListener('close',boot)
   game.addEventListener('close',boot)

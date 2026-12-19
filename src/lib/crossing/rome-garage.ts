@@ -10,6 +10,7 @@ import {cabinFile} from './rome-lift'
 import * as T from 'three'
 import type {World,Frame} from './api'
 import {boarding} from './rome-boarding'
+import {markGarageTransfer} from './recovery'
 import {garageArt,doorHold,rideEnd} from './rome-garage-art'
 import {fleet,specs,paints,loadModel,respray,freeCar,type Build,type CarId} from './rome-fleet'
 import style from './rome-garage.css?inline'
@@ -111,6 +112,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  }
  function close(){
   if(stage==='off')return
+  markGarageTransfer(false)
   session++;cancelTask();original=undefined
   bench?.dispose();bench=undefined;stills?.dispose();stills=undefined
   pending?.controller.abort();pending=undefined
@@ -315,6 +317,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   ]
  }
  function callLift(){
+  markGarageTransfer(true)
   unlocked=true;age=0;jump=w.reduced;retryShown=false;loading=false
   builds.length=0
   for(const id of fleet)builds.push(chosen?.id===id?{...chosen}:{id,paint:0,tune:0})
