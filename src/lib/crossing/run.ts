@@ -312,7 +312,7 @@ export function run(host:HTMLElement,o:Options){
  const releaseUse=hold(use,()=>{held=true;activate()},()=>{held=false})
  use.onclick=e=>{if(e.detail===0)activate()}
  function steer(dx:number,dy:number,direct=false){
-  if(!w||state!=='play'||(!dx&&!dy))return
+  if(!w||state!=='play'||(!dx&&!dy)||readingFolio())return
   const d=follow(dx,dy,sens,-1)
   if(w.cinematic){
    if(direct)w.gaze?.turn(d.yaw,d.pitch)
@@ -321,12 +321,16 @@ export function run(host:HTMLElement,o:Options){
   w.yaw+=d.yaw;w.pitch=clamp(w.pitch+d.pitch,-1.35,1.35)
  }
  let locked=false,restoreMouse=false,freeMouse=false
- const canLook=()=>state==='play'&&!signal.aborted&&!w.cinematic&&!w.actions&&!w.driving
+ // Unlike a cinematic, the archive keeps its buttons and left stick live.
+ // Never capture the cursor over an open page, including on resume while
+ // the original Start gesture is still active.
+ const readingFolio=()=>chapter===5&&ui.hasAttribute('data-folio')
+ const canLook=()=>state==='play'&&!signal.aborted&&!w.cinematic&&!w.actions&&!w.driving&&!readingFolio()
  let phoneEnabled=!!o.phoneLook,phoneFailed=false,permission=0,noticeUntil=0
  // Only the ferry invites a look around during a directed shot. Do not
  // steer a vehicle, choose a PIN digit or move a scripted shot by tilting.
  const manualLook=()=>!!finger||!!lookX||!!lookY||locked||freeMouse
- const phoneView=()=>state==='play'&&!signal.aborted&&!w.driving&&!w.actions&&w.hp>0&&
+ const phoneView=()=>state==='play'&&!signal.aborted&&!w.driving&&!w.actions&&w.hp>0&&!readingFolio()&&
   (!w.cinematic||chapter===0&&!!w.gaze)
  const phone=phoneInput(()=>phoneView()&&!manualLook(),()=>{
   phoneEnabled=false;phoneFailed=true;noticeUntil=elapsed+5
