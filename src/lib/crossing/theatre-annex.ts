@@ -62,7 +62,7 @@ export function annexes(set:ReturnType<typeof workshop>,high:boolean){
   // Soft glints share the auditorium's existing additive texture and batch.
   const key=office?0xffba57:0x21cffe,x=office?1.086:1.425
   for(const s of [-1,1])place(plane,set.lit,key,s*x,h+1.69,20.264,1.065,1.42,1)
-  if(office)place(plane,set.lit,0xffc763,-.801,h+1.394,20.213,.789,.362,1)
+  if(office)place(plane,set.lit,0xffbf5f,-.801,h+1.37,20.213,.714,.218,1)
   else for(let j=0;j<12;j++){
    const t=j*PI/6
    place(plane,set.lit,0x1b9ace,.836*sin(t),h+1.406+.836*cos(t),20.337,.741,.741,1)
@@ -198,6 +198,29 @@ function folio(){
  return g.setIndex(indices)
 }
 
+// Close the banker's shade with the same clipped arc as the green shell.
+// The outer ring sits on its rim and the small bevel meets the swivel.
+function shadeEnd(steps:number){
+ const pos=[.012,0,0],uv=[.5,.5],index:number[]=[]
+ const count=steps+1
+ for(const [x,r] of [[.007,.125],[0,.131]]){
+  for(let i=0;i<count;i++){
+   const a=-.38+(PI+.76)*i/steps
+   pos.push(x,r*sin(a),r*cos(a))
+   uv.push(.5+.5*sin(a),.5+.5*cos(a))
+  }
+ }
+ for(let i=1;i<=count;i++){
+  const j=i===count?1:i+1
+  index.push(0,j,i,i,j,i+count,i+count,j,j+count)
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ g.setIndex(index);g.computeVertexNormals()
+ return g
+}
+
 function library(t:Tools,high:boolean){
  const {add,box,rod,turned,plane,ball,post}=t
  const volume=folio()
@@ -307,19 +330,23 @@ function library(t:Tools,high:boolean){
  // Brass banker's lamp. A stepped foot, knurled stem and swivel fittings
  // hold a half-cylinder of green glass above the porcelain liner.
  const x=-.801,z=20.48
- turned(x,.866,z,[[.146,0],[.146,.018],[.134,.026],[.132,.038],[.101,.049],[.073,.063],[.061,.082],
+ turned(x,.866,z,[[.146,-.0005],[.146,.018],[.134,.026],[.132,.038],[.101,.049],[.073,.063],[.061,.082],
   [.05,.106],[.029,.11],[.021,.148],[.018,.425],[.037,.453],[.036,.481],[.013,.511],[.001,.512]],brass)
  for(const dy of [.033,.113,.154,.394,.43])rod(gold,x,.866+dy,z,dy===.033?.273:.057,.012)
+ const steps=high?26:14,cap=shadeEnd(steps)
+ const pivot=new T.CylinderGeometry(.027,.027,.039,high?16:8)
+ const nut=new T.CylinderGeometry(.013,.013,.008,6)
  for(const s of [-1,1]){
   rod(brass,x+s*.13,1.312,z,.016,.271,PI/2)
   rod(gold,x+s*.26,1.371,z,.019,.136)
   add(post,metal,gold,x+s*.26,1.437,20.425,.024,.149,.024,PI/2)
-  add(ball,metal,brass,x+s*.262,1.445,20.351,.061,.061,.061)
+  add(pivot,metal,brass,x+s*.263,1.443,20.347,1,1,1,0,0,PI/2)
+  add(nut,metal,bronze,x+s*.285,1.443,20.347,1,1,1,0,0,PI/2)
  }
- const shade=new T.CylinderGeometry(.131,.131,.48,high?26:14,1,true,-.38,PI+.76)
+ const shade=new T.CylinderGeometry(.131,.131,.48,steps,1,true,-.38,PI+.76)
  add(shade,glass,0x0d724c,x,1.443,20.347,1,1,1,0,0,PI/2)
  for(const s of [-1,1]){
-  add(ball,glass,0x096544,x+s*.223,1.466,20.347,.058,.202,.258)
+  add(cap,glass,0x096544,x+s*.24,1.443,20.347,s,1,1)
   rod(brass,x,1.394,20.347+.121*s,.012,.483,PI/2)
  }
  add(ball,bulb,0xffd079,x,1.399,20.351,.455,.072,.227)

@@ -88,7 +88,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
  const pause=button(status,'Ⅱ',()=>freeze(true));pause.setAttribute('aria-label',copy.pause)
  const go=button(center,copy.resume,()=>{if(paused)freeze(false);else reset()})
  const back=button(center,copy.back,()=>returnToDeck())
- let game=encounter(),paused=false,returnToDeck=()=>{},attack=false,last='',
+ let game=encounter(reduced),paused=false,returnToDeck=()=>{},attack=false,last='',
   yaw=0,distance=0,burst=1,crash=false,spent=0,lock=-1,blind=0
  const mouse=new T.Vector2(),focus=v(),nose=v(),hit=v(),cursor=v(),target=v(),start=v()
  const muzzle=v(.045,-.11,-.94),barrel=()=>muzzle
@@ -99,7 +99,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   return ()=>relative.copy(contact).applyMatrix4(eye.matrixWorldInverse)
  }
  function reset(){
-  game=encounter();game.skip();attack=false;spent=0;crash=false;burst=1;blind=0
+  game=encounter(reduced);game.skip();attack=false;spent=0;crash=false;burst=1;blind=0
   yaw=0;last='';mouse.set(0,0);center.hidden=true
   for(const round of rounds){round.flight=0;round.model.visible=false}
  }

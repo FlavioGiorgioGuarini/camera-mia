@@ -662,7 +662,7 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
   }
   let lastMild:boolean|undefined
   return {
-    ready:maps.ready.then(t=>[...t,...skin.maps,...letters.flatMap(x=>x?[x.texture]:[])]),
+    ready:maps.ready.then(t=>[...t,...skin.maps.filter(map=>map!==null),...letters.flatMap(x=>x?[x.texture]:[])]),
     warmup(r){if(!roadStart||stage!=='verge')rear.warmup(r)},
     defeat(t){
       if(w.reduced||w.mild||w.driving||stage!=='woods'||above)return

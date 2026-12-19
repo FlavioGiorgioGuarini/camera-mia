@@ -199,9 +199,13 @@ export function patina(high:boolean){
       if(kind<.5)ao*=.47+.53*stamp(p.xz-vec2(0.,20.30),vec2(.61,.32),.072);
       if(abs(kind-2.)<.1)ao*=.26+.74*stamp(p.xz-vec2(0.,20.30),vec2(.37,.252),.052);
      }
-     if(p.y<.818&&p.z>19.83&&side<1.38){
-      ao*=.24+.76*smoothstep(.013,.233,.82-p.y);
-      ao*=.35+.65*smoothstep(.42,.587,side);
+     if(p.y<.818&&p.z>19.54&&side<1.51){
+      // The desktop projects a soft shadow. The pedestals retain the
+      // sharper contact supplied by their individual footprints above.
+      float cover=smoothstep(19.54,20.16,p.z)*(1.-smoothstep(1.235,1.51,side));
+      cover*=1.-smoothstep(.795,.818,p.y);
+      float under=.24+.76*smoothstep(.013,.233,.82-p.y);
+      ao*=mix(1.,under*(.35+.65*smoothstep(.42,.587,side)),cover);
      }
      if(p.z>20.59&&p.y<1.29)ao*=.5+.5*smoothstep(.73,1.29,p.y);
      if(abs(kind-8.)<.1)ao*=.42+.58*smoothstep(.02,.29,1.-st.y);
@@ -214,7 +218,15 @@ export function patina(high:boolean){
      }
     }
     vec3 c=base*lit*ao;
-    if(metal||glass){
+    if(warm&&glass){
+     // Opal lining transmits more light near the open edge. Keep the
+     // strip reflection narrow so the centre still reads as green glass.
+     float rim=1.-smoothstep(.0,.148,p.y-1.394);
+     float rolled=1.-smoothstep(.021,.128,abs(R.y-.46));
+     float socket=smoothstep(.197,.245,abs(p.x+.801));
+     c=base*(.57+.39*lit)+vec3(.008,.256,.126)*(.29+.94*rim)*(1.-.49*socket);
+     c+=vec3(.54,.739,.661)*(.29*rolled+.45*fresnel)+.145*glint;
+    }else if(metal||glass){
      // Longitudinal reflections of the ceiling strips, with a warmer edge
      // around the brass. They travel over the curved pieces with the eye.
      float strip=pow(sat(1.-abs(R.x+.53*R.z-.16)),15.)

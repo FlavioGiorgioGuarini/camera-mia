@@ -3,7 +3,7 @@
 const clamp=(v:number)=>Math.min(1,Math.max(0,v))
 const ease=(t:number)=>{const a=clamp(t);return a*a*(3-2*a)}
 export const reveal=8
-export function encounter(){
+export function encounter(reduced=false){
  let age=0,phase=0,pass=0,aim=0,locked=false,hit=false
  let health=100,hull=100,charge=0,fired=0
  let over=0,player=0,dash=0,drive=0,stress=0,red=0
@@ -55,13 +55,19 @@ export function encounter(){
    const f=phase/4.2
    boss.x=side*9*Math.sin(f*Math.PI)
    boss.y=2+1.9*Math.sin(f*Math.PI*2);boss.z=-16-6*Math.sin(f*Math.PI)
-   boss.yaw=side*.98*Math.sin(f*Math.PI*2)
+   // Leave the reveal/recoil and enter the wind-up at rest. Meet the
+   // original sweep at its two extrema, keeping the fast centre turn.
+   const sweep=f<.25?ease(4*f):f>.75?-ease(4*(1-f)):Math.sin(f*Math.PI*2)
+   boss.yaw=side*.98*sweep
    boss.bite=.18*Math.sin(f*Math.PI);boss.danger=0
   }else if(phase<6.55){
    if(!locked){locked=true;aim=player}
    const wind=ease((phase-4.2)/1.25),surge=ease((phase-5.45)/1.1)
    boss.x=aim*wind;boss.y=2-.65*wind
-   boss.z=-16+13.8*surge;boss.yaw=0
+   boss.z=-16+13.8*surge
+   // Sight the locked lane while lining up. The nose stays on its original
+   // path and the turn ends before the lunge, even if the player dodges.
+   boss.yaw=reduced||wind===1?0:ease(2*wind)*Math.atan2(aim-boss.x,-boss.z)
    boss.danger=wind;boss.bite=wind*(1-ease((phase-6.19)/.36))
   }else{
    const f=ease((phase-6.55)/2.2)

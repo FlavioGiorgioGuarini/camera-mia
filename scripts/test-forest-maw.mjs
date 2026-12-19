@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 import {registerHooks} from 'node:module'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {unwired} from '../src/lib/crossing/unwired.ts'
+import {fetchSkin,unwired} from '../src/lib/crossing/unwired.ts'
 import {roadEnd} from '../src/lib/crossing/forest-road.ts'
 
 // Resolve the same local TypeScript dependencies as the browser bundle.
@@ -16,6 +16,47 @@ const {places}=await import('../src/lib/crossing/forest-land.ts')
 const [sheetX,sheetZ]=places[7]
 const count=(cues,name)=>cues.filter(s=>s===name).length
 const near=(x,y)=>assert(Math.abs(x-y)<1e-5,`${x} expected near ${y}`)
+
+// Keep the successful channels when another image fails. Use the same
+// actual GLB and material as the pursuit, replacing just the network.
+async function skinChannels(){
+ const getModel=GLTFLoader.prototype.loadAsync,getImage=T.TextureLoader.prototype.loadAsync
+ const data=readFileSync('public/crossing/night/unwired-lite.glb')
+ const names=['dermis','grain','pores']
+ try{
+  GLTFLoader.prototype.loadAsync=()=>new GLTFLoader().parseAsync(Uint8Array.from(data).buffer,'')
+  for(const high of [true,false])for(const missing of [null,...names])for(const unavailable of [false,true]){
+   if(unavailable&&(!high||!missing))continue
+   const requests=[]
+   T.TextureLoader.prototype.loadAsync=async url=>{
+    const file=url.split('/').pop()
+    requests.push(file)
+    if(missing&&(file===missing+'.webp'||((!high||unavailable)&&file===missing+'-lite.webp')))throw Error('503')
+    return Object.assign(new T.Texture(),{name:file})
+   }
+   const asset=await fetchSkin('/',high)
+   unwired(new T.Group(),new T.Texture(),high,false,asset)
+   let skin
+   asset.model.traverse(o=>{if(o.isSkinnedMesh)skin=o.material})
+   assert.equal(requests.length,3+Number(high&&!!missing))
+   assert.equal(new Set(requests).size,requests.length)
+   for(const [i,t] of [skin.map,skin.normalMap,skin.roughnessMap].entries()){
+    const name=names[i]
+    if(name===missing&&(!high||unavailable)){assert.equal(t,null);continue}
+    assert.equal(t.name,name+(high&&name!==missing?'':'-lite')+'.webp')
+    assert.equal(t.flipY,false)
+    assert.equal(t.colorSpace,i?T.NoColorSpace:T.SRGBColorSpace)
+   }
+   assert.equal(skin.aoMap,skin.roughnessMap)
+   assert.equal(skin.roughness,skin.roughnessMap?1:.59)
+  }
+ }finally{
+  GLTFLoader.prototype.loadAsync=getModel
+  T.TextureLoader.prototype.loadAsync=getImage
+ }
+}
+await skinChannels()
+console.log('PASS · independent hunter maps, compact fallback, 11 load scenarios')
 
 async function attempt({high,mild,reduced,touch,hz},retry){
  const dt=1/hz,window=mild?3.6:touch?1.95:1.55

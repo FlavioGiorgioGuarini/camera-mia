@@ -4,7 +4,7 @@ import {keysCopy,type KeyPart} from './keys-copy'
 import {keysPlay,noteName,type Source} from './keys-play'
 import {keyPresets} from './keys-synth'
 import {bindKeysInput} from './keys-input'
-import {controlLabel,controlRest,controlsFor} from './keys-controls.ts'
+import {controlLabel,controlRest,controlsFor,keywavePitch} from './keys-controls.ts'
 import style from './keys-card.css?inline'
 
 const clamp=(v:number)=>Math.max(0,Math.min(v,1))
@@ -349,9 +349,9 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
    }
    if(hit.note===undefined||hit.pad)return
    const next=s.pick(e.clientX,e.clientY)
-   if(hit.wave&&next?.wave){
-    const glide=(next.u-hit.u)*(id==='m'?24:30*12/7)
-    player.glide(name,glide,force(e),next.v)
+   if(hit.wave&&next?.wave&&id!=='lx'){
+    const glide=keywavePitch(id,next.u)-keywavePitch(id,hit.u)
+    player.glide(name,glide,force(e),next.v,next.note)
    }else if(!hit.wave&&next?.note!==undefined&&!next.pad&&touch.key!==next.note){
     touch.key=next.note;player.virtual(name,next.note,.73,force(e))
    }

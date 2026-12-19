@@ -4,7 +4,7 @@ import { registerHooks } from 'node:module'
 import * as T from 'three'
 import { profiles, roliMPE, lxPresets, lxPads } from '../src/lib/profiles.ts'
 import { buildLX } from '../src/lib/keys-lx.ts'
-import {controlRest,surface} from '../src/lib/keys-controls.ts'
+import {controlRest,keywavePitch,surface} from '../src/lib/keys-controls.ts'
 import { inspectorFrame } from '../src/lib/keys-fit.ts'
 
 // Resolve the one Vite extensionless import for Node's native TS loader.
@@ -75,6 +75,7 @@ function keys({id,parts,update,cast}) {
     const width = notes.filter(n => !black(n)).length + 2*inset
     const size = sheet.geometry.boundingBox.getSize(vec())
     let white = 0
+    const pitches = []
     for (const note of notes) {
       const u = (inset + white + (black(note) ? 0 : .5)) / width
       const v = black(note) ? .645 : .327
@@ -83,8 +84,15 @@ function keys({id,parts,update,cast}) {
       const hit = cast(point)
       near(hit.uv.x,u,id+' u '+note)
       near(hit.uv.y,v,id+' v '+note)
+      pitches.push(keywavePitch(id,hit.uv.x))
       targets.push(point)
     }
+    let worst = 0
+    for (const [i,a] of pitches.entries()) for (const [j,b] of pitches.entries()) {
+      worst = Math.max(worst,100*Math.abs((b-a)-(j-i)))
+    }
+    assert(worst<.001,id+' glide tuning in cents '+worst)
+    console.log(id,pitches.length*(pitches.length-1),'ordered glides, max error',worst.toFixed(6),'cents')
   }
   const heights = []
   for (const [i,n] of notes.entries()) {

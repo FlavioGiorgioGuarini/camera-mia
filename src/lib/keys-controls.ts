@@ -20,6 +20,19 @@ export const controlLabel=(c:typeof lx[number])=>c.cc===128?c.name:(c.name?c.nam
 export const ribbon={center:-30.8,end:-4.1,length:46,width:58,depth:44}
 const clamp=(v:number)=>Math.max(0,Math.min(v,1))
 
+const diatonic=[0,2,4,5,7,9,11]
+export const noteAt=(i:number)=>12*Math.floor(i/7)+diatonic[i%7]
+export const keyUnits=(id:'m'|'rise',u:number)=>id==='m'?u*14:u*30-.5
+
+// Interpolate between natural key centres. The raised semitones are
+// halfway between them, while E–F and B–C span a full natural's width.
+// Ignore depth so a vertical Slide cannot detune a held note.
+export function keywavePitch(id:'m'|'rise',u:number){
+ const x=keyUnits(id,u)-.5
+ const i=Math.max(0,Math.floor(x)),start=noteAt(i)
+ return start+(x-i)*(noteAt(i+1)-start)
+}
+
 // Geometry is in mm. In play mode the orthographic camera looks straight
 // along the instrument, so both axes have a fixed pixel scale during a drag.
 export function surface(id:InstrumentId,kind:string,point:{x:number,z:number},px:number,py:number){

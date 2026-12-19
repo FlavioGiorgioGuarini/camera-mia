@@ -6,6 +6,8 @@ import {keyPresets,keysSynth} from './keys-synth.ts'
 const clamp=(v:number)=>Math.max(0,Math.min(v,1))
 export const noteName=(key:number)=>['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][((key%12)+12)%12]+(Math.floor(key/12)-1)
 export type Source=()=>{ctx:AudioContext,bus:AudioNode}|undefined
+// Keep the attack pitch stable while fingers cross or share a keywave.
+type Played=Tone&{contact?:number,travel?:number}
 export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof keysStage>|undefined,
  display:(text:string)=>void,initial:number){
  let offset=0,program=initial,dead=false,synth:ReturnType<typeof keysSynth>|undefined
@@ -14,7 +16,7 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
  let split=false,layer=false,point:number=lxZones.splitNote,secondary=1
  let localBend=.5
  const doubled=new Set<string>()
- const active=new Map<string,Tone>(),pads=new Map<string,number>(),controls=stage?.cc??new Map<number,number>()
+ const active=new Map<string,Played>(),pads=new Map<string,number>(),controls=stage?.cc??new Map<number,number>()
  const visible=stage?.active??new Map<number,number>()
  function init(){
   if(dead)return
@@ -35,7 +37,7 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
     continue
    }
    // Keep pads outside the piano note range. Both can play the same pitch.
-   const key=pads.has(name)?-pads.get(name)!:tone.key-(name.startsWith('m')?0:offset)
+   const key=pads.has(name)?-pads.get(name)!:tone.contact??tone.key-(name.startsWith('m')?0:offset)
    const label=pads.has(name)?'P'+pads.get(name)+' '+noteName(tone.key):noteName(tone.key+Math.round(tone.bend))
    if(!visible.has(key)||!names.includes(label))names.push(label)
    visible.set(key,Math.max(visible.get(key)??0,tone.velocity,tone.pressure))
@@ -108,6 +110,9 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
   controls.set(129,+layer);controls.set(130,+split)
   refresh()
  }
+ function touchBend(travel=0){
+  return id==='rise'?travel*(controls.get(107)??1)+((controls.get(113)??.5)-.5)*2:travel
+ }
  function control(cc:number,value:number,physical=false){
   controls.set(cc,value);stage?.update()
   // The decoder already applies physical All Notes Off and All Sound Off
@@ -119,7 +124,7 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
     if(cc===128)tone.bend=(value-.5)*4
     if(cc===109||cc===114)tone.slide=value
     if(cc===111)tone.pressure=value
-    if(cc===113)tone.bend=(value-.5)*2
+    if(cc===107||cc===113)tone.bend=touchBend(tone.travel)
     notes.change(name,tone)
    }
   }
@@ -147,14 +152,16 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
    slide=controls.get(114)??controls.get(109)??slide
    pressure=controls.get(111)??pressure
   }
-  const tone={key:pad?mapping[pad-1]:key+offset,velocity,pressure,bend:id==='lx'?(localBend-.5)*4:((controls.get(113)??.5)-.5)*2,slide,gain:1}
+  const tone={key:pad?mapping[pad-1]:key+offset,velocity,pressure,bend:id==='lx'?(localBend-.5)*4:touchBend(),slide,gain:1}
   notes.on(name,tone)
   return tone
  }
  return {virtual,control,init,silence,padMap,zones,off:notes.off,active,controls,visible,
-  glide(name:string,bend:number,pressure:number,slide:number){
+  glide(name:string,travel:number,pressure:number,slide:number,contact?:number){
    const tone=active.get(name)
-   if(tone)notes.change(name,{...tone,bend:bend*(id==='rise'?(controls.get(107)??1):1),pressure:clamp(pressure),slide:clamp(slide)})
+   if(!tone)return
+   const next={...tone,travel,contact,bend:touchBend(travel),pressure:clamp(pressure),slide:clamp(slide)}
+   notes.change(name,next)
   },
   transpose(n:number){if(n!==offset)silence();offset=n},
   program(n:number){program=n;silence();init();synth?.preset(n)},

@@ -5,6 +5,7 @@ import {registerHooks} from 'node:module'
 import {profiles} from '../src/lib/profiles.ts'
 import {keysCopy} from '../src/lib/keys-copy.ts'
 import {controlsFor,surface} from '../src/lib/keys-controls.ts'
+import {noteName} from '../src/lib/keys-play.ts'
 
 const stub={
  './pad-status':'export function padStatus(){} export function setPadTelemetry(){}',
@@ -118,14 +119,44 @@ const canvas=stage.canvas
 canvas.clientWidth=720;canvas.clientHeight=270;canvas.setPointerCapture=()=>{}
 let hit
 stage.pick=()=>hit
-const pointer=(type,x=0,y=0,pointerType='touch')=>canvas.dispatchEvent(Object.assign(new Event(type,{cancelable:true}),{
- pointerId:3,button:0,pointerType,clientX:x,clientY:y
+const pointer=(type,x=0,y=0,pointerType='touch',pointerId=3)=>canvas.dispatchEvent(Object.assign(new Event(type,{cancelable:true}),{
+ pointerId,button:0,pointerType,clientX:x,clientY:y
 }))
 const near=(actual,expected)=>assert(Math.abs(actual-expected)<1e-8,actual+' vs '+expected)
 studioPad(()=>undefined)
 for(const [device,p] of Object.entries(profiles)){
  body.querySelectorAll('button').find(b=>b.dataset.device===device).click()
  assert.equal(picker.options.length,device==='m'?0:device==='rise'?5:19)
+ if(device!=='lx'){
+  const c=p.firstNote,read=()=>body.querySelector('.kl-display').textContent
+  const finger=(type,id,n)=>{
+   const u=device==='m'?(n*.5+.5)/14:(n*.5+1)/30
+   hit={note:c+n,wave:true,u,v:.33}
+   pointer('pointer'+type,u*720,100,'touch',id)
+  }
+  // Two fingers on C and E meet on D and swap without retriggering.
+  finger('down',1,0);finger('down',2,4)
+  finger('move',1,2);finger('move',2,2)
+  assert.deepEqual(sounding(),[c+2])
+  assert.equal(read(),noteName(c+2))
+  finger('move',1,4);finger('move',2,0)
+  assert.equal(read(),noteName(c+4)+' · '+noteName(c))
+  if(device==='rise'){
+   // The XY offset and sensitivity affect both glides, even the still one.
+   hit={cc:113,ccY:114,kind:'xy',u:1,v:.5}
+   pointer('pointerdown');pointer('pointerup')
+   finger('move',2,0)
+   assert.equal(read(),noteName(c+5)+' · '+noteName(c+1))
+   hit={cc:107,kind:'slider',v:.25}
+   pointer('pointerdown');pointer('pointerup')
+  }
+  finger('up',2,0)
+  assert.deepEqual(sounding(),[c+4])
+  assert.equal(read(),noteName(c+(device==='rise'?2:4)))
+  finger('cancel',1,4)
+  assert.deepEqual(sounding(),[])
+  console.log('PASS ·',device,'two crossing fingers, unison, release and cancellation')
+ }
  if(device==='rise'){
   for(const cc of [107,109,111]){
    hit={cc,kind:'slider',...surface(device,'slider',{x:0,z:-7.8},1,2)}

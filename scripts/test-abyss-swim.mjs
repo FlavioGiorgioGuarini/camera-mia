@@ -36,6 +36,62 @@ for(const fps of [18,30,60,120]){
  assert(Math.abs(mixed.data.phase-(.024+19*1.25)%8.75)<1e-8)
 }
 
+// Compare the angular velocities either side of the reveal, roar and
+// alternating passes. The skeleton loop alone cannot detect root snaps.
+const h=1e-5
+let worst=0
+for(const reduced of [false,true])for(const blows of [0,4,8]){
+ for(const seam of [0,4.2,8.75,12.95]){
+  if(!seam&&blows)continue
+  const game=encounter(reduced)
+  if(seam)game.skip()
+  for(let i=0;i<blows;i++)assert(game.strike(true))
+  let time=(seam?seam/(1+blows/32):reveal)-h
+  while(time>1){game.step(1);time--}
+  game.step(time)
+  const prev=game.boss.yaw
+  game.step(h)
+  const mid=game.boss.yaw
+  game.step(h)
+  const jump=Math.abs(game.boss.yaw-2*mid+prev)/h
+  assert(jump<.0001,'yaw jump '+jump+' at phase '+seam)
+  worst=Math.max(worst,jump)
+ }
+}
+for(const side of [-1,1]){
+ const game=encounter(),still=encounter(true)
+ const step=dt=>{
+  const cue=game.step(dt)
+  assert.equal(still.step(dt),cue)
+  assert.deepEqual(still.data,game.data)
+  assert.deepEqual({...game.boss,yaw:still.boss.yaw},still.boss)
+  return cue
+ }
+ game.skip();still.skip()
+ step(3.83)
+ for(const g of [game,still])assert(g.dodge(side))
+ assert.equal(step(.37),'roar')
+ const locked=game.data.player
+ assert(side*locked>4)
+ step(.625)
+ const {boss}=game
+ const sight=()=>boss.x-boss.z*Math.tan(boss.yaw)
+ assert(Math.abs(sight()-locked)<1e-8)
+ assert.equal(still.boss.yaw,0)
+ for(const g of [game,still])assert(g.dodge(-side))
+ step(.125)
+ assert(Math.abs(game.data.player-locked)>2.35)
+ assert(Math.abs(sight()-locked)<1e-8)
+ step(.5)
+ assert.equal(boss.yaw,0)
+ assert.equal(step(.94),'clear')
+ for(const g of [game,still]){
+  for(let i=0;i<13;i++)assert(g.strike(true))
+  assert.equal(g.status(),'win')
+ }
+}
+console.log('PASS · boss turn, fixed aim, reduced, win · max yaw speed jump',worst.toFixed(6),'rad/s')
+
 const hook=registerHooks({resolve(name,context,next){
  return next(name==='./base'||name==='./crossing/scene-fetch'?name+'.ts':name,context)
 }})

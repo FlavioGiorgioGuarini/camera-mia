@@ -2,7 +2,7 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { profiles, roliMPE } from './profiles'
-import { ribbon } from './keys-controls.ts'
+import { keyUnits, noteAt, ribbon } from './keys-controls.ts'
 
 // Product sizes, landmark ratios and finishes from ROLI's own galleries:
 // https://roli.com/us/product/seaboard-m and https://roli.com/eu/product/seaboard-2
@@ -15,10 +15,7 @@ type Model = 'm' | 'rise'
 type Values = ReadonlyMap<number, number>
 type Layer = 'keys' | 'controls' | 'ports' | 'board' | 'shell' | 'frame' | 'case'
 const { clamp, smoothstep } = T.MathUtils
-const diatonic = [0, 2, 4, 5, 7, 9, 11]
 const hasSharp = [true, true, false, true, true, true, false]
-const noteAt = (i: number) => 12 * Math.floor(i / 7) + diatonic[i % 7]
-const keyUnits = (id: Model, u: number) => id === 'm' ? u * 14 : u * 30 - .5
 
 // The touch field has one coordinate system for picking, moulding and movement.
 // u increases from left to right, v from the player's edge to the back ribbon.

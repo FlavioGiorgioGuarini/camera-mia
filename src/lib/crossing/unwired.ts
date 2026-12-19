@@ -7,21 +7,30 @@ import type {NightmareFrame} from './forest-hunt'
 const {sin,cos,atan2,PI}=Math
 const {clamp,smoothstep,damp}=T.MathUtils
 const vec=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
-type Load={model:T.Group,maps:T.Texture[]}
+type Load={model:T.Group,maps:(T.Texture|null)[]}
 type PoseState=Partial<Pick<NightmareFrame,'climb'|'dissolve'|'mode'|'tree'>> & {
  launch?:number;fall?:number;slam?:number;pounce?:number;rise?:number;glass?:boolean
 }
 export async function fetchSkin(base:string,high:boolean):Promise<Load>{
- const path=base+'crossing/night/unwired'+(high?'':'-lite')
+ const folder=base+'crossing/night/',suffix=high?'':'-lite'
  const load=new GLTFLoader(),loader=new T.TextureLoader()
+ // UVs are shared by both resolutions. A failed transfer must not
+ // discard the other channels or upgrade a phone to the larger maps.
+ async function channel(name:string){
+  const file=folder+name
+  const t=await loader.loadAsync(file+suffix+'.webp').catch(()=>
+   high?loader.loadAsync(file+'-lite.webp').catch(()=>null):null)
+  if(t){
+   t.flipY=false;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=2
+   if(name==='dermis')t.colorSpace=T.SRGBColorSpace
+  }
+  return t
+ }
  const [{scene:model},maps]=await Promise.all([
-  load.loadAsync(path+'.glb').catch(()=>load.loadAsync(base+'crossing/night/unwired'+(high?'-lite':'')+'.glb')),
-  Promise.all(['dermis','grain','pores'].map(name=>loader.loadAsync(base+'crossing/night/'+name+(high?'':'-lite')+'.webp').catch(()=>null)))
+  load.loadAsync(folder+'unwired'+suffix+'.glb').catch(()=>load.loadAsync(folder+'unwired'+(high?'-lite':'')+'.glb')),
+  Promise.all(['dermis','grain','pores'].map(channel))
  ])
- if(maps.some(t=>!t)){maps.forEach(t=>t?.dispose());return {model,maps:[]}}
- for(const t of maps)if(t){t.flipY=false;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=2}
- maps[0]!.colorSpace=T.SRGBColorSpace
- return {model,maps:maps as T.Texture[]}
+ return {model,maps}
 }
 
 // Taper the fibre tips in the bind pose. Secondary movement has a longer lag
@@ -278,7 +287,7 @@ export function unwired(root:T.Group,glow:T.Texture,high:boolean,mild:boolean,as
  const {hips,lumbar,thorax,throat,skull}=bones
  const [map,normalMap,orm]=maps
  const skin=new T.MeshStandardMaterial({
-  vertexColors:true,color:0xb8c3c4,roughness:maps.length?1:.59,map:map??null,normalMap:normalMap??null,
+  vertexColors:true,color:0xb8c3c4,roughness:orm?1:.59,map:map??null,normalMap:normalMap??null,
   normalScale:new T.Vector2(.53,.53),roughnessMap:orm??null,aoMap:orm??null,aoMapIntensity:.91,alphaHash:true
  })
  // Backlit skin and compressed highlights in the centre of the torch.
