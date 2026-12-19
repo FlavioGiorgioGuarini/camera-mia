@@ -1,4 +1,5 @@
 import {sceneFetch} from './scene-fetch'
+import {readSceneGLB} from './scene-glb'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {base} from '../base'
@@ -25,7 +26,7 @@ export function cast(w:World,boss:T.Group,pedestal:T.Group,map:T.Texture){
    try{
     const response=await sceneFetch(url,{signal,priority:'high',cache:i?'reload':'default'})
     if(!response.ok)throw Error('New York '+response.status+' '+file)
-    return await response.arrayBuffer()
+    return file.endsWith('.glb')?await readSceneGLB(response,signal):await response.arrayBuffer()
    }catch(error){
     if(signal.aborted||i===1)throw error
    }

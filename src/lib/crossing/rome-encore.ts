@@ -1,4 +1,5 @@
 import {sceneFetch} from './scene-fetch'
+import {readSceneGLB} from './scene-glb'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {base} from '../base'
@@ -39,7 +40,7 @@ export function encore(w:World,seen:boolean,onSeen:()=>void,restore:()=>void){
    try{
     const response=await sceneFetch(base+'crossing/'+file,{signal:ac.signal,cache:i?'reload':'default'})
     if(!response.ok)throw Error(file+' '+response.status)
-    return await response.arrayBuffer()
+    return file.endsWith('.glb')?await readSceneGLB(response,ac.signal):await response.arrayBuffer()
    }catch(error){if(i||abort.signal.aborted)throw error}
    finally{clearTimeout(limit);abort.signal.removeEventListener('abort',cancel)}
   }

@@ -4,6 +4,8 @@ import {statSync,readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {chapters} from '../src/lib/crossing/chapters.ts'
 import {primeScene,sceneFetch} from '../src/lib/crossing/scene-fetch.ts'
+import {readSceneGLB} from '../src/lib/crossing/scene-glb.ts'
+import {gzipSync} from 'node:zlib'
 const root='/camera-mia/'
 const net=Object.assign(new EventTarget(),{saveData:false,effectiveType:'4g'})
 const hooks=registerHooks({resolve(name,ctx,next){
@@ -232,3 +234,79 @@ for(const reason of ['offline','timeout','cancel','503','busy','404','still-down
  }
 }
 console.log('PASS · only one foreground attempt after a failed handoff, respecting cancellation and Retry-After')
+
+// A queued final packet may resolve reader.read() just before the scene
+// takes over. Claiming must transfer that packet and close exactly once.
+for(const mode of ['last','drained','cancel','lost']){
+ const url=root+'relay-'+mode+'.glb',room=new AbortController(),buyer=new AbortController()
+ let out,net,gets=0
+ const a=Uint8Array.of(1,2),b=Uint8Array.of(3,4)
+ globalThis.fetch=async (key,{signal})=>{
+  gets++
+  net=signal
+  const res=new Response(new ReadableStream({start(c){
+   out=c;c.enqueue(a)
+   signal.addEventListener('abort',()=>c.error(signal.reason),{once:true})
+  }}),{headers:{'X-Asset':'test'}})
+  res.clone=()=>assert.fail('preload cloned the response')
+  return res
+ }
+ const preload=primeScene(url,room.signal)
+ await tick()
+ if(mode==='last')out.enqueue(b)
+ if(mode==='last'||mode==='drained')out.close()
+ const res=await sceneFetch(url,{signal:buyer.signal})
+ assert.equal(res.headers.get('X-Asset'),'test')
+ const reader=res.body.getReader()
+ assert.equal((await reader.read()).value,a)
+ if(mode==='cancel'){
+  await reader.cancel()
+  assert(net.aborted)
+  await assert.rejects(preload,{name:'AbortError'})
+ }else if(mode==='lost'){
+  out.error(new TypeError('connection lost'))
+  await Promise.all([assert.rejects(reader.read(),/connection lost/),assert.rejects(preload,/connection lost/)])
+ }else{
+  if(mode==='last')assert.equal((await reader.read()).value,b)
+  assert.equal((await reader.read()).done,true)
+  await preload
+ }
+ assert.equal(gets,1)
+ for(const signal of [room.signal,buyer.signal])assert.equal(getEventListeners(signal,'abort').length,0)
+}
+console.log('PASS · original chunks, final packet handoff, no clone, downstream cancellation and interrupted reads')
+
+// Split the header at every offset, including within the gzip signature.
+// HTTP Content-Length can be the compressed length on Pages.
+const original=readFileSync('public/crossing/garage/keypad-panel.glb')
+const compressed=gzipSync(original)
+for(const packed of [false,true])for(const src of packed?[original,compressed]:[original]){
+ for(let split=1;split<=12;split++){
+  const response=new Response(new ReadableStream({start(c){
+   c.enqueue(new Uint8Array());c.enqueue(src.subarray(0,split));c.enqueue(src.subarray(split));c.close()
+  }}),{headers:{'Content-Length':String(compressed.length)}})
+  let last=0
+  const bytes=await readSceneGLB(response,signal,(n,total)=>{
+   assert.equal(total,original.length);assert(n>=last&&n<=total);last=n
+  },packed)
+  assert.equal(last,original.length)
+  assert(original.equals(Buffer.from(bytes)))
+ }
+}
+for(const length of [0,11,12,100]){
+ await assert.rejects(readSceneGLB(new Response(original.subarray(0,length)),signal),/Incomplete/)
+}
+for(const [offset,value] of [[0,0],[4,1],[8,0xffffffff],[8,48*1024*1024],[8,24]]){
+ const invalid=Buffer.from(original.subarray(0,40))
+ invalid.writeUInt32LE(value,offset)
+ await assert.rejects(readSceneGLB(new Response(invalid),signal),/Invalid|Oversize/)
+}
+const stop=new AbortController()
+let cancelled=false
+const stalled=new Response(new ReadableStream({
+ start(c){c.enqueue(original.subarray(0,20))},
+ cancel(){cancelled=true}
+}))
+await assert.rejects(readSceneGLB(stalled,stop.signal,()=>stop.abort()),{name:'AbortError'})
+assert(cancelled)
+console.log('PASS · GLB header boundaries, gzip and server unpacking, byte equality, truncation, corrupt lengths and abort')

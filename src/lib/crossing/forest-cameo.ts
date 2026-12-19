@@ -1,4 +1,5 @@
 import {sceneFetch} from './scene-fetch'
+import {readSceneGLB} from './scene-glb'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {visitor} from './forest-visitor'
@@ -35,25 +36,8 @@ export function cameo(w:World,base:string,fx:ReturnType<typeof interference>,lam
   const packed=attempts===1&&typeof DecompressionStream!=='undefined'
   const res=await sceneFetch(base+(packed?'slender-web.glb.gz':'slender.glb'),{signal:request.signal})
   if(!res.ok)throw Error(String(res.status))
-  total=Number(res.headers.get('content-length'))||0
-  loaded=0
-  // Count transferred bytes. Do not return control to the hunter while the
-  // connection is slow, including a direct restore at the seventh page.
-  const chunks:Uint8Array<ArrayBuffer>[]=[]
-  if(res.body){
-   const reader=res.body.getReader()
-   for(;;){
-    const part=await reader.read()
-    if(part.done)break
-    loaded+=part.value.byteLength;chunks.push(part.value)
-   }
-  }else chunks.push(new Uint8Array(await res.arrayBuffer()))
-  const file=new Blob(chunks)
-  // A CDN can already have removed the gzip encoding.
-  const magic=new Uint8Array(await file.slice(0,2).arrayBuffer())
-  if(packed&&magic[0]===31&&magic[1]===139)
-   return new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-  return file.arrayBuffer()
+  loaded=total=0
+  return readSceneGLB(res,request.signal,(bytes,size)=>{loaded=bytes;total=size},packed)
  }
  async function preload(){
   if(pending||actor||attempts>=2||request.signal.aborted)return

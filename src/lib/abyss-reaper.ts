@@ -1,4 +1,5 @@
 import {sceneFetch} from './crossing/scene-fetch'
+import {readSceneGLB} from './crossing/scene-glb'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {base} from './base'
@@ -27,7 +28,7 @@ function closeLoop(clip:T.AnimationClip){
 export async function loadReaper(signal:AbortSignal,reduced=false){
  const response=await sceneFetch(base+'abyss/reaper.glb',{signal})
  if(!response.ok)throw Error('Reaper GLB · '+response.status)
- const bytes=await response.arrayBuffer()
+ const bytes=await readSceneGLB(response,signal)
  signal.throwIfAborted()
  const {scene:root,animations}=await new GLTFLoader().parseAsync(bytes,'')
  const mixer=new T.AnimationMixer(root)

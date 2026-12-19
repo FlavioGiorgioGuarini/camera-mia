@@ -93,7 +93,7 @@ for(const side of [-1,1]){
 console.log('PASS · boss turn, fixed aim, reduced, win · max yaw speed jump',worst.toFixed(6),'rad/s')
 
 const hook=registerHooks({resolve(name,context,next){
- return next(name==='./base'||name==='./crossing/scene-fetch'?name+'.ts':name,context)
+ return next(['./base','./crossing/scene-fetch','./crossing/scene-glb'].includes(name)?name+'.ts':name,context)
 }})
 const {loadReaper}=await import('../src/lib/abyss-reaper.ts').finally(()=>hook.deregister())
 // Real mesh, skin weights and clip. Only image decoding is stubbed.

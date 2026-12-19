@@ -1,4 +1,5 @@
 import {sceneFetch} from './crossing/scene-fetch'
+import {readSceneGLB} from './crossing/scene-glb'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {base} from './base'
@@ -8,7 +9,7 @@ import {base} from './base'
 export async function loadRifle(signal:AbortSignal,light=false){
  const response=await sceneFetch(base+'abyss/rifle.glb',{signal})
  if(!response.ok)throw Error('Rifle '+response.status)
- const data=await response.arrayBuffer()
+ const data=await readSceneGLB(response,signal)
  signal.throwIfAborted()
  const loader=new GLTFLoader()
  // Resize during decode, before texture upload. The 24 square maps then

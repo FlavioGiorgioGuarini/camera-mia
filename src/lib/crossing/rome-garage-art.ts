@@ -1,4 +1,5 @@
 import {sceneFetch} from './scene-fetch'
+import {readSceneGLB} from './scene-glb'
 import * as T from 'three'
 import travel from './rome-lift-travel.json'
 import {base} from '../base'
@@ -32,16 +33,7 @@ export function garageArt(w:World,file?:ReturnType<typeof cabinFile>){
    sceneFetch(base+'crossing/garage/'+name,{signal:controller.signal})
   ])
   if(!response.ok)throw Error('Factory HTTP '+response.status)
-  let data:ArrayBuffer
-  if(packed){
-   // Some hosts have already decoded Content-Encoding: gzip.
-   const blob=await response.blob()
-   const magic=new Uint8Array(await blob.slice(0,2).arrayBuffer())
-   if(controller.signal.aborted)return
-   data=magic[0]===31&&magic[1]===139?
-    await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'),{signal:controller.signal})).arrayBuffer():
-    await blob.arrayBuffer()
-  }else data=await response.arrayBuffer()
+  const data=await readSceneGLB(response,controller.signal,undefined,packed)
   if(controller.signal.aborted)return
   const gltf=await new GLTFLoader().parseAsync(data,'')
   if(controller.signal.aborted){freeCar(gltf.scene);return}

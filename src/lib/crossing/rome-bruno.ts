@@ -1,4 +1,5 @@
 import {sceneFetch} from './scene-fetch'
+import {readSceneGLB} from './scene-glb'
 import * as T from 'three'
 import {base} from '../base'
 
@@ -32,7 +33,7 @@ export function witness(parent:T.Group){
    sceneFetch(base+'crossing/garage/bruno.glb',{signal:abort.signal})
   ])
   if(!response.ok)throw Error('Witness HTTP '+response.status)
-  const data=await response.arrayBuffer()
+  const data=await readSceneGLB(response,abort.signal)
   if(disposed)return
   const {scene}=await new GLTFLoader().parseAsync(data,'')
   if(disposed){clear(scene);return}

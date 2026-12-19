@@ -1,4 +1,5 @@
 import {sceneFetch} from './scene-fetch'
+import {readSceneGLB} from './scene-glb'
 import * as T from 'three'
 import {landing,sill} from './rome-landing'
 import {base} from '../base'
@@ -52,25 +53,10 @@ export function cabinFile(lite=false){
    const name=lite?'elevator-lite.glb':'elevator.glb'
    const response=await sceneFetch(base+'crossing/garage/'+name,{signal:controller.signal,priority:'high'})
    if(!response.ok||!response.body)throw Error('Elevator HTTP '+response.status)
-   // The GLB length counts decoded bytes even if HTTP compression is enabled.
-   const header=new Uint8Array(12),view=new DataView(header.buffer)
-   let received=0,total=0
-   const meter=new TransformStream<Uint8Array<ArrayBuffer>,Uint8Array<ArrayBuffer>>({
-    transform(chunk,out){
-     clearTimeout(timer);timer=setTimeout(expire,90000)
-     if(received<12)header.set(chunk.subarray(0,12-received),received)
-     received+=chunk.length
-     if(received>=12){
-      total=view.getUint32(8,true)
-      if(view.getUint32(0,true)!==0x46546c67||received>total)throw Error('Invalid elevator GLB')
-      percent=Math.floor(received*100/total)
-     }
-     out.enqueue(chunk)
-    }
+   return await readSceneGLB(response,controller.signal,(received,total)=>{
+    clearTimeout(timer);timer=setTimeout(expire,90000)
+    percent=Math.floor(received*100/total)
    })
-   const data=await new Response(response.body.pipeThrough(meter)).arrayBuffer()
-   if(!total||data.byteLength!==total)throw Error('Incomplete elevator GLB')
-   return data
   }finally{clearTimeout(timer)}
  }
  // A prefetch failure can precede the PIN. Surface it through the normal retry UI.

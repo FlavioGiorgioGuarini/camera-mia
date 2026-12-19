@@ -1,4 +1,5 @@
 import {sceneFetch} from './scene-fetch'
+import {readSceneGLB} from './scene-glb'
 import type {ClubFrame} from './club-track'
 import * as T from 'three'
 import {inkMaterial} from './club-print'
@@ -250,15 +251,9 @@ export function dance(parent:T.Group,high:boolean,w:World){
    const url=base+'crossing/club/'+name+'.glb'
    const r=await sceneFetch(url,{signal:controller.signal})
    if(!r.ok)throw Error(name+' '+r.status)
-   const reader=r.body?.getReader(),chunks:Uint8Array<ArrayBuffer>[]=[]
-   if(reader)for(;;){
-    const {value,done}=await reader.read()
-    if(done)break
+   const bytes=await readSceneGLB(r,controller.signal,()=>{
     clearTimeout(timeout);timeout=window.setTimeout(close,18000)
-    chunks.push(value as Uint8Array<ArrayBuffer>)
-   }
-   const bytes=reader?await new Blob(chunks).arrayBuffer():await r.arrayBuffer()
-   chunks.length=0
+   })
    clearTimeout(timeout)
    if(signal.aborted)return
    const model=await loader.parseAsync(bytes,'')

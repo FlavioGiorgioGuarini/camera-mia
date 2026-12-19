@@ -28,15 +28,14 @@ export async function sceneFetch(url:string,init:RequestInit&{signal:AbortSignal
 export async function primeScene(url:string,owner:AbortSignal){
  if(owner.aborted||requested.has(url)||pending.has(url))return
  const network=new AbortController(),cancel=()=>network.abort()
- let signal=owner,claimed=false,spare:Response|undefined
+ let signal=owner,claimed=false,source:Response|undefined
+ let forward:ReadableStreamDefaultController<Uint8Array>|undefined
+ const prefix:Uint8Array[]=[]
  signal.addEventListener('abort',cancel,{once:true})
  let timer=setTimeout(cancel,18000)
  const release=()=>{
   if(pending.get(url)===claim)pending.delete(url)
-  if(spare&&!claimed){
-   void spare.body?.cancel().catch(()=>{})
-   spare=undefined
-  }
+  if(!claimed)prefix.length=0
  }
  const claim:Claim=async buyer=>{
   claimed=true
@@ -46,12 +45,26 @@ export async function primeScene(url:string,owner:AbortSignal){
   signal.removeEventListener('abort',cancel)
   signal=buyer
   signal.addEventListener('abort',cancel,{once:true})
-  const response=await headers
+  // When the reader is already running, install the receiver synchronously.
+  // Even a single await here could drop the last chunk or the close event.
+  const response=source??await headers
   signal.throwIfAborted()
-  return spare??response
+  if(!response.ok||!response.body)return response
+  // The scene owns the original chunks. Don't tee the download or keep
+  // draining a second branch when the active loader cancels its reader.
+  return new Response(new ReadableStream<Uint8Array>({
+   start(out){
+    forward=out
+    for(const chunk of prefix)out.enqueue(chunk)
+    prefix.length=0
+   },
+   cancel(){forward=undefined;cancel()}
+  }),response)
  }
- // Skip the second branch for textures and the standalone car cache.
- const share=/\.(?:glb|mp3|wav|opus|glb\.gz)$/.test(url)
+ // Three's own URL loaders only use the browser cache. They never claim
+ // a sceneFetch response, so don't retain model data for them in JS.
+ const share=/\.(?:glb|mp3|wav|opus|glb\.gz)$/.test(url)&&
+  !/\/(?:orbit\/[^/]+|guest\/[^/]+|crossing\/night\/unwired(?:-lite)?)\.glb$/.test(url)
  const headers=fetch(url,{priority:'low',signal:network.signal})
  if(share){
   pending.set(url,claim)
@@ -61,18 +74,24 @@ export async function primeScene(url:string,owner:AbortSignal){
   const response=await headers
   if(!response.ok){release();if(!claimed)await response.body?.cancel();return}
   if(!response.body){if(!claimed)await response.arrayBuffer();return}
-  // Each response is shared at most once. Never retain prefetched bytes
-  // after completion. The browser handles subsequent ordinary cache hits.
-  if(share)spare=response.clone()
+  source=response
   const reader=response.body.getReader()
   let bytes=0
   for(;;){
    const chunk=await reader.read()
    if(chunk.done)break
-   bytes+=chunk.value.byteLength
-   if(!claimed&&spare&&bytes>20*1024*1024)release()
+   if(forward)forward.enqueue(chunk.value)
+   else if(pending.get(url)===claim){
+    bytes+=chunk.value.byteLength
+    if(bytes>20*1024*1024)release()
+    else prefix.push(chunk.value)
+   }
    clearTimeout(timer);timer=setTimeout(cancel,18000)
   }
+  forward?.close()
+ }catch(error){
+  forward?.error(error)
+  throw error
  }finally{
   clearTimeout(timer)
   network.signal.removeEventListener('abort',release)

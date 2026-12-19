@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
-import {chromium} from 'playwright'
+import {chromium,webkit} from 'playwright'
 const site=new URL(process.argv[2]||'http://127.0.0.1:4321/camera-mia/')
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
-const page=await browser.newPage({locale:'it-IT',viewport:{width:844,height:480},hasTouch:true,serviceWorkers:'block'})
+const engine=process.env.PRELOAD_ENGINE==='webkit'?webkit:chromium
+const browser=await engine.launch({executablePath:engine===chromium?process.env.CHROMIUM_PATH:undefined})
+const page=await browser.newPage({locale:'it-IT',viewport:{width:844,height:480},isMobile:engine===webkit,hasTouch:true,serviceWorkers:'block'})
 page.setDefaultTimeout(60000)
 const issues=[]
 page.on('pageerror',err=>issues.push(err.message))
@@ -30,9 +31,23 @@ try{
     window.requests.push([name,options?.priority])
     if(name==='godzilla.glb'&&options?.priority==='low'){
      const response=await fetch(url,options)
-     window.modelPending=true
-     await gate
-     return response
+     // Let the preloader take the first five bytes, then transfer the
+     // live download to the flight partway through its GLB header.
+     let sent=false
+     const stream=response.body.pipeThrough(new TransformStream({
+      async transform(chunk,out){
+       if(sent){out.enqueue(chunk);return}
+       if(!chunk.length)return
+       sent=true
+       out.enqueue(chunk.subarray(0,5))
+       window.modelPending=true
+       await gate
+       if(chunk.length>5)out.enqueue(chunk.subarray(5))
+      }
+     }))
+     const pending=new Response(stream,response)
+     pending.clone=()=>{window.cloned=true;return Response.prototype.clone.call(pending)}
+     return pending
     }
    }
    return fetch(url,options)
@@ -54,8 +69,9 @@ try{
  await page.waitForFunction(()=>document.querySelector('.cr-objective')?.textContent.includes('New York'))
  const names=await page.evaluate(()=>window.requests.map(([name])=>name))
  assert.deepEqual(names.sort(),['godzilla.glb','liberty.glb','prison-song.mp3','roar.wav'])
+ assert.equal(await page.evaluate(()=>!!window.cloned),false)
  assert.deepEqual(issues,[])
- console.log('PASS · touch, room → mirror → IV during preload, one request per model and track even when data saver activates')
+ console.log('PASS ·',engine.name(),'touch, room → mirror → IV with split header, no clone, one request per model and track even when data saver activates')
 } catch(error){
  console.error(issues,await page.evaluate(()=>[window.requests,document.body.innerText.slice(-320)]))
  throw error
