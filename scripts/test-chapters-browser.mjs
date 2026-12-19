@@ -69,6 +69,15 @@ async function open(chapter,won=false){
    // The onstage result already has the same text. Only leaving that
    // choice completes the campaign and retires the active checkpoint.
    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('cm.crossing.1')).data.phase),'won')
+   const overlap=await page.evaluate(()=>{
+    window.dispatchEvent(new CustomEvent('cm:trophy',{detail:78}))
+    const medal=document.querySelector('.medal-alert').getBoundingClientRect()
+    return Array.from(document.querySelectorAll('.ix-paper,.cr-choices button,.cr-nav')).filter(e=>{
+     const r=e.getBoundingClientRect()
+     return medal.left<r.right&&medal.right>r.left&&medal.top<r.bottom&&medal.bottom>r.top
+    }).map(e=>e.className)
+   })
+   assert.deepEqual(overlap,[],'theatre trophy covers letter or controls')
    await page.keyboard.press('Digit1')
    const end=page.locator('.cr-panel[data-scene="end"]')
    await end.getByText('Dieci si salvano. Due posti restano vuoti.',{exact:true}).waitFor()

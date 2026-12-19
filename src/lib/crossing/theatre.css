@@ -27,8 +27,25 @@
 .ix-arrow{top:29%;left:calc(50% - 20px);width:40px;height:40px;border-radius:50%;font:26px/38px serif;text-align:center;background:#170f12ad;border:1px solid #efd49096}
 .ix-slip,.ix-paper{left:50%;transform:translateX(-50%);max-width:calc(100vw - 32px);width:460px;overflow-wrap:anywhere;line-height:1.4}
 .ix-slip{bottom:27%;padding:12px 14px;display:flex;gap:14px;align-items:center;border:1px solid #cba47479;background:#1a0e13ef;font:500 clamp(14px,1.35vw,19px)/1.4 'Manrope Variable',sans-serif}
-.ix-serial{color:var(--gold);font:24px/1 var(--mono)}
-.ix-paper{top:13%;max-height:60%;overflow:auto;pointer-events:auto;touch-action:pan-y;padding:clamp(16px,3vw,34px);color:#322417;text-align:center;background:linear-gradient(100deg,#eee4c9,#fdf5db 48%,#e0d1b3 50%,#f3e7c9 52%);outline:1px solid #8e653e;outline-offset:-8px;box-shadow:0 18px 35px #0e060877;text-shadow:none}
+.ix-serial{flex:none;white-space:nowrap;color:var(--gold);font:24px/1 var(--mono);font-variant-numeric:tabular-nums}
+.ix-copy{min-width:0}
+.ix-paper{--letter-top:max(13%,var(--hud-top) + 54px);top:var(--letter-top);max-height:min(60%,100% - var(--letter-top) - max(160px,env(safe-area-inset-bottom) + 132px));overflow:auto;pointer-events:auto;touch-action:pan-y;padding:clamp(16px,3vw,34px);color:#322417;text-align:center;background:linear-gradient(100deg,#eee4c9,#fdf5db 48%,#e0d1b3 50%,#f3e7c9 52%);outline:1px solid #8e653e;outline-offset:-8px;box-shadow:0 18px 35px #0e060877;text-shadow:none}
+/* While the letter is open the award occupies the chapter header's slot.
+   The toast's normal inline offset would cover the letter or a choice. */
+#game:has(> .medal-alert) .cr-ui:has(.ix-paper:not([hidden])) .cr-header{visibility:hidden}
+#game:has(.cr-ui:not([hidden]) .ix-paper:not([hidden])) > .medal-alert{
+ top:max(10px,env(safe-area-inset-top))!important;left:max(12px,env(safe-area-inset-left));right:auto;
+ max-width:min(400px,100vw - 130px - env(safe-area-inset-left) - env(safe-area-inset-right));
+ height:44px;padding:4px 11px 4px 6px;gap:8px;font-size:10px;border-radius:12px
+}
+#game:has(.ix-paper:not([hidden])) > .medal-alert .medal-icon{width:32px;height:32px}
+#game:has(.ix-paper:not([hidden])) > .medal-alert svg{width:22px;height:22px}
+#game:has(.ix-paper:not([hidden])) > .medal-alert strong{font-size:14px}
+@media(max-width:540px){
+ #game:has(.ix-paper:not([hidden])) > .medal-alert > span + span > span{
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap
+ }
+}
 .ix-heading{font:italic clamp(24px,3vw,40px)/1.05 'Instrument Serif',serif}
 .ix-message{margin:1em auto;font:17px/1.35 Georgia,serif}
 .ix-frieze{display:block;font:600 clamp(13px,1.3vw,18px)/1.55 var(--mono);letter-spacing:.025em;white-space:pre-wrap}
@@ -36,6 +53,9 @@
 .ix-option[aria-pressed=true]:before{content:'✓  ';color:#8df9cc}
 .ix-book{padding:10px 0}.ix-summary{cursor:pointer;padding:12px 0}
 .ix-list{padding-inline-start:28px}.ix-item{margin:1em 0}.ix-verse{margin:4px 0;line-height:1.4}
+@media(max-width:680px) and (min-height:521px){
+ .cr-theatre .cr-choice:last-child:nth-child(3){grid-column:1/-1}
+}
 @media(max-width:600px){
  .cr-theatre .cr-ui:has(.ix-clock:not([hidden])) .cr-objective{margin-top:52px;font-size:14px}
  .cr-theatre .cr-ui:has(.ix-clock:not([hidden])) :is(.cr-objective,.cr-detail){max-width:calc(100% - var(--dial) - 10px)}
@@ -47,7 +67,7 @@
 }
 @media(max-height:520px){
  .cr-theatre .cr-choices{inset:calc(var(--hud-top) + 54px) var(--pad-right) auto auto;display:grid;grid-template-columns:1fr;width:142px}
- .ix-paper{left:var(--pad-left);top:18%;max-height:79%;width:calc(100vw - 160px - var(--pad-left) - var(--pad-right));transform:none;padding:14px}
+ .ix-paper{--letter-top:max(18%,var(--hud-top) + 54px);left:var(--pad-left);max-height:calc(100% - var(--letter-top) - max(10px,env(safe-area-inset-bottom)));width:calc(100vw - 160px - var(--pad-left) - var(--pad-right));transform:none;padding:14px}
  .ix-message{font-size:14px;margin:5px auto}.ix-heading{font-size:22px}
  .ix-slip{max-width:50vw;bottom:32%}
  /* On short screens translated directions can span the centre.

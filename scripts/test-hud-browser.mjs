@@ -90,7 +90,7 @@ try{
    Object.defineProperty(navigator,'connection',{value:{saveData:true}})
    localStorage.setItem('cm.graphics.1','low')
    localStorage.setItem('cm.crossing.1',JSON.stringify({chapter:9,data:{
-    v:1,phase:'search',pose:{x:.04,y:0,z:6.61,yaw:Math.PI,pitch:-.638},found:[9,10],concertComplete:true
+    v:1,phase:'search',pose:{x:.04,y:0,z:6.61,yaw:Math.PI,pitch:-.638},found:[10],concertComplete:true
    }}))
   })
   await search.goto(new URL(lang+'/?cm-retry=1#domain-9',site).href,{waitUntil:'domcontentloaded'})
@@ -101,6 +101,12 @@ try{
    await search.setViewportSize({width,height})
    const insets={top,bottom,left,right}
    await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets})
+   if(width===390){
+    await search.locator('.cr-use').tap()
+    await search.waitForSelector('.ix-slip:not([hidden])')
+    const lines=await search.locator('.ix-serial').evaluate(el=>el.offsetHeight/parseFloat(getComputedStyle(el).lineHeight))
+    assert.equal(lines,1,'fragment number must fit on one line')
+   }
    const errors=await search.evaluate(({left,right,top,bottom})=>{
     const errors=[],boxes=[]
     for(const s of ['.cr-nav','.ix-clock','.cr-objective','.cr-detail','.ix-arrow','.cr-left','.cr-right','.cr-run']){
