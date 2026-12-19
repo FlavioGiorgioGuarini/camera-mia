@@ -16,10 +16,12 @@ try{
   localStorage.setItem('cm.graphics.1','low')
   const access=new EventTarget()
   const keyboard=Object.assign(new EventTarget(),{name:'ROLI test',state:'connected',id:'local'})
-  access.inputs=new Map([['local',keyboard]])
+  const second=Object.assign(new EventTarget(),{name:'Stage',state:'connected',id:'external-private-id'})
+  access.inputs=new Map([[second.id,second],[keyboard.id,keyboard]])
   window.plugs=[]
   window.sendMidi=data=>keyboard.dispatchEvent(Object.assign(new Event('midimessage'),{data:new Uint8Array(data)}))
-  window.removeMidi=()=>{access.inputs.clear();access.dispatchEvent(new Event('statechange'))}
+  window.sendSecond=()=>second.dispatchEvent(Object.assign(new Event('midimessage'),{data:new Uint8Array([0x92,64,100])}))
+  window.removeMidi=()=>{access.inputs.delete(keyboard.id);access.dispatchEvent(new Event('statechange'))}
   Object.defineProperty(navigator,'requestMIDIAccess',{value:async options=>{window.plugs.push(options);return access}})
  })
  await page.goto(new URL(lang+'/',site).href,{waitUntil:'domcontentloaded'})
@@ -96,13 +98,23 @@ try{
   if(id==='m'){
    assert.deepEqual(await page.evaluate(()=>window.plugs),[])
    await connect.tap()
-   await lab.locator('.kl-play .kl-row select').waitFor()
+   const ports=lab.locator('.kl-play .kl-row').last().locator('select')
+   await ports.waitFor()
+   assert.equal(await ports.inputValue(),'1')
+   assert(!(await ports.innerHTML()).includes('external-private-id'))
    assert.deepEqual(await page.evaluate(()=>window.plugs),[{sysex:false}])
    await page.evaluate(()=>{window.sendMidi([0x91,60,98]);window.sendMidi([0x92,64,100]);window.sendMidi([0xe1,0,96])})
    assert.equal(await display.textContent(),'C6 · E4')
-   await page.evaluate(()=>window.removeMidi())
+   await ports.focus()
+   await page.evaluate(()=>{window.removeMidi();window.sendSecond()})
+   assert(await ports.evaluate(el=>document.activeElement===el))
+   assert.equal(await ports.inputValue(),'')
    assert.equal(await lit.count(),0)
+   await ports.selectOption('0')
+   await page.evaluate(()=>window.sendSecond())
+   assert.equal(await lit.count(),1)
    await connect.tap()
+   assert.equal(await lit.count(),0)
   }
   for(const mode of ['inspect','explode','cover','play']){
    await lab.locator('[data-view='+mode+']').tap()

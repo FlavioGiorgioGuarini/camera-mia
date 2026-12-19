@@ -34,21 +34,28 @@ export function medalAlerts(lang:string,reduced:()=>boolean){
  let concert=false
  const host=()=>document.activeElement?.closest('dialog[open]')??
   document.querySelector('#game[open]')??document.querySelector('#visit[open]')??document.body
- // The inspector can move to the right of the room on wide screens.
- // Leave its close button visible, including when a queued alert changes host.
- function clearDismiss(){
+ // Keep notifications clear of hatches, the current task and its hint.
+ // Measure the resting box, not the animated translation on entry.
+ const avoid=':scope > .dismiss, .cr-ui :is(.cr-header,.cr-objective,.cr-detail,.cr-caption,.cr-actions,.cr-nav,.ix-clock)'
+ function placeBelowHud(){
   if(!current)return
   current.style.removeProperty('top')
-  const close=current.parentElement?.querySelector(':scope > .dismiss')
-  if(!close)return
-  const b=close.getBoundingClientRect()
-  const top=parseFloat(getComputedStyle(current).top)
-  const right=innerWidth-parseFloat(getComputedStyle(current).right)
-  if(b.left<right&&b.right>right-current.offsetWidth&&b.top<top+current.offsetHeight&&b.bottom>top){
-   current.style.top=(b.bottom+6)+'px'
+  const owner=current.parentElement
+  if(!owner)return
+  const style=getComputedStyle(current)
+  const right=innerWidth-parseFloat(style.right),left=right-current.offsetWidth
+  const top=parseFloat(style.top),height=current.offsetHeight
+  const blocks=Array.from(owner.querySelectorAll(avoid),e=>e.getBoundingClientRect())
+   .filter(b=>b.height>0&&b.width>0&&b.left<right+4&&b.right>left-4)
+   .sort((a,b)=>a.top-b.top)
+  let y=top
+  for(const b of blocks){
+   if(b.top>=y+height+6)break
+   y=Math.max(y,Math.ceil(b.bottom+6))
   }
+  if(y!==top&&y+height<=innerHeight-4)current.style.top=y+'px'
  }
- const size=new ResizeObserver(clearDismiss)
+ const size=new ResizeObserver(placeBelowHud)
  // A loader may replace its own children without closing its dialog.
  const children=new MutationObserver(()=>{if(current&&!current.isConnected)place()})
  function place(){
@@ -61,10 +68,12 @@ export function medalAlerts(lang:string,reduced:()=>boolean){
    current.style.setProperty('--medal-delay',(timeLeft()-lifetime)+'ms')
    owner.append(current)
    size.observe(owner)
+   size.observe(current)
+   owner.querySelectorAll?.(avoid).forEach(node=>size.observe(node))
    children.observe(owner,{childList:true})
   }
   if(current.showPopover&&!current.matches(':popover-open'))current.showPopover()
-  clearDismiss()
+  placeBelowHud()
  }
  const observe=new MutationObserver(place)
  function arm(){

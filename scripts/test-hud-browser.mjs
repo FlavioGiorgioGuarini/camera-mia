@@ -50,4 +50,42 @@ try{
   await page.close()
   console.log('PASS · chapter',chapter,'HUD stability, HP, lamp, sprint, pause and resume')
  }
+ for(const lang of ['it','ar']){
+  const page=await browser.newPage({locale:lang,hasTouch:true,viewport:{width:375,height:720},
+   reducedMotion:'reduce',serviceWorkers:'block'})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.addInitScript(()=>{
+   Object.defineProperty(navigator,'connection',{value:{saveData:true}})
+   localStorage.setItem('cm.graphics.1','low')
+   localStorage.setItem('cm.crossing.1',JSON.stringify({chapter:2,data:{area:'store',food:7,meters:0,cups:0,hp:834,bells:0,count:0,score:0}}))
+  })
+  await page.goto(new URL(lang+'/?cm-retry=1#domain-2',site).href,{waitUntil:'domcontentloaded'})
+  await page.locator('#card[open] .primary').click()
+  await page.waitForSelector('.cr-ui:not([hidden])')
+  for(const [width,height,id] of [[375,720,21],[660,350,68]]){
+   await page.setViewportSize({width,height})
+   await page.evaluate(id=>window.dispatchEvent(new CustomEvent('cm:trophy',{detail:id})),id)
+   await page.waitForSelector('.medal-alert')
+   await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+   const collisions=await page.evaluate(()=>{
+    const hits=[]
+    function check(a,list){
+     const r=document.querySelector(a).getBoundingClientRect()
+     if(!r.height||r.bottom>innerHeight||r.top<0)hits.push(a+' offscreen')
+     for(const e of document.querySelectorAll(list)){
+      const b=e.getBoundingClientRect()
+      if(b.width&&b.height&&b.top<r.bottom&&b.bottom>r.top&&b.right>r.left&&b.left<r.right)hits.push(a+' overlaps '+e.className)
+     }
+    }
+    check('.medal-alert','.cr-header,.cr-nav,.cr-objective,.cr-detail,.cr-caption,.cr-actions')
+    check('.cr-caption','.cr-actions,.cr-pad')
+    return hits
+   })
+   assert.deepEqual(collisions,[],lang+' '+width+' '+collisions.join(', '))
+  }
+  assert.deepEqual(errors,[])
+  await page.close()
+  console.log('PASS ·',lang,'touch HUD, trophy, task, subtitles and landscape controls')
+ }
 }finally{await browser.close()}

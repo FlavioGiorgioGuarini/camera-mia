@@ -200,6 +200,18 @@
 }
 
 .cr-rome:not(.cr-driving) .cr-actions {bottom:max(28px,env(safe-area-inset-bottom))}
+/* In a short handheld viewport, keep speech above both the touch pads
+   and the two rows of controls. Cinematics have their own composition. */
+@media(max-height:600px){
+ .cr-touch:not(.cr-film,.cr-driving,.cr-choose,.cr-reading,.cr-stage,.cr-watch,.cr-meeting) .cr-caption{
+  bottom:max(128px,calc(env(safe-area-inset-bottom) + 99px))
+ }
+}
+@media(max-height:520px) and (min-width:540px) and (max-width:680px){
+ .cr-touch:not(.cr-film,.cr-driving,.cr-choose,.cr-reading,.cr-stage,.cr-watch,.cr-meeting,.cr-theatre) .cr-actions{
+  display:flex;width:fit-content;max-width:calc(100% - 250px)
+ }
+}
 @media(max-width:380px){
  .cr-rome:not(.cr-driving) .cr-pad {width:24vw;bottom:max(28px,env(safe-area-inset-bottom))}
 }

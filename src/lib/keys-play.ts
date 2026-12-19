@@ -9,7 +9,7 @@ export type Source=()=>{ctx:AudioContext,bus:AudioNode}|undefined
 export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof keysStage>|undefined,
  display:(text:string)=>void,initial:number){
  let offset=0,program=initial,dead=false,synth:ReturnType<typeof keysSynth>|undefined
- let hw:AbortController|undefined
+ let hw:AbortController|undefined,batching=false,dirty=false
  let mapping:readonly number[]=lxPads[0]
  let split=false,layer=false,point:number=lxZones.splitNote,secondary=1
  const doubled=new Set<string>()
@@ -20,12 +20,19 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
   const audio=source()
   if(!audio)return
   if(audio.ctx.state==='suspended')void audio.ctx.resume().catch(console.warn)
-  if(!synth){synth=keysSynth(audio.ctx,audio.bus);synth.preset(program)}
+  if(!synth){synth=keysSynth(audio.ctx,audio.bus,refresh);synth.preset(program)}
  }
  function refresh(){
+  if(batching){dirty=true;return}
   const names:string[]=[]
   visible.clear()
   for(const [name,tone] of active){
+   // Voice stealing, naturally finished pads and the note watchdog can
+   // end a voice before a matching note-off. Either zone may still sound.
+   if(synth&&!synth.sounding(name)&&!(doubled.has(name)&&synth.sounding('layer:'+name))){
+    active.delete(name);pads.delete(name);doubled.delete(name)
+    continue
+   }
    // Keep pads outside the piano note range. Both can play the same pitch.
    const key=pads.has(name)?-pads.get(name)!:tone.key-(name.startsWith('m')?0:offset)
    const label=pads.has(name)?'P'+pads.get(name)+' '+noteName(tone.key):noteName(tone.key+Math.round(tone.bend))
@@ -36,6 +43,15 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
   display(names.slice(-4).join(' · '))
  }
  const notes:Notes={
+  batch(apply){
+   // The MPE master wheel can update every voice in a single packet.
+   // Apply all audio changes immediately and draw the final chord once.
+   batching=true
+   try{apply()}finally{
+    batching=false
+    if(dirty){dirty=false;refresh()}
+   }
+  },
   on(name,tone,channelIndex){
    const channel=channelIndex===undefined?undefined:channelIndex+1
    // The input emits pitches from its own map. Match only notes belonging
@@ -132,9 +148,9 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
   transpose(n:number){if(n!==offset)silence();offset=n},
   program(n:number){program=n;silence();init();synth?.preset(n)},
   unplug(){hw?.abort();hw=undefined},
-  plug(ports:HTMLSelectElement,status:Parameters<typeof connectKeys>[3]){
+  plug(ports:HTMLSelectElement,status:Parameters<typeof connectKeys>[3],waiting?:string,focusConnect?:()=>void){
    init();hw?.abort();hw=new AbortController()
-   return connectKeys(id!=='lx',notes,ports,status,hw.signal,(_,cc,n)=>control(cc,n/127,true))
+   return connectKeys(id!=='lx',notes,ports,status,hw.signal,(_,cc,n)=>control(cc,n/127,true),{profile:id,waiting,focusConnect})
   },
   close(){dead=true;hw?.abort();silence();synth?.dispose()}
  }

@@ -1,12 +1,15 @@
 // Input only. MPE lower zone by default, standard MIDI channels for LX.
 // Channel indices below are zero based. Pitch is always in semitones.
+import type {InstrumentId} from './profiles.ts'
 export type Tone={key:number,velocity:number,pressure:number,bend:number,slide:number,gain:number}
 export type Notes={
  on:(id:string,tone:Tone,channelIndex?:number)=>void
  change:(id:string,tone:Tone)=>void
  off:(id:string,lift:number,panic?:boolean)=>void
+ batch?:(apply:()=>void)=>void
 }
-type Finger={channel:number,key:number,velocity:number,pressed?:number,held?:number}
+type Finger={channel:number,key:number,velocity:number,pressed?:number,held?:number,
+ sustained?:Pick<Tone,'bend'|'pressure'|'slide'>}
 const centre=(n:number)=>(n-8192)/(n>=8192?8191:8192)
 const channel=(range:number)=>({pressure:0,wheel:0,slide:.5,gain:1,expression:1,pedal:false,
  param:127,fine:127,range,cents:0})
@@ -19,9 +22,9 @@ export function midiKeyboard(mpe:boolean,notes:Notes,control?:(ch:number,cc:numb
  const active=new Map<string,Finger>()
  function tone(f:Finger):Tone{
   const c=channels[f.channel],master=mpe&&f.channel!==0?channels[0]:undefined
-  return {key:f.key,velocity:f.velocity,slide:c.slide,pressure:f.pressed??c.pressure,
+  return {key:f.key,velocity:f.velocity,slide:f.sustained?.slide??c.slide,pressure:f.sustained?.pressure??f.pressed??c.pressure,
    gain:c.gain*c.expression*(master?master.gain*master.expression:1),
-   bend:bend(c)+(master?bend(master):0)}
+   bend:(f.sustained?.bend??bend(c))+(master?bend(master):0)}
  }
  const applies=(i:number,f:Finger)=>i===f.channel||mpe&&i===0
  function release(id:string,velocity:number,panic=false){
@@ -30,8 +33,13 @@ export function midiKeyboard(mpe:boolean,notes:Notes,control?:(ch:number,cc:numb
  function lift(id:string,velocity:number){
   const f=active.get(id)
   if(!f)return
-  if(channels[f.channel].pedal||mpe&&channels[0].pedal)f.held=velocity
-  else release(id,velocity)
+  const c=channels[f.channel]
+  if(!c.pedal&&!(mpe&&channels[0].pedal)){release(id,velocity);return}
+  if(f.held!==undefined)return
+  f.held=velocity
+  // An MPE member channel can be reassigned as soon as the finger lifts.
+  // Hold its last touch, but leave the zone wheel and expression live.
+  if(mpe&&f.channel!==0)f.sustained={bend:bend(c),slide:c.slide,pressure:f.pressed??c.pressure}
  }
  function reset(){
   for(const id of active.keys())release(id,0,true)
@@ -50,7 +58,7 @@ export function midiKeyboard(mpe:boolean,notes:Notes,control?:(ch:number,cc:numb
   }
   if(op===10){
    const f=active.get(id)
-   if(f){f.pressed=b/127;notes.change(id,tone(f))}
+   if(f&&!f.sustained){f.pressed=b/127;notes.change(id,tone(f))}
    return
   }
   if(op===13)c.pressure=a/127
@@ -82,17 +90,20 @@ export function midiKeyboard(mpe:boolean,notes:Notes,control?:(ch:number,cc:numb
   }
   for(const [k,f] of active)if(applies(i,f)){
    if(f.held!==undefined&&!channels[f.channel].pedal&&!(mpe&&channels[0].pedal))release(k,f.held)
-   else notes.change(k,tone(f))
+   else if(!f.sustained||i===0||op===11&&(a===7||a===11||a===121))notes.change(k,tone(f))
   }
  }
- return {read,reset}
+ const batch=notes.batch
+ return batch?{read:(data:ArrayLike<number>)=>batch(()=>read(data)),reset:()=>batch(reset)}:{read,reset}
 }
 
 // Must be called directly from a click. Never request SysEx, open outputs,
 // send messages to the controller or write port identifiers into storage.
 export async function connectKeys(mpe:boolean,notes:Notes,ports:HTMLSelectElement,
  status:(state:'connected'|'missing'|'blocked'|'unsupported')=>void,
- signal:AbortSignal,control?:(channel:number,cc:number,value:number)=>void){
+ signal:AbortSignal,control?:(channel:number,cc:number,value:number)=>void,
+ options:{profile?:InstrumentId;waiting?:string;focusConnect?:()=>void}={}){
+ if(signal.aborted)return
  if(!navigator.requestMIDIAccess||!window.isSecureContext){status('unsupported');return}
  let access:MIDIAccess
  try{access=await navigator.requestMIDIAccess({sysex:false})}
@@ -100,33 +111,80 @@ export async function connectKeys(mpe:boolean,notes:Notes,ports:HTMLSelectElemen
  if(signal.aborted)return
  const decoder=midiKeyboard(mpe,notes,control)
  const message=(e:MIDIMessageEvent)=>{if(e.data&&!document.hidden)decoder.read(e.data)}
- let input:MIDIInput|undefined,preferred:string|undefined
- function detach(){
-  input?.removeEventListener('midimessage',message)
-  input=undefined;decoder.reset()
+ type Link={port:MIDIInput;owned:boolean;ready:boolean}
+ let link:Link|undefined,preferred:string|undefined,list:MIDIInput[]|undefined
+ function close(port:MIDIInput){
+  try{void port.close().catch(()=>{})}catch{/* Already disconnected. */}
  }
- function choose(){
-  const next=access.inputs.get(ports.value)
-  if(input!==next){
-   detach()
-   input=next
-   input?.addEventListener('midimessage',message)
+ function detach(){
+  const old=link
+  link=undefined
+  if(old?.ready){
+   old.port.removeEventListener('midimessage',message)
+   if(old.owned)close(old.port)
   }
-  status(input?'connected':'missing')
+  decoder.reset()
+ }
+ async function choose(next?:MIDIInput){
+  if(signal.aborted||next&&next===link?.port)return
+  detach()
+  if(!next){status('missing');return}
+  preferred=next.id
+  const current:Link={port:next,owned:next.connection==='closed',ready:false}
+  link=current
+  if(current.owned){
+   status('missing')
+   try{await next.open()}
+   catch{
+    if(current===link){link=undefined;status('missing')}
+    return
+   }
+   if(link!==current){
+    if(link?.port!==next)close(next)
+    return
+   }
+  }
+  current.ready=true
+  next.addEventListener('midimessage',message)
+  status('connected')
  }
  function sync(){
-  const list=Array.from(access.inputs.values()).filter(p=>p.state==='connected')
-  const same=list.find(p=>p.id===(preferred??input?.id))
-  const match=mpe?/seaboard|roli|rise/i:/nektar|impact|lx88/i
-  const first=same??list.find(p=>match.test(p.name??''))??list[0]
-  ports.replaceChildren(...list.map((p,i)=>new Option(p.name||'MIDI '+(i+1),p.id,false,first===p)))
-  ports.hidden=!first
-  choose()
+  const connected=Array.from(access.inputs.values()).filter(p=>p.state==='connected')
+  // Opening a port and changes on outputs also fire statechange. Leave the
+  // native picker alone if the available inputs did not actually change.
+  if(list&&connected.length===list.length&&connected.every((port,i)=>list?.[i]===port))return
+  list=connected
+  const {profile,waiting='MIDI',focusConnect}=options
+  const family=mpe?/seaboard|roli|rise/i:/nektar|impact|lx88/i
+  const exact=profile==='rise'?/\brise(?:\b|\d)/i:profile==='m'?/seaboard[ _-]*(m\b|block)/i:profile==='lx'?/lx\s*88/i:family
+  // Once bound, never switch to a different device on removal. The user
+  // can explicitly pick another input while the preferred one is absent.
+  const first=preferred!==undefined?list.find(p=>p.id===preferred):
+    list.find(p=>exact.test(p.name??''))??list.find(p=>family.test(p.name??''))??(list.length===1?list[0]:undefined)
+  const choices=list.map((p,i)=>{
+   const duplicate=p.name&&connected.some(other=>other!==p&&other.name===p.name)
+   const label=p.name&&!duplicate?p.name:[p.name,'MIDI '+(i+1)].filter(Boolean).join(' · ')
+   const option=new Option(label,String(i),false,first===p)
+   option.dir='auto'
+   return option
+  })
+  if(!first&&list.length){
+   const blank=new Option(waiting,'',false,true)
+   blank.disabled=true
+   choices.unshift(blank)
+  }
+  if(!list.length&&document.activeElement===ports)focusConnect?.()
+  ports.replaceChildren(...choices)
+  ports.hidden=!list.length
+  return choose(first)
  }
- ports.addEventListener('change',()=>{preferred=ports.value;choose()},{signal})
+ ports.addEventListener('change',()=>{
+  const port=ports.value===''?undefined:list?.[Number(ports.value)]
+  if(port?.state==='connected')void choose(port)
+ },{signal})
  access.addEventListener('statechange',sync,{signal})
  signal.addEventListener('abort',detach,{once:true})
  document.addEventListener('visibilitychange',()=>{if(document.hidden)decoder.reset()},{signal})
  window.addEventListener('blur',decoder.reset,{signal})
- sync()
+ await sync()
 }

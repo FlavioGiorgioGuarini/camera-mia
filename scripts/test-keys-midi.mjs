@@ -66,7 +66,27 @@ assert.deepEqual(active.get(a),{key:60,velocity:107/127,bend:0,gain:1,slide:.5,p
 reset();reset()
 assert.equal(active.size,0)
 
+// A freed member channel can already carry a new touch while the previous
+// finger still sounds under the zone pedal. Both follow the manager wheel.
+const expression=rig(true),touch=expression.send
+touch(0xb0,64,127);touch(0x91,60,100)
+touch(0xe1,127,127);touch(0xb1,74,96);touch(0xd1,65)
+touch(0x81,60,42)
+touch(0xe1,0,64);touch(0xb1,74,8);touch(0xd1,22)
+touch(0x91,68,97)
+const sustained=()=>expression.active.get('m1.60'),second=()=>expression.active.get('m1.68')
+close(sustained().bend,48);close(sustained().pressure,65/127);close(sustained().slide,96/127)
+close(second().bend,0);close(second().pressure,22/127);close(second().slide,8/127)
+touch(0xe0,127,127);touch(0xb0,11,101)
+close(sustained().bend,50);close(second().bend,2)
+close(sustained().gain,101/127);close(second().gain,101/127)
+touch(0xb0,64,0)
+assert.deepEqual(expression.offs,[{id:a,lift:42/127,panic:false}])
+assert(second());expression.reset()
 const lx=rig(false)
+lx.send(0xb1,64,127);lx.send(0x91,65,112);lx.send(0x81,65,50);lx.send(0xe1,127,127)
+close(lx.active.get('m1.65').bend,2)
+lx.reset()
 lx.send(0x90,42,99); lx.send(0x99,42,110); lx.send(0xe9,127,127); lx.send(0xb0,7,0)
 close(lx.active.get('m9.42').bend,2); close(lx.active.get('m9.42').gain,1)
 close(lx.active.get('m0.42').bend,0); close(lx.active.get('m0.42').gain,0)

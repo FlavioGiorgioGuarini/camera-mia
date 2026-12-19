@@ -116,7 +116,7 @@ type Voice = {
   clear:()=>void
 }
 
-export function keysSynth(ctx:AudioContext,bus:AudioNode) {
+export function keysSynth(ctx:AudioContext,bus:AudioNode,expired?:()=>void) {
   const shared:AudioNode[] = []
   const modulators:OscillatorNode[] = []
   const own = <N extends AudioNode>(node:N) => {shared.push(node);return node}
@@ -328,7 +328,13 @@ export function keysSynth(ctx:AudioContext,bus:AudioNode) {
     }
     current.set(id,voice)
     pool.add(voice)
-    sources[0].onended=voice.clear
+    sources[0].onended=()=>{
+      // Only a natural end needs a separate UI update. Synchronous pool
+      // cleanup is still inside the attack that replaces the old voice.
+      const live=current.get(id)===voice
+      voice.clear()
+      if (live&&!closed) expired?.()
+    }
     for (const s of sources) {
       s.start(now)
       if (!drum) s.stop(now+180) // Watchdog for dropped MIDI note-offs.
@@ -382,5 +388,5 @@ export function keysSynth(ctx:AudioContext,bus:AudioNode) {
     drums.clear()
     knobs.clear()
   }
-  return {send,preset,panic,stopPads,dispose}
+  return {send,preset,panic,stopPads,dispose,sounding:(id:string)=>current.has(id)}
 }

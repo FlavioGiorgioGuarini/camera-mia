@@ -118,7 +118,7 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  box(bed,coal,-.015,-.298,0,1.935,.321,1.44,.05)
  for(const x of [-.82,.82])for(const z of [-.59,.59])box(bed,coal,x,-.484,z,.088,.06,.088,.008)
  box(bed,sheets,0,-.124,0,1.957,.238,1.475,.093)
- bedding(bed,lite,linen,sheets)
+ bedding(bed,lite,linen,sheets,F-bed.position.y)
  const night=group(-1.691,-.517,1.32)
  box(night,white,0,0,0,.69,.434,.995,.012)
  for(const z of [-.24,.24]){box(night,porcelain,.354,0,z,.016,.4,.466,.006);box(night,nickel,.371,.12,z,.035,.021,.13,.006)}
@@ -153,6 +153,9 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  progress?.(78)
  // Batch only static meshes within the same movable parent. Preserve pivots for motion.
  contact(house,0,F,0,4.16,4.08,[
+  // The foot corners hang down outside the central mattress shadow.
+  [-.081,-.835,.117,.154,.61],[-.086,.824,.119,.161,.63],
+  [-.266,-.59,.102,.105,.74],[-.266,.59,.102,.105,.74],
   [-1.12,-.015,1.39,1.049,.77],[-1.761,1.301,.658,.724,.78],[-.542,-1.62,.231,.179,.86],
   [.48,-1.71,.89,.395,.87],[1,-1.422,.24,.137,.74],[1.776,-1.39,.32,.49,.59],
   [1.435,-.953,.227,.177,.67],[-1.722,-1.481,.397,.38,.38],[.53,1.67,.37,.31,.37],
@@ -181,7 +184,10 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
   for(const [m,meshes] of sets){
    if(meshes.length<2)continue
    const inv=root.matrixWorld.clone().invert()
-   const gs=meshes.map(o=>(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).applyMatrix4(inv.clone().multiply(o.matrixWorld)))
+   // The textile panels and cords already share vertices. Expanding them
+   // to triangle soup needlessly duplicates the weave, seam and tint.
+   const indexed=root===bed&&meshes.every(o=>o.geometry.index!==null)
+   const gs=meshes.map(o=>(o.geometry.index&&!indexed?o.geometry.toNonIndexed():o.geometry.clone()).applyMatrix4(inv.clone().multiply(o.matrixWorld)))
    const merged=mergeGeometries(gs)
    if(merged){attach(root,merged,m,0,0,0);meshes.forEach(o=>{o.removeFromParent();o.geometry.dispose()})}
    gs.forEach(g=>g.dispose())

@@ -76,7 +76,7 @@
  box-shadow:0 12px 35px #0007,0 2px 6px #0004,inset 0 1px #ffffff0f;
  animation:medal-arrive 3.6s cubic-bezier(.16,.84,.28,1) both;
 }
-.medal-alert:not([popover]),.medal-alert:popover-open{display:flex;align-items:center;gap:14px}
+.medal-alert:is(:not([popover]),:popover-open){display:flex;align-items:center;gap:14px}
 .medal-alert::backdrop{background:none;backdrop-filter:none;pointer-events:none}
 .medal-alert::before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(circle at 32px 50%,var(--medal),transparent 62%);opacity:.14}
 .medal-alert::after{content:'';position:absolute;bottom:0;left:8%;width:84%;height:2px;background:var(--medal);opacity:.8;transform-origin:left;animation:medal-life 3.4s linear both}

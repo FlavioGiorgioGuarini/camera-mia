@@ -62,7 +62,8 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
  button(panel,copy.mute,silence)
  const midi=el(panel,'div','kl-row')
  const connect=button(midi,copy.connect,plug)
- const ports=el(midi,'select');ports.hidden=true;ports.setAttribute('aria-label','MIDI')
+ const ports=el(midi,'select');ports.hidden=true;ports.setAttribute('aria-label',copy.connect)
+ ports.dir='auto'
  const status=el(root,'div','kl-status');status.setAttribute('role','status')
  const zones=el(root,'div','kl-zones')
  zones.setAttribute('role','group');zones.setAttribute('aria-label',copy.zones[3])
@@ -134,7 +135,7 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
    if(result==='blocked'||result==='unsupported'){
     unplug();status.textContent=result==='blocked'?copy.denied:copy.unsupported
    }else status.textContent=result==='missing'?copy.waiting:''
-  })
+  },copy.waiting,()=>connect.focus())
  }
  function preset(delta=0){
   touches.clear()

@@ -51,8 +51,15 @@ export function mountDyson(table:T.Group,model:Promise<T.Group|undefined>,lite:b
  })
  let drive=0,phase=0
  function update(dusk:number,running:boolean,dt:number){
-  drive=reduced?Number(running):T.MathUtils.damp(drive,Number(running),running?3.5:5.2,dt)
-  if(!reduced&&drive>.001)phase=(phase+Math.min(dt,.1)*drive*1.04)%(Math.PI*2)
+  if(reduced)drive=Number(running)
+  else if(dt>0){
+   // Integrate the whole exponential spin-up/coast interval. Sampling its
+   // end speed over the full frame advances the motor too far at low FPS.
+   const step=Math.min(dt,.1),rate=running?3.5:5.2,previous=drive
+   drive=T.MathUtils.damp(drive,Number(running),rate,step)
+   if(!running&&drive<.001)drive=0
+   phase=(phase+1.04*(Number(running)*step+(previous-drive)/rate))%(Math.PI*2)
+  }
   if(swivel)swivel.rotation.y=reduced?0:Math.sin(phase)*.61
   if(led)led.color.setRGB(.015+drive*.08,.024+drive*(1.15+dusk*.32),.036+drive*.88)
  }

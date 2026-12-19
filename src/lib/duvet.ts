@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {cottonFinish,dressPanel} from './cotton.ts'
 
 // All measurements are in metres, relative to the upper face of the mattress.
 // A signed cross-section lets the cotton double back on itself along the
@@ -8,19 +9,21 @@ const fall=(d:number)=>exp(-d*d)
 const ramp=(a:number,b:number,x:number)=>T.MathUtils.smoothstep(x,a,b)
 
 type Point=(u:number,v:number,p:T.Vector3)=>number
-function fabric(cols:number,rows:number,form:Point,sx:number,sy:number){
+function fabric(cols:number,rows:number,form:Point,sx:number,sy:number,reverse=false){
  const g=new T.PlaneGeometry(1,1,cols,rows),p=g.attributes.position
- const tint=new T.BufferAttribute(new Float32Array(p.count*3),3)
+ const shade=new Float32Array(p.count)
  const hit=new T.Vector3()
  for(let n=0;n<p.count;n++){
   const u=(n%(cols+1))/cols,v=Math.floor(n/(cols+1))/rows
-  const shade=Math.max(.16,form(u,v,hit))
+  shade[n]=Math.max(.16,form(u,v,hit))
   p.setXYZ(n,hit.x,hit.y,hit.z)
-  g.attributes.uv.setXY(n,u*sx,v*sy)
-  tint.setXYZ(n,shade,shade*(.958+.042*shade),shade*(.896+.104*shade))
  }
- g.setAttribute('color',tint)
+ if(reverse){
+  const ix=g.index!.array
+  for(let i=0;i<ix.length;i+=3){const a=ix[i];ix[i]=ix[i+1];ix[i+1]=a}
+ }
  g.computeVertexNormals()
+ dressPanel(g,shade,sx,sy)
  return g
 }
 
@@ -37,11 +40,8 @@ function sample(k:number,column:number){
  return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*b-3*c+d-a)))
 }
 
-export function bedding(bed:T.Group,lite:boolean,ivory:T.MeshStandardMaterial,sheet:T.MeshStandardMaterial){
- const silk=ivory.clone(),cotton=sheet.clone(),cord=sheet.clone()
- silk.side=cotton.side=T.DoubleSide
- silk.vertexColors=cotton.vertexColors=true
- silk.normalScale.set(.27,.27);cotton.normalScale.set(.26,.26)
+export function bedding(bed:T.Group,lite:boolean,ivory:T.MeshStandardMaterial,sheet:T.MeshStandardMaterial,floor=-.514){
+ const silk=cottonFinish(ivory,lite),cotton=cottonFinish(sheet,lite),cord=sheet.clone()
  cord.color.setHex(0xcbbca6)
  function sew(parent:T.Group,g:T.BufferGeometry,m:T.Material,name:string){
   const piece=new T.Mesh(g,m)
@@ -51,7 +51,10 @@ export function bedding(bed:T.Group,lite:boolean,ivory:T.MeshStandardMaterial,sh
  }
  function pipe(parent:T.Group,list:T.Vector3[],r:number,closed=false){
   const line=new T.CatmullRomCurve3(list,closed)
-  sew(parent,new T.TubeGeometry(line,list.length,r,lite?4:6,closed),cord,'cotton binding')
+  const tube=new T.TubeGeometry(line,list.length,r,lite?4:6,closed)
+  const {uv}=tube.attributes,length=line.getLength()
+  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*length*.76,uv.getY(i)*2*PI*r*.76)
+  sew(parent,tube,cord,'cotton binding')
  }
  const hem=(parent:T.Group,form:Point,edge:number)=>{
   const points=[]
@@ -89,7 +92,11 @@ export function bedding(bed:T.Group,lite:boolean,ivory:T.MeshStandardMaterial,sh
   const h=loft*(.31+.69*tucked)-.029*fall((r+.452)/.171)*mid+roll*(.035*sin(r*6.4+1)+.022*cos(r*10.4))+
     (1-.7*skirt)*(bulk*(.19+.81*tucked)+pleats*(1-.26*mid))-.895*sag-.055*skirt*foot+.02*skirt*sin(r*21+side*2)
   const tilt=.02*sin(18*r+2.7*side)+.013*sin(30*r-14*side)
-  out.set(x+foot*(.013*sin(18*z+2*r)+.021*cos(10*z)+tiny),h,z+skirt*tilt+.015*sin(r*13+z*2)+.007*cos(26*r+4*z))
+  // Turn the two hanging corners outwards as the piping brushes the floor.
+  // Ease over 8 cm of cloth to keep both position and tangent continuous.
+  const depth=max(0,floor+.007+.04-h)
+  const fold=depth<.08?depth*depth/.16:depth-.04
+  out.set(x+foot*(.013*sin(18*z+2*r)+.021*cos(10*z)+tiny)+fold*.9,h+fold,z+skirt*tilt+.015*sin(r*13+z*2)+.007*cos(26*r+4*z))
   const tuck=.57+.43*tucked
   return (sample(k,2)*(1-turn)+.92*turn)*tuck*(.94+pleats*2.7+tiny*4-.19*trough-.13*crush)*(1-.18*foot)
  }
@@ -137,12 +144,7 @@ export function bedding(bed:T.Group,lite:boolean,ivory:T.MeshStandardMaterial,sh
   }
   const n=lite?22:42,h=lite?32:60,upper=panel(1)
   for(const sign of [-1,1]){
-   const g=fabric(n,h,panel(sign),.53,.81)
-   if(sign<0){
-    const ix=g.index!.array
-    for(let i=0;i<ix.length;i+=3){const a=ix[i];ix[i]=ix[i+1];ix[i+1]=a}
-    g.computeVertexNormals()
-   }
+   const g=fabric(n,h,panel(sign),.53,.81,sign<0)
    sew(pillow,g,seed===3?cotton:silk,'washed pillowcase')
   }
   const rim=[]
