@@ -23,6 +23,34 @@ for(const fps of [30,60,120])for(const speed of [2.27,2.67])for(const s of [-1,1
  }
 }
 assert(contacts>600)
+// Every point on the visible back of the pelvis above the hem must sit
+// inside the coat, also during turns, sway and the change to standing.
+for(const high of [false,true]){
+ const scene=new T.Scene(),audience=theatreAudience(scene,high)
+ const coat=scene.getObjectByName('IX · Lettori'),joint=scene.getObjectByName('IX · Articolazioni')
+ const invert=new T.Matrix4(),hip=new T.Matrix4(),v=new T.Vector3()
+ const points=joint.geometry.getAttribute('position')
+ const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-1))
+ const shell=new T.Mesh(coat.geometry,new T.MeshBasicMaterial({side:T.DoubleSide}))
+ const hits=[]
+ for(let frame=0;frame<84;frame++){
+  audience('incident',frame/12,false,frame/12)
+  assert.equal(joint.count,coat.count*6)
+  for(let i=0;i<coat.count;i++){
+   coat.getMatrixAt(i,invert)
+   joint.getMatrixAt(i*6,hip)
+   hip.premultiply(invert.invert())
+   for(let p=0;p<points.count;p++){
+    v.fromBufferAttribute(points,p).applyMatrix4(hip)
+    if(v.z>=0||v.y<-.099)continue
+    hits.length=0
+    ray.ray.origin.copy(v)
+    shell.raycast(ray,hits)
+    assert(hits.length,`exposed waist ${i} at ${frame}`)
+   }
+  }
+ }
+}
 for(const reduced of [false,true]){
  const scene=new T.Scene(),audience=theatreAudience(scene,false,reduced)
  const shoes=scene.getObjectByName('IX · Scarpe'),shadows=scene.getObjectByName('IX · Appoggi')

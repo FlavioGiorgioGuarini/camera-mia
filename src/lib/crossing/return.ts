@@ -1,4 +1,5 @@
 import {earthSeam} from './return-earth'
+import {returnAtmosphere} from './return-atmosphere'
 import {award} from '../awards-game'
 import {visitors} from './visitors'
 import {consoleReach} from './night-reach'
@@ -26,6 +27,7 @@ function earthRepair(w:World){
  }
 }
 
+const steeringThreshold=.22
 // One luminous strip per side of the cabin. The tabs follow the same target
 // direction, course and repair fraction as the controls and HUD.
 function helm(attic:T.Group,s:number){
@@ -45,13 +47,19 @@ function helm(attic:T.Group,s:number){
   key(21+i,-.82+.104*Math.cos(a),.544+.104*Math.sin(a),.052,.036,-a)
  }
  for(let i=0;i<6;i++)key(29+i,-.21+.068*(i%3),.52+(i<3?-1:1)*.063*(1-(i%3)*.33),.062,.04)
+ let previous=-1
  return {panel,show(phase:number,dir:number,course:number,charge:number,voice:number){
-  const called=phase===1&&dir===s,correct=course*s>.25
+  const called=phase===1&&dir===s,correct=course*s>=steeringThreshold
+  const level=phase===2?Math.round(21*charge):phase===1?11+Math.round(course*s*10):Math.ceil(4+voice*16)
+  const dial=phase===2?Math.ceil(charge*8):0
+  const key=level*36+dial*4+Number(called)*2+Number(correct)
+  if(key===previous)return
+  previous=key
   for(let i=0;i<21;i++){
-   const on=phase===2?i<Math.round(21*charge):phase===1?i<11+Math.round(course*s*10):i<4+voice*16
+   const on=i<level
    bars.setColorAt(i,color.copy(called&&!correct?warm:ice).multiplyScalar(on?.81:.105))
   }
-  for(let i=0;i<8;i++)bars.setColorAt(21+i,color.copy(ice).multiplyScalar(phase===2&&i<charge*8?.98:.21))
+  for(let i=0;i<8;i++)bars.setColorAt(21+i,color.copy(ice).multiplyScalar(i<dial?.98:.21))
   for(let i=29;i<35;i++)bars.setColorAt(i,color.copy(correct?ice:warm).multiplyScalar(called?.95:.085))
   bars.instanceColor!.needsUpdate=true
  }}
@@ -66,9 +74,11 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
  town.visible=false
  c.far=2450;c.updateProjectionMatrix()
  stars(space,w.high)
- const seam=earthSeam(w.high)
- const earth=planet(space,false,w.high,seam);earth.sphere.position.set(0,0,-133);earth.split(1)
+ const detail=w.high&&!w.touch
+ const seam=earthSeam(detail)
+ const earth=planet(space,false,detail,seam);earth.sphere.position.set(0,0,-133);earth.split(1)
  const sun=put(space,new T.DirectionalLight(0xffead8,3),15,8,7)
+ returnAtmosphere(earth.sphere,detail,sun.position,seam.air)
  put(space,new T.HemisphereLight(0xb9c9ff,0xd58455,.51))
  flare(space,0xb7d2ff,72,48,-217,158)
  const black=ship(space);black.position.set(53,0,-112)
@@ -90,14 +100,19 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
  const consoleLight=put(attic,new T.PointLight(0x8ab2f7,7,5),0,.41,.13)
  const turns=[1,-1,1,-1]
  const cold=new T.Color(0x8ab2f7),whole=new T.Color(0x98f1da)
- let shoulder=0
+ let shoulder=0,approachAge=0,diveAge=0,flightProgress=0
  const rings=Array.from({length:7},(_,i)=>{
   const ring=mesh(space,new T.TorusGeometry(2,.032,5,50),i%2?led:silver)
   ring.visible=false // A land checkpoint skips the cockpit update.
   return ring
  })
- // The land checkpoint can also start the dive directly in portrait.
- let entryZ=c.aspect<1?-201:-133,frameZ=c.aspect<1?2.16:.32,entrySpeed=0
+ // Fit both separated limbs on exceptionally narrow screens. A land
+ // checkpoint may enter the dive without passing through the cockpit.
+ function entryDistance(){
+  const slope=Math.max(.08,c.aspect*Math.tan(c.fov*Math.PI/360)*.94)
+  return Math.max(c.aspect<1?201:133,50.82*Math.hypot(1,1/slope)+10/slope+7.2)
+ }
+ let entryZ=-entryDistance(),frameZ=c.aspect<1?2.16:.32,entrySpeed=0
  const start=resume?.land?3:resume?.earth?2:0
  let phase=start,time=0,charge=0,side=0,count=0,dodges=0,started=false
  const repair=earthRepair(w)
@@ -112,24 +127,30 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
   time+=f.dt
   const enter=!started;started=true
   w.driving=phase===1
+  if(phase<=3)seam.advance(f.dt,w.reduced,w.mild)
   if(phase<=2){
    if(enter&&phase===0)w.line('save',5)
+   if(phase===1){
+    side=limit(side+f.dt*f.right*2.26,-1,1)
+    if(!w.reduced)flightProgress+=f.dt/(w.mild?14.8:10.52)
+   }
    if(phase===2)charge=repair(f,time,charge,enter)
    const portrait=c.aspect<1
    const frame=portrait?2.16:.32
    c.position.set(0,0,frame);c.lookAt(0,0,-10)
    // No indefinite approach when the player puts the controls down.
    const moving=phase===2&&!w.reduced
-   const approach=moving?Math.tanh(time/12):0
-   entryZ=-133-(portrait?68:0)+7.2*approach
+   if(moving)approachAge+=f.dt
+   const approach=Math.tanh(approachAge/12)
+   entryZ=-entryDistance()+7.2*approach
    frameZ=frame
    entrySpeed=moving?.6*(1-approach*approach):0
    earth.sphere.position.z=entryZ
    earth.sphere.rotation.z=.13
-   seam.advance(f.time,w.reduced,w.mild)
-   const drift=w.reduced?0:time
-   black.rotation.y=w.reduced?0:f.time*.88
-   black.position.z=-45;black.position.x=phase===1?ease(drift,0,8)*-61+34:27
+   // The steering timer restarts at each cue. The ship crosses only once.
+   const drift=seam.air.flow.value
+   black.rotation.y=drift*.88
+   black.position.z=-45;black.position.x=27-54*ease(flightProgress,0,1)
    black.position.y=8+Math.sin(drift)*2;black.scale.setScalar(phase===1?3.5:1.55)
    const dir=turns[count]??0
    shoulder=T.MathUtils.damp(shoulder,Number(phase===1),8,f.dt)
@@ -158,12 +179,11 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
     w.hud(t[0],t[1])
     if(time>=6||f.pressed||f.skip){w.line('',0);change(1)}
    }else if(phase===1){
-    side=limit(side+f.dt*f.right*2.26,-1,1)
     if(!w.reduced)c.rotateZ(-.13*side)
     const span=w.mild?3.7:2.63
     w.hud(t[1]+' · '+(count+1)+'/4',(dir>0?'→':'←')+'   '+Math.max(0,span-time).toFixed(1)+' s')
     if(time>=span){
-     if(side*dir<.22){w.hurt(w.mild?130:328);w.sound('impact')}
+     if(side*dir<steeringThreshold){w.hurt(w.mild?130:328);w.sound('impact')}
      else{
       w.sound('rush',dir)
       if(w.hp>0)award('evade',++dodges)
@@ -179,14 +199,15 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
    }
   }else if(phase===3){
    if(enter){w.line('echo',5);w.music('adriatic')}
-   const motion=w.reduced?0:time,dive=ease(motion,0,4.52)
+   if(!w.reduced)diveAge+=f.dt
+   const motion=diveAge,dive=ease(motion,0,4.52)
    earth.split(0);attic.visible=black.visible=false
    // Match both position and closing speed at the last frame of the repair.
    // Preserve the original arrival radius, orientation and handoff time.
    earth.sphere.position.z=T.MathUtils.lerp(entryZ,-51,dive)+entrySpeed*motion*(1-limit(motion/4.52,0,1))**2
    earth.sphere.rotation.z=.13
    earth.sphere.rotation.y=.4*ease(motion,0,1.3)+dive*.84
-   sun.position.x=10+dive*12
+   sun.position.x=15+dive*7
    c.position.set(0,0,frameZ*(1-dive));c.lookAt(0,0,-1)
    if(time>4.5||f.skip)change(4)
    w.hud(t[4],'41°08′ N  ·  16°52′ E')

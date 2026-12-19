@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {BariLight,lightStreet} from './bari-light.ts'
 
 // Geographic layer in public/bari/bari.json, © OpenStreetMap contributors (ODbL).
 // X east, Z south. Footprints use decimetres, route and elevations use metres.
@@ -43,13 +44,14 @@ function stoneMaterial(){
       vec3 n=abs(cross(dFdx(vBari),dFdy(vBari)));
       vec2 p=n.y>max(n.x,n.z)?vBari.xz:vec2(n.x>n.z?vBari.z:vBari.x,vBari.y);
       p*=vec2(1.34,2.77);
+      float footprint=max(fwidth(p.x),fwidth(p.y));
       p.x+=mod(floor(p.y),2.)*.5;
       vec2 cell=abs(fract(p)-.5);
       float wear=fract(sin(dot(floor(p),vec2(41.8,53.27)))*3273.72);
       float grain=fract(sin(dot(floor(p*34.),vec2(19.2,73.1)))*824.39);
-      float aspect=1.-smoothstep(.06,.48,fwidth(p.y));
+      float aspect=1.-smoothstep(.06,.48,footprint);
       float grout=smoothstep(.467,.498,max(cell.x,cell.y));
-      diffuseColor.rgb*=.872+.17*wear+aspect*(.13*(grain-.5)-.26*grout);
+      diffuseColor.rgb*=.957+aspect*(.17*(wear-.5)-.26*grout)+.13*(grain-.5)*(1.-smoothstep(.014,.054,footprint));
       diffuseColor.rgb*=.66+.34*smoothstep(-.02,1.8,vBari.y+.28*wear);`)
   }
   return m
@@ -90,7 +92,9 @@ class Atelier{
   shape:ReturnType<typeof geometries>
   local=new T.Matrix4()
   area=''
-  constructor(public root:T.Group,public high:boolean){this.shape=geometries(high)}
+  root:T.Group
+  high:boolean
+  constructor(root:T.Group,high:boolean){this.root=root;this.high=high;this.shape=geometries(high)}
   at(area:string,x=0,z=0,yaw=0){
     this.area=area
     this.local.makeRotationY(yaw).setPosition(x,0,z)
@@ -474,32 +478,72 @@ function masonry(){
   m.onBeforeCompile=s=>{
     s.vertexShader='varying vec2 bUV;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nbUV=uv;')
     s.fragmentShader='varying vec2 bUV;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-      vec2 p=fract(bUV);
-      float noise=fract(sin(dot(floor(bUV),vec2(12.,32.9)))*1703.5);
-      float fine=fract(sin(dot(floor(bUV*67.),vec2(56.,38.1)))*733.8);
-      float cam=1.-smoothstep(.085,.45,fwidth(bUV.y));
+      vec2 pixel=fwidth(bUV);
+      float footprint=max(pixel.x,pixel.y);
+      float surfaceRoughness=roughness;
+      #ifdef USE_AOMAP
+        vec2 stretch=fwidth(vStreet.xz);
+        float grainWeight=1.-smoothstep(.024,.081,max(stretch.x,stretch.y));
+      #endif
       if(bUV.y<0.){
-        vec2 tile=bUV*vec2(1.7,2.7);
-        tile.x+=.5*mod(floor(tile.y),2.);
-        vec2 gap=abs(fract(tile)-.5);
-        float slab=fract(sin(dot(floor(tile),vec2(23.72,31.57)))*847.12);
-        diffuseColor.rgb*=.91+cam*(.16*(slab-.5)+.158*(fine-.5)-.28*smoothstep(.467,.5,max(gap.x,gap.y)));
-      }else{
-        float f=abs(p.x-.5);
-        diffuseColor.rgb*=.86+fine*.109-.211*smoothstep(.88,.96,p.y);
-        diffuseColor.rgb*=.63+.37*smoothstep(.01,.38,bUV.y);
-        if(f<.316&&p.y>.132&&p.y<.85){
-          diffuseColor.rgb*=.71;
-          if(f>.18&&noise<.41)diffuseColor.rgb=vec3(.039,.081,.072)*(.65+.45*fract(p.y*26.));
-          if(f<.182&&p.y<.794&&p.y>.186){
-            diffuseColor.rgb=vec3(.022,.028,.033);
-            if(f>.016&&abs(p.y-.556)>.021&&noise>.706){
-              totalEmissiveRadiance+=vec3(.59,.325,.125)*(.62+.31*noise);
+        #ifdef USE_AOMAP
+          if(bUV.y < -3072.){
+            float aggregate=fract(sin(dot(floor(vStreet.xz*26.),vec2(29.3,12.5)))*847.16);
+            float grit=(aggregate-.5)*grainWeight;
+            if(bUV.y < -5120.){
+              diffuseColor.rgb*=.92+.19*grit;
+              surfaceRoughness=.57;
+            }else{
+              float side=abs(bUV.x);
+              float tyre=1.-smoothstep(.026,.148,abs(abs(side-.5)-.223));
+              float gutter=smoothstep(.84,1.,side);
+              diffuseColor.rgb*=vec3(.86,.91,1.)*(.92+.34*grit-.148*tyre-.31*gutter);
+              surfaceRoughness=.79-.215*tyre+.115*grit;
             }
-          }
-          if(p.y<.187&&f<.234)diffuseColor.rgb=vec3(.49,.413,.321);
+          }else
+        #endif
+        {
+          vec2 tile=bUV*vec2(1.7,2.7);
+          tile.x+=.5*mod(floor(tile.y),2.);
+          vec2 gap=abs(fract(tile)-.5);
+          float slab=fract(sin(dot(floor(tile),vec2(23.72,31.57)))*847.12);
+          float cam=1.-smoothstep(.046,.235,footprint);
+          float aa=clamp(footprint*1.1,.009,.085);
+          float joint=smoothstep(.481-aa,.481+aa,max(gap.x,gap.y));
+          diffuseColor.rgb*=.91+cam*(.19*(slab-.5)-.39*joint);
+          surfaceRoughness=.72+cam*(.12*(slab-.5)+.16*joint);
         }
-      }`)
+      }else{
+        vec2 p=fract(bUV);
+        float noise=fract(sin(dot(floor(bUV),vec2(12.,32.9)))*1703.5);
+        float f=abs(p.x-.5),aa=clamp(footprint*.57,.003,.055);
+        float detail=1.-smoothstep(.09,.774,footprint);
+        diffuseColor.rgb*=.92-detail*(.185*smoothstep(.85,.96,p.y)+.11*(1.-smoothstep(.12,.27,p.y)));
+        diffuseColor.rgb*=.63+.37*smoothstep(.01,.38,bUV.y);
+        if(f<.36&&p.y>.07&&p.y<.91&&detail>.0){
+          float depth=max(f-.207,abs(p.y-.49)-.328);
+          float reveal=1.-smoothstep(-aa,aa,depth);
+          float shade=1.-smoothstep(.0,.108,depth);
+          float glass=1.-smoothstep(-aa,aa,max(f-.174,abs(p.y-.49)-.293));
+          float pane=glass*smoothstep(.014-aa,.014+aa,f)*smoothstep(.017-aa,.017+aa,abs(p.y-.556));
+          vec3 wall=diffuseColor.rgb*(1.-.33*shade);
+          vec3 frame=vec3(.31,.245,.18)*(.68+.32*smoothstep(.627,.867,p.y));
+          vec3 sky=mix(vec3(.016,.022,.03),vec3(.086,.126,.159),p.y);
+          vec3 bay=mix(wall,frame,reveal);
+          bay=mix(bay,vec3(.029,.032,.029),glass);
+          bay=mix(bay,sky*(1.-.62*smoothstep(.58,.8,p.y)),pane);
+          if(noise<.46){
+            float shutters=1.-smoothstep(-aa,aa,max(abs(f-.251)-.057,abs(p.y-.49)-.304));
+            float slats=(fract(p.y*26.)-.5)*(1.-smoothstep(.012,.053,footprint));
+            bay=mix(bay,vec3(.039,.081,.072)*(.87+.49*slats),shutters);
+          }
+          float sill=1.-smoothstep(-aa,aa,max(f-.241,abs(p.y-.154)-.029));
+          bay=mix(bay,vec3(.55,.454,.325),sill);
+          diffuseColor.rgb=mix(diffuseColor.rgb,bay,detail);
+          surfaceRoughness-=.54*detail*pane;
+          if(noise>.706)totalEmissiveRadiance+=vec3(.59,.325,.125)*(.62+.31*noise)*pane*detail;
+        }
+      }`).replace('#include <roughnessmap_fragment>','float roughnessFactor=surfaceRoughness;')
   }
   return m
 }
@@ -516,8 +560,9 @@ class Masonry{
   block(p:T.Vector2[],h:number,c:T.Color,low=0){
     this.floor(p,h,c.clone().multiplyScalar(.69))
     if(low)this.floor(p,low,c.clone().multiplyScalar(.43))
+    const seed=Math.abs(Math.floor(p[0].x*13+p[0].y*7))%131
     for(let i=0;i<p.length;i++){
-      const l=p[i],r=p[(i+1)%p.length],u=41*(i%47),w=Math.max(1,Math.round(l.distanceTo(r)/3.41)),v=Math.max(1,Math.round((h-low)/3.61))
+      const l=p[i],r=p[(i+1)%p.length],u=seed+41*(i%47),w=Math.max(1,Math.round(l.distanceTo(r)/3.41)),v=Math.max(1,Math.round((h-low)/3.61))
       this.vertex(l,low,c,u,0);this.vertex(r,low,c,u+w,0);this.vertex(l,h,c,u,v)
       this.vertex(r,low,c,u+w,0);this.vertex(r,h,c,u+w,v);this.vertex(l,h,c,u,v)
     }
@@ -900,6 +945,7 @@ function piazza(a:Atelier,data:Data){
 function towns(a:Atelier,data:Data,path:Waypoint[],streetView:boolean){
   const features=random(291064),heights:number[]=[]
   const rng=random(665617),mat=masonry(),ground=new Masonry(),blocks=new Map<string,Masonry>()
+  const light=streetView?new BariLight(a.high):undefined
   for(const p of data.land)ground.floor(unpack(p),-.031,hue(0xb7aa95))
   for(const p of data.piers)ground.floor(unpack(p),-.05,hue(0xa18a76))
   for(const p of data.green)ground.floor(unpack(p),-.016,hue(0x536045))
@@ -916,13 +962,19 @@ function towns(a:Atelier,data:Data,path:Waypoint[],streetView:boolean){
       const l=path[i-1],r=path[i],g=sector(l),h=-.013+.0001*row[0]
       const axis=r.clone().sub(l).normalize(),off=new T.Vector2(axis.y,-axis.x).multiplyScalar(cavour?4.04:row[0]/20)
       const u=l.clone().add(off),v=l.clone().sub(off),q=r.clone().add(off),t=r.clone().sub(off)
-      for(const pt of [u,v,q,v,t,q])g.vertex(pt,h,c)
+      // The old stone pavement used the same UVs on asphalt and paint.
+      // Record signed kerb distance for tyre wear, leaving alleys in stone.
+      for(const pt of [u,v,q,v,t,q]){
+        if(streetView&&row[0]>=60)g.vertex(pt,h,c,pt===u||pt===q?1:-1,-4096)
+        else g.vertex(pt,h,c)
+      }
       if(!cavour||r.distanceTo(l)<10)continue
       const len=r.distanceTo(l),paint=hue(0xd0c8b3)
       function stripe(x:number,z:number,width:number,length:number){
         for(const [a,b] of [[1,-1],[-1,-1],[1,1],[-1,-1],[-1,1],[1,1]]){
           const pt=l.clone().addScaledVector(axis,z+b*length*.5).addScaledVector(off,(x+a*width*.5)/4.04)
-          g.vertex(pt,.001,paint)
+          if(streetView)g.vertex(pt,.001,paint,0,-6144)
+          else g.vertex(pt,.001,paint)
         }
       }
       for(const side of [-1,1])stripe(3.84*side,len/2,.095,len-.8)
@@ -935,10 +987,17 @@ function towns(a:Atelier,data:Data,path:Waypoint[],streetView:boolean){
     const pts=unpack(row,1),h=row[0]||(pts[0].y>454?14:7)+Math.floor(rng()*4)*3.1
     const c=hue(plaster[Math.floor(rng()*plaster.length)])
     sector(pts[0]).block(pts,h,c)
+    light?.block(pts,h)
     heights.push(h);frontage(a,path,pts,h,features)
     if(streetView&&pts.some(p=>p.x<-16&&p.x>-57&&p.y>=7&&p.y<=9))squareFront(a,pts,h)
   }
   data.bridge.forEach((row,id)=>coveredPassage(a,path,unpack(row,1),row[0],id))
+  if(light){
+    light.block(unpack(data.special['417998763']),16)
+    light.block(unpack(data.special['418005660']),18.6)
+    const map=light.bake()
+    for(const surface of [mat,a.mat.stone,a.mat.paint,a.mat.metal])lightStreet(surface,map)
+  }
   for(const [key,g] of blocks)g.end(a.root,mat,'Bari · '+key)
   ground.end(a.root,mat,'Bari · terra')
   coast(a,data,heights)
@@ -1015,6 +1074,10 @@ export async function bariMap(root:T.Group,high:boolean,figure?:Figure,streetVie
   const response=await fetch(base+(base.endsWith('/')?'':'/')+'bari/bari.json')
   if(!response.ok)throw new Error('Bari OSM '+response.status)
   const data:Data=await response.json()
+  return buildBari(root,data,high,figure,streetView)
+}
+
+export function buildBari(root:T.Group,data:Data,high:boolean,figure?:Figure,streetView=false){
   const route:Waypoint[]=data.route.map(([x,z,name])=>({x,z,name}))
   let distance=0
   for(let i=1;i<route.length;i++)distance+=Math.hypot(route[i].x-route[i-1].x,route[i].z-route[i-1].z)

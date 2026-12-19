@@ -6,10 +6,11 @@ import {theatrePlaza} from './theatre-plaza'
 import {theatreHall} from './theatre-hall'
 import {foyer} from './theatre-foyer'
 import {theatreAudience} from './theatre-audience'
-import {aperture,contacts} from './theatre-portal.ts'
+import {aperture,contacts,gateClock} from './theatre-portal.ts'
 import {theatreVisions} from './theatre-visions'
 import {theatrePlayers} from './theatre-players'
 import {theatreScore} from './theatre-score'
+import {theatreFoley} from './theatre-foley'
 import {theatreFragments} from './theatre-fragments'
 import {guide} from './theatre-guide'
 import {theatreCamera} from './theatre-camera'
@@ -56,6 +57,7 @@ export function create(w:World,resume?:unknown):Level{
  const cueAt=(phase:Phase,at:number)=>(w.audio?.italianCast?.()?originalCues:localCues)(phase,at)
  const pace=(p:Phase,age:number)=>cueAt(p,age)?.pace??1
  const game=performanceState(resume,pace),s=game.state,score=theatreScore(w.audio,w)
+ const foley=theatreFoley(w)
  const overlay=theatreHud(w,s,copy)
  const shell=w.ui?.parentElement
  const outside=new T.Group(),inside=new T.Group()
@@ -131,7 +133,7 @@ export function create(w:World,resume?:unknown):Level{
   scene.background=street?skyColor:night
   if(!inside.visible)return
   const time=w.reduced?0:breath
-  hall(time,daylight,aperture(p,age),w.reduced?0:age);lobby(time)
+  hall(time,daylight,aperture(p,age),w.reduced?0:gateClock(p,age,s.remaining));lobby(time)
   visions(p,age,s.found,insert,Math.min(1,insertAge/.62),s.remaining,cue,voice)
   shards(p,age,s.found,near,w.reduced)
  }
@@ -142,7 +144,7 @@ export function create(w:World,resume?:unknown):Level{
   const cue=cueAt(p,age)
   const voice=cue&&cue.speaker!=='maskLeft'&&cue.speaker!=='maskRight'?
    w.audio?.linePower?.(cue.key)??articulation(cue,age):0
-  crowd(p,age,empty,audienceTime,cue?.speaker==='stalls'?voice:0,frustum,w.mild,aftermath)
+  crowd(p,age,empty,audienceTime,cue?.speaker==='stalls'?voice:0,frustum,w.mild,aftermath,gateClock(p,age,s.remaining))
   const music=p==='concert'?age:p==='seat'||p==='foyer'?0:p==='resolve'?Math.max(0,age-8):15
   players(music,p,age,!empty,cue,voice,frustum)
  }
@@ -285,11 +287,9 @@ export function create(w:World,resume?:unknown):Level{
    // A restored checkpoint must not replay old impacts together.
    const crossed=(at:number)=>lastAge<at&&age>=at&&age-at<.42
    if(crossed(contacts[1]-.85))w.sound('rush')
-   const pan=w.reduced||w.mild?0:.32
-   if(!w.mild&&crossed(contacts[1]))w.sound('impact',-pan)
-   if(!w.mild&&crossed(contacts[0]))w.sound('impact',pan)
    if(crossed(7.36))w.sound('pulse')
   }
+  foley.tick(s.phase,age)
   lastAge=age
   speech(age);hud(age);render(age)
   score.tick(s.phase,age,s.remaining,s.found.size,found,pace(s.phase,age))
@@ -309,11 +309,11 @@ export function create(w:World,resume?:unknown):Level{
    if(!active)return
    active=false;game.advance(performance.now());game.pause()
    if(last&&s.phase!==last)transition()
-   stepX=stepZ=0;speed=3.4;save();score.pause()
+   stepX=stepZ=0;speed=3.4;save();score.pause();foley.pause()
   },
   dispose(){
    if(last==='concert')window.dispatchEvent(new CustomEvent('cm:concert',{detail:false}))
-   score.dispose();overlay.dispose()
+   score.dispose();foley.dispose();overlay.dispose()
    shell?.classList.remove('ix-concert','ix-stand')
   }
  }

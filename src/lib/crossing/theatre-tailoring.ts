@@ -9,7 +9,8 @@ const {sin,cos,PI,min,max,sqrt}=Math
 export function jacket(high:boolean){
  const b=new Plate(),n=high?18:14
  b.shell([
-  [-.063,.162,.109],[-.045,.171,.118],[.05,.17,.123],
+  [-.1,.207,.166,-.014],[-.085,.211,.17,-.014],[-.005,.211,.164,-.012],
+  [.065,.191,.14,-.005],
   [.176,.151,.102],[.266,.165,.11,.004],[.355,.191,.122,.006],
   [.404,.199,.119,.003],[.445,.19,.102],[.467,.167,.089],
   [.494,.105,.071],[.506,.081,.064],[.524,.077,.064],[.533,.066,.059,.003]
@@ -24,7 +25,8 @@ export function jacket(high:boolean){
   const tuck=shoulder*(.6*cos(theta*4)-centre)
   p.setZ(i,z+Math.sign(z)*(.005*folds+.009*tuck))
   const collar=y>.495
-  const shade=(collar?.76:y>.488?.38:y<-.05?.51:1)+.14*folds+.18*tuck
+  const seam=z<0&&y<.49?centre:0
+  const shade=(collar?.76:y>.488?.38:y<-.095?.51:1)+.14*folds+.18*tuck-.16*seam
   c.setXYZ(i,shade,shade,shade*(collar?1.09:1))
  }
  g.computeVertexNormals()

@@ -8,6 +8,12 @@ function fault(y:number){
 function shear(geo:T.SphereGeometry){
  const {radius,widthSegments:n,heightSegments:m}=geo.parameters
  const {position:p,uv,normal}=geo.attributes
+ if(radius===50){
+  // Save the distance before shearing so the thermal rim follows the
+  // jagged meridian all the way to both poles.
+  const distance=Float32Array.from({length:p.count},(_,i)=>Math.abs(p.getX(i))/radius)
+  geo.setAttribute('cutDistance',new T.BufferAttribute(distance,1))
+ }
  for(let j=1;j<m;j++){
   const f=fault(Math.cos(j*Math.PI/m))
   for(let i=0;i<=n;i++){
@@ -38,7 +44,10 @@ function strip(rows:number,steps:number,gas:boolean){
    field.push(gas?t:z,y)
    if(i&&j){
     const c=j*(steps+1)+i,b=c-steps-2
-    idx.push(b,b+1,c,b,c,c-1)
+    // The arc faces the pilot along +Z. Its rows run north to south,
+    // unlike the cross sections that span the front and back of the cut.
+    if(gas)idx.push(b,c,b+1,b,c-1,c)
+    else idx.push(b,b+1,c,b,c,c-1)
    }
   }
  }
@@ -163,8 +172,8 @@ export function earthSeam(high:boolean){
     field=uv;
     float a=opening*.15;
     vec3 p=position;
-    p.x=p.x*cos(a)+uv.x*(opening*10.+p.y*sin(a));
-    p.y*=cos(a);
+    // Rotate each endpoint around the same axis as its hemisphere.
+    p.xy=vec2(p.x*cos(a)+uv.x*(opening*10.+p.y*sin(a)),p.y*cos(a)-uv.x*p.x*sin(a));
     gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
    }`
  }))
@@ -174,9 +183,9 @@ export function earthSeam(high:boolean){
   vapour.visible=v>0
   for(const face of faces)face.visible=v>0
  }
- function advance(t:number,reduced:boolean,mild:boolean){
-  shared.flow.value=reduced?0:t
+ function advance(dt:number,reduced:boolean,mild:boolean){
+  if(!reduced)shared.flow.value+=dt*(mild?.5:1)
   shared.energy.value=mild?.54:reduced?.72:1
  }
- return {shear,expose,vapour,open,advance}
+ return {shear,expose,vapour,open,advance,air:{flow:shared.flow,opening:shared.opening,energy:shared.energy}}
 }

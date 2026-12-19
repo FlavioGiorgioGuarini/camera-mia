@@ -4,6 +4,25 @@ import {group,mesh,pigment,neon,shape,flare,line,ease,limit,V,random,tau,put,shi
 import {vision} from './mars-beast'
 import {meter} from './mars-meter'
 import {placeWitness} from './mars-launch'
+
+// Wrap the z translation in the instanced vertex path. Other transforms,
+// normals and the lighting model remain untouched. Reuse the same matrix
+// in the world-space path so future shadow and reflection passes agree.
+function scrolling(material:T.Material,origin:number,period:number){
+ const offset=new T.Vector3(origin,period,0)
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.roadLoop={value:offset}
+  const project=T.ShaderChunk.project_vertex.replace('instanceMatrix','scrollingPose')
+  const world=T.ShaderChunk.worldpos_vertex.replace('instanceMatrix','scrollingPose')
+  shader.vertexShader='uniform vec3 roadLoop;\n'+shader.vertexShader
+   .replace('#include <project_vertex>',`
+    mat4 scrollingPose=instanceMatrix;
+    scrollingPose[3].z=roadLoop.x-mod(roadLoop.x-scrollingPose[3].z-roadLoop.z,roadLoop.y);
+    `+project)
+   .replace('#include <worldpos_vertex>',world)
+ }
+ return (distance:number)=>{offset.z=distance%period}
+}
 export function rider(root:T.Group,high:boolean,soil:Awaited<ReturnType<typeof surface>>){
  const {dragon,lady,animate}=vision(root,high),g=group(root),path=group(g)
  const metal=pigment(0x131320,.64,.31),aqua=neon(0xb3ffff),jade=neon(0x48ed9c)
@@ -29,24 +48,26 @@ export function rider(root:T.Group,high:boolean,soil:Awaited<ReturnType<typeof s
  const readout=meter(bike,metal,rim,aqua,high)
  soil.sky(root)
  const sand=soil.ground.clone()
- sand.displacementMap=null
  const bed=new T.PlaneGeometry(2000,1950)
  const uv=bed.attributes.uv
  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*250,uv.getY(i)*243.75)
  const floor=mesh(path,bed,sand,0,-.01,-266)
+ floor.name='Mars / road'
  floor.rotation.x=-Math.PI*.5
- const rocky=new T.InstancedMesh(soil.rock(high?1:0),soil.basalt,high?1100:480)
+ const rocky=new T.InstancedMesh(soil.rock(high?1:0),soil.basalt.clone(),high?1100:480)
+ rocky.name='Mars / roadside'
+ const advanceRocks=scrolling(rocky.material,18,460)
  path.add(rocky);rocky.frustumCulled=false
  const rand=random(3287),o=new T.Object3D()
- let previous=NaN
- const rocks=Array.from({length:rocky.count},(_,i)=>{
+ for(let i=0;i<rocky.count;i++){
   const x=(i%2?1:-1)*(6.7+rand()**2*154),z=rand()*460,r=.21+rand()**4*18
   o.position.set(x+Math.sign(x)*(7+r*1.83),-r*.23,18-z)
   o.scale.set(Math.min(r,Math.abs(x)*.37),r*1.41,r);o.rotation.set(0,i,i*.31)
   o.updateMatrix();rocky.setMatrixAt(i,o.matrix)
-  return z
- })
- const streaks=new T.InstancedMesh(new T.BoxGeometry(),aqua,120);streaks.frustumCulled=false;path.add(streaks)
+ }
+ const streaks=new T.InstancedMesh(new T.BoxGeometry(),aqua.clone(),120);streaks.frustumCulled=false;path.add(streaks)
+ streaks.name='Mars / lane lights'
+ const advanceLights=scrolling(streaks.material,10,180)
  for(let i=0;i<streaks.count;i++){
   o.position.set((i%2?-1:1)*(5+i%13),.04+i%4*.11,10-(i*28+180)%180)
   o.scale.set(.053,.03,3+i%9*.41);o.rotation.set(0,0,0);o.updateMatrix();streaks.setMatrixAt(i,o.matrix)
@@ -56,9 +77,10 @@ export function rider(root:T.Group,high:boolean,soil:Awaited<ReturnType<typeof s
  lady.position.set(-2.51,0,-11)
  function tick(t:number,ride:boolean,travel:number,lane:number,side:number,s:number,exit:number,reduced:boolean,mach=0,aspect=1){
   readout?.(ride,mach,lane,side,s)
-  floor.position.z=-266+travel%8
-  animate(t,ride?.91:.4)
-  const k=ride?ease(t,0,1.4):0
+  const distance=reduced?0:travel
+  floor.position.z=-266+distance%8
+  animate(reduced?0:t,ride?.91:.4)
+  const k=ride?(reduced?1:ease(t,0,1.4)):0
   bike.position.set(ride?side*3.48:1.04,.37+(reduced?0:.048*Math.sin(t*5)),ride?0:-2.7)
   bike.rotation.y=ride?0:-.7
   bike.rotation.z=reduced?0:-.13*side
@@ -76,20 +98,9 @@ export function rider(root:T.Group,high:boolean,soil:Awaited<ReturnType<typeof s
    v.visible=ride&&exit===0
    v.position.set(lane*3.48,1.64,-(1-s)*76-i*.87)
   })
-  // Every pose except depth is constant. Keep the same seed, orientation,
-  // scale and wrapping distance without rebuilding 1,100 matrices per frame.
-  if(previous!==travel){
-   previous=travel
-   const dz=travel%460,target=rocky.instanceMatrix.array
-   for(let i=0;i<rocks.length;i++)target[i*16+14]=18-(rocks[i]-dz+460)%460
-   rocky.instanceMatrix.needsUpdate=true
-  }
+  advanceRocks(distance)
   streaks.visible=ride&&!reduced
-  if(streaks.visible){
-   const dz=travel%180,target=streaks.instanceMatrix.array
-   for(let i=0;i<streaks.count;i++)target[i*16+14]=10-(i*28-dz+180)%180
-   streaks.instanceMatrix.needsUpdate=true
-  }
+  advanceLights(distance)
  }
  return {tick}
 }

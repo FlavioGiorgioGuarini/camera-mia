@@ -1,0 +1,57 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+
+const root=process.argv[2]||'http://127.0.0.1:4321/camera-mia/'
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
+const issues=[]
+try{
+ for(const reduced of [false,true]){
+  const page=await browser.newPage({locale:'it-IT',viewport:{width:912,height:552},
+   reducedMotion:reduced?'reduce':'no-preference',serviceWorkers:'block'})
+  page.setDefaultTimeout(45000)
+  page.on('pageerror',error=>issues.push(error.message))
+  page.on('response',r=>{if(r.status()>=400)issues.push([r.status(),r.url()])})
+  page.on('console',m=>{if(/GL_INVALID|WebGL: INVALID|Shader Error|context lost/i.test(m.text()))issues.push(m.text())})
+  await page.addInitScript(({reduced,detail})=>{
+   Object.defineProperty(navigator,'connection',{value:{saveData:true}})
+   localStorage.setItem('cm.graphics.1',detail?'cinematic':'low')
+   localStorage.setItem('cm.crossing.1',JSON.stringify({chapter:9,data:{
+    v:1,phase:'incident',age:5630,concertComplete:true
+   }}))
+   const proto=AudioBufferSourceNode.prototype,start=proto.start,stop=proto.stop
+   const observed=new Set()
+   window.take={offsets:[],stops:0}
+   proto.start=function(...args){
+    if(this.buffer?.numberOfChannels===2&&this.buffer.sampleRate===24000&&Math.abs(this.buffer.duration-2.86)<.0001){
+     window.take.offsets.push(args[1]||0)
+     observed.add(this)
+    }
+    return start.apply(this,args)
+   }
+   proto.stop=function(...args){
+    if(observed.has(this))window.take.stops++
+    return stop.apply(this,args)
+   }
+  },{reduced,detail:process.env.CM_DETAIL==='1'})
+  await page.goto(new URL('it/?cm-retry=1#domain-9',root).href,{waitUntil:'domcontentloaded'})
+  await page.locator('#card[open] .primary').click()
+  await page.waitForSelector('.cr-ui:not([hidden])')
+  if(!reduced)await page.waitForFunction(()=>window.take.offsets.length>0,null,{timeout:10000})
+  await page.waitForTimeout(330)
+  await page.keyboard.press('KeyP')
+  const button=page.locator('[data-scene="pause"] .cr-main')
+  await button.waitFor()
+  const first=await page.evaluate(()=>window.take)
+  assert.equal(first.stops,reduced?0:1)
+  if(!reduced)assert(first.offsets[0]>.25,'seek on entry')
+  await button.click()
+  await page.waitForTimeout(520)
+  if(process.env.CM_FRAME_DIR)await page.screenshot({path:process.env.CM_FRAME_DIR+'/threshold-'+reduced+'.jpg',quality:94})
+  const last=await page.evaluate(()=>window.take)
+  assert.equal(last.offsets.length,reduced?0:2)
+  if(!reduced)assert(last.offsets[1]>last.offsets[0])
+  console.log('PASS · theatre threshold · reduced',reduced,'offsets',last.offsets)
+  await page.close()
+ }
+ assert.deepEqual(issues,[])
+}finally{await browser.close()}

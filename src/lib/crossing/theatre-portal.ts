@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {seats,seatX} from './theatre-map.ts'
+import {budgetMs,duration} from './theatre-state.ts'
 
 const {sin,cos,min,max,sqrt}=Math
 const {smoothstep}=T.MathUtils
@@ -24,6 +25,18 @@ export function aisleTime(i:number,age:number){
 }
 export const distanceRun=(i:number,t:number)=>max(0,t-1.131)*speed(i)
 
+// The search has no persisted shot age. Its remaining time survives both
+// a reload and the last interaction arriving between two rendered frames.
+const approach=duration.incident!*.001
+const searchStart=approach+duration.montage!*.001
+export function gateClock(phase:string,t:number,remaining:number){
+ if(phase==='incident')return t
+ if(phase==='montage')return approach+t
+ const elapsed=searchStart+(budgetMs-remaining)*.001
+ if(phase==='search')return elapsed
+ return phase==='resolve'||phase==='lost'?elapsed+t:0
+}
+
 // The pool of light and the opening share one envelope, even on a seek.
 export function aperture(phase:string,t:number){
  if(phase==='incident')return smoothstep(t,0,.948)
@@ -33,19 +46,25 @@ export function aperture(phase:string,t:number){
 
 export function theatrePortal(scene:T.Scene,high:boolean,reduced:boolean){
  const m=new T.ShaderMaterial({
+  defines:high?{DEEP_IRIS:1}:{},
   uniforms:{age:{value:0},strike:{value:0}},transparent:true,side:T.DoubleSide,forceSinglePass:true,depthWrite:false,
   vertexShader:`
    varying vec2 screen;
+   varying vec2 sight;
    void main(){
     screen=uv*2.-1.;
+    vec3 eye=cameraPosition-modelMatrix[3].xyz;
+    sight=eye.xy*inversesqrt(dot(eye,eye)+.25);
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
    }`,
   fragmentShader:`
    uniform float age,strike;
    varying vec2 screen;
+   varying vec2 sight;
    void main(){
     vec2 p=screen;
     float r=length(p);
+    float pixel=min(.035,max(fwidth(r),.0005));
     if(r>1.) discard;
     float a=atan(p.y,p.x+.00001);
     float wave=sin(a*7.+age*1.67)+.44*sin(a*13.-age*2.7);
@@ -61,13 +80,37 @@ export function theatrePortal(scene:T.Scene,high:boolean,reduced:boolean){
     vec3 gold=vec3(1.,.51,.13);
     vec3 tint=mix(cyan,gold,light);
     tint=mix(tint,vec3(1.,.055,.019),strike*.81);
-    float film=.006/(.006+abs(edge));
-    float inner=.003/(.003+abs(edge+.058+.011*silk));
+    float film=.006/(max(.006,pixel*.57)+abs(edge));
+    float inner=.003/(max(.003,pixel*.44)+abs(edge+.058+.011*silk));
     float bevel=1.-smoothstep(.007,.067,abs(edge));
     float ray=1.-smoothstep(.02,.46,abs(silk+.18*comb));
     float caustic=(.016+.17*ray)*(.5+.5*comb)*smoothstep(.09,.8,r);
     vec3 colour=vec3(.001,.002,.006)+tint*(caustic+bevel*(.36+.32*comb)+film*1.55+inner*.67);
     colour+=vec3(.72,.93,1.)*film*film*(.61+light);
+    // The lip stays nailed to the door. The apparent centre recedes as
+    // the viewer sidesteps, even from the far side of the aisle.
+    vec2 throat=p+.253*sight*(1.-smoothstep(.0,.8,r));
+    float radius=length(throat);
+    float azimuth=atan(throat.y,throat.x+.00001);
+    float orbit=radius+.016*sin(azimuth*3.-age*.63)+.007*cos(5.*azimuth+age*.98);
+    float shadow=smoothstep(.15,.256,orbit);
+    float horizon=.004/(max(pixel*.56,.004)+abs(orbit-.205));
+    float spill=.17+.83*pow(.5+.5*cos(azimuth+age*.63),2.);
+    vec3 fringe=mix(vec3(.39,.66,1.),gold,.5+.5*sin(azimuth*2.-age*.3));
+    vec3 tunnel=horizon*fringe*spill;
+    #ifdef DEEP_IRIS
+     // Distorted reflections of the gold rails and repeated lit boxes.
+     float depth=log(max(.063,orbit-.108));
+     float row=5.1*depth-age*.46;
+     float column=azimuth*23.+depth*12.+.46*wave+age*.56;
+     float rail=abs(sin(row));
+     float arch=abs(cos(column));
+     float box=(1.-smoothstep(.035,.17,abs(rail-.65+.24*arch)))*(.23+.77*arch);
+     float glint=pow(.5+.5*sin(azimuth*7.+depth*13.+age*.77),4.);
+     tunnel+=mix(tint,fringe,.78)*(.1+.9*glint)*(.124*box+.16/(1.+78.*rail*rail))
+       *smoothstep(.191,.33,orbit)*(1.-smoothstep(.58,.8,r))*(1.-smoothstep(.011,.026,pixel));
+    #endif
+    colour=colour*shadow+tunnel*(1.-smoothstep(.57,.81,r));
     float alpha=1.-smoothstep(.84,.99,d);
     gl_FragColor=vec4(colour,alpha);
     #include <tonemapping_fragment>
@@ -77,7 +120,7 @@ export function theatrePortal(scene:T.Scene,high:boolean,reduced:boolean){
  const iris=new T.Mesh(new T.PlaneGeometry(2.449,3.396),m)
  iris.name='IX · Soglia';iris.position.set(0,1.317,9)
  iris.visible=false;scene.add(iris)
- const count=high?40:18
+ const count=high?56:24
  const stain=new T.InstancedMesh(new T.IcosahedronGeometry(1,high?1:0),
   new T.MeshStandardMaterial({roughness:.27,metalness:.1,emissive:0x230004}),2*count)
  stain.name='IX · Tracce'
@@ -94,7 +137,7 @@ export function theatrePortal(scene:T.Scene,high:boolean,reduced:boolean){
   const x=side*aisleX+.095*sin(a),y=.82+.48*cos(i*4.13),vx=sin(a)*1.1
   const vy=1.1+2.35*sin(2*a+.13),vz=-1.24-.83*cos(3*a)
   const land=(vy+sqrt(vy*vy+19.62*(y-.016)))/9.81
-  const size=i%7===0?.046:.012+.009*cos(a)
+  const size=i%9===0?.022:.006+.0045*cos(a)
   return {x,y,vx,vy,vz,size,a,land,at:contacts[lane]+delay}
  })
  let resting=false
@@ -110,22 +153,23 @@ export function theatrePortal(scene:T.Scene,high:boolean,reduced:boolean){
    const t=min(elapsed,d.land),s=d.size
    obj.position.set(d.x+d.vx*t,d.y+d.vy*t-4.905*t*t,8.82+d.vz*t)
    if(elapsed>=d.land){
-    const spread=1.3+1.6*smoothstep(elapsed-d.land,0,.14)
-    obj.rotation.set(0,d.a,0)
-    obj.scale.set(s*spread,.003,s*spread*.65)
+    const spread=1.5+2.55*smoothstep(elapsed-d.land,0,.14)
+    obj.position.y=.003
+    obj.rotation.set(0,Math.atan2(-d.vz,d.vx),0)
+    obj.scale.set(s*spread,.0026,s*spread*(.43+.22*sin(d.a)))
    }else{
     velocity.set(d.vx,d.vy-9.81*t,d.vz)
-    obj.scale.set(s,s*(1.55+.47*velocity.length()),s)
+    obj.scale.set(s,s*(1.21+.53*velocity.length()),s)
     obj.quaternion.setFromUnitVectors(up,velocity.normalize())
    }
    obj.updateMatrix();stain.setMatrixAt(n,obj.matrix)
-   stain.setColorAt(n++,colour.setHex(cos(d.a)>.1?0xa81022:0x620311))
+   stain.setColorAt(n++,colour.setHex(cos(d.a)>.1?0x8e0815:0x48020a))
   }
   stain.count=n
   stain.instanceMatrix.needsUpdate=true
   if(stain.instanceColor)stain.instanceColor.needsUpdate=true
  }
- return (phase:string,t:number,mild:boolean,aftermath:boolean)=>{
+ return (phase:string,t:number,mild:boolean,aftermath:boolean,clock=t)=>{
   const incident=phase==='incident',resolve=phase==='resolve'
   const affected=aftermath||phase==='montage'||phase==='search'||phase==='lost'||resolve||phase==='won'
   spray(incident?t:9,!mild&&!reduced&&(incident&&t>=contacts[1]||affected))
@@ -133,7 +177,7 @@ export function theatrePortal(scene:T.Scene,high:boolean,reduced:boolean){
   if(!iris.visible)return
   const s=aperture(phase,t)
   iris.scale.set(s*s,s,1)
-  m.uniforms.age.value=reduced?0:t
+  m.uniforms.age.value=reduced?0:clock
   m.uniforms.strike.value=!incident||reduced||mild?0:
    max(1-smoothstep(Math.abs(t-contacts[0]),0,.42),1-smoothstep(Math.abs(t-contacts[1]),0,.42))
  }

@@ -255,7 +255,7 @@ export async function create(w:World,raw?:{at?:number}){
    const delta=marks[index]-dist
    place(goal,dist+Math.min(7,total-dist))
    beams.forEach((v,i)=>{v.visible=w.reduced||(i+Math.floor(f.time*4))%3!==0})
-   crystal.position.set(.224*Math.min(1,c.aspect),-.206-(w.reduced?0:.006*Math.cos(dist*2)),-.453-.11*attack)
+   crystal.position.set(.224*Math.min(1,c.aspect),-.206-(w.reduced?0:.006*Math.cos(dist*2)),-.453-(w.reduced?0:.11*attack))
    if(!spawn&&delta<=1){
     spawn=true;fall=0;progress=0;hit=false;pass=false
     hand=index%3===0?-1:1;w.sound('growl',hand*.63)
@@ -291,7 +291,7 @@ export async function create(w:World,raw?:{at?:number}){
      })
      spray.instanceMatrix.needsUpdate=true
     }
-    glow.visible=hit&&fall<.35;glow.material.opacity=.6*(1-ease(fall,0,.35))
+    glow.visible=hit&&fall<.35;glow.material.opacity=(w.reduced?.12:.6)*(1-ease(fall,0,.35))
     if(!fall)cue=(hand===1?'← ':'→ ')+t[9]
     if(fall>(hit?.91:.53)){spawn=false;index++;body.visible=false}
    }
@@ -314,14 +314,16 @@ export async function create(w:World,raw?:{at?:number}){
   cars.tick(dt,dist)
   if(crystal.visible){
    const u=state===1?ease(age,.35,1.84):1
-   const z=.037+.114*u+.077*attack
+   // Preserve the hit cue without a near-camera recoil or a full flash.
+   const motion=w.reduced?0:attack,flash=w.reduced?.18*attack:attack
+   const z=.037+.114*u+.077*motion
    const clock=w.reduced?0:f.time
    crystal.scale.setScalar(state===2?(c.aspect<1?.29:.46):caseFit*(.54+.34*u)*ease(age,.43,.78));loop.rotation.set(clock,2.2*clock,0)
-   cast.material.opacity=.29+attack*.45;light.intensity=.39+attack*1.1
+   cast.material.opacity=.29+flash*.45;light.intensity=.39+flash*1.1
    shards.forEach((g,i)=>{
     const a=i/11*tau+(w.reduced?0:clock*.4+spin)
     g.position.set(Math.cos(a)*z,Math.sin(a)*z,.047*Math.sin(2*a))
-    g.rotation.set(a,clock,a);g.scale.y=1+.8*attack
+    g.rotation.set(a,clock,a);g.scale.y=1+.8*motion
    })
   }
  }}

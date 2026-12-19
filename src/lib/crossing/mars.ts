@@ -10,6 +10,7 @@ import * as T from 'three'
 import {planet,stars,group,flare,ease,limit,put} from './orbit'
 import {assembly,interceptor,nebula} from './mars-art'
 import {rider} from './mars-road'
+import {courseDistance} from './mars-launch'
 import {temple} from './mars-temple'
 import type {World,Frame} from './api'
 import {copy} from './beyond'
@@ -24,7 +25,8 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
  const globe=planet(voids,true,w.high)
  const sun=put(s,new T.DirectionalLight(0xffcab0,2.7),54,69,20)
  const ambient=put(s,new T.HemisphereLight(0xffcfb2,0x6a4650,1.33))
- const [model,soil,craft,attach]=await Promise.all([visitors(),surface(w.high),pilot(),appearances(w)])
+ const weather={value:0}
+ const [model,soil,craft,attach]=await Promise.all([visitors(),surface(w.high,weather,w.mild),pilot(),appearances(w)])
  const updateHall=temple(court,w.high),dance=await assembly(court,w.high,model)
  const visitor=model.actor(hall,0xb6beb5)
  const dialogues=encounterText(w.lang)
@@ -34,7 +36,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
  const dodge=arena(court,w,raid,craft,t[22])
  const road=rider(wastes,w.high,soil)
  const cosmos=nebula(limbo,w.high)
- const veil=soil.crater(hall)
+ soil.crater(hall)
  const fire=flare(voids,0xf55c33,0,0,-2.36,5)
  const haze=new T.FogExp2(0x9d665b,.00046)
  let age=0,stage=-1,index=0,song=0,beatTime=0,effect=0,strength=0,lane=0,side=0
@@ -68,7 +70,8 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
   s.fog=n===6||n===7?haze:n===1?new T.FogExp2(0xb26549,.045):null
   s.background=new T.Color(n===0||n===8?0x030419:n===1?0xab6851:n>=6?0xa66050:0x17142a)
   sun.intensity=court.visible?.61:2.55;ambient.intensity=court.visible?.75:.71
-  sun.position.set(n===1?-82:54,69,n===1?52:20)
+  if(n===1||n===6||n===7)sun.position.set(-69,29,-100)
+  else sun.position.set(54,69,20)
   if(n===1){
    put(hall,new T.PointLight(0xbde5f9,19,6),1.46,3.54,-1.23)
    put(hall,new T.PointLight(0xef7355,3.8,6),-.93,1.96,2)
@@ -96,6 +99,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
  const lanes=[-1,1,-1,1,1,-1,-1,1,-1,1]
  return {tick(f:Frame){
   const dt=f.dt;age+=dt;beatTime+=dt
+  weather.value=w.reduced?0:f.time
   const beat=Math.exp(-((beatTime*170/60)%1)*6)
   if(stage===0){
    // Keep the planet in a medium shot while the impact cue plays.
@@ -111,7 +115,6 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
    const y=1.69-(w.reduced?0:1.04*(1-wake))
    const close=w.reduced?0:ease(age,1.37,5.75)*(1-ease(age,7.21,9.23))+.8*ease(age,12,16)*(1-ease(age,24,30))
    const framing=Math.min(1,c.aspect*1.52)
-   veil.position.x=w.reduced?0:Math.sin(age*.17)*5
    c.position.set(-.19*close,y+.51*close,2.24-(w.reduced?0:.4*reach)-.96*close+(1-framing)*.93)
    c.lookAt(0,2.19+.26*close,.19)
    if(!w.reduced)c.rotateZ(-.32*(1-wake))
@@ -174,7 +177,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
    side=limit(side+dt*f.right*2.19,-1,1)
    const phase=limit(lap-round,0,1)
    w.mach=Math.min(10,lap)
-   travel+=dt*(18+10*w.mach)
+   travel=courseDistance(age,span)
    road.tick(age,true,travel,lane,side,phase,exit,w.reduced,w.mach,c.aspect)
    const lean=side*3.48
    c.position.set(lean,1.72,1.97);c.lookAt(lean*.81,1.26,-7)
@@ -188,7 +191,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
    }
    if(exit>=1)enter(8)
   }else{
-   w.hud(t[26]);cosmos.tick(age)
+   w.hud(t[26]);cosmos.tick(w.reduced?3.14:age)
    c.position.set(0,0,0);c.lookAt(0,0,-1)
    if(age>8.6||f.skip)w.done()
   }

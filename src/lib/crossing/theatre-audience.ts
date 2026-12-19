@@ -425,6 +425,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
  const portraits=skin.map((_,i)=>batch(row,reader(i,high),2))
  const eyes=batch(row,gaze(),12)
  const joint=batch(row,new T.SphereGeometry(1,high?7:6,4),12*6,cloth)
+ joint.name='IX · Articolazioni'
  const last=new Plate(),shoeSides=high?12:8
  last.shell([[-.073,.003,.004,.064],[-.073,.064,.142,.065],[-.057,.066,.144,.065],[-.053,.062,.141,.064]],0x110e15,0,shoeSides)
  last.shell([[-.053,.063,.142,.064],[-.039,.061,.14,.064],[-.019,.056,.127,.057],
@@ -517,7 +518,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   stem.copy(base)
   const rock=wave*motion,lean=.075*rise-.042*recoil+.095*motion*through+.095*motion*sin(PI*rise)
   const lift=hip+.46*inhale
-  put(joint,0x2e2632,0,hip-.025,0,.187,.117,.127)
+  put(joint,0x2e2632,0,hip-.025,0,.171,.104,.112)
   put(coat,silk[i],0,lift,.012,stature,stature,1,.061*rock,lean,-.023*rock)
   const cravat=i%3===0,scarf=i%3===1
   put(joint,scarf?lapel[style]:bone,0,hip+.411*stature,.119+.42*lean,scarf?.121:.063,scarf?.069:.11,.017)
@@ -536,7 +537,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
    const gait=s*wave,kneeX=s*.095
    const foot=leg(distance,s,rise,smoothstep(step,0,.177),hip)
    const {kneeY,kneeZ,ankleY,ankleZ}=foot
-   limb(0x2e2632,.094,kneeX,hip,0,kneeX,kneeY,kneeZ)
+   limb(0x2e2632,.082,kneeX,hip,0,kneeX,kneeY,kneeZ)
    limb(0x2e2632,.068,kneeX,kneeY,kneeZ,kneeX,ankleY,ankleZ)
    put(joint,0x2e2632,kneeX,kneeY,kneeZ,.069,.069,.069)
    put(shoes,0xffffff,kneeX,ankleY,ankleZ,1,1,1,.065*s,foot.pitch)
@@ -580,9 +581,9 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
  }
 
  let held=false
- return (phase:string,age:number,empty:boolean,audienceTime:number,voice=0,view?:T.Frustum,mild=false,aftermath=false)=>{
+ return (phase:string,age:number,empty:boolean,audienceTime:number,voice=0,view?:T.Frustum,mild=false,aftermath=false,clock=age)=>{
   for(const m of fixed)m.visible=!view||view.intersectsBox(m.boundingBox!)
-  gate(phase,age,mild,aftermath)
+  gate(phase,age,mild,aftermath,clock)
   crowd.visible=row.visible=!empty
   if(empty)return
   // Only the ten halted short of the iris rewind into their chairs.

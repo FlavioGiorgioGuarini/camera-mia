@@ -7,6 +7,7 @@ const site=new URL(process.argv[2]||'http://127.0.0.1:4321/camera-mia/')
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
 const issues=[]
 const quiet=process.env.CM_COMFORT==='1'
+const detail=process.env.CM_DETAIL==='1'
 const evidence=process.env.CM_FRAME_DIR
 async function open(chapter,won=false){
  const page=await browser.newPage({locale:'it-IT',serviceWorkers:'block',
@@ -18,7 +19,7 @@ async function open(chapter,won=false){
  page.on('response',response=>{if(response.status()>=400)fail(response.status()+' '+response.url())})
  page.on('console',m=>{if(/GL_INVALID|WebGL: INVALID|Shader Error|context lost/i.test(m.text()))fail(m.text())})
  try{
-  await page.addInitScript(({chapter,won})=>{
+  await page.addInitScript(({chapter,won,detail})=>{
    Object.defineProperty(navigator,'connection',{value:{saveData:true}})
    if(chapter===2||chapter===6){
     // Keep guest clips in flight until the first playable frame. In Rome
@@ -42,7 +43,7 @@ async function open(chapter,won=false){
      return request(input,init)
     }
    }
-   localStorage.setItem('cm.graphics.1','low')
+   localStorage.setItem('cm.graphics.1',detail?'cinematic':'low')
    if(won)localStorage.setItem('cm.crossing.1',JSON.stringify({chapter,data:{
     v:1,phase:'won',found:Array.from({length:23},(_,i)=>i+1),concertComplete:true
    }}))
@@ -59,7 +60,7 @@ async function open(chapter,won=false){
     m.getFloatTimeDomainData(samples)
     return Math.max(...samples)
    }))
-  },{chapter,won})
+  },{chapter,won,detail})
   const url=new URL('it/'+(won?'?cm-retry=1':'')+'#domain-'+chapter,site)
   await page.goto(url.href,{waitUntil:'domcontentloaded'})
   await page.locator('#card[open] .primary').click()

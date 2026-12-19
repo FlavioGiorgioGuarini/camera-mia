@@ -3,12 +3,28 @@ import * as T from 'three'
 import {theatreCamera} from '../src/lib/crossing/theatre-camera.ts'
 import {theatrePlayers} from '../src/lib/crossing/theatre-players.ts'
 import {theatreAudience} from '../src/lib/crossing/theatre-audience.ts'
-import {contacts,aisleTime,distanceRun} from '../src/lib/crossing/theatre-portal.ts'
+import {contacts,aisleTime,distanceRun,gateClock} from '../src/lib/crossing/theatre-portal.ts'
+import {performanceState,budgetMs,duration} from '../src/lib/crossing/theatre-state.ts'
 import {seats} from '../src/lib/crossing/theatre-map.ts'
 import {articulation,theatreCues} from '../src/lib/crossing/theatre-cues.ts'
 import {chapterDub} from '../src/lib/crossing/dub-cast.ts'
 import text from '../src/lib/crossing/theatre-text.json' with {type:'json'}
 
+assert.equal(gateClock('incident',duration.incident/1000,budgetMs),gateClock('montage',0,budgetMs))
+const startClock=gateClock('montage',duration.montage/1000,budgetMs)
+assert.equal(startClock,gateClock('search',0,budgetMs))
+const search=performanceState({v:1,phase:'search',found:Array.from({length:22},(_,i)=>i+1)})
+search.resume(10)
+search.advance(100010)
+const resumed=performanceState(search.snapshot(search.state.pose))
+const clock=({state:s})=>gateClock(s.phase,s.age/1000,s.remaining)
+assert.equal(clock(resumed),startClock+100)
+assert.equal(clock(search),clock(resumed))
+resumed.resume(110000)
+assert.equal(resumed.advance(110090,false,23,110040),23)
+assert.equal(resumed.state.phase,'resolve')
+assert(Math.abs(clock(resumed)-clock(search)-.04)<1e-8)
+assert.equal(gateClock('lost',0,0),gateClock('search',0,0))
 const speakers=['flavio','violinist','maskLeft','maskRight','maskLeft','stalls','flavio','maskRight','violinist','flavio']
 const starts=[0,9.5,13.5,24,33,0,14.2,20,28,.18]
 const phases=speakers.map((_,i)=>i<5?'alarm':i===9?'resolve':'incident')
@@ -140,8 +156,15 @@ for(const reduced of [false,true]){
   }
  }
  const upload=coats.instanceMatrix.version
+ const marksUpload=stain.instanceMatrix.version
  crowd('search',1,false,0)
- crowd('search',1500,false,0)
+ crowd('search',1500,false,0,0,undefined,false,false,startClock+1500)
+ assert.equal(gate.material.uniforms.age.value,reduced?0:startClock+1500)
+ assert.equal(stain.instanceMatrix.version,marksUpload)
+ if(!reduced)for(let i=0;i<stain.count;i++){
+  stain.getMatrixAt(i,matrix)
+  assert(Math.abs(matrix.elements[13]-.003)<1e-6,'settled on the floor')
+ }
  assert.equal(coats.instanceMatrix.version,upload,'frozen poses must not upload every frame')
  crowd('search',1500,false,0,0,undefined,true)
  assert.equal(stain.visible,false,'low-intensity mode')
