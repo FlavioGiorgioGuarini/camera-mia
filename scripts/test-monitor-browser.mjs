@@ -26,7 +26,9 @@ try{
   // Hold a single real award while resizing an active panel on slow runners.
   const now=new Date('2026-01-01T10:00:00Z')
   await page.clock.install({time:now})
-  await page.clock.pauseAt(new Date(now.getTime()+1000))
+  // Installing the clock in an active WebGL page can itself take more
+  // than a second. Pause well ahead of the live clock, before the tap.
+  await page.clock.pauseAt(now.getTime()+120000)
   await pad.evaluate(p=>p.click())
   await page.clock.runFor(100)
   const alert=card.locator('.medal-alert')
