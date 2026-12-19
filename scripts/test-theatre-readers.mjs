@@ -109,4 +109,42 @@ for(const high of [false,true]){
  still.getObjectByName('IX · Volto 1').getMorphAt(0,face)
  assert.deepEqual(face.morphTargetInfluences,[.75,0,0,0])
  console.log('PASS · stalls speech, teeth, blink, seek, freeze and reduced motion')
+
+ // Sample the rendered eye surface in each reader's local head space.
+ // A floating eye can survive triangle budgets and front-view snapshots.
+ const eyes=row.getObjectByName('IX · Sguardi')
+ const lens=new T.Mesh(eyes.geometry),shells=heads.map(m=>new T.Mesh(m.geometry))
+ const styles=[1,0,5,4,3,2,4,0,5,4,3,2]
+ const local=new T.Matrix4(),seen=new Set()
+ let checked=0,minGap=Infinity,maxGap=-Infinity
+ for(const [phase,t] of [['incident',.72],['incident',3.3],['incident',5.51],['seat',1.14],['resolve',7.4],['concert',12.22]]){
+  audience(phase,t,false,t)
+  const next=Array(heads.length).fill(0)
+  assert.equal(eyes.count,heads.reduce((sum,m)=>sum+m.count,0))
+  for(let i=0;i<eyes.count;i++){
+   const k=styles[i]
+   heads[k].getMatrixAt(next[k]++,inverse)
+   eyes.getMatrixAt(i,local)
+   local.premultiply(inverse.invert())
+   if(local.elements[5]<.75)continue // blinking
+   seen.add(k)
+   for(const side of [-1,1])for(let q=-6;q<=6;q++){
+    const u=q/8
+    ray.ray.origin.set(side*(.033+.0164*u),.00112*u,.2)
+    const [eye]=ray.intersectObject(lens)
+    assert(eye,'missing eye surface')
+    const p=eye.point.applyMatrix4(local)
+    ray.ray.origin.set(p.x,p.y,.2)
+    const [skin]=ray.intersectObject(shells[k])
+    assert(skin,'missing socket')
+    const gap=(p.z-skin.point.z)*1000
+    assert(gap>=0&&gap<7.3,`face ${k}, ${phase} ${t}, eye ${side}, sample ${q}, gap ${gap} mm`)
+    minGap=Math.min(minGap,gap)
+    maxGap=Math.max(maxGap,gap)
+    checked++
+   }
+  }
+ }
+ assert.equal(seen.size,heads.length)
+ console.log('PASS · eye sockets in mm',{checked,minGap,maxGap})
 }

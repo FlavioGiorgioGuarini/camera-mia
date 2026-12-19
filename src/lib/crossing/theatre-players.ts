@@ -158,14 +158,39 @@ export function coiffure(b:Plate,tone:number,style:number,high:boolean,portrait:
   color.setXYZ(j,base.r*shade,base.g*shade,base.b*shade)
  }
 }
+// Close the interval between the moving eye aperture and the cheek.
+// The inner edge follows the same arc as readerEyes in the open pose.
+function socket(b:Plate,side:number,tone:number){
+ const p:number[]=[],tri:number[]=[],col:number[]=[]
+ const skin=new T.Color(tone)
+ for(const sign of [-1,1])for(let i=0;i<=8;i++){
+  const t=side*(i/4-1),arc=Math.max(0,1-t*t)**.715
+  const x=side*(.033+.0164*t)
+  const y=-.009+.00112*t+(sign>0?.00497:-.00368)*arc
+  const z=.096-.00575*t-.00395*t*t
+  const a=p.length/3
+  for(let j=0;j<3;j++){
+   const v=sign>0?j:2-j
+   const shade=v===0?(sign>0?.22:.61):v===1?.83:.94
+   p.push(x+side*t*v*.0007,y+sign*[0,.002,.003+arc*.007][v],z+[0,.0004,-.007][v])
+   col.push(shade*skin.r,shade*skin.g,shade*skin.b)
+  }
+  if(i)tri.push(a-3,a,a+1,a-3,a+1,a-2,a-2,a+1,a+2,a-2,a+2,a-1)
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(p,3))
+ g.setIndex(tri);g.computeVertexNormals();b.put(g,tone)
+ g.setAttribute('pigment',new T.Float32BufferAttribute(col,3))
+}
 export function head(style:number,high:boolean,portrait=false){
  if(portrait&&style===1)return readerHead(high)
- const b=new Plate(),tone=skins[style],mane=hair[style],n=portrait?(high?24:16):high?11:8
+ const b=new Plate(),tone=skins[style],mane=hair[style],n=portrait&&high?24:16
+ const bridge=n===24?.0024:0
  const jaw=[.063,.051,.056,.064,.053,.054][style]
  // Keep the temples and occiput inside the swept cap even on the coarser
  // silhouette. The front rim still meets the brows and bridge of the nose.
- b.shell([[-.141,.017,.027,.056],[-.114,jaw,.059,.028],[-.073,.076,.084,.013],[-.029,.085,.098,.005],
-  [.008,.081,.094,.005],[.045,.078,.09,.012],[.096,.059,.067,.006],[.122,.027,.038],[.13,.001,.005]],tone,0,n)
+ b.shell([[-.141,.017,.027,.056],[-.114,jaw,.059,.028],[-.073,.076,.084,.013],[-.029,.085,.098-bridge,.005],
+  [.008,.081,.094-bridge,.005],[.045,.078,.09,.012],[.096,.059,.067,.006],[.122,.027,.038],[.13,.001,.005]],tone,0,n)
  b.tube([0,-.241,-.01],[0,-.068,-.01],.054,tone,0,.049)
  coiffure(b,mane,style,high,portrait)
  if(style===1||style===4)b.oval(-.008,.051,-.144,.078,.073,.063,mane)
@@ -173,6 +198,7 @@ export function head(style:number,high:boolean,portrait=false){
  b.tube([0,.014,.09],[0,-.05,.118],.008,tone,0,.016,7)
  b.oval(0,-.051,.111,.02,.012,.014,tone,0,7)
  for(const s of [-1,1]){
+  if(!portrait)socket(b,s,tone)
   b.oval(s*.085,-.027,-.004,.012,.032,.02,tone,0,6)
   b.tube([s*.013,.016,.099],[s*.055,.023,.078],.0059,mane,0,.004,5)
   b.oval(s*.077,.026,-.019,.014,.052,.059,mane,0,6)

@@ -566,6 +566,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
   return portrait
  })
  const eyes=batch(row,gaze(),12)
+ eyes.name='IX · Sguardi'
  // Style 1 has one instance. Update its four facial weights only when
  // the expression changes, leaving the other eleven readers rigid.
  const speaker=portraits[1]
@@ -751,7 +752,8 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
   base.multiply(face)
   put(portraits[style],white,0,0,0)
   const blink=1-.914*activity.value*(1-smoothstep(abs(sin(breath.value*(.894+.041*i)+i*2.881)),0,.098))
-  put(eyes,white,.002*turn,-.009-.003*look,.093,1,blink,1)
+  // Keep the eye within the lids even at the signed programme close-up.
+  put(eyes,white,.00062*turn,-.009-.00022*look,.093,1,blink,1)
   if(i===0){
    const words=T.MathUtils.clamp(voice,0,1)
    const concern=reduced?0:.61*alarm+.22*words+.12*startle

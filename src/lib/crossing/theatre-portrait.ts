@@ -43,6 +43,17 @@ function sculpt(expressive=false){
    sample(x+w*sin(a)*cos(t),y+h*sin(t),z+d*cos(a)*cos(t),c,jaw,brow)
   })
  }
+ // The catchlight is smaller than two millimetres. Keep its curved front
+ // and spend the triangles of the hidden hemisphere on the eye sockets.
+ function glint(x:number){
+  const centre=positions.length/3
+  sample(x,.0023,.00418,ivory)
+  for(let i=0;i<10;i++){
+   const a=tau*i/10
+   sample(x+.00113*cos(a),.0023+.00104*sin(a),.0037,ivory)
+   tri.push(centre,centre+1+i,centre+1+(i+1)%10)
+  }
+ }
  function finish(){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
@@ -69,7 +80,7 @@ function sculpt(expressive=false){
   }
   return g
  }
- return {sample,strip,oval,finish}
+ return {sample,strip,oval,glint,finish}
 }
 type Sculpt=ReturnType<typeof sculpt>
 
@@ -228,7 +239,7 @@ export function readerEyes(){
    colour.multiplyScalar(.81+.19*sin(PI*v))
    b.sample(atEye(s,t),y,orbit(t)-.093+.00025*sin(v*PI),colour)
   },s<0)
-  b.oval(s*eyeX-.0019,.0023,.0037,.00113,.00104,.00048,ivory,6)
+  b.glint(s*eyeX-.0019)
  }
  return b.finish()
 }

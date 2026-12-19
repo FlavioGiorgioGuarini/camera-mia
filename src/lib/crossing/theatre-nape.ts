@@ -41,7 +41,8 @@ export function thresholdReader(style:4|5,skin:number,high:boolean){
   const x=s*(width+.004*tendon+.004*cheek+(!up&&j<9?.004:0))
   const y=height-.012*jaw-.014*under
   const orbit=front*exp(-((abs(x)-.038)**2)*1800-((height+.009)**2)*1800)
-  const z=depth+r*c+.025*jaw+.006*under+.007*cheek+.003*groove-.004*tendon+.0045*orbit
+  const socket=.0014+.004*smoothstep(abs(x),.027,.049)
+  const z=depth+r*c+.025*jaw+.006*under+.007*cheek+.003*groove-.004*tendon+socket*orbit
   points.push(x,y,z)
   const collar=smoothstep(height,-.216,-.165)
   const bounce=(.46+.54*collar)*(1-.24*groove+.115*tendon-.28*back*smoothstep(height,-.155,-.106))
