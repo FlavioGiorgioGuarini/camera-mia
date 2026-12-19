@@ -225,7 +225,9 @@ export function gaze(){
 const eyeY=-.009,eyeZ=.0875
 function lid(upper:boolean,high:boolean){
  const n=high?10:7,pos:number[]=[],tri:number[]=[]
- const lat=upper?[0,.115,.67,1.51]:[-1.53,-.78,-.45,-.316]
+ // Continue under the brow so a closed lid still covers the inner corner
+ // in the oblique shot across the first cello desk.
+ const lat=upper?[0,.098,.55,1.03,1.51,2.06]:[-1.53,-.78,-.45,-.316]
  const left=lat.length*(n-1),right=left+1
  for(let j=0;j<lat.length;j++)for(let i=1;i<n;i++){
   const a=PI*(i/n-.5),r=.0149*cos(a)
@@ -248,19 +250,41 @@ function lashes(high:boolean){
  p.put(g,0xffffff)
  const c=g.getAttribute('pigment')
  for(let i=0;i<c.count;i++){
-  const shade=i>=c.count-2?.41:[.041,.46,.91,.72][Math.floor(4*i/(c.count-2))]
+  const shade=i>=c.count-2?.41:[.041,.49,.94,.87,.64,.42][Math.floor(6*i/(c.count-2))]
   c.setXYZ(i,shade,shade*.86,shade*.81)
  }
  return carved(p)
 }
 function iris(high:boolean){
- const p=new Plate()
- // Keep the glint small enough for a continuous dark limbus under stage light.
- p.oval(0,0,0,.0165,.0129,.0129,0xb6aca3,0,high?10:8)
- p.oval(0,0,.0109,.0076,.0076,.0026,0x281c1a,0,high?10:7)
- p.oval(0,0,.013,.0047,.0047,.00086,0x0d0b10,0,6)
- p.oval(-.0022,.0023,.01375,.001,.001,.00058,0xffe6bc,0,4)
- return carved(p)
+ // One corneal surface. Even the catchlight has to pass behind the lid.
+ // Centre the polar fan at the pupil to keep the surface smooth on axis.
+ return new T.SphereGeometry(1,high?12:10,high?8:7).rotateX(PI/2).scale(.01545,.01291,.01317)
+}
+function cornea(){
+ const mat=new T.MeshStandardMaterial({roughness:.36})
+ mat.onBeforeCompile=shader=>{
+  const link='varying vec2 vCornea;\n'
+  shader.vertexShader=link+shader.vertexShader.replace('#include <begin_vertex>',
+   '#include <begin_vertex>\n vCornea=position.xy*1000.;')
+  shader.fragmentShader=link+shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+   // Millimetres on the moving eye. Filter the limbus and the warm
+   // reflection as the lens pulls back from the soloists.
+   vec2 p=vCornea;
+   float r=length(p);
+   float pixel=max(.03,.5*max(fwidth(p.x),fwidth(p.y)));
+   float edge=clamp(pixel,.12,3.);
+   float pupil=1.-smoothstep(2.49-edge,2.49+edge,r);
+   float iris=1.-smoothstep(6.14-edge,6.14+edge,r);
+   float rim=smoothstep(5.23-edge,5.75+edge,r);
+   float shade=1.-.55*smoothstep(1.7,7.3,p.y);
+   vec3 sclera=mix(vec3(.605,.518,.439),vec3(.292,.151,.118),smoothstep(8.,15.,r));
+   vec3 ring=diffuseColor.rgb*(1.17-.69*rim+.26*smoothstep(.7,4.2,-p.y));
+   diffuseColor.rgb=mix(sclera,mix(ring,vec3(.006,.004,.005),pupil),iris)*shade;
+   float d=length((p-vec2(-1.85,1.77))*vec2(.91,1.16));
+   float spot=(1.-smoothstep(.866-edge,.866+edge,d))/max(1.,pixel*pixel*.57);
+   totalEmissiveRadiance+=vec3(.89,.73,.53)*spot;`)
+ }
+ return mat
 }
 function farGaze(){
  // Follow the same sloping socket as deskHead. These still blink as one
@@ -811,7 +835,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  }
  const eyes=batch('Sguardi',farGaze(),n)
  const soloEyes=batch('Primo violino · sguardo',readerEyes(),1)
- const pupils=batch('Iridi',iris(high),portraits.size*2)
+ const pupils=batch('Iridi',iris(high),portraits.size*2,cast,cornea())
  const lids=batch('Palpebre',lashes(high),portraits.size*2)
  const mouths=batch('Labiale',new T.SphereGeometry(1,6,4),n,cast,warm)
  // The front of a six-sided equator is a chord, not the unit radius.
@@ -979,7 +1003,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
     const portrait=portraits.get(index)
     place(portrait??faces[style],body,cello?-.019-.012*phrase:0,(cello?1.228:1.246)+h,.047+forward,nod,turn,cant)
     headSpace.copy(basis)
-    const blink=Math.abs(sin((t+p.phase)*.784+.29*sin(t*.61)))
+    const cycle=(t+p.phase)*.784+.29*sin(t*.61),blink=Math.abs(sin(cycle))
     const open=ease(blink,0,.074)
     if(index===1){
      // Keep the entire almond on the socket, including in the three-quarter
@@ -994,10 +1018,20 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
      const glanceUp=words*.044+movement*.013*sin(t*3.1)
      const sweep=(cello?.092-.28*watch:lead?-.084*sin(t*1.1):.16*glance)+movement*.021*sin(t*1.84)
      const pitch=.057+.127*reading-glanceUp
+     // Fix both pupils on one point in head space. A nearby string
+     // requires more convergence than the conductor across the pit.
+     const focus=lead?.82:.48+watch*(index===0?1.68:2.99)
+     const depth=focus*cos(sweep),across=focus*sin(sweep)
+     // Keep the original beat, with a quick fall, brief contact and
+     // a slower reopening. Reduced motion retains the old envelope.
+     const aperture=reduced?open:ease(blink,.014,sin(2*cycle)>0?.103:.061)
      for(const s of [-1,1]){
-      place(pupils,headSpace,s*.034,eyeY,eyeZ,pitch,s*.107+sweep,0)
+      const gaze=across-s*.034
+      place(pupils,headSpace,s*.034,eyeY,eyeZ,Math.atan2(focus*Math.tan(pitch),Math.hypot(gaze,depth)),
+       Math.atan2(gaze,depth),0,1,1,1,
+       style===5?0x4c3021:style===0?0x625139:0x404a43)
       // The upper lid tracks the descending iris when reading the score.
-      place(lids,headSpace,s*.034,eyeY,eyeZ,.476-(.815-.091*reading)*open-.035*words,s*.3,0,1,1,1,skins[style])
+      place(lids,headSpace,s*.034,eyeY,eyeZ,.476-(.815-.091*reading)*aperture-.035*words,s*.3,0,1,1,1,skins[style])
      }
     }else place(eyes,headSpace,.0004*sin(t)+.0009*glance,eyeY,.096,0,0,0,1,.07+.93*open,1)
     place(mouths,headSpace,0,-.083-.004*words,.095,0,0,0,.019-.004*words,.0028+.009*words,.006,0x5e2725)

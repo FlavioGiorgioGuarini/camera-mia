@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {gearbox,lanes,detour,roadEnd} from '../src/lib/crossing/forest-road.ts'
+import {pursuit,windshieldPass} from '../src/lib/crossing/forest-hunt.ts'
 import {rearView} from '../src/lib/crossing/forest-rear.ts'
 import {driver} from '../src/lib/crossing/forest-driver.ts'
 import {windscreen} from '../src/lib/crossing/forest-wind.ts'
@@ -70,6 +71,71 @@ for(const fps of [15,30,60,120]){
  }
  for(const mode of ['tap','back','assist','miss','straight','edge'])trip(mode)
 }
+
+// Measure Artela's final root relative to the moving car, after the
+// windshield approach. The shoulder path alone misses this recoil.
+let peak=0,oldPeak=0,peakGrip=0,previousGrip=0,frames=0,closest=Infinity,side=Infinity,maxAngular=0
+for(const fps of [15,18,30,60,120])for(const profile of ['normal','mild','reduced']){
+ const dt=1/fps,mild=profile==='mild',reduced=profile==='reduced'
+ for(const steer of [0,-1,1,'gates']){
+  const drive=gearbox(),pass=windshieldPass(),raw=pursuit()
+  let prev,next=0,lunged=false
+  for(let i=1;i<=fps*35;i++){
+   const car=drive(dt,steer==='gates'?lanes[next]??0:steer,0,next===lanes.length,mild)
+   next=car.next
+   const brake=car.brake>0,remaining=car.z-roadEnd,r=raw(i/fps,dt,brake)
+   const p=pass(i/fps,dt,brake,car.x,remaining,mild,reduced)
+   const ease=T.MathUtils.smoothstep,ahead=ease(-r.z,4.6,10.2)
+   assert(Math.abs(ahead-p.ahead)<1e-12,'warning cue shifted')
+   if(mild||reduced||remaining<=16)assert.equal(p.snatch,0)
+   if(p.snatch>.97)lunged=true
+   if(Math.abs(p.z)<2.6)side=Math.min(side,Math.abs(p.x))
+   closest=Math.min(closest,Math.hypot(p.x-car.x+.382,p.z+.074))
+   // Previous nested easing used the last part of the turn for the full attack.
+   const grab=mild||reduced?0:ease(ahead,.72,1)*ease(remaining,16,24)
+   const reach=ahead*(mild?.21:.73)+.21*grab
+   const x=r.x*(1-.82*reach)+car.x*.77*reach,z=r.z+2.6*reach+4.4*grab
+   if(prev&&remaining>19){
+    frames++
+    oldPeak=Math.max(oldPeak,fps*Math.hypot(x-prev.x,z-prev.z))
+    peak=Math.max(peak,fps*Math.hypot(p.x-prev.p.x,p.z-prev.p.z))
+    previousGrip=Math.max(previousGrip,fps*Math.abs(grab-prev.grab))
+    peakGrip=Math.max(peakGrip,fps*Math.abs(p.snatch-prev.p.snatch))
+    const turn=p.turn-prev.p.turn
+    maxAngular=Math.max(maxAngular,Math.abs(Math.atan2(Math.sin(turn),Math.cos(turn)))*fps)
+   }
+   prev={x,z,p,grab}
+   if(car.done)break
+  }
+  assert.equal(lunged,!mild&&!reduced)
+ }
+}
+assert(peak<25&&peak<.4*oldPeak&&peakGrip<5&&peakGrip<.4*previousGrip)
+assert(closest>1.6&&side>5&&maxAngular<9)
+console.log('Salt Road pass',{frames,oldPeak,peak,previousGrip,peakGrip,closest,side,maxAngular})
+// No collisions or steering here, so all rates see the same continuous path.
+const series=hz=>{
+ const pass=windshieldPass(),samples=[]
+ for(let i=1;i<=16*hz;i++){
+  const p=pass(i/hz,1/hz,false,0,100,false,false)
+  if(i%(hz/3)===0)samples.push(p)
+ }
+ return samples
+}
+const reference=series(120)
+let error=0,peakYaw=0,gripError=0
+for(const hz of [15,18,30,60]){
+ const poses=series(hz)
+ poses.forEach((p,i)=>{
+  const ref=reference[i]
+  error=Math.max(error,Math.hypot(p.x-ref.x,p.z-ref.z))
+  gripError=Math.max(gripError,Math.abs(p.snatch-ref.snatch))
+  peakYaw=Math.max(peakYaw,Math.abs(p.turn-ref.turn))
+ })
+}
+assert(error<.03&&peakYaw<.013&&gripError<.007)
+console.log('Overtake, 15–60 vs 120 Hz',{error,peakYaw,gripError})
+
 for(const high of [false,true]){
  const scene=new T.Scene(),car=new T.Group(),wheel=new T.Group()
  scene.add(car);car.add(wheel)

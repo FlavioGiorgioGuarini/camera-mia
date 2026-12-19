@@ -5,7 +5,7 @@ import {cameo} from './forest-cameo'
 import {climb} from './forest-climb'
 import {award,unlock} from '../awards-game'
 import {hollow} from './forest-elm'
-import {hunter,pursuit as roadChase} from './forest-hunt'
+import {hunter,windshieldPass} from './forest-hunt'
 import {forestSignals} from './forest-signals'
 import {formFor} from './forest-escalation'
 import {plunge} from './forest-plunge'
@@ -117,7 +117,7 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
   const save=(data:Record<string,unknown>)=>w.checkpoint({...data,mask,...(froze?{froze}:{}),...(seen?{seen}:{}),...(signal?{signal}:{}),...(beacon?{beacon}:{})})
   let stage:Stage='woods',elapsed=0,reading=-1
   let transitioned=false,count=0
-  const brain=hunter(),overtake=roadChase(),layers=forestSound(w.audio)
+  const brain=hunter(),overtake=windshieldPass(),layers=forestSound(w.audio)
   let rest=0,pulse=0,pursuit=false,warn=0
   let routeAt=-1,routeId=-1
   let guide=[0,0],initial=vec(),orbital=false
@@ -578,19 +578,7 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
       ember.position.set(b.x-.44,1.36,b.z+.014)
       ember.intensity=.12+(w.reduced?.04:.24*(.5+.5*Math.cos(b.z*.1*Math.PI))**4)
       // It overtakes the driver on the shoulder and falls back when the next barrier approaches.
-      const runner=overtake(elapsed,f.dt,brake>0)
-      // The car travels along -Z. Independent of steering, keep the approach
-      // on the shoulder until the figure is safely clear of the bonnet.
-      const ahead=ease(-runner.z,4.6,10.2)
-      const snatch=w.reduced||w.mild?0:ease(ahead,.72,1)*ease(b.z-roadEnd,16,24)
-      const reach=ahead*(w.mild?.21:.73)+.21*snatch
-      const x=runner.x*(1-.82*reach)+b.x*.77*reach
-      const z=runner.z+2.6*reach+4.4*snatch
-      const rush=Math.max(runner.rush,ahead)
-      const face=Math.atan2(b.x-.382-x,-z)
-      const twist=ease(-runner.z,1.3,9)
-      const arc=face-runner.turn
-      const turn=runner.turn+twist*Math.atan2(Math.sin(arc),Math.cos(arc))
+      const {x,z,turn,reach,twist,ahead,snatch,rush}=overtake(elapsed,f.dt,brake>0,b.x,b.z-roadEnd,w.mild,w.reduced)
       if(ahead>.85&&!startled){
         startled=true;horror.play('rush');w.sound(w.mild?'rush':'growl',clamp((x-b.x)*.34,-1,1))
       }else if(ahead<.1)startled=false

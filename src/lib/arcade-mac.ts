@@ -15,7 +15,7 @@ function add<K extends keyof HTMLElementTagNameMap>(parent:HTMLElement,tag:K,css
  e.className=css;e.textContent=text;parent.append(e)
  return e
 }
-function button(parent:HTMLElement,css:string,title:string,action:()=>void){
+function button(parent:HTMLElement,css:string,title:string,action:(e:PointerEvent)=>void){
  const el=add(parent,'button',css,title)
  el.type='button';el.onclick=action
  return el
@@ -31,6 +31,9 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
  const [games,,,,,play,pause,resume,restart,undo,won,over,draw,best,points]=words
  const beep=(hz:number,pan=0)=>{try{sound(hz,pan)}catch{/* A muted or unavailable audio context must not block play. */}}
  let session:AbortController|undefined
+ // Enter activates buttons on keydown. A held press can follow focus from
+ // the launcher to the stock, or from Pause straight to Resume.
+ app.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.repeat)e.preventDefault()},{signal:life})
  life.addEventListener('abort',()=>{session?.abort();sheet.remove();title.textContent=games},{once:true})
  const highKey=(id:number)=>'cm.arcade.'+modes[id]+'.1'
  function bestOf(id:number){
@@ -206,9 +209,10 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
   let running=false,started=false,timer=0,previous=0,pending=0
   let paddle=0,stick=0,pointer:{id:number,x:number,y:number}|undefined
   const held=new Set<Direction>()
+  const presses=new Map<Direction,{id:number,at:number,touch:boolean}>()
   let quickTap:{direction:Direction,player:number}|undefined
   function clear(){
-   running=false;previous=pending=0;held.clear();pointer=quickTap=undefined;paddle=stick=0
+   running=false;previous=pending=0;held.clear();presses.clear();pointer=quickTap=undefined;paddle=stick=0
    if(m instanceof Rally)m.target=undefined
    cancelAnimationFrame(timer);timer=0
   }
@@ -253,7 +257,7 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
    if(panel.open&&!document.hidden&&document.hasFocus())start.focus({preventScroll:true})
   }
   function go(){
-   if(running||m.result||document.hidden||signal.aborted)return
+   if(running||m.result||document.hidden||!document.hasFocus()||!panel.open||signal.aborted)return
    running=started=true
    previous=performance.now()
    toggle.textContent=pause;cover.hidden=true
@@ -264,6 +268,7 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
   function command(direction:Direction){
    if(m.result)return
    if(!running)go()
+   if(!running)return
    if(m instanceof Rally){m.target=undefined;return}
    const before=m.score
    m.steer(direction)
@@ -294,23 +299,35 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
   const keys:Direction[]=m instanceof Rally?['up','down']:['left','up','down','right']
   for(const direction of keys){
    const sign=m instanceof Chords&&direction==='up'?'↻':symbols[direction]
-   const key=button(pad,'',sign,()=>command(direction))
-   if(m instanceof Rally){
-    let press=0
-    key.onclick=e=>{
-     // Keyboard, gamepad activation and a short tap all move one step.
-     if(e.detail&&performance.now()-press>110)return
-     command(direction)
-     m.target=m.player+(direction==='up'?-24:24)
+   const step=direction==='up'?-1:1
+   const key=button(pad,'',sign,e=>{
+    // Click can arrive after pause or blur. Keyboard, controller and
+    // assistive activations have no pointer down to match.
+    if(e.detail){
+     const press=presses.get(direction)
+     // Mobile WebKit can deliver a touch as pointer 0, then dispatch its
+     // compatibility click as mouse 1. Pause still clears the press.
+     if(!press)return
+     if(e.pointerId>0&&e.pointerId!==press.id&&!(press.touch&&e.pointerType==='mouse'))return
+     presses.delete(direction)
+     if(m instanceof Rally&&performance.now()-press.at>110)return
     }
-    key.onpointerdown=e=>{
-     if(e.button!==0||m.result)return
-     press=performance.now()
-     if(!running)go()
-     key.setPointerCapture(e.pointerId)
-     m.target=undefined;paddle=direction==='up'?-1:1
-    }
-    key.onlostpointercapture=key.onpointercancel=()=>{paddle=0}
+    command(direction)
+    if(m instanceof Rally&&running)m.target=m.player+step*24
+   })
+   key.onpointerdown=e=>{
+    if(e.button!==0||m.result)return
+    presses.set(direction,{id:e.pointerId,at:performance.now(),touch:e.pointerType==='touch'})
+    if(!(m instanceof Rally))return
+    if(!running)go()
+    if(!running)return
+    key.setPointerCapture(e.pointerId)
+    m.target=undefined;paddle=step
+   }
+   key.onpointerup=key.onlostpointercapture=key.onpointercancel=e=>{
+    if(presses.get(direction)?.id!==e.pointerId)return
+    if(paddle===step)paddle=0
+    if(e.type==='pointercancel')presses.delete(direction)
    }
   }
   panel.addEventListener('keydown',e=>{
@@ -319,9 +336,11 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
    if(e.code==='KeyP'){e.preventDefault();if(!e.repeat)toggle.click();return}
    if(!direction||!keys.includes(direction))return
    e.preventDefault();e.stopPropagation()
-   if(e.repeat&&(m instanceof Rally||direction==='down'||direction==='up'))return
+   if(e.repeat&&(!held.has(direction)||m instanceof Rally||direction==='down'||direction==='up'))return
+   command(direction)
+   if(!running)return
    if(m instanceof Rally)quickTap={direction,player:m.player}
-   held.add(direction);command(direction)
+   held.add(direction)
   },{signal})
   panel.addEventListener('keyup',e=>{
    const dir=arrows.get(e.key)

@@ -32,6 +32,7 @@ export function keysStage(host:HTMLElement,reduced:boolean,caption:string){
  let id:InstrumentId='m',model:ReturnType<typeof buildLX|typeof buildROLI>|undefined
  let mode:KeysMode='play',yaw=0,pitch=1.28,zoom=1,pan=0,w=1,h=1
  let ex=0,cov=0,frame=0,last=0,to=0,killed=false
+ let lost=false,dpr=0,bank:number|undefined
  const origin=new T.Vector3()
  const fit=inspectorFrame()
  function align(){
@@ -50,7 +51,7 @@ export function keysStage(host:HTMLElement,reduced:boolean,caption:string){
  }
  function paint(now:number){
   frame=0
-  if(killed||!model||document.hidden||!canvas.isConnected)return
+  if(killed||lost||!model||document.hidden||!canvas.isConnected)return
   const dt=clamp((now-last)*.001,.001,.05)
   last=now
   const approach=(x:number,b:boolean)=>Math.abs(+b-x)<.002||reduced?+b:T.MathUtils.damp(x,+b,10,dt)
@@ -63,12 +64,16 @@ export function keysStage(host:HTMLElement,reduced:boolean,caption:string){
  }
  function update(ms=350){
   to=Math.max(to,performance.now()+ms)
-  if(!killed&&!frame&&!document.hidden)frame=requestAnimationFrame(paint)
+  if(!killed&&!lost&&!frame&&!document.hidden)frame=requestAnimationFrame(paint)
  }
  function resize(){
-  w=host.clientWidth||1;h=host.clientHeight||1
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2.5,Math.sqrt(2350000/(w*h))))
-  renderer.setSize(w,h,false);update(0)
+  if(killed||lost)return
+  const width=host.clientWidth||1,height=host.clientHeight||1
+  const scale=Math.min(window.devicePixelRatio||1,2.5,Math.sqrt(2350000/(width*height)))
+  if(width===w&&height===h&&scale===dpr)return
+  w=width;h=height;dpr=scale
+  renderer.setDrawingBufferSize(w,h,dpr)
+  update(0)
  }
  const observer=new ResizeObserver(resize)
  observer.observe(host)
@@ -82,18 +87,37 @@ export function keysStage(host:HTMLElement,reduced:boolean,caption:string){
   yaw=mode==='play'?0:-.29
   update()
  }
- function instrument(next:InstrumentId){
-  release()
-  id=next;ex=cov=0;cc.clear();active.clear()
+ function mount(){
   const size=profiles[id].widthMM*.72e-3
   Object.assign(key.shadow.camera,{top:size,right:size,left:-size,bottom:-size,near:1,far:6})
   key.shadow.camera.updateProjectionMatrix()
   key.shadow.normalBias=size*.0015
-  model=id==='lx'?buildLX():buildROLI(id)
+  if(id==='lx'){
+   const lx=buildLX()
+   if(bank!==undefined)lx.padMap(bank)
+   model=lx
+  }else model=buildROLI(id)
   model.root.traverse(m=>{if(m instanceof T.Mesh){m.castShadow=true;m.receiveShadow=true}})
   world.add(model.root)
+ }
+ function instrument(next:InstrumentId){
+  release()
+  id=next;ex=cov=0;bank=undefined;cc.clear();active.clear()
+  if(!lost)mount()
   view('play');resize()
  }
+ // Dispose GPU listeners while the old context is still lost. Otherwise
+ // changing instruments tries to delete buffers from the previous context.
+ function onLoss(){
+  lost=true;cancelAnimationFrame(frame);frame=0
+  release();key.shadow.dispose();key.shadow.map=null
+ }
+ function onRestore(){
+  lost=false;dpr=0
+  mount();resize();update()
+ }
+ canvas.addEventListener('webglcontextlost',onLoss)
+ canvas.addEventListener('webglcontextrestored',onRestore)
  function pick(x:number,y:number){
   if(!model)return
   const rect=canvas.getBoundingClientRect()
@@ -126,6 +150,7 @@ export function keysStage(host:HTMLElement,reduced:boolean,caption:string){
  }
  return {canvas,active,cc,instrument,view,pick,update,
   padMap(index:number){
+   bank=index
    if(model&&'padMap' in model){model.padMap(index);update(1400)}
   },
   orbit(dx:number,dy:number){
@@ -140,6 +165,8 @@ export function keysStage(host:HTMLElement,reduced:boolean,caption:string){
   },
   close(){
    killed=true;cancelAnimationFrame(frame);observer.disconnect()
+   canvas.removeEventListener('webglcontextlost',onLoss)
+   canvas.removeEventListener('webglcontextrestored',onRestore)
    release();key.shadow.dispose();renderer.dispose();renderer.forceContextLoss()
   }}
 }

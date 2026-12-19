@@ -42,6 +42,35 @@ try{
  await canvas.waitFor()
  for(const [id,n] of [['m',24],['rise',49],['lx',88]]){
   if(id!=='m')await lab.locator('[data-device='+id+']').tap()
+  if(engine===chromium){
+   // Let the on-demand ticker park. Restoring should repaint without a click.
+   await page.waitForTimeout(700)
+   const restored=await canvas.evaluate(async el=>{
+    const gl=el.getContext('webgl2')
+    const ext=gl.getExtension('WEBGL_lose_context')
+    if(!ext)throw Error('WebGL context loss extension unavailable')
+    const settle=type=>new Promise((resolve,reject)=>{
+     const stop=setTimeout(()=>reject(Error(type+' timeout')),8000)
+     el.addEventListener(type,()=>{clearTimeout(stop);resolve()},{once:true})
+    })
+    const lost=settle('webglcontextlost')
+    ext.loseContext();await lost
+    await new Promise(resolve=>setTimeout(resolve,80))
+    const ready=settle('webglcontextrestored')
+    ext.restoreContext();await ready
+    let draws=0
+    const names=['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced']
+    for(const name of names){
+     const original=gl[name]
+     gl[name]=function(...args){draws++;return original.apply(this,args)}
+    }
+    for(let i=0;i<8;i++)await new Promise(requestAnimationFrame)
+    for(const name of names)delete gl[name]
+    return {draws,lost:gl.isContextLost(),error:gl.getError(),width:el.width,height:el.height}
+   })
+   console.log('idle keyboard context restore',restored)
+   assert(!restored.lost&&restored.draws>0&&!restored.error,'restore keyboard without user input')
+  }
   assert.equal(await lab.locator('.kl-notes button').count(),n)
   assert((await display.textContent()).endsWith(String(n)))
   const bank=lab.locator('.kl-bank')

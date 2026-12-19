@@ -29,6 +29,7 @@ class Element extends EventTarget{
  replaceChildren(){if(this.contains(document.activeElement))document.activeElement=document.body;this.children=[]}
  contains(node){return node===this||this.children.some(n=>n.contains(node))}
  remove(){}
+ setPointerCapture(){}
  get parentElement(){return this.parent}
  focus(){document.activeElement=this;this.onfocus?.()}
  scrollIntoView(options){assert.equal(options.block,'nearest');this.revealed=true}
@@ -238,6 +239,74 @@ tap(0)
 assert(cover().hidden)
 tap(1);tap(1)
 assert.equal(focused().dataset.machine,'rally')
+// Model the button's Enter default action only for uncancelled keydowns.
+function enter(repeat=false){
+ const event=Object.assign(new Event('keydown',{cancelable:true}),{key:'Enter',repeat})
+ if(app.dispatchEvent(event))focused().click()
+}
+app.descendants().find(n=>n.dataset.machine==='patience').focus()
+enter()
+for(let i=0;i<5;i++)enter(true)
+assert.equal(focused().textContent,'24','holding Enter on the launcher must not draw cards')
+enter()
+assert.equal(focused().textContent,'23','a fresh press draws once')
+app.querySelector('.arc-back').click()
+for(const name of ['chords','wire','rally']){
+ app.descendants().find(n=>n.dataset.machine===name).click()
+ enter()
+ const key=name==='rally'?'ArrowUp':'ArrowLeft'
+ const arrow=(repeat=false)=>panel.dispatchEvent(Object.assign(new Event('keydown'),{key,repeat}))
+ arrow()
+ const first=machine().x
+ arrow(true)
+ if(name==='chords')assert.equal(machine().x,first-1,'normal horizontal repeat')
+ tap(9)
+ const pausedX=machine().x
+ arrow(true)
+ assert(!cover().hidden,name+' stale arrow after controller pause')
+ tap(9)
+ arrow(true)
+ if(name==='chords')assert.equal(machine().x,pausedX,name+' stale arrow after resume')
+ const button=app.querySelector('.arc-pad').children[0]
+ const touch={button:0,pointerId:4,detail:1,pointerType:'touch'}
+ button.onpointerdown?.(touch)
+ tap(9)
+ button.onpointerup?.(touch)
+ button.onclick({...touch,pointerType:'mouse',pointerId:1})
+ assert(!cover().hidden,name+' touch released after controller pause')
+ tap(9)
+ button.onpointerdown?.(touch)
+ window.dispatchEvent(new Event('blur'))
+ document.hidden=true
+ const hiddenX=machine().x
+ arrow()
+ assert(!cover().hidden&&machine().x===hiddenX,name+' hidden command must not steer or start play')
+ document.hidden=false
+ window.dispatchEvent(new Event('focus'))
+ button.onlostpointercapture?.(touch)
+ button.onclick(touch)
+ assert(!cover().hidden,name+' touch released after focus change')
+ if(name==='rally')assert.equal(machine().target,undefined)
+ button.onpointerdown?.(touch)
+ button.onlostpointercapture?.(touch)
+ button.onclick({...touch,pointerType:'mouse',pointerId:1})
+ assert(cover().hidden,name+' fresh tap starts play')
+ if(name==='rally'){
+  const player=machine().player
+  assert.equal(machine().target,player-24)
+  button.onpointerdown(touch)
+  frame(-1,0,0,150)
+  button.onpointerup(touch)
+  button.onclick(touch)
+  button.onlostpointercapture(touch)
+  const afterHold=machine().player
+  assert(afterHold<player-24)
+  frame()
+  assert.equal(machine().player,afterHold,'long touch ends without drift or an extra tap')
+ }
+ app.querySelector('.arc-back').click()
+ frame()
+}
 tap(1)
 assert(!panel.open,'normal dialog close is restored on the launcher')
 life.abort()
@@ -254,4 +323,4 @@ for(const [lang,names] of Object.entries(cardCopy)){
  assert(label(waste).startsWith(names[8]))
  lifetime.abort()
 }
-console.log('PASS · Macintosh controller routing, 4 Hz frame, quick keyboard tap, card labels and run focus, undo after win, paddle, pause, disconnect, blur and exit')
+console.log('PASS · Macintosh controller routing, 4 Hz frame, quick keyboard tap, card labels and run focus, undo after win, paddle, pause, disconnect, blur, held keys, delayed touch and exit')

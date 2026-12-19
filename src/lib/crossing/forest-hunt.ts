@@ -350,3 +350,36 @@ export function pursuit(){
   return {x,z,rush,turn:Math.PI+.37*side*ease}
  }
 }
+
+// Apply inertia in the car's frame. The raw pass still drives the warning
+// cue, including a change of pace when the driver hits a barrier.
+export function windshieldPass(){
+ const runner=pursuit()
+ const pose={x:-1.51,z:3.2,grip:0,turn:0,reach:0},prior={...pose}
+ let decay=1,average=1
+ // Exact first-order response to a target moving linearly over this step.
+ // Braking can change its velocity sharply without snapping the pose.
+ function follow(key:keyof typeof pose,target:number){
+  pose[key]=pose[key]*decay+prior[key]*(average-decay)+target*(1-average)
+  prior[key]=target
+  return pose[key]
+ }
+ return (time:number,dt:number,braking:boolean,carX:number,remaining:number,mild:boolean,reduced:boolean)=>{
+  const pass=runner(time,dt,braking)
+  const k=dt/.062
+  decay=Math.exp(-k);average=k?-Math.expm1(-k)/k:1
+  const lead=-pass.z,ahead=smooth((lead-4.6)/5.6)
+  // Sweep in from the shoulder over 4.4 metres. Nesting a second easing
+  // inside the last part of the turn compressed the whole grab to a few frames.
+  const allowed=mild||reduced?0:smooth((remaining-16)/8)
+  const grip=allowed?smooth((lead-5.8)/4.4):0
+  const snatch=follow('grip',grip)*allowed
+  const pull=ahead*(mild?.21:.73)+.21*grip*allowed
+  const x=follow('x',pass.x*(1-.82*pull)+carX*.77*pull)
+  const z=follow('z',pass.z+2.6*pull+4.4*grip*allowed)
+  const reach=follow('reach',pull),twist=follow('turn',smooth((lead-1.3)/7.7))
+  const face=Math.atan2(carX-.382-x,-z),arc=face-pass.turn
+  const turn=pass.turn+twist*Math.atan2(Math.sin(arc),Math.cos(arc))
+  return {x,z,turn,reach,twist,ahead,snatch,rush:Math.max(pass.rush,ahead)}
+ }
+}
