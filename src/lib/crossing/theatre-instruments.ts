@@ -131,42 +131,104 @@ export function bowed(high:boolean,solo=false){
  return carved(b)
 }
 
+// These are the physical contact points, in the unscaled instrument frame.
+export const fluteLip=.148,lipDepth=.016,mouthCup=.013,buttons=.073
+export const drumScale=1.26,headHeight=.848,feltRadius=.027,stickLength=.41
+
+// One shared metallic finish. The wooden barrel, the reed and the skin
+// stay matte while the curved tubes catch the light of the stage rails.
+export function windFinish(){
+ const mat=new T.MeshStandardMaterial({vertexColors:true,metalness:.46,roughness:.262})
+ mat.onBeforeCompile=shader=>{
+  const link='varying float vAlloy;\n'
+  shader.vertexShader='attribute float finish;\n'+link+shader.vertexShader.replace('#include <begin_vertex>',
+   '#include <begin_vertex>\nvAlloy=1.-finish;')
+  shader.fragmentShader=link+shader.fragmentShader
+   .replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
+    metalnessFactor*=vAlloy;
+    roughnessFactor=mix(.72,roughnessFactor,vAlloy);`)
+   .replace('#include <opaque_fragment>',`
+    if(vAlloy>.5){
+     vec3 r=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+     float band=abs(r.y-.28+.15*r.x);
+     float stripe=1.-smoothstep(.012,.097,band);
+     float rim=1.-smoothstep(.0,.194,abs(r.y+.59));
+     outgoingLight+=irradiance*diffuseColor.rgb*(vec3(.69,.51,.39)*stripe+vec3(.22,.25,.32)*rim);
+    }
+    #include <opaque_fragment>`)
+ }
+ return mat
+}
+
 export function wind(kind:'horn'|'flute'|'reed'|'drum',high:boolean){
- const p=new Plate()
- if(kind==='horn'){
-  const tube=new T.LatheGeometry([[.017,0],[.023,.285],[.034,.39],[.071,.473],[.126,.5],[.121,.504],[.066,.481],[.028,.393],[.009,.33]].map(([r,y])=>new T.Vector2(r,y)),high?16:10)
-  p.put(tube,glint,0,0,0,0,PI/2)
-  p.hoop(0,0,.5,.122,.007,brass)
-  p.cable([[0,0,.27],[.078,-.01,.32],[.1,-.12,.29],[.048,-.13,.061],[0,-.08,.04],[0,0,.073]],.016,brass,0,18)
-  for(let i=0;i<3;i++){
-   p.tube([.04,-.139,.13+i*.04],[.04,.032,.13+i*.04],.014,glint)
-   p.tube([.04,.032,.13+i*.04],[.04,.072,.13+i*.04],.004,iron,0,.013)
-   if(high)p.tube([.04,.071,.13+i*.04],[.04,.077,.13+i*.04],.016,paper,0,.016,8)
-  }
-  p.tube([0,0,-.013],[0,0,.043],.015,brass,0,.008)
-  if(high)p.cable([[-.006,-.028,.116],[-.087,-.049,.239],[-.121,-.086,.199],[-.109,-.101,.086],[.055,-.068,.09]],.008,glint)
- }else if(kind==='drum'){
-  p.put(new T.LatheGeometry([[.02,.27],[.134,.294],[.248,.402],[.327,.57],[.33,.81],[.362,.83]].map(([r,y])=>new T.Vector2(r,y)),high?20:12),0xaf5427)
-  p.tube([0,.814,0],[0,.848,0],.354,paper,0,.354,high?20:12)
-  p.hoop(0,.837,0,.36,.011,glint,0,PI/2)
-  for(let j=0;j<8;j++){
-   const x=cos(PI*j/4),z=sin(PI*j/4)
-   p.tube([x*.315,.545,z*.315],[x*.369,.842,z*.369],.009,iron)
-   if(high)p.tube([x*.369,.827,z*.369],[x*.369,.86,z*.369],.016,glint,0,.012,6)
-   if(!(j%2))p.tube([x*.32,0,z*.32],[x*.244,.447,z*.244],.013,black)
-  }
- }else{
-  const flute=kind==='flute'
-  p.tube([0,0,0],[0,.63,0],flute?.014:.01,flute?0xd4d3c7:ebony,0,flute?.014:.028)
-  if(high)p.tube([.02,.107,.019],[.022,.579,.019],.0035,glint,0,.0035,5)
-  if(!flute)p.tube([0,.567,0],[0,.68,0],.024,iron,0,.061)
-  for(let i=0;i<9;i++){
-   const y=.082+i*.056
-   p.tube([0,y,0],[0,y+.008,0],flute?.018:.028,glint,0,flute?.018:.028,6)
-   if(high)p.tube([.012,y,.015],[.012,y,.025],.013,paper,0,.011,7)
+ const p=new Plate(),cuts=high?8:6
+ // Roll the return lip and the inner flare in the same profile. A bore is
+ // darker than its rim, even when the mouth of the bell faces the audience.
+ function bell(profile:number[][],steps:number,turn:number){
+  const g=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),steps)
+  p.put(g,brass,0,0,0,0,turn)
+  const pigment=g.getAttribute('pigment'),tint=new T.Color()
+  for(let i=0;i<pigment.count;i++){
+   const j=i%profile.length
+   tint.setHex(j<4?0xe7a555:j<=6?0xffdc92:j===7?0xc47830:j===8?0x784128:0x301914)
+   pigment.setXYZ(i,tint.r,tint.g,tint.b)
   }
  }
- return carved(p)
+ if(kind==='horn'){
+  bell([[.013,0],[.016,.26],[.029,.39],[.071,.473],[.12,.496],[.126,.5],
+   [.124,.507],[.115,.501],[.063,.479],[.023,.393],[.012,.261]],high?18:12,PI/2)
+  p.tube([0,0,.248],[0,0,.265],.014,black,1,.014,cuts)
+  p.cable([[0,0,.27],[.062,-.01,.332],[.071,-.087,.314],[.035,-.114,.204],
+   [.035,-.114,.105],[.03,-.104,.056],[.006,-.066,.045],[0,0,.079]],.0136,brass,0,high?19:14)
+  for(let i=0;i<3;i++){
+   const z=.13+i*.04
+   p.tube([.026,-.123,z],[.026,.032,z],.0145,glint,0,.0145,cuts)
+   p.tube([.026,.031,z],[.026,buttons-.006,z],.005,iron,0,.005,5)
+   p.tube([.026,buttons-.006,z],[.026,buttons,z],.014,paper,1,.014,cuts)
+  }
+  p.tube([0,0,-mouthCup],[0,0,.043],.015,brass,0,.008,cuts)
+  if(high)p.cable([[.026,-.028,.13],[-.087,-.049,.239],[-.121,-.086,.199],[-.109,-.101,.086],[.026,-.068,.13]],.008,glint)
+ }else if(kind==='drum'){
+  const cuts=high?20:12
+  p.put(new T.LatheGeometry([[.02,.27],[.134,.294],[.248,.402],[.327,.57],[.33,.81],[.362,.83]].map(([r,y])=>new T.Vector2(r,y)),cuts),0xb36539)
+  const skin=new T.CylinderGeometry(.354,.354,headHeight-.814,cuts)
+  p.put(skin,paper,1,0,(headHeight+.814)*.5)
+  const pos=skin.getAttribute('position'),pigment=skin.getAttribute('pigment')
+  for(let i=0;i<pos.count;i++)if(Math.abs(pos.getX(i))+Math.abs(pos.getZ(i))>.1){
+   pigment.setXYZ(i,.72,.554,.417)
+  }
+  p.hoop(0,.837,0,.36,.011,glint,0,PI/2,0,cuts)
+  for(let j=0;j<8;j++){
+   const x=cos(PI*j/4),z=sin(PI*j/4)
+   p.tube([x*.315,.545,z*.315],[x*.369,.842,z*.369],.009,iron,0,.009,5)
+   p.tube([x*.369,.827,z*.369],[x*.369,.86,z*.369],.016,glint,0,.012,5)
+   if(!(j%2))p.tube([x*.32,0,z*.32],[x*.244,.447,z*.244],.013,black,0,.013,6)
+  }
+ }else{
+  const flute=kind==='flute',dir=flute?1:-1
+  if(flute){
+   p.tube([0,0,0],[0,.63,0],.014,0xd4d3c7,0,.014,cuts)
+   p.tube([0,fluteLip,-.01],[0,fluteLip,-lipDepth],.011,glint,0,.012,cuts)
+  }else{
+   // A narrow double reed, binding, blackwood body and a hollow bell.
+   p.tube([0,0,0],[0,.047,0],.003,0xe4c580,1,.006,5)
+   p.tube([0,.034,0],[0,.054,0],.007,0x883b32,1,.008,5)
+   p.tube([0,.05,0],[0,.589,0],.012,ebony,1,.023,cuts)
+   p.put(new T.LatheGeometry([[.022,.567],[.029,.636],[.052,.674],[.052,.68],
+    [.047,.68],[.024,.634],[.011,.578]].map(([r,y])=>new T.Vector2(r,y)),high?12:8),iron)
+  }
+  const span=flute?.014:.02
+  p.tube([span,.174,.009*dir],[span,.581,.009*dir],.0026,glint,0,.0026,4)
+  for(let i=0;i<8;i++){
+   const y=.193+i*.055,r=flute?.017:.016+i*.0016
+   if(i%3===0||high)p.put(new T.CylinderGeometry(r,r,.009,cuts,1,true),glint,0,0,y,0)
+   p.tube([.007,y,.008*dir],[.007,y,(r+.005)*dir],.011,paper,0,.012,high?6:4)
+  }
+ }
+ const g=p.bake()
+ g.setAttribute('color',g.getAttribute('pigment'));g.deleteAttribute('pigment')
+ g.setAttribute('finish',new T.Uint8BufferAttribute(g.getAttribute('finish').array,1))
+ return g
 }
 
 export function stand(high:boolean){

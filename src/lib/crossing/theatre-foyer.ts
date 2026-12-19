@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {workshop} from './theatre-ornaments.ts'
+import {stairFlight} from './theatre-stair.ts'
 
 const ivory=0xffefcf,clay=0xc39872,cream=0xeed6aa,brass=0xb68140,gold=0xf1c576
 const burgundy=0x791b34,dark=0x45201f,white=0xffffff
@@ -176,13 +177,12 @@ export function foyer(scene:T.Scene,high:boolean){
   box(burgundy,x,.458,30.776,1.392,.127,.342,velvet)
   box(gold,x,.383,30.763,1.429,.043,.367,gilt)
  }
+ const flight=stairFlight()
  function stair(side:number,y:number){
   const n=18,d=7/n,h=3/n,x=side*6
+  place(flight.geometry,flight.material,white,x,y,19.5,1,1,1,side<0?PI:0)
   for(let i=0;i<n;i++){
    const z=19.5+side*((i+.5)*d-3.5),t=y+(i+.5)*h
-   box(cream,x,t-.119,z,2.88,.238,d+.001)
-   box(burgundy,x,t+.002,z,1.94,.008,d+.005,velvet)
-   box(brass,x,t-.018,z-side*(d/2-.022),1.96,.041,.045,gilt)
    if(i%2===0)for(const edge of [-1,1]){
     const a=x+edge*1.369
     place(tube,gilt,brass,a,t+.414,z,.047,.916,.047)

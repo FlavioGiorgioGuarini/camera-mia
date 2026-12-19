@@ -149,7 +149,7 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  for(let i=0;i<7;i++)box(house,paper,1.57+rand()*.067,F+.23+rand()*.051,.936+rand()*.025,.055,.024,.038,.006).rotation.y=i*.45
  const seat=group(.542,F,.79,-1.94)
  targets.chair=seat;seat.userData.id='chair'
- studioChair(seat,lite)
+ const chairMarks=studioChair(seat,lite)
  progress?.(78)
  // Batch only static meshes within the same movable parent. Preserve pivots for motion.
  contact(house,0,F,0,4.16,4.08,[
@@ -168,7 +168,7 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
   [-.239,-.363,.083,.073,.74],[-.079,-.403,.064,.071,.73],[-.20,-.23,.061,.057,.69]
  ])
  contact(holder,0,.0195,0,.388,.239,[[.061,0,.087,.08,.84]],128)
- contact(seat,0,.001,0,.84,.83,[[0,0,.365,.36,.53]],128)
+ contact(seat,0,0,0,.84,.83,chairMarks,128)
  const fixed=[house,windowFrame,...shutter.moving,seat,bed,stand,fan.base]
  for(const root of fixed){
   root.updateWorldMatrix(true,true)

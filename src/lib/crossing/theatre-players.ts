@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {Plate} from './club-print.ts'
 import {contact} from './theatre-ornaments.ts'
-import {actionAt,bowed,carved,grand,noteZ,pit,podium,stand,wind,rise,stringX,stringZ,wireRadius} from './theatre-instruments.ts'
+import {actionAt,bowed,carved,grand,noteZ,pit,podium,stand,wind,rise,stringX,stringZ,wireRadius,
+ windFinish,fluteLip,lipDepth,mouthCup,buttons,drumScale,headHeight,feltRadius,stickLength} from './theatre-instruments.ts'
 import {codaStart,pianoNote,quarter} from './theatre-score.ts'
 import {flavioMark,type TheatreCue} from './theatre-cues.ts'
 import {flavioPortrait,readerEyes,readerHead} from './theatre-portrait.ts'
@@ -659,11 +660,12 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const legs=[false,true].map(a=>batch('Pantaloni e scarpe',lower(a),n*2,cast,satin,false))
  const pins=batch('Puntali',new T.CylinderGeometry(.006,.006,1,6),n,stage,warm,false)
  const seats=batch('Ombra di contatto',new T.PlaneGeometry(1,1).rotateX(-PI/2),n*3,stage,contact(scene),false)
- const percussion=batch('Timpani',wind('drum',high),4,stage,polished,false)
+ const alloy=windFinish(),skinY=drumScale*headHeight
+ const percussion=batch('Timpani',wind('drum',high),4,stage,alloy,false)
  for(const p of players){
   const {space,role,lift,index}=p
   if(!lift)put(chairs,space)
-  if(role==='drum')place(percussion,space,0,0,.494,0,0,0,1,1.26,1)
+  if(role==='drum')place(percussion,space,0,0,.494,0,0,0,1,drumScale,1)
   else if(role!=='piano'&&index>1&&index%2===0)place(desks,space,role==='maestro'?0:.349,0,role==='maestro'?.313:.626,0,-.22)
   if(role==='cello'||role==='bass'){
    const height=lift?.562:.219
@@ -699,6 +701,8 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const pupils=batch('Iridi',iris(high),portraits.size*2)
  const lids=batch('Palpebre',lashes(high),portraits.size*2)
  const mouths=batch('Labiale',new T.SphereGeometry(1,6,4),n,cast,warm)
+ // The front of a six-sided equator is a chord, not the unit radius.
+ const lipPlane=.095+.006*cos(PI/6)
  const hands=batch('Mani',distantHand(),n*2)
  const fingers=[-1,1].map(s=>batch('Diteggiatura',hand(s,true,true),5))
  // The first two violin chairs also use the articulated grips. Rotate
@@ -714,12 +718,12 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const courses=batch('Archi · corde',new T.CylinderGeometry(wireRadius,wireRadius,1,high?5:3,1,true),16,stage,warm)
  const bows=batch('Archetti',horsehair(),n,stage,polished)
  const winds={
-  flute:batch('Flauti',wind('flute',high),4,stage,polished),
-  reed:batch('Oboi',wind('reed',high),4,stage,polished),
-  horn:batch('Ottoni',wind('horn',high),12,stage,polished)
+  flute:batch('Flauti',wind('flute',high),4,stage,alloy),
+  reed:batch('Oboi',wind('reed',high),4,stage,alloy),
+  horn:batch('Ottoni',wind('horn',high),12,stage,alloy)
  }
  const sticks=batch('Bacchette',new T.CylinderGeometry(.005,.009,1,7),9,stage,warm)
- const felt=batch('Feltri',new T.SphereGeometry(.027,7,5),8,stage,warm)
+ const felt=batch('Feltri',new T.SphereGeometry(feltRadius,7,5),8,stage,warm)
  const up=new T.Vector3(0,1,0),axis=new T.Vector3(),elbow=new T.Vector3(),bend=new T.Vector3()
  const shoulder=new T.Vector3(),wrist=new T.Vector3(),tip=new T.Vector3()
  const pivot=new T.Matrix4(),torso=new T.Matrix4(),pose=new T.Euler(0,0,0,'YXZ')
@@ -800,12 +804,14 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
     }
     if(role==='flute'||role==='reed'||role==='horn'){
      const horn=role==='horn'
-     place(winds[role],space,-.17,horn?.598:.493,-.145,horn?0:PI/2,.83)
+     const rest=horn?.5913:role==='flute'?.485:high?.487:.4838
+     place(winds[role],space,-.17,rest,-.145,horn?0:PI/2,.83)
      continue
     }
     if(drum)for(const s of [-1,1]){
-     place(sticks,space,s*.1,1.091,.478,PI/2,0,0,1,.41,1,brass)
-     place(felt,space,s*.1,1.095,.683,0,0,0,1,1,1,shirt)
+     const tilt=Math.acos((feltRadius-.009)/stickLength)
+     place(sticks,space,s*.1,skinY+(.009+feltRadius)*.5,.478,tilt,0,0,1,stickLength,1,brass)
+     place(felt,space,s*.1,skinY+feltRadius,.478+stickLength*.5*sin(tilt),0,0,0,1,1,1,shirt)
     }
     if(lead)place(sticks,space,0,.765,.236,0,0,PI/2,1,.35,1,shirt)
    }
@@ -963,13 +969,27 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
     }
    }else if(role==='flute'||role==='reed'||role==='horn'){
     const flute=role==='flute',reed=role==='reed'
-    const y=1.156+h-(1-energy)*.227
-    place(winds[role],space,flute?-.148:0,y,.145+forward,reed?2.75:0,flute?-.22:0,flute?-1.625:0)
-    if(visible)for(const s of [-1,1]){
-     if(flute)wrist.set(s<0?-.094:.33,y-.014,.206+forward)
-     else if(reed)wrist.set(s*.025,y-(s<0?.352:.193),.248+forward)
-     else wrist.set(s*.045,y-.063,(s<0?.355:.251)+forward)
-     arm(space,s,.925+h,forward,skins[style],.61,false)
+    // Arrive just before the attack, allowing for the desk's individual lag.
+    // Resolve the mouthpiece in the animated head frame. A change of breath
+    // pitches the far end of the instrument about the lip, not its midpoint.
+    const seal=playing&&!returning?ease(beat,entry-.43+lag,entry-.09+lag):energy
+    const breath=movement*seal*(.024*pulse+.017*sin(beat*PI*.5+p.phase))
+    local.rotation.set((reed?2.69:.037)+breath,flute?-.225:breath,flute?-1.625+breath:0,'YXZ')
+    local.scale.setScalar(1)
+    tip.set(0,flute?fluteLip:0,flute?-lipDepth:reed?0:-mouthCup).applyQuaternion(local.quaternion)
+    local.position.set(0,-.083-.227*(1-seal),lipPlane+.054*(1-seal)).sub(tip)
+    local.updateMatrix();mount.multiplyMatrices(headSpace,local.matrix)
+    put(winds[role],mount)
+    for(const s of [-1,1]){
+     // Carry the hands with the keywork. The trumpet's right palm sits on
+     // its three piston caps while the left encloses their lower casings.
+     if(flute)place(hands,mount,.034,s<0?.303:.523,-.014,0,0,s*PI/2,1,1,1,skins[style])
+     else if(reed)place(hands,mount,s*(s<0?.039:.036),s<0?.358:.193,-.014,0,0,s*PI/2,1,1,1,skins[style])
+     else if(s<0)place(hands,mount,-.009,-.061,.155,0,0,-PI/2,1,1,1,skins[style])
+     else place(hands,mount,.026,buttons+.022,.155,0,0,0,1,1,1,skins[style])
+     const x=basis.elements[12]-space.elements[12],z=basis.elements[14]-space.elements[14]
+     wrist.set(x*space.elements[0]+z*space.elements[2],basis.elements[13]-space.elements[13],x*space.elements[8]+z*space.elements[10])
+     arm(space,s,.925+h,forward,skins[style],0,false,0,true)
     }
    }else if(visible){
     for(const s of [-1,1]){
@@ -1008,15 +1028,23 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
       continue
      }else if(drum){
       const distance=beat-(returning?22:s<0?16:18.5)
-      const strike=playing&&(!returning||s<0)?ease(distance,-.22,0)*(1-ease(distance,0,.25)):0
-      const bounce=playing?ease(distance,-.64,-.25)*(1-ease(distance,-.25,.04)):0
+      const active=playing&&(!returning||s<0)
+      const strike=active?ease(distance,-.22,0)*(1-ease(distance,0,.25)):0
+      const bounce=active?ease(distance,-.64,-.25)*(1-ease(distance,-.25,0)):0
       const stroke=.139*(1-strike)+.167*bounce*movement
-      wrist.set(s*.179,1.212+stroke*.49,.275)
-      tip.set(s*.104,1.095+stroke,.497)
-      bone(sticks,space,wrist,tip,1,brass)
+      // A rigid shaft runs through the grip, with 286 mm ahead of the hand.
+      // Keep the entire preparation above the skin and land on the pulse.
+      wrist.set(s*.21,1.212+stroke*.49,.29)
+      tip.set(s*.147,skinY+feltRadius+stroke,0)
+      tip.z=wrist.z+Math.sqrt(.286**2-(tip.x-wrist.x)**2-(tip.y-wrist.y)**2)
+      axis.subVectors(tip,wrist).normalize()
+      local.position.copy(tip).addScaledVector(axis,-stickLength*.5);local.scale.set(1,stickLength,1)
+      local.quaternion.setFromUnitVectors(up,axis);local.updateMatrix()
+      put(sticks,basis.multiplyMatrices(space,local.matrix),brass)
       place(felt,space,tip.x,tip.y,tip.z,0,0,0,1,1,1,shirt)
+      arm(space,s,.925+h,forward,skins[style],Math.asin(-axis.y),false,Math.atan2(axis.x,axis.z))
+      continue
      }
-     arm(space,s,.925+h,forward,skins[style],.18,index<5,-s*.13)
     }
    }
   }

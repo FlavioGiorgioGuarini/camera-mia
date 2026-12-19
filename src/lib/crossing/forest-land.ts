@@ -3,6 +3,8 @@ import {elmSite} from './forest-elm-wood.ts'
 // The drowned grove. Distances in metres, Y up. Geometry is generated locally. See public/licenses.txt for surface maps.
 import {masonry} from './forest-masonry'
 import {roofDamage} from './forest-roof'
+import {foundation} from './forest-shards.ts'
+import {understory} from './forest-understory.ts'
 import type {Surfaces} from './forest-surfaces'
 import * as T from 'three'
 
@@ -280,8 +282,9 @@ function sway(material:T.MeshLambertMaterial,wind:Air,pine:boolean){
 
 // Reserve a dry, readable centre for the path. Damp hollows catch the
 // moving torch at grazing angles. Macro shadows cut the tiling of needles.
-function woodlandSoil(soil:T.MeshStandardMaterial,wind:Air,high:boolean){
+function woodlandSoil(soil:T.MeshStandardMaterial,wind:Air,high:boolean,contacts:T.Texture){
   const m=soil.clone()
+  m.aoMap=contacts
   m.customProgramCacheKey=()=>high?'grove-soil-rain':'grove-soil'
   m.onBeforeCompile=shader=>{
     shader.vertexShader='attribute float dew; varying float wet;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -296,6 +299,13 @@ function woodlandSoil(soil:T.MeshStandardMaterial,wind:Air,high:boolean){
       .replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
         roughnessFactor=mix(roughnessFactor,max(.17,roughnessFactor*.42),wet);
+      `)
+      .replace('#include <aomap_fragment>',`
+        #include <aomap_fragment>
+        #ifdef USE_AOMAP
+          // Keep the torch's specular highlight on the wet needles.
+          reflectedLight.directDiffuse*=mix(1.,ambientOcclusion,.42);
+        #endif
       `)
     if(!high)return
     // Ripples change the reflected beam in wet hollows without moving
@@ -329,20 +339,30 @@ function forestBark(source:T.MeshStandardMaterial){
   const m=source.clone()
   m.customProgramCacheKey=()=>'grove-bark'
   m.onBeforeCompile=shader=>{
-    shader.vertexShader='varying float collar;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
+    shader.vertexShader='varying float trunkHeight;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
       #include <uv_vertex>
+      trunkHeight=0.;
       #ifdef USE_INSTANCING
         float height=length(instanceMatrix[1].xyz);
         float radius=length(instanceMatrix[0].xyz);
-        collar=1.-smoothstep(.15,2.4,(position.y+.5)*height);
-        vec2 st=uv*vec2(radius*3.32,height*.59)+fract(instanceMatrix[3].xz*.218);
-        vMapUv=st;
-        vNormalMapUv=st;
-        vRoughnessMapUv=st;
+        trunkHeight=(position.y+.5)*height;
+        float wraps=max(1.,floor(radius*3.32+.5));
+        vec2 st=uv*vec2(wraps,height*.59)+fract(instanceMatrix[3].xz*.218);
+        #ifdef USE_MAP
+          vMapUv=st;
+        #endif
+        #ifdef USE_NORMALMAP
+          vNormalMapUv=st;
+        #endif
+        #ifdef USE_ROUGHNESSMAP
+          vRoughnessMapUv=st;
+        #endif
       #endif
     `)
-    shader.fragmentShader='varying float collar;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    shader.fragmentShader='varying float trunkHeight;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
+      // Interpolate metres, not moss coverage over rings up to 5.6 m apart.
+      float collar=1.-smoothstep(.65,2.4,trunkHeight);
       diffuseColor.rgb*=mix(vec3(.86,.95,.93),vec3(.42,.55,.44),collar);
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
@@ -368,6 +388,15 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
     cross.setXYZ(i,x*r+.085*Math.sin(h*6.28),h-.5,z*r+.07*Math.sin(h*10.4))
   }
   trunk.computeVertexNormals()
+  // The UV seam duplicates each ring's first vertex. Restore the shared
+  // normal after fluting so the sweeping beam never picks out a hard edge.
+  const normal=trunk.attributes.normal,sides=trunk.parameters.radialSegments
+  const seam=vec(),opposite=vec()
+  for(let i=0;i<normal.count;i+=sides+1){
+    seam.fromBufferAttribute(normal,i).add(opposite.fromBufferAttribute(normal,i+sides)).normalize()
+    normal.setXYZ(i,seam.x,seam.y,seam.z)
+    normal.setXYZ(i+sides,seam.x,seam.y,seam.z)
+  }
   const trees=new Batch(trunk,road?maps.pine:forestBark(maps.pine))
   const wood=new Batch(new T.CylinderGeometry(.46,1,1,5),ash)
   const stones=new Batch(new T.DodecahedronGeometry(1,0),ash)
@@ -382,7 +411,7 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
     sway(grasses.material as T.MeshLambertMaterial,groveAir(root),false)
   }
   const width=road?70:156,depth=road?400:156
-  const side=road?48:150
+  const side=road?48:150,tile=2.63
   const ground=new T.PlaneGeometry(width,depth,side,road?168:150).rotateX(-Math.PI/2)
   const pt=ground.getAttribute('position'),colors=new Float32Array(pt.count*3)
   const dew=new Float32Array(pt.count)
@@ -399,20 +428,22 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
       dew[i]=T.MathUtils.smoothstep(.22*cover+Math.sin(z*.62)*Math.sin(x*.75)-a,.12,.84)*(.54+.42*bank)
     }
     c.multiplyScalar(1.38);c.toArray(colors,3*i)
-    ground.attributes.uv.setXY(i,x/2.63,-z/2.63)
+    ground.attributes.uv.setXY(i,x/tile,-z/tile)
   }
   ground.computeVertexNormals()
   ground.setAttribute('color',new T.BufferAttribute(colors,3))
   if(!road)ground.setAttribute('dew',new T.BufferAttribute(dew,1))
   if(!road)field.soil=ground
-  mesh(root,ground,road?maps.earth:woodlandSoil(maps.earth,groveAir(root),high)).receiveShadow=true
+  const contacts=road?undefined:understory(high,width,tile)
+  const surface=foundation(field)
+  mesh(root,ground,contacts?woodlandSoil(maps.earth,groveAir(root),high,contacts.map):maps.earth).receiveShadow=true
   if(!road){
     // Wide skirt below the original terrain. From the tower a downward
     // view reaches beyond the forest edge, but never into empty sky.
     const skirt=mesh(root,new T.PlaneGeometry(460,460).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x101718}),0,-.96)
     skirt.renderOrder=2
   }
-  const shade=new Batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:glow,transparent:true,depthWrite:false,opacity:.98}))
+  const shade=road?new Batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:glow,transparent:true,depthWrite:false,opacity:.98})):undefined
   // Reserve the entire leaning shaft when spacing trees, then take the
   // projected envelope of the actual trunk rings around head height.
   const planted=new Ground(100,-210,210)
@@ -446,7 +477,9 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
       if(crown>reach+.04)field.rect(base,z,0,0,crown+.015,0,true)
     }
     trees.put(x,y+h*.5-.27,z,r,h+.8,r,t,0,0,lean)
-    if(Math.abs(x)<53&&Math.abs(z)<56)shade.put(base,y+.045,z,r*6,.01+r*6,1,0x000000,-Math.PI/2)
+    const foot=x+s/c*(h*.5-.27)
+    contacts?.tree(foot,z,r)
+    if(shade&&Math.abs(x)<53&&Math.abs(z)<56)shade.put(base,y+.045,z,r*6,.01+r*6,1,0x000000,-Math.PI/2)
     const close=road?d<11:Math.abs(x)<56&&Math.abs(z)<60
     // Weeping boughs and stripped crowns. A separate seed deliberately
     // leaves all landmarks, collision radii, and the original road untouched.
@@ -489,7 +522,11 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
       }
       if(yy-y>4&&j%2===0)leaves.put(b.x,b.y+.3,b.z,sz*2,sz*2.9,1,0x567565,.33,u,.32+rand())
       if(j<3&&close){
-        wood.line(vec(base,y+r,z),vec(base+dx*r*3,y-.1,z+dz*r*3),r*.42,t)
+        const rx=base+dx*r*3,rz=z+dz*r*3
+        // Sink the full tapered end cap into the local triangle on slopes.
+        const tip=road?y-.1:surface(rx,rz)-r*.42*.46-.018
+        wood.line(vec(base,y+r,z),vec(rx,tip,rz),r*.42,t)
+        contacts?.stamp(rx,rz,.19+r*.78,96)
       }
     }
     leaves.put(x-lean*h*.25,y+h*.73,z,h*.39,h*.68,1,0x758770,0,rand()*TAU)
@@ -528,7 +565,7 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
         if(d>1&&!([2,3,6].some(i=>Math.hypot(a-places[i][0],b-places[i][1])<8))){
           const y=terrain(a,b)
           grasses.put(a,y-.03,b,r,r*.79,r,j%2?0x958756:0x71855d,0,sprig()*TAU)
-          if(j%4===0)shade.put(a,y+.029,b,1.35,1.42,1,0x000000,-Math.PI/2)
+          if(j%4===0)contacts?.stamp(a,b,.42+r*.56,63)
         }
         const offset=(sprig()-.5)*2.8
         const u=x+s*(X-x)+offset*dx,v=z+s*(Z-z)+offset*dz
@@ -632,7 +669,7 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
     }
     const {x:ex,z:ez,radius}=elmSite
     field.rect(ex,ez,radius*2,radius*2,radius)
-    shade.put(ex,.027,ez,6,6,1,0x000000,-Math.PI/2)
+    contacts?.tree(ex,ez,radius)
     buildings.well()
     field.rect(3,-1.85,2.9,2.9,1.45)
     field.vehicle(car[0],car[1])
@@ -644,7 +681,7 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
       batch.castShadow=b===steel||b===trees||b===boxes||b===wood||b===pipes||high&&b===stones
     }
   }
-  if(shade.transforms.length)shade.add(root)
-  else {shade.geometry.dispose();shade.material.dispose()}
+  if(shade?.transforms.length)shade.add(root)
+  else if(shade){shade.geometry.dispose();shade.material.dispose()}
   return field
 }
