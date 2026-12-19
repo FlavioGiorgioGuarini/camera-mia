@@ -40,7 +40,10 @@ export function performanceState(input:unknown,pace?:(phase:Phase,at:number)=>nu
  const found=ids(valid?data.found:null,23),seen=ids(valid?data.seen:null,23)
  const films=ids(valid?data.films:null,phases.length)
  let remaining=valid&&Number.isFinite(data.remaining)?Math.max(0,Math.min(budgetMs,Number(data.remaining))):budgetMs
- let age=valid&&Number.isFinite(data.age)?Math.max(0,Math.min(Number(data.age),duration[phase]??0)):0
+ // The loss screen keeps the portal running but must never auto-advance.
+ // Bound untrusted save input separately from the cinematic durations.
+ const ageLimit=phase==='lost'?86_400_000:duration[phase]??0
+ const age=valid&&Number.isFinite(data.age)?Math.max(0,Math.min(Number(data.age),ageLimit)):0
  if(phase==='search'||phase==='resolve'||phase==='won'){
   if(found.size===23)phase=phase==='won'?'won':'resolve'
   else if(!remaining)phase='lost'

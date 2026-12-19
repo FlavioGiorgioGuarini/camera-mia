@@ -50,6 +50,83 @@ export function aperture(phase:string,t:number){
  return phase==='montage'||phase==='search'||phase==='lost'?1:0
 }
 
+// Suspended flecks of gilt, drawn in one pass on the auditorium side.
+// The curve is evaluated at score time, including on the first frame of a seek.
+function gilt(scene:T.Scene,iris:T.Mesh,high:boolean,age:T.IUniform<number>){
+ const geo=new T.InstancedBufferGeometry()
+ geo.setIndex([0,1,2,2,1,3])
+ geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0,1,1,0],3))
+ const count=geo.instanceCount=high?128:56
+ const seeds=new Float32Array(count*4)
+ for(let i=0;i<count;i++){
+  seeds.set([i*.324718%1,i*2.39996%(Math.PI*2),i*.414214%1,i*.754878%1],4*i)
+ }
+ geo.setAttribute('seed',new T.InstancedBufferAttribute(seeds,4))
+ geo.boundingSphere=new T.Sphere(new T.Vector3(0,0,-1),3.2)
+ const pull=new T.Vector2()
+ const material=new T.ShaderMaterial({
+  transparent:true,blending:T.AdditiveBlending,depthWrite:false,
+  uniforms:{age,opening:{value:0},pull:{value:pull}},
+  vertexShader:`
+   attribute vec4 seed;
+   uniform float age,opening;
+   uniform vec2 pull;
+   varying vec2 offset;
+   varying vec4 glint;
+   void main(){
+    float u=fract(seed.x+age*(.28+.19*seed.z));
+    float side=cos(seed.y+u*1.7);
+    float tug=mix(pull.x,pull.y,smoothstep(-.48,.48,side));
+    float t=u+.75*tug*u*(1.-u);
+    float angle=seed.y+t*(1.55+seed.w*1.6)+t*t*.88;
+    float radius=1.-t*(.33+.67*t);
+    vec2 axis=vec2(1.,1.24)*(.94+seed.z*.81);
+    vec2 dir=vec2(cos(angle),sin(angle));
+    vec3 point=vec3(axis*dir*(.17+radius),-.04-(.61+seed.w*1.55)*radius);
+    vec3 tangent=vec3(axis*((-.33-1.34*t)*dir+
+     (.17+radius)*(1.55+seed.w*1.6+1.76*t)*vec2(-dir.y,dir.x)),
+     (.61+seed.w*1.55)*(.33+1.34*t));
+    vec4 eye=modelViewMatrix*vec4(point,1.);
+    vec3 trail=mat3(modelViewMatrix)*tangent;
+    vec2 along=trail.xy*max(.1,-eye.z)+eye.xy*trail.z;
+    along*=inversesqrt(max(dot(along,along),.000001));
+    float size=.009+.012*seed.w;
+    float speed=(.04+.065*t*t+.115*tug)*length(trail.xy)*.24;
+    eye.xy+=along*(size+speed)*position.x+vec2(-along.y,along.x)*size*position.y;
+    offset=position.xy;
+    float fade=smoothstep(.0,.2,u)*(1.-smoothstep(.85,1.,u));
+    fade*=smoothstep(.04,.36,point.y+modelMatrix[3].y)*smoothstep(.35,1.3,-eye.z);
+    fade*=smoothstep(.0,.32,modelMatrix[3].z-cameraPosition.z)*opening;
+    vec3 tint=mix(vec3(.18,.84,1.),vec3(1.,.61,.21),smoothstep(.32,.68,seed.w));
+    glint=vec4(tint,fade*(.53+.31*seed.z+.16*sin(angle*4.)+.24*tug));
+    gl_Position=projectionMatrix*eye;
+   }`,
+  fragmentShader:`
+   varying vec2 offset;
+   varying vec4 glint;
+   void main(){
+    float halo=max(0.,1.-dot(offset,offset));
+    vec2 tip=offset-vec2(.31,0.);
+    float core=max(0.,1.-dot(tip,tip)*3.);
+    gl_FragColor=vec4(glint.rgb+core*.48,(.32*halo*halo+.82*core*core)*glint.a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+   }`
+ })
+ const flecks=new T.Mesh(geo,material)
+ flecks.name='IX · Foglia d’oro'
+ flecks.position.copy(iris.position)
+ flecks.renderOrder=iris.renderOrder+1
+ flecks.visible=false
+ scene.add(flecks)
+ const pulse=(time:number)=>1-smoothstep(Math.abs(time),0,.54)
+ return (open:number)=>{
+  flecks.visible=open>.24
+  material.uniforms.opening.value=smoothstep(open,.24,.92)
+  pull.set(pulse(age.value-contacts[0]),pulse(age.value-contacts[1]))
+ }
+}
+
 export function theatrePortal(scene:T.Scene,high:boolean,reduced:boolean){
  const m=new T.ShaderMaterial({
   defines:high?{DEEP_IRIS:1}:{},
@@ -130,6 +207,7 @@ export function theatrePortal(scene:T.Scene,high:boolean,reduced:boolean){
  const iris=new T.Mesh(new T.PlaneGeometry(2.449,3.396),m)
  iris.name='IX · Soglia';iris.position.set(0,1.317,9)
  iris.visible=false;scene.add(iris)
+ const drawGilt=reduced?null:gilt(scene,iris,high,m.uniforms.age)
  const count=high?56:24
  const stain=new T.InstancedMesh(new T.IcosahedronGeometry(1,high?1:0),
   new T.MeshStandardMaterial({roughness:.27,metalness:.1,emissive:0x230004}),2*count)
@@ -184,10 +262,11 @@ export function theatrePortal(scene:T.Scene,high:boolean,reduced:boolean){
   const affected=aftermath||phase==='montage'||phase==='search'||phase==='lost'||resolve||phase==='won'
   spray(incident?t:9,!mild&&!reduced&&(incident&&t>=contacts[1]||affected))
   iris.visible=incident||phase==='montage'||phase==='search'||phase==='lost'||resolve&&t<3.8
-  if(!iris.visible)return
+  if(!iris.visible){drawGilt?.(0);return}
   const s=aperture(phase,t)
   iris.scale.set(s*s,s,1)
   m.uniforms.age.value=reduced?0:clock
+  drawGilt?.(s)
   m.uniforms.strike.value=!incident||reduced||mild?0:
    max(1-smoothstep(Math.abs(t-contacts[0]),0,.42),1-smoothstep(Math.abs(t-contacts[1]),0,.42))
  }
