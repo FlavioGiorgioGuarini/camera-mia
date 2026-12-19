@@ -49,7 +49,7 @@ float fBm(vec2 p){
 }
 `
 const skyFrag=`
-uniform float clock, night, escape, lens, ending, aspect;
+uniform float clock, weather, night, escape, lens, ending, aspect;
 varying vec2 viewPlane;
 ${flow}
 vec3 sky(vec2 p){
@@ -58,9 +58,9 @@ vec3 sky(vec2 p){
   vec3 dawn=mix(vec3(.81,.344,.165),vec3(.045,.126,.226),y);
   vec3 storms=mix(vec3(.236,.153,.208),vec3(.028,.03,.096),y);
   vec3 ray=normalize(vec3(p,1.));
-  vec2 weather=ray.xy*vec2(3.1,7.8)+vec2(clock*.013,0.);
-  float veil=fBm(weather);
-  float layer=fBm(weather*1.72+veil*.91);
+  vec2 cloudUV=ray.xy*vec2(3.1,7.8)+vec2(weather*.013,0.);
+  float veil=fBm(cloudUV);
+  float layer=fBm(cloudUV*1.72+veil*.91);
   float cloud=smoothstep(.35,.76,layer+.37*veil-.067);
   vec3 smoke=mix(vec3(.233,.218,.268),vec3(.013,.027,.054),smoothstep(.15,.83,layer)*smoothstep(-.26,.77,p.y));
   vec3 color=mix(mix(dawn,storms,night),smoke*daylight,cloud*.86);
@@ -119,18 +119,27 @@ void main(){
 }`
 const waterFrag=`
 varying vec3 world;
-uniform float clock,night;
+uniform float weather,night;
 ${flow}
 void main(){
   vec2 p=world.xz*.87;
-  float wave=fBm(p*vec2(.51,4.)+vec2(clock*.44,clock*.82));
-  float ridge=noise(p*vec2(1.35,25.)-clock*.41)*.46+wave*.54;
-  float sun=exp(-.10*abs(world.x+max(0.,cameraPosition.z-world.z)*.46+(wave-.5)*18.));
+  float wave=fBm(p*vec2(.51,4.)+vec2(weather*.44,weather*.82));
+  float ridge=noise(p*vec2(1.35,25.)-weather*.41)*.46+wave*.54;
+  vec3 ray=world-cameraPosition;
+  float sun=exp(-.10*abs(ray.x+max(0.,-ray.z)*.46+(wave-.5)*18.));
   vec3 water=mix(vec3(.008,.028,.05),vec3(.052,.126,.147),wave);
   water+=vec3(.47,.185,.054)*sun*(.23+2.*smoothstep(.37,.84,ridge))*(1.-night*.64);
   water+=vec3(.08,.14,.21)*smoothstep(.68,.91,ridge);
-  float fog=smoothstep(40.,295.,distance(world,cameraPosition));
-  gl_FragColor=vec4(mix(water,mix(vec3(.38,.22,.17),vec3(.1,.085,.134),night),fog),.68+.21*ridge);
+  float dist=length(ray);
+  float fog=smoothstep(40.,295.,dist);
+  float grazing=1.-smoothstep(.05,.69,cameraPosition.y/max(dist,.01));
+  // The river is less transparent directly beneath the aircraft. A
+  // shallow viewing angle reveals the inverted skyline below the plane.
+  float opacity=mix(.89,.59,grazing)+.115*(ridge-.5);
+  #ifdef SHALLOW
+    opacity=max(opacity,.83);
+  #endif
+  gl_FragColor=vec4(mix(water,mix(vec3(.38,.22,.17),vec3(.1,.085,.134),night),fog),opacity);
   #include <colorspace_fragment>
 }`
 const towerVert=`
@@ -141,14 +150,16 @@ void main(){
   vec4 p=instanceMatrix*vec4(position,1.);
   vec3 size=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
   vec2 span=vec2(abs(normal.x)>.5?size.z:size.x,size.y);
-  float type=fract(float(gl_InstanceID)*.618034);
+  // Instance numbers change as distant blocks leave the visible strip.
+  // Key the facade to its fixed address, including each setback.
+  id=dot(instanceMatrix[3].xyz,vec3(.713,.491,.347));
+  float type=fract(id*.618034);
   pane=uv*max(vec2(1.),floor(span*vec2(.53+.45*type,.48+.14*type)+.5));
   world=(modelMatrix*p).xyz;
-  norm=normal;
-  id=float(gl_InstanceID);
+  norm=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);
   #ifdef MIRROR
     world.y*=-1.;
-    world.x+=.52*sin(world.y*3.)+.09*cos(world.z*11.);
+    norm.y*=-1.;
   #endif
   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
 }`
@@ -156,15 +167,26 @@ const towerFrag=`
 varying vec3 world,norm;
 varying vec2 pane;
 varying float id;
-uniform float night;
+uniform float night,weather;
 ${flow}
 void main(){
   float individuality=hash(vec2(id,.56));
-  float height=clamp(world.y/78.,0.,1.);
+  float height=clamp(abs(world.y)/78.,0.,1.);
+  vec2 grid=pane;
+  #ifdef MIRROR
+    // Distort where the reflected ray crosses the river, not at a
+    // tower vertex. Both reflected and real windows use the same seed.
+    float ratio=cameraPosition.y/max(.001,cameraPosition.y-world.y);
+    vec2 hit=mix(cameraPosition.xz,world.xz,ratio);
+    float ripple=noise(hit*vec2(.44,3.48)+vec2(.44,.82)*weather)-.5;
+    grid+=vec2(.81,1.83)*ripple*smoothstep(.05,19.,-world.y);
+  #endif
   vec3 wall=mix(vec3(.042,.039,.043),vec3(.056,.136,.181),individuality);
   wall*=.39+height*.42;
-  vec2 cell=fract(pane),room=floor(pane);
-  vec2 aa=clamp(fwidth(pane),.001,.48);
+  vec2 cell=fract(grid),room=floor(grid);
+  vec2 footprint=fwidth(grid);
+  float distant=smoothstep(.36,1.4,max(footprint.x,footprint.y));
+  vec2 aa=clamp(footprint,.001,.48);
   float office=smoothstep(.35,.67,individuality);
   vec2 border=mix(vec2(.19,.21),vec2(.052,.09),office);
   vec2 edge=min(cell,1.-cell);
@@ -173,28 +195,37 @@ void main(){
   float light=hash(room+vec2(id,3.54*id));
   float storey=hash(vec2(room.y,id+4.3));
   float power=smoothstep(.55,.65,mix(light,storey,.36*office));
+  float plant=1.-step(1.,mod(room.y+floor(13.*individuality),14.));
+  power=mix(power*(1.-plant),.29,distant);
+  power*=smoothstep(.8,2.8,abs(world.y))*(.62+.38*night);
   vec3 v=normalize(cameraPosition-world);
   vec3 ray=reflect(-v,norm);
   float sunset=pow(max(0.,dot(ray,normalize(vec3(-.6,.24,-1.)))),12.);
   float facing=abs(dot(v,norm));
   float interior=cell.x+.135*dot(v,cross(norm,vec3(0,1,0)))/max(.26,facing);
   float curtain=mix(.18,1.,smoothstep(.65*fract(17.*light)-.08,.65*fract(17.*light)+.05,interior));
-  float shade=(.35+.65*cell.y)*mix(curtain,1.,office*.45);
+  float shade=mix((.35+.65*cell.y)*mix(curtain,1.,office*.45),.58,distant);
   float ledge=1.-smoothstep(.02,.04+aa.y,edge.y);
   float fin=1.-smoothstep(.015,.05+aa.x,edge.x);
   wall*=.64+.44*abs(norm.x)+.31*storey;
-  wall+=vec3(.027,.031,.04)*(ledge+.63*fin);
+  wall+=vec3(.027,.031,.04)*(ledge+.63*fin)*(1.-distant);
   vec3 tint=mix(vec3(1.,.45,.115),vec3(.36,.65,.95),smoothstep(.64,.84,.71*individuality+.29*storey));
   vec3 glass=vec3(.083,.136,.208)*(.19+.58*office+.29*height)*(.8+ray.y-.5*facing);
   glass+=vec3(.49,.24,.12)*sunset*(1.-.7*night);
-  vec3 windows=power*tint*shade*(.19+.78*light)+wall*.23+max(glass,vec3(.002));
+  float horizon=1.-smoothstep(.01,.115,abs(ray.y-.046));
+  glass+=mix(vec3(.13,.065,.037),vec3(.036,.076,.125),night)*horizon;
+  vec3 windows=power*tint*shade*(.19+.78*mix(light,.76,distant))+wall*.23+max(glass,vec3(.002));
   float coverage=(1.-2.*border.x)*(1.-2.*border.y);
   vec3 color=mix(wall,windows,mix(rib,coverage,smoothstep(.23,.48,max(aa.x,aa.y))));
-  if(norm.y>.5)color=vec3(.085,.091,.115);
+  float seam=1.-smoothstep(.008,.053+aa.x*.19,abs(fract(grid.x*.25)-.5));
+  color=mix(color,wall*1.6,seam*(1.-distant)*(.64-.46*office));
+  float salt=1.-smoothstep(.5,2.2,abs(world.y)+.18*light);
+  color=mix(color,vec3(.021,.032,.033),salt*.78);
+  if(abs(norm.y)>.5)color=vec3(.085,.091,.115);
   float haze=smoothstep(54.,320.,distance(world,cameraPosition));
   color=mix(color,mix(vec3(.52,.26,.177),vec3(.126,.095,.15),night),haze);
   #ifdef MIRROR
-    color*=.54;
+    color*=.53+.22*ripple;
   #endif
   gl_FragColor=vec4(color,1.);
   #include <colorspace_fragment>
@@ -218,7 +249,44 @@ void main(){
   gl_FragColor=vec4(mix(color,vec3(.12,.098,.133),smoothstep(70.,290.,distance(world,cameraPosition))),1.);
   #include <colorspace_fragment>
 }`
+// One additive batch of reflections for the actual lamps on the quays.
+// The glints stay on the water even when the aircraft banks or climbs.
+const glintVert=`
+varying vec2 st;
+varying vec2 surface;
+varying float strength;
+void main(){
+  vec3 bulb=instanceMatrix[3].xyz;
+  vec2 ray=bulb.xz-cameraPosition.xz;
+  float dist=max(.01,length(ray));
+  float ratio=cameraPosition.y/max(.01,cameraPosition.y+bulb.y);
+  vec2 along=ray/dist,across=vec2(-along.y,along.x);
+  surface=cameraPosition.xz+ratio*ray;
+  surface+=along*position.y*min(4.8,1.05+dist*.063)+across*position.x*(.52+.004*dist);
+  st=position.xy*2.;
+  strength=1.-smoothstep(68.,148.,dist);
+  gl_Position=projectionMatrix*viewMatrix*vec4(surface.x,.012,surface.y,1.);
+}`
+const glintFrag=`
+uniform float weather,night;
+varying vec2 st;
+varying vec2 surface;
+varying float strength;
+${flow}
+void main(){
+  float crest=noise(surface*vec2(2.1,9.)+weather*.77);
+  float profile=1.-smoothstep(.0,.99,length(st+vec2(.57*(crest-.5),0.)));
+  profile*=1.-smoothstep(.78,1.,abs(st.x));
+  float glow=profile*strength*(.12+.55*night)*smoothstep(.19,.7,crest);
+  gl_FragColor=vec4(1.,.47,.125,glow);
+  #include <colorspace_fragment>
+}`
+
+type WindowUpdate=(z:number)=>void
+const stretch=64,ahead=392,behind=128
 class Strip{
+  private update:WindowUpdate[]
+  constructor(update:WindowUpdate[]){this.update=update}
   list:T.Matrix4[]=[]
   add(x:number,y:number,z:number,w:number,h:number,d:number,rot=0){
     this.list.push(new T.Matrix4().compose(V(x,y,z),new T.Quaternion().setFromAxisAngle(V(0,1,0),rot),V(w,h,d)))
@@ -227,16 +295,43 @@ class Strip{
     const u=b.clone().sub(a),h=u.length()
     this.list.push(new T.Matrix4().compose(a.clone().lerp(b,.5),new T.Quaternion().setFromUnitVectors(V(0,1,0),u.normalize()),V(r,h,r)))
   }
-  flush(p:T.Object3D,m:T.Material){
-    const a=attach(p,new T.InstancedMesh(new T.BoxGeometry(),m,this.list.length))
-    this.list.forEach((v,i)=>a.setMatrixAt(i,v))
-    a.computeBoundingSphere()
+  flush(p:T.Object3D,m:T.Material,shape:T.BufferGeometry=new T.BoxGeometry()){
+    // The flight camera looks down -Z with a 350 m far plane. Copy only
+    // the current section, leaving a margin for the camera offset, bridge
+    // cables and tilted frustum. No uploads between 64 m boundaries.
+    const n=this.list.length
+    const data=new Float32Array(n*16)
+    this.list.sort((a,b)=>a.elements[14]-b.elements[14])
+    this.list.forEach((v,i)=>v.toArray(data,i*16))
+    let capacity=0,start=0
+    for(let i=0;i<n;i++){
+      while(data[16*i+14]-data[16*start+14]>=ahead+behind)start++
+      capacity=Math.max(capacity,i-start+1)
+    }
+    const a=attach(p,new T.InstancedMesh(shape,m,capacity))
+    a.count=0
+    a.frustumCulled=false
+    a.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    this.update.push(z=>{
+      let first=0
+      while(first<n&&data[16*first+14]<z-ahead)first++
+      let end=first
+      while(end<n&&data[16*end+14]<z+behind)end++
+      a.count=end-first
+      if(!a.count)return
+      a.instanceMatrix.array.set(data.subarray(16*first,16*end))
+      a.instanceMatrix.clearUpdateRanges()
+      a.instanceMatrix.addUpdateRange(0,16*a.count)
+      a.instanceMatrix.needsUpdate=true
+    })
     return a
   }
 }
 
-export function harbour(scene:T.Scene,high:boolean,map:T.Texture,monument:T.Group){
-  const u={clock:{value:0},night:{value:0},escape:{value:0},lens:{value:0},ending:{value:0},aspect:{value:1}}
+export function harbour(scene:T.Scene,high:boolean,map:T.Texture,monument:T.Group,view:{touch?:boolean;reduced?:boolean;mild?:boolean}={}){
+  const deep=high&&!view.touch
+  const weather={value:0}
+  const u={clock:{value:0},weather,night:{value:0},escape:{value:0},lens:{value:0},ending:{value:0},aspect:{value:1}}
   const sky=piece(scene,new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     uniforms:u,depthWrite:false,depthTest:false,
     vertexShader:`varying vec2 viewPlane;void main(){viewPlane=position.xy;gl_Position=vec4(position.xy,.999,1.);}`,
@@ -247,14 +342,16 @@ export function harbour(scene:T.Scene,high:boolean,map:T.Texture,monument:T.Grou
   const steel=new T.MeshStandardMaterial({color:0x565466,metalness:.25,roughness:.65})
   const stone=new T.MeshStandardMaterial({color:0x827062})
   const sea=piece(city,new T.PlaneGeometry(800,840),new T.ShaderMaterial({
-    uniforms:u,transparent:true,depthWrite:false,fragmentShader:waterFrag,
+    uniforms:u,defines:deep?{}:{SHALLOW:1},transparent:true,depthWrite:false,fragmentShader:waterFrag,
     vertexShader:`varying vec3 world;void main(){world=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}`
   }))
   sea.rotation.x=-Math.PI*.5;sea.renderOrder=-5
   const skyLit=attach(scene,new T.HemisphereLight(0xffebdb,0x354465,1.53))
   const sun=attach(scene,new T.DirectionalLight(0xffad63,2.77),-30,55,-50)
   const rand=dice(9537),low=lamp(0xff994d)
-  const towers=new Strip(),wharves=new Strip(),quays=new Strip(),struts=new Strip(),bulbs=new Strip()
+  const sections:WindowUpdate[]=[],strip=()=>new Strip(sections)
+  const towers=strip(),wharves=strip(),quays=strip(),struts=strip(),bulbs=strip(),glints=strip(),tanks=strip()
+  const landmarks=[[-43,-153,true],[44,-487,false],[38,-803,true]] as const
   for(let z=70;z> -1480;z-=15){
     for(const side of [-1,1]){
       const bay=9*Math.sin(z*.038+side*2)+7*Math.cos(z*.051)
@@ -267,19 +364,31 @@ export function harbour(scene:T.Scene,high:boolean,map:T.Texture,monument:T.Grou
         if(high)struts.add(edge,1.94,z,.056,.067,15)
         for(let l=0;l<6;l++){
           if(high)struts.add(edge,1.65,z+l*2.52-6.6,.114,.64,.114)
-          bulbs.add(edge,high?2.03:1.47,z+l*2.52-6.6,.16,.17,.24)
+          const height=high?2.03:1.47,along=z+l*2.52-6.6
+          bulbs.add(edge,height,along,.16,.17,.24)
+          glints.add(edge,height,along,1,1,1)
         }
       }
       for(let j=0;j<(high?8:5);j++){
         if(j<3&&island<=-.36||j===0&&rand()<.37)continue
         const x=side*(x0+16*j)
         const width=7+rand()*7,depth=7+rand()*6.7,h=7+rand()**1.8*(j<2?63:101)
-        towers.add(x,h*.5+.15,z,width,h,depth)
+        const mast=rand()<.38
+        // Reserve the entire crown, including the corners of the twisted
+        // glass spire. The seeded sequence is unchanged beyond the gap.
+        if(landmarks.some(([sx,sz])=>Math.abs(x-sx)<12.5+width*.5&&Math.abs(z-sz)<11.5+depth*.5))continue
+        // Extend the foundation through the surface without moving the roof.
+        towers.add(x,h*.5-.05,z,width,h+.4,depth)
         if(h>30){
           towers.add(x,h+1.64,z,width*.69,3.3,depth*.69)
           bulbs.add(x+width*.29,h+3.41,z+.2,.32,.19,.32)
         }
-        if(rand()<.38)struts.add(x,h+4.4,z,.15,9,.15)
+        if(mast)struts.add(x,h+4.4,z,.15,9,.15)
+        else if(deep&&h<29&&j<4&&Math.cos(x*7+z)>.28){
+          const a=x+width*.19,b=z-depth*.12
+          tanks.add(a,h+1.6,b,1.43,1.46,1.43)
+          for(const s of [-1,1])for(const k of [-1,1])struts.add(a+s*.78,h+.9,b+k*.78,.139,1.58,.139)
+        }
       }
     }
   }
@@ -297,7 +406,7 @@ export function harbour(scene:T.Scene,high:boolean,map:T.Texture,monument:T.Grou
     bulbs.add(x,h+15,z,.52,.76,.52)
     glow(city,map,0xff8844,x,h+15,z,4,.81)
   }
-  spire(-43,-153,true);spire(44,-487,false);spire(38,-803,true)
+  for(const [x,z,empire] of landmarks)spire(x,z,empire)
   const arches=[-126,-361,-595,-838,-1095]
   for(const z of arches){
     struts.add(0,26,z,208,1.31,7.55)
@@ -329,11 +438,30 @@ export function harbour(scene:T.Scene,high:boolean,map:T.Texture,monument:T.Grou
   piece(monument,new T.CylinderGeometry(11,15,2,11),stone,0,.9)
   piece(monument,new T.CylinderGeometry(4,6,6,4),stone,0,4)
   piece(monument,new T.CylinderGeometry(4.44,4.7,.54,8),steel,0,6.73)
-  towers.flush(city,new T.ShaderMaterial({uniforms:u,vertexShader:towerVert,fragmentShader:towerFrag}))
-  if(high)towers.flush(city,new T.ShaderMaterial({uniforms:u,defines:{MIRROR:1},side:T.BackSide,vertexShader:towerVert,fragmentShader:towerFrag}))
+  towers.flush(city,new T.ShaderMaterial({uniforms:u,vertexShader:towerVert,fragmentShader:towerFrag})).name='Manhattan'
+  if(deep)towers.flush(city,new T.ShaderMaterial({uniforms:u,defines:{MIRROR:1},side:T.BackSide,vertexShader:towerVert,fragmentShader:towerFrag})).name='Manhattan · riflesso'
   struts.flush(city,steel);wharves.flush(city,stone);bulbs.flush(city,low)
-  quays.flush(city,new T.ShaderMaterial({uniforms:u,vertexShader:towerVert,fragmentShader:quayFrag}))
+  quays.flush(city,new T.ShaderMaterial({uniforms:u,vertexShader:towerVert,fragmentShader:quayFrag})).name='Banchine'
+  const shimmer=glints.flush(city,new T.ShaderMaterial({
+    uniforms:u,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
+    vertexShader:glintVert,fragmentShader:glintFrag
+  }),new T.PlaneGeometry())
+  shimmer.material.forceSinglePass=true
+  shimmer.name='Luci sul fiume'
+  shimmer.renderOrder=-4
+  if(deep){
+    const tank=new T.LatheGeometry([[.001,0],[1,.03],[1,1.72],[1.12,1.77],[.02,2.52]].map(([r,y])=>new T.Vector2(r,y)),10)
+    tanks.flush(city,new T.MeshStandardMaterial({color:0x544341,roughness:.72}),tank)
+  }
+  let sector=Infinity,previous=0
   return (z:number,clock:number,aspect:number,night:number,escape:number,lens:number,ending:number)=>{
+    const next=Math.floor(z/stretch)*stretch
+    if(sector!==next){
+      sector=next
+      for(const update of sections)update(sector)
+    }
+    if(!view.reduced)weather.value+=Math.max(0,clock-previous)*(view.mild?.42:1)
+    previous=clock
     u.clock.value=clock;u.aspect.value=aspect;u.night.value=night
     u.escape.value=escape;u.lens.value=lens;u.ending.value=ending
     sea.position.z=z

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import {PerspectiveCamera} from 'three'
+import {Group,Matrix4,PerspectiveCamera,Vector3} from 'three'
+import {clubRig} from '../src/lib/crossing/club-rig.ts'
 import {clubSound} from '../src/lib/crossing/club-sound.ts'
 
 // Drive the actual Web Audio score without a browser audio device. Record the
@@ -80,3 +81,48 @@ assert(clubFrame(71).drive<clubFrame(78).drive)
 assert.equal(clubFrame(177).hit,0)
 assert.deepEqual(new Set([16,16.5,17,17.5].map(danceCell)),new Set([0,1,2,3]))
 console.log('PASS club music · 488 beats, breaks, 4 cells, 20 loops')
+
+// Exercise the real instance transforms without constructing the renderer.
+for(const high of [false,true])for(const mild of [false,true])for(const reduced of [false,true]){
+ const group=new Group()
+ const rig=clubRig(group,{put(){}},high,{mild,reduced})
+ const [shaft,pool]=group.children.filter(m=>m.isInstancedMesh)
+ const floor=group.children.find(m=>m.geometry.attributes.position.getY(0)<-3)
+ const y=floor.geometry.attributes.position.getY(0)
+ assert(y>-3.555&&y<-3.54)
+ assert.equal(floor.geometry.index.count,6)
+ assert.equal(Boolean(floor.material.defines.FULL_DECK),high)
+ assert.equal(pool.count,high?10:5)
+ const u=floor.material.uniforms
+ const advance=(time,turn=0)=>{
+  const music=clubFrame(time)
+  rig(music.beat*2*Math.PI,turn,1,music)
+  return [...shaft.instanceMatrix.array,...pool.instanceMatrix.array]
+ }
+ const start=advance(0),end=advance(grid.loop-1e-6)
+ assert(end.every((x,i)=>Math.abs(x-start[i])<.0001))
+ for(const a of [...u.phase.value,...u.bands.value])assert(Math.abs(1-Math.cos(a))<1e-8)
+ const version=shaft.instanceMatrix.version
+ const loud=advance(77.491)
+ if(reduced){
+  assert.deepEqual(loud,start)
+  assert.equal(shaft.instanceMatrix.version,version)
+  assert.equal(u.low.value,.5)
+  assert.equal(u.air.value,.5)
+  assert.equal(u.pulse.value,0)
+ }else{
+  assert.notDeepEqual(loud,start)
+  assert(Math.abs(u.pulse.value-clubFrame(77.491).hit*(mild?.28:1))<1e-8)
+ }
+ const axis=new Matrix4(),spot=new Matrix4()
+ for(let i=0;i<pool.count;i++){
+  shaft.getMatrixAt(i,axis)
+  pool.getMatrixAt(i,spot)
+  const foot=new Vector3(0,-1,0).applyMatrix4(axis)
+  assert(foot.distanceTo(new Vector3().setFromMatrixPosition(spot))<.00001)
+ }
+ const frozen=advance(79,1),stop=pool.instanceMatrix.version
+ assert.deepEqual(advance(80,1),frozen)
+ assert.equal(pool.instanceMatrix.version,stop)
+}
+console.log('PASS club rig · 8 profiles, loop, beam contacts, reduced and stopped uploads')

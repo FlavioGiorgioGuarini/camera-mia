@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import * as T from 'three'
+import {buildSpace} from '../src/lib/crossing/ether-space.ts'
+import {profiles,lightScene} from '../src/lib/crossing/quality.ts'
 
 const fixture=import.meta.url+'?art'
 const art=`
@@ -53,6 +55,68 @@ async function loadChapter(id,reduced,data,hz=30,clock=0){
  return {camera,scene,w,level,frame,advance,lines,saves,sounds}
 }
 
+async function etherSpace(){
+ const actual=await loadChapter('ether',false)
+ const path=actual.scene.getObjectByName('Etere / page ribbon').geometry.attributes.position
+ const waypoints=Array.from({length:18},(_,i)=>new T.Vector3().fromBufferAttribute(path,i*16))
+ const variants=new Set()
+ for(const mobile of [false,true])for(const mode of profiles){
+  const high=!lightScene(mode,mobile)
+  if(mobile)assert(!high)
+  variants.add(high)
+ }
+ assert.equal(variants.size,2)
+ for(const high of variants)for(const reduced of [false,true]){
+  const scene=new T.Scene(),space=buildSpace({scene,high,reduced,mild:reduced},waypoints)
+  const glass=scene.getObjectByName('Etere / prisms')
+  const dust=scene.getObjectByName('Etere / suspended light')
+  const sky=scene.getObjectByName('Etere / firmament')
+  assert.equal(sky.geometry.index.count,6)
+  assert(!sky.frustumCulled&&!sky.material.depthWrite)
+  assert(sky.material.uniforms.field.value.generateMipmaps)
+  assert.equal(dust.geometry.attributes.position.count,(high?4100:1540)+17)
+  assert.equal(dust.material.uniforms.contrast.value,reduced?.65:1)
+  assert.equal(scene.children.filter(o=>o.isMesh||o.isPoints).length,10)
+  const rooms=scene.children.filter(m=>m.name.startsWith('Studio / '))
+  assert.equal(rooms.length,4)
+  const immutable=rooms.map(m=>[m.instanceMatrix.array.slice(),m.instanceColor.array.slice()])
+  const budgets=[]
+  const matrix=new T.Matrix4(),center=new T.Vector3()
+  for(const gaze of [...waypoints,...waypoints.toReversed()]){
+   space.update(gaze,2.4)
+   const versions=rooms.map(m=>m.instanceMatrix.version)
+   space.update(gaze,2.4)
+   assert.equal(dust.material.uniforms.time.value,reduced?0:2.4)
+   assert.deepEqual(rooms.map(m=>m.instanceMatrix.version),versions)
+   let distance=51*51
+   for(let i=0;i<glass.count;i++){
+    glass.getMatrixAt(i,matrix)
+    const squared=center.setFromMatrixPosition(matrix).distanceToSquared(gaze)
+    assert(squared<=distance+.001)
+    distance=squared
+   }
+   for(const [i,m] of rooms.entries()){
+    const source=immutable[i],shader={vertexShader:(m.material.isMeshBasicMaterial?T.ShaderLib.basic:T.ShaderLib.standard).vertexShader,uniforms:{}}
+    m.material.onBeforeCompile(shader)
+    assert(shader.vertexShader.includes('smoothstep(cellRange.x'))
+    const radius=shader.uniforms.cellRange.value.y+4
+    const z=Math.round(gaze.z/8)*8
+    let lo=0,hi=m.instanceMatrix.count
+    while(lo<hi&&source[0][16*lo+14]<z-radius)lo++
+    while(hi>lo&&source[0][16*(hi-1)+14]>=z+radius)hi--
+    assert.equal(m.count,hi-lo)
+    assert.deepEqual(m.instanceMatrix.array.subarray(0,m.count*16),source[0].subarray(lo*16,hi*16))
+    assert.deepEqual(m.instanceColor.array.subarray(0,m.count*3),source[1].subarray(lo*3,hi*3))
+   }
+   const tris=scene.children.reduce((sum,m)=>sum+(m.isMesh?m.geometry.index?.count/3*(m.count??1)||m.geometry.attributes.position.count/3*(m.count??1):0),0)
+   budgets.push(tris)
+  }
+  assert(Math.max(...budgets)<(high?181000:95000))
+  const average=Math.round(budgets.reduce((s,n)=>s+n,0)/budgets.length)
+  assert(average<(high?173000:84000))
+  if(!reduced)console.log('PASS · Etere geometry, depth order, return path, stable buffers',{high,average,peak:Math.max(...budgets)})
+ }
+}
 async function crossing(reduced){
  const {w,camera,frame,advance}=await loadChapter('ether',reduced,{pages:Array.from({length:17},(_,i)=>i)})
  w.pos.set(0,2,-138);w.yaw=Math.PI;w.pitch=0
@@ -137,6 +201,7 @@ async function theatreDoor(reduced){
 }
 
 try{
+ await etherSpace()
  for(const reduced of [false,true]){
   const yaw=await crossing(reduced),mars=await contact(reduced),descent=await arrival(reduced)
   await theatreDoor(reduced)

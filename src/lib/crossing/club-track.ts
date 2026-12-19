@@ -3,6 +3,7 @@ import track from './club-grid.json' with {type:'json'}
 // Measured kick positions include changes of tempo. The 20 Hz envelopes
 // encode 32–140 Hz and 1.3–10 kHz energy in 4 bits per band per sample.
 const {beats,kick,bass,treble,loop}=track
+export const clubBeatCount=beats.length
 const sample=(band:string,index:number)=>parseInt(band[index]??'0',16)/15
 function level(band:string,at:number){
  const i=Math.floor(at),f=at-i

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type {World} from './api'
+import {glass,motes,universe} from './ether-light.ts'
 
 const {PI,sin,cos}=Math
 const dark=0x141626,carbon=0x252031,steel=0xac9f92,mint=0x48ed9c,ice=0x62e4ff,blue=0x3e70ff,paper=0xffebb2
@@ -123,83 +124,71 @@ function cell(level:number){
   return parts
 }
 
-// A shared procedural environment appears both beyond the rooms and through the
-// glass. The spectral rays use different refractive indices at each wavelength.
-const sky=`
-  float hash(vec2 p){
-    vec3 q=fract(vec3(p.xyx)*vec3(.1031,.11369,.13787));
-    q+=dot(q,q.yzx+19.19);
-    return fract((q.x+q.y)*q.z);
+// Keep the coarse rooms beyond the fog falloff. Only the tiny fittings
+// have a shorter window. InstancedMesh has one draw range for the whole
+// batch, so compact its sorted, immutable source only on crossing a sector.
+function depthWindow(mesh:T.InstancedMesh,radius:number){
+  const matrix=mesh.instanceMatrix,color=mesh.instanceColor!
+  const transforms=matrix.array.slice(),colors=color.array.slice()
+  matrix.setUsage(T.DynamicDrawUsage);color.setUsage(T.DynamicDrawUsage)
+  let start=0,end=mesh.count
+  function index(z:number){
+    let a=0,b=matrix.count
+    while(a<b){
+      const m=(a+b)>>>1
+      if(transforms[16*m+14]<z)a=m+1
+      else b=m
+    }
+    return a
   }
-  vec3 air(vec3 d){
-    float slope=d.y+.27*d.x+.06*sin(4.*d.z);
-    float band=exp(-6.*abs(slope));
-    vec3 base=mix(vec3(.006,.011,.032),vec3(.014,.105,.17),band);
-    vec3 sun=normalize(vec3(.62,.27,-.88));
-    float glow=max(0.,dot(d,sun));
-    return base+vec3(.41,.19,.087)*pow(glow,12.)+vec3(1.,.51,.19)*pow(glow,120.);
+  return (z:number)=>{
+    const lo=index(z-radius),hi=index(z+radius)
+    if(lo===start&&hi===end)return
+    mesh.count=hi-lo
+    if(lo!==start||hi>end){
+      matrix.array.set(transforms.subarray(lo*16,hi*16))
+      color.array.set(colors.subarray(lo*3,hi*3))
+      matrix.clearUpdateRanges();color.clearUpdateRanges()
+      matrix.addUpdateRange(0,mesh.count*16);color.addUpdateRange(0,mesh.count*3)
+      matrix.needsUpdate=color.needsUpdate=true
+    }
+    start=lo;end=hi
   }
-`
-function universe(w:World){
-  const skybox=new T.Mesh(new T.SphereGeometry(288,30,18),new T.ShaderMaterial({
-    side:T.BackSide,depthWrite:false,
-    vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:sky+`
-      varying vec3 v;
-      void main(){
-        vec3 d=normalize(v);
-        vec2 s=vec2(atan(d.x,-d.z),asin(clamp(d.y,-1.,1.)))*142.;
-        float n=hash(floor(s)),l=length(fract(s)-.5);
-        vec3 c=air(d)+smoothstep(.988,1.,n)*(1.-smoothstep(.004,.125,l))*vec3(.83,.91,1.);
-        gl_FragColor=vec4(c,1.);
-        #include <colorspace_fragment>
-      }`
-  }))
-  skybox.renderOrder=-2;w.scene.add(skybox)
-  return skybox
 }
 
-function glass(){
-  return new T.ShaderMaterial({
-    transparent:true,depthWrite:false,side:T.DoubleSide,
-    vertexShader:`
-      varying vec3 n; varying vec3 p;
-      void main(){
-        mat4 pose=modelMatrix*instanceMatrix;vec4 q=pose*vec4(position,1.);
-        n=normalize(mat3(pose)*normal);p=q.xyz;
-        gl_Position=projectionMatrix*viewMatrix*q;
-      }`,
-    fragmentShader:sky+`
-      varying vec3 n; varying vec3 p;
-      vec3 scatter(vec3 d){
-        vec2 uv=fract((d.xy+.17*d.z)*7.);
-        float beam=1.-smoothstep(.001,.043,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y)));
-        return air(d)+beam*vec3(.09,.18,.26);
-      }
-      void main(){
-        vec3 d=normalize(p-cameraPosition),N=faceforward(normalize(n),d,normalize(n));
-        float rim=pow(1.-abs(dot(N,d)),3.);
-        vec3 split=vec3(scatter(refract(d,N,.65)).r,scatter(refract(d,N,.672)).g,scatter(refract(d,N,.7)).b);
-        vec3 r=mix(split,scatter(reflect(d,N)),.16+.76*rim);
-        gl_FragColor=vec4(r+.024*rim,.31+.45*rim);
-        #include <colorspace_fragment>
-      }`
-  })
+// Collapse details into their own centres just before they leave the
+// window. The four-metre margin covers both sides of each 8 m sector.
+function surfaces(end:number){
+  const body=new T.MeshStandardMaterial({roughness:.5,metalness:.2})
+  const lit=new T.MeshBasicMaterial()
+  for(const material of [body,lit]){
+    material.onBeforeCompile=shader=>{
+      shader.uniforms.cellRange={value:new T.Vector2(end-9,end)}
+      shader.vertexShader='uniform vec2 cellRange;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        float distanceZ=abs((modelMatrix*instanceMatrix[3]).z-cameraPosition.z);
+        transformed*=1.-smoothstep(cellRange.x,cellRange.y,distanceZ);
+      `)
+    }
+  }
+  return {body,lit}
 }
 
 export function buildSpace(w:World,points:T.Vector3[]){
   const {scene,high}=w
-  const skybox=universe(w)
+  universe(w)
   scene.fog=new T.FogExp2(0x121b31,high?.019:.027)
-  const key=new T.DirectionalLight(0xffdfae,2.4);key.position.set(6,7,9)
-  const blueFill=new T.DirectionalLight(0x65adff,1.76);blueFill.position.set(-5,-1,-1)
-  scene.add(key,blueFill,new T.HemisphereLight(0xdee6ff,0xd78e55,1.1))
+  // Match the warm source in the sky and its reflection in the facets.
+  const key=new T.DirectionalLight(0xffd5a5,2.48);key.position.set(6.2,2.7,-8.8)
+  const blueFill=new T.DirectionalLight(0x76bdff,1.88);blueFill.position.set(-5,1.3,4.7)
+  scene.add(key,blueFill,new T.HemisphereLight(0xb3d6fd,0x966aac,.96))
 
   const recipe=[cell(0),cell(1),cell(2)],parts=empty()
-  const transform=new T.Object3D()
+  const transform=new T.Object3D(),windows:T.Vector3[]=[]
   function place(level:number,center:T.Vector3,size:number,yaw:number,roll:number,tilt:number,target=parts){
     transform.position.copy(center);transform.rotation.set(tilt,yaw,roll,'ZXY')
     transform.scale.setScalar(size);transform.updateMatrix()
+    if(level>0)windows.push(V(-1.39,.866,-1.868).applyMatrix4(transform.matrix))
     for(const k of Object.keys(parts) as Shape[]){
       for(const part of recipe[level][k]){
         target[k].push({color:part.color,matrix:new T.Matrix4().multiplyMatrices(transform.matrix,part.matrix)})
@@ -237,35 +226,67 @@ export function buildSpace(w:World,points:T.Vector3[]){
     place(0,V(r*cos(a),r*sin(a),period*i+5*cos(3*j)),2.46,.5+a,a+PI/2,-.33,outer)
   }
   const geos:Record<Shape,T.BufferGeometry>={
-    body:new T.BoxGeometry(),lit:new T.BoxGeometry(),cable:new T.CylinderGeometry(1,1,1,7),
-    hoop:new T.TorusGeometry(1,.119,5,21)
+    body:new T.BoxGeometry(),lit:new T.BoxGeometry(),cable:new T.CylinderGeometry(1,1,1,high?7:5),
+    hoop:new T.TorusGeometry(1,.119,high?5:4,high?18:12)
   }
-  const surface=new T.MeshStandardMaterial({roughness:.5,metalness:.2})
-  const luminous=new T.MeshBasicMaterial()
-  const color=new T.Color()
+  const far=high?112:80,near=high?45:32
+  const rooms=surfaces(far-4),fittings=surfaces(near-4),arches=surfaces(limit*period-22)
+  const color=new T.Color(),ranges:((z:number)=>void)[]=[]
   for(const group of [parts,outer])for(const k of Object.keys(group) as Shape[]){
     const list=group[k]
     if(!list.length)continue
-    const batch=new T.InstancedMesh(geos[k],k==='lit'?luminous:surface,list.length)
+    const small=k==='hoop'||k==='cable',surface=group===outer?arches:small?fittings:rooms
+    const batch=new T.InstancedMesh(geos[k],k==='lit'?surface.lit:surface.body,list.length)
+    if(group===parts)list.sort((a,b)=>a.matrix.elements[14]-b.matrix.elements[14])
     list.forEach(({color:hex,matrix},i)=>{batch.setMatrixAt(i,matrix);batch.setColorAt(i,color.setHex(hex))})
     batch.name=(group===outer?'Horizon / ':'Studio / ')+k
     if(group===outer)repeats.push(batch)
     batch.computeBoundingSphere();scene.add(batch)
+    if(group===parts){
+      ranges.push(depthWindow(batch,small?near:far))
+    }
   }
-  const refracting=new T.InstancedMesh(new T.OctahedronGeometry(1,0),glass(),fractures.length)
-  fractures.forEach((m,i)=>refracting.setMatrixAt(i,m));scene.add(refracting)
+  const refracting=new T.InstancedMesh(new T.OctahedronGeometry(1,0),glass(w.mild),fractures.length)
+  refracting.name='Etere / prisms'
+  refracting.count=0
+  refracting.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  refracting.frustumCulled=false
+  scene.add(refracting)
+  const facets=fractures.map(matrix=>({matrix,center:V().setFromMatrixPosition(matrix),distance:0}))
+  const order:T.Matrix4[]=[]
+  const furthest=(a:typeof facets[number],b:typeof facets[number])=>b.distance-a.distance
+  const previous=V(Infinity,Infinity,Infinity)
+  function prisms(eye:T.Vector3){
+    if(previous.equals(eye))return
+    previous.copy(eye)
+    // Transparent instances within one batch are not sorted by the renderer.
+    for(const f of facets)f.distance=f.center.distanceToSquared(eye)
+    facets.sort(furthest)
+    let n=0
+    for(const f of facets){
+      if(f.distance>51*51)continue
+      if(order[n]!==f.matrix){
+        refracting.setMatrixAt(n,f.matrix);order[n]=f.matrix
+        refracting.instanceMatrix.needsUpdate=true
+      }
+      n++
+    }
+    refracting.count=n
+  }
   const ribbon=new T.CatmullRomCurve3(points)
   const glints=ribbon.getPoints(17*16)
   const path=new T.BufferGeometry().setFromPoints(glints)
-  scene.add(new T.Points(path,new T.PointsMaterial({color:0x84e7ee,size:.04,opacity:.81,transparent:true})))
-  let seed=127
-  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-  const flecks=Array.from({length:high?4100:1540},()=>V((rnd()-.5)*53,(rnd()-.5)*45,13-167*rnd()))
-  const dust=new T.Points(new T.BufferGeometry().setFromPoints(flecks),
-    new T.PointsMaterial({size:.027,color:0xffcf96,opacity:.79,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
-  scene.add(dust)
+  const trail=new T.Points(path,new T.PointsMaterial({color:0x84e7ee,size:.04,opacity:.81,transparent:true,depthWrite:false}))
+  trail.name='Etere / page ribbon';scene.add(trail)
+  const dust=motes(w,windows)
+  let sector=Infinity
   return {update(gaze:T.Vector3,time:number){
+    const center=Math.round(gaze.z/8)*8
+    if(center!==sector){
+      sector=center
+      for(const range of ranges)range(center)
+    }
     for(const mesh of repeats)mesh.position.z=Math.round(gaze.z/period)*period
-    skybox.position.copy(gaze);dust.position.y=.69*sin(time*.27);dust.position.x=.42*cos(time*.18)
+    prisms(gaze);dust(time)
   }}
 }

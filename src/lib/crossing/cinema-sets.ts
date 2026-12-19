@@ -274,10 +274,6 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
     b.put(1,cyan,-13.14,-1.58,-9+s*2.99,.038,.96,.069)
     b.put(1,pink,-13.13,-1.15,-9+s*2,.056,.045,3.85)
   }
-  for(let i=0;i<19;i++){
-    b.put(1,purple,-2.1-.78*i,-3.54,-10,.036,.034,27)
-    b.put(1,purple,-9,-3.54,-23+i*1.47,15,.034,.036)
-  }
   for(let i=0;i<7;i++){
     const x=-4.6-i*1.6
     b.put(0,0x2a1325,x,-2.36,-23.53,1.88,2.25,1.33)

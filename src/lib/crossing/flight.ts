@@ -69,7 +69,7 @@ export const create:Factory=(w,resume)=>{
   const t=phrases(w.lang,w.it)
   const map=haze(),world=block(w.scene)
   const plane=aircraft(world,map),boss=block(world),pedestal=new T.Group(),gate=breach(world)
-  const city=harbour(w.scene,w.high,map,pedestal),jet=plane.root,c=w.camera
+  const city=harbour(w.scene,w.high,map,pedestal,w),jet=plane.root,c=w.camera
   const actors=cast(w,boss,pedestal,map)
   const stage=Number.isInteger(resume?.phase)?clamp(resume.phase,0,3):0
   let phase=stage,segment=0,age=0,clock=0,distance=stage*407

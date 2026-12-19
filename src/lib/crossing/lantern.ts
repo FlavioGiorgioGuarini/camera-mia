@@ -47,25 +47,66 @@ export function lantern(boat:T.Group,high:boolean,detached=false){
   }))
  }
  for(const s of [-1,1])tube(body,brass,.007,V(.09*s,-.133,0),V(.113*s,-.098,0),V(.109*s,.11,0),V(.087*s,.128,0))
- const oil=new T.MeshBasicMaterial({color:0xffe6a6})
- lathe(oil,[0,.081],[.008,.021],[.024,-.032],[.019,-.051],[.005,-.059])
+ const glow={value:new T.Color(0xff9947)},burn={value:1},lean={value:new T.Vector3()}
+ // A hot wick under an articulated tongue. Deform in local space around
+ // the nozzle, leaving the base in the brass cup through the entire swing.
+ const oil=new T.ShaderMaterial({
+  uniforms:{glow,burn,lean},
+  vertexShader:`
+   uniform vec3 lean;
+   varying float height,edge;
+   void main(){
+    vec3 pos=position;
+    float h=clamp((pos.y+.06)/.141,0.,1.);
+    pos+=lean*(h*h);
+    vec4 p=modelViewMatrix*vec4(pos,1.);
+    height=h;
+    edge=abs(dot(normalize(normalMatrix*normal),normalize(p.xyz)));
+    gl_Position=projectionMatrix*p;
+   }`,
+  fragmentShader:`
+   uniform vec3 glow;
+   uniform float burn;
+   varying float height,edge;
+   void main(){
+    float core=smoothstep(.04,.37,height)*(1.-smoothstep(.41,.9,height))*edge;
+    vec3 col=mix(vec3(.026,.11,.44),glow,smoothstep(.03,.24,height));
+    col=mix(col,vec3(1.,.98,.82),core*.91)*(.62+1.6*edge)*burn;
+    gl_FragColor=vec4(col,1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+   }`
+ })
+ oil.name='Wick'
+ lathe(oil,[.003,-.06],[.014,-.052],[.023,-.026],[.021,-.006],[.013,.018],[.006,.052],[0,.081])
  // The fresnel ribs catch the horizon as the lantern moves.
  const shade=new T.ShaderMaterial({
-  uniforms:{tint:{value:new T.Color(0xff9d3e)},burn:{value:1}},
+  uniforms:{tint:glow,burn},
   transparent:true,depthWrite:false,
   vertexShader:`
     varying vec3 eye,n;varying vec2 v;
-    void main(){vec4 p=modelViewMatrix*vec4(position,1.);eye=-p.xyz;n=normalMatrix*normal;v=uv;gl_Position=projectionMatrix*p;}
+    void main(){
+     vec4 p=modelMatrix*vec4(position,1.);
+     eye=cameraPosition-p.xyz;n=mat3(modelMatrix)*normal;v=uv;
+     gl_Position=projectionMatrix*viewMatrix*p;
+    }
   `,
   fragmentShader:`
     varying vec3 eye,n;varying vec2 v;uniform vec3 tint;uniform float burn;
     void main(){
      float edge=pow(1.-clamp(dot(normalize(n),normalize(eye)),0.,1.),2.);
-     float rib=.5+.5*cos(v.y*81.68);
+     float phase=v.y*81.6814;
+     float relief=1.-smoothstep(1.3,4.,fwidth(phase));
+     float rib=.5+.5*cos(phase)*relief;
      float hot=exp(-6.*abs(v.y-.39));
-     float glint=pow(.5+.5*sin(v.x*25.+2.*v.y),28.);
-     vec3 col=tint*(burn*(.58+1.12*hot)*(.65+.38*rib))+vec3(.65,.94,1.)*(glint*.34+edge*.38);
-     gl_FragColor=vec4(col,clamp(.54+.24*edge+.08*rib,.0,.96));
+     vec3 ray=reflect(-normalize(eye),normalize(n+vec3(0.,.042*sin(phase)*relief,0.)));
+     float horizon=1.-smoothstep(.0,.13,abs(ray.y-.025));
+     float glint=pow(max(0.,dot(ray,normalize(vec3(-.69,.06,-.72)))),24.);
+     vec3 sky=mix(vec3(.009,.039,.056),vec3(.27,.43,.57),smoothstep(-.06,.22,ray.y));
+     vec3 col=tint*burn*(.21+hot)*(.54+.56*rib)+sky*(.25+.81*edge);
+     col+=vec3(.97,.68,.38)*(.19*horizon+.74*glint)*(.5+rib);
+     gl_FragColor=vec4(col,clamp(.36+.51*edge+.09*rib,.0,.96));
+     #include <tonemapping_fragment>
      #include <colorspace_fragment>
     }
   `
@@ -79,7 +120,11 @@ export function lantern(boat:T.Group,high:boolean,detached=false){
   gs.forEach(g=>g.dispose())
  }
  const swing=new T.Vector2(),rate=new T.Vector2(),target=new T.Vector2()
- return {body,light,hinge,tick(t:number,dt:number,answerAt:number,success:boolean,reduced:boolean){
+ return {body,light,hinge,immerse(seconds:number){
+  glow.value.copy(light.color)
+  burn.value=.21+.79*Math.exp(-6*seconds)
+  lean.value.set(0,-.071*T.MathUtils.smoothstep(seconds,0,.62),0)
+ },tick(t:number,dt:number,answerAt:number,success:boolean,reduced:boolean){
   const flash=Math.exp(-Math.max(t-answerAt,0)*2.65)
   const flicker=reduced?0:.036*Math.sin(t*23)+.029*Math.sin(t*17.28)+.025*Math.cos(t*7.1)
   const wind=reduced?0:T.MathUtils.smoothstep(t,67,76)
@@ -93,7 +138,9 @@ export function lantern(boat:T.Group,high:boolean,detached=false){
   hinge.rotation.set(reduced?0:swing.x,0,reduced?0:swing.y)
   light.intensity=1.42+flicker+flash*3.1
   light.color.setHex(success?0x62eade:0xff9947)
-  shade.uniforms.tint.value.copy(light.color);shade.uniforms.burn.value=1+flicker+flash*1.1
-  oil.color.setHex(success?0xc1fffd:0xffe1a1)
+  glow.value.copy(light.color);burn.value=1+flicker+flash*1.1
+  if(reduced)lean.value.set(0,0,0)
+  else lean.value.set(.006*Math.sin(t*7.2)-.026*swing.y, .09*flicker-.016*wind,
+   .004*Math.cos(t*9.12)+.026*swing.x+.014*wind)
  }}
 }

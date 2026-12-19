@@ -80,7 +80,7 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
   const a=new T.Mesh(g,m);a.position.set(x,y,z);p.add(a);return a
  }
  yield
- const {body:lamp,light,tick:swing}=lantern(boat,w.high)
+ const {body:lamp,light,tick:swing,immerse}=lantern(boat,w.high)
  const blue=new T.PointLight(0x66e9e9,.17,4.1)
  blue.position.set(0,1.32,-1.04);boat.add(blue)
  const moon=new T.DirectionalLight(0xffd0a6,2.7);moon.position.set(-5,2,-5)
@@ -235,6 +235,7 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
    blue.intensity=0;moon.intensity=1.36;moon.color.setHex(0x85e2ff)
    fill.intensity=.89;fill.color.setHex(0x579baa);fill.groundColor.setHex(0x112a36)
    dive(under,received===3,w.reduced,w.mild)
+   immerse(w.reduced?1:under)
    if(t>=endAt-.95)w.beacon=received===3?'jade':'amber'
    lampGlow.scale.setScalar(.43);lampGlow.material.color.copy(light.color)
    if(t>=endAt)w.done()

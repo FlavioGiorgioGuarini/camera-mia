@@ -36,12 +36,15 @@ import { Texture } from 'three'
 import { PerspectiveCamera } from 'three'
 for(const rate of [30,60,120]){
   const vessel=new Group(), step=flotation()
-  const {body,hinge,light,tick}=lantern(vessel,rate!==30)
+  const {body,hinge,light,tick,immerse}=lantern(vessel,rate!==30)
+  const wick=body.children.find(m=>m.material?.name==='Wick').material.uniforms
   let peak=0
   for(let i=0;i<78*rate;i++){
     const t=i/rate
     step(vessel,t,1/rate,1)
     tick(t,1/rate,t>=21?21:-5,t>=21,false)
+    assert(wick.lean.value.length()<.05)
+    assert(wick.glow.value.equals(light.color))
     const p=body.position.clone(),q=p.clone()
     assert(Math.abs(body.getWorldPosition(p).distanceTo(hinge.getWorldPosition(q))-.292)<1e-6)
     if(i===21*rate)assert(light.intensity>4.3 && light.color.g>light.color.r)
@@ -50,6 +53,13 @@ for(const rate of [30,60,120]){
   assert(peak>.1 && peak<.85)
   tick(78,1/rate,21,true,true)
   assert(hinge.rotation.x===0 && hinge.rotation.z===0 && light.intensity<1.43)
+  assert.equal(wick.lean.value.length(),0)
+  immerse(0)
+  assert.equal(wick.burn.value,1)
+  immerse(1)
+  assert(wick.burn.value<.22 && wick.lean.value.y<-.07)
+  tick(0,0,-5,false,true)
+  assert(wick.burn.value>=1 && wick.glow.value.r>wick.glow.value.g)
   console.log('Lantern',rate,'Hz, peak rad',peak.toFixed(4))
 }
 for(const reduced of [true,false]){
