@@ -119,9 +119,14 @@ const canvas=stage.canvas
 canvas.clientWidth=720;canvas.clientHeight=270;canvas.setPointerCapture=()=>{}
 let hit
 stage.pick=()=>hit
-const pointer=(type,x=0,y=0,pointerType='touch',pointerId=3)=>canvas.dispatchEvent(Object.assign(new Event(type,{cancelable:true}),{
- pointerId,button:0,pointerType,clientX:x,clientY:y
-}))
+const pointer=(type,x=0,y=0,pointerType='touch',pointerId=3)=>{
+ // Node has no DOM tree. Direct each event to the listener that owns
+ // that phase of the gesture, without simulating a change of input mode.
+ const event=Object.assign(new Event(type,{cancelable:true,bubbles:true}),{
+  pointerId,button:0,buttons:type==='pointerdown'||type==='pointermove'?1:0,pointerType,clientX:x,clientY:y
+ })
+ return (type==='pointerdown'?canvas:window).dispatchEvent(event)
+}
 const near=(actual,expected)=>assert(Math.abs(actual-expected)<1e-8,actual+' vs '+expected)
 studioPad(()=>undefined)
 for(const [device,p] of Object.entries(profiles)){
