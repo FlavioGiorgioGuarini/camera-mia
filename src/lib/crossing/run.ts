@@ -512,14 +512,18 @@ export function run(host:HTMLElement,o:Options){
   if(use.textContent!==label)use.textContent=label
   use.classList.toggle('cr-live',!!c);root.classList.toggle('cr-beacon',!!c)
  }
- let captionLine='',captionKey=''
+ let captionLine='',captionKey='',readingTime=0,plainNotice=false
  function say(line:string,secs=4,key=''){
   // A repeated proximity hint must not restart the pendant swing or reset scrolling.
   if(line!==captionLine||key!==captionKey||(!text.firstChild&&line)){
    printCaption(text,chapter,key,line,o.lang)
    captionLine=line;captionKey=key
   }
-  speech=elapsed+secs
+  // Physics advances by at most 50 ms per frame. Don't let a slow renderer
+  // stretch a four-second instruction across the whole room. Keep scripted
+  // captions, voice cues and the audio-led prologue on their scene clocks.
+  plainNotice=chapter!==0&&!key&&!w.cinematic
+  speech=(plainNotice?readingTime:elapsed)+secs
   if(chapter===0&&line)sound.sayLocal(line.replace('CODEX  /  ',''))
  }
  function line(key:string,secs=4,seek=0){say(sound.line(key,seek,secs),secs,key)}
@@ -682,7 +686,7 @@ export function run(host:HTMLElement,o:Options){
   if(w)release(w.scene)
   root.classList.remove('cm-dub-it')
   r.renderLists.dispose();speech=elapsed=injury=step=fatal=0;ambush=-18;text.textContent='';lantern=true
-  hintUntil=7
+  hintUntil=7;readingTime=0
   mark.textContent='DOMAIN   /   '+chapterNumber(chapter);hud('');cover.style.opacity='0'
   const scene=new T.Scene(),camera=lens.create(innerWidth,innerHeight)
   land=washedAshore&&!o.reduced?shore(camera):undefined
@@ -807,7 +811,8 @@ export function run(host:HTMLElement,o:Options){
    use:tap||held||keys.has('KeyE')||!!pad?.use,pressed:tap,light:lantern,skip}
   pageStep=0
   pressedAt=undefined;tap=skip=false
-  if(elapsed>speech&&text.firstChild)text.replaceChildren()
+  readingTime+=f.mediaDt
+  if((plainNotice?readingTime:elapsed)>speech&&text.firstChild)text.replaceChildren()
   try{
    if(fatal===0)l.tick(f)
    lens.afterTick(w.camera)

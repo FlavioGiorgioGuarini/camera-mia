@@ -16,7 +16,24 @@ try{
   await page.locator('#card[open] .primary').click()
   await page.waitForSelector('.cr-ui:not([hidden]) .cr-caption:not(:empty)')
   assert.equal(await page.locator('.cr-tip').isVisible(),false)
-  await page.waitForSelector('.cr-caption:empty ~ .cr-tip:not([hidden])')
+  // Time the first vault instruction in active media time, including on
+  // software-rendered CI. Fail early if the overlay blocks the keyboard.
+  const timing=await page.evaluate(()=>new Promise(resolve=>{
+   const caption=document.querySelector('.cr-caption'),tip=document.querySelector('.cr-tip')
+   const start=performance.now()
+   let last=start,seconds=0,frames=0
+   function sample(now){
+    frames++;seconds+=Math.min(.25,Math.max(0,now-last)/1000);last=now
+    const visible=!tip.hidden&&tip.getBoundingClientRect().height>0
+    if(visible||seconds>4.5||document.hidden)resolve({frames,seconds,visible,empty:!caption.firstChild})
+    else requestAnimationFrame(sample)
+   }
+   requestAnimationFrame(sample)
+   setTimeout(()=>resolve({frames,seconds,timeout:true}),30000)
+  }))
+  assert.ok(timing.visible&&timing.empty&&timing.seconds<=4.5,JSON.stringify(timing))
+  assert.equal(await page.locator('.cr-caption:empty ~ .cr-tip:not([hidden])').isVisible(),true)
+  console.log('Vault hint',timing)
   await page.close()
   console.log('PASS · vault Arabic keyboard hint follows the subtitle in portrait')
  }
