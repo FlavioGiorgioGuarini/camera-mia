@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {Plate} from './club-print.ts'
 import {contact} from './theatre-ornaments.ts'
-import {actionAt,bowed,carved,grand,noteZ,pit,podium,stand,wind,rise,stringX,stringZ,wireRadius,
+import {actionAt,bowed,carved,grand,neckBack,noteZ,pit,podium,stand,wind,rise,stringX,stringZ,wireRadius,
  windFinish,fluteLip,lipDepth,mouthCup,buttons,drumScale,headHeight,feltRadius,stickLength,
  tripod,kettleFeet,pianoX,pianoZ,pianoFeet} from './theatre-instruments.ts'
 import {codaStart,pianoNote,quarter} from './theatre-score.ts'
@@ -482,12 +482,16 @@ function frogGrip(high:boolean){
  }
  return carved(p)
 }
+const thumbReach=.118,thumbRadius=.012,heelDepth=.061
 function neckGrip(high:boolean){
  const p=new Plate()
  p.oval(.067,-.007,-.021,.021,.051,.041,0xfff6ec,0,high?9:6)
- p.tube([.077,-.044,-.061],[.066,-.019,-.034],.028,0xfff3e7,0,.032,7)
- p.cable([[.066,.015,-.039],[.055,.009,-.071],[.032,.002,-.096],[.002,0,-.106]],.012,0xf0cfbd,0,high?7:4,5)
- p.oval(.002,0,-.106,.013,.012,.012,0xffe6d9,0,6)
+ p.tube([.077,-.044,-heelDepth],[.066,-.019,-.034],.028,0xfff3e7,0,.032,7)
+ p.cable([[.066,.015,-.039],[.06,.012,-.072],[.041,.006,-.104],
+  [.022,.004,-.124],[.006,0,-.132]],.011,0xf0cfbd,0,high?7:4,5)
+ const pad=new T.SphereGeometry(1,6,4).rotateX(PI/2).scale(.013,.012,thumbRadius)
+ p.put(pad,0xffe6d9,0,0,0,-thumbReach-thumbRadius)
+ p.oval(.001,0,-.141,.0067,.0078,.0018,0xffeee6,0,4)
  return carved(p)
 }
 // One instanced phalanx chain per stopping finger. The origin is at the
@@ -495,7 +499,10 @@ function neckGrip(high:boolean){
 function stoppingFinger(high:boolean){
  const p=new Plate()
  p.cable([[.064,0,-.006],[.055,0,.018],[.027,0,.031],[.007,0,.024],[0,0,.008]],.0085,0xffeadb,0,high?6:4,high?5:4)
- p.oval(0,0,.008,.008,.0081,.008,0xf8d5c4,0,high?5:4)
+ // Put the pole on the string. An odd equator otherwise leaves a flat
+ // chord suspended above the intended contact even when the IK is exact.
+ const pad=new T.SphereGeometry(1,high?6:5,4).rotateX(-PI/2).scale(.008,.0081,.008)
+ p.put(pad,0xf8d5c4,0,0,0,.008)
  if(high)p.oval(-.006,0,.011,.002,.0056,.0065,0xffede4,0,4)
  return carved(p)
 }
@@ -990,7 +997,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
     const frogY=contactY-tilt*travel/size
     place(bows,mount,frog*cos(roll),frogY,into-frog*sin(roll),0,roll,low?Math.atan(tilt):PI-Math.atan(tilt),1/size,1/size,1/size)
     frogSpace.copy(basis)
-    const neckZ=stringZ(shift)
+    const neckZ=stringZ(shift),gripZ=neckBack(shift)+thumbReach
     if(articulated){
      // Roll the wrist about the stick at each reversal. The pivot stays
      // inside the grip and the sleeve follows the same heel of the palm.
@@ -999,9 +1006,9 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
      flex.setPosition(0,.019*flex.elements[6],.019*(1-flex.elements[5]))
      frogSpace.multiply(flex)
      put(frogs,frogSpace,skins[style])
-     // On violin the left hand approaches under the neck from the
-     // opposite side. Keep the thumb under the thinner maple neck.
-     place(grips,mount,0,shift,neckZ,0,0,low?0:PI,handScale,handScale,low?1:1.15,skins[style])
+     // Keep the thumb on the back of the maple neck during shifts and
+     // vibrato. The violinist reaches from the other side of the neck.
+     place(grips,mount,0,shift,gripZ,0,0,low?0:PI,handScale,handScale,1,skins[style])
      for(let i=0;i<4;i++){
       const y=shift+(1.5-i)*.019*handScale,x=stringX(y,string)
       const lift=(1-(finger===i?pressure:0))*(.01+.003*(i%2))
@@ -1012,7 +1019,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
     for(const s of [-1,1]){
      if(articulated){
       if(s<0)wrist.set(-.031,.043,-.021).applyMatrix4(frogSpace)
-      else wrist.set(side*.077*handScale,shift-side*.044*handScale,neckZ-.061*(low?1:1.15)).applyMatrix4(mount)
+      else wrist.set(side*.077*handScale,shift-side*.044*handScale,gripZ-heelDepth).applyMatrix4(mount)
      }else if(s<0)wrist.set(0,0,0).applyMatrix4(frogSpace)
      else if(!low)wrist.set(-.065,shift,neckZ-.078).applyMatrix4(mount)
      else wrist.set(.022,.49+energy*(.058*sin(bowBeat*1.74)+.005*sin(time*35)),.076).applyMatrix4(mount)

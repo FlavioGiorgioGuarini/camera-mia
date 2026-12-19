@@ -38,8 +38,17 @@ function galleryGlass(){
  return {material,ghost}
 }
 
-function marbleFloor(){
+function marbleFloor(high:boolean){
  const mat=new T.MeshStandardMaterial({roughness:.285,metalness:.1})
+ // Only the four sconces on the entrance wall. Fold their reflected
+ // positions about the two alcoves and keep a soft lobe on polished stone.
+ const glints=high?`
+    if(vMarble.z>25.4){
+     vec2 candle=vMarble.xz+view.xz*2.08/-view.y;
+     candle=vec2(abs(abs(candle.x)-5.9385)-1.2555,candle.y-30.726);
+     outgoingLight+=smoothstep(25.4,26.,vMarble.z)*vec3(.034,.021,.009)/(.19+dot(candle,candle));
+    }`:''
+ mat.customProgramCacheKey=()=>high?'foyer-wax':'foyer-stone'
  mat.onBeforeCompile=s=>{
   s.vertexShader='varying vec3 vMarble;\n'+s.vertexShader.replace('#include <project_vertex>',`
    vMarble=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
@@ -69,6 +78,14 @@ function marbleFloor(){
     float border=min(abs(outline-.038),abs(outline-.145));
     inlay+=vec3(.574,.433,.273)*(1.-smoothstep(.006,.015+width,border));
     diffuseColor.rgb=mix(inlay,diffuseColor.rgb,smoothstep(.18,.18+width,outline));
+    // Ambient occlusion at the wall returns and the four marble piers.
+    // The central cut-out follows the open threshold into the street.
+    float wall=min(10.-abs(p.x),max(31.-p.y,1.708-abs(p.x)));
+    vec2 foot=vec2(abs(p.x)-9.826,abs(p.y-28.408)-2.278);
+    float joint=min(wall,length(foot)-.154);
+    float recess=max(30.58-p.y,min(abs(p.x+3.172)-1.04,abs(abs(p.x)-5.874)-.64));
+    float contact=mix(.54,1.,smoothstep(0.,.42,joint))*mix(.74,1.,smoothstep(0.,.51,recess));
+    diffuseColor.rgb*=mix(1.,contact,smoothstep(25.4,25.8,p.y));
    }
    `).replace('#include <opaque_fragment>',`
    vec3 view=normalize(vMarble-cameraPosition);
@@ -81,6 +98,7 @@ function marbleFloor(){
     vec2 side=vMarble.xz+view.xz*3.34/-view.y;
     side=vec2(abs(side.x)-5.91,side.y-28.31);
     outgoingLight+=vec3(.114,.077,.037)*(.9/(.21+dot(side,side))+1./(.23+dot(central,central)));
+    ${glints}
    }
    #include <opaque_fragment>`)
  }
@@ -89,7 +107,7 @@ function marbleFloor(){
 
 export function foyer(scene:T.Scene,high:boolean){
  const {ivoryPlaster,place,box,submit,local,cube,plane,ball,shaft,bevel,light,crystal,gilt,relief,velvet,damask,lit,sconce}=workshop(scene,high,'IX · Foyer')
- const marble=marbleFloor(),mirror=galleryGlass()
+ const marble=marbleFloor(high),mirror=galleryGlass()
  const tube=new T.CylinderGeometry(.5,.5,1,6,1,true)
  const shade=new T.CylinderGeometry(.34,.45,1,6,1,true)
  const ring=new T.TorusGeometry(.5,.038,5,high?26:14)
@@ -147,10 +165,17 @@ export function foyer(scene:T.Scene,high:boolean){
     place(ball,ivoryPlaster,cream,x,y+.094,0,.211,.116,.211)
    }
   }
-  local.identity()
   // Shallow ornamental returns above the side niches, outside the upper path.
   for(const s of [-1,1]){
-   box(cream,s*9.584,2.88,28.287,.82,.238,5.208)
+   // Reset before each slab. The preceding rail was built in local space.
+   local.identity()
+   box(cream,s*9.584,2.88,28.287,.82,.24,5.208)
+   box(brass,s*9.183,2.75,28.287,.061,.042,5.208,gilt)
+   for(const z of [26.77,28.287,29.804]){
+    box(clay,s*9.94,2.43,z,.142,.69,.227)
+    place(cube,ivoryPlaster,ivory,s*9.634,2.49,z,.156,.814,.19,0,s*.945)
+    box(cream,s*9.584,2.727,z,.785,.088,.276)
+   }
    local.makeRotationY(-s*PI/2).setPosition(9.296*s,3,28.305)
    gallery(5.017)
   }
@@ -173,7 +198,7 @@ export function foyer(scene:T.Scene,high:boolean){
   place(ball,ivoryPlaster,ivory,x,1.754,30.749,.226,.312,.206)
   place(ball,ivoryPlaster,cream,x,1.838,30.783,.259,.201,.232)
   place(bevel,ivoryPlaster,ivory,x,1.743,30.637,.043,.073,.053)
-  for(const s of [-1,1])box(dark,x+s*.512,.247,30.794,.067,.397,.077)
+  for(const s of [-1,1])box(dark,x+s*.512,.223,30.794,.067,.446,.077)
   box(burgundy,x,.458,30.776,1.392,.127,.342,velvet)
   box(gold,x,.383,30.763,1.429,.043,.367,gilt)
  }
@@ -287,8 +312,13 @@ export function foyer(scene:T.Scene,high:boolean){
    place(shaft,velvet,i%2?burgundy:0x55122a,x,1.392,30.806,.087,2.728,.113)
    place(shaft,gilt,gold,x,.91,30.783,.095,.058,.128)
   }
-  sconce(s*4.683,2.052,30.726)
-  sconce(s*7.194,2.052,30.726)
+  for(const x of [s*4.683,s*7.194]){
+   // Recessed escutcheon and cantilever meet the brass socket of the lamp.
+   place(ball,gilt,brass,x,1.874,30.968,.205,.314,.133)
+   place(shaft,gilt,gold,x,1.876,30.831,.043,.224,.043,0,0,PI/2)
+   sconce(x,2.052,30.726)
+   if(high)place(plane,lit,0xffbb79,x,2.081,30.956,1.44,1.79,1,PI)
+  }
   for(const z of [26.13,30.686]){
    place(shaft,ivoryPlaster,cream,s*9.826,11.86,z,.308,23.72,.308)
    for(let i=0;i<8;i++)place(bevel,gilt,gold,s*9.826,i*3+2.793,z,.384,.268,.384)
@@ -315,13 +345,27 @@ export function foyer(scene:T.Scene,high:boolean){
  for(const s of [-1,1])box(cream,s*1.754,1.406,31.609,.092,2.813,1)
  // A brass ticket grille, its shelf sunk into the front wall.
  box(dark,-3.172,1.315,30.958,2.159,1.89,.077)
- box(0xc39668,-3.172,1.503,30.896,1.936,1.291,.058)
+ box(0x794635,-3.172,1.503,30.896,1.936,1.291,.058)
+ if(high)place(plane,lit,0xffbc83,-3.172,1.738,30.862,1.936,1.018,1,PI)
  box(gold,-3.172,.921,30.851,2.227,.079,.208,gilt)
- for(let i=0;i<13;i++){
-  const x=-3.172+(i-6)*.152,throat=i>=4&&i<=8?.329:0
-  place(shaft,gilt,gold,x,1.542+throat*.5,30.835,.037,1.179-throat,.037)
+ box(brass,-3.172,2.134,30.86,2.051,.083,.113,gilt)
+ box(brass,-3.172,.092,30.883,2.214,.184,.174,gilt)
+ box(dark,-3.172,.531,30.953,2.137,.738,.115)
+ for(const s of [-1,1]){
+  box(brass,-3.172+s*.99,1.534,30.862,.074,1.213,.117,gilt)
+  box(clay,-3.172+s*1.022,.523,30.879,.132,.746,.163)
  }
- place(plane,relief,white,-3.172,.545,30.896,2.22,.623,1,PI)
+ // Seat each upright in a continuous arched wicket and upper rail.
+ const arch=(i:number)=>.37*Math.sqrt(Math.max(0,1-((i-6)/3)**2))
+ for(let i=0;i<13;i++){
+  const x=-3.172+(i-6)*.152,throat=arch(i)
+  place(shaft,gilt,gold,x,1.542+throat*.5,30.835,.037,1.179-throat,.037)
+  if(i>=3&&i<9){
+   const rise=arch(i+1)-throat
+   place(cube,gilt,gold,x+.076,.9525+throat+.5*rise,30.835,.048,hypot(.152,rise)+.016,.054,0,-Math.atan2(.152,rise))
+  }
+ }
+ place(plane,relief,white,-3.172,.53,30.887,1.92,.687,1,PI)
  for(let j=0;j<3;j++){
   const x=5.91*(j-1),y=j===1?4.7:3.34
   place(shaft,gilt,brass,x,(23.76+y)/2,28.31,.048,23.76-y,.048)

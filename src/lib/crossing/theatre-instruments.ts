@@ -28,6 +28,15 @@ export const actionAt=(y:number)=>.0004+(.614-y)*.012
 export function stringZ(y:number,string=0){
  return .098+(.048-rise*string*string)*(.614-y)/.678
 }
+// The back of the tapered neck is not parallel to the strings. Project
+// the actual end rings onto local Y and Z, including their axial tilt.
+const heel=[0,.27,.005],scroll=[0,.76,.045],heelR=.033,scrollR=.028
+const dy=scroll[1]-heel[1],dz=scroll[2]-heel[2],axis=Math.hypot(dy,dz)
+const lowerY=heel[1]+heelR*dz/axis,upperY=scroll[1]+scrollR*dz/axis
+const lowerZ=heel[2]-heelR*dy/axis,upperZ=scroll[2]-scrollR*dy/axis
+export function neckBack(y:number){
+ return lowerZ+(upperZ-lowerZ)*(y-lowerY)/(upperY-lowerY)
+}
 // The playing surface follows the four courses and narrows toward the nut.
 // The same clearance drives the depressed string in the two close-ups.
 function fingerboard(){
@@ -77,7 +86,7 @@ export function bowed(high:boolean,solo=false){
   hue.multiplyScalar(grain*(1-shadow))
   color.setXYZ(i*n+j,hue.r,hue.g,hue.b)
  }
- b.tube([0,.27,.005],[0,.76,.045],.033,0x74311c,0,.028)
+ b.tube(heel,scroll,heelR,0x74311c,0,scrollR)
  if(solo){
   b.shell([[.282,.03,.044,.055],[.374,.029,.041,.046],[.588,.023,.027,.05],[.617,.024,.027,.05]],0x994b26,0,9)
   b.put(fingerboard(),ebony)

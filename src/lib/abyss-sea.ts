@@ -30,17 +30,39 @@ function refraction(lite:boolean,random:()=>number){
  return texture
 }
 
+// Match the key above the trench (-5,9,4). Refraction shortens the
+// horizontal run per metre of depth. Surface, shafts, motes and floor
+// use the same path instead of drifting in opposite directions.
+const drop=Math.sqrt(1.333**2*(5**2+9**2+4**2)-5**2-4**2)
+const slope=new T.Vector2(5/drop,-4/drop)
+const path=`
+const vec2 slope=vec2(${slope.x.toFixed(7)},${slope.y.toFixed(7)});
+vec2 entry(vec3 p){
+ return p.xz-(13.-p.y)*slope;
+}
+`
+// In-scattered light behind distant silhouettes. The patch is anchored
+// above the trench, not to the crosshair when the diver turns or dodges.
+const column=`
+uniform float dive,alarm;
+vec3 deepTint(vec3 direction){
+ vec2 p=(direction.xy-vec2(-.14,.24))*vec2(1.37,1.56);
+ float beam=max(0.,1.-dot(p,p))*max(0.,-direction.z);
+ float pool=beam*beam*(1.-.52*alarm);
+ return mix(vec3(1.),vec3(.49,.53,.61)+vec3(.36,1.02,.92)*pool,dive);
+}
+`
 const fogEnd=`
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  #include <fog_fragment>
+ #ifdef USE_FOG
+  gl_FragColor.rgb+=fogColor*fogFactor*(deepTint(normalize(waterRay))-1.);
+ #endif
 }`
 const wave=`
 uniform sampler2D field;
 uniform float time;
-uniform float dive;
-uniform float alarm;
-varying vec3 world;
 float caustic(vec2 at){
  vec2 drift=vec2(.031,-.018)*time;
  vec2 bend=texture2D(field,at*.069+drift).rg-.5;
@@ -77,11 +99,17 @@ export function abyssSea(scene:T.Scene,light:boolean,reduced=false){
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const range=(a:number,b:number)=>a+(b-a)*random()
  const field=refraction(light,random)
- const time={value:0},dive={value:0},alarm={value:0},mouth={value:new T.Vector3()}
+ const time={value:0},animals={value:0},dive={value:0},alarm={value:0},mouth={value:new T.Vector3()}
  const resources:(T.BufferGeometry|T.ShaderMaterial|T.Texture)[]=[field]
  function draw(name:string,geometry:T.BufferGeometry,vertexShader:string,fragmentShader:string,glow=false,dust=false){
+  if(fragmentShader.includes('#include <fog_fragment>')){
+   vertexShader='varying vec3 waterRay;\n'+vertexShader.replace('#include <fog_vertex>',
+    '#include <fog_vertex>\n waterRay=mvPosition.xyz*mat3(viewMatrix);')
+   fragmentShader=column+'varying vec3 waterRay;\n'+fragmentShader
+  }
   const material=new T.ShaderMaterial({
-   vertexShader,fragmentShader,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),time,dive,alarm,mouth,field:{value:field}},
+   vertexShader,fragmentShader,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),
+    time:geometry instanceof T.InstancedBufferGeometry?animals:time,dive,alarm,mouth,field:{value:field}},
    fog:!glow,side:T.DoubleSide,transparent:glow,depthWrite:!glow,
    blending:glow?T.AdditiveBlending:T.NormalBlending
   })
@@ -89,24 +117,25 @@ export function abyssSea(scene:T.Scene,light:boolean,reduced=false){
   object.name=name;object.frustumCulled=false
   material.forceSinglePass=true
   root.add(object);resources.push(geometry,material)
+  return object
  }
 
-
- // Looking up through overlapping wave trains. No screen-space overlay.
- const ceiling=new T.PlaneGeometry(220,158).rotateX(PI/2).translate(0,13,-48)
- draw('Surface',ceiling,`
- #include <fog_pars_vertex>
- varying vec3 world;
+ // Project the wave field onto y=13 using the real view ray. The same
+ // two triangles also cover the horizon where the old plane ended in
+ // a solid clear colour. Draw after the opaque subjects for early Z.
+ const surface=draw('Surface',new T.PlaneGeometry(2,2),`
+ varying vec3 waterRay;
  void main(){
-  world=position;
-  vec4 mvPosition=modelViewMatrix*vec4(position,1.);
-  gl_Position=projectionMatrix*mvPosition;
-  #include <fog_vertex>
+  vec2 focal=vec2(projectionMatrix[0].x,projectionMatrix[1].y);
+  waterRay=vec3((position.xy+projectionMatrix[2].xy)/focal,-1.)*mat3(viewMatrix);
+  gl_Position=vec4(position.xy,.99999,1.);
  }`,`
- #include <fog_pars_fragment>
+ uniform vec3 fogColor;
+ uniform float fogDensity;
+ varying vec3 waterRay;
+ ${column}
  ${wave}
- void main(){
-  vec2 p=world.xz;
+ vec3 ceiling(vec2 p){
   vec2 a=texture2D(field,p*.039+vec2(.011,-.022)*time).rg-.5;
   vec2 b=texture2D(field,p*.092+vec2(.009,.027)*time+a*.14).rg-.5;
   vec2 n=a*.8+b*.59;
@@ -116,8 +145,22 @@ export function abyssSea(scene:T.Scene,light:boolean,reduced=false){
   float shimmer=.3+.65*max(0.,n.y+.6)+.19*caustic(p);
   vec3 c=vec3(.001,.019,.044)+vec3(.012,.148,.209)*shimmer;
   c+=pool*vec3(.26,.64,.76)*(.22+glint+shimmer*.4);
-  gl_FragColor=vec4(c*mix(1.12,.105,dive)*(1.-.65*alarm),1.);
-  ${fogEnd}`)
+  return c*mix(1.12,.105,dive)*(1.-.65*alarm);
+ }
+ void main(){
+  vec3 ray=normalize(waterRay);
+  float d=(13.-cameraPosition.y)/max(.001,ray.y);
+  float pathLength=d*fogDensity;
+  float transmittance=exp(-pathLength*pathLength);
+  vec3 c=vec3(0.);
+  if(pathLength<2.85)c=ceiling(cameraPosition.xz+d*ray.xz);
+  gl_FragColor=vec4(c,1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor.rgb=mix(fogColor*deepTint(ray),gl_FragColor.rgb,transmittance);
+ }`)
+ surface.renderOrder=90
+ surface.material.depthWrite=false
 
  const reef=shape(),weeds=shape(),flex:number[]=[]
  const motes:number[]=[],sparks:number[]=[]
@@ -213,23 +256,26 @@ export function abyssSea(scene:T.Scene,light:boolean,reduced=false){
  }`,`
  #include <fog_pars_fragment>
  ${wave}
+ ${path}
  uniform vec3 mouth;
- varying vec3 rock,n;
+ varying vec3 world,rock,n;
  void main(){
   vec2 uv=world.xz+world.y*vec2(.31,.65);
   vec3 grit=texture2D(field,uv*.29).rgb-.5;
   float strata=texture2D(field,uv*vec2(.077,.64)).b;
   float speck=texture2D(field,uv*1.27).b;
   vec3 face=normalize(n+grit*.31);
-  float top=max(0.,dot(face,normalize(vec3(-.34,.88,.19))));
-  float caustics=caustic(uv+world.y*.34);
-  float pool=exp(-abs(world.x+1.+sin(world.z*.23)*5.)*.096);
+  float top=max(0.,dot(face,normalize(vec3(-slope.x,1.,-slope.y))));
+  vec2 origin=entry(world);
+  float caustics=caustic(origin);
+  vec2 delta=(origin+vec2(8.,23.))*vec2(.068,.036);
+  float pool=.18+.82*exp(-dot(delta,delta));
   float wash=.64+.54*speck+.37*strata+.18*grit.y;
   vec3 base=mix(vec3(.029,.098,.147),vec3(.008,.048,.077),rock.y);
   vec3 c=(.19+top*.84)*base*rock.x*wash;
   c+=vec3(.017,.187,.219)*top*pool*caustics;
   // An elongated shadow traverses the seabed before the jaw reaches it.
-  vec2 under=(world.xz-mouth.xz+vec2(-1.5,6.))*vec2(.17,.082);
+  vec2 under=(origin-entry(mouth)+vec2(0.,6.))*vec2(.17,.082);
   float shadow=1.-.89*(1.-smoothstep(.0,1.8,dot(under,under)));
   c*=mix(1.24,.185,dive)*(1.-.47*alarm)*shadow;
   gl_FragColor=vec4(c,1.);
@@ -255,8 +301,6 @@ export function abyssSea(scene:T.Scene,light:boolean,reduced=false){
  #include <fog_pars_fragment>
  varying vec3 tint;
  uniform float time;
- uniform float dive;
- uniform float alarm;
  void main(){
   vec3 c=mix(vec3(.001,.012,.014),vec3(.006,.091,.072),tint.y*tint.x);
   c+=tint.z*pow(tint.x,3.)*vec3(.029,.38,.52)*(.65+.25*sin(time*1.7+tint.y*7.));
@@ -385,20 +429,26 @@ export function abyssSea(scene:T.Scene,light:boolean,reduced=false){
  const beams=shape()
  for(let i=0;i<(light?8:16);i++){
   const z=range(-44,-14),x=range(-14,2),w=i%4?range(.36,1.56):3.74
-  const spread=w*1.98,slope=range(5.2,9.7)
+  const spread=w*range(1.61,2.14),dx=22.97*slope.x,dz=22.97*slope.y
   const a=beams.vertex(x-w,12.97,z,-1,1,i)
   beams.vertex(x+w,12.97,z,1,1,i)
-  beams.vertex(x+slope-spread,-10,z+2,-1,0,i)
-  beams.vertex(x+slope+spread,-10,z+2,1,0,i)
+  beams.vertex(x+dx-spread,-10,z+dz,-1,0,i)
+  beams.vertex(x+dx+spread,-10,z+dz,1,0,i)
   beams.quad(a,a+1,a+2,a+3)
  }
  draw('Sun columns',beams.finish(new T.BufferGeometry()),`
  attribute vec3 tone;
  varying vec3 uvw;
+ varying float transmission;
  uniform float time;
+ ${path}
  void main(){
   vec3 p=position;
-  p.x+=.74*sin(time*.27+tone.z)+.31*tone.y*cos(.63*time);
+  p.x+=.49*sin(time*.27+tone.z)+.24*cos(.63*time);
+  vec2 opening=(entry(p)+vec2(8.,23.))*vec2(.079,.042);
+  float pool=exp(-dot(opening,opening));
+  float reach=length(cameraPosition-p);
+  transmission=(.23+1.31*pool)*exp(-.036*(13.-p.y)-.029*max(0.,reach-14.));
   uvw=tone;
   gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
  }`,`
@@ -407,13 +457,14 @@ export function abyssSea(scene:T.Scene,light:boolean,reduced=false){
  uniform float alarm;
  uniform sampler2D field;
  varying vec3 uvw;
+ varying float transmission;
  void main(){
   vec2 u=vec2(uvw.x*.19+uvw.z*.214+.016*time,uvw.y*.061+.014*time);
   vec2 v=texture2D(field,u).rg;
   float halo=1.-abs(uvw.x);
-  float veil=halo*halo*smoothstep(0.,.9,uvw.y)*(.24+.76*v.r*v.g);
-  float strength=veil*mix(.39,.052,dive)*(1.-.78*alarm);
-  gl_FragColor=vec4(.25,.79,1.,strength);
+  float veil=halo*halo*smoothstep(.0,.56,uvw.y)*(.24+.76*v.r*v.g);
+  float strength=transmission*veil*mix(.37,.089,dive)*(1.-.69*alarm);
+  gl_FragColor=vec4(.09+.16*uvw.y,.68+.11*uvw.y,1.,strength);
  }`,true)
  const particles=light?720:1850
  for(let i=0;i<particles;i++){
@@ -438,6 +489,7 @@ export function abyssSea(scene:T.Scene,light:boolean,reduced=false){
  uniform vec3 mouth;
  varying vec4 tint;
  varying float bubble;
+ ${path}
  void main(){
   vec3 p=position;
   bool reef=spark.y>1.;
@@ -453,7 +505,7 @@ export function abyssSea(scene:T.Scene,light:boolean,reduced=false){
    p.z+=.52*sin(time*.37+phase);
    // Flecks spiral into the advancing pressure front. Anchored coral stays put.
    vec3 toMouth=mouth-p;
-   float pull=alarm*(1.-smoothstep(3.,16.,length(toMouth)));
+   float pull=${reduced?'0.':'alarm*(1.-smoothstep(3.,16.,length(toMouth)))'};
    p+=pull*(toMouth*.46+vec3(-toMouth.y,toMouth.x,0.)*.29);
   }
   vec4 mv=modelViewMatrix*vec4(p,1.);
@@ -462,6 +514,14 @@ export function abyssSea(scene:T.Scene,light:boolean,reduced=false){
   tint=reef?vec4(mix(vec3(.09,.58,1.),vec3(.11,1.,.68),spark.z),pulse):
    vec4(.58,.88,1.,.38*pulse*smoothstep(.4,3.,d));
   tint.w*=exp(-d*(reef?.057:.034))*(reef?.64-.54*alarm:1.+.36*alarm);
+  if(!reef&&bubble==0.){
+   // The same ray that reaches the floor lights suspended particles.
+   // Fade sinking flecks on both sides of their vertical wrap.
+   vec2 opening=(entry(p)+vec2(8.,23.))*vec2(.079,.042);
+   float lit=exp(-dot(opening,opening));
+   tint.rgb*=mix(vec3(.39,.68,.84),vec3(.85,1.,1.),lit);
+   tint.w*=(.52+1.28*lit)*smoothstep(-10.,-8.6,p.y)*(1.-smoothstep(11.6,13.,p.y));
+  }
   gl_Position=projectionMatrix*mv;
   gl_PointSize=clamp((reef?96.:32.)*spark.y/d,reef?3.:1.3,reef?15.:5.);
   if(bubble>0.){
@@ -485,7 +545,8 @@ export function abyssSea(scene:T.Scene,light:boolean,reduced=false){
 
  return {
   tick(t:number,depth:number,danger:number,nose:T.Vector3){
-   time.value=t
+   time.value=reduced?0:t
+   animals.value=t
    snow.setDrawRange(0,snowCount+(t<2.65?airCount:0))
    dive.value=T.MathUtils.clamp(depth,0,1)
    alarm.value=T.MathUtils.clamp(danger,0,1)
