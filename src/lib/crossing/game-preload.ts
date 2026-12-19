@@ -7,7 +7,7 @@ import {voicePlan} from './dialogue-mix'
 import {chapterDub} from './dub-cast'
 import takes from './takes.json'
 import {preloadFleet} from './rome-fleet'
-import {visibleAgain} from './background.ts'
+import {afterPreloadFailure,visibleAgain} from './background.ts'
 
 type Network=EventTarget&{saveData?:boolean;type?:string;effectiveType?:string;downlink?:number}
 const connection=()=> (navigator as Navigator&{connection?:Network}).connection
@@ -140,6 +140,11 @@ function session(){
  const visited=new Set<number|string>()
  const net=connection()
  function check(){if(limited())stop.abort()}
+ function leaving(event:PageTransitionEvent){
+  // The game can still own the queue after the room's pagehide handler.
+  // A frozen back/forward entry can resume through visibleAgain instead.
+  if(!event.persisted)stop.abort()
+ }
  async function process<T extends number|string>(next:()=>T|undefined,load:(key:T)=>Promise<unknown>){
   while(!signal.aborted){
    if(document.hidden)await visibleAgain(signal)
@@ -151,7 +156,7 @@ function session(){
    if(key===undefined)return
    if(visited.has(key))continue
    visited.add(key)
-   try{await load(key)}catch{/* The normal route can retry. */}
+   try{await load(key)}catch{await afterPreloadFailure(signal)}
   }
  }
  function launch(queue:Queue,task:()=>Promise<unknown>){
@@ -170,6 +175,7 @@ function session(){
   }
   if(running.size)return
   net?.removeEventListener?.('change',check)
+  globalThis.window?.removeEventListener('pagehide',leaving)
   work=undefined
   for(const owner of owners)owner.removeEventListener('abort',release)
   owners.clear()
@@ -187,6 +193,7 @@ function session(){
   owners.add(owner);owner.addEventListener('abort',release,{once:true})
   if(!work){
    net?.addEventListener?.('change',check)
+   globalThis.window?.addEventListener('pagehide',leaving)
    work=new Promise<void>(resolve=>{resolveWork=resolve})
    launch('fleet',()=>preloadFleet(signal))
   }

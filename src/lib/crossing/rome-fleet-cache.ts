@@ -1,4 +1,4 @@
-import {visibleAgain} from './background.ts'
+import {afterPreloadFailure,visibleAgain} from './background.ts'
 
 // A job owns exactly one network body, even if the player reaches the car
 // while preloading. The last departing reader cancels the transfer.
@@ -156,7 +156,7 @@ export function createFleetCache(dir:string){
    }
    if(signal.aborted)return
    try{await read(part,signal,undefined,true)}
-   catch{/* Foreground loading can retry any failed part. */}
+   catch{await afterPreloadFailure(signal)}
   }
  }
  async function drop(parts:Part[]){

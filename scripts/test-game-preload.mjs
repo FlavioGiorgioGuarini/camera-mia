@@ -128,6 +128,22 @@ net.type='wifi'
  globalThis.requestIdleCallback=idle
  console.log('PASS · late wake, same and new owner, hidden, frozen idle callback, abort')
 }
+{
+ const {warmGame}=await import('../src/lib/crossing/game-preload.ts?case=unloading')
+ const owner=new AbortController(),attempts=[]
+ globalThis.window=new EventTarget()
+ globalThis.fetch=async url=>{
+  attempts.push(url)
+  if(attempts.length===1)setTimeout(()=>window.dispatchEvent(new Event('pagehide')),15)
+  throw new TypeError('Load request cancelled')
+ }
+ await warmGame(owner.signal,'en',{chapter:2})
+ assert.equal(attempts.length,1,'no more scene GETs between cancellation and pagehide')
+ assert.equal(getEventListeners(owner.signal,'abort').length,0)
+ assert.equal(getEventListeners(window,'pagehide').length,0)
+ delete globalThis.window
+ console.log('PASS · scene preload stops between a cancelled GET and pagehide')
+}
 hooks.deregister()
 console.log('PASS · Rome Factory, bytes ahead',bytes(playing.slice(0,3)),'· room and active chapter priorities, save-data, cellular')
 

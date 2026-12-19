@@ -44,6 +44,42 @@ assert.deepEqual(network,[['/camera-mia/crossing/garage/compact/v2/dodge.glb','l
 start.abort();await preload
 assert(connections[0].signal.aborted)
 
+// WebKit can cancel the first GET before it delivers pagehide to the tab.
+{
+ const owner=new AbortController(),native=globalThis.fetch
+ const attempts=[]
+ globalThis.fetch=async url=>{
+  attempts.push(url)
+  if(attempts.length===1)setImmediate(()=>owner.abort())
+  throw new TypeError('Load request cancelled')
+ }
+ try{await store().warm([dodge,panda,sv],owner.signal)}
+ finally{globalThis.fetch=native}
+ assert.equal(attempts.length,1,'no more car GETs between cancellation and pagehide')
+ assert.equal(getEventListeners(owner.signal,'abort').length,0)
+ console.log('PASS · fleet stops between a cancelled GET and pagehide')
+}
+
+// A transient failure in a live page should neither retry the same file
+// nor prevent the visitor from immediately choosing another vehicle.
+reset()
+{
+ const native=globalThis.fetch,attempts=[],api=store()
+ globalThis.fetch=async (url,options)=>{
+  attempts.push([url.split('?')[0],options.priority])
+  if(attempts.length===1)throw new TypeError('Connection interrupted')
+  return native(url,options)
+ }
+ try{
+  const work=api.warm([dodge,panda],new AbortController().signal)
+  await tick()
+  await api.foreground(()=>api.read(sv))
+  await work
+  assert.deepEqual(attempts,[['/g/dodge','low'],['/g/sv','high'],['/g/panda','low']])
+ }finally{globalThis.fetch=native}
+ console.log('PASS · active car bypasses the background wait, next queued car follows')
+}
+
 reset()
 {
  globalThis.document=Object.assign(new EventTarget(),{hidden:true})
