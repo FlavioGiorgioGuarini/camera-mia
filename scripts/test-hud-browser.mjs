@@ -87,6 +87,8 @@ try{
    reducedMotion:'reduce',serviceWorkers:'block'})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
+  const origin=Date.UTC(2026,0,1)
+  await page.clock.install({time:origin})
   await page.addInitScript(()=>{
    Object.defineProperty(navigator,'connection',{value:{saveData:true}})
    localStorage.setItem('cm.graphics.1','low')
@@ -94,17 +96,23 @@ try{
   })
   await page.goto(new URL(lang+'/?cm-retry=1#domain-2',site).href,{waitUntil:'domcontentloaded'})
   await page.locator('#card[open] .primary').click()
-  await page.waitForSelector('.cr-ui:not([hidden])')
+  // Measure both orientations during the same 2.3 s receipt. On a
+  // software GPU the two resize operations alone can outlast the text.
+  await page.waitForSelector('.cr-ui:not([hidden]) .cr-caption:not(:empty)',{state:'attached'})
+  await page.clock.pauseAt(origin+120000)
+  const receipt=await page.locator('.cr-caption').innerText()
+  assert.ok(receipt.trim())
   for(const [width,height,id] of [[375,720,21],[660,350,68]]){
    await page.setViewportSize({width,height})
    await page.evaluate(id=>window.dispatchEvent(new CustomEvent('cm:trophy',{detail:id})),id)
-   await page.waitForSelector('.medal-alert')
-   await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+   await page.clock.runFor(48)
+   assert.equal(await page.locator('.medal-alert').isVisible(),true)
+   assert.equal(await page.locator('.cr-caption').innerText(),receipt)
    const collisions=await page.evaluate(()=>{
     const hits=[]
     function check(a,list){
      const r=document.querySelector(a).getBoundingClientRect()
-     if(!r.height||r.bottom>innerHeight||r.top<0)hits.push(a+' offscreen')
+     if(!r.height||r.bottom>innerHeight||r.top<0)hits.push(a+' offscreen '+JSON.stringify(r))
      for(const e of document.querySelectorAll(list)){
       const b=e.getBoundingClientRect()
       if(b.width&&b.height&&b.top<r.bottom&&b.bottom>r.top&&b.right>r.left&&b.left<r.right)hits.push(a+' overlaps '+e.className)
