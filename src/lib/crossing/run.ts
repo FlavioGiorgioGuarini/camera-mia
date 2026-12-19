@@ -27,7 +27,11 @@ import {labels} from './messages'
 import {texts} from '../catalog'
 import {base} from '../base'
 import {chapters,chapterNumber,checkpointSlot,type Visit} from './chapters'
-type Options={phoneLook?:boolean;replay?:boolean;hold?:Promise<void>;onVisible?:()=>void;lang:string;lite:boolean;reduced:boolean;low:boolean;volume:number;music:boolean;onExit:()=>void;onMac:()=>void;setVolume:(v:number)=>void;visit:Visit}
+type Options={
+ phoneLook?:boolean;replay?:boolean;hold?:Promise<void>;onVisible?:()=>void;lang:string;lite:boolean;reduced:boolean;low:boolean
+ volume:number;music:boolean;onExit:()=>void;onMac:()=>void;setVolume:(v:number)=>void;visit:Visit
+ recover:(options:Options)=>void;paused?:boolean;sensitivity?:number;mute?:boolean
+}
 function release(scene:T.Scene){
  const trash=new Set<T.Material|T.Texture|T.BufferGeometry>()
  scene.traverse(o=>{
@@ -68,7 +72,8 @@ export function run(host:HTMLElement,o:Options){
  let state:'loading'|'play'|'pause'|'dead'|'end'|'lost'|'fail'='loading'
  let w:World,l:Level|undefined,torch:T.SpotLight,frame=0,last=0,elapsed=0,speech=0,injury=0
  let injuryView:ReturnType<typeof parasite>|undefined,fatal=0,ambush=-18
- let serial=0,save=o.visit,chapter=save.chapter,finished=false,sens=1,lantern=true,music=o.music,mute=false,volume=o.volume
+ let serial=0,save=o.visit,chapter=save.chapter,finished=false,sens=o.sensitivity??1,lantern=true,music=o.music,mute=!!o.mute,volume=o.volume
+ let pauseOnReady=!!o.paused
  let held=false,tap=false,skip=false,runFast=false,walkX=0,walkZ=0,lookX=0,lookY=0
  const resolution=sampling(compact),lens=viewport()
  let ratio=1,step=0,clock=0
@@ -317,7 +322,7 @@ export function run(host:HTMLElement,o:Options){
   gamepadMenu(overlay,p)
  }
  function checkMenu(){
-  if(!padAvailable||!['pause','end','dead','fail'].includes(state))return
+  if(!padAvailable||!['pause','end','dead','fail','lost'].includes(state))return
   cancelAnimationFrame(frame);frame=requestAnimationFrame(menuInput)
  }
  window.addEventListener('gamepadconnected',e=>{if(e.gamepad.mapping==='standard')checkMenu()},{signal})
@@ -517,6 +522,7 @@ export function run(host:HTMLElement,o:Options){
  window.addEventListener('keyup',e=>keys.delete(e.code),{signal})
  const suspend=()=>{
   controller.release()
+  if(state==='lost'||state==='loading')pauseOnReady=true
   if(state==='play')menu('pause')
   else if(state==='loading'&&ashore){ashore.pause();sound.pause()}
  }
@@ -534,14 +540,24 @@ export function run(host:HTMLElement,o:Options){
  canvas.addEventListener('webglcontextlost',e=>{
   e.preventDefault()
   ++serial
-  // Pause writes the last playable checkpoint. Retire the old GL handles
-  // before Three creates new bindings for this same canvas on restore.
-  menu('lost')
+  // End, defeat and error menus work without GL. Replaying a completed
+  // chapter here would recreate its retired checkpoint.
+  if(state==='play'||state==='pause'||state==='loading'){
+   pauseOnReady ||= state==='pause'||document.hidden||!document.hasFocus()
+   menu('lost')
+  }
   l?.dispose?.();l=undefined
   if(w)release(w.scene)
   glass.dispose()
  },{signal})
  canvas.addEventListener('webglcontextrestored',()=>{if(state==='lost')void start(save)},{signal})
+ function retry(visit:Visit){
+  if(signal.aborted)return
+  if(!r.getContext().isContextLost()){void start(visit);return}
+  // A device may never restore this canvas. Replace it only on a user gesture.
+  o.recover({...o,visit,volume,music,mute,sensitivity:sens,phoneLook:phoneEnabled,
+   paused:pauseOnReady,hold:undefined,onVisible:undefined})
+ }
  function hud(a:string,b='',c=''){
   if(objective.textContent!==a)objective.textContent=a
   if(detail.textContent!==b)detail.textContent=b
@@ -617,8 +633,8 @@ export function run(host:HTMLElement,o:Options){
   state=next;cancelAnimationFrame(frame);l?.pause?.();sound.pause();reset()
   pause.hidden=true;ui.hidden=true;overlay.hidden=false;overlay.replaceChildren()
   make('small',overlay,'id','DOMAIN    /    '+chapterNumber(chapter))
-  make('h2',overlay,'title',{pause:t.pause,dead:t.lost,end:uiText.end,lost:'WebGL',loading:uiText.names[chapter],fail:uiText.error}[next])
-  if(next==='loading'||next==='lost'){make('p',overlay,'wait','···');return}
+  make('h2',overlay,'title',{pause:t.pause,dead:t.lost,end:uiText.end,lost:'WebGL · '+uiText.error,loading:uiText.names[chapter],fail:uiText.error}[next])
+  if(next==='loading'){make('p',overlay,'wait','···');return}
   if(next==='pause'){
    btn(overlay,'main',t.resume,resume)
 
@@ -634,11 +650,12 @@ export function run(host:HTMLElement,o:Options){
    make('p',overlay,'help',uiText.final)
    btn(overlay,'main',t.exit,o.onExit)
    btn(overlay,'next','♫  Macintosh',o.onMac).classList.add('cr-mac')
-   btn(overlay,'next',t.restart,()=>void start({chapter:0}))
+   btn(overlay,'next',t.restart,()=>retry({chapter:0}))
   }else{
    btn(overlay,next==='pause'?'next':'main',uiText.retry,()=>{
+    if(state!==next)return
     if(next==='fail'&&importFailed){reopen(save.chapter);return}
-    void start(save)
+    retry(save)
    })
    btn(overlay,'next',t.exit,o.onExit)
   }
@@ -662,6 +679,7 @@ export function run(host:HTMLElement,o:Options){
  }
  function resume(){
   if(!l||signal.aborted||document.hidden)return
+  pauseOnReady=false
   ++permission
   cancelAnimationFrame(frame);controller.release()
   if(pendingSize)resize()
@@ -823,7 +841,7 @@ export function run(host:HTMLElement,o:Options){
     o.hold=undefined
    }
    if(!visit.data&&chapter>0&&save===visit)checkpoint(undefined)
-   if(document.hidden)menu('pause');else resume()
+   if(document.hidden||pauseOnReady)menu('pause');else resume()
   }catch(e){if(token===serial&&!signal.aborted){console.error(e);menu('fail')}}
  }
  function draw(now:number){
@@ -946,7 +964,7 @@ export function run(host:HTMLElement,o:Options){
   ++serial;cancelAnimationFrame(frame);ac.abort()
   for(const stop of [reset,closeShore,()=>supplies?.discard(),()=>{if(state==='play')l?.pause?.()},
     ()=>l?.dispose?.(),()=>sound.dispose(),
-    ()=>w&&release(w.scene),()=>glass.dispose(),()=>r.dispose(),()=>r.forceContextLoss(),()=>root.remove()]){
+    ()=>w&&release(w.scene),()=>glass.dispose(),()=>r.dispose(),()=>{if(!r.getContext().isContextLost())r.forceContextLoss()},()=>root.remove()]){
    try{stop()}catch(error){console.error(error)}
   }
  }

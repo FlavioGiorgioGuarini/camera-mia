@@ -195,7 +195,13 @@ async function cross(music:boolean,visitData:Visit,replay=false,phoneLook=false)
   const {run}=module
   if(!current())return
   game.replaceChildren()
-  cleanup=run(game,{replay,phoneLook,hold,onVisible,lang,lite:room?.light()??innerWidth<800,reduced:still,low,volume,setVolume,music,onExit:quit,onMac:finale,visit:visitData})
+  const recover=(options:Parameters<typeof run>[1])=>{
+   if(!current())return
+   const stop=cleanup;cleanup=undefined
+   try{stop?.();cleanup=run(game,options)}
+   catch(err){console.error(err);quit();panel(t.error)}
+  }
+  cleanup=run(game,{replay,phoneLook,hold,onVisible,lang,lite:room?.light()??innerWidth<800,reduced:still,low,volume,setVolume,music,onExit:quit,onMac:finale,visit:visitData,recover})
  }catch(err){if(current()){console.error(err);quit();panel(t.error)}}
  finally{if(ticket===trip)isLoading=false}
 }

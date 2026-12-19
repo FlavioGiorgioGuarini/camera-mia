@@ -8,9 +8,8 @@
  repeating-linear-gradient(#04161344 0 1px,transparent 1px 4px);
  text-shadow:none;overscroll-behavior:contain;color-scheme:dark;scrollbar-color:var(--cm-line) #051412
 }
-/* The pause footer already offers exit. Leave the whole portrait target
-   and the inspection close button reachable on compact displays. */
-#game .cr-shell:has(.cr-panel[data-scene=pause]:not([hidden])) .cr-nav .cr-round{display:none}
+/* The pause and recovery panels provide their own exit. */
+#game .cr-shell:has(.cr-panel:is([data-scene=pause],[data-scene=lost]):not([hidden])) .cr-nav .cr-round{display:none}
 #game .cr-panel .cm-card{
  width:min(1520px,91vw);position:relative;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;
  margin:auto;padding:clamp(14px,2.1vw,38px) clamp(20px,3vw,60px);
@@ -91,6 +90,7 @@
  font-weight:bold;clip-path:var(--cm-cut);margin-inline-end:auto;text-transform:uppercase
 }
 #game .cr-panel>.cr-main{margin-inline:auto}
+#game .cr-panel[data-scene=lost]>.cr-main{order:0}
 #game .cm-foot button:hover,#game .cm-page button:hover,#game .cr-panel>button:hover{background:#aaffd4;color:#011610}
 #game .cr-panel :is(button,input,summary,select):focus-visible{outline:2px solid #dbfff8;outline-offset:-3px;z-index:2}
 #game .cr-panel:not(.cr-surfacing)>.cr-id{margin-top:auto;color:var(--cm-green);font:15px var(--cm-mono);text-align:center}
