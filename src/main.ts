@@ -658,8 +658,8 @@ function openObject(id:string,fromLink=false){
   const sea=location.hash==='#domain-0'
   say(labelsGame.theatre.warning)
   const saves=[saved,saved?.chapter===theatreId?undefined:extra].filter((v):v is Visit=>!!v)
-  // Only an explicit retry can put a matching save ahead of the fresh start.
-  const resume=consumeRetry()&&direct?saves.find(v=>v.chapter===direct):undefined
+  // Keep the intended chapter first even on an interrupted direct visit.
+  const resume=(consumeRetry()||garageReturn&&direct===2)&&direct?saves.find(v=>v.chapter===direct):undefined
   const offer=(v:Visit,primary=false)=>{
    add(labelsGame.next+' · '+chapterNumber(v.chapter),()=>playVisit(v)).className=primary?'primary':'new-trip'
   }
@@ -860,15 +860,17 @@ visit.addEventListener('cancel',e=>{
 // On an interrupted boarding, offer Continue once, before allocating the
 // Macintosh or studio. Never open the game or call the lift automatically.
 function interruptedGarage(){
- if(!takeGarageTransfer()||location.hash||new URLSearchParams(location.search).has('inspect'))return false
+ if(!takeGarageTransfer()||new URLSearchParams(location.search).has('inspect'))return false
+ if(location.hash&&location.hash!==chapterLinks[2])return false
  try{
   const save=readVisit(localStorage.getItem(slot))
   const data=save?.data as {area?:string,garageUnlocked?:boolean}|undefined
   return save?.chapter===2&&data?.area==='store'&&data.garageUnlocked===true
  }catch{return false}
 }
+const garageReturn=!redirecting&&interruptedGarage()
 if(!redirecting){
- if(interruptedGarage()||direct()){
+ if(garageReturn||direct()){
   delete document.documentElement.dataset.arriving
   card.addEventListener('close',boot)
   game.addEventListener('close',boot)

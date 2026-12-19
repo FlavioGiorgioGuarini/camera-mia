@@ -1,15 +1,20 @@
 // Run against the local preview. GARAGE_ENGINE=webkit tests the WebKit
 // engine on the host. This does not reproduce physical device memory limits.
 import assert from 'node:assert/strict'
-import {chromium,webkit} from 'playwright'
+import {chromium,webkit,devices} from 'playwright'
 const site=new URL(process.argv[2]||'http://127.0.0.1:4321/camera-mia/')
 const engine=process.env.GARAGE_ENGINE==='webkit'?webkit:chromium
 const slowDisk=process.env.GARAGE_CACHE_CHECK==='1'
 // Follow the uninterrupted phone path with normal background downloads.
 const direct=process.env.GARAGE_DIRECT==='1'
+const lostHistory=process.env.GARAGE_DROP_HISTORY==='1'
+const profile=process.env.GARAGE_PROFILE
+if(profile)assert(devices[profile]?.hasTouch&&devices[profile].defaultBrowserType===engine.name(),profile)
+const phone=profile?devices[profile]:{viewport:{width:440,height:810},deviceScaleFactor:3}
+assert(!(direct&&lostHistory))
 const browser=await engine.launch({executablePath:engine===chromium?process.env.CHROMIUM_PATH:undefined})
 try{
- const page=await browser.newPage({viewport:{width:440,height:810},deviceScaleFactor:3,
+ const page=await browser.newPage({...phone,
   isMobile:true,hasTouch:true,locale:'en-US',serviceWorkers:'block',reducedMotion:'no-preference'})
  page.setDefaultTimeout(75000)
  const errors=[],garage=[],documents=[]
@@ -122,15 +127,20 @@ try{
  await checkLift(false)
  assert.equal((await saved()).garageUnlocked,true)
  if(direct){
-  await page.setViewportSize({width:810,height:440})
+  const {width,height}=phone.viewport
+  await page.setViewportSize({width:height,height:width})
  }else{
   // Force the document interruption at the point where a phone might stop it.
+  if(lostHistory)await page.evaluate(()=>history.replaceState({keep:'other-entry-data'},''))
   await page.reload({waitUntil:'domcontentloaded'})
   const warning=page.locator('#card[open] .primary')
-  await warning.waitFor({timeout:15000})
+  await warning.or(page.locator('html[data-arriving=ready] #macWake')).first().waitFor({timeout:15000})
+  assert(await warning.isVisible(),'The unlocked garage must offer Continue before loading the Macintosh')
   assert.match(await warning.innerText(),/continue\s*·\s*02/i)
   assert.equal(await page.locator('#game[open],#visit[open]').count(),0)
   assert.equal(await page.evaluate(()=>history.state?.cmGarageAt),undefined)
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('cm.garage.transfer.1')),null)
+  if(lostHistory)assert.equal(await page.evaluate(()=>history.state?.keep),'other-entry-data')
   await warning.tap()
   await objective.filter({hasText:'GARAGE'}).waitFor()
   assert.equal(await page.locator('[data-rm-boarding]').count(),0)
@@ -138,11 +148,12 @@ try{
  }
  await checkLift()
  assert(garage.includes('garage/elevator-lite.glb'))
- if(direct)await page.setViewportSize({width:440,height:810})
+ if(direct)await page.setViewportSize(phone.viewport)
  else assert(!garage.some(r=>/full-|factory|hellcat|compact|garage-redline/.test(r)))
  await use.tap()
  await page.locator('[data-rm-garage=show]').waitFor()
  const badge=await page.evaluate(()=>window.garageBadge)
+ if(process.env.CM_FRAME_DIR)await page.screenshot({path:process.env.CM_FRAME_DIR+'/garage-'+engine.name()+'-'+phone.viewport.width+'.png'})
  assert(badge?.gap>=5 && badge.bottom<page.viewportSize().height/3,'Garage badge '+JSON.stringify(badge))
  console.log('PASS · garage badge clears vehicle details',badge)
  if(slowDisk)await page.waitForFunction(()=>window.saving)
@@ -209,6 +220,7 @@ try{
  assert.deepEqual(state.build,{id:'dodge',paint:1,tune:1})
  assert.equal(state.garageUnlocked,undefined)
  assert.equal(await page.evaluate(()=>history.state?.cmGarageAt),undefined)
+ assert.equal(await page.evaluate(()=>sessionStorage.getItem('cm.garage.transfer.1')),null)
  assert(garage.some(r=>r.endsWith('/hellcat.mp3')))
  if(slowDisk)assert.equal(garage.filter(r=>r.endsWith('/dodge.glb')).length,1)
  assert.equal(await page.evaluate(()=>window.losses),0)
@@ -216,6 +228,6 @@ try{
   'Unexpected navigation during garage recovery: '+JSON.stringify(documents))
  assert(!garage.some(r=>/full-/.test(r)))
  assert.deepEqual(errors,[])
- console.log('PASS ·',engine.name(),direct?'touch, PIN, uninterrupted boarding and rotation':'touch, pause, PIN, explicit reload, resume',
+ console.log('PASS ·',engine.name(),profile||'440×810',direct?'touch, PIN, uninterrupted boarding and rotation':lostHistory?'touch, PIN, reload without history, resume':'touch, pause, PIN, explicit reload, resume',
   'lift, garage, two cancelled tracks, inspection, street')
 }finally{await browser.close()}

@@ -1,4 +1,4 @@
-// Isolated profiles. Interrupt the actual WebGL context without navigating.
+// Isolated profiles. Check interrupted links and real WebGL context loss.
 import assert from 'node:assert/strict'
 import {chromium,webkit} from 'playwright'
 import {slot,theatreSlot,theatreId} from '../src/lib/crossing/chapters.ts'
@@ -8,6 +8,33 @@ const engine=process.env.RECOVERY_ENGINE==='webkit'?webkit:chromium
 const browser=await engine.launch({executablePath:engine===chromium?process.env.CHROMIUM_PATH:undefined})
 const store={chapter:2,data:{area:'store',food:3,cups:1,hp:834,meters:0,bells:0,count:0,garageUnlocked:true}}
 const errors=[]
+async function directReturn(){
+ // Return to the exact chapter once, only when it was actually unlocked.
+ for(const [chapter,unlocked,resume] of [[2,true,true],[2,false,false],[1,true,false]]){
+  const page=await browser.newPage({locale:'en-US',hasTouch:true,serviceWorkers:'block'})
+  page.on('pageerror',e=>errors.push(e.message))
+  try{
+   await page.addInitScript(({slot,store,unlocked})=>{
+    Object.defineProperty(navigator,'connection',{value:{saveData:true}})
+    store.data.garageUnlocked=unlocked
+    localStorage.setItem(slot,JSON.stringify(store))
+    if(!sessionStorage.started){
+     sessionStorage.started='1'
+     history.replaceState({cmGarageAt:Date.now()},'')
+    }
+   },{slot,store,unlocked})
+   await page.goto(new URL('en/#domain-'+chapter,site).href,{waitUntil:'domcontentloaded'})
+   const first=page.locator('#card[open] .primary')
+   assert.equal(/continue\s*·\s*02/i.test(await first.innerText()),resume)
+   assert.equal(await page.locator('#game[open],#visit[open]').count(),0)
+   if(resume){
+    await page.reload({waitUntil:'domcontentloaded'})
+    assert.doesNotMatch(await first.innerText(),/continue/i)
+   }
+  }finally{await page.close()}
+ }
+ console.log('PASS ·',engine.name(),'direct chapter after interrupted lift, locked garage, independent chapter and one-time offer')
+}
 async function exercise(phase){
  const page=await browser.newPage({viewport:{width:414,height:810},isMobile:true,hasTouch:true,locale:'it-IT',serviceWorkers:'block'})
  page.setDefaultTimeout(55000)
@@ -117,6 +144,7 @@ async function exercise(phase){
  }finally{await page.close()}
 }
 try{
+ await directReturn()
  for(const phase of ['search','won','garage']){
   try{await exercise(phase)}catch(error){errors.push([phase,error.message]);console.error(phase,error.message)}
  }

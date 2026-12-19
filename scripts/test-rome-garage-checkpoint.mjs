@@ -93,9 +93,50 @@ for(const at of [Date.now()-360000,Date.now()+60000,'bad',null]){
  assert.equal(takeGarageTransfer(),false)
  assert.deepEqual(history.state,{other:17})
 }
+const write=history.replaceState
 history.replaceState=()=>{throw Error('storage disabled')}
 markGarageTransfer(true)
 assert.equal(takeGarageTransfer(),false)
+
+// A tab reload can preserve storage without retaining history.state.
+const tab=new Map(),key='cm.garage.transfer.1'
+globalThis.location={pathname:'/camera-mia/en/'}
+globalThis.sessionStorage={getItem:k=>tab.get(k)??null,setItem:(k,v)=>tab.set(k,v),removeItem:k=>tab.delete(k)}
+const nav={type:'reload'}
+const originalEntries=performance.getEntriesByType
+performance.getEntriesByType=()=>[nav]
+markGarageTransfer(true)
+assert.match(tab.get(key),/^\d+\|\/camera-mia\/en\/$/)
+assert.equal(takeGarageTransfer(),true)
+assert.equal(takeGarageTransfer(),false)
+for(const bad of ['bad',Date.now()-300001,Date.now()+60000]){
+ tab.set(key,bad+'|'+location.pathname)
+ assert.equal(takeGarageTransfer(),false)
+ assert(!tab.has(key))
+}
+markGarageTransfer(true)
+location.pathname='/camera-mia/it/'
+assert.equal(takeGarageTransfer(),false,'another language')
+nav.type='navigate'
+markGarageTransfer(true)
+assert.equal(takeGarageTransfer(),false,'new visit')
+document.wasDiscarded=true
+markGarageTransfer(true)
+assert.equal(takeGarageTransfer(),true)
+markGarageTransfer(true)
+markGarageTransfer(false)
+assert.equal(takeGarageTransfer(),false,'normal departure')
+history.replaceState=write
+markGarageTransfer(true)
+assert.equal(takeGarageTransfer(),true)
+assert(!tab.has(key))
+assert.deepEqual(history.state,{other:17})
+Object.defineProperty(globalThis,'sessionStorage',{configurable:true,get(){throw Error('storage denied')}})
+markGarageTransfer(true)
+assert.equal(takeGarageTransfer(),true)
+assert.equal(takeGarageTransfer(),false)
+delete globalThis.sessionStorage
+performance.getEntriesByType=originalEntries
 
 const checkout=start(original.saves[0])
 checkout.w.buy(7)

@@ -15,14 +15,14 @@ export function consumeRetry(){
  return true
 }
 
-// Keep a hint on this navigation entry only. A renderer/process restart
-// can discard the whole document without firing pagehide. Never record the
-// PIN here and never use the hint as proof that the garage was unlocked.
-export function markGarageTransfer(active:boolean){
+// A renderer can disappear without pagehide. Keep only a short-lived time
+// hint, never a PIN or proof of access. The game checkpoint owns the unlock.
+const transferKey='cm.garage.transfer.1'
+function historyHint(at?:number){
  try{
   const state=history.state
   if(state!=null&&Object.getPrototypeOf(state)!==Object.prototype)return
-  if(active)history.replaceState({...state,cmGarageAt:Date.now()},'')
+  if(at!==undefined)history.replaceState({...state,cmGarageAt:at},'')
   else if(state&&Object.hasOwn(state,'cmGarageAt')){
    const {cmGarageAt,...rest}=state
    history.replaceState(Object.keys(rest).length?rest:null,'')
@@ -30,12 +30,35 @@ export function markGarageTransfer(active:boolean){
  }catch{/* A denied history write must not interrupt boarding. */}
 }
 
-export function takeGarageTransfer(){
+export function markGarageTransfer(active:boolean){
+ const at=active?Date.now():undefined
+ historyHint(at)
+ // The current history entry can be lost independently of the tab. Scope
+ // this second hint to a reload of the same localized page in this tab.
  try{
-  const at=history.state?.cmGarageAt
-  if(at===undefined)return false
-  markGarageTransfer(false)
-  const age=Date.now()-at
-  return Number.isSafeInteger(at)&&age>=0&&age<5*60_000
- }catch{return false}
+  if(at!==undefined)sessionStorage.setItem(transferKey,at+'|'+location.pathname)
+  else sessionStorage.removeItem(transferKey)
+ }catch{/* The history entry still works with session storage disabled. */}
+}
+
+export function takeGarageTransfer(){
+ let at:unknown
+ try{
+  at=history.state?.cmGarageAt
+  if(at!==undefined)historyHint()
+ }catch{/* Try the tab hint. */}
+ try{
+  const hint=sessionStorage.getItem(transferKey)
+  if(hint!==null){
+   sessionStorage.removeItem(transferKey)
+   const [stamp,path,...extra]=hint.split('|')
+   if(at===undefined&&!extra.length&&path===location.pathname&&/^\d+$/.test(stamp)){
+    const nav=performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined
+    if(nav?.type==='reload'||(document as Document&{wasDiscarded?:boolean}).wasDiscarded)at=Number(stamp)
+   }
+  }
+ }catch{/* No tab hint. */}
+ if(typeof at!=='number'||!Number.isSafeInteger(at))return false
+ const age=Date.now()-at
+ return age>=0&&age<5*60_000
 }
