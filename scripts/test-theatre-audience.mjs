@@ -2,6 +2,51 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {theatreAudience} from '../src/lib/crossing/theatre-audience.ts'
 
+function checkStalls(crowd,shade){
+ const ray=new T.Raycaster(),matrix=new T.Matrix4(),placements=new Set()
+ const place=m=>[m.elements[12],m.elements[14]].join('/')
+ for(const group of crowd.children.slice(0,4)){
+  const {geometry:g}=group,mesh=new T.Mesh(g)
+  const {position,finish}=g.attributes
+  for(const s of [-1,1]){
+   for(const dir of [-1,1]){
+    ray.ray.origin.set(s*.061,.64+s*.018+dir*.06,.308)
+    ray.ray.direction.set(0,-dir,0)
+    const [hand]=ray.intersectObject(mesh)
+    assert(hand&&finish.getX(hand.face.a)===(s<0?-5:-6),'hand facing inside out')
+   }
+   // Trace the audience from the stage and from both sides of the aisle.
+   // The old two open tubes exposed the inside of the knee in this band.
+   for(let i=0;i<=54;i++){
+    const y=.024+i*.01
+    for(const dir of [-1,0,1]){
+     ray.ray.origin.set(dir?dir*.37:s*.111,y,dir?.329:.7)
+     ray.ray.direction.set(-dir,0,dir?0:-1)
+     const hit=ray.intersectObject(mesh).find(h=>h.point.x*s>0)
+     assert(hit&&finish.getX(hit.face.a)===1,'open leg at '+[s,y,dir])
+     if(dir===0&&y>.48)assert(hit.point.z>.36,'missing knee fold')
+    }
+   }
+   const sole=[]
+   for(let i=0;i<position.count;i++){
+    const y=position.getY(i)
+    assert(y>=0,'below the parquet')
+    if(y===0&&s*position.getX(i)>0)sole.push(position.getZ(i))
+   }
+   assert(sole.length>=4&&Math.max(...sole)-Math.min(...sole)>.23,'missing heel or toe')
+  }
+  for(let i=0;i<group.count;i++){
+   group.getMatrixAt(i,matrix)
+   placements.add(place(matrix))
+  }
+ }
+ assert.equal(placements.size,209)
+ for(let i=0;i<shade.count;i++){
+  shade.getMatrixAt(i,matrix)
+  assert.equal(shade.instanceColor.getX(i),Number(placements.has(place(matrix))),'wrong foot shadow')
+ }
+}
+
 for(const high of [false,true])for(const reduced of [false,true]){
  const scene=new T.Scene(),show=theatreAudience(scene,high,reduced)
  const get=name=>scene.getObjectByName('IX · '+name)
@@ -34,6 +79,7 @@ for(const high of [false,true])for(const reduced of [false,true]){
  update('concert',1)
  assert.equal(crowd.children.reduce((sum,m)=>sum+m.count,0),330)
  assert.equal(row.children.length+crowd.children.length,23)
+ if(!reduced)checkStalls(crowd,get('Ombre delle poltrone'))
  assert.equal(freeHands(),0)
  const initial=versions()
  update('concert',9)

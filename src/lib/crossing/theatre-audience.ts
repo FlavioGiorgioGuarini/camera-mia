@@ -27,12 +27,22 @@ function seatShadow(high:boolean){
   const base=1-smoothstep(Math.hypot(x/.16,z/.146),.63,1.56)
   const post=1-smoothstep(Math.hypot((x-.291)/.045,(z-.023)/.064),.51,1.7)
   const fall=1-smoothstep(Math.hypot(x/.496,(z-.015)/.541),.22,1)
+  // Red is a separate contact mask, enabled only under stationary feet.
+  const shoe=1-smoothstep(Math.hypot((x-.114)/.078,(z-.366)/.161),.45,1.2)
+  data[(row*n+col)*4]=Math.round(176*shoe)
   data[(row*n+col)*4+3]=Math.round(255*min(.91,.42*fall+.55*base+.69*post))
  }
  const map=new T.DataTexture(data,n,n)
  map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
  map.generateMipmaps=true;map.needsUpdate=true
- return new T.MeshBasicMaterial({map,color:0x10080b,transparent:true,depthWrite:false})
+ const mat=new T.MeshBasicMaterial({map,color:0x10080b,transparent:true,depthWrite:false})
+ mat.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+   vec4 contactMask=texture2D(map,vMapUv);
+   diffuseColor.a*=mix(contactMask.a,1.,contactMask.r*vColor.r);
+  `).replace('#include <color_fragment>','')
+ }
+ return mat
 }
 
 // Closed, rolled ends. The padded top and the supporting polished rail
@@ -123,24 +133,86 @@ function fauteuil(high:boolean,boxSeat=false){
  return chair
 }
 
+const clothTone=0,fixed=1,complexion=2,bankSize=64
+
+// Sweep a bent trouser leg and shoe from the hip down to the parquet.
+// The two panels share a knee fold. Split only the cuff normals so the
+// leather has a sharp edge at the hem even on the compact profile.
+function seatedLeg(b:Plate,s:number,style:number){
+ const lean=s*(style%2?-.021:.017),stance=style<2?.117:.093
+ const ankle=stance+.006*s,heel=.32+lean
+ const cloth=style===0?0x393543:style===1?0x42353b:0x34333e
+ // Each station stores centre X, height, depth, half width and shading.
+ function panel(rows:number[][],seam:number,sides:number[],colour:number){
+  const xyz:number[]=[],tri:number[]=[]
+  for(const [i,[x,y,z,width]] of rows.entries()){
+   xyz.push(s*x-width,y,z,s*x+width,y,z)
+   if(!i||i===seam)continue // join at the cuff or sole
+   const j=i*2
+   tri.push(j-2,j,j-1,j-1,j,j+1)
+  }
+  for(let i=0;i<sides.length;i+=3){
+   const a=2*sides[i],c=2*sides[i+1],d=2*sides[i+2]
+   tri.push(a,d,c,a+1,c+1,d+1)
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  g.setIndex(tri);g.computeVertexNormals()
+  b.put(g,colour,fixed)
+  const tint=g.getAttribute('pigment')
+  for(const [i,row] of rows.entries())for(const k of [2*i,2*i+1]){
+   const shade=row[4]
+   tint.setXYZ(k,tint.getX(k)*shade,tint.getY(k)*shade,tint.getZ(k)*shade)
+  }
+ }
+ // Paired stations in profile, from hip to cuff and back up the inseam.
+ const front=[ankle,.11,heel+.058,.055,.73],back=[ankle,.096,heel-.062,.052,.59]
+ panel([[.096,.604,-.01,.087,.76],[stance,.584,.37+lean*.28,.076,1.16],
+  [stance,.517,.414+lean*.28,.073,.95],front,back,
+  [stance,.445,.254,.067,.5],[.096,.45,-.01,.085,.61]],
+  4,[0,1,5,0,5,6,1,2,5,2,3,5,3,4,5],cloth)
+ const toe=ankle+.027
+ panel([[...front.slice(0,4),1.31],[toe,.055,heel+.177,.046,1.58],
+  [toe,0,heel+.187,.053,.33],[ankle,0,heel-.073,.047,.35],[...back.slice(0,4),.84]],
+  3,[0,1,2,0,2,4,2,3,4],style%2?0x342328:0x20202a)
+}
+
+// The folded hand shares the wrist's rotation. Tuck the open end inside
+// the sleeve, with the knuckles resting over the thigh.
+function restingHand(s:number){
+ const g=new T.BufferGeometry()
+ const points=[
+  .112,.662,.262, .112,.667,.323, .112,.619,.326, .112,.613,.27,
+  .012,.656,.283, .023,.643,.353, .013,.609,.315
+ ]
+ for(let i=0;i<points.length;i+=3){
+  points[i]*=s
+  points[i+1]+=.018*s
+ }
+ const tri=[0,1,4,1,5,4,1,2,5,2,6,5,2,3,6,3,0,4,3,4,6,4,5,6]
+ if(s>0)tri.reverse()
+ g.setAttribute('position',new T.Float32BufferAttribute(points,3))
+ g.setIndex(tri);g.computeVertexNormals()
+ return g
+}
+
 // One portrait print for the whole house. Project it only onto the front
 // half of the head. All other surfaces sample the unpainted white margin.
 // Four variations in the stalls, a simpler cut for the distant boxes. Keep
 // body and face in one instance and shade skin separately from dyed fabrics.
-const clothTone=0,fixed=1,complexion=2,bankSize=64
 function seated(high:boolean,style:number){
  const b=new Plate(),far=style===4,rich=high&&!far
  const n=rich?7:far?5:6,scarf=style===2||style===3
  if(far){
   // The box parapet hides the lap. Keep the legs continuous under the
   // jacket for the reverse view from the gallery, with no separate cuffs.
-  b.shell([[.016,.153,.102,.32],[.464,.196,.1,.31],[.576,.209,.242,.143]],0x312a39,fixed,5)
+  b.shell([[.016,.153,.102,.32],[.464,.196,.1,.31],[.576,.209,.242,.143]],0x312a39,fixed,4)
   b.shell([[.47,.208,.146],[.71,.258,.141],[.965,.253,.122],[1.06,.068,.067]],white,clothTone,n)
  }else{
-  b.shell([[.46,.163,.112],[.81,.165,.11],[.962,.23,.123],[1.06,.067,.06]],white,clothTone,n)
+  b.shell([[.46,.166,.119],[.962,.222,.123],[1.06,.067,.06]],white,clothTone,n-1)
   const tone=scarf?lapel[style]:bone
-  b.shell([[.985,.106,.094,.017],[1.074,.065,.066]],tone,fixed,n)
-  if(!scarf)b.put(new T.CylinderGeometry(.024,.012,.123,4,1,true),style?ebony:burgundy,fixed,0,.958,.122,-.158)
+  b.shell([[.985,.106,.094,.017],[1.074,.065,.066]],tone,fixed,n-1)
+  if(!scarf)b.put(new T.PlaneGeometry(.035,.123),style?ebony:burgundy,fixed,0,.958,.125,-.045)
  }
  if(!far)for(const s of [-1,1]){
   // Closed shoulder and a continuous sleeve around the bent elbow.
@@ -165,13 +237,21 @@ function seated(high:boolean,style:number){
    const section=Math.floor(i/(sides+1))/(radii.length-1)
    weights.setX(i,(s<0?-1:-3)-smoothstep(section,.48,.86))
   }
-  b.put(new T.CylinderGeometry(.076,.073,.345,3,1,true),0x413742,fixed,s*.108,.503,.202,PI/2)
-  b.put(new T.CylinderGeometry(.074,.05,.444,3,1,true),0x362c36,fixed,s*.109,.308,.328)
-  b.put(new T.SphereGeometry(1,4,2).scale(.074,.073,.15),ebony,fixed,s*.109,.068,.371)
-  b.put(new T.SphereGeometry(1,4,2).scale(.077,.037,.046),white,s<0?-5:-6,s*.056,.64+.018*s,.304,0,.23*s)
-  b.put(new T.PlaneGeometry(scarf?.052:.041,.219),scarf?lapel[style]:0xb8a9b2,scarf?fixed:clothTone,s*.054,.931,.119,.101,s*.36,-s*.44)
+  seatedLeg(b,s,style)
+  b.put(restingHand(s),white,s<0?-5:-6)
+  // Follow the chest facet so the lower ends meet without piercing the coat.
+  const facing=new T.PlaneGeometry(),edge=facing.getAttribute('position')
+  const slope=Math.tan(PI/(n-1))*.123/.222
+  const inner=scarf?.045:.062
+  for(let i=0;i<4;i++){
+   const outer=s>0?i%2:1-i%2
+   const x=i<2?(outer?.114:inner):(outer?.024:.001)
+   edge.setXYZ(i,s*x,i<2?.984:.838,(i<2?.126:.127)-slope*x)
+  }
+  facing.computeVertexNormals()
+  b.put(facing,scarf?lapel[style]:0xb8a9b2,scarf?fixed:clothTone)
  }
- b.put(new T.CylinderGeometry(.052,.057,.154,far?n:n-1,1,true),0xe2cdc0,complexion,0,1.095,0)
+ b.put(new T.CylinderGeometry(.052,.057,.154,far?n:n-2,1,true),0xe2cdc0,complexion,0,1.095,0)
  const printed=sitterHead(b,high,style)
  let headVertex=0
  const g=b.bake(),pos=g.getAttribute('position'),tint=g.getAttribute('pigment')
@@ -439,8 +519,9 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
    const x=side*seatX(i),yaw=PI+.019*x
    base.makeRotationY(yaw).setPosition(x,0,z)
    put(chairs,white,0,0,0)
-   put(shade,white,0,.002,0)
-   if(i===0&&(r<6||r===6&&side===1))continue
+   const reader=i===0&&(r<6||r===6&&side===1)
+   put(shade,reader?0:white,0,.002,0)
+   if(reader)continue
    observer(x,0,z,yaw)
   }
  }
