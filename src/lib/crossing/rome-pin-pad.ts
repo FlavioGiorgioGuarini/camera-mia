@@ -2,6 +2,7 @@ import {sceneFetch} from './scene-fetch'
 import * as T from 'three'
 import {graphics} from '../graphics-profile'
 import {keypadDetail} from './rome-keypad-detail'
+import {panelMaps} from './rome-keypad-sampling'
 import {base} from '../base'
 import {panel} from './rome-basket'
 import {freeCar} from './rome-fleet'
@@ -11,6 +12,49 @@ const aliases:Record<string,string>={
  '↵':'Enter',Enter:'Enter','#':'Hash','*':'Star'
 }
 type Button={mesh:T.Mesh;rest:number;age:number;normal:T.MeshStandardMaterial}
+
+// Keep this on the shop wall when the high-detail keypad is released.
+// The six lamps never contain the actual PIN, including after a retry.
+export function pinLights(shop:T.Object3D){
+ const strip=document.createElement('canvas')
+ strip.width=768;strip.height=157
+ const ctx=strip.getContext('2d')!
+ const map=new T.CanvasTexture(strip)
+ map.colorSpace=T.SRGBColorSpace
+ const screen=new T.Mesh(new T.PlaneGeometry(1.15,.235),new T.MeshBasicMaterial({map}))
+ screen.position.set(panel.x+.046,.873,panel.z)
+ screen.rotation.y=-Math.PI/2
+ shop.add(screen)
+ let previous=-2
+ return (count:number)=>{
+  if(previous===count)return
+  previous=count
+  const ink=count<0?'#ffc36d':count===6?'#90ffb5':'#85ffd8'
+  ctx.fillStyle='#062923'
+  ctx.fillRect(0,0,768,157)
+  ctx.strokeStyle=ctx.fillStyle=ink
+  ctx.lineWidth=3
+  ctx.strokeRect(7,7,754,143)
+  ctx.font='bold 82px system-ui'
+  ctx.direction='ltr'
+  ctx.textBaseline='middle'
+  ctx.fillText('PIN  /',41,74,222)
+  ctx.lineWidth=6
+  for(let i=0;i<6;i++){
+   const x=315+78*i
+   ctx.beginPath()
+   ctx.arc(x,78,22,0,Math.PI*2)
+   ctx.stroke()
+   if(count<0){
+    ctx.beginPath()
+    ctx.moveTo(x-9,69);ctx.lineTo(x+9,87)
+    ctx.moveTo(x+9,69);ctx.lineTo(x-9,87)
+    ctx.stroke()
+   }else if(i<count)ctx.fill()
+  }
+  map.needsUpdate=true
+ }
+}
 
 export function entryPad(shop:T.Object3D){
  const pad=new T.Group()
@@ -24,18 +68,22 @@ export function entryPad(shop:T.Object3D){
  let queued=''
  const {signal}=request
  const maps=new Map<string,T.Texture>()
- const detail=keypadDetail(maps,async(name,signal)=>{
-  const response=await fetch(base+'crossing/garage/keypad-maps/'+name+'.png',{signal,priority:'low'})
+ const detail=keypadDetail(maps,async(name,signal,edge)=>{
+  const response=await fetch(base+'crossing/garage/keypad-detail/'+name+'-'+edge+'.webp',{signal,priority:'low'})
   if(!response.ok)return
-  return createImageBitmap(await response.blob(),{colorSpaceConversion:'none'})
+  const blob=await response.blob()
+  if(!signal.aborted)return createImageBitmap(blob,{colorSpaceConversion:'none'})
  })
- function blur(){detail.blur()}
- function focus(){
+ function blur(){
+  queued=''
+  tick(.2)
+  detail.blur()
+ }
+ function focus(canvas:HTMLCanvasElement){
   if(signal.aborted||typeof createImageBitmap==='undefined')return
   const network=(navigator as Navigator & {connection?:{saveData?:boolean}}).connection
   if(network?.saveData)return
-  const mode=graphics()
-  void detail.focus(ready,mode==='ultra'||mode==='cinematic')
+  void detail.focus(ready,panelMaps(graphics(),canvas.width,canvas.height))
  }
 
  async function load(){

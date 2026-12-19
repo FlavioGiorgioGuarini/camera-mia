@@ -8,7 +8,7 @@ function replace(map:Texture,source:Texture['source']){
  map.needsUpdate=true
 }
 
-export function keypadDetail(maps:Map<string,Texture>,read:(name:string,signal:AbortSignal)=>Promise<ImageBitmap|undefined>){
+export function keypadDetail(maps:Map<string,Texture>,read:(name:string,signal:AbortSignal,edge:number)=>Promise<ImageBitmap|undefined>){
  const swaps=new Map<Texture,{preview:Texture['source'];image:ImageBitmap}>()
  let zoom:AbortController|undefined
  function blur(){
@@ -20,21 +20,22 @@ export function keypadDetail(maps:Map<string,Texture>,read:(name:string,signal:A
   }
   swaps.clear()
  }
- async function focus(ready:Promise<void>,full:boolean){
+ async function focus(ready:Promise<void>,tiles:ReadonlyMap<string,number>){
   if(zoom)return
   zoom=new AbortController()
   const {signal}=zoom
   await ready
   if(signal.aborted)return
-  const labels=(name:string)=>name.startsWith('1006_')
-  const tiles=[...maps].sort(([a],[b])=>Number(labels(b))-Number(labels(a)))
-  for(const [name,map] of tiles){
+  for(const [name,edge] of tiles){
    if(signal.aborted)return
-   if((!full&&!labels(name))||swaps.has(map))continue
+   const map=maps.get(name)
+   if(!map||swaps.has(map))continue
+   const preview=map.image as {width?:number}|null
+   if((preview?.width??0)>=edge)continue
    let image
-   try{image=await read(name,signal)}catch{continue}
+   try{image=await read(name,signal,edge)}catch{continue}
    if(!image)continue
-   if(signal.aborted){image.close();return}
+   if(signal.aborted||image.width!==edge){image.close();if(signal.aborted)return;continue}
    swaps.set(map,{preview:map.source,image})
    replace(map,new Source(image))
   }

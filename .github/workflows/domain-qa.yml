@@ -53,7 +53,7 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-desktop ]]; then tests="early-mac-browser mac-documents-browser arcade-browser portal-browser gyro-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-gyro ]]; then tests="gyro-browser hud-browser domain-return garage-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-audio ]]; then tests="chapters-browser"; fi
-          if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-garage ]]; then tests="garage-browser"; fi
+          if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-garage ]]; then tests="garage-browser keypad-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-weather ]]; then tests="forest-browser garage-browser chapters-browser gyro-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-lantern ]]; then tests="flight-browser chapters-browser forest-browser portal-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-earth ]]; then tests="chapters-browser threshold-browser hud-browser"; fi

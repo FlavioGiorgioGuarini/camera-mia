@@ -5,7 +5,7 @@ import {vehicleDocs} from './rome-specs'
 import {benchWords} from './rome-bench-words'
 import {workbench} from './rome-workbench'
 import {panel,nearPanel} from './rome-basket'
-import {entryPad} from './rome-pin-pad'
+import {entryPad,pinLights} from './rome-pin-pad'
 import {cabinFile} from './rome-lift'
 import * as T from 'three'
 import type {World,Frame} from './api'
@@ -48,6 +48,8 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  type Stage='off'|'pin'|'call'|'lift'|'show'
  let walk:ReturnType<typeof boarding>|undefined
  let stage:Stage='off',pin='',age=0,unlocked=!!initial,session=0
+ const lamps=pinLights(shop)
+ lamps(unlocked?6:0)
  let chosen=initial,index=0,art:ReturnType<typeof garageArt>|undefined
  let pending:{id:CarId,controller:AbortController}|undefined
  let stills:ReturnType<typeof showroomStills>|undefined,bench:ReturnType<typeof workbench>|undefined
@@ -88,6 +90,8 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  }
  function display(next:Stage){
   if(stage==='pin'&&next!=='pin')pad?.blur()
+  if(next==='off'||next==='pin'||next==='call')lamps(unlocked?6:0)
+  title.dir=next==='pin'?'ltr':'auto'
   if(next==='off'&&(stage==='call'||stage==='lift'||stage==='show'))w.music('store')
   stage=next
   if(!ui)return
@@ -343,6 +347,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   if(pin==='141103'){w.sound('chime');callLift();return}
   const bad=pin.length===6
   if(bad)pin=''
+  lamps(bad?-1:pin.length)
   w.sound(bad?'impact':'click')
   tag.textContent=bad?wrong:'ROMA   /   PIN'
   title.textContent=pin.padEnd(6,'–')
@@ -357,19 +362,21 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   camera.lookAt(px,y,z)
  }
  function point(e:PointerEvent){
-  if(!ui||ui.hidden||e.button!==0||(e.target as Element)?.closest('button'))return
+  if(!ui||ui.hidden||e.button!==0||(stage!=='off'&&stage!=='pin'))return
+  if(!(e.target instanceof HTMLCanvasElement)||e.target.parentElement!==ui.parentElement)return
+  const rect=e.target.getBoundingClientRect()
+  if(!rect.width||!rect.height)return
   if(stage==='off'){
-   if(!pad||!near()||!(e.target instanceof HTMLCanvasElement)||e.target.parentElement!==ui.parentElement)return
-   const rect=e.target.getBoundingClientRect()
+   if(!pad||!near())return
    const x=document.pointerLockElement?0:(e.clientX-rect.left)*2/rect.width-1
    const y=document.pointerLockElement?0:1-(e.clientY-rect.top)*2/rect.height
    if(!pad.aimed(camera,x,y))return
    e.preventDefault();e.stopPropagation();open()
    return
   }
-  if(stage!=='pin')return
-  const r=ui.getBoundingClientRect()
-  const key=pad?.pick(camera,(e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height)
+  // The backing buffer may have rotated since the last frame.
+  framePad()
+  const key=pad?.pick(camera,(e.clientX-rect.left)*2/rect.width-1,1-(e.clientY-rect.top)*2/rect.height)
   if(key){e.preventDefault();e.stopPropagation();digit(key)}
  }
  function keyboard(e:KeyboardEvent){
@@ -402,7 +409,8 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
   display('pin')
   tag.textContent='ROMA   /   PIN';title.textContent='––––––';stats.textContent=clue
   approach();framePad()
-  if(w.high)pad?.focus()
+  const canvas=ui?.parentElement?.querySelector(':scope > canvas')
+  if(w.high&&canvas instanceof HTMLCanvasElement)pad?.focus(canvas)
   w.actions=Array.from('123456789⌫0',label=>({label,run:()=>digit(label)}))
   w.actions.push({label:back,run:close})
  }
