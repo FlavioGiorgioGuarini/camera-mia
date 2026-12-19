@@ -4,6 +4,7 @@
 export function followPointer(node:HTMLElement,down:PointerEvent,move:(e:PointerEvent)=>void,
  finish:(up?:PointerEvent,lostCapture?:boolean)=>void){
  const {pointerId:id,pointerType:kind,target}=down
+ const button=down.button===1?4:down.button===2?2:1
  const gesture=new AbortController(),options={signal:gesture.signal,capture:true}
  try{node.setPointerCapture(id)}catch{/* Window listeners still own this contact. */}
  function end(up?:PointerEvent,lostCapture=false){
@@ -15,7 +16,7 @@ export function followPointer(node:HTMLElement,down:PointerEvent,move:(e:Pointer
  const cancel=()=>end()
  window.addEventListener('pointermove',e=>{
   if(e.pointerId!==id)return
-  if(e.pointerType==='mouse'&&!(e.buttons&1)){cancel();return}
+  if(e.pointerType==='mouse'&&!(e.buttons&button)){cancel();return}
   move(e)
  },options)
  window.addEventListener('pointerup',e=>{if(e.pointerId===id)end(e)},options)

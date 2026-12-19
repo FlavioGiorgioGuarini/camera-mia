@@ -1,5 +1,6 @@
 import {langs} from './catalog'
 import {partsCard} from './parts-card'
+import {followPointer} from './follow-pointer'
 import {partsLabels} from './parts-labels'
 import type {PartsView} from './parts-view'
 import {keyMap,switches,unit,footprint,indexOfKey,knobX,knobZ,caption,nativeCode,noteCodes,glyph} from './m96-layout.ts'
@@ -29,6 +30,7 @@ export function keyboardCard(host:HTMLElement,lang:string,preview?:Preview,onPre
   item.textContent=label+' · '+caption(code);item.selected=code===lang
  }
  const mode=button(bar,'♫ '+music,()=>{
+  reset()
   song=!song
   mode.setAttribute('aria-pressed',String(song));ui.classList.toggle('music',song)
   area.readOnly=song;area.setAttribute('aria-label',song?music:type)
@@ -70,7 +72,7 @@ export function keyboardCard(host:HTMLElement,lang:string,preview?:Preview,onPre
  let song=false,composing=false,langMap=keyMap(lang)
  let {num,cap,brightness}=board?.locked()||{num:true,cap:false,brightness:4}
  const sticky=new Set<string>(),physical=new Set<string>()
- const touch=new Map<number,{i:number,x:number,y:number,played:boolean,used?:boolean}>()
+ const touch=new Map<number,{i:number,x:number,y:number,played:boolean,used?:boolean,cancel:()=>void}>()
  const pulses=new Map<number,number>()
  const pad:HTMLButtonElement[]=[]
  const focus=()=>{if(matchMedia('(pointer:fine)').matches)area.focus({preventScroll:true})}
@@ -122,7 +124,8 @@ export function keyboardCard(host:HTMLElement,lang:string,preview?:Preview,onPre
   if(!song)keyAudio(i,true)
  }
  function reset(){
-  sticky.clear();physical.clear();touch.clear();board?.clear()
+  for(const held of touch.values())held.cancel()
+  sticky.clear();physical.clear();board?.clear()
   state()
  }
  function typeKey(i:number){
@@ -182,40 +185,40 @@ export function keyboardCard(host:HTMLElement,lang:string,preview?:Preview,onPre
   return el instanceof HTMLButtonElement&&surface.contains(el)&&el.dataset.pos?Number(el.dataset.pos):-1
  }
  surface.addEventListener('pointerdown',e=>{
-  if(e.button!==0)return
+  if(e.button!==0||touch.has(e.pointerId))return
   const i=at(e)
   if(i<0||composing)return
   // Touch can turn into a scroll at either zoom level. Commit ordinary
   // keys only after a tap, while preserving instant notes and mouse input.
   const played=e.pointerType==='mouse'||song
   if(e.pointerType==='mouse'){e.preventDefault();focus()}
-  surface.setPointerCapture(e.pointerId)
-  touch.set(e.pointerId,{i,x:e.clientX,y:e.clientY,played})
+  const id=e.pointerId
+  const cancel=followPointer(surface,e,move,end=>up(id,end))
+  touch.set(id,{i,x:e.clientX,y:e.clientY,played,cancel})
   if(played){strike(i);typeKey(i)}
  },{signal})
- surface.addEventListener('pointermove',e=>{
+ function move(e:PointerEvent){
   const held=touch.get(e.pointerId)
   if(!held)return
   if(!held.played){
-   if(Math.hypot(e.clientX-held.x,e.clientY-held.y)>9)touch.delete(e.pointerId)
+   if(Math.hypot(e.clientX-held.x,e.clientY-held.y)>9)held.cancel()
    return
   }
   if(!song)return
   const i=at(e)
   if(i<0||held.i===i)return
   release(held.i);held.i=i;strike(i)
- },{signal})
- function up(e:PointerEvent){
-  const held=touch.get(e.pointerId)
+ }
+ function up(id:number,e?:PointerEvent){
+  const held=touch.get(id)
   if(!held)return
-  touch.delete(e.pointerId)
+  touch.delete(id)
   if(!held.played){
-   if(e.type!=='pointerup'||Math.hypot(e.clientX-held.x,e.clientY-held.y)>9)return
+   if(!e||Math.hypot(e.clientX-held.x,e.clientY-held.y)>9)return
    strike(held.i);if(!held.used)typeKey(held.i)
   }
   release(held.i)
  }
- for(const type of ['pointerup','pointercancel','lostpointercapture'] as const)surface.addEventListener(type,up,{signal})
  // Only the deliberately focused scratchpad sees physical key events.
  // Leave all ordinary edits, paste, accents, dead keys and IME to the browser.
  area.addEventListener('compositionstart',()=>{composing=true},{signal})
@@ -248,9 +251,9 @@ export function keyboardCard(host:HTMLElement,lang:string,preview?:Preview,onPre
  return ()=>{
   controller.abort()
   for(const handle of pulses.values())clearTimeout(handle)
-  touch.clear();physical.clear();sticky.clear()
+  reset()
   area.value=''
-  board?.clear();board?.change(keyMap(lang),false)
+  board?.change(keyMap(lang),false)
   closeDetail?.()
   preview?.close();ui.remove()
  }

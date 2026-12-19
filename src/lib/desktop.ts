@@ -1,4 +1,5 @@
 import {apps,publishLayout,type App} from './display-state'
+import {followPointer} from './follow-pointer'
 import sheetCSS from '../desktop.css?inline'
 const skin=document.createElement('style')
 skin.textContent=sheetCSS
@@ -68,6 +69,9 @@ export function mount(host:HTMLElement,opts:Hooks){
  const notice=node('span','dt-notice');notice.setAttribute('role','status')
  let side:Side=1,z=1,slide=0,theme=0
  const open=new Map<App,DeskWindow>()
+ let endDrag:(()=>void)|undefined
+ const cancelDrag=()=>endDrag?.()
+ host.addEventListener('close',cancelDrag)
  const mobile=matchMedia('(max-width: 899px)')
  const selectors=sides.map((name,i)=>button(name,()=>select(i as Side),name))
  selectors.forEach(n=>n.className='dt-switch')
@@ -78,6 +82,7 @@ export function mount(host:HTMLElement,opts:Hooks){
  bar.append(node('b','dt-badge','S / 27'),...selectors,notice,button('× '+t.exit,opts.exit))
  bench.append(...screens);dock.append(...launchers);root.append(bar,bench,dock);host.replaceChildren(root)
  function select(n:Side){
+  if(n!==side)cancelDrag()
   side=n
   selectors.forEach((b,i)=>{b.setAttribute('aria-pressed',String(i===n));screens[i].classList.toggle('dt-selected',i===n)})
   for(const w of open.values())fit(w)
@@ -110,11 +115,13 @@ export function mount(host:HTMLElement,opts:Hooks){
   select(w.side)
  }
  function transfer(w:DeskWindow){
+  cancelDrag()
   w.side=other(w.side);screens[w.side].append(w.frame);raise(w)
   if(w.id==='files')render(w)
   w.frame.querySelector<HTMLButtonElement>('[data-transfer]')?.focus()
  }
  function close(w:DeskWindow,remove:boolean){
+  cancelDrag()
   w.frame.hidden=true
   if(remove){open.delete(w.id);w.frame.remove()}
   sync();launchers[apps.indexOf(w.id)].focus()
@@ -137,9 +144,13 @@ export function mount(host:HTMLElement,opts:Hooks){
     e.preventDefault();e.stopPropagation();step([-24,0,0,24][i],[0,-24,24,0][i])
    }
    handle.onpointerdown=e=>{
-    const x=e.clientX-w.x,y=e.clientY-w.y;handle.setPointerCapture(e.pointerId)
-    handle.onpointermove=m=>{w.x=m.clientX-x;w.y=m.clientY-y;fit(w)}
-    handle.onlostpointercapture=()=>{handle.onpointermove=null;sync()}
+    if(endDrag||e.button!==0)return
+    // Select before binding. Raising a window can change the active display.
+    if(side!==w.side)select(w.side)
+    const x=e.clientX-w.x,y=e.clientY-w.y
+    endDrag=followPointer(handle,e,m=>{
+     w.x=m.clientX-x;w.y=m.clientY-y;fit(w)
+    },()=>{endDrag=undefined;sync()})
    }
    title.append(handle,toggle,send,button('−',()=>close(w,false),t.min),button('×',()=>close(w,true),t.close))
    frame.append(title,controls,pane);screens[where].append(frame);open.set(id,w);win=w
@@ -327,7 +338,7 @@ export function mount(host:HTMLElement,opts:Hooks){
   p.append(row)
  }
  new ResizeObserver(()=>{for(const w of open.values())fit(w)}).observe(bench)
- mobile.addEventListener('change',()=>select(side))
+ mobile.addEventListener('change',()=>{cancelDrag();select(side)})
  screens.forEach((n,i)=>n.onpointerdown=e=>{if(e.target===n)select(i as Side)})
  new MutationObserver(()=>{if(host.hasAttribute('open')){select(side);update('player')}}).observe(host,{attributes:true,attributeFilter:['open']})
  notice.textContent=scoreName()

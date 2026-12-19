@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {stride} from './lift.ts'
 import {liftCover} from './travel-book.ts'
+import {followPointer} from './follow-pointer.ts'
 
 // Work in the inspector's camera axes. The two angled links and the pop
 // filter can swing outside the default crop when the mic is tilted. Bound
@@ -92,17 +93,15 @@ export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:strin
  const initial=book?-.037:pair?.078:phone?-.073:headset?1.19:caseOnly?.39:ring?.189:.107
  let pitch=initial,yaw=phone?(source.userData.phoneBack?Math.PI+.11:.11):headset?-.72:(source.userData.turn??0)*stride(id),dirty=true
  copy.rotation.order='YXZ';copy.rotation.x=pitch;copy.rotation.y=yaw
- let held:number|undefined,x=0,y=0
+ let release:(()=>void)|undefined
  canvas.onpointerdown=e=>{
-  if(held!==undefined)return
-  held=e.pointerId;canvas.setPointerCapture(held);x=e.clientX;y=e.clientY
+  if(release)return
+  let x=e.clientX,y=e.clientY
+  release=followPointer(canvas,e,m=>{
+   yaw+=(m.clientX-x)*.019;pitch=T.MathUtils.clamp(pitch+(m.clientY-y)*.016,-1.47,1.47)
+   x=m.clientX;y=m.clientY;dirty=true
+  },()=>{release=undefined})
  }
- canvas.onpointermove=e=>{
-  if(e.pointerId!==held)return
-  yaw+=(e.clientX-x)*.019;pitch=T.MathUtils.clamp(pitch+(e.clientY-y)*.016,-1.47,1.47)
-  x=e.clientX;y=e.clientY;dirty=true
- }
- canvas.onlostpointercapture=canvas.onpointercancel=e=>{if(held===e.pointerId)held=undefined}
  if(id==='tape'||ring||phone||pair||book||arm){
   canvas.tabIndex=0
   canvas.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight ArrowDown ArrowUp')
@@ -138,7 +137,7 @@ export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:strin
   if((phone||book)&&lastDisplay!==source.userData.displayTick){lastDisplay=source.userData.displayTick;dirty=true}
   if(!dirty&&stage.environment===env)return
   stage.environment=env
-  const factor=reduced||held!==undefined?1:1-Math.exp(-dt*12)
+  const factor=reduced||release?1:1-Math.exp(-dt*12)
   copy.rotation.y+=(yaw-copy.rotation.y)*factor
   copy.rotation.x+=(pitch-copy.rotation.x)*factor
   dirty=Math.abs(yaw-copy.rotation.y)+Math.abs(pitch-copy.rotation.x)>.0005
@@ -176,7 +175,7 @@ export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:strin
    renderer.setScissorTest(false);renderer.setViewport(viewport)
   }
  }
- return {canvas,draw,cover,rotate:(count:number)=>{
+ return {canvas,draw,cover,cancelDrag:()=>release?.(),rotate:(count:number)=>{
   // Keep the text answer, physical side and puzzle progress in sync even after a drag.
   if(pair||headset||caseOnly||arm||book){yaw+=Math.PI/3;pitch=initial;dirty=true;return}
   const goal=phone?count*Math.PI+.11:count*stride(id)

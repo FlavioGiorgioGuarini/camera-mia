@@ -905,7 +905,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(profile!==graphics()){setProfile(graphics());level.sync()}
   resize();lastTime=performance.now();frame=requestAnimationFrame(draw);running=true
  }
- type Preview=Pick<ReturnType<typeof inspection>,'draw'>
+ type Preview=Pick<ReturnType<typeof inspection>,'draw'> & {cancelDrag?:()=>void}
  let closeup:Preview|undefined,keyView:ReturnType<typeof keyboardView>|undefined
  let mouseView:ReturnType<typeof partsView>|undefined,boardView:ReturnType<typeof partsView>|undefined
  function mouseDevice(){return attachPreview(mouseView??=partsView(r,mouseRig,reduced,inspectMouse))}
@@ -919,6 +919,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  function inspect(id:string,label:string){return attachPreview(inspection(r,targets[id],label,reduced))}
  function attachPreview<V extends Preview>(view:V){
+  closeup?.cancelDrag?.()
   closeup=view
   // A file opened from the computer can present the same object while
   // the room is paused. Draw only the inspector on that shared context.
@@ -934,7 +935,10 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    last=now;preview=requestAnimationFrame(render)
   }
   if(!running)preview=requestAnimationFrame(render)
-  return {...view,close:()=>{cancelAnimationFrame(preview);if(closeup===view)closeup=undefined}}
+  return {...view,close:()=>{
+   cancelAnimationFrame(preview)
+   if(closeup===view){view.cancelDrag?.();closeup=undefined}
+  }}
  }
  const state=()=>{if(document.hidden||document.documentElement.dataset.arriving==='desktop'||document.querySelector('#computer[open],#game[open]:not(.diving,.surfacing)'))pause();else resume()}
  document.addEventListener('visibilitychange',state)

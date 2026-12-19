@@ -1,4 +1,5 @@
 import type {PartsView} from './parts-view'
+import {followPointer} from './follow-pointer'
 import type {MxControl} from './mx-master'
 import {partsLabels} from './parts-labels'
 import {keyAudio} from './m96-audio'
@@ -125,6 +126,7 @@ export function partsCard(host:HTMLElement,lang:string,view:PartsView){
   if(extended&&!earned){earned=true;award('object','exploded')}
  }
  function reset(){
+  cancel()
   view.reset();slider.value='1'
   if(opacity){opacity.value='9';view.opacity(.09)}
   spin=false;spinButton.setAttribute('aria-pressed','false')
@@ -158,31 +160,38 @@ export function partsCard(host:HTMLElement,lang:string,view:PartsView){
   canvas.addEventListener('contextmenu',e=>e.preventDefault(),{signal})
  }
  element('small',pane).textContent=notice
- let grab:{id:number,x:number,y:number,moved:boolean,button:number}|undefined
+ let grab:{id:number,x:number,y:number,moved:boolean,button:number,touch:boolean}|undefined
  let pinch:{id:number,x:number,y:number,gap:number,scale:number}|undefined
+ let release:(()=>void)|undefined,releasePinch:(()=>void)|undefined
+ function cancel(){
+  const first=release,second=releasePinch
+  release=releasePinch=undefined
+  grab=pinch=undefined
+  first?.();second?.()
+ }
  canvas.addEventListener('pointerdown',e=>{
   if(grab){
-   if(view.mouse&&!pinch&&e.pointerType==='touch'&&grab.id!==e.pointerId){
-    canvas.setPointerCapture(e.pointerId)
+   if(view.mouse&&!pinch&&grab.touch&&e.pointerType==='touch'&&grab.id!==e.pointerId){
     grab.moved=true
     pinch={id:e.pointerId,x:e.clientX,y:e.clientY,gap:Math.max(1,Math.hypot(grab.x-e.clientX,grab.y-e.clientY)),scale:Number(slider.value)}
+    releasePinch=followPointer(canvas,e,move,cancel)
    }
    return
   }
   if((!view.mouse&&e.button!==0)||e.button>2)return
   e.preventDefault()
   canvas.focus({preventScroll:true})
-  canvas.setPointerCapture(e.pointerId)
-  grab={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,button:e.button}
+  grab={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,button:e.button,touch:e.pointerType==='touch'}
+  release=followPointer(canvas,e,move,finish)
  },{signal})
  canvas.addEventListener('pointermove',e=>{
-  if(!grab){
-   if(view.mouse&&extended&&e.pointerType==='mouse'){
-    const r=canvas.getBoundingClientRect()
-    view.hover((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)
-   }
-   return
+  if(!grab&&view.mouse&&extended&&e.pointerType==='mouse'){
+   const r=canvas.getBoundingClientRect()
+   view.hover((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)
   }
+ },{signal})
+ function move(e:PointerEvent){
+  if(!grab)return
   if(pinch){
    const finger=e.pointerId===grab.id?grab:pinch
    finger.x=e.clientX;finger.y=e.clientY
@@ -194,15 +203,14 @@ export function partsCard(host:HTMLElement,lang:string,view:PartsView){
   if(!grab.moved&&Math.hypot(dx,dy)<5)return
   grab.moved=true;grab.x=e.clientX;grab.y=e.clientY
   view.turn(dx*.011,dy*.011)
- },{signal})
- canvas.addEventListener('pointerup',e=>{
-  if(pinch){cancel();return}
-  if(!grab||e.pointerId!==grab.id)return
-  const released=grab;grab=undefined
-  if(released.moved)return
-  if(released.button){input(released.button===2?'right':'middle');return}
+ }
+ function finish(e?:PointerEvent){
+  const released=grab
+  cancel()
+  if(!e||!released||released.moved||Math.hypot(e.clientX-released.x,e.clientY-released.y)>=5)return
   const rect=canvas.getBoundingClientRect()
-  if(!rect.width||!rect.height)return
+  if(!rect.width||!rect.height||e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)return
+  if(released.button){input(released.button===2?'right':'middle');return}
   const hit=view.pick((e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height)
   if(hit?.control)input(hit.control)
   else if(hit?.key!==undefined){view.key(hit.key);keyAudio(hit.key)}
@@ -210,12 +218,8 @@ export function partsCard(host:HTMLElement,lang:string,view:PartsView){
    picker.selectedIndex=picker.selectedIndex===hit.part+1?0:hit.part+1
    show(true)
   }else if(view.mouse&&!extended)input('left')
- },{signal})
- function cancel(){grab=pinch=undefined}
+ }
  canvas.addEventListener('pointerleave',()=>view.hover(-1,-1),{signal})
- canvas.addEventListener('lostpointercapture',cancel,{signal})
- canvas.addEventListener('pointercancel',cancel,{signal})
- window.addEventListener('blur',cancel,{signal})
  canvas.addEventListener('keydown',e=>{
   const x=Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft')
   const y=Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp')

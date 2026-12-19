@@ -4,7 +4,10 @@ import {microphone} from '../src/lib/boom.ts'
 import {inspection} from '../src/lib/inspection.ts'
 
 const ctx={fillRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},fillText(){}}
-globalThis.document={createElement:()=>({getContext:()=>ctx,setAttribute(){},setPointerCapture(){}})}
+globalThis.window=new EventTarget()
+globalThis.document=Object.assign(new EventTarget(),{createElement:()=>Object.assign(new EventTarget(),{
+ getContext:()=>ctx,setAttribute(){},setPointerCapture(){throw new DOMException('No capture','NotFoundError')}
+})})
 ctx.drawImage=()=>{}
 const p=new T.Vector3(),v=new T.Vector3(),q=new T.Vector3(),dir=new T.Vector3(),local=new T.Matrix4()
 const mm=x=>Number((x*1000).toFixed(3))
@@ -123,13 +126,19 @@ for(const lite of [true,false]){
  const {canvas}=preview
  assert.equal(canvas.tabIndex,0)
  assert.equal(typeof canvas.onkeydown,'function')
- canvas.onpointerdown({pointerId:1,clientX:0,clientY:0})
+ const pointer=(type,pointerId,clientX,clientY)=>window.dispatchEvent(Object.assign(new Event(type),{pointerType:'touch',pointerId,clientX,clientY}))
  for(const opening of [0,.5,1]){
+  const id=1+2*opening
+  canvas.onpointerdown({pointerType:'touch',pointerId:id,clientX:0,clientY:0})
   arm.pose(opening)
   for(let i=0;i<36;i++){
-   canvas.onpointermove({pointerId:1,clientX:i*Math.PI/(.019*12),clientY:1.55*Math.sin(i*.68)/.016})
+   pointer('pointermove',id,i*Math.PI/(.019*12),1.55*Math.sin(i*.68)/.016)
    preview.draw(1/60,null)
   }
+  if(opening===1)preview.cancelDrag()
+  else pointer(opening?'pointercancel':'pointerup',id,0,0)
+  pointer('pointermove',id,999,999)
+  preview.draw(1/60,null)
  }
  console.log('inspector',{poses,edge})
  assert(edge<=.955&&edge>.5&&poses===108)
