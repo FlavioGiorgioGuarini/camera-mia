@@ -12,6 +12,7 @@ try{
  const key=code=>page.keyboard.press(code)
  const issues=[]
  let held=0
+ const intercepted=Promise.withResolvers()
  const panel=[]
  page.on('response',response=>{
   if(response.url().includes('twingo.glb'))console.log('Twingo GLB',response.status(),response.headers()['content-length'])
@@ -25,6 +26,7 @@ try{
  page.on('console',msg=>{if(msg.type()==='error')console.error(msg.text().slice(0,200))})
  await page.route('**/crossing/garage/compact/dodge.glb*',async request=>{
   held++
+  intercepted.resolve()
   await hold
   await request.continue().catch(()=>{}) // superseded or closed
  })
@@ -68,7 +70,10 @@ try{
  await page.locator('[data-rm-garage=lift],[data-rm-garage=show]').waitFor()
  await page.locator('[data-rm-garage=show]').waitFor()
  console.log('PASS · assisted walk and factory arrival')
- if(!held)await page.waitForRequest('**/crossing/garage/compact/dodge.glb*',{timeout:15000})
+ // Playwright's request event precedes its route callback. Wait for the
+ // actual interception, even if it happens after the showroom renders.
+ const timeout=setTimeout(()=>intercepted.reject(Error('Dodge request was not intercepted')),15000)
+ try{await intercepted.promise}finally{clearTimeout(timeout)}
  assert(held>0,'Expected pending Dodge download')
  const logState=async()=>console.log('Garage',await page.evaluate(()=>({
   status:document.querySelector('.cr-shell')?.className,

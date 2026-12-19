@@ -33,6 +33,22 @@ try{
  const keyboard=page.locator('[data-keyboard=m]')
  await keyboard.waitFor()
  assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').filter(r=>r.name.includes('keys-card')).length),0)
+ // The release point overlaps the case button once the dialog opens.
+ // A synthetic compatibility click must not switch modes on WebKit.
+ await page.setViewportSize({width:844,height:390})
+ await page.locator('[data-stand=keys]').tap()
+ await page.waitForTimeout(1930)
+ await page.touchscreen.tap(553,149)
+ const stand=page.locator('#card[open] .keys-lab')
+ await stand.locator('canvas').waitFor()
+ assert.equal(await stand.locator('.kl-notes button').count(),24)
+ await page.keyboard.down('KeyA')
+ try{await stand.locator('[data-sounding]').first().waitFor({timeout:3500})}
+ finally{await page.keyboard.up('KeyA')}
+ await page.keyboard.press('Escape')
+ await stand.waitFor({state:'hidden'})
+ await page.setViewportSize({width:980,height:740})
+ await menu.tap()
  await keyboard.tap()
  const lab=page.locator('#card[open] .keys-lab')
  const display=lab.locator('output')

@@ -525,6 +525,9 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(touch.drag){setFree();const d=follow(e.clientX-touch.px,e.clientY-touch.py,speed);yaw+=d.yaw;pitch=T.MathUtils.clamp(pitch+d.pitch,-1.19,1.19);touch.px=e.clientX;touch.py=e.clientY}
  }
  el.onpointercancel=el.onlostpointercapture=e=>{hands.delete(e.pointerId);if(touch?.id===e.pointerId)touch=undefined}
+ // The canvas handles taps on pointerup. WebKit can otherwise retarget
+ // its compatibility click to a button in the dialog the tap just opened.
+ el.addEventListener('touchend',e=>{if(e.cancelable)e.preventDefault()},{passive:false})
  el.onpointerup=e=>{
   if(hands.delete(e.pointerId)||touch?.id!==e.pointerId)return
   const {drag,x,y}=touch;touch=undefined
