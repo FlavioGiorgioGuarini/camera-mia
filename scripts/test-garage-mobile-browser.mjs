@@ -84,6 +84,9 @@ try{
  await page.locator('[data-scene=pause] .cr-main').tap()
  await use.tap()
  await page.locator('[data-rm-garage=pin]').waitFor()
+ // The Use button can disappear below a stationary finger. Its late
+ // compatibility click must not be interpreted by the newly revealed 0.
+ await option(11).evaluate(b=>b.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1})))
  // Neither a cancellation nor a release outside the button enters a digit.
  await option(2).evaluate(b=>{
   const {left,top}=b.getBoundingClientRect()
@@ -93,7 +96,12 @@ try{
   send('pointerdown');send('pointercancel');send('pointerup')
   send('pointerdown');send('pointerup',left-5)
  })
- assert.equal(await page.locator('.rm-panel strong').textContent(),'––––––')
+ const digits=page.locator('.rm-panel strong')
+ assert.equal(await digits.textContent(),'––––––',JSON.stringify(await page.evaluate(()=>window.inputLog)))
+ await option(8).click()
+ assert.equal(await digits.textContent(),'8–––––')
+ await option(10).evaluate(b=>b.click())
+ assert.equal(await digits.textContent(),'––––––')
  // The OS can consume a compatibility click after delivering pointerup.
  // Exercise this on the first repeated number, without slowing down input.
  await option(1).evaluate(b=>b.addEventListener('touchend',e=>e.preventDefault(),{once:true,passive:false}))

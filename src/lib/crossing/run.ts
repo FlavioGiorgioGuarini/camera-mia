@@ -159,16 +159,19 @@ export function run(host:HTMLElement,o:Options){
  // Touch browsers can deliver pointerup without a compatibility click.
  // Match the contact, not a time interval (the PIN has repeated digits).
  function touchRelease(b:HTMLButtonElement,act:()=>void){
-  let contact:number|undefined,handled=false
+  let contact:number|undefined,mouseDown=false
   b.addEventListener('pointerdown',e=>{
    if(e.button!==0||!e.isPrimary)return
    // hold() runs first on Use. Only fall back when capture was refused.
    const held=b.hasAttribute('data-held')
    const direct=e.pointerType==='touch'||e.pointerType==='pen'
-   handled=held||direct
+   mouseDown=!held&&!direct
    contact=direct&&!held?e.pointerId:undefined
   })
-  b.onpointercancel=e=>{if(contact===e.pointerId)contact=undefined}
+  b.onpointercancel=e=>{
+   if(contact===e.pointerId)contact=undefined
+   if(e.isPrimary)mouseDown=false
+  }
   b.onpointerup=e=>{
    if(contact!==e.pointerId)return
    contact=undefined
@@ -176,8 +179,13 @@ export function run(host:HTMLElement,o:Options){
    if(state==='play'&&!ui.hidden&&r.width&&r.height&&
       e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)act()
   }
-  // Keep keyboard, assistive technology and non-pointer activation.
-  b.onclick=e=>{if(e.detail===0||!handled)act()}
+  // Use may have become the 0 key between pointerdown and click. Only
+  // accept a physical click that began here. Keyboard and AT use detail 0.
+  b.onclick=e=>{
+   const allow=e.detail===0||mouseDown||!('PointerEvent' in window)
+   mouseDown=false
+   if(allow)act()
+  }
  }
  function labelChoices(){
   const active=controller.active(),{choose}=controller.labels()
@@ -201,7 +209,7 @@ export function run(host:HTMLElement,o:Options){
   root.classList.toggle('cr-meeting',chapter===6&&w.cinematic&&!!seenActions)
   seenActions?.forEach(({label,run})=>{
    const b=btn(options,'choice',label,run)
-   if(ui.dataset.rmGarage==='pin')touchRelease(b,run)
+   if(ui.dataset.rmGarage)touchRelease(b,run)
   })
   labelChoices()
   if(hadFocus)(options.querySelector('button')??canvas).focus({preventScroll:true})
