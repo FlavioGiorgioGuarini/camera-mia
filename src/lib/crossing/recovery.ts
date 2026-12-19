@@ -42,9 +42,12 @@ export function markGarageTransfer(active:boolean){
 }
 
 export function takeGarageTransfer(){
- let at:unknown
+ const now=Date.now()
+ const fresh=(at:unknown)=>typeof at==='number'&&Number.isSafeInteger(at)&&at<=now&&now-at<5*60_000
+ let resume=false
  try{
-  at=history.state?.cmGarageAt
+  const at=history.state?.cmGarageAt
+  resume=fresh(at)
   if(at!==undefined)historyHint()
  }catch{/* Try the tab hint. */}
  try{
@@ -52,13 +55,13 @@ export function takeGarageTransfer(){
   if(hint!==null){
    sessionStorage.removeItem(transferKey)
    const [stamp,path,...extra]=hint.split('|')
-   if(at===undefined&&!extra.length&&path===location.pathname&&/^\d+$/.test(stamp)){
+   // A denied history write may leave an older entry in place. Validate
+   // each hint independently and consume both even when only one is usable.
+   if(!resume&&!extra.length&&path===location.pathname&&/^\d+$/.test(stamp)&&fresh(Number(stamp))){
     const nav=performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined
-    if(nav?.type==='reload'||(document as Document&{wasDiscarded?:boolean}).wasDiscarded)at=Number(stamp)
+    resume=nav?.type==='reload'||(document as Document&{wasDiscarded?:boolean}).wasDiscarded===true
    }
   }
  }catch{/* No tab hint. */}
- if(typeof at!=='number'||!Number.isSafeInteger(at))return false
- const age=Date.now()-at
- return age>=0&&age<5*60_000
+ return resume
 }

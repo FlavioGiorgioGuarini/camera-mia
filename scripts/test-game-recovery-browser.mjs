@@ -58,9 +58,22 @@ async function directReturn(){
     await page.reload({waitUntil:'domcontentloaded'})
     assert.doesNotMatch(await first.innerText(),/continue/i)
    }
+   // Simulate another boarding where history kept an obsolete timestamp.
+   // Refresh only the tab hint and preserve unrelated router state.
+   await page.evaluate(()=>{
+    history.replaceState({keep:17,cmGarageAt:Date.now()-360000},'')
+    sessionStorage.setItem('cm.garage.transfer.1',Date.now()+'|'+location.pathname)
+   })
+   await page.reload({waitUntil:'domcontentloaded'})
+   assert.equal(/continue\s*·\s*02/i.test(await first.innerText()),resume)
+   assert.deepEqual(await page.evaluate(()=>[history.state,sessionStorage.getItem('cm.garage.transfer.1')]),[{keep:17},null])
+   if(resume){
+    await page.reload({waitUntil:'domcontentloaded'})
+    assert.doesNotMatch(await first.innerText(),/continue/i)
+   }
   }finally{await page.close()}
  }
- console.log('PASS ·',engine.name(),'direct chapter after interrupted lift, locked garage, independent chapter and one-time offer')
+ console.log('PASS ·',engine.name(),'interrupted lift, stale history, locked garage, independent chapter and one-time offer')
 }
 async function exercise(phase){
  const page=await browser.newPage({viewport:{width:414,height:810},isMobile:true,hasTouch:true,locale:'it-IT',serviceWorkers:'block'})

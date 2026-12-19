@@ -131,6 +131,16 @@ markGarageTransfer(true)
 markGarageTransfer(false)
 assert.equal(takeGarageTransfer(),false,'normal departure')
 history.replaceState=write
+for(const bad of [Date.now()-360000,Date.now()+60000,'bad',null]){
+ history.state.cmGarageAt=bad
+ history.replaceState=()=>{throw Error('history write denied while boarding')}
+ markGarageTransfer(true)
+ history.replaceState=write
+ assert.equal(takeGarageTransfer(),true,'old history hid a fresh same-tab transfer')
+ assert.equal(takeGarageTransfer(),false)
+ assert.deepEqual(history.state,{other:17})
+ assert(!tab.has(key))
+}
 markGarageTransfer(true)
 assert.equal(takeGarageTransfer(),true)
 assert(!tab.has(key))
