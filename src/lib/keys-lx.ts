@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {lxPads} from './profiles.ts';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // Millimetres. Project the top photo onto the documented 1276 × 279 mm footprint.
@@ -327,7 +328,7 @@ export function buildLX() {
     const x=X(1057+43.5*(i%4)), z=Z(i<4 ? 495:451);
     const rim = place(pads,rounded(33.5,3.4,33.5,1.5),green,x,67.8,z);
     const pad = place(pads,rounded(29.35,4.7,29.35,2.1),rubber,x,69.8,z);
-    pad.userData = {midi:36+i,pad:i+1};
+    pad.userData = {midi:lxPads[0][i],pad:i+1};
     rim.userData = {...pad.userData};
     return {pad,rim};
   });
@@ -479,5 +480,11 @@ export function buildLX() {
     }
     root.clear();
   }
-  return {root,tick,dispose};
+  function padMap(index:number) {
+    const notes=lxPads[index]
+    if (!notes) return
+    for (const [i,{pad,rim}] of padNodes.entries()) pad.userData.midi=rim.userData.midi=notes[i]
+    show(index+1); hold=1.3
+  }
+  return {root,tick,dispose,padMap};
 }

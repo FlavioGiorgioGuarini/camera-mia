@@ -1,5 +1,5 @@
 import {keysStage,type KeysMode} from './keys-stage'
-import {profiles,type InstrumentId} from './profiles'
+import {profiles,lxPads,type InstrumentId} from './profiles'
 import {keysCopy,type KeyPart} from './keys-copy'
 import {keysPlay,noteName,type Source} from './keys-play'
 import {keyPresets} from './keys-synth'
@@ -64,6 +64,23 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
  const connect=button(midi,copy.connect,plug)
  const ports=el(midi,'select');ports.hidden=true;ports.setAttribute('aria-label','MIDI')
  const status=el(root,'div','kl-status');status.setAttribute('role','status')
+ const bank=el(root,'div','kl-bank')
+ const padLabel=el(bank,'label','',copy.padMap)
+ const selector=el(padLabel,'select')
+ lxPads.forEach((_,i)=>selector.add(new Option(String(i+1),String(i))))
+ const pads=el(bank,'div','kl-pads')
+ pads.dir='ltr';pads.setAttribute('role','group');pads.setAttribute('aria-label',copy.parts.pads)
+ const triggers=lxPads[0].map((_,i)=>{
+  const b=button(pads,'',()=>{
+   if(id!=='lx'||mode!=='play')return
+   const name='pad'+i,owner=player
+   const voice=owner.virtual(name,lxPads[selector.selectedIndex][i],.85,.32,.5,i+1)
+   setTimeout(()=>{if(owner.active.get(name)===voice)owner.off(name,.5)},160)
+  })
+  b.value=String(-i-1)
+  return b
+ })
+ selector.onchange=remap
  const keyboard=el(root,'div','kl-notes');keyboard.dir='ltr'
  const footer=el(root,'div','kl-strip kl-specs')
  const dimensions=el(footer,'span');dimensions.dir='ltr'
@@ -81,7 +98,7 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
   if(readout.textContent!==value)readout.textContent=value
   for(const key of lit)if(!player?.visible.has(Number(key.value))){lit.delete(key);delete key.dataset.sounding}
   if(player)for(const key of player.visible.keys()){
-   const b=keyboard.children[key-profiles[id].firstNote] as HTMLButtonElement|undefined
+   const b=key<0?triggers[-key-1]:keyboard.children[key-profiles[id].firstNote] as HTMLButtonElement|undefined
    if(b&&!lit.has(b)){b.dataset.sounding='';lit.add(b)}
   }
  }
@@ -105,6 +122,17 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
   player.program(program.selectedIndex)
  }
  program.onchange=()=>preset()
+ function remap(){
+  const index=selector.selectedIndex
+  if(id!=='lx'||!lxPads[index])return
+  for(const [pointer,touch] of touches)if(touch.hit?.pad)touches.delete(pointer)
+  player.padMap(index)
+  triggers.forEach((b,i)=>{
+   const note=lxPads[index][i],pitch=noteName(note)
+   b.textContent='P'+(i+1)+' · '+pitch
+   b.setAttribute('aria-label',copy.parts.pads+' '+(i+1)+', '+pitch+', MIDI '+note)
+  })
+ }
  function octave(step:number){
   const p=profiles[id]
   offset=Math.min(12*Math.floor((128-p.keyCount-p.firstNote)/12),Math.max(-12*Math.floor(p.firstNote/12),offset+step*12))
@@ -137,6 +165,7 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
   part(list[0])
   stage?.view(next);range.value='1';access()
   keyboard.hidden=mode!=='play'
+  bank.hidden=id!=='lx'||mode!=='play'
  }
  function load(next:InstrumentId){
   unplug();player?.close()
@@ -161,7 +190,7 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
    b.value=String(k)
    if(noteName(k).includes('♯'))b.className='kl-sharp'
   }
-  octave(0);view('play')
+  remap();octave(0);view('play')
  }
  function bind(s:Stage){
   const canvas=s.canvas

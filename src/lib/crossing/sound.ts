@@ -246,6 +246,15 @@ export function orchestra(lang:string){
   if(current==='witness')return jaw[Math.floor(at*25)]??0
   return at<until?intensity(voice.buffer,at):0
  }
+ // Only a timed recording can expose a waveform. Let local speech and
+ // captions use the cue clock. Never animate a previous speaker's line.
+ function linePower(key:string){
+  if(!cast||!Object.hasOwn(cast.lines,key)||!dialogue)return
+  if(stopped||key!==current||voice?.buffer!==dialogue)return 0
+  const at=offsetVoice+ctx.currentTime-saidAt
+  if(at<origin||at>=until||at>=dialogue.duration)return 0
+  return intensity(dialogue,at)
+ }
  let faces:Track={},origin=0
  function face(actor:Role){
   if(stopped||!current||!voice?.buffer||!faces[current])return
@@ -546,5 +555,5 @@ export function orchestra(lang:string){
  }
  function dispose(){clear();cached=undefined;abort.abort();active.forEach(n=>{n.onended=null;n.stop();n.disconnect()});active.clear();output.disconnect();limiter.disconnect();bus.disconnect()}
  levels(0,true)
- return {unavailable,retryVoice,balance,audio:{ctx,fx,narrator,forestMix,musicBus:amb,noise,immersion,stare,raveTime,aperture,face,vocalPower,takeLength,italianCast},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
+ return {unavailable,retryVoice,balance,audio:{ctx,fx,narrator,forestMix,musicBus:amb,noise,immersion,stare,raveTime,aperture,face,vocalPower,linePower,takeLength,italianCast},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
 }

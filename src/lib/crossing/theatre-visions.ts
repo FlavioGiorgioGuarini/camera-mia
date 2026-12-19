@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {costume} from './theatre-costume.ts'
+import {maskRig} from './theatre-masks.ts'
 import {base} from '../base.ts'
 import {Plate} from './club-print.ts'
 import {carved} from './theatre-instruments.ts'
@@ -10,94 +12,33 @@ const {smoothstep:ease}=T.MathUtils
 const black=0x100f16,carbon=0x292934,hem=0x41414b,gold=0xd4b275,side=[-1,1]
 const markAt=(i:number)=>i*tau/23
 
-function mantle(high:boolean){
- const b=new Plate()
- for(const s of side){
-  const z=s*.06
-  b.tube([s*.102,.96,0],[s*.14,.12,z],.119,black,0,.065,10)
-  b.oval(s*.14,.064,z+.042,.083,.064,.157,black)
-  b.oval(s*.14,.016,z+.041,.084,.016,.16,carbon)
-  b.cable([[s*.136,.122,z+.065],[s*.14,.439,z+.082],[s*.104,.89,.103]],.005,carbon)
- }
- b.shell([[.451,.282,.164,-.055],[.502,.279,.162,-.05],[.91,.198,.138],[1.115,.183,.126],[1.29,.223,.126],
-  [1.428,.282,.111],[1.493,.19,.109],[1.518,.091,.092]],black,0,high?26:14)
- for(const s of side){
-  b.cable([[s*.037,.45,.11],[s*.016,.85,.132],[s*.006,1.209,.132],[s*.128,1.494,.069]],.009,carbon)
-  for(let i=0;i<(high?5:3);i++){
-   const k=i*.19
-   b.cable([[s*(.099+.2*k),.457,.11-.12*k],[s*(.082+.135*k),.84,.126-.103*k],
-    [s*(.065+.127*k),1.08,.111-.093*k]],.007,0x1d1b25)
-  }
-  b.cable([[s*.068,1.493,.106],[s*.173,1.431,.093],[s*.211,1.377,.075]],.006,hem)
- }
- b.tube([0,1.458,0],[0,1.611,0],.118,black,0,.087,16)
- b.hoop(0,1.508,0,.118,.023,carbon,0,PI/2)
- b.hoop(0,1.565,0,.102,.016,carbon,0,PI/2)
- return carved(b)
-}
-
-// Two instanced draws for all four articulated arms. The cuff and fingers
-// follow the forearm, so even the crescent stays attached through a cut.
-function sleeves(cast:T.Group,high:boolean,material:T.Material){
- const top=new Plate(),cuff=new Plate(),n=high?18:10
- top.oval(0,0,0,.103,.087,.104,black,0,n)
- top.shell([[-.288,.067,.067],[-.249,.079,.078],[-.233,.073,.075],[-.15,.087,.087],
-  [-.099,.089,.092],[-.078,.084,.085],[-.026,.105,.104],[.026,.093,.092]],black,0,n)
- top.oval(0,-.292,0,.071,.07,.07,carbon,0,n)
- for(const s of side){
-  top.cable([[0,.062,.047],[s*.075,-.02,.068],[s*.063,-.149,.059],[s*.052,-.267,.046]],.004,hem,0,n)
-  cuff.cable([[s*.047,-.01,.058],[s*.05,-.067,.06],[s*.039,-.17,.045],[s*.037,-.23,.04]],.0036,hem,0,n)
- }
- cuff.shell([[-.26,.051,.056],[-.23,.057,.058],[-.203,.053,.055],[-.18,.059,.058],
-  [-.159,.056,.058],[-.048,.079,.078],[0,.068,.07]],black,0,n)
- cuff.hoop(0,-.237,0,.056,.004,hem,0,PI/2,0,n)
- cuff.hoop(0,-.247,0,.055,.002,gold,0,PI/2,0,n)
- cuff.oval(0,-.294,.014,.052,.066,.059,black,0,n)
- for(let i=0;i<4;i++){
-  const x=(i-1.5)*.023
-  cuff.cable([[x,-.285,.044],[x,-.321,.056],[x,-.346,.028],[x,-.329,-.009]],.012,carbon,0,high?9:5,5)
- }
- cuff.tube([0,-.33,.031],[0,-.367,.031],.009,gold)
- const pair=(parts:Plate,name:string)=>{
-  const mesh=new T.InstancedMesh(carved(parts),material,4)
-  mesh.name=name;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  mesh.boundingSphere=new T.Sphere(new T.Vector3(0,1.1,0),4.4)
-  cast.add(mesh)
-  return mesh
- }
- const jacket=pair(top,'IX · Spalle'),gloves=pair(cuff,'IX · Polsi')
- const shoulder=new T.Object3D(),elbow=new T.Object3D()
- elbow.position.set(0,-.292,0)
- return (figure:T.Group,lowered:T.Mesh,s:number,time:number,phrase:number,voice:number,warning:number)=>{
-  figure.updateMatrix()
-  for(const arm of side){
-   const index=(s<0?0:2)+(arm<0?0:1)
-   const inner=arm!==s
-   const lead=inner?phrase*(.91+.09*cos(time*2.7)):warning*.72+phrase*.17
-   const articulation=lead*(.88+.12*voice)
-   const sway=.035*sin(time*1.41+arm+s)
-   shoulder.position.set(arm*.222,1.395+.012*lead,0)
-   shoulder.rotation.set(.086-.88*articulation+sway,arm*(.13+.47*lead),arm*(.29+.17*lead),'YZX')
-   shoulder.updateMatrix()
-   elbow.rotation.set(-.48-.94*articulation-sway*.5,0,-arm*(.27+.22*lead),'ZXY')
-   elbow.updateMatrix()
-   elbow.matrix.premultiply(shoulder.matrix)
-   if(!inner)lowered.position.set(0,-.36,.031).applyMatrix4(elbow.matrix)
-   jacket.setMatrixAt(index,shoulder.matrix.premultiply(figure.matrix))
-   gloves.setMatrixAt(index,elbow.matrix.premultiply(figure.matrix))
-  }
-  if(s>0)jacket.instanceMatrix.needsUpdate=gloves.instanceMatrix.needsUpdate=true
- }
-}
-
 function faceplate(high:boolean){
- const hood=new Plate(),n=high?28:16
+ const hood=new Plate(),frame=new Plate(),n=high?28:16
  hood.shell([[-.165,.096,.112,-.03],[-.127,.124,.139,-.04],[-.026,.144,.158,-.029],[.092,.133,.137,-.025],
   [.153,.087,.11,-.028],[.179,.053,.066,-.04],[.189,.001,.002,-.046]],black,0,n)
  hood.oval(0,0,.041,.119,.155,.112,0x070810,0,n)
  for(const s of side){
   hood.cable([[0,.155,.07],[s*.099,.102,.095],[s*.119,0,.083],[s*.063,-.123,.081],[0,-.153,.063]],.008,carbon,0,n)
   hood.cable([[s*.109,.064,.089],[s*.12,-.033,.08],[s*.105,-.12,.038],[s*.083,-.166,.026]],.014,0x191923)
+ }
+ // In the close shot the hinges, rim and acoustic ports sit outside
+ // the transparent part of the projected emblem.
+ for(const s of side){
+  const edge=[0,.18,.39,.62,.86,1].map(t=>{
+   const y=.141-.282*t,x=s*(.038+.066*sin(t*PI))
+   return [x,y,.043+.112*Math.sqrt(Math.max(.01,1-(x/.119)**2-(y/.155)**2))]
+  })
+  frame.cable(edge,.0043,0xb5ab94,0,n,5)
+  frame.tube([s*.127,.005,-.011],[s*.153,.005,-.011],.052,carbon,0,.044,n)
+  frame.hoop(s*.154,.005,-.011,.036,.004,gold,0,0,PI/2,n)
+  frame.tube([s*.154,.005,-.011],[s*.16,.005,-.011],.024,hem,0,.016,n)
+  for(let i=0;i<5;i++){
+   const x=s*(.026+.01*i),y=-.125+.004*i
+   const z=.042+.112*Math.sqrt(1-(x/.119)**2-(y/.155)**2)
+   frame.tube([x,y,z],[x+s*.003,y+.009,z+.007],.0024,hem,0,.002,5)
+  }
+  for(let i=0;i<3;i++)hood.cable([[0,.18,-.039],[s*(.054+i*.018),.139,-.077],
+   [s*(.119+i*.009),.056,-.081],[s*.118,-.103,-.063]],.004,carbon,0,n,4)
  }
  // Project the unmodified emblem onto the ceramic visor. Its transparent eye reveals the black underneath.
  const plate=new T.PlaneGeometry(.176,.188,n,n)
@@ -128,7 +69,7 @@ function faceplate(high:boolean){
  const seam=new Plate()
  for(const x of [.092,.096])seam.cable([-.074,-.028,.018,.062].map(y=>
   [x,y,.042+.112*Math.sqrt(1-(x/.119)**2-(y/.155)**2)]),x>.093?.0009:.0017,0xb8fdff,0,9,4)
- return {hood:carved(hood),plate,mark,glint:carved(seam)}
+ return {hood:carved(hood),frame:carved(frame),plate,mark,glint:carved(seam)}
 }
 
 // In the mirror, two gloves emerge from folds of darkness at the rim.
@@ -328,13 +269,18 @@ export function theatreVisions(scene:T.Scene,high:boolean,reduced=false){
  const satin=new T.MeshStandardMaterial({vertexColors:true,roughness:.72,metalness:.08})
  const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.28,metalness:.54})
  const sheen=new T.MeshBasicMaterial({vertexColors:true})
- const body=mantle(high),hand=glove(high),crescent=eclipse(high),{hood,plate,mark,glint}=faceplate(high)
- const gesture=sleeves(cast,high,satin)
- const lightRing=new T.TorusGeometry(.117,.009,6,high?42:20)
+ const hand=glove(high),crescent=eclipse(high),{hood,frame,plate,mark,glint}=faceplate(high)
+ const gesture=maskRig(cast,high,satin)
+ const lining=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.8})
+ const lightRing=new T.TorusGeometry(.145,.006,6,high?42:20).scale(1,.855,1)
  const contact=new T.CircleGeometry(1,20)
  const shade=new T.MeshBasicMaterial({color:0x100710,transparent:true,opacity:.48,depthWrite:false})
  const players=side.map(s=>{
-  const figure=new T.Group(),head=new T.Group(),robe=new T.Mesh(body,satin)
+  const dress=costume(high,s)
+  const figure=new T.Group(),bust=new T.Group(),head=new T.Group()
+  const robe=new T.Mesh(dress.coat,satin),tails=new T.Mesh(dress.tails,lining)
+  tails.position.y=.99
+  figure.name=s<0?'IX · Maschera sinistra':'IX · Maschera destra'
   const collar=new T.Mesh(lightRing,new T.MeshStandardMaterial({emissive:s<0?0x71ffe4:0xe392ce,color:0x151d27}))
   const shadow=new T.Mesh(contact,shade)
   const lowered=new T.Mesh(crescent,metal)
@@ -342,17 +288,19 @@ export function theatreVisions(scene:T.Scene,high:boolean,reduced=false){
   figure.position.x=3.2*s;figure.rotation.y=-s*.18
   head.position.y=1.72
   collar.position.y=1.54;collar.rotation.x=PI/2
-  head.add(new T.Mesh(hood,satin),new T.Mesh(plate,mark),new T.Mesh(glint,sheen))
-  figure.add(robe,collar,head,shadow,lowered);cast.add(figure)
+  head.add(new T.Mesh(hood,satin),new T.Mesh(frame,metal),new T.Mesh(plate,mark),new T.Mesh(glint,sheen))
+  bust.add(robe,tails,collar,head,lowered)
+  figure.add(bust,shadow);cast.add(figure)
   const palm=new T.Mesh(hand,satin)
   palm.scale.x=s
   core.add(palm)
-  return {s,figure,robe,head,collar,palm,lowered}
+  return {s,figure,bust,tails,head,collar,palm,lowered}
  })
  const eyes=[-2,-1,0,1,2].map(n=>apparition(n,high))
  core.add(...eyes)
  const tick=orrery(core,high,metal)
  const meter=timepiece(core,high,reduced)
+ let posed=false
  return (phase:string,age:number,found:Set<number>,insert:number,progress:number,remaining=budgetMs,cue?:TheatreCue,words=0)=>{
   const prologue=phase==='prologue',alarm=phase==='alarm',incident=phase==='incident',resolve=phase==='resolve'
   cast.visible=prologue||alarm&&age>=13.5||incident||phase==='montage'||phase==='search'||resolve&&age<4
@@ -365,18 +313,20 @@ export function theatreVisions(scene:T.Scene,high:boolean,reduced=false){
   const rewind=incident?sin((time%3)*tau/3)*2.1:time
   tick(rewind,found,insert,reduced?1:progress,resolve?ease(age,.35,3.8):0)
   const warning=incident&&!reduced?ease(age,.32,1.68)*(1-ease(age,7.36,8.91)):0
-  for(const {s,figure,robe,head,collar,palm,lowered} of players){
+  for(const {s,figure,bust,tails,head,collar,palm,lowered} of players){
    const speaking=cue?.speaker===(s<0?'maskLeft':'maskRight')
    const voice=speaking?(reduced?.45:words):0
-   const phrase=speaking&&!reduced?ease(age-cue.start,0,.86)*(1-ease(age-cue.start,2.1,3.54)):0
-   gesture(figure,lowered,s,time,phrase,voice,warning)
+   const line=speaking&&!reduced?age-cue.start:-1
+   const advance=ease(line,.18,.99)*(1-ease(line,4.1,5.08))
+   const phrase=ease(line,0,.86)*(1-ease(line,2.1,3.54))+
+    .74*ease(line,4.52,5.78)*(1-ease(line,6.42,7.88))
+   if(!reduced||!posed)gesture(figure,bust,tails,lowered,s,time,phrase,voice,warning,advance)
    collar.material.emissiveIntensity=.33+voice*1.72
    head.rotation.y=s*(.057*cos(1.37*time+s)-.08+.21*phrase-.084*warning)
-   head.rotation.x=(prologue?.187:.075)+.032*sin(.83*time+s)+voice*.041-.094*warning
+   head.rotation.x=reduced?.075:(prologue?.187:.075)+.032*sin(.83*time+s)+voice*.041-.094*warning
    head.rotation.z=s*(.044*phrase-.084*warning)
-   robe.scale.y=1+.0029*sin(2*time+s)
    lowered.visible=!prologue
-   lowered.rotation.z=s*(.116+.032*sin(time*1.3+s)+.17*warning)
+   lowered.rotation.z=s*(.116+.032*sin(time*1.3+s)+.17*warning+.096*sin(PI*advance))
    lowered.rotation.x=-.19*warning-.047*phrase
    lowered.rotation.y=s*.34+.13*sin(time*.8+s)
    palm.visible=prologue&&age<2.9
@@ -387,6 +337,7 @@ export function theatreVisions(scene:T.Scene,high:boolean,reduced=false){
     palm.scale.set(s*(1-away),1-away,1-away)
    }
   }
+  posed=true
   for(let i=0;i<eyes.length;i++){
    const eye=eyes[i]
    eye.visible=prologue&&age>=3

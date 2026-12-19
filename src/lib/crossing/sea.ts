@@ -5,6 +5,7 @@ import {lantern} from './lantern'
 import {oarWake} from './scull'
 import {hull} from './hull'
 import {ferryman} from './ferryman'
+import {orrery} from './ferry-orrery.ts'
 import {ferry} from './ferry'
 import {lanternTargets,passenger} from './ferry-look'
 import * as T from 'three'
@@ -80,32 +81,27 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
  }
  yield
  const {body:lamp,light,tick:swing}=lantern(boat,w.high)
- const blue=new T.PointLight(0x66e9e9,1.9,4.1)
+ const blue=new T.PointLight(0x66e9e9,.17,4.1)
  blue.position.set(0,1.32,-1.04);boat.add(blue)
  const moon=new T.DirectionalLight(0xffd0a6,2.7);moon.position.set(-5,2,-5)
  const fill=new T.HemisphereLight(0xacd4ec,0x44636f,1.26)
  s.add(fill,moon)
  // A weathered brass ferry automaton. In place of a face, an impossible orrery.
- const g=new T.Group(),rower=new T.Group();boat.add(rower);rower.add(g);g.position.set(.03,1.44,-1.22)
+ const g=new T.Group(),rower=new T.Group();boat.add(rower);rower.add(g);g.position.set(.03,1.46,-1.22)
  const silver=new T.MeshStandardMaterial({color:0x476367,metalness:.6,roughness:.3,emissive:0x09292e})
- const halo=new T.MeshBasicMaterial({color:0x71edeb,transparent:true,opacity:.6,blending:T.AdditiveBlending,depthWrite:false})
  const crown=new T.Group();g.add(crown)
  yield
  const blade=new T.Vector3(),heel=new T.Vector3()
  const pose=ferryman(rower,g,crown,wood,bronze,silver,w.high)
  yield
- const orbits=Array.from({length:5},(_,i)=>mesh(crown,new T.TorusGeometry(.248+i*.018,i===4?.008:.003,8,96),i%2?bronze:halo))
- for(let i=0;i<9;i++)mesh(g,new T.TorusGeometry(.07+i*.016,.013,6,36),i%3?silver:halo,0,-.214-i*.035,0).rotation.x=1.57
- const filaments:T.BufferGeometry[]=[]
- for(let i=0;i<84;i++){
-  const a=i/84*2*Math.PI
-  filaments.push(new T.TubeGeometry(new T.CatmullRomCurve3(Array.from({length:9},(_,j)=>{
-   const rad=.104+j*.039
-   return v(rad*Math.cos(a+.15*j),-.34-j*.096+Math.sin(a*7+j)*.024,rad*.24*Math.sin(a+.08*j))
-  })),22,.004,4))
+ const orbit=orrery(g,crown,bronze,silver,w.high)
+ function guide(t:number,motion:number,voice?:number){
+  const level=voice??0
+  g.position.y=1.46+Math.sin(t*1.23)*.045*motion
+  pose(t,voice!==undefined,motion,blade,heel,level)
+  orbit(t,motion,level)
+  blue.intensity=.17+.16*level
  }
- const veil=halo.clone();veil.opacity=.089;veil.color.setHex(0x7bbec5)
- mesh(g,mergeGeometries(filaments),veil);filaments.forEach(x=>x.dispose())
  yield
  const skiff=new T.Group(),trim=trimSkiff(),toSkiff=new T.Matrix4()
  const mastLight=new T.Vector4()
@@ -210,7 +206,7 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
   const motion=w.reduced?.14:1
   waves(0,0,motion,-underAt)
   signals(0,0,false)
-  pose(0,false,motion,blade,heel)
+  guide(0,motion)
   wake.tick(0,0,blade,heel)
   view(0,motion,77.6)
  },
@@ -249,11 +245,7 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
   else head.face(c,t,f.dt,!!f.looking,w.reduced)
   signals(t,f.dt,f.pressed)
   moon.intensity=2.7-2.27*T.MathUtils.smoothstep(t,65,73)
-  g.position.y=1.46+Math.sin(t*1.23)*.045
-  const level=spoken??0
-  pose(t,spoken!==undefined,sw,blade,heel,level)
-  orbits.forEach((m,i)=>{m.rotation.x=Math.sin(t*.3+i*8)*.89;m.rotation.y=Math.cos(t*.5+i*2)*.75;m.rotation.z=t*.24*sw})
-  blue.intensity=.17+.16*level
+  guide(t,sw,spoken)
   if(t>impact-1.6&&!hit){hit=true;w.sound('rush',.21);w.sound('impact')}
   wake.tick(t,f.dt,blade,heel)
  }})

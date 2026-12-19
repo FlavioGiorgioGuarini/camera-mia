@@ -33,10 +33,12 @@ function random(seed:number) {
   }
 }
 
-// Pad Map 1, GM notes 36–43. Render one reusable mono hit per pad on demand.
-function percussion(ctx:AudioContext,pad:number) {
-  const hz = ctx.sampleRate, noise = random(7139*pad)
-  const length = [.69,.14,.39,.39,.27,.64,.19,.56][pad-1]
+// Cache by MIDI pitch, so moving a drum to another pad preserves its sound.
+// The third bank is a pitched C-major octave played with soft mallets.
+const hitLengths=[.69,.14,.39,.39,.27,.64,.19,.56,.14,.53,.78,.5,.46,1.42,.42,1.19]
+function percussion(ctx:AudioContext,key:number) {
+  const hz = ctx.sampleRate, noise = random(7139*(key-35))
+  const length = hitLengths[key-36]??1.25, note=pitch(key)
   const buffer = ctx.createBuffer(1,Math.ceil(hz*length),hz), data = buffer.getChannelData(0)
   const tone = (f:number,t:number) => Math.sin(tau*f*t)
   const low = 1-Math.exp(-tau*1250/hz), high = 1-Math.exp(-tau*7500/hz)
@@ -47,28 +49,39 @@ function percussion(ctx:AudioContext,pad:number) {
     hp += (sample-hp)*high
     const fizz = hp-lp
     let x = 0
-    switch (pad) {
-      case 1: // Kick. Exponential pitch fall, separate beater transient.
+    switch (key) {
+      case 36: // Kick. Exponential pitch fall, separate beater transient.
         x = Math.sin(tau*(49*t+2.1*(1-Math.exp(-t*79))))*Math.exp(-t*7.7) + .28*fizz*Math.exp(-t*366)
         break
-      case 2:
+      case 37:
         x = (.64*tone(475,t)+.46*tone(1696,t)+.39*tone(2194,t))*Math.exp(-t*52)+fizz*Math.exp(-t*180)
         break
-      case 3: case 5: {
-        const f = pad===3?178:227
-        x = (.59*tone(f,t)+.33*tone(f*1.72,t))*Math.exp(-t*26)+fizz*Math.exp(-t*(pad===3?14:23))
+      case 38: case 40: {
+        const f = key===38?178:227
+        x = (.59*tone(f,t)+.33*tone(f*1.72,t))*Math.exp(-t*26)+fizz*Math.exp(-t*(key===38?14:23))
         break
       }
-      case 4:
+      case 39:
         x = fizz*(t<.033 ? Math.exp(-(t%.011)*181) : .59*Math.exp(-16*(t-.033)))
         break
-      case 6: case 8: {
-        const f = pad===6?94:126
+      case 41: case 43: case 45: case 47: case 48: case 50: {
+        const f = key===41?94:key===43?126:note
         x = (.83*Math.sin(tau*(f*t+.85*(1-Math.exp(-t*43))))+.14*tone(1.63*f,t))*Math.exp(-t*9)+.25*fizz*Math.exp(-t*173)
         break
       }
-      case 7:
-        x = (.6*(sample-hp)+.38*fizz+.13*tone(6854,t)+.081*tone(9181,t))*Math.exp(-t*41)
+      case 42: case 44: case 46:
+        x = (.6*(sample-hp)+.38*fizz+.13*tone(6854,t)+.081*tone(9181,t))*Math.exp(-t*(key===46?7:key===44?55:41))
+        break
+      case 49: case 51: {
+        const crash=key===49
+        const metal=.21*tone(3213,t)+.17*tone(5794,t)+.14*tone(7381,t)
+        x = (fizz*(crash?.75:.37)+metal*(crash?.38:.63))*Math.exp(-t*(crash?4:5))
+        if(!crash)x+=.36*tone(1212,t)*Math.exp(-t*19)
+        break
+      }
+      default:
+        x = .76*tone(note,t)*Math.exp(-t*5.2)+.24*tone(note*4.02,t)*Math.exp(-t*17)
+          +.15*tone(note*9.1,t)*Math.exp(-t*34)+.18*fizz*Math.exp(-t*171)
         break
     }
     data[i] = Math.tanh(1.38*x)*Math.min(1,t*4800,(length-t)*110)
@@ -235,8 +248,8 @@ export function keysSynth(ctx:AudioContext,bus:AudioNode) {
       }
     }
     if (drum) {
-      let hit=drums.get(pad)
-      if (!hit) { hit=percussion(ctx,pad); drums.set(pad,hit) }
+      let hit=drums.get(tone.key)
+      if (!hit) { hit=percussion(ctx,tone.key); drums.set(tone.key,hit) }
       const s=source(ctx.createBufferSource())
       s.buffer=hit
       s.connect(level)
@@ -317,6 +330,10 @@ export function keysSynth(ctx:AudioContext,bus:AudioNode) {
     }
   }
 
+  function stopPads() {
+    if(closed)return
+    for(const voice of pool)if(voice.oneShot)voice.end(ctx.currentTime,0,true)
+  }
   function panic() {
     if (closed) return
     const now=ctx.currentTime
@@ -360,5 +377,5 @@ export function keysSynth(ctx:AudioContext,bus:AudioNode) {
     drums.clear()
     knobs.clear()
   }
-  return {send,preset,panic,dispose}
+  return {send,preset,panic,stopPads,dispose}
 }

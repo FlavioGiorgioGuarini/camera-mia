@@ -1,0 +1,105 @@
+import * as T from 'three'
+import {Plate} from './club-print.ts'
+import {carved} from './theatre-instruments.ts'
+import {limbs} from './theatre-costume.ts'
+
+const {sin,cos,PI}=Math
+const side=[-1,1]
+const down=new T.Vector3(0,-1,0)
+const fingers=[.078,.088,.083,.068],phalanges=[.44,.32,.24]
+
+// Sample a complete pose from the scene clock. No integrated springs:
+// scrubbing, resuming and skipping a cut all land on the same foot.
+export function maskRig(cast:T.Group,high:boolean,cloth:T.Material){
+ const parts=limbs(high),batches:T.InstancedMesh[]=[]
+ function batch(p:Plate,label:string,count=4){
+  const mesh=new T.InstancedMesh(carved(p),cloth,count)
+  mesh.name='IX · '+label
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.boundingSphere=new T.Sphere(new T.Vector3(0,1.1,0),4.6)
+  cast.add(mesh);batches.push(mesh)
+  return mesh
+ }
+ const jacket=batch(parts.top,'Spalle'),gloves=batch(parts.cuff,'Polsi')
+ const palms=batch(parts.palm,'Palmi'),digits=batch(parts.digit,'Falangi',56)
+ const thighs=batch(parts.thigh,'Cosce'),shins=batch(parts.shin,'Gambali'),boots=batch(parts.boot,'Stivali')
+ const shoulder=new T.Object3D(),elbow=new T.Object3D(),wrist=new T.Object3D(),joint=new T.Object3D()
+ elbow.position.y=-.292;wrist.position.y=-.248
+ const hip=new T.Vector3(),knee=new T.Vector3(),ankle=new T.Vector3(),bone=new T.Vector3()
+ const upper=new T.Matrix4(),hand=new T.Matrix4(),base=new T.Matrix4(),part=new T.Matrix4()
+ function leg(mesh:T.InstancedMesh,index:number,a:T.Vector3,b:T.Vector3){
+  bone.subVectors(b,a)
+  joint.position.copy(a);joint.scale.set(1,bone.length()/.432,1)
+  joint.quaternion.setFromUnitVectors(down,bone.normalize())
+  joint.updateMatrix()
+  mesh.setMatrixAt(index,part.multiplyMatrices(base,joint.matrix))
+ }
+ function fingersAt(index:number,arm:number,spread:number){
+  let at=index*14
+  for(let i=0;i<5;i++){
+   const thumb=i===4,dir=(i-1.5)*arm
+   // The thumb opposes the curled fingers. The index leads an open hand
+   // while the little finger remains slightly flexed.
+   joint.position.set(thumb?-arm*.038:dir*.021,thumb?-.03:-.074+.002*Math.abs(dir),.001)
+   const bend=thumb?.78-.37*spread:1.04-(.96-.064*i)*spread
+   const fan=thumb?-arm*(.56+.48*spread):dir*(.016+.135*spread)
+   let pitch=bend
+   for(let j=0;j<(thumb?2:3);j++){
+    const length=thumb?.034:fingers[i]*phalanges[j]
+    const radius=(thumb?.014:i===3?.009:.0104)*(1-.083*j)
+    joint.rotation.set(-pitch,0,fan,'ZXY')
+    joint.scale.set(radius,length,radius)
+    joint.updateMatrix()
+    digits.setMatrixAt(at++,part.multiplyMatrices(hand,joint.matrix))
+    joint.position.set(0,-1,0).applyMatrix4(joint.matrix)
+    pitch+=bend*(j===0?1.26:.85)
+   }
+  }
+ }
+ return (figure:T.Group,bust:T.Group,tails:T.Mesh,lowered:T.Mesh,s:number,time:number,
+  phrase:number,voice:number,warning:number,step:number)=>{
+  const lift=sin(PI*step),breath=sin(time*2.08+s),sway=.014*sin(time*1.41+s)
+  bust.position.set(s*(.041*lift-.024*step+sway),.004*breath-.028*lift,.104*step)
+  bust.rotation.set(.019*phrase+.023*warning,-s*(.093*phrase+.042*step),s*(.016*lift+.011*phrase),'YXZ')
+  tails.rotation.set(-.14*lift-.12*step-.017*breath,.065*s*step,s*(.064*lift-.031*step),'YXZ')
+  figure.updateMatrix();bust.updateMatrix()
+  base.copy(figure.matrix)
+  upper.multiplyMatrices(base,bust.matrix)
+  for(const arm of side){
+   const index=(s<0?0:2)+(arm<0?0:1),inner=arm!==s
+   const lead=inner?phrase*(.91+.09*cos(time*2.7)):warning*.72+phrase*.17
+   const articulation=lead*(.88+.12*voice)
+   const drift=.035*sin(time*1.41+arm+s)
+   shoulder.position.set(arm*.222,1.395+.012*lead+.004*breath,0)
+   shoulder.rotation.set(.086-.88*articulation+drift+(inner?.14:-.12)*lift,
+    arm*(.13+.47*lead),arm*(.29+.17*lead),'YZX')
+   shoulder.updateMatrix()
+   elbow.rotation.set(-.48-.94*articulation-drift*.5,0,-arm*(.27+.22*lead),'ZXY')
+   elbow.updateMatrix()
+   elbow.matrix.premultiply(shoulder.matrix)
+   wrist.rotation.set(-.17*lead,arm*(.35+.72*lead),arm*(.076+.28*lead),'YXZ')
+   wrist.updateMatrix()
+   wrist.matrix.premultiply(elbow.matrix)
+   if(!inner)lowered.position.set(0,-.091,.033).applyMatrix4(wrist.matrix)
+   jacket.setMatrixAt(index,part.multiplyMatrices(upper,shoulder.matrix))
+   gloves.setMatrixAt(index,part.multiplyMatrices(upper,elbow.matrix))
+   palms.setMatrixAt(index,hand.multiplyMatrices(upper,wrist.matrix))
+   fingersAt(index,arm,inner?.12+.88*lead:0)
+   // Solve two equal segments in the sagittal plane, keeping the support
+   // ankle fixed in stage space through the entire weight transfer.
+   hip.set(arm*.096,.938,0).applyMatrix4(bust.matrix)
+   ankle.set(arm*.135,.12+(inner?.07*lift:0),inner?.018+.232*step:-.076)
+   bone.subVectors(hip,ankle)
+   const reach=Math.sqrt(Math.max(0,.432**2-.25*bone.lengthSq()))
+   knee.lerpVectors(hip,ankle,.5)
+   bone.set(0,-bone.z,bone.y).normalize()
+   knee.addScaledVector(bone,reach)
+   leg(thighs,index,hip,knee);leg(shins,index,knee,ankle)
+   joint.position.copy(ankle);joint.scale.setScalar(1)
+   joint.rotation.set(inner?.16*sin(2*PI*step):0,arm*.11,0,'YXZ')
+   joint.updateMatrix()
+   boots.setMatrixAt(index,part.multiplyMatrices(base,joint.matrix))
+  }
+  if(s>0)for(const mesh of batches)mesh.instanceMatrix.needsUpdate=true
+ }
+}

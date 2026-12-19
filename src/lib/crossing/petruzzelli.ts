@@ -106,7 +106,8 @@ export function create(w:World,resume?:unknown):Level{
  function render(age:number){
   const {phase:p}=s
   const cue=cueAt(p,age)
-  const voice=cue?articulation(cue,age):0
+  const voice=cue?.speaker==='maskLeft'||cue?.speaker==='maskRight'?
+   w.audio?.linePower?.(cue.key)??articulation(cue,age):0
   w.cinematic=!!duration[p]||p==='stand'||p==='won'||p==='lost'
   if(w.cinematic)theatreCamera(w,p,age,cue)
   const closeup=p==='prologue'&&age>=4.64&&!w.reduced
@@ -138,7 +139,9 @@ export function create(w:World,resume?:unknown):Level{
  // the audience and the orchestra, including the first frame after a cut.
  function perform(age:number,frustum?:T.Frustum){
   const p=s.phase,empty=p==='tour'&&s.empty
-  const cue=cueAt(p,age),voice=cue?articulation(cue,age):0
+  const cue=cueAt(p,age)
+  const voice=cue&&cue.speaker!=='maskLeft'&&cue.speaker!=='maskRight'?
+   w.audio?.linePower?.(cue.key)??articulation(cue,age):0
   crowd(p,age,empty,audienceTime,cue?.speaker==='stalls'?voice:0,frustum,w.mild,aftermath)
   const music=p==='concert'?age:p==='seat'||p==='foyer'?0:p==='resolve'?Math.max(0,age-8):15
   players(music,p,age,!empty,cue,voice,frustum)

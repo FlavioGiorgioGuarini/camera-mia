@@ -41,6 +41,19 @@ try{
  for(const [id,n] of [['m',24],['rise',49],['lx',88]]){
   if(id!=='m')await lab.locator('[data-device='+id+']').tap()
   assert.equal(await lab.locator('.kl-notes button').count(),n)
+  const bank=lab.locator('.kl-bank')
+  assert.equal(await bank.isVisible(),id==='lx')
+  if(id==='lx'){
+   const selector=bank.locator('select')
+   const pads=bank.locator('.kl-pads button')
+   assert.equal(await pads.count(),8)
+   for(const [index,note] of [37,45,62,38].entries()){
+    await selector.selectOption({index})
+    assert.equal(await selector.inputValue(),String(index))
+    assert((await pads.nth(1).getAttribute('aria-label')).endsWith('MIDI '+note))
+   }
+   await selector.selectOption('0')
+  }
   assert((await display.textContent()).endsWith(String(n)))
   await page.keyboard.down('KeyA')
   await page.keyboard.down('KeyD')
@@ -73,6 +86,7 @@ try{
    await lab.locator('[data-view='+mode+']').tap()
    const b=lab.locator('[data-view='+mode+']')
    assert.equal(await b.getAttribute('aria-pressed'),'true')
+   assert.equal(await bank.isVisible(),id==='lx'&&mode==='play')
    if(mode==='explode'){
     await lab.locator('.kl-info button[value=ports]').tap()
     assert((await lab.locator('.kl-info p').innerText()).length>12)

@@ -3,6 +3,7 @@ import {Plate} from './club-print.ts'
 import {contact,upholstery} from './theatre-ornaments.ts'
 import {carved} from './theatre-instruments.ts'
 import {head,gaze,hand} from './theatre-players.ts'
+import {jacket,tailoring} from './theatre-tailoring.ts'
 import {seats,seatX} from './theatre-map.ts'
 import {theatrePortal,firstLost,contacts,aisleTime,aisleX,distanceRun} from './theatre-portal.ts'
 
@@ -13,12 +14,12 @@ const skin=[0xdba378,0xd18c66,0x985e43,0xe7b593,0xb47c5e,0x754533]
 const lapel=[0xf1ba4e,0x93d3cb,0xe8788a,0x8eacc8,0xf2daae,0xa3bd7d]
 const bone=0xffeed3,burgundy=0x8a1633,ebony=0x27191a,white=0xffffff
 
-function fauteuil(high:boolean){
+function fauteuil(high:boolean,boxSeat=false){
  const b=new Plate()
  // Sweep the velvet in lateral sections. The rim rises over the shoulders
  // and returns into the padded sides. Profiles run clockwise in YZ.
  function cushion(back:boolean){
-  const sections=high?6:4,points:number[]=[],triangles:number[]=[]
+  const sections=high?6:boxSeat?3:4,points:number[]=[],triangles:number[]=[]
   const n=back?6:5
   for(let i=0;i<=sections;i++){
    const u=sin(PI*(i/sections-.5)),edge=u*u,roll=edge**6
@@ -50,10 +51,10 @@ function fauteuil(high:boolean){
  cushion(false);cushion(true)
  for(const s of [-1,1]){
   b.box(s*.291,.346,.023,.042,.599,.081,0x57241e)
-  const rail=new T.CylinderGeometry(.036,.042,.494,high?7:5,1,true)
+  const rail=new T.CylinderGeometry(.036,.042,.494,high?7:boxSeat?4:5,1,true)
   rail.scale(1,1,.76)
   b.put(rail,0x80472d,0,s*.291,.662,0,PI/2-.022)
-  b.put(new T.CircleGeometry(.036,high?7:5).scale(1,.76,1),0xbc8457,0,s*.291,.667,.247)
+  if(!boxSeat)b.put(new T.CircleGeometry(.036,high?7:5).scale(1,.76,1),0xbc8457,0,s*.291,.667,.247)
   if(high)b.put(new T.CircleGeometry(.042,7).scale(1,.76,1),ebony,0,s*.291,.657,-.247,0,PI)
  }
  const chair=carved(b),pos=chair.getAttribute('position'),uv=new Float32Array(pos.count*2)
@@ -176,6 +177,11 @@ function seated(high:boolean,style:number){
  const uv=new T.BufferAttribute(new Float32Array(pos.count*2),2)
  for(let i=0;i<pos.count;i++){
   const type=g.getAttribute('finish').getX(i)
+  if(type===clothTone){
+   const y=pos.getY(i),x=pos.getX(i)
+   const shade=(.73+.26*smoothstep(y,.71,.99))*(1+.09*sin(36*x+9*y+style))
+   tint.setXYZ(i,tint.getX(i)*shade,tint.getY(i)*shade,tint.getZ(i)*shade)
+  }
   if(type<portrait)continue
   const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
   let depth=z
@@ -184,7 +190,10 @@ function seated(high:boolean,style:number){
    if(z<-.013)uv.setXY(i,x<0?.025:.975,.015)
    if(abs(x)<.001&&z>.095&&y<0)depth+=.023
   }else{
-   const sheen=(.48+.65*smoothstep(y,-.109,.1))*(1+.29*sin(i*2.39))
+   // Follow each combed ridge from crown to nape rather than flickering
+   // unrelated values on adjoining faces.
+   const azimuth=Math.atan2(x,z)
+   const sheen=(.43+.75*smoothstep(y,-.109,.1))*(1+.24*cos(7*azimuth+6*y+style)+.12*sin(3*azimuth-7*y))
    tint.setXYZ(i,tint.getX(i)*sheen,tint.getY(i)*sheen,tint.getZ(i)*sheen)
   }
   pos.setXYZ(i,x,y+1.222,depth+.019)
@@ -195,27 +204,30 @@ function seated(high:boolean,style:number){
  return g
 }
 
-// The camera sits just behind reader twelve. Comb their hair in curved
-// sections from crown to nape. Bake the ridges and comb into the same draw.
+// The opening sits behind reader twelve. At the threshold the camera is
+// between readers nine and ten, with eleven passing just ahead of them.
 function reader(style:number,high:boolean){
  const g=head(style,high,style===2||style===1)
- if(style!==2)return g
+ if(style<2)return g
  const b=new Plate(),col=g.getAttribute('color')
  g.deleteAttribute('color');b.put(g,white);g.setAttribute('pigment',col)
- const n=high?48:26,vertices:number[]=[],tri:number[]=[],tones:number[]=[]
+ const long=style===2||style===4,grey=style===3
+ const color=new T.Color(grey?0xb7a798:style===5?0x594036:style===4?0x2d2325:0x49332f)
+ const n=style===2?(high?44:26):(high?26:18),vertices:number[]=[],tri:number[]=[],tones:number[]=[]
  const rows=[
-  [-.186,.071,.074,-.039],[-.148,.09,.077,-.046],[-.081,.095,.082,-.042],
+  [long?-.207:-.126,.057,.058,long?-.049:-.023],[long?-.161:-.102,.085,.078,long?-.043:-.022],
+  [long?-.081:-.058,.095,.082,-.042],
   [-.005,.098,.112,-.031],[.053,.099,.113,-.019],[.101,.086,.093,-.012],
   [.133,.062,.059,-.014],[.151,.019,.027,-.006]
  ]
  for(const [j,[height,width,r,depth]] of rows.entries())for(let i=0;i<=n;i++){
-  const u=i/n-.5,a=u*3.108,jitter=sin(23*u+1.6*j)
-  const curl=.5+.5*cos((high?83:51)*u+.72*sin(8*u+.64*j)+.4*j)
-  const y=height+(.023-.052*smoothstep(j,4,7))*abs(u)+.016*jitter*max(0,1-j*.4)
-  const x=width*sin(a)+.006*sin(j*.91+u*4)
+  const u=i/n-.5,a=u*3.108,jitter=sin(23*u+1.6*j+style)
+  const curl=.5+.5*cos(n*1.95*u+.72*sin(8*u+.64*j)+.4*j)
+  const y=height+(.048-.075*smoothstep(j,4,7))*abs(u)+.009*jitter*max(0,1-j*.4)
+  const x=width*sin(a)+.006*sin(j*.91+u*4+style)
   vertices.push(x,y,depth-(r+.005*curl)*cos(a))
-  const value=(.33+.67*curl)*(.77+.21*jitter)*(.62+.52*smoothstep(j,1,6))
-  tones.push(.087*value,.045*value,.036*value)
+  const value=(.49+.71*curl)*(.87+.16*jitter)*(.63+.52*smoothstep(j,1,6))
+  tones.push(color.r*value,color.g*value,color.b*value)
   if(i&&j){
    const v=j*(n+1)+i
    tri.push(v-n-2,v-1,v-n-1,v-1,v,v-n-1)
@@ -225,6 +237,7 @@ function reader(style:number,high:boolean){
  waves.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  waves.setIndex(tri);waves.computeVertexNormals();b.put(waves,white)
  waves.setAttribute('pigment',new T.Float32BufferAttribute(tones,3))
+ if(style!==2)return carved(b)
  for(const s of [-1,1]){
   b.cable([[0,.001,-.15],[s*.036,.008,-.141],[s*.063,.022,-.122],[s*.077,.038,-.096]],.0033,0xba8645,0,high?10:6,4)
   b.oval(s*.014,.004,-.15,.011,.006,.003,0xe9c791,0,6)
@@ -315,7 +328,10 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
  // same upholstery and vertex data, cull the whole bank behind the camera.
  const seat=fauteuil(high),fabric=upholstery(scene,high,true)
  const chairs=batch(house,seat,240,fabric)
- const boxes=Array.from({length:3},()=>batch(house,seat,64,fabric))
+ // The balcony parapet conceals the front of the rails. Reserve the denser
+ // upholstery and armrest caps for the stalls, close to the moving camera.
+ const boxSeat=fauteuil(false,true)
+ const boxes=Array.from({length:3},()=>batch(house,boxSeat,64,fabric))
  const shade=batch(house,new T.PlaneGeometry(1.09,1.22).rotateX(-PI/2),384,contact(scene))
  const breath={value:0},reaction={value:0},flinch={value:0},motion=reduced?.26:1
  const people=satin.clone()
@@ -359,6 +375,8 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
    }
    // Vary height above the cushion, keeping feet on the floor.
    if(position.y<.2)transformed.y=.48+(position.y-.48)/instanceMatrix[1].y;
+   // Weight shifts at the waist, leaving wrists and feet on their supports.
+   transformed.x+=lift*(.028*(seed-.5)+.007*chest-.021*sign(guest.x)*alert);
    transformed.yz+=lift*vec2(.006*chest+.018*recoil,.008*chest-.039*recoil);`)
  }
  const patrons=Array.from({length:4},(_,i)=>batch(crowd,seated(high,i),160,people))
@@ -405,12 +423,11 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
  // the gesture exactly when playback resumes half-way through the sequence.
  const portraits=skin.map((_,i)=>batch(row,reader(i,high),2))
  const eyes=batch(row,gaze(),12)
- const joint=batch(row,new T.SphereGeometry(1,high?7:6,4),12*11,cloth)
- const sleeves=batch(row,new T.CylinderGeometry(.82,1,1,high?8:6),12*10,cloth)
+ const joint=batch(row,new T.SphereGeometry(1,high?7:6,4),12*7,cloth)
+ const trousers=batch(row,new T.CylinderGeometry(.82,1,1,high?8:6),12*4,cloth)
+ const arms=tailoring(row,high,satin)
  const hands=[-1,1].map(s=>batch(row,hand(s,high,true),12))
- const b=new Plate()
- b.shell([[-.064,.153,.102],[.038,.169,.132],[.2,.153,.103],[.403,.213,.115],[.464,.218,.092],[.523,.083,.061]],white,0,high?12:8)
- const coat=batch(row,carved(b),12)
+ const coat=batch(row,jacket(high),12)
  coat.name='IX · Lettori'
  const paper=batch(row,programme(high),24)
  paper.name='IX · Programmi'
@@ -423,8 +440,8 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   ref.scale.set(w,tmp.length()+.017,w)
   ref.quaternion.setFromUnitVectors(up,tmp.normalize())
   ref.updateMatrix()
-  sleeves.setMatrixAt(sleeves.count,ref.matrix.premultiply(base))
-  sleeves.setColorAt(sleeves.count++,light.setHex(col))
+  trousers.setMatrixAt(trousers.count,ref.matrix.premultiply(base))
+  trousers.setColorAt(trousers.count++,light.setHex(col))
  }
  function openBook(fold:number,signature:boolean){
   leaf.copy(base)
@@ -487,8 +504,9 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   }
   base.setPosition(x,through*1.15,z)
   stem.copy(base)
-  const lean=.075*rise-.042*recoil+.095*motion*through
-  put(coat,silk[i],0,hip,.012,stature,stature,1,0,lean)
+  const rock=wave*motion,lean=.075*rise-.042*recoil+.095*motion*through+.095*motion*sin(PI*rise)
+  const lift=hip+.46*inhale
+  put(coat,silk[i],0,lift,.012,stature,stature,1,.061*rock,lean,-.023*rock)
   const cravat=i%3===0,scarf=i%3===1
   put(joint,scarf?lapel[style]:bone,0,hip+.411*stature,.119+.42*lean,scarf?.121:.063,scarf?.069:.11,.017)
   put(joint,lapel[style],cravat?0:scarf?-.056:.085,hip+(scarf?.308:.438)*stature,.137+.41*lean,
@@ -496,7 +514,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   const fold=!featured?min(1,.172+.14*sin(i)+.57*rise+.16*recoil):phase==='seat'?smoothstep(age,.17,1.719):resolve?1-smoothstep(age,5.1,8.238):
    ['arrival','ticket','foyer','prologue','won','tour'].includes(phase)?0:1
   const bookY=hip+.33+inhale-.121*rise+.045*look-.046*recoil+.021*wave
-  const bookZ=.282+.04*look+.117*fold-.038*rise
+  const bookZ=.282+.04*look+.117*fold-.008*rise
   // Place both wrists in leaf space, following the fold and the reader's
   // small roll. This also keeps fingers on the paper during the evacuation.
   const tilt=.28+.167*look+.081*rise
@@ -511,17 +529,16 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
    limb(0x2e2632,.068,kneeX,kneeY,kneeZ,kneeX,ankleY,ankleZ)
    put(joint,0x2e2632,kneeX,kneeY,kneeZ,.069,.069,.069)
    put(joint,0x1d1923,kneeX,ankleY-.018,ankleZ+.043,.068,.054,.126,0,.307*rise*gait)
-   const elbowY=hip+.14+inhale+.031*gait,elbowZ=.126-.044*gait
+   // Clear the armrest before the aisle turn. Once standing, swing each
+   // elbow opposite the advancing knee while the hands stay on the leaves.
+   const elbowY=hip+.216-.069*rise+inhale+.023*gait*motion
+   const elbowZ=.153-.01*rise-.035*gait*motion+.018*look
    hinge.makeRotationY(s*(.079+fold*1.41))
    leaf.multiplyMatrices(book,hinge)
    const fingerY=-.047+.017*motion*fingers*s
-   wrist.set(s*.151,fingerY,.024).applyMatrix4(leaf)
-   limb(silk[i],.069,s*.18,hip+.428*stature,.036+.41*lean,s*.205,elbowY,elbowZ)
-   tmp.set(s*.205,elbowY,elbowZ).lerp(wrist,.87)
-   const cx=tmp.x,cy=tmp.y,cz=tmp.z
-   limb(silk[i],.061,s*.205,elbowY,elbowZ,cx,cy,cz)
-   limb(i%3===2?lapel[style]:bone,.041,cx,cy,cz,wrist.x,wrist.y,wrist.z)
-   put(joint,silk[i],s*.205,elbowY,elbowZ,.063,.065,.063)
+   wrist.set(s*.173,fingerY,.024).applyMatrix4(leaf)
+   arms.sew(base,s,.17*stature+s*.01*rock,lift+.409*stature-s*.004*rock,.012+.41*lean-s*.011*rock,
+    .226+.031*rise+.008*gait*motion,elbowY,elbowZ,wrist,silk[i],i%3===2?lapel[style]:bone)
    base.multiply(leaf)
    // Local fingertips wrap inward over the edge of each leaf. Keep all
    // scales positive so the palms retain their volume and winding.
@@ -530,9 +547,13 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   }
   const notice=phase==='concert'?smoothstep(age,12.58+.04*i,13.41+.04*i):0
   const turn=motion*(.128*sin(breath.value*.86+i*2.881)+side*.678*alarm*(1-rise)+.22*notice)
+  const pitch=-.087+.142*rise+.487*look+.053*sin(breath.value+i)*motion-.147*recoil
   face.makeRotationY(turn)
-  face.multiply(leaf.makeRotationX(-.087+.142*rise+.639*look+.053*sin(breath.value+i)*motion-.147*recoil))
-  face.setPosition(.013*wave,hip+.731*stature+inhale,.019+rise*.046+.03*look-.023*recoil)
+  face.multiply(leaf.makeRotationX(pitch))
+  // Pivot at the nape so the base of the neck stays inside the collar.
+  const reach=.214*sin(pitch)
+  face.setPosition(.013*rock+reach*sin(turn),hip+.731*stature+inhale+.214*(cos(pitch)-1),
+   .025+.49*lean+reach*cos(turn))
   base.multiply(face)
   put(portraits[style],white,0,0,0)
   const blink=reduced?1:.086+.914*smoothstep(abs(sin(breath.value*1.116+i*2.881)),0,.098)
@@ -564,10 +585,12 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   held=still
   if(mark)mark.visible=false
   for(const m of moving)m.count=0
+  arms.begin()
   for(let i=0;i<12;i++){
    if((still||released)&&i>=firstLost)fall(i,12)
    else spectator(i,still?'incident':phase,still?12:age,voice)
   }
+  arms.end()
   for(const m of moving){
    m.instanceMatrix.needsUpdate=true
    if(m.instanceColor)m.instanceColor.needsUpdate=true

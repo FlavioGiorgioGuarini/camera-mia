@@ -1,7 +1,7 @@
-import type {InstrumentId} from './profiles'
+import {lxPads,type InstrumentId} from './profiles.ts'
 import type {keysStage} from './keys-stage'
-import {connectKeys,type Notes,type Tone} from './keys-midi'
-import {keysSynth} from './keys-synth'
+import {connectKeys,type Notes,type Tone} from './keys-midi.ts'
+import {keysSynth} from './keys-synth.ts'
 
 const clamp=(v:number)=>Math.max(0,Math.min(v,1))
 export const noteName=(key:number)=>['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][((key%12)+12)%12]+(Math.floor(key/12)-1)
@@ -10,6 +10,7 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
  display:(text:string)=>void,initial:number){
  let offset=0,program=initial,dead=false,synth:ReturnType<typeof keysSynth>|undefined
  let hw:AbortController|undefined
+ let mapping:readonly number[]=lxPads[0]
  const active=new Map<string,Tone>(),pads=new Map<string,number>(),controls=stage?.cc??new Map<number,number>()
  const visible=stage?.active??new Map<number,number>()
  function init(){
@@ -26,14 +27,16 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
    // Keep pads outside the piano note range. Both can play the same pitch.
    const key=pads.has(name)?-pads.get(name)!:tone.key-(name.startsWith('m')?0:offset)
    visible.set(key,Math.max(tone.velocity,tone.pressure))
-   names.push(pads.has(name)?'P'+pads.get(name):noteName(tone.key+Math.round(tone.bend)))
+   names.push(pads.has(name)?'P'+pads.get(name)+' '+noteName(tone.key):noteName(tone.key+Math.round(tone.bend)))
   }
   stage?.update()
   display(names.slice(-4).join(' · '))
  }
  const notes:Notes={
   on(name,tone){
-   const pad=id==='lx'&&name.startsWith('m9.')&&tone.key>=36&&tone.key<44?tone.key-35:pads.get(name)
+   // The input emits pitches from its own map. Match only notes belonging
+   // to the selected bank on channel 10, never piano notes on other channels.
+   const pad=id==='lx'&&name.startsWith('m9.')?mapping.indexOf(tone.key)+1||undefined:pads.get(name)
    if(pad)pads.set(name,pad)
    active.set(name,tone);synth?.send({type:'on',id:name,tone,pad});refresh()
   },
@@ -63,6 +66,17 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
  function silence(){
   synth?.panic();active.clear();pads.clear();controls.set(128,.5);refresh()
  }
+ function padMap(index:number){
+  if(dead||id!=='lx'||!Number.isInteger(index)||!lxPads[index]||mapping===lxPads[index])return
+  // Cut released one-shot tails too. Keep keys, pedal state, CCs and pitch bend
+  // intact. Late MIDI changes for the old pads are ignored by notes.change.
+  synth?.stopPads()
+  for(const name of pads.keys())active.delete(name)
+  pads.clear()
+  mapping=lxPads[index]
+  stage?.padMap(index)
+  refresh()
+ }
  function virtual(name:string,key:number,velocity=.79,pressure=.32,slide=.5,pad?:number){
   init()
   if(active.has(name))notes.off(name,.5)
@@ -71,11 +85,11 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
    slide=controls.get(114)??controls.get(109)??slide
    pressure=controls.get(111)??pressure
   }
-  const tone={key:key+(pad?0:offset),velocity,pressure,bend:id==='lx'?((controls.get(128)??.5)-.5)*4:((controls.get(113)??.5)-.5)*2,slide,gain:1}
+  const tone={key:pad?mapping[pad-1]:key+offset,velocity,pressure,bend:id==='lx'?((controls.get(128)??.5)-.5)*4:((controls.get(113)??.5)-.5)*2,slide,gain:1}
   notes.on(name,tone)
   return tone
  }
- return {virtual,control,init,silence,off:notes.off,active,controls,visible,
+ return {virtual,control,init,silence,padMap,off:notes.off,active,controls,visible,
   glide(name:string,bend:number,pressure:number,slide:number){
    const tone=active.get(name)
    if(tone)notes.change(name,{...tone,bend:bend*(id==='rise'?(controls.get(107)??1):1),pressure:clamp(pressure),slide:clamp(slide)})

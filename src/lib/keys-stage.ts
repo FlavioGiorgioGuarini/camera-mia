@@ -27,7 +27,7 @@ export function keysStage(host:HTMLElement,reduced:boolean,caption:string){
  key.shadow.mapSize.set(1024,1024)
  key.shadow.bias=-.00015
  const active=new Map<number,number>(),cc=new Map<number,number>()
- let id:InstrumentId='m',model:ReturnType<typeof buildLX>|undefined
+ let id:InstrumentId='m',model:ReturnType<typeof buildLX|typeof buildROLI>|undefined
  let mode:KeysMode='play',yaw=0,pitch=1.28,zoom=1,pan=0,w=1,h=1
  let ex=0,cov=0,frame=0,last=0,to=0,killed=false
  const origin=new T.Vector3()
@@ -111,6 +111,9 @@ export function keysStage(host:HTMLElement,reduced:boolean,caption:string){
   }
  }
  return {canvas,active,cc,instrument,view,pick,update,
+  padMap(index:number){
+   if(model&&'padMap' in model){model.padMap(index);update(1400)}
+  },
   orbit(dx:number,dy:number){
    if(mode==='play'){pan=clamp(pan+dx,-.5+.5/zoom,.5-.5/zoom)}
    else{yaw+=dx*3.5;pitch=clamp(pitch+dy*3,-1.47,1.54)}

@@ -1,13 +1,15 @@
+import * as T from 'three'
+import {patina,finish} from './theatre-patina.ts'
 import type {workshop} from './theatre-ornaments.ts'
 import {annex,annexHeight} from './theatre-map.ts'
 
 const gold=0xefbc68,bronze=0xad733c,bone=0xf5dfba
 const {PI,sin,cos}=Math
 
-// Dressing for two invented rooms. All solids use the auditorium's existing
-// instance batches. Local +Z runs outwards, from the threshold to the desk.
+// The passages reuse the auditorium materials. Local +Z runs outwards, from the threshold to the desk.
 export function annexes(set:ReturnType<typeof workshop>,high:boolean){
- const {local,box,place,shaft,bevel,ball,cube,plane,damask,relief,gilt,velvet,light,timber,sconce}=set
+ const {local,box,place,shaft,cube,plane,relief,gilt,velvet,timber,sconce,hall}=set
+ const surface=patina(high)
  const {door,landing,back,side}=annex,mid=(door+landing)*.5
  for(const sign of [-1,1]){
   const office=sign===1,h=annexHeight(sign*landing)
@@ -37,73 +39,298 @@ export function annexes(set:ReturnType<typeof workshop>,high:boolean){
     if(j%2===0)sconce(s*1.38,y+1.61,z)
    }
    place(cube,gilt,p,s*.934,h*.5+.002,mid,.034,.014,run,0,0,angle)
-   // Portico, bookcases and flanking organ pipes stay outside the capsule.
    box(wall,s*(side+1.53)*.5,h+1.38,landing,side-1.42,3.08,.14)
-   box(wall,s*side,h+1.38,(landing+back)*.5,.15,3.08,back-landing+.23)
-   for(const y of [.13,2.565])box(bronze,s*(side-.105),h+y,(landing+back)*.5,.123,.092,back-landing,gilt)
   }
-  box(wall,0,h+1.406,back,side*2,3.12,.166)
-  box(office?0xcfa986:0x75616b,0,h-.065,(landing+back)*.5,side*2,.128,back-landing+.01,timber)
-  box(office?bone:0x443545,0,h+2.856,(landing+back)*.5,side*2,.155,back-landing+.1)
-  for(const s of [-1,1]){
-   place(plane,damask,office?0xffffff:0x8097cb,1.922*s,h+1.365,back-.126,2.32,2.65)
-   const z=(landing+back)*.5
-   if(office){
-    for(let i=0;i<6;i++)box(0x633122,s*2.99,.136+i*.445,z,.452,.057,3.037)
-    for(let row=0;row<5;row++){
-     for(let i=0;i<19;i++){
-      const tall=.296+.078*cos(i*7.7+row+s)
-      const colour=[0x752135,0x243f38,0x90442a,0x293449,0x93774f][(i+row*2+2+s)%5]
-      const at=z+(i-9)*.157,y=.171+row*.445
-      box(colour,s*2.972,y+tall*.5,at,.39,tall,.143)
-      if(high||i%3===0)box(gold,s*2.769,y+tall-.082,at,.022,.021,.141,gilt)
-     }
-    }
-   }else{
-    for(let i=0;i<8;i++){
-     const at=z+(i-3.5)*.367,tall=1.44+.684*(.5+.5*cos(i*.61))
-     place(shaft,gilt,i%3?0xc58a55:0x87a5ab,s*2.98,h+.23+tall*.5,at,.257,tall,.257)
-     for(const y of [.273,tall+.19])place(bevel,gilt,gold,s*2.98,h+y,at,.284,.114,.284)
-     box(0x100b15,s*2.85,h+.556,at,.021,.103,.167)
-    }
-   }
-  }
-  if(office){
-   // Bureau with a leather writing pad, open score and a shaded lamp.
-   box(0x5d291d,0,.4,20.44,2.38,.8,.701)
-   box(0x86412a,0,.822,20.39,2.6,.083,.941)
-   box(0x234537,0,.871,20.306,1.263,.015,.59,velvet)
-   for(const s of [-1,1]){
-    box(0x8b5138,.844*s,.436,20.072,.624,.56,.052)
-    for(const y of [.246,.442,.635]){
-     box(0x653824,.844*s,y,20.037,.6,.158,.044)
-     place(ball,gilt,gold,.844*s,y,19.987,.071,.071,.089)
-    }
-    place(cube,gilt,bone,s*.156,.901,20.283,.304,.019,.421,0,-s*.057)
-    for(let row=0;row<6;row++)place(cube,gilt,0x493128,s*.156,.912,20.139+row*.058,.243,.002,.006,0,-s*.057)
-   }
-   place(shaft,gilt,gold,-.811,1.156,20.483,.039,.601,.039)
-   place(bevel,gilt,bronze,-.811,.899,20.483,.279,.08,.279)
-   place(ball,light,0xffe6af,-.811,1.388,20.483,.44,.139,.24)
-   place(ball,gilt,0x1b584c,-.811,1.454,20.483,.51,.237,.316)
-   for(let i=0;i<4;i++)place(cube,velvet,i%2?0x912737:0xd9b592,.853,.895+i*.059,20.4,.356,.057,.534,.097*i)
-  }else{
-   // A mechanical tuning fork in a recessed, blue-lit resonator.
-   for(let i=0;i<26;i++){
-    const a=PI*i/13,x=sin(a),y=cos(a)
-    for(const r of [.631,.976]){
-     place(cube,gilt,i%2?gold:bronze,x*r,h+1.402+y*r,20.567,.251*r,.038,.077,0,-a)
-    }
-    place(cube,light,p,x*.812,h+1.402+y*.812,20.533,.016,.081+.098*(1+i%2),.07,0,-a)
-   }
-   for(const s of [-1,1]){
-    box(0xbde2de,s*.193,h+1.591,20.387,.083,.782,.083,gilt)
-    place(ball,gilt,gold,s*.193,h+1.964,20.387,.101,.101,.101)
-   }
-   box(gold,0,h+1.199,20.387,.464,.084,.085,gilt)
-   place(shaft,gilt,gold,0,h+.803,20.387,.105,.791,.105)
-   place(bevel,gilt,bronze,0,h+.273,20.387,.763,.483,.763)
+  const room=interior(office,high,surface)
+  room.rotation.y=sign*PI/2;room.position.y=h;hall.add(room)
+  // Soft glints share the auditorium's existing additive texture and batch.
+  const key=office?0xffba57:0x21cffe,x=office?1.086:1.425
+  for(const s of [-1,1])place(plane,set.lit,key,s*x,h+1.69,20.264,1.065,1.42,1)
+  if(office)place(plane,set.lit,0xffc763,-.801,h+1.394,20.213,.789,.362,1)
+  else for(let j=0;j<12;j++){
+   const t=j*PI/6
+   place(plane,set.lit,0x1b9ace,.836*sin(t),h+1.406+.836*cos(t),20.337,.741,.741,1)
   }
  }
  local.identity()
+}
+
+const {walnut,metal,leather,glass,bulb,stone,score,print,book,floor,enamel,plaster}=finish
+const silver=0xdce9ec,brass=0xe6a24c,ebony=0x211e21,wood=0x7d4024
+const {side,back,landing}=annex,mid=(landing+back)*.5
+// Each room is culled as one indexed mesh, with a finish per vertex. Collect
+// transformed streams directly to avoid hundreds of throwaway cloned objects.
+function joinery(high:boolean){
+ const position:number[]=[],normal:number[]=[],uv:number[]=[],pigment:number[]=[],indices:number[]=[]
+ const v=new T.Vector3(),rgb=new T.Color(),m=new T.Matrix4(),scale=new T.Vector3(),euler=new T.Euler(),nm=new T.Matrix3()
+ const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
+ const segments=high?24:12
+ const post=new T.CylinderGeometry(.5,.5,1,segments)
+ const pin=new T.CylinderGeometry(.5,.5,1,high?10:7)
+ const ball=new T.SphereGeometry(.5,high?14:9,high?8:5)
+ function add(g:T.BufferGeometry,kind:number,c:number,x:number,y:number,z:number,X=1,Y=1,Z=1,pitch=0,yaw=0,roll=0){
+  m.makeRotationFromEuler(euler.set(pitch,yaw,roll,'YXZ')).scale(scale.set(X,Y,Z)).setPosition(x,y,z)
+  nm.getNormalMatrix(m);rgb.setHex(c)
+  const {position:p,normal:n,uv:t}=g.attributes,offset=position.length/3
+  for(let i=0;i<p.count;i++){
+   v.fromBufferAttribute(p,i).applyMatrix4(m);position.push(v.x,v.y,v.z)
+   v.fromBufferAttribute(n,i).applyNormalMatrix(nm);normal.push(v.x,v.y,v.z)
+   uv.push(t.getX(i),t.getY(i));pigment.push(rgb.r,rgb.g,rgb.b,kind)
+  }
+  if(g.index)for(const i of g.index.array)indices.push(offset+i)
+  else for(let i=0;i<p.count;i++)indices.push(offset+i)
+ }
+ function box(kind:number,c:number,x:number,y:number,z:number,w:number,h:number,d:number,yaw=0,roll=0){
+  add(cube,kind,c,x,y,z,w,h,d,0,yaw,roll)
+ }
+ function rod(c:number,x:number,y:number,z:number,d:number,len:number,roll=0){
+  add(d<.071?pin:post,metal,c,x,y,z,d,len,d,0,0,roll)
+ }
+ function turned(x:number,y:number,z:number,profile:number[][],c:number){
+  const g=new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),segments)
+  add(g,metal,c,x,y,z)
+ }
+ function ring(c:number,x:number,y:number,z:number,r:number,d:number,kind=metal){
+  const count=r<.2?segments:high?72:44
+  const facets=d>.02?(high?8:5):(high?5:4)
+  add(new T.TorusGeometry(r,d,facets,count),kind,c,x,y,z)
+ }
+ function finishMesh(material:T.Material){
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(position,3))
+  g.setAttribute('normal',new T.Float32BufferAttribute(normal,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.setAttribute('pigment',new T.Float32BufferAttribute(pigment,4))
+  g.setIndex(indices);g.computeBoundingSphere()
+  return new T.Mesh(g,material)
+ }
+ return {add,box,rod,turned,ring,ball,post,plane,finishMesh}
+}
+type Tools=ReturnType<typeof joinery>
+
+function interior(office:boolean,high:boolean,material:T.Material){
+ const work=joinery(high),{add,box,rod,ball,finishMesh}=work
+ const width=side*2,depth=back-landing+.1
+ const wall=office?0x653224:0x253241
+ box(floor,office?0xac6840:0x344351,0,-.065,mid,width,.128,depth)
+ box(plaster,office?0xf7e4c4:0x344157,0,2.856,mid,width,.155,depth)
+ box(plaster,wall,0,1.406,back,width,3.12,.166)
+ for(const s of [-1,1]){
+  box(plaster,wall,s*side,1.38,mid,.15,3.08,depth+.13)
+  for(const y of [.13,2.565])box(metal,bronze,s*(side-.105),y,mid,.123,.092,depth)
+  const ax=s*(office?1.086:1.425)
+  // Sconce, ribbed housing, opal shade and turned brass finial.
+  box(metal,bronze,ax,1.547,20.68,.148,.294,.158)
+  box(metal,brass,ax,1.476,20.514,.044,.034,.218)
+  rod(brass,ax,1.497,20.412,.082,.135)
+  for(const y of [1.555,1.829])rod(gold,ax,y,20.412,.165,.043)
+  add(ball,bulb,office?0xffca79:0x5ee6ff,ax,1.693,20.412,.166,.359,.166)
+  for(const dx of [-.069,.069])rod(bronze,ax+dx,1.693,20.387,.009,.274)
+  add(ball,metal,gold,ax,1.886,20.412,.074,.115,.074)
+ }
+ for(const y of [.068,2.702]){
+  box(walnut,office?wood:ebony,0,y,20.713,width,.153,.247)
+  box(metal,bronze,0,y+(y<1?.071:-.071),20.557,width,.032,.064)
+ }
+ if(office)library(work,high)
+ else resonator(work,high)
+ const mesh=finishMesh(material)
+ mesh.name=office?'IX · Direzione musicale':'IX · Cripta delle risonanze'
+ return mesh
+}
+
+function library(t:Tools,high:boolean){
+ const {add,box,rod,turned,plane,ball,post}=t
+ // The upper walls hold scores in alternating bindings. Stagger the
+ // fore-edges and shelf heights to leave shadows under the oak rails.
+ const bindings=[0x752135,0x244439,0x90442a,0x293449,0x93774f,0x663223,0xb5854b]
+ for(const s of [-1,1]){
+  for(const rear of [false,true]){
+   const count=rear?13:18
+   for(let i=0;i<7;i++){
+    const y=.162+i*.402
+    if(rear)box(walnut,wood,s*2.087,y,20.553,1.637,.046,.452)
+    else box(walnut,wood,s*2.992,y,mid,.454,.047,2.899)
+    if(i===6)break
+    for(let k=0;k<count;k++){
+     const ix=k+i*count+(s+1)*16+(rear?23:0)
+     const h=.271+.076*sin(ix*4.29),c=bindings[(ix*3+i*5+Math.floor(ix*.24))%bindings.length]
+     const z=.035*cos(ix*2.93),cy=y+.025+h/2
+     if(rear)box(book,c,s*(1.343+k*.121),cy,20.557+z,.112,h,.369)
+     else box(book,c,s*(2.964+z),cy,mid+(k-8.5)*.156,.305,h,.146)
+    }
+   }
+  }
+  for(const x of [1.258,2.148,2.929]){
+   box(walnut,wood,s*x,1.362,20.422,.103,2.514,.288)
+   box(metal,bronze,s*x,1.362,20.271,.017,2.385,.019)
+   for(const y of [.177,2.535])box(walnut,0x864022,s*x,y,20.404,.174,.149,.38)
+  }
+  box(walnut,0x663524,s*3.012,1.36,17.716,.536,2.517,.117)
+ }
+ // Recessed canvas, stepped walnut frame and narrow gold sight edge.
+ const y=1.837
+ add(plane,print,0xffffff,0,y,20.746,1.52,1.14,1,0,PI)
+ for(const [w,h,d,z,c,k] of [[1.522,1.142,.022,20.717,brass,metal],[1.591,1.211,.062,20.706,wood,walnut],
+   [1.678,1.298,.036,20.679,gold,metal],[1.738,1.358,.028,20.701,0x542717,walnut]]){
+  for(const s of [-1,1]){
+   box(k,c,s*w/2,y,z,d,h+d,.061);box(k,c,0,y+s*h/2,z,w,d,.061)
+  }
+ }
+ // Twin pedestals, inset drawers and brass ring pulls. The central recess
+ // under the desk remains open all the way to the modesty panel.
+ box(walnut,0x592415,0,.423,20.721,2.352,.751,.106)
+ box(walnut,wood,0,.734,20.272,1.066,.15,.538)
+ for(const s of [-1,1]){
+  const cx=s*.858
+  box(walnut,wood,cx,.403,20.439,.667,.799,.744)
+  box(walnut,0x4d2515,cx,.071,20.423,.693,.136,.824)
+  for(const d of [-1,1]){
+   box(walnut,0x914f2d,cx+.301*d,.453,20.034,.054,.662,.071)
+   box(metal,bronze,cx+.301*d,.453,19.995,.008,.592,.009)
+  }
+  for(const dy of [.241,.451,.661]){
+   box(walnut,0x66311e,cx,dy,20.035,.531,.197,.082)
+   box(walnut,0x9e5431,cx,dy,19.989,.484,.154,.021)
+   box(walnut,wood,cx,dy,19.974,.455,.129,.012)
+   add(ball,metal,bronze,cx,dy+.012,19.955,.118,.097,.032)
+   add(post,metal,gold,cx,dy+.023,19.938,.035,.038,.035,PI/2)
+   t.ring(gold,cx,dy-.017,19.921,.041,.007)
+  }
+ }
+ for(const [yy,width,depth,thick,c] of [[.776,2.542,.876,.041,0x5d2917],[.804,2.604,.928,.024,0xb17032],[.841,2.66,.983,.049,0x974626]]){
+  box(walnut,c,0,yy,20.391,width,thick,depth)
+ }
+ box(leather,0x174738,0,.87,20.302,1.269,.012,.648)
+ for(const s of [-1,1]){
+  box(metal,brass,s*.616,.877,20.302,.004,.002,.615)
+  box(metal,brass,0,.877,20.302+.304*s,1.235,.002,.004)
+ }
+ // Embossed covers with real paper edges, a shallow curved open spread,
+ // and a slight lift at the top so the music can be read from the doorway.
+ box(leather,0x4e2118,0,.886,20.298,.778,.017,.527)
+ const sheet=new T.PlaneGeometry(.749,.5,high?42:22,6).rotateX(-PI/2).rotateY(PI)
+ const pos=sheet.getAttribute('position')
+ for(let i=0;i<pos.count;i++){
+  const a=Math.abs(pos.getX(i))/.375,z=pos.getZ(i)+.25
+  pos.setY(i,.018+.043*sin(a*PI)**.7+.088*z)
+ }
+ sheet.computeVertexNormals()
+ for(let j=0;j<3;j++)add(sheet,j===2?score:leather,j===2?0xffffff:0xdfbe85,0,.893+j*.007,20.297+j*.002,1.013-.0065*j,1,1)
+ for(let i=0;i<3;i++){
+  const h=.869+i*.079,angle=(i-1)*.134,c=bindings[i*2+1]
+  box(leather,0xecd69a,.887,h+.034,20.36,.391,.059,.465,angle)
+  for(const dy of [0,.068])box(leather,c,.887,h+dy,20.36,.418,.01,.483,angle)
+  box(leather,c,.887-.198*cos(angle),h+.034,20.36+.198*sin(angle),.024,.071,.478,angle)
+ }
+ // Brass banker's lamp. A stepped foot, knurled stem and swivel fittings
+ // hold a half-cylinder of green glass above the porcelain liner.
+ const x=-.801,z=20.48
+ turned(x,.866,z,[[.146,0],[.146,.018],[.134,.026],[.132,.038],[.101,.049],[.073,.063],[.061,.082],
+  [.05,.106],[.029,.11],[.021,.148],[.018,.425],[.037,.453],[.036,.481],[.013,.511],[.001,.512]],brass)
+ for(const dy of [.033,.113,.154,.394,.43])rod(gold,x,.866+dy,z,dy===.033?.273:.057,.012)
+ for(const s of [-1,1]){
+  rod(brass,x+s*.13,1.312,z,.016,.271,PI/2)
+  rod(gold,x+s*.26,1.371,z,.019,.136)
+  add(post,metal,gold,x+s*.26,1.437,20.425,.024,.149,.024,PI/2)
+  add(ball,metal,brass,x+s*.262,1.445,20.351,.061,.061,.061)
+ }
+ const shade=new T.CylinderGeometry(.131,.131,.48,high?26:14,1,true,-.38,PI+.76)
+ add(shade,glass,0x0d724c,x,1.443,20.347,1,1,1,0,0,PI/2)
+ for(const s of [-1,1]){
+  add(ball,glass,0x096544,x+s*.223,1.466,20.347,.058,.202,.258)
+  rod(brass,x,1.394,20.347+.121*s,.012,.483,PI/2)
+ }
+ add(ball,bulb,0xffd079,x,1.399,20.351,.455,.072,.227)
+ rod(bronze,x-.166,1.28,20.327,.004,.245)
+ add(ball,metal,gold,x-.166,1.152,20.327,.023,.042,.023)
+}
+
+function resonator(t:Tools,high:boolean){
+ const {add,box,rod,turned,ring,ball,post}=t
+ const sky=0x5cecff,black=0x18202b,ox=0x497e7f
+ const pipe=new T.CylinderGeometry(.5,.5,1,high?16:10)
+ // The pipe hides the two end caps of each cuff and the ends of its foot.
+ const cuff=new T.CylinderGeometry(.5,.5,1,high?16:10,1,true)
+ const screw=new T.CylinderGeometry(.5,.5,1,high?9:6)
+ // Recessed masonry and banks of speaking pipes. Crimped feet and
+ // rectangular mouths pick up the grazing light of the cyan strips.
+ for(let j=0;j<7;j++){
+  for(let i=-4;i<=4;i++){
+   const x=(i+.5*(j%2))*.742
+   box(stone,(i+j)%2?0x535f68:0x495464,x,.22+j*.384,20.78+.012*sin(i*7.303+j),.729,.374,.101)
+  }
+ }
+ for(const s of [-1,1]){
+  box(stone,black,s*2.15,1.346,20.66,1.57,2.411,.156)
+  for(const x of [1.328,2.938]){
+   box(stone,black,s*x,1.39,20.431,.178,2.553,.407)
+   box(metal,ox,s*x,1.39,20.223,.116,2.497,.018)
+   for(const y of [.169,2.553])box(metal,brass,s*x,y,20.37,.259,.173,.522)
+  }
+  for(const row of [0,1]){
+   const count=row?9:7
+   for(let j=0;j<count;j++){
+    const x=s*(row?2.945:1.602+j*.187),z=row?mid+(j-4)*.343:20.395
+    const h=row?1.54+.606*cos(j*.528)**2:1.134+.834*(.51+.49*cos(j*PI/3))
+    const d=row?.213:.146
+    const c=j%3?0xb68654:silver
+    add(pipe,metal,c,x,.26+h/2,z,d,h,d)
+    for(const dy of [.31,.582,h+.21]){
+     add(cuff,metal,bronze,x,dy,z,d*1.1,.039,d*1.1)
+     add(cuff,metal,gold,x,dy+.022,z,d*1.1,.011,d*1.1)
+    }
+    const px=x-(row?s*.5*d:0),pz=z-(row?0:.5*d)
+    box(enamel,0x0a0d11,px,.497,pz,row?.015:.084,.083,row?.099:.016)
+    box(bulb,0x358a91,px,.456,pz,row?.019:.081,.011,row?.078:.019)
+    add(cuff,metal,black,x,.167,z,d*.52,.184,d*.52)
+   }
+  }
+  for(const y of [.178,2.384]){
+   box(metal,bronze,s*2.162,y,20.283,1.553,.098,.327)
+   box(bulb,0x48cbd6,s*2.162,y-.063,20.283,1.485,.019,.172)
+  }
+ }
+ const y=1.406
+ // Deep bronze escutcheon, stepped gaskets, calibrated scale and fluted
+ // cone. The illuminated ring has a real cross section, seen from either wing.
+ for(const [d,z,w,c] of [[2.213,20.68,.112,black],[2.127,20.613,.063,bronze],[2.031,20.572,.043,black],
+   [1.53,20.55,.058,ox],[1.429,20.513,.033,black]]){
+  add(post,metal,c,0,y,z,d,w,d,PI/2)
+ }
+ for(const [r,z,d,c] of [[1.093,20.568,.037,bronze],[1.028,20.519,.024,brass],[.938,20.518,.012,ox],
+   [.886,20.499,.021,bronze],[.795,20.528,.014,silver],[.704,20.47,.038,gold],[.65,20.481,.018,ox],
+   [.508,20.453,.029,bronze],[.461,20.484,.012,ox],[.342,20.455,.029,brass],[.197,20.431,.028,bronze]]){
+  ring(c,0,y,z,r,d)
+ }
+ ring(sky,0,y,20.482,.839,.018,bulb)
+ ring(0x24b6ce,0,y,20.465,.577,.009,bulb)
+ for(let j=0;j<72;j++){
+  const a=j*PI/36,u=sin(a),v=cos(a),major=j%6===0
+  box(major?bulb:metal,major?sky:brass,u*.964,y+v*.964,20.508,major?.024:.009,major?.104:.056,.034,0,-a)
+  if(j%3===0){
+   add(screw,metal,j%2?gold:silver,u*1.061,y+v*1.061,20.501,.047,.062,.047,PI/2)
+   box(enamel,black,u*1.061,y+v*1.061,20.469,.036,.006,.003,0,-a)
+  }
+  if(j%2===0||high)box(metal,ox,u*.396,y+v*.396,20.464,.013,.342,.035,0,-a)
+ }
+ // Turned pedestal and continuous U bend of the polished tuning fork.
+ const z=20.24
+ turned(0,.001,z,[[.379,0],[.379,.063],[.353,.088],[.351,.128],[.32,.154],[.31,.234],
+  [.282,.268],[.28,.302],[.221,.334],[.18,.366],[.121,.379],[.102,.421],[.07,.444],[.053,.485],[.052,1.112]],brass)
+ for(const [w,h,d,c] of [[.735,.069,.021,bronze],[.663,.143,.017,gold],[.638,.206,.055,black],[.572,.296,.022,ox],
+  [.327,.368,.017,silver],[.171,.459,.067,bronze],[.132,.699,.027,silver],[.134,.991,.04,ox]]){
+  rod(c,0,h,z,w,d)
+ }
+ add(post,bulb,sky,0,.207,z,.646,.008,.646)
+ const bend=new T.TorusGeometry(.181,.044,high?12:7,high?28:15,PI)
+ add(bend,metal,silver,0,1.271,z,1,1,1,0,0,PI)
+ for(const s of [-1,1]){
+  const x=s*.181
+  rod(silver,x,1.619,z,.088,.703)
+  rod(brass,x,1.931,z,.114,.104)
+  rod(black,x,1.971,z,.119,.015)
+  rod(gold,x,1.989,z,.111,.023)
+  add(post,bulb,sky,x,1.902,z,.117,.013,.117)
+ }
 }

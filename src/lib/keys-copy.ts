@@ -2,13 +2,14 @@ export type KeyPart = 'keys' | 'shell' | 'board' | 'ports' | 'controls' | 'pads'
 type Locale = 'it' | 'en' | 'fr' | 'pt-BR' | 'es' | 'ja' | 'zh-Hans' | 'ar' | 'he' | 'ko' | 'sw' | 'pl' | 'ru' | 'uk'
 type Label = 'title' | 'play' | 'inspect' | 'explode' | 'cover' | 'rotate' | 'zoom' | 'connect' |
   'disconnect' | 'unsupported' | 'denied' | 'waiting' | 'mute' | 'hint' | 'glide' | 'preset' |
-  'octave' | 'reset' | 'manual' | 'site' | 'schematic' | 'external'
+  'octave' | 'reset' | 'manual' | 'site' | 'schematic' | 'external' | 'padMap'
 export type KeysCopy = Record<Label, string> & { parts: Record<KeyPart, string>, detail: Record<KeyPart, string> }
 
 // Sensor principle: ROLI, GB2515286A fig. 1–2. Controller functions and pad
 // banks: Seaboard M, RISE 2 and Impact LX88+ manuals linked in profiles.ts.
 const labels: Record<Locale, KeysCopy> = {
   it: {
+    padMap: 'Mappa pad',
     title: 'Tastiere', play: 'Suona', inspect: 'Esplora', explode: 'Esploso', cover: 'Custodia',
     rotate: 'Ruota', zoom: 'Zoom', connect: 'Collega MIDI', disconnect: 'Scollega',
     unsupported: 'Web MIDI non disponibile qui', denied: 'Accesso MIDI negato', waiting: 'In attesa di uno strumento',
@@ -33,6 +34,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   en: {
+    padMap: 'Pad map',
     title: 'Keyboards', play: 'Play', inspect: 'Explore', explode: 'Exploded view', cover: 'Case',
     rotate: 'Rotate', zoom: 'Zoom', connect: 'Connect MIDI', disconnect: 'Disconnect',
     unsupported: 'Web MIDI is unavailable here', denied: 'MIDI access denied', waiting: 'Waiting for an instrument',
@@ -57,6 +59,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   fr: {
+    padMap: 'Affectation des pads',
     title: 'Claviers', play: 'Jouer', inspect: 'Explorer', explode: 'Vue éclatée', cover: 'Étui',
     rotate: 'Tourner', zoom: 'Zoom', connect: 'Connexion MIDI', disconnect: 'Déconnecter',
     unsupported: 'Web MIDI est indisponible ici', denied: 'Accès MIDI refusé', waiting: 'En attente d’un instrument',
@@ -81,6 +84,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   'pt-BR': {
+    padMap: 'Mapa dos pads',
     title: 'Teclados', play: 'Tocar', inspect: 'Explorar', explode: 'Vista explodida', cover: 'Capa',
     rotate: 'Girar', zoom: 'Zoom', connect: 'Conectar MIDI', disconnect: 'Desconectar',
     unsupported: 'Web MIDI indisponível aqui', denied: 'Acesso MIDI negado', waiting: 'Aguardando um instrumento',
@@ -105,6 +109,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   es: {
+    padMap: 'Mapa de pads',
     title: 'Teclados', play: 'Tocar', inspect: 'Explorar', explode: 'Vista de despiece', cover: 'Funda',
     rotate: 'Girar', zoom: 'Zoom', connect: 'Conectar MIDI', disconnect: 'Desconectar',
     unsupported: 'Web MIDI no está disponible aquí', denied: 'Acceso MIDI denegado', waiting: 'Esperando un instrumento',
@@ -129,6 +134,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   ja: {
+    padMap: 'パッドマップ',
     title: 'キーボード', play: '演奏', inspect: '観察', explode: '分解図', cover: 'ケース',
     rotate: '回転', zoom: 'ズーム', connect: 'MIDI接続', disconnect: '切断',
     unsupported: 'この環境ではWeb MIDIを使えません', denied: 'MIDIへのアクセスが拒否されました', waiting: '楽器の接続待ち',
@@ -153,6 +159,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   'zh-Hans': {
+    padMap: '打击垫映射',
     title: '键盘', play: '演奏', inspect: '探索', explode: '分解图', cover: '琴包',
     rotate: '旋转', zoom: '缩放', connect: '连接 MIDI', disconnect: '断开连接',
     unsupported: '当前环境不支持 Web MIDI', denied: 'MIDI 访问被拒绝', waiting: '等待乐器连接',
@@ -177,6 +184,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   ar: {
+    padMap: 'خريطة وسادات العزف',
     title: 'لوحات المفاتيح', play: 'عزف', inspect: 'استكشاف', explode: 'عرض مفكّك', cover: 'الحقيبة',
     rotate: 'تدوير', zoom: 'تكبير', connect: 'توصيل MIDI', disconnect: 'قطع الاتصال',
     unsupported: 'ميزة Web MIDI غير متاحة هنا', denied: 'رُفض الوصول إلى MIDI', waiting: 'في انتظار توصيل آلة موسيقية',
@@ -201,6 +209,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   he: {
+    padMap: 'מיפוי פדים',
     title: 'קלידים', play: 'נגינה', inspect: 'סיור', explode: 'תצוגה מפורקת', cover: 'נרתיק',
     rotate: 'סיבוב', zoom: 'זום', connect: 'חיבור MIDI', disconnect: 'ניתוק',
     unsupported: 'Web MIDI אינו זמין כאן', denied: 'הגישה ל־MIDI נדחתה', waiting: 'בהמתנה לחיבור כלי נגינה',
@@ -225,6 +234,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   ko: {
+    padMap: '패드 맵',
     title: '키보드', play: '연주', inspect: '살펴보기', explode: '분해도', cover: '케이스',
     rotate: '회전', zoom: '확대·축소', connect: 'MIDI 연결', disconnect: '연결 해제',
     unsupported: '이 환경에서는 Web MIDI를 사용할 수 없습니다', denied: 'MIDI 접근이 거부되었습니다', waiting: '악기 연결 대기 중',
@@ -249,6 +259,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   sw: {
+    padMap: 'Mpangilio wa pedi',
     title: 'Vinanda', play: 'Piga', inspect: 'Chunguza', explode: 'Tenganisha sehemu', cover: 'Kasha',
     rotate: 'Zungusha', zoom: 'Kuza', connect: 'Unganisha MIDI', disconnect: 'Tenganisha',
     unsupported: 'Web MIDI haipatikani hapa', denied: 'Ruhusa ya kutumia MIDI imekataliwa', waiting: 'Inasubiri ala ya muziki',
@@ -273,6 +284,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   pl: {
+    padMap: 'Mapa padów',
     title: 'Klawiatury', play: 'Graj', inspect: 'Obejrzyj', explode: 'Widok rozstrzelony', cover: 'Pokrowiec',
     rotate: 'Obróć', zoom: 'Powiększenie', connect: 'Połącz MIDI', disconnect: 'Rozłącz',
     unsupported: 'Web MIDI jest tu niedostępne', denied: 'Odmowa dostępu do MIDI', waiting: 'Oczekiwanie na instrument',
@@ -297,6 +309,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   ru: {
+    padMap: 'Карта пэдов',
     title: 'Клавиатуры', play: 'Играть', inspect: 'Осмотреть', explode: 'Вид в разборе', cover: 'Чехол',
     rotate: 'Вращать', zoom: 'Масштаб', connect: 'Подключить MIDI', disconnect: 'Отключить',
     unsupported: 'Здесь Web MIDI недоступен', denied: 'Доступ к MIDI запрещён', waiting: 'Ожидание инструмента',
@@ -321,6 +334,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   uk: {
+    padMap: 'Карта педів',
     title: 'Клавіатури', play: 'Грати', inspect: 'Оглянути', explode: 'У розібраному вигляді', cover: 'Чохол',
     rotate: 'Обертати', zoom: 'Масштаб', connect: 'Під’єднати MIDI', disconnect: 'Від’єднати',
     unsupported: 'Тут Web MIDI недоступний', denied: 'У доступі до MIDI відмовлено', waiting: 'Очікування інструмента',
