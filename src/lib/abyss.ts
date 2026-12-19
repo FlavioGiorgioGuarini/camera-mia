@@ -6,6 +6,7 @@ import {loadReaper} from './abyss-reaper'
 import {loadRifle} from './abyss-rifle'
 import {abyssSea} from './abyss-sea'
 import {encounter,reveal} from './abyss-round'
+import {harpoonTrigger} from './abyss-trigger'
 import {award} from './awards-game'
 import type {abyssAudio} from './abyss-audio'
 import {abyssWords} from './abyss-words'
@@ -88,8 +89,8 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
  const pause=button(status,'Ⅱ',()=>freeze(true));pause.setAttribute('aria-label',copy.pause)
  const go=button(center,copy.resume,()=>{if(paused)freeze(false);else reset()})
  const back=button(center,copy.back,()=>returnToDeck())
- let game=encounter(reduced),paused=false,returnToDeck=()=>{},attack=false,last='',
-  yaw=0,distance=0,burst=1,crash=false,spent=0,lock=-1,blind=0
+ let game=encounter(reduced),paused=false,returnToDeck=()=>{},last='',
+  yaw=0,distance=0,burst=1,crash=false,spent=0,blind=0
  const mouse=new T.Vector2(),focus=v(),nose=v(),hit=v(),cursor=v(),target=v(),start=v()
  const muzzle=v(.045,-.11,-.94),barrel=()=>muzzle
  function impactAt(point:T.Vector3){
@@ -99,16 +100,16 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   return ()=>relative.copy(contact).applyMatrix4(eye.matrixWorldInverse)
  }
  function reset(){
-  game=encounter(reduced);game.skip();attack=false;spent=0;crash=false;burst=1;blind=0
+  trigger.cancel()
+  game=encounter(reduced);game.skip();spent=0;crash=false;burst=1;blind=0
   yaw=0;last='';mouse.set(0,0);center.hidden=true
   for(const round of rounds){round.flight=0;round.model.visible=false}
  }
  function freeze(value:boolean){
   if(game.status()==='win'||game.status()==='loss')return
   if(paused===value)return
-  paused=value;attack=false;blind=0
-  if(lock>=0&&ui.hasPointerCapture(lock))ui.releasePointerCapture(lock)
-  lock=-1;audio.pause(value);last=''
+  paused=value;trigger.cancel();blind=0
+  audio.pause(value);last=''
   paint()
  }
  function paint(){
@@ -131,15 +132,9 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
  }
  function point(e:PointerEvent){
   const rect=ui.getBoundingClientRect()
-  mouse.set(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height)
+  if(rect.width&&rect.height)mouse.set(clamp(2*(e.clientX-rect.left)/rect.width-1,-1,1),clamp(1-2*(e.clientY-rect.top)/rect.height,-1,1))
  }
- ui.onpointermove=e=>{if(!paused&&(e.pointerType==='mouse'||e.pointerId===lock))point(e)}
- ui.onpointerdown=e=>{
-  if((e.target as Element).closest('button')||e.button!==0||paused||game.status()!=='fight')return
-  e.preventDefault();ui.setPointerCapture(e.pointerId);lock=e.pointerId
-  point(e);attack=true;blind=.12
- }
- ui.onpointercancel=ui.onlostpointercapture=ui.onpointerup=e=>{if(e.pointerId===lock){attack=false;lock=-1}}
+ const trigger=harpoonTrigger(ui,signal,()=>!paused&&game.status()==='fight',point,t=>{blind=t})
  ui.onkeydown=e=>{
   if(e.code==='KeyP'){e.preventDefault();if(!e.repeat)freeze(!paused);return}
   if(e.target!==ui||e.altKey||e.ctrlKey||e.metaKey)return
@@ -170,7 +165,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   const {age,over,hull,health,charge,player,locked,red,dash,phase}=game.data,b=game.boss
   const mode=game.status(),playing=mode==='fight',victory=mode==='win'
   if((victory||mode==='loss')&&spent===0){
-   spent=1;attack=false
+   spent=1;trigger.cancel();blind=0
    if(victory){audio.sound('sink');award('abyss.win');if(hull===100)award('abyss.clean')}
   }
   const sinking=victory?step(over,.1,3):0
@@ -227,7 +222,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   pulse.position.copy(nose);pulse.position.z+=2;pulse.intensity=b.injury*21+alarm*6.4
   if(playing){
    steer((+keys.has('arrowright')-+keys.has('arrowleft'))*dt,(+keys.has('arrowup')-+keys.has('arrowdown'))*dt)
-   if((attack||blind>0)&&game.shoot()){
+   if((trigger.held()||blind>0)&&game.shoot()){
     audio.sound('fire',barrel)
     start.copy(muzzle).applyMatrix4(eye.matrixWorld)
     cursor.set(mouse.x,mouse.y,.8).unproject(eye).sub(eye.position).normalize()
@@ -293,6 +288,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
    const away=()=>freeze(true)
    document.addEventListener('visibilitychange',()=>{if(document.hidden)away()},{signal})
    window.addEventListener('blur',away,{signal})
+   window.addEventListener('pagehide',away,{signal})
   },
   cancel(){if(paused||game.status()==='win'||game.status()==='loss')returnToDeck();else freeze(true)}}
 }

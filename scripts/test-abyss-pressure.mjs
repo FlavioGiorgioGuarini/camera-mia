@@ -116,20 +116,21 @@ Object.assign(replacements,{
  './abyss-rifle':'export const loadRifle=globalThis.prop',
  './abyss-reaper':'export const loadReaper=globalThis.prop'
 })
-const real=['./abyss','./abyss-audio','./abyss-words','./abyss-round','./abyss-sea']
+const real=['./abyss','./abyss-audio','./abyss-words','./abyss-round','./abyss-sea','./abyss-trigger']
 registerHooks({resolve(id,context,next){return real.includes(id)?next(id+'.ts',context):next(id,context)}})
 const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js')
 GLTFLoader.prototype.parseAsync=async()=>{const scene=new T.Group(),fire=new T.Group();fire.name='fire';scene.add(fire);return {scene}}
 globalThis.prop=async()=>({root:new T.Group(),tick(){}})
 globalThis.awards=[]
 function element(){
- return {
+ const el=Object.assign(new EventTarget(),{
+ closest(){return null},
  style:{setProperty(){}},dataset:{},classList:{toggle(){}},children:[],
  focus(){},animate(){return {}},setAttribute(){},querySelectorAll(){return []},
  append(...els){for(const e of els){this.children.push(e);e.parentElement=this}},
  remove(){},getBoundingClientRect(){return {width:140,height:56,left:0,top:0}},
- get firstChild(){return {nodeValue:this.textContent}}
- }
+ })
+ return Object.defineProperty(el,'firstChild',{get(){return {nodeValue:this.textContent}}})
 }
 globalThis.document=Object.assign(new EventTarget(),{documentElement:{lang:'it'},createElement:element})
 globalThis.window=new EventTarget()
@@ -181,9 +182,11 @@ for(const reduced of [true,false]){
  ui.setPointerCapture=id=>captured=id
  ui.hasPointerCapture=id=>captured===id
  ui.releasePointerCapture=id=>{assert.equal(id,7);captured=-1}
- ui.onpointerdown({target:{closest:()=>false},pointerId:7,button:0,preventDefault(){},clientX:21,clientY:45})
+ ui.dispatchEvent(Object.assign(new Event('pointerdown'),{pointerType:'touch',pointerId:7,button:0,clientX:21,clientY:45}))
  assert.equal(captured,7)
- window.dispatchEvent(new Event('blur'))
+ window.dispatchEvent(new Event(reduced?'pagehide':'blur'))
+ assert.equal(ui.dataset.phase,'pause')
+ assert.equal(captured,-1)
  document.hidden=true;document.dispatchEvent(new Event('visibilitychange'))
  assert.equal(captured,-1)
  document.hidden=false;document.dispatchEvent(new Event('visibilitychange'))
@@ -233,7 +236,7 @@ for(const aspect of [16/9,.55])for(const reduced of [true,false])for(const fps o
  const bearing=p=>1.85*p.x/Math.hypot(p.x,p.z)
  for(let j=0;j<Math.round(fps*3.64);j++)tick()
  const aim=new T.Vector3(aspect<1?2.16:0,.7,-17.8).project(eye)
- game.ui.onpointermove({pointerType:'mouse',clientX:(1+aim.x)*70,clientY:(1-aim.y)*28})
+ game.ui.dispatchEvent(Object.assign(new Event('pointermove'),{pointerType:'mouse',clientX:(1+aim.x)*70,clientY:(1-aim.y)*28}))
  game.confirm();tick()
  const [body,shot]=panners.slice(offset)
  assert.equal(shot.out,globalThis.fx.bus)

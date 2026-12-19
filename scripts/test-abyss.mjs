@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {encounter,reveal} from '../src/lib/abyss-round.ts'
 import {abyssWords} from '../src/lib/abyss-words.ts'
+import {harpoonTrigger} from '../src/lib/abyss-trigger.ts'
 const expected={
  'reaper.glb':'9f375d202c2f20e110af0a1487adf9f3986a060508eb87d3d02437e026dd21ec',
  'rifle.glb':'d093b6958bd2fde93e119a9f1f736ef0652c115f388664a8ecb59a04f98892fb',
@@ -47,3 +48,40 @@ for(const lang of ['it','en','fr','pt-BR','es','uk','ru','sw','ko','ja','ar','he
  assert(Object.values(words).every(s=>s.trim().length))
 }
 console.log('PASS · Abyss bundle, 14 locales, shot cooldown, dodges, defeat and victory at 18–120 fps')
+
+const original=globalThis.window
+try{
+ for(const capture of ['granted','denied','ignored']){
+  globalThis.window=new EventTarget()
+  const life=new AbortController(),ui=new EventTarget()
+  let owner,button=false,ready=false,aim,buffer
+  ui.closest=()=>button
+  ui.setPointerCapture=id=>{
+   if(capture==='denied')throw new DOMException('Denied','NotFoundError')
+   if(capture==='granted')owner=id
+  }
+  ui.hasPointerCapture=id=>owner===id
+  ui.releasePointerCapture=id=>{assert.equal(id,owner);owner=undefined}
+  const trigger=harpoonTrigger(ui,life.signal,()=>ready,e=>{aim=e.clientX},t=>{buffer=t})
+  const send=(el,type,id=1,x=12,pointerType='touch',buttons=1)=>el.dispatchEvent(Object.assign(new Event(type),{
+   button:0,buttons,pointerId:id,clientX:x,pointerType,touches:[]
+  }))
+  const press=()=>send(ui,'pointerdown')
+  press();assert(!trigger.held())
+  ready=true;button=true;press();assert(!trigger.held());button=false
+  press();assert(trigger.held());assert.equal(aim,12)
+  send(ui,'pointerdown',2,45);send(window,'pointerup',2);assert(trigger.held());assert.equal(aim,12)
+  send(window,'pointermove',1,21);assert.equal(aim,21)
+  send(window,'pointerup');assert(!trigger.held());assert.equal(buffer,.12)
+  for(const name of ['pointercancel','lostpointercapture','touchcancel','orientationchange']){
+   press();send(name==='lostpointercapture'?ui:window,name)
+   assert(!trigger.held(),name);assert.equal(buffer,0);assert.equal(owner,undefined)
+  }
+  press();send(window,'touchend');assert(!trigger.held());assert.equal(buffer,.12)
+  send(ui,'pointerdown',1,20,'mouse');send(window,'pointermove',1,40,'mouse',0)
+  assert(!trigger.held());assert.equal(buffer,0)
+  press();trigger.cancel();assert(!trigger.held())
+  press();life.abort();press();assert(!trigger.held());assert.equal(owner,undefined)
+ }
+}finally{if(original===undefined)delete globalThis.window;else globalThis.window=original}
+console.log('PASS · harpoon taps, independent dodge finger, capture failure, lost releases and remount')
