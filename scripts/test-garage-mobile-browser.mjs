@@ -38,6 +38,19 @@ try{
   await page.locator('#card[open] .primary').tap()
  }
  await page.addInitScript(({checkDisk,direct})=>{
+  // Sample the real inspection camera without exposing a runtime test API.
+  const dev=window.__THREE_DEVTOOLS__=new EventTarget()
+  dev.addEventListener('observe',({detail:r})=>{
+   if(!r.isWebGLRenderer)return
+   const render=r.render
+   r.render=function(s,c){
+    if(c.isPerspectiveCamera&&c.near===.009){
+     const m=c.matrixWorld.elements
+     window.orbitView={yaw:Math.atan2(m[8],-m[10]),radius:Math.hypot(m[12],m[14])}
+    }
+    return render.apply(this,arguments)
+   }
+  })
   // With speculative requests off, the network log also tests load order.
   if(!direct)Object.defineProperty(navigator,'connection',{value:Object.assign(new EventTarget(),{saveData:true})})
   localStorage.setItem('cm.graphics.1','cinematic')
@@ -250,6 +263,40 @@ try{
  await option(4).tap()
  await interruptTrack(2,7)
  await page.locator('.rm-orbit').waitFor()
+ await page.waitForFunction(()=>window.orbitView)
+ const [a,b,c,d,restored,ratio]=await page.locator('.rm-orbit').evaluate(async el=>{
+  const r=el.getBoundingClientRect()
+  const send=(type,id,x,target=el)=>target.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerType:'touch',pointerId:id,buttons:type==='pointerdown'||type==='pointermove'?1:0,clientX:r.left+r.width*.5+x,clientY:r.top+r.height*.5}))
+  const read=async()=>{
+   for(let i=0;i<3;i++)await new Promise(requestAnimationFrame)
+   return window.orbitView?.yaw
+  }
+  const a=await read()
+  try{
+   el.setPointerCapture=()=>{}
+   send('pointerdown',41,-40);send('pointermove',41,0);send('pointercancel',41,0,document.body)
+   const b=await read()
+   send('pointermove',41,40)
+   const c=await read()
+   send('pointerdown',42,-30);send('pointercancel',42,-30,document.body)
+   send('pointerdown',43,-40);send('pointermove',43,0);send('pointerup',43,0)
+   const d=await read()
+   el.setPointerCapture=()=>{throw new DOMException('Orbit capture unavailable','NotFoundError')}
+   send('pointerdown',44,40);send('pointermove',44,0,document.body);send('pointerup',44,0,document.body)
+   const restored=await read()
+   send('pointerdown',45,-20);send('pointerdown',46,20)
+   const before=window.orbitView.radius
+   send('pointermove',46,60)
+   await read()
+   const ratio=window.orbitView.radius/before
+   send('pointerup',45,-20);send('pointerup',46,60)
+   return [a,b,c,d,restored,ratio]
+  }finally{delete el.setPointerCapture}
+ })
+ const near=(got,want)=>assert(Math.abs(got-want)<.001,got+' vs '+want)
+ near(b,a+.36);near(c,b);near(d,c+.36);near(restored,d-.36)
+ assert(ratio>.45&&ratio<.87,'pinch should halve the manual zoom factor, ratio '+ratio)
+ console.log('PASS · interrupted car orbit, capture denial and two-finger zoom',{a,b,c,d,restored,ratio})
  await page.keyboard.press('Digit6')
  await page.locator('.rm-orbit').waitFor({state:'detached'})
  await option(5).tap()

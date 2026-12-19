@@ -687,7 +687,7 @@ export const create:Factory=(w,raw)=>{
     if(onStreet&&ride)water.behind(()=>ride!.draw(r,clock,frameTime))
     if(area==='store')till?.draw(r)
     else guard?.beforeRender()
-  },resume(){cameo.resume()},pause(){cameo.pause();reply.pause();till?.pause();ride?.pause();score?.pause()},dispose(){
+  },resume(){cameo.resume()},pause(){cameo.pause();reply.pause();till?.pause();lift?.pause();ride?.pause();score?.pause()},dispose(){
     cameo.dispose();cancelScore();guest?.dispose();first.return();backlog.return()
     loading(false);reply.dispose();lift?.dispose();water.dispose();till?.dispose();sound.dispose();ride?.dispose();car?.dispose();score?.dispose()
   }}

@@ -2,6 +2,7 @@ import {arcadeCopy,cardCopy} from './arcade-copy'
 import {bindArcadeInput} from './arcade-input'
 import {Chords,Patience,Rally,Wire,rank,stock,suit,waste,type Direction} from './arcade-rules'
 import {screen} from './arcade-paint'
+import {followPointer} from './follow-pointer'
 import arcadeStyle from './arcade-mac.css?inline'
 
 const modes=['chords','patience','wire','rally'] as const
@@ -210,8 +211,10 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
   let paddle=0,stick=0,pointer:{id:number,x:number,y:number}|undefined
   const held=new Set<Direction>()
   const presses=new Map<Direction,{id:number,at:number,touch:boolean}>()
+  let releasePaddle:(()=>void)|undefined,releaseScreen:(()=>void)|undefined
   let quickTap:{direction:Direction,player:number}|undefined
   function clear(){
+   releasePaddle?.();releaseScreen?.()
    running=false;previous=pending=0;held.clear();presses.clear();pointer=quickTap=undefined;paddle=stick=0
    if(m instanceof Rally)m.target=undefined
    cancelAnimationFrame(timer);timer=0
@@ -317,17 +320,21 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
    })
    key.onpointerdown=e=>{
     if(e.button!==0||m.result)return
+    releasePaddle?.()
     presses.set(direction,{id:e.pointerId,at:performance.now(),touch:e.pointerType==='touch'})
     if(!(m instanceof Rally))return
     if(!running)go()
     if(!running)return
-    key.setPointerCapture(e.pointerId)
+    releasePaddle=followPointer(key,e,()=>{},(up,lostCapture)=>{
+     releasePaddle=undefined
+     paddle=0
+     // WebKit can deliver a valid compatibility click after capture loss.
+     if(!up&&!lostCapture)presses.delete(direction)
+    })
     m.target=undefined;paddle=step
    }
-   key.onpointerup=key.onlostpointercapture=key.onpointercancel=e=>{
-    if(presses.get(direction)?.id!==e.pointerId)return
-    if(paddle===step)paddle=0
-    if(e.type==='pointercancel')presses.delete(direction)
+   key.onpointercancel=e=>{
+    if(presses.get(direction)?.id===e.pointerId)presses.delete(direction)
    }
   }
   panel.addEventListener('keydown',e=>{
@@ -362,17 +369,18 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
    const edge=Math.max(16,Math.min(r.width,r.height)*.07)
    if(Math.max(Math.abs(dx),Math.abs(dy))<edge)return
    command(Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'down':'up')
-   if(m instanceof Chords&&Math.abs(dy)>=Math.abs(dx))pointer=undefined
+   if(m instanceof Chords&&Math.abs(dy)>=Math.abs(dx))releaseScreen?.()
    if(pointer){pointer.x=e.clientX;pointer.y=e.clientY}
   }
   canvas.onpointerdown=e=>{
    if(!running||pointer||e.button!==0)return
-   canvas.setPointerCapture(e.pointerId)
    pointer={id:e.pointerId,x:e.clientX,y:e.clientY}
+   releaseScreen=followPointer(canvas,e,swipe,up=>{
+    pointer=releaseScreen=undefined
+    if(!up&&m instanceof Rally)m.target=undefined
+   })
    if(m instanceof Rally)swipe(e)
   }
-  canvas.onpointermove=swipe
-  canvas.onlostpointercapture=canvas.onpointercancel=e=>{if(pointer?.id===e.pointerId)pointer=undefined}
   window.addEventListener('blur',stop,{signal})
   window.addEventListener('pagehide',stop,{signal})
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()},{signal})

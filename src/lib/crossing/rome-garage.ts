@@ -496,7 +496,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  cancel.onclick=close
  window.addEventListener('keydown',keyboard,true)
  window.addEventListener('pointerdown',point,true)
- return {active:()=>stage!=='off',near,open,tick,approach,dispose(){
+ return {active:()=>stage!=='off',near,open,tick,approach,pause:()=>bench?.cancelDrag(),dispose(){
   window.removeEventListener('keydown',keyboard,true)
   window.removeEventListener('pointerdown',point,true)
   close();releasePad()

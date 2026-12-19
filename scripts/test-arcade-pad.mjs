@@ -269,9 +269,10 @@ for(const name of ['chords','wire','rally']){
  if(name==='chords')assert.equal(machine().x,pausedX,name+' stale arrow after resume')
  const button=app.querySelector('.arc-pad').children[0]
  const touch={button:0,pointerId:4,detail:1,pointerType:'touch'}
+ const release=(type='pointerup')=>(type==='lostpointercapture'?button:window).dispatchEvent(Object.assign(new Event(type),touch))
  button.onpointerdown?.(touch)
  tap(9)
- button.onpointerup?.(touch)
+ release()
  button.onclick({...touch,pointerType:'mouse',pointerId:1})
  assert(!cover().hidden,name+' touch released after controller pause')
  tap(9)
@@ -283,12 +284,12 @@ for(const name of ['chords','wire','rally']){
  assert(!cover().hidden&&machine().x===hiddenX,name+' hidden command must not steer or start play')
  document.hidden=false
  window.dispatchEvent(new Event('focus'))
- button.onlostpointercapture?.(touch)
+ release('lostpointercapture')
  button.onclick(touch)
  assert(!cover().hidden,name+' touch released after focus change')
  if(name==='rally')assert.equal(machine().target,undefined)
  button.onpointerdown?.(touch)
- button.onlostpointercapture?.(touch)
+ release('lostpointercapture')
  button.onclick({...touch,pointerType:'mouse',pointerId:1})
  assert(cover().hidden,name+' fresh tap starts play')
  if(name==='rally'){
@@ -296,13 +297,25 @@ for(const name of ['chords','wire','rally']){
   assert.equal(machine().target,player-24)
   button.onpointerdown(touch)
   frame(-1,0,0,150)
-  button.onpointerup(touch)
+  release()
   button.onclick(touch)
-  button.onlostpointercapture(touch)
+  release('lostpointercapture')
   const afterHold=machine().player
   assert(afterHold<player-24)
   frame()
   assert.equal(machine().player,afterHold,'long touch ends without drift or an extra tap')
+  button.setPointerCapture=()=>{throw new DOMException('Denied','NotFoundError')}
+  for(const name of ['pointercancel','touchcancel','orientationchange','pointerup']){
+   machine().player=100
+   button.onpointerdown(touch)
+   frame(-1,0,0,120)
+   assert(machine().player<100)
+   if(name==='touchcancel')window.dispatchEvent(Object.assign(new Event(name),{touches:[]}))
+   else release(name)
+   const stopped=machine().player
+   frame()
+   assert.equal(machine().player,stopped,'drift after '+name)
+  }
  }
  app.querySelector('.arc-back').click()
  frame()

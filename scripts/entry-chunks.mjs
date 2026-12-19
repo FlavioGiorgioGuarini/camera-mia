@@ -4,7 +4,7 @@ import {readFile,writeFile} from 'node:fs/promises'
 // would create a cycle of content hashes through every dynamic import.
 // Keep the chapter registry separate because it contains those scene URLs.
 const common=[
- 'base','catalog','audio','arcade-input','keys-input','awards-game','awards-words',
+ 'base','catalog','audio','arcade-input','keys-input','follow-pointer','awards-game','awards-words',
  'route-labels','light-mix','adriatic','lift','travel-copy','foil','performance',
  'crossing/gamepad','crossing/recovery','crossing/theatre-menu'
 ]

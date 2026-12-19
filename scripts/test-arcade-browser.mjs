@@ -75,6 +75,45 @@ try{
    const start=modal.locator('.arc-play')
    await start.tap()
    assert(!await start.isVisible())
+   if(name==='rally'){
+    // Measure the rendered paddle, including an old move arriving after up.
+    const positions=await modal.locator('canvas.arc-screen').evaluate(async el=>{
+     const rect=el.getBoundingClientRect(),ctx=el.getContext('2d')
+     const pos=()=>{
+      const col=ctx.getImageData(Math.round(el.width*12/320),0,1,el.height).data
+      let sum=0,count=0
+      for(let y=12;y<el.height-12;y++)if(col[4*y+1]>230){sum+=y;count++}
+      return count?Math.round(sum/count*200/el.height):-1
+     }
+     const send=(type,id,ratio)=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerType:'touch',pointerId:id,buttons:type==='pointerup'?0:1,clientX:rect.left+.45*rect.width,clientY:rect.top+rect.height*ratio}))
+     const wait=async()=>{
+      for(let i=0;i<200;i++){
+       await new Promise(requestAnimationFrame)
+       if(i>=2&&performance.now()-start>520)break
+      }
+      return pos()
+     }
+     let start=performance.now()
+     const at=pos()
+     try{
+      el.setPointerCapture=()=>{}
+      send('pointerdown',10,.25);send('pointerup',10,.25)
+      const first=await wait()
+      start=performance.now()
+      send('pointerdown',11,.75);send('pointerup',11,.75)
+      const second=await wait()
+      start=performance.now()
+      send('pointermove',10,.55)
+      const stale=await wait()
+      start=performance.now()
+      el.setPointerCapture=()=>{throw new DOMException('touch unavailable','NotFoundError')}
+      send('pointerdown',12,.3);send('pointerup',12,.3)
+      return [at,first,second,stale,await wait()]
+     }finally{delete el.setPointerCapture}
+    })
+    assert.deepEqual(positions.slice(1),[50,150,150,60])
+    console.log('PASS · rally, ignored and denied capture, stale move',positions)
+   }
    const direction=name==='rally'?'ArrowDown':'ArrowRight'
    await page.keyboard.down(direction)
    await page.keyboard.press('KeyP')
@@ -132,6 +171,30 @@ try{
  await page.keyboard.press('Escape')
  await modal.waitFor({state:'hidden'})
  await page.locator('#arcadeFile:focus').waitFor()
+ await page.setViewportSize({width:980,height:740})
+ await page.locator('#retro .shortcuts [data-command=note]').tap()
+ const pane=page.locator('#retro .retroWindow')
+ const [x,moved,stale,recovered]=await pane.evaluate(async panel=>{
+  const bar=panel.querySelector('header'),r=bar.getBoundingClientRect()
+  const send=(type,id,dx,target=bar)=>target.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerType:'touch',pointerId:id,buttons:type==='pointerup'?0:1,clientX:r.left+r.width*.5+dx,clientY:r.top+10}))
+  const position=()=>panel.offsetLeft
+  const first=position()
+  try{
+   bar.setPointerCapture=()=>{}
+   send('pointerdown',51,0);send('pointermove',51,36);send('pointerup',51,36,document.body)
+   const moved=position()
+   send('pointermove',51,-36)
+   const stale=position()
+   bar.setPointerCapture=()=>{throw new DOMException('No capture','NotFoundError')}
+   send('pointerdown',52,0);send('pointermove',52,-36,document.body);send('pointerup',52,-36,document.body)
+   return [first,moved,stale,position()]
+  }finally{delete bar.setPointerCapture}
+ })
+ assert.deepEqual([moved,stale,recovered],[x+36,x+36,x])
+ await page.keyboard.press('Escape')
+ await pane.waitFor({state:'hidden'})
+ await page.setViewportSize({width:390,height:844})
+ console.log('PASS · notepad release outside and drag without capture')
  await page.locator('#resumeFile').tap()
  await page.locator('#macCV[open]').waitFor()
  assert.deepEqual(issues,[])

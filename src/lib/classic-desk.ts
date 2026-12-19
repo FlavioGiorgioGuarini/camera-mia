@@ -7,6 +7,7 @@ import {trash} from './trash'
 import {diskWindow} from './disk'
 import {fx} from './audio'
 import {containTabOrder} from './focus-dialog'
+import {followPointer} from './follow-pointer'
 
 export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void){
  const desk=visit.querySelector<HTMLElement>('#retro')!
@@ -78,7 +79,8 @@ export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void
    heading.setAttribute('aria-expanded',String(!el.hidden))
   }
  }
- const centre=()=>{panel.style.removeProperty('left');panel.style.removeProperty('top')}
+ let endDrag:(()=>void)|undefined
+ const centre=()=>{endDrag?.();panel.style.removeProperty('left');panel.style.removeProperty('top')}
  function close(){panel.hidden=true;centre();app.focus({preventScroll:true})}
  function show(name:'about'|'info'|'note'|'clock'){
   for(const page of pages)page.hidden=page.dataset.app!==name
@@ -127,21 +129,19 @@ export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void
    if(active||!panel.hidden){e.preventDefault();e.stopPropagation();if(active){menu();active.focus()}else close()}
   }
  },{signal,capture:true})
- let drag:{id:number;x:number;y:number}|undefined
  header.addEventListener('pointerdown',e=>{
-  if((e.target as Element).closest('button')||e.button!==0)return
-  header.setPointerCapture(e.pointerId)
-  drag={id:e.pointerId,x:e.clientX-panel.offsetLeft,y:e.clientY-panel.offsetTop}
+  if(endDrag||(e.target as Element).closest('button')||e.button!==0)return
+  const x=e.clientX-panel.offsetLeft,y=e.clientY-panel.offsetTop
+  endDrag=followPointer(header,e,m=>{
+   if(panel.hidden||desk.hidden){endDrag?.();return}
+   const w=panel.offsetWidth/2,h=panel.offsetHeight/2
+   panel.style.left=Math.max(w,Math.min(desk.clientWidth-w,m.clientX-x))+'px'
+   panel.style.top=Math.max(h+desk.querySelector('.retroBar')!.clientHeight,Math.min(desk.clientHeight-h,m.clientY-y))+'px'
+  },()=>{endDrag=undefined})
  },{signal})
- header.addEventListener('pointermove',e=>{
-  if(!drag||drag.id!==e.pointerId)return
-  const w=panel.offsetWidth/2,h=panel.offsetHeight/2
-  panel.style.left=Math.max(w,Math.min(desk.clientWidth-w,e.clientX-drag.x))+'px'
-  panel.style.top=Math.max(h+desk.querySelector('.retroBar')!.clientHeight,Math.min(desk.clientHeight-h,e.clientY-drag.y))+'px'
- },{signal})
- header.addEventListener('lostpointercapture',()=>{drag=undefined},{signal})
  window.addEventListener('resize',centre,{signal})
  signal.addEventListener('abort',()=>{
+  endDrag?.()
   clearInterval(timer);menu();panel.hidden=true;desk.hidden=true;notes.value=''
  },{once:true})
  desk.hidden=false

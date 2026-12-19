@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {benchWords} from './rome-bench-words'
+import {followPointer} from '../follow-pointer'
 import {partLabel} from './rome-part-words'
 import {arcades} from './rome-diablo'
 import {explode} from './rome-explode'
@@ -121,15 +122,23 @@ export function workbench(w:World,car:T.Group,build:Build,back:string,engine:str
   {label:text.isolate,run:isolate},{label:engine,run:motorView},
   {label:text.reset,run:()=>{motor=false;pick(-1);spread(0);rot=.94;elevation=.32}},{label:back,run:close}]
  renderSelection()
- const fingers=new Map<number,{x:number,y:number}>()
+ const fingers=new Map<number,{x:number,y:number,cancel:()=>void}>()
+ function cancelDrag(){
+  for(const finger of fingers.values())finger.cancel()
+ }
  let distance=0
  surface.onpointerdown=e=>{
-  if(fingers.size>=2||e.button!==0)return
-  surface.setPointerCapture(e.pointerId)
-  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+  if(fingers.size>=2||fingers.has(e.pointerId)||e.button!==0)return
+  const {pointerId:id,clientX:x,clientY:y}=e
+  const cancel=followPointer(surface,e,move,up=>{
+   fingers.delete(id)
+   // A pinch, cancellation or release outside the part is never a pick.
+   if(up&&distance<=5&&Math.hypot(up.clientX-x,up.clientY-y)<=5)tap(up)
+  })
+  fingers.set(id,{x,y,cancel})
   distance=fingers.size===1?0:Infinity
  }
- surface.onpointermove=e=>{
+ function move(e:PointerEvent){
   const finger=fingers.get(e.pointerId)
   if(!finger)return
   const dx=e.clientX-finger.x,dy=e.clientY-finger.y
@@ -143,10 +152,9 @@ export function workbench(w:World,car:T.Group,build:Build,back:string,engine:str
   distance+=Math.hypot(dx,dy);rot+=dx*.009;elevation=clamp(elevation+dy*.008,-1.47,1.47)
   finger.x=e.clientX;finger.y=e.clientY
  }
- surface.onpointercancel=surface.onlostpointercapture=e=>{fingers.delete(e.pointerId)}
- surface.onpointerup=e=>{
-  if(!fingers.delete(e.pointerId)||distance>5)return
+ function tap(e:PointerEvent){
   const rect=surface.getBoundingClientRect()
+  if(!rect.width||!rect.height||e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)return
   ndc.set((e.clientX-rect.left)*2/rect.width-1,1-2*(e.clientY-rect.top)/rect.height)
   ray.setFromCamera(ndc,camera)
   const hit=ray.intersectObjects(choices.filter((m,i)=>m.visible&&(i<motorStart||factor>0)),false)[0]
@@ -224,6 +232,7 @@ export function workbench(w:World,car:T.Group,build:Build,back:string,engine:str
   }
  }
  function dispose(){
+  cancelDrag()
   observer.disconnect();camera.view=old.view
   page.remove()
   if(ui)delete ui.dataset.inspect
@@ -235,5 +244,5 @@ export function workbench(w:World,car:T.Group,build:Build,back:string,engine:str
   camera.position.copy(old.pos);camera.quaternion.copy(old.q);camera.fov=old.fov;camera.near=old.near;camera.updateProjectionMatrix()
  }
  tick(0)
- return {tick,key,dispose}
+ return {tick,key,cancelDrag,dispose}
 }
