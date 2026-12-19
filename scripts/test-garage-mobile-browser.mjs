@@ -212,10 +212,24 @@ try{
    return original.call(window,url,options)
   }
  })
- await option(5).tap()
- await page.waitForFunction(()=>window.trackRequests===1,null,{timeout:10000})
- await option(6).tap()
- assert.equal(await page.evaluate(()=>window.cancelledTracks),1)
+ // The score has a five-second offline fallback. Several composited
+ // frames for locator stability can outlast that window on a software
+ // GPU. Check the real touch target and send exactly one tap immediately.
+ async function interruptTrack(request,choice){
+  await option(5).tap()
+  const point=await page.waitForFunction(({request,choice})=>{
+   if(window.trackRequests!==request)return false
+   const b=document.querySelectorAll('.cr-choices button')[choice-1]
+   if(!b||b.disabled)throw Error('Missing garage action while loading audio')
+   const box=b.getBoundingClientRect(),x=box.left+box.width/2,y=box.top+box.height/2
+   if(!b.contains(document.elementFromPoint(x,y)))throw Error('Garage action obstructed: '+b.textContent)
+   return {x,y}
+  },{request,choice},{polling:25,timeout:10000})
+  const {x,y}=await point.jsonValue()
+  await page.touchscreen.tap(x,y)
+  assert.equal(await page.evaluate(()=>window.cancelledTracks),request)
+ }
+ await interruptTrack(1,6)
  await objective.filter({hasText:'GARAGE'}).waitFor()
  await page.waitForFunction(()=>window.stockSheets()===1,null,{timeout:10000})
  // A valid tap should not require pointer capture or a stable viewport.
@@ -234,11 +248,8 @@ try{
  await option(3).tap()
  assert.equal(await page.evaluate(()=>window.stockSheets()),0,'shop atlas on second descent')
  await option(4).tap()
- await option(5).tap()
- await page.waitForFunction(()=>window.trackRequests===2,null,{timeout:10000})
- await option(7).tap()
+ await interruptTrack(2,7)
  await page.locator('.rm-orbit').waitFor()
- assert.equal(await page.evaluate(()=>window.cancelledTracks),2)
  await page.keyboard.press('Digit6')
  await page.locator('.rm-orbit').waitFor({state:'detached'})
  await option(5).tap()
