@@ -17,22 +17,60 @@ function pursuit(ctx:AudioContext,bus:GainNode){
  muffler.connect(pan).connect(gain).connect(bus)
  pulse.type='triangle';level.gain.value=0
  pulse.connect(level).connect(muffler);pulse.start()
- let stamp=-1
+ const started=ctx.currentTime
+ let stamp=-1,epoch=0,next=-1,hz=-1,amplitude=-1
+ function point(at:number,phase:number,near:number,alarm:number){
+  const beat=Math.max(0,1-Math.abs(phase-.1)*11,.62-Math.abs(phase-.28)*7)
+  const pitch=63+12*near+19*beat,volume=alarm*(.085+.37*beat)
+  // An unchanged setTargetAtTime would continue the same exponential.
+  if(pitch!==hz)pulse.frequency.setTargetAtTime(pitch,at,.033)
+  if(volume!==amplitude)level.gain.setTargetAtTime(volume,at,.04)
+  hz=pitch;amplitude=volume
+ }
+ // One heartbeat spans 28 control points. Queue two frames ahead of a
+ // 30 Hz display so the render loop never has to sample a narrow peak.
+ function heartbeat(now:number,time:number,near:number,alarm:number){
+  const reset=Math.abs(now-time-epoch)>.075||epoch+next*.03<now-.005
+  if(next>=0&&(!alarm||reset)){
+   pulse.frequency.cancelScheduledValues?.(now)
+   level.gain.cancelScheduledValues?.(now)
+   next=hz=amplitude=-1
+   if(!alarm)level.gain.setTargetAtTime(0,now,.04)
+  }
+  if(!alarm)return
+  if(next<0){
+   epoch=now-time
+   point(now,time%.84,near,alarm)
+   next=Math.floor(time/.03+1e-6)+1
+  }
+  while(epoch+next*.03<=now+.075){
+   point(Math.max(now,epoch+next*.03),next%28*.03,near,alarm)
+   next++
+  }
+ }
  return {
   input:muffler,
   follow(x:number,z:number,alarm:number,time:number){
    const now=ctx.currentTime
-   if(now-stamp<1/30)return
-   stamp=now
    const distance=Math.max(1,Math.hypot(x,z)),near=Math.max(0,1-distance/46)
-   pan.pan.setTargetAtTime(Math.max(-.92,Math.min(.92,1.85*x/distance)),now,.055)
-   gain.gain.setTargetAtTime(.42+.58*near,now,.08)
-   muffler.frequency.setTargetAtTime(460+3500*near*near,now,.08)
-   // A double thump on the active game clock, swelling as the jaws spread.
-   const phase=time%.84
-   const beat=Math.max(0,1-Math.abs(phase-.1)*11,.62-Math.abs(phase-.28)*7)
-   pulse.frequency.setTargetAtTime(63+12*near+19*beat,now,.033)
-   level.gain.setTargetAtTime(alarm*(.085+.37*beat),now,.04)
+   // Start in the bass register even if the alarm is initially silent.
+   if(stamp<0)pulse.frequency.setValueAtTime(63+12*near,now)
+   heartbeat(now,time,near,alarm)
+   const bucket=Math.floor((now-started)*30+.5)
+   if(bucket===stamp)return
+   const side=Math.max(-.92,Math.min(.92,1.85*x/distance))
+   const volume=.42+.58*near,cutoff=460+3500*near*near
+   // Enter or resume at the actual bearing, then smooth subsequent motion.
+   if(stamp<0){
+    pan.pan.setValueAtTime(side,now)
+    gain.gain.setValueAtTime(volume,now)
+    muffler.frequency.setValueAtTime(cutoff,now)
+   }else{
+    pan.pan.setTargetAtTime(side,now,.055)
+    gain.gain.setTargetAtTime(volume,now,.08)
+    muffler.frequency.setTargetAtTime(cutoff,now,.08)
+   }
+   stamp=bucket
   },
   dispose(){
    pulse.stop();pulse.disconnect();level.disconnect()
@@ -50,6 +88,9 @@ export function abyssAudio(signal:AbortSignal){
  const sounds=new Set<AudioScheduledSourceNode>()
  let creature:ReturnType<typeof pursuit>|undefined,noiseBuffer:AudioBuffer|undefined
  const calls:Partial<Record<'roar'|'sink',AudioBuffer>>={}
+ type Cry={buffer:AudioBuffer;offset:number;stamp:number;node?:AudioBufferSourceNode;rise?:GainNode}
+ const cries=new Set<Cry>()
+ const pose={x:0,z:-46,alarm:0,time:0}
  // Split the two renders across idle periods. A fast entry can still
  // request the missing buffer synchronously and never misses a cue.
  function warmCall(event:'roar'|'sink'){
@@ -91,19 +132,47 @@ export function abyssAudio(signal:AbortSignal){
  prime()
  function follow(x:number,z:number,alarm:number,time:number){
   if(!fx||signal.aborted||paused||!live)return
+  pose.x=x;pose.z=z;pose.alarm=alarm;pose.time=time
   creature??=pursuit(fx.ctx,fx.bus)
   creature.follow(x,z,alarm,time)
+ }
+ // Keep an independent read head for each overlapping call. The stereo
+ // score and the short weapon / impact transients have separate lifetimes.
+ function speak(cry:Cry){
+  if(!fx||signal.aborted||paused)return
+  const {ctx,bus}=fx
+  const node=ctx.createBufferSource()
+  cry.node=node;cry.stamp=ctx.currentTime
+  node.buffer=cry.buffer
+  const destination=creature?.input??bus
+  // The read head can land on a non-zero sample. Ease in just the
+  // resumed fragment, keeping the attack of a new call intact.
+  const rise=cry.rise=cry.offset>0?ctx.createGain():undefined
+  if(rise){
+   rise.gain.setValueAtTime(0,cry.stamp)
+   rise.gain.linearRampToValueAtTime(1,cry.stamp+.006)
+   node.connect(rise).connect(destination)
+  }else node.connect(destination)
+  node.onended=()=>{node.disconnect();rise?.disconnect();if(cry.node===node)cries.delete(cry)}
+  node.start(cry.stamp,cry.offset)
+ }
+ function holdCalls(){
+  for(const cry of cries){
+   const node=cry.node
+   if(!node||!fx)continue
+   cry.offset+=Math.max(0,fx.ctx.currentTime-cry.stamp)
+   cry.node=undefined;node.onended=null
+   node.stop();node.disconnect();cry.rise?.disconnect()
+   if(cry.offset>=cry.buffer.duration)cries.delete(cry)
+  }
  }
  function sound(event:keyof typeof effects|'roar'|'sink',side=0){
   if(!fx||signal.aborted||paused)return
   const {ctx,bus}=fx
   if(event==='roar'||event==='sink'){
-   const call=ctx.createBufferSource()
-   call.buffer=calls[event]??=leviathanCall(ctx,event==='sink')
-   call.connect(creature?.input??bus)
-   sounds.add(call)
-   call.onended=()=>{sounds.delete(call);call.disconnect()}
-   call.start()
+   const buffer=calls[event]??=leviathanCall(ctx,event==='sink')
+   const cry={buffer,stamp:0,offset:0}
+   cries.add(cry);speak(cry)
    return
   }
   const [hz,end,d,len,noise]=effects[event]
@@ -142,12 +211,22 @@ export function abyssAudio(signal:AbortSignal){
   }
  }
  function pause(on:boolean){
+  if(paused===on)return
   paused=on
-  if(on){silence();for(const n of sounds)n.stop();creature?.dispose();creature=undefined}
-  else{prime();play()}
+  if(on){
+   silence();holdCalls()
+   for(const n of sounds)n.stop()
+   creature?.dispose();creature=undefined
+  }else if(!signal.aborted){
+   if(cries.size){
+    follow(pose.x,pose.z,pose.alarm,pose.time)
+    for(const cry of cries)speak(cry)
+   }
+   prime();play()
+  }
  }
  signal.addEventListener('abort',()=>{
-  pause(true);track=undefined;noiseBuffer=undefined
+  pause(true);cries.clear();track=undefined;noiseBuffer=undefined
   delete calls.roar;delete calls.sink
   if(restore&&!playing())toggle()
  },{once:true})

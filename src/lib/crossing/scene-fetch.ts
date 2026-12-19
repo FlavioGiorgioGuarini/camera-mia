@@ -8,7 +8,20 @@ export async function sceneFetch(url:string,init:RequestInit&{signal:AbortSignal
  init.signal.throwIfAborted()
  requested.add(url)
  const claim=pending.get(url)
- if(claim&&init.cache!=='reload')return claim(init.signal)
+ if(claim&&init.cache!=='reload'){
+  try{
+   const response=await claim(init.signal)
+   // A transfer can precede the speculative request's headers. Give the
+   // scene its ordinary request only if that speculation failed transiently.
+   if(![408,500,502,503,504].includes(response.status)||response.headers.has('Retry-After'))return response
+   void response.body?.cancel().catch(()=>{})
+  }catch(error){
+   // The prefetch has its own stall timer. A cancelled scene, however,
+   // must never start another transfer, even on a simultaneous timeout.
+   if(!(error instanceof TypeError||error instanceof DOMException&&error.name==='AbortError'))throw error
+  }
+  init.signal.throwIfAborted()
+ }
  return fetch(url,init)
 }
 

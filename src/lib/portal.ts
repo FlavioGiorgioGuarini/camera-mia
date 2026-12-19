@@ -32,6 +32,46 @@ float weather(vec2 p){
  #endif
  return f;
 }
+// The distant signal boat glimpsed here becomes the second skiff of the
+// prologue. Work in its own coordinates so hull, rigging and lamp roll
+// together. Only the water below the hull carries its broken reflection.
+vec3 signalBoat(vec2 p,vec3 view,float pixel){
+ vec2 q=(p-vec2(.082,-.014))/.024;
+ if(abs(q.x)>2.35||abs(q.y)>3.82)return view;
+ float swell=1.73*time+.2;
+ float roll=.077*sin(swell)+.036*sin(time*2.35);
+ float crest=.109*sin(swell-.91);
+ float waterline=q.y-crest;
+ q.y=waterline;
+ q=mat2(1.,-roll,roll,1.)*q;
+ float aa=clamp(pixel/.024,.018,.38);
+ float edge=abs(q.x)/1.71;
+ float top=.23+.22*edge*edge;
+ float cut=waterline+.047*sin(4.5*q.x+time*2.1);
+ float hull=max(edge+.16*(top-q.y)-1.,q.y-top);
+ float stay=abs(abs(q.x)-.96*(2.13-q.y));
+ float mast=min(abs(q.x)-.035,stay-.017);
+ float rig=max(mast,max(-q.y,q.y-2.27));
+ float cloth=max(max(q.x+.052,-1.46-q.x),max(.36-q.y,q.y-2.031-1.08*q.x));
+ vec3 sail=vec3(.043,.075,.103)*(.93+.26*sin(q.x*4.+time));
+ view=mix(view,sail,1.-smoothstep(-aa,aa,cloth));
+ vec2 bulb=q-vec2(0.,2.4);
+ float lamp=max(abs(bulb.x)-.156,abs(bulb.y)-.226);
+ float solid=min(min(rig,lamp),hull);
+ float afloat=smoothstep(-aa,aa,cut);
+ view=mix(view,vec3(.009,.015,.022),(1.-smoothstep(-aa,aa,solid))*afloat);
+ float halo=dot(bulb,bulb);
+ float pulse=.89+.11*sin(time*1.1);
+ vec3 light=vec3(1.,.51,.157)*pulse;
+ view+=light*(3.3*exp(-halo/(.019+aa*aa))+.24*exp(-halo*3.1));
+ if(cut<0.){
+  float wave=noise2(vec2(q.x*2.,waterline*8.+time*1.72));
+  float shimmer=abs(q.x+.52*(wave-.5)+roll*2.4);
+  view+=light*(.28+wave)*exp(-shimmer*4.6+cut*.75)*smoothstep(.41,.78,wave)
+    *smoothstep(-3.82,-2.61,waterline);
+ }
+ return view;
+}
 vec3 passage(vec2 p){
  float t=time*.12;
  float h=p.y;
@@ -112,7 +152,8 @@ void main(){
   // is strongest next to the curled lip and settles towards the centre.
   vec2 vista=p*.29+dir.xy/max(.43,-dir.z)*.59+vec2(0.,.022)+slope2*(.006+.066*smoothstep(-.18,.0,rim));
   float window=1.-smoothstep(.64,.92,dive);
-  vec3 horizon=passage(vista);
+  float pixel=max(length(dFdx(vista)),length(dFdy(vista)));
+  vec3 horizon=signalBoat(vista,passage(vista),pixel);
   float mask=1.-smoothstep(-.065,.001,rim);
   color=mix(metal,horizon,window*mask);
   color+=window*ice*(.21*exp(-abs(rim)*12.)+1.6*exp(-abs(rim)*127.));

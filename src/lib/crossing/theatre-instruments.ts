@@ -135,6 +135,17 @@ export function bowed(high:boolean,solo=false){
 export const fluteLip=.148,lipDepth=.016,mouthCup=.013,buttons=.073
 export const drumScale=1.26,headHeight=.848,feltRadius=.027,stickLength=.41
 
+// Share the footprint with the stage shadows. Shearing a vertical taper
+// gives the brace a flat sole instead of balancing it on a skewed cap.
+export const tripod=Array.from({length:3},(_,i)=>[.153*cos(i*2*PI/3),.153*sin(i*2*PI/3)])
+export const kettleFeet=[[.32,0],[0,.32],[-.32,0],[0,-.32]]
+export const pianoX=-4.52,pianoZ=-14.63,pianoFeet=[[.25,.586],[.25,-.59],[2.25,-.376]]
+function brace(p:Plate,x:number,z:number,h:number,inset:number,r:number){
+ const leg=new T.CylinderGeometry(r,r*1.52,h,6)
+ leg.applyMatrix4(new T.Matrix4().makeShear(0,0,-x*inset/h,-z*inset/h,0,0))
+ p.put(leg,black,0,x*(1-inset*.5),h*.5,z*(1-inset*.5))
+}
+
 // One shared metallic finish. The wooden barrel, the reed and the skin
 // stay matte while the curved tubes catch the light of the stage rails.
 export function windFinish(){
@@ -202,8 +213,8 @@ export function wind(kind:'horn'|'flute'|'reed'|'drum',high:boolean){
    const x=cos(PI*j/4),z=sin(PI*j/4)
    p.tube([x*.315,.545,z*.315],[x*.369,.842,z*.369],.009,iron,0,.009,5)
    p.tube([x*.369,.827,z*.369],[x*.369,.86,z*.369],.016,glint,0,.012,5)
-   if(!(j%2))p.tube([x*.32,0,z*.32],[x*.244,.447,z*.244],.013,black,0,.013,6)
   }
+  for(const [x,z] of kettleFeet)brace(p,x,z,.447,.076/.32,.013)
  }else{
   const flute=kind==='flute',dir=flute?1:-1
   if(flute){
@@ -234,7 +245,7 @@ export function wind(kind:'horn'|'flute'|'reed'|'drum',high:boolean){
 export function stand(high:boolean){
  const b=new Plate()
  b.tube([0,0,0],[0,.847,0],.013,iron)
- for(let i=0;i<3;i++)b.tube([cos(i*2*PI/3)*.153,.016,sin(i*2*PI/3)*.153],[0,.16,0],.01,black)
+ for(const [x,z] of tripod)brace(b,x,z,.16,1,.011)
  b.put(new T.BoxGeometry(.417,.315,.014),black,0,0,.9,0,.37)
  b.box(0,.751,-.086,.416,.012,.069,iron)
  for(const s of [-1,1]){
@@ -324,7 +335,7 @@ function pianoCase(body:Plate){
 export function grand(parent:T.Group,high:boolean){
  const body=new Plate(),path=new T.Shape(),origin=new T.Group()
  origin.name='Pianoforte · lacca nera'
- origin.position.set(-4.52,pit,-14.63);parent.add(origin)
+ origin.position.set(pianoX,pit,pianoZ);parent.add(origin)
  path.moveTo(.23,-.716);path.lineTo(2.28,-.716)
  path.bezierCurveTo(2.82,-.716,2.89,.205,2.19,.246)
  path.bezierCurveTo(1.33,.226,1.26,.716,.815,.716)
@@ -342,7 +353,7 @@ export function grand(parent:T.Group,high:boolean){
   body.box(.118,.768,s*.666,.282,.211,.085,lacquerTint,lacquer)
   body.box(.13,.852,s*.709,.29,.012,.013,brass)
  }
- for(const [x,z] of [[.25,.586],[.25,-.59],[2.25,-.376]]){
+ for(const [x,z] of pianoFeet){
   body.tube([x,.07,z],[x,.691,z],.05,lacquerTint,lacquer,.097,8)
   body.tube([x,.018,z],[x,.099,z],.059,brass)
   body.oval(x,.031,z,.053,.031,.053,iron)

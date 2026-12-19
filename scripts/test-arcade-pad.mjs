@@ -29,7 +29,9 @@ class Element extends EventTarget{
  replaceChildren(){if(this.contains(document.activeElement))document.activeElement=document.body;this.children=[]}
  contains(node){return node===this||this.children.some(n=>n.contains(node))}
  remove(){}
- focus(){document.activeElement=this}
+ get parentElement(){return this.parent}
+ focus(){document.activeElement=this;this.onfocus?.()}
+ scrollIntoView(options){assert.equal(options.block,'nearest');this.revealed=true}
  click(){if(!this.disabled)this.onclick?.({detail:0})}
  hasAttribute(name){return name==='data-studio-pad'&&'studioPad' in this.dataset}
  setAttribute(name,value){this.attrs[name]=value}
@@ -136,6 +138,52 @@ assert.equal(focused().attrs['aria-pressed'],'false')
 focused().click()
 pile(1)[0].click()
 assert.deepEqual(cards.piles[1],[25,11,23,9])
+// Six hidden cards and a complete alternating run in one compact column.
+const run=Array.from({length:13},(_,i)=>12-i+13*(i%2))
+const neighbour=run.map(n=>n+26)
+const rest=Array.from({length:52},(_,i)=>i).filter(i=>!run.includes(i)&&!neighbour.includes(i))
+cards.piles=Array.from({length:13},()=>[])
+cards.hidden[6]=6
+cards.piles[5]=neighbour
+cards.piles[6]=rest.splice(0,6).concat(run)
+cards.piles[stock]=rest
+pile(stock)[0].click()
+assert.equal(pile(6).length,19)
+const head=pile(6)[6],next=pile(6)[7]
+assert(pile(6).every(card=>!card.style.top),'playable cards must use separate rows')
+const navigate=key=>{
+ const event=Object.assign(new Event('keydown',{cancelable:true}),{key})
+ board.dispatchEvent(event)
+ assert(event.defaultPrevented)
+}
+head.focus();navigate('End')
+assert.equal(focused(),pile(6).at(-1))
+assert(focused().revealed)
+navigate('ArrowUp')
+assert.equal(focused(),pile(6).at(-2))
+navigate('Home');assert.equal(focused(),head)
+navigate('ArrowDown');assert.equal(focused(),next)
+tap(13);assert.equal(focused(),pile(6)[8])
+const selected=pile(6)[12]
+selected.parent.scrollTop=96
+pile(5)[0].parent.scrollTop=128
+selected.click()
+assert.equal(focused(),pile(6)[12])
+assert.equal(focused().parent.scrollTop,96)
+assert.equal(pile(5)[0].parent.scrollTop,128)
+assert(focused().revealed)
+pile(6)[6].click()
+pile(0)[0].click()
+assert.deepEqual(cards.piles[0],run)
+assert.equal(cards.hidden[6],5)
+assert.equal(focused(),pile(0).at(-1))
+tap(2)
+assert.deepEqual(cards.piles[6].slice(6),run)
+assert.equal(cards.hidden[6],6)
+assert.equal(new Set(cards.piles.flat()).size,52)
+assert.equal(cards.score,0)
+console.log('PASS · 19-card tableau, independent scrolling, keyboard and controller focus, 13-card move and undo')
+cards.hidden.fill(0)
 // Last draw, win, undo by button, win again, undo by controller.
 cards.piles=Array.from({length:13},()=>[])
 for(let i=0;i<51;i++)cards.piles[7+Math.floor(i/13)].push(i)

@@ -60,11 +60,20 @@ await page.evaluate(async()=>{
    gl.readPixels(100,160,220,420,gl.RGBA,gl.UNSIGNED_BYTE,px)
    const colors=new Set()
    for(let p=0;p<px.length;p+=28)colors.add((px[p]<<16)|(px[p+1]<<8)|px[p+2])
-   return [gl.getError(),r.info.render.calls,r.info.render.triangles,colors.size]
+   // In the first straight-on view the skiff rides just right of the sun.
+   // Bound the contrast between its light and its hull, not exact pixels.
+   let beacon=0,hull=0
+   if(i===0)for(let y=347;y<380;y++)for(let x=238;x<=252;x++){
+    const o=((579-y)*220+x-100)*4
+    if(y<358&&px[o]>200&&px[o]-px[o+2]>22)beacon++
+    if(y>=371&&px[o]<90&&px[o+2]<102)hull++
+   }
+   return [gl.getError(),r.info.render.calls,r.info.render.triangles,colors.size,beacon,hull]
  }
 })
 for (let i=0;i<3;i++){
- const [code,calls,triangles,colors]=await page.evaluate(i=>window.draw(i),i)
+ const [code,calls,triangles,colors,beacon,hull]=await page.evaluate(i=>window.draw(i),i)
+ if(i===0)assert(beacon>=3&&hull>=4,'missing skiff or lantern')
  assert.equal(code,0)
  assert(calls>0&&calls<=3,'portal draw budget')
  assert(triangles>0&&triangles<=(i===1?12000:42000),'portal topology budget')

@@ -182,3 +182,48 @@ globalThis.fetch=async()=>new Response('new')
 assert.equal(await (await sceneFetch('cancel.glb',{signal})).text(),'new')
 await assert.rejects(aborting,{name:'AbortError'})
 console.log('PASS · one GET before headers and mid-stream, full contents, transfer ownership, cancel, HTTP failure and cache release')
+
+// A speculative request must not consume the real scene's first attempt.
+// Simulate failure after transfer of ownership but before response headers.
+for(const reason of ['offline','timeout','cancel','503','busy','404','still-down']){
+ const url='crossing/handoff-'+reason+'.mp3'
+ const buyer=new AbortController(),owner=new AbortController()
+ const attempts=[]
+ let settle,disposed=0
+ globalThis.fetch=async (key,init)=>{
+  assert.equal(key,url)
+  attempts.push(init.priority)
+  if(attempts.length===1)return new Promise((resolve,reject)=>{
+   settle=()=>{
+    if(reason==='offline')reject(new TypeError('Connection reset'))
+    else if(reason==='timeout')reject(new DOMException('Timed out','AbortError'))
+    else if(reason==='cancel'){buyer.abort();reject(buyer.signal.reason)}
+    else resolve(new Response(new ReadableStream({cancel(){disposed++}}),{
+     status:reason==='404'?404:503,headers:reason==='busy'?{'Retry-After':'30'}:{}
+    }))
+   }
+  })
+  assert.equal(init.signal,buyer.signal)
+  return new Response('fresh',{status:reason==='still-down'?503:200})
+ }
+ const preload=primeScene(url,owner.signal)
+ const real=sceneFetch(url,{signal:buyer.signal,priority:'high'})
+ owner.abort()
+ settle()
+ const [bg,fg]=await Promise.allSettled([preload,real])
+ if(reason==='cancel'){
+  assert.equal(fg.status,'rejected');assert.equal(fg.reason.name,'AbortError')
+  assert.deepEqual(attempts,['low'])
+ }else if(reason==='busy'||reason==='404'){
+  assert.equal(fg.value.status,reason==='404'?404:503)
+  assert.deepEqual(attempts,['low'])
+  assert.equal(disposed,0)
+  await fg.value.body.cancel()
+ }else{
+  assert.deepEqual(attempts,['low','high'],reason)
+  assert.equal(fg.value.status,reason==='still-down'?503:200)
+  assert.equal(await fg.value.text(),'fresh')
+  assert.equal(disposed,bg.status==='fulfilled'?1:0)
+ }
+}
+console.log('PASS · only one foreground attempt after a failed handoff, respecting cancellation and Retry-After')

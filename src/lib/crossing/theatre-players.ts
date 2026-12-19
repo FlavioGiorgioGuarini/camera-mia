@@ -2,7 +2,8 @@ import * as T from 'three'
 import {Plate} from './club-print.ts'
 import {contact} from './theatre-ornaments.ts'
 import {actionAt,bowed,carved,grand,noteZ,pit,podium,stand,wind,rise,stringX,stringZ,wireRadius,
- windFinish,fluteLip,lipDepth,mouthCup,buttons,drumScale,headHeight,feltRadius,stickLength} from './theatre-instruments.ts'
+ windFinish,fluteLip,lipDepth,mouthCup,buttons,drumScale,headHeight,feltRadius,stickLength,
+ tripod,kettleFeet,pianoX,pianoZ,pianoFeet} from './theatre-instruments.ts'
 import {codaStart,pianoNote,quarter} from './theatre-score.ts'
 import {flavioMark,type TheatreCue} from './theatre-cues.ts'
 import {flavioPortrait,readerEyes,readerHead} from './theatre-portrait.ts'
@@ -643,7 +644,14 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const tiers=new Plate()
  for(let row=0;row<4;row++){
   const y=row*.175,z=-16.31-row*1.302
-  if(row)tiers.box(0,y/2,z+.142,14.18,y,1.302,0x62392b)
+  if(row){
+   // The staggered desks reach 0.88 m forward. Leave the chair feet of
+   // the next row clear of the fascia and extend the last tread backstage.
+   const front=z+.914,depth=row===3?1.54:1.302
+   tiers.box(0,y/2,front-depth/2,14.18,y,depth,0x62392b)
+   tiers.box(0,y-.027,front,14.18,.05,.012,0x40241d)
+   tiers.box(0,y-.012,front+.006,14.18,.006,.003,0xb47c43)
+  }
   for(let j=0;j<=10;j++){
    const x=(j-5)*1.26
    const role:Role=row<2?(x<2?'violin':x>5?'bass':'cello'):
@@ -659,7 +667,6 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const desks=batch('Leggii',stand(high),n,stage,satin,false)
  const legs=[false,true].map(a=>batch('Pantaloni e scarpe',lower(a),n*2,cast,satin,false))
  const pins=batch('Puntali',new T.CylinderGeometry(.006,.006,1,6),n,stage,warm,false)
- const seats=batch('Ombra di contatto',new T.PlaneGeometry(1,1).rotateX(-PI/2),n*3,stage,contact(scene),false)
  const alloy=windFinish(),skinY=drumScale*headHeight
  const percussion=batch('Timpani',wind('drum',high),4,stage,alloy,false)
  for(const p of players){
@@ -671,9 +678,37 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
    const height=lift?.562:.219
    place(pins,space,0,height/2,lift?.314:.418,0,0,0,1,height,1,0x88868b)
   }
-  place(seats,space,0,.006,.07,0,0,0,1.04,1,1.1)
  }
- // Keep the seat shadows in tour mode. Only the shoe contacts disappear.
+ // Use one existing batch for all contacts. Put permanent objects first so
+ // an empty-house tour can hide the performers by changing the count alone.
+ const fixtures=desks.count*(1+tripod.length)+percussion.count*(1+kettleFeet.length)+pins.count+pianoFeet.length+2
+ const seats=batch('Ombra di contatto',new T.PlaneGeometry(1,1).rotateX(-PI/2),n*3+fixtures,stage,contact(scene),false)
+ const footprint=new T.Matrix4()
+ function shade(space:T.Matrix4,x:number,z:number,width:number,depth=width){
+  place(seats,space,x,.004,z,0,0,0,width,1,depth)
+ }
+ for(let i=0;i<desks.count;i++){
+  desks.getMatrixAt(i,footprint)
+  shade(footprint,0,0,.205)
+  for(const [x,z] of tripod)shade(footprint,x,z,.088)
+ }
+ for(let i=0;i<percussion.count;i++){
+  percussion.getMatrixAt(i,footprint)
+  shade(footprint,0,0,.82,.657)
+  for(const [x,z] of kettleFeet)shade(footprint,x,z,.11)
+ }
+ const ferrule=new T.Vector3()
+ for(let i=0;i<pins.count;i++){
+  pins.getMatrixAt(i,footprint)
+  footprint.makeTranslation(ferrule.set(0,-.5,0).applyMatrix4(footprint))
+  shade(footprint,0,0,.111)
+ }
+ const casework=at(pianoX,pit,pianoZ)
+ shade(casework,.495,0,1.48,1.82);shade(casework,1.65,-.205,2.38,1.22)
+ for(const [x,z] of pianoFeet)shade(casework,x,z,.32)
+ for(const {space,lift} of players)if(!lift)shade(space,0,.07,1.04,1.1)
+ const empty=seats.count
+ for(const {space,lift} of players)if(lift)shade(space,0,.02,.72,.68)
  for(const {space,lift,role} of players)for(const s of [-1,1]){
   // The cello tilts towards +X about its endpin. Open the corresponding
   // knee further so both kneecaps rest against the ribs of the lower bout.
@@ -683,6 +718,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
   place(legs[Number(!!lift)],space,x,0,z,0,yaw)
   place(seats,space,x+r*sin(yaw),.009,z+r*cos(yaw),0,yaw,0,.26,1,.48)
  }
+ const occupied=seats.count
  podium(stage,polished)
  const piano=grand(stage,high)
  const shells=batch('Vestiti di scena',jacket(high),n)
@@ -770,7 +806,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  return (seconds:number,phase:string,age:number,visible:boolean,cue?:TheatreCue,voice=0,view?:T.Frustum,timbre=0)=>{
   flavio(cue,age,voice,timbre)
   cast.visible=visible
-  seats.count=visible?n*3:n
+  seats.count=visible?occupied:empty
   const returning=phase==='resolve'
   const alarm=phase==='alarm',playing=phase==='concert'||returning&&age>=codaStart
   const frozen=phase==='stand'||phase==='centre'||alarm

@@ -109,6 +109,19 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
    board.setAttribute('role','group')
    board.setAttribute('aria-label',words[id+1])
    board.setAttribute('aria-describedby',help.id)
+   // Keep Tab available for moving between piles and the game controls.
+   // Within a tall run skip the covered cards and reveal the new focus.
+   board.addEventListener('keydown',e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey||!['ArrowUp','ArrowDown','Home','End'].includes(e.key))return
+    const active=document.activeElement as HTMLElement|null,col=active?.parentElement
+    if(!active||!col||Number(col.dataset.pile)>=7)return
+    const row=Array.from(col.querySelectorAll<HTMLElement>('button:enabled'))
+    const i=row.indexOf(active)
+    if(i<0)return
+    e.preventDefault()
+    const target=e.key==='Home'?0:e.key==='End'?row.length-1:i+(e.key==='ArrowDown'?1:-1)
+    row[target]?.focus()
+   },{signal})
    const back=button(controls,'arc-undo','↶ '+undo,()=>{cards.undo();deal()})
    bindArcadeInput(panel,signal,p=>{
     if(typeof p==='string')return false
@@ -118,6 +131,7 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
    })
    function deal(focus?:number,focusAt?:number){
     const oldFocus=document.activeElement
+    const offsets=Array.from(board.children,col=>col.scrollTop)
     board.replaceChildren()
     board.inert=!!cards.result
     // Undoing a winning move reopens the board, including keyboard input.
@@ -130,15 +144,13 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
      const stack=cards.piles[pile],face=pile<7?cards.hidden[pile]:stack.length-1
      const dest=cards.accepts(pile)
      if(dest)col.classList.add('arc-valid')
-     const step=Math.min(12,75/Math.max(1,stack.length-1))
      for(let i=pile<7?0:Math.max(0,stack.length-1);i<Math.max(1,stack.length);i++){
       const n=stack[i],isStock=pile===stock
       const blank=n===undefined
       const caption=isStock?(blank?'↻':String(stack.length)):blank?(pile<7?'K':pile===waste?'–':suits[pile-7]):ranks[rank(n)]+suits[suit(n)]
       const depth=i
       if(i<face&&pile<7){
-       const hidden=add(col,'div','arc-card arc-shut')
-       hidden.style.top=i*step+'%';continue
+       add(col,'div','arc-card arc-shut');continue
       }
       const key=button(col,'arc-card',caption,()=>{
        if(signal.aborted||cards.result)return
@@ -147,7 +159,7 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
        if(cards.moves!==before&&!cards.result)beep(412)
        deal(pile,cards.moves===before?depth:undefined)
       })
-      if(pile<7)key.style.top=i*step+'%'
+      if(pile<7)key.onfocus=()=>key.scrollIntoView({block:'nearest',inline:'nearest'})
       if(isStock){
        key.setAttribute('aria-label',blank?recycle+' · '+cards.piles[waste].length:draw+' · '+stack.length)
        if(!blank)key.classList.add('arc-stock')
@@ -169,6 +181,14 @@ export function mountArcade(app:HTMLElement,lang:string,life:AbortSignal,sound:(
       // move puts focus on the new top card of the destination.
       if(pile===focus&&!key.disabled&&(focusAt===undefined||focusAt===depth))toFocus=key
      }
+    }
+    // A redraw replaces all columns. Restore each independently, exposing
+    // the receiving card of a legal destination even in a long pile.
+    for(let i=0;i<order.length;i++){
+     if(order[i]>=7)continue
+     const col=board.children[i]
+     if(cards.accepts(order[i]))col.scrollTop=col.scrollHeight
+     else if(offsets[i])col.scrollTop=offsets[i]
     }
     back.disabled=!cards.history.length
     showScore()

@@ -35,6 +35,35 @@ try{
    assert.equal(await draw.textContent(),'23')
    await modal.locator('.arc-undo').tap()
    assert.equal(await draw.textContent(),'24')
+   const col=modal.locator('[data-pile="6"]')
+   // Stress the layout without editing a deal or forcing a seeded game.
+   // The move rules and undo on a complete run are tested in Node.
+   await col.evaluate(c=>{
+    const top=c.querySelector('button')
+    for(let i=0;i<12;i++){
+     const clone=top.cloneNode(true)
+     clone.querySelector('span')?.remove()
+     top.before(clone)
+    }
+   })
+   const cards=col.locator('button')
+   for(const [width,height] of [[320,568],[568,320]]){
+    await page.setViewportSize({width,height})
+    await cards.first().focus()
+    await page.keyboard.press('End')
+    const state=await col.evaluate(c=>{
+     const row=Array.from(c.querySelectorAll('button'))
+     return [Math.min(...row.map(b=>b.getBoundingClientRect().height)),c.scrollTop,
+       row.at(-1)===document.activeElement,c.scrollHeight>c.clientHeight,
+       row.at(-1).getBoundingClientRect().bottom-c.getBoundingClientRect().bottom]
+    })
+    assert(state[0]>=24&&state[1]>0&&state[2]&&state[3]&&state[4]<1.1,JSON.stringify(state))
+    await page.keyboard.press('Home')
+    assert(await cards.first().evaluate(b=>b===document.activeElement&&b.getBoundingClientRect().top>=b.parentElement.getBoundingClientRect().top-1))
+   }
+   await cards.last().tap()
+   assert.equal(await cards.last().getAttribute('aria-pressed'),'true')
+   await page.setViewportSize({width:390,height:844})
   }else{
    const start=modal.locator('.arc-play')
    await start.tap()
