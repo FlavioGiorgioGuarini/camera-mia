@@ -31,7 +31,9 @@ try{
    }
    // The compact shop shaders can omit viewMatrix. Read a world-aligned
    // batch, identified by its inverse translation at the shop spawn.
-   if(models.has(loc)&&Math.abs(m[4])<.001&&m[5]>.8&&m[10]>.8&&this.canvas.closest('#game')){
+   // cos(1.35) at the game's pitch stop is ~0.22. A larger cutoff
+   // would keep reporting the previous frame at steep angles.
+   if(models.has(loc)&&Math.abs(m[4])<.001&&m[5]>.15&&m[10]>.15&&this.canvas.closest('#game')){
     const position=i=>-(m[i]*m[12]+m[i+1]*m[13]+m[i+2]*m[14])
     if(Math.hypot(position(0),position(4)-1.64,position(8)-4.92)<.001){
      window.shopPose=[Math.atan2(-m[10],-m[2])*180/Math.PI,Math.asin(-m[6])*180/Math.PI]
@@ -72,6 +74,18 @@ try{
   return window.shopPose??window.pose
  })
  const send=(a,b,g)=>page.evaluate(args=>window.emitAngles(...args),[a,b,g])
+ async function checkSparseTilt(scene){
+  const start=await pose()
+  await send(350,95,0)
+  await expectDelta(start,0,8,scene+' start past upright')
+  await send(350,0,0)
+  const flat=await settle()
+  assert(flat[1]<-60,scene+' missing coalesced tilt '+flat[1])
+  await send(350,45,0)
+  await settle()
+  await send(350,87,0)
+  await expectDelta(start,0,0,scene+' return after coalesced tilt')
+ }
  const expectDelta=async(before,x,y,label)=>{
   const after=await settle()
   const dx=(after[0]-before[0]+540)%360-180,dy=after[1]-before[1]
@@ -98,6 +112,7 @@ try{
  await expectDelta(down,0,0,'flat handset roll')
  await send(350,87,0)
  await expectDelta(level,0,0,'pitch limit recovery')
+ await checkSparseTilt('room')
  const before=await pose()
  await page.mouse.move(180,420);await page.mouse.down()
  await page.mouse.move(232,420,{steps:4})
@@ -172,6 +187,7 @@ try{
  const shop=await settle()
  await send(350,87,0)
  await expectDelta(shop,12,7,'room to shop')
+ await checkSparseTilt('shop')
  assert.equal(await page.evaluate(()=>window.permits),2)
  const pause=page.locator('.cr-nav .cr-round').first()
  const overlay=page.locator('.cr-panel[data-scene=pause]:not([hidden])')

@@ -250,3 +250,35 @@ expect(room,0,Math.acos(Math.cos(5*rad)*Math.cos(4*rad))/rad-80)
 send(10,5,-4)
 expect(room)
 room.stop();idle()
+
+// The sensor can coalesce a whole downward sweep into one reading, then
+// deliver every degree on the way back (or vice versa).
+let sparseDrift=0,sweeps=0
+for(const hz of [30,60,120])for(const angle of [0,90,270])for(const limit of [1.19,1.35]){
+ orientation.angle=angle
+ for(const reverse of [false,true])for(const gain of [50,100,200]){
+  phoneSensitivity(gain)
+  room.start()
+  let pitch=0,yaw=0
+  const tick=()=>{
+   const d=room.step(1/hz,pitch,limit)
+   yaw+=d.yaw;pitch+=d.pitch
+   assert(Math.abs(pitch)<=limit+1e-8)
+  }
+  const path=[95,...Array.from({length:96},(_,i)=>i)]
+  for(const beta of reverse?path.reverse():path){
+   rotateScreen(0,beta,0)
+   tick()
+   if(beta===0){
+    for(let i=0;i<hz;i++)tick()
+    assert(Math.abs(pitch+Math.min(limit,95*rad*gain/100))<.002,
+     'missing downward tilt at '+angle+'° and '+gain+'%: '+pitch/rad+'°')
+   }
+  }
+  for(let i=0;i<hz;i++)tick()
+  sparseDrift=Math.max(sparseDrift,Math.abs(pitch)/rad,Math.abs(yaw)/rad)
+  room.stop();idle();sweeps++
+ }
+}
+assert(sparseDrift<.14,JSON.stringify({sparseDrift}))
+console.log('PASS · coalesced sensor readings and return', {sweeps,sparseDrift})

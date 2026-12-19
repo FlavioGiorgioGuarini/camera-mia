@@ -150,10 +150,12 @@ export function phoneLook(){
    h=edge+lateral*t*t*(3-2*t)
   }
   if(!first){
-   const dx=shortest(h-heading),dy=v-elevation
-   // Reject compass resets.
+   const dx=shortest(h-heading)
+   // Compass resets affect heading only. Elevation is bounded and may
+   // cross 90° in a single sample when the browser coalesces events.
+   // Dropping that change would leave the return sweep unbalanced.
    if(Math.abs(dx)<2)pendingX+=dx
-   if(Math.abs(dy)<Math.PI/2)pendingY+=dy
+   pendingY+=v-elevation
   }
   heading=h
   elevation=v
