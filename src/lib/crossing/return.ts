@@ -3,8 +3,9 @@ import {returnAtmosphere} from './return-atmosphere'
 import {award} from '../awards-game'
 import {visitors} from './visitors'
 import {consoleReach} from './night-reach'
+import {cockpit,steeringThreshold} from './return-helm.ts'
 import * as T from 'three'
-import {planet,stars,sky,ship,group,shape,line,flare,mesh,put,neon,pigment,tau,V,ease,limit} from './orbit'
+import {planet,stars,sky,ship,group,flare,mesh,put,neon,pigment,ease,limit} from './orbit'
 import type {World,Frame} from './api'
 import {bariMap} from './bari-map'
 import {copy} from './beyond'
@@ -27,44 +28,6 @@ function earthRepair(w:World){
  }
 }
 
-const steeringThreshold=.22
-// One luminous strip per side of the cabin. The tabs follow the same target
-// direction, course and repair fraction as the controls and HUD.
-function helm(attic:T.Group,s:number){
- const panel=group(attic,s*2.28,-.835,-2.14)
- panel.rotation.y=-s*.48
- const bars=new T.InstancedMesh(new T.BoxGeometry(),neon(0xffffff),35)
- const tmp=new T.Object3D(),color=new T.Color(),ice=new T.Color(0x86edf2),warm=new T.Color(0xffc890)
- panel.add(bars)
- function key(i:number,x:number,z:number,width:number,depth:number,angle=0){
-  tmp.position.set(s*x,.022,z);tmp.rotation.set(0,angle*s,0)
-  tmp.scale.set(width,.042,depth);tmp.updateMatrix()
-  bars.setMatrixAt(i,tmp.matrix);bars.setColorAt(i,ice)
- }
- for(let i=0;i<21;i++)key(i,-1.34+.084*i,.28,.044,i%5?.101:.223)
- for(let i=0;i<8;i++){
-  const a=i*tau/8
-  key(21+i,-.82+.104*Math.cos(a),.544+.104*Math.sin(a),.052,.036,-a)
- }
- for(let i=0;i<6;i++)key(29+i,-.21+.068*(i%3),.52+(i<3?-1:1)*.063*(1-(i%3)*.33),.062,.04)
- let previous=-1
- return {panel,show(phase:number,dir:number,course:number,charge:number,voice:number){
-  const called=phase===1&&dir===s,correct=course*s>=steeringThreshold
-  const level=phase===2?Math.round(21*charge):phase===1?11+Math.round(course*s*10):Math.ceil(4+voice*16)
-  const dial=phase===2?Math.ceil(charge*8):0
-  const key=level*36+dial*4+Number(called)*2+Number(correct)
-  if(key===previous)return
-  previous=key
-  for(let i=0;i<21;i++){
-   const on=i<level
-   bars.setColorAt(i,color.copy(called&&!correct?warm:ice).multiplyScalar(on?.81:.105))
-  }
-  for(let i=0;i<8;i++)bars.setColorAt(21+i,color.copy(ice).multiplyScalar(i<dial?.98:.21))
-  for(let i=29;i<35;i++)bars.setColorAt(i,color.copy(correct?ice:warm).multiplyScalar(called?.95:.085))
-  bars.instanceColor!.needsUpdate=true
- }}
-}
-
 export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
  const {scene,camera:c}=w,t=copy(w.lang)
  const space=group(scene),town=group(scene),attic=group(space)
@@ -82,18 +45,13 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
  put(space,new T.HemisphereLight(0xb9c9ff,0xd58455,.51))
  flare(space,0xb7d2ff,72,48,-217,158)
  const black=ship(space);black.position.set(53,0,-112)
- const shell=pigment(0x222632,.44),silver=pigment(0x74777b,.29),led=neon(0x84f6ff)
- const arch=mesh(attic,new T.TorusGeometry(3.43,.17,12,120),shell,0,0,-3.9)
- arch.scale.x=1.8
- for(const s of [-1,1]){
-  line(attic,shell,.14,[[s*4,-3.2,-4],[s*4.3,1,-4],[s*2.7,3.8,-4]])
-  const dash=shape(attic,shell,s*2.28,-1.62,-2.14,3.14,1.52,1.4,true);dash.rotation.y=-s*.48
- }
+ const silver=pigment(0x74777b,.29),led=neon(0x84f6ff)
+ const panels=cockpit(attic,detail)
  const grey=await visitors()
- const hosts=[-1,1].map(s=>{
+ const hosts=[-1,1].map((s,i)=>{
   const host=grey.actor(attic,s>0?0xc1bcb4:0xacaabf,false,s*.94)
   host.g.scale.setScalar(.91+s*.028)
-  const {panel,show}=helm(attic,s)
+  const {panel,show}=panels[i]
   const tap=consoleReach(host.limbs[s>0?1:0],panel)
   return {...host,s,show,tap}
  })
@@ -152,7 +110,7 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
    black.rotation.y=drift*.88
    black.position.z=-45;black.position.x=27-54*ease(flightProgress,0,1)
    black.position.y=8+Math.sin(drift)*2;black.scale.setScalar(phase===1?3.5:1.55)
-   const dir=turns[count]??0
+   const dir=turns[count]??0,span=w.mild?3.7:2.63,remaining=Math.max(0,span-time)
    shoulder=T.MathUtils.damp(shoulder,Number(phase===1),8,f.dt)
    consoleLight.color.copy(cold).lerp(whole,charge)
    consoleLight.position.x=w.reduced?0:side*.31*shoulder
@@ -164,7 +122,7 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
     g.rotation.z=.049*side*shoulder*gain
     animate(f.time*gain+i*1.72,0,voice,-s*.18+.24*dir*shoulder*gain)
     skull.rotation.x+=.12*charge-.052*stress*gain
-    show(phase,dir,side,charge,stress)
+    show(phase,dir,side,charge,stress,remaining/span)
     tap(-s*.82,.09+.041*(1-charge),.544,.61+.39*Math.max(charge,shoulder))
    })
    rings.forEach((g,i)=>{
@@ -180,8 +138,7 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
     if(time>=6||f.pressed||f.skip){w.line('',0);change(1)}
    }else if(phase===1){
     if(!w.reduced)c.rotateZ(-.13*side)
-    const span=w.mild?3.7:2.63
-    w.hud(t[1]+' · '+(count+1)+'/4',(dir>0?'→':'←')+'   '+Math.max(0,span-time).toFixed(1)+' s')
+    w.hud(t[1]+' · '+(count+1)+'/4',(dir>0?'→':'←')+'   '+remaining.toFixed(1)+' s')
     if(time>=span){
      if(side*dir<steeringThreshold){w.hurt(w.mild?130:328);w.sound('impact')}
      else{

@@ -3,8 +3,10 @@ import * as T from 'three'
 // The mirror sits on the parent. Every finger keeps a positive local scale.
 // Coordinates in the tailoring patterns are millimetres, +Z is the back
 // of the hand. Both hinges flex a single continuous pressurised sleeve.
+export const suitDepth='gl_Position.z=mix(-gl_Position.w,gl_Position.z,.026);'
 const vertex=`
- varying vec3 vN,vColor,vP;
+ varying vec3 vN,vColor,vP,vEye;
+ varying vec2 vFinish;
  #ifndef USE_INSTANCING_COLOR
   attribute vec3 dye;
  #endif
@@ -28,6 +30,10 @@ const vertex=`
   #endif
   #ifdef USE_INSTANCING
    #ifndef USE_INSTANCING_COLOR
+    // The index has a woven safety band above its first knuckle.
+    float indexBand=step(-40.,instanceMatrix[3].x)*step(instanceMatrix[3].x,-32.);
+    if(position.y>30.&&position.y<33.)vColor=mix(vColor,vec3(.61,.225,.043),indexBand);
+    vP.x+=instanceMatrix[3].x;
     bend(p,n,56.,flexion.y);
     bend(p,n,32.,flexion.x);
    #endif
@@ -35,26 +41,37 @@ const vertex=`
    mat3 m=mat3(instanceMatrix);
    n=m*(n/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2])));
   #endif
+  // Warm canvas, cool alloy and dark elastomer use different lobes.
+  float cloth=step(vColor.b,vColor.r)*smoothstep(.045,.19,vColor.r);
+  float alloy=(1.-cloth)*smoothstep(.12,.31,vColor.r);
+  vFinish=vec2(cloth,alloy);
   vN=normalize(normalMatrix*n);
-  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-  gl_Position.z=mix(-gl_Position.w,gl_Position.z,.026);
+  vec4 eye=modelViewMatrix*vec4(p,1.);
+  vEye=-eye.xyz;
+  gl_Position=projectionMatrix*eye;
+  ${suitDepth}
  }`
 
 // Camera-local key and rim keep the chalk canvas, graphite pads and brushed
 // seals legible against either side of the void. Fade the weave at distance.
 const fragment=`
- varying vec3 vN,vColor,vP;
+ varying vec3 vN,vColor,vP,vEye;
+ varying vec2 vFinish;
  void main(){
-  vec3 n=normalize(vN);
-  float thread=sin(vP.y*3.1+vP.z*.7)*sin(vP.x*3.1-vP.z*.7);
-  float canvas=smoothstep(.22,.58,vColor.r);
-  float weave=1.+.13*thread*canvas*(1.-smoothstep(.42,1.1,fwidth(vP.y)));
-  float key=max(0.,dot(n,normalize(vec3(-.26,.69,.76))));
-  float rim=max(0.,dot(n,normalize(vec3(.86,.43,-.14))));
-  float sheen=pow(max(0.,dot(n,normalize(vec3(-.31,.53,.85)))),mix(30.,6.,canvas));
-  vec3 light=vec3(.18,.22,.33)+key*vec3(.98,.73,.52);
-  vec3 col=vColor*light*weave+rim*rim*vec3(.08,.19,.38);
-  col+=sheen*mix(.32,.048,canvas)+vec3(.064,.12,.19)*pow(max(0.,1.-abs(n.z)),3.);
+  vec3 n=normalize(vN),eye=normalize(vEye);
+  vec2 warp=vP.xy+vec2(.65,-.36)*vP.z,footprint=fwidth(warp);
+  float thread=sin(warp.x*1.67)*sin(warp.y*1.93);
+  float cloth=vFinish.x,alloy=vFinish.y;
+  float weave=1.+.16*thread*cloth*(1.-smoothstep(.62,1.9,max(footprint.x,footprint.y)));
+  vec3 sun=normalize(vec3(.64,.58,.52));
+  float key=max(0.,dot(n,sun));
+  float rim=max(0.,dot(n,normalize(vec3(-.88,.37,-.13))));
+  float grazing=1.-clamp(dot(n,eye),0.,1.);
+  float sheen=pow(max(0.,dot(n,normalize(sun+eye))),mix(22.,6.,cloth)+alloy*35.);
+  vec3 sky=mix(vec3(.13,.11,.14),vec3(.24,.38,.59),n.y*.5+.5);
+  vec3 col=vColor*(sky+key*vec3(1.05,.74,.47))*weave;
+  col+=vec3(1.,.84,.66)*sheen*(mix(.16,.054,cloth)+.42*alloy);
+  col+=vec3(.09,.24,.46)*(rim*rim*.69+grazing*grazing*grazing*(.5+.32*alloy));
   if(vColor.g>.75&&vColor.r<.15)col+=vec3(.07,.53,.29);
   gl_FragColor=vec4(col,1.);
   #include <colorspace_fragment>
@@ -119,8 +136,9 @@ function finger(high:boolean){
  return b.geometry()
 }
 
-function gauntlet(high:boolean){
+function gauntlet(high:boolean,sign:number){
  const b=new Pattern(),n=high?24:16
+ const tape=sign<0?0x409fae:0xd88a45
  // Soft sleeve breaks, restraint tape and narrow machined lock at the wrist.
  b.tube(n,.96,[
   [-314,91,92,0,chalk],[-203,86,79,0,fold],[-181,86,84,1,chalk],
@@ -129,7 +147,7 @@ function gauntlet(high:boolean){
   [-104,69,67,0,seal],[-101,72,70,0,slate],[-92,72,70,0,seal],
   [-90,72,70,0,mint],[-85,72,70,0,mint],[-83,72,70,0,seal],
   [-81,74,73,0,steel],[-77,74,73,0,slate],[-73,71,71,0,seal],
-  [-56,70,69,0,slate],[-53,73,72,0,steel],[-50,73,72,0,steel],
+  [-56,70,69,0,slate],[-53,73,72,0,tape],[-50,73,72,0,tape],
   [-48,70,68,0,seal],[-44,68,65,0,seal],[-42,49,41,0,slate],
   [-38,44,37,0,seal],[-31,36,26,0,seal]
  ])
@@ -150,8 +168,8 @@ function gauntlet(high:boolean){
   const x=(i-1.5)*24,y=[54,58,54,47][i],z=24-.0059*x*x
   b.tube(high?12:8,.68,[
    [13,9,7,13,slate,x*.86],[21,11,8,z-3,fold,x*.9],
-   [y-18,11.9,8,z-1,chalk,x*.95],[y-11,12.4,8.2,z-3,steel,x*.98],
-   [y-8,12.6,8.3,z-5,chalk,x],[y-1,12,8,z-8,chalk,x],
+   [y-18,11.9,8,z-1,chalk,x*.95],[y-11,12.4,8.2,z-3,i===0?tape:slate,x*.98],
+   [y-8,12.6,8.3,z-5,steel,x],[y-1,12,8,z-8,chalk,x],
    [y+3,11,7,z-12,fold,x],[y+5,9,5,z-15,seal,x]
   ],true)
  }
@@ -160,7 +178,7 @@ function gauntlet(high:boolean){
   [-26,23,4,24,seal],[-21,34,8,26,seal],[-18,38,10,26,slate],
   [-15,39,11,26,steel],[-13,39,11,26,slate],[-10,38,10,26,seal],
   [-7,37,9.5,26,glass],[15,37,10,26,glass],[17,38,11,26,steel],
-  [20,38,11,26,slate],[24,35,10,25,slate],[28,25,7,24,seal],
+  [20,38,11,26,tape],[24,35,10,25,slate],[28,25,7,24,seal],
   [30,18,3,21,seal]
  ])
  for(const s of [-1,1]){
@@ -176,7 +194,7 @@ export function glove(camera:T.Camera,sign:number,high:boolean){
  root.add(joints);camera.add(root)
  joints.scale.set(sign*.001,.001,.001)
  const material=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment})
- const sleeve=new T.Mesh(gauntlet(high),material)
+ const sleeve=new T.Mesh(gauntlet(high,sign),material)
  const hinges=new T.InstancedBufferAttribute(new Float32Array(10),2)
  const digits=new T.InstancedMesh(finger(high),material,5)
  digits.geometry.setAttribute('flexion',hinges)
@@ -184,8 +202,8 @@ export function glove(camera:T.Camera,sign:number,high:boolean){
  digits.instanceMatrix.setUsage(T.DynamicDrawUsage)
  const tally=new T.InstancedMesh(new T.BoxGeometry(),material,17)
  const tmp=new T.Object3D(),color=new T.Color()
- tmp.scale.set(2.42,13.4,2.1)
  for(let i=0;i<17;i++){
+  tmp.scale.set(2.42,i%4===0?13.4:10.8,2.1)
   tmp.position.set((i-8)*3.29,4,36)
   tmp.updateMatrix()
   tally.setMatrixAt(i,tmp.matrix)
@@ -193,34 +211,67 @@ export function glove(camera:T.Camera,sign:number,high:boolean){
  for(const m of [digits,tally,sleeve]){m.frustumCulled=false;m.renderOrder=81;joints.add(m)}
  const xs=[-36,-12,12,35],ys=[54,58,54,47],zs=[-5,-2,-4,-10]
  const widths=[1,.98,.93,.8],lengths=[1,1.1,1.02,.82]
+ const rest=[.04,.12,.19,.28],curl=[.14,.46,.78,.96]
+ const phase=[.06,.92,1.41,2.1]
+ const {lerp,smoothstep}=T.MathUtils
  let flex=-1,lit=-1
- function grip(amount:number,kept:number){
+ function grip(amount:number,kept:number,time=0){
   if(lit!==kept){
    lit=kept
    for(let j=0;j<17;j++)tally.setColorAt(j,color.setHex(j<kept?mint:slate))
    tally.instanceColor!.needsUpdate=true
   }
-  const bend=Math.round(amount*96)/96
-  if(bend===flex)return
-  flex=bend
-  // Different resting flexion even at zero velocity. The little and ring
-  // fingers close first, the index stays long to support a sheet.
+  const bend=Math.round(amount*128)/128
+  const close=smoothstep(bend,.23,.96)
+  // Quantise only the slow drift. The two hands don't open in lockstep.
+  const wave=close===1?0:Math.round(time*16)
+  const state=bend+wave*2
+  if(state===flex)return
+  flex=state
   for(let i=0;i<4;i++){
-   const t=bend*(1+(.12*i-.18)*(1-bend)),u=i/3
-   const fan=(i-1.46)*(.098-.041*t)
+   const drift=.053*Math.sin(wave*.095+phase[i]+sign*.92)
+   const loose=rest[i]+drift+.04*sign+(i===0?0:bend*.28)
+   const t=smoothstep(close,0,.99-.08*i)
+   const fan=(i-1.42)*(.077+.23*drift)
    tmp.position.set(xs[i],ys[i],zs[i])
    tmp.scale.set(widths[i],lengths[i],widths[i])
-   tmp.rotation.set(-.085-.17*u-(.075+.22*u)*t,.15-.36*u,-fan,'ZXY')
+   tmp.rotation.set(lerp(-.065-loose,-.068-.11*i,t),.15-.12*i,lerp(-fan,.082-.059*i,t),'ZXY')
    tmp.updateMatrix();digits.setMatrixAt(i,tmp.matrix)
-   hinges.setXY(i,-.18-.19*u-(.18+.36*u)*t,-.08-.13*u-(.08+.22*u)*t)
+   hinges.setXY(i,-lerp(.13+loose*1.14,curl[i],t),-lerp(.048+.54*loose,.07+.115*i,t))
   }
-  tmp.position.set(-52,10,-10)
-  tmp.scale.set(1.25,.84,1.24)
-  tmp.rotation.set(-.4+.67*bend,-.79-.32*bend,.67-.16*bend,'ZXY')
+  const opposition=smoothstep(close,0,1)
+  tmp.position.set(-52+2*opposition,10,-10+10*opposition)
+  tmp.scale.set(1.22,.84,1.22)
+  tmp.rotation.set(lerp(-.26+.087*sign,.46,opposition),-.68,lerp(.74+.068*sign,.92,opposition),'ZXY')
   tmp.updateMatrix();digits.setMatrixAt(4,tmp.matrix)
-  hinges.setXY(4,-.085-.15*bend,.056-.18*bend)
+  hinges.setXY(4,-.205-.295*opposition,-.08-.28*opposition)
   hinges.needsUpdate=digits.instanceMatrix.needsUpdate=true
  }
  grip(0,0)
- return {root,grip}
+ // In the closed pose the sheet passes between the index and thumb pads
+ // at 78 mm inward and 33.5 mm above the wrist in the edge's tangent frame.
+ const brace=new T.Quaternion().setFromEuler(new T.Euler(-.015,sign*.42,sign*.42))
+ const target=new T.Quaternion(),basis=new T.Matrix4(),point=new T.Vector3(),offset=new T.Vector3()
+ const along=new T.Vector3(),up=new T.Vector3(),normal=new T.Vector3()
+ function bracePage(sheet:T.Mesh,size:number,turn:number,hold:number){
+  const t=smoothstep(hold,.06,.965)
+  if(t===0)return
+  const y=sign<0?-.295:-.327
+  const bend=sign<0?0:turn*.12
+  const bow=.019+bend*(y+.5)
+  const slope=sign*2*bow/.375
+  along.set(1,0,slope).normalize()
+  normal.set(-slope,-bend,1).normalize()
+  up.crossVectors(normal,along)
+  basis.makeBasis(along,up,normal)
+  target.setFromRotationMatrix(basis).premultiply(sheet.quaternion)
+  // The lower-detail paper has seven spans instead of fourteen. Allow
+  // for its coarser chord along the temporarily lifted right edge.
+  const clearance=sign>0?turn*(high?.00018:.0009):0
+  offset.set(sign*.078,0,-.0335+clearance).multiplyScalar(root.scale.x).applyQuaternion(target)
+  point.set(sign*.375,y,bow).multiplyScalar(size).applyQuaternion(sheet.quaternion).add(sheet.position).add(offset)
+  root.position.lerp(point,t)
+  root.quaternion.slerp(target.multiply(brace),t)
+ }
+ return {root,grip,bracePage}
 }

@@ -14,6 +14,7 @@ import {theatreFoley} from './theatre-foley'
 import {theatreFragments} from './theatre-fragments'
 import {guide} from './theatre-guide'
 import {theatreCamera} from './theatre-camera'
+import {bearing} from './foley'
 import {theatreCues,articulation} from './theatre-cues.ts'
 import {theatreHud} from './theatre-hud'
 import {theatreCopy} from './theatre-copy'
@@ -276,7 +277,7 @@ export function create(w:World,resume?:unknown):Level{
    if(!s.seen.has(area+1)&&reach(pos,fragments[area],2.65)){
     s.seen.add(area+1)
     theatreAward(s)
-    if(s.hints&&!found)w.sound('chime',T.MathUtils.clamp((fragments[area].x-pos.x)/2,-1,1))
+    if(s.hints&&!found)w.sound('chime',bearing(fragments[area].x-pos.x,fragments[area].z-pos.z,w.yaw))
    }
   }
   if(found){

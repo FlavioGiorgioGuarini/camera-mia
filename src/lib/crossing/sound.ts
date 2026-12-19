@@ -1,4 +1,5 @@
 import {sceneFetch} from './scene-fetch'
+import {effects} from './foley'
 import {chapterDub} from './dub-cast'
 import {newCaption} from './dub-captions'
 import {dialogueMix,faceTime,peakGuard,scoreLevel,voicePlan} from './dialogue-mix'
@@ -15,6 +16,7 @@ export function orchestra(lang:string){
  const limiter=ctx.createDynamicsCompressor()
  limiter.threshold.value=-10;limiter.ratio.value=8;limiter.attack.value=.003
  const mix=dialogueMix(ctx,bus)
+ const cues=effects(ctx,fx)
  const output=peakGuard(ctx,limiter)
  bus.connect(limiter);output.connect(ctx.destination)
  // Keep user trims separate from score automation and dialogue ducking.
@@ -521,6 +523,7 @@ export function orchestra(lang:string){
  }
  function pause(){
   if(stopped)return
+  cues.stop()
   endUtterance();mix.reset()
   if(current){
    // A system utterance has no seek position. Don't replay an old line
@@ -539,23 +542,7 @@ export function orchestra(lang:string){
  function clear(){cancelCast();cancelScore();pause();takesGuest={};italian=false;stage=cast=alien=reference=local=undefined;faces={};under=0;endUtterance();current='';token++;id++;last='';dialogue=duet=cue=corridor=intro=undefined;offset=head=0;projection=holding=false}
  const sound:World['sound']=(kind,pan=0)=>{
   if(stopped||abort.signal.aborted||vol<=0)return
-  const [hz,length,amp,cut]={
-   impact:[69,1.3,.36,620],growl:[83,1.85,.18,310],step:[99,.18,.12,750],click:[810,.082,.08,2800],
-   chime:[522,1.35,.14,2200],rush:[42,2.7,.26,850],pulse:[59,.45,.32,250]
-  }[kind]
-  const now=ctx.currentTime,spatial=ctx.createStereoPanner(),a=ctx.createGain()
-  spatial.pan.value=Math.min(1,Math.max(-1,pan));a.connect(spatial).connect(fx)
-  a.gain.value=0;a.gain.linearRampToValueAtTime(amp,now+(kind==='rush'?.85:.014));a.gain.exponentialRampToValueAtTime(.0001,now+length)
-  const o=ctx.createOscillator(),b=ctx.createBiquadFilter()
-  o.type=kind==='growl'?'sawtooth':'sine';o.frequency.value=hz;o.frequency.exponentialRampToValueAtTime(hz*(kind==='chime'?1.004:.45),now+length)
-  b.frequency.value=cut;b.frequency.exponentialRampToValueAtTime(cut*.32,now+length)
-  o.connect(b);b.connect(a)
-  if(kind!=='chime'){
-   const n=ctx.createBufferSource()
-   n.buffer=noise;n.connect(b)
-   n.start(now,Math.random()*.23);n.stop(now+length);watch(n)
-  }
-  o.start();o.stop(now+length);watch(o)
+  cues.play(kind,pan)
  }
  function dispose(){clear();cached=undefined;abort.abort();active.forEach(n=>{n.onended=null;n.stop();n.disconnect()});active.clear();output.disconnect();limiter.disconnect();bus.disconnect()}
  levels(0,true)

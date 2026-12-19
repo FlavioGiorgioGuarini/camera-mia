@@ -431,7 +431,9 @@ export function run(host:HTMLElement,o:Options){
    else menu('pause')
   }
  },{signal})
+ let pageStep=0
  function reset(keepMouse=false){
+  pageStep=0
   controller.release()
   phone.reset()
   if(!keepMouse)unlock()
@@ -456,6 +458,11 @@ export function run(host:HTMLElement,o:Options){
   if(e.code==='Space'&&document.activeElement?.tagName==='BUTTON')return
   if(!['KeyW','KeyS','KeyA','KeyD','KeyE','KeyF','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftRight','ShiftLeft','Space','KeyP'].includes(e.code))return
   e.preventDefault();e.stopPropagation()
+  // Capture a tap even if both key events fall between rendered frames.
+  if(ui.hasAttribute('data-folio')&&['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(e.code)){
+   if(!e.repeat)pageStep+=e.code==='KeyA'||e.code==='ArrowLeft'?-1:1
+   return
+  }
   if(!e.repeat){
    if(e.code==='KeyE')activate()
    if(e.code==='KeyF')lantern=!lantern
@@ -788,11 +795,12 @@ export function run(host:HTMLElement,o:Options){
   const tilted=turnPhone(Math.max(0,delta)*.001,steering)
   if(!w.cinematic||w.gaze)steer(ax*dt*610,ay*dt*500,true)
   const f={dt,now:performance.now(),pressedAt,mediaDt:clamp(delta*.001,0,.25),time:elapsed,
-   looking:!!finger?.drag||steering||tilted,
+   looking:!!finger?.drag||steering||tilted,pageTurns:pageStep,
    forward:mixAxis(code('KeyW')-code('KeyS')-vertical+walkZ,pad?.forward),
    right:mixAxis(code('KeyD')-code('KeyA')+walkX+(w.driving?horizontal:0),pad?.right),
    run:runFast||keys.has('ShiftLeft')||keys.has('ShiftRight')||!!pad?.run,
    use:tap||held||keys.has('KeyE')||!!pad?.use,pressed:tap,light:lantern,skip}
+  pageStep=0
   pressedAt=undefined;tap=skip=false
   if(elapsed>speech&&text.firstChild)text.replaceChildren()
   try{
@@ -849,7 +857,7 @@ export function run(host:HTMLElement,o:Options){
    root.classList.toggle('cr-driving',!!w.driving)
    setHidden(jump,!w.cinematic||!!w.driving||reading||(chapter===3&&!!w.actions))
    if(noticeUntil&&elapsed>=noticeUntil){noticeUntil=0;tip.textContent=movementHelp()}
-   setHidden(tip,!noticeUntil&&(elapsed>hintUntil||(controller.active()?!!w.actions||!!w.driving:touch||w.cinematic)))
+   setHidden(tip,!noticeUntil&&(ui.hasAttribute('data-folio')||elapsed>hintUntil||(controller.active()?!!w.actions||!!w.driving:touch||w.cinematic)))
    setPressed(light,lantern);setPressed(sprint,f.run)
    if(lastHealth!==w.hp){
     lastHealth=w.hp

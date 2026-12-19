@@ -28,6 +28,10 @@ export const create:Factory=(w,resume)=>{
   const suit=pressureSuit(w,t)
   const gate=transit(w,portal)
   let guide=false,reading=-1,bookEdge=false,aim=0,flight=-1
+  function display(id:number){
+    reading=id;suit.read(id)
+    w.ui?.toggleAttribute('data-folio',id>=0)
+  }
   let lastYaw=0,lastPitch=0,started=false,locked=false
   const origin=new T.Vector3(),through=new T.Vector3(),oldRotation=new T.Quaternion(),newRotation=new T.Quaternion()
   const onSave=()=>w.checkpoint({type:'margin',pages:[...kept],open:reading})
@@ -38,7 +42,7 @@ export const create:Factory=(w,resume)=>{
     const previous=Array.from(kept).at(-1)!
     pos.copy(points[previous]);pos.z+=1.92
     if(valid(resume?.open)&&kept.has(resume.open)){
-      reading=resume.open;suit.read(reading)
+      display(resume.open)
     }
   }
   function nearest(){
@@ -102,7 +106,7 @@ export const create:Factory=(w,resume)=>{
     }
     velocity.set(0,0,0)
     if(aim<17){
-      kept.add(aim);reading=aim;pages[aim].mesh.visible=false;suit.read(reading)
+      kept.add(aim);pages[aim].mesh.visible=false;display(aim)
       if(w.hp>0)award('sheets',kept.size)
       bookEdge=true;w.sound('chime');onSave()
       if(kept.size===1)w.line('margin',3.9)
@@ -122,25 +126,28 @@ export const create:Factory=(w,resume)=>{
   }
   function read(f:Frame){
     if(f.pressed){
-      reading=-1;suit.read(-1);w.sound('click')
+      display(-1);w.sound('click')
       guide=false;aim=nearest();onSave()
       return
     }
-    const order=[...kept].sort((a,b)=>a-b)
-    const step=f.right>.54?1:f.right<-.54?-1:0
-    if(step&&!bookEdge&&order.length>1){
-      reading=order[(order.indexOf(reading)+step+order.length)%order.length]
-      suit.read(reading);w.sound('click')
+    const axis=f.right>.54?1:f.right<-.54?-1:0
+    const step=(f.pageTurns||(!bookEdge?axis:0))%kept.size
+    if(step){
+      const order=[...kept].sort((a,b)=>a-b)
+      display(order[(order.indexOf(reading)+step+order.length)%order.length])
+      onSave();w.sound('click')
     }
-    bookEdge=!!step
-    w.hud(t.paper+' '+count(reading+1)+'   ·   '+kept.size+' / 17',
-      t.lines[reading]+(order.length>1?'\n'+t.archive:''),t.next)
+    bookEdge=!!axis
+    const progress=kept.size+' / 17'
+    const rtl=w.lang==='ar'||w.lang==='he'
+    w.hud(t.paper+' '+count(reading+1)+'   ·   '+(rtl?'\u2066'+progress+'\u2069':progress),
+      t.lines[reading]+(kept.size>1?'\n'+t.archive:''),t.next)
   }
   aim=nearest()
   if(kept.size){
     const d=lookAt(aim);w.yaw+=d.yaw;w.pitch+=d.pitch
   }
-  return {tick(f:Frame){
+  return {dispose:()=>w.ui?.removeAttribute('data-folio'),tick(f:Frame){
     if(flight>=0){
       flight+=f.dt
       const k=clip(flight/4.5,0,1)

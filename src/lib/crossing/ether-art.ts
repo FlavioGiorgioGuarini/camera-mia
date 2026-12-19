@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {glove} from './ether-glove'
+import {glove,suitDepth} from './ether-glove'
 import type {World} from './api'
 import type {Script} from './ether-copy'
 
@@ -109,7 +109,12 @@ export function pressureSuit(w:World,t:Script){
   const paper=new T.PlaneGeometry(.75,1,w.high?14:7,2)
   const coords=paper.attributes.position,grain=new T.BufferAttribute(new Float32Array(coords.count*3),3)
   paper.setAttribute('color',grain)
-  const leaf=new T.Mesh(paper,new T.MeshBasicMaterial({map,vertexColors:true,fog:false,depthTest:false,depthWrite:false,transparent:true}))
+  const leaf=new T.Mesh(paper,new T.MeshBasicMaterial({map,vertexColors:true,fog:false,depthWrite:false,transparent:true}))
+  // The paper and the opaque gloves must use the same camera depth range
+  // so the foreground thumb hides the page while the index supports it.
+  leaf.material.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n'+suitDepth)
+  }
   leaf.renderOrder=80;leaf.visible=false;camera.add(leaf)
   let index=-1,hold=0,previous=0,turn=0
   function read(id:number){
@@ -138,16 +143,17 @@ export function pressureSuit(w:World,t:Script){
       coords.needsUpdate=grain.needsUpdate=true
     }
     const ratio=T.MathUtils.clamp(halfX/.49,.43,1.21)
-    hands.forEach(({root:h,grip},j)=>{
+    hands.forEach(({root:h,grip,bracePage},j)=>{
       const s=j===0?-1:1
       h.visible=show
-      grip(T.MathUtils.clamp(hold+(1-hold)*power*.23,0,1),kept)
+      grip(T.MathUtils.clamp(hold+(1-hold)*drift*power*.23,0,1),kept,drift*time)
       const t=time*1.55+j*2.9,sway=drift*(1-.65*hold)
       h.scale.setScalar(ratio*(1-.19*hold))
       h.position.set(s*T.MathUtils.lerp(halfX*.733,size*.418,hold)+ratio*sway*.009*sin(t),
         T.MathUtils.lerp(-halfY*.815,-size*.311,hold)+ratio*sway*(.014*cos(t)+.031*power),
         -.47+ratio*sway*(.022*sin(t*.71)-.019*power))
       h.rotation.set(-.37+sway*.089*cos(t*.85),-s*(.25+.17*hold),s*(.59-.36*hold)+sway*.043*sin(t+kept*.1))
+      bracePage(leaf,size,turn,hold)
     })
   }
   return {read,update}

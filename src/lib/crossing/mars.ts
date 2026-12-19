@@ -1,5 +1,5 @@
 import {arena,pilot} from './mars-raid'
-import {impact} from './mars-impact'
+import {entryLight,impact} from './mars-impact'
 import {award} from '../awards-game'
 import {appearances} from './mars-guests'
 import {meetings} from './mars-meeting'
@@ -24,6 +24,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
  stars(voids,w.high)
  const globe=planet(voids,true,w.high)
  const sun=put(s,new T.DirectionalLight(0xffcab0,2.7),54,69,20)
+ entryLight(globe.sphere,sun.position)
  const ambient=put(s,new T.HemisphereLight(0xffcfb2,0x6a4650,1.33))
  const weather={value:0}
  const [model,soil,craft,attach]=await Promise.all([visitors(),surface(w.high,weather,w.mild),pilot(),appearances(w)])
@@ -38,6 +39,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
  const cosmos=nebula(limbo,w.high)
  soil.crater(hall)
  const fire=flare(voids,0xf55c33,0,0,-2.36,5)
+ const reflected=put(hall,new T.PointLight(0xef7355,3.8,6),-.93,1.96,2)
  const haze=new T.FogExp2(0x9d665b,.00046)
  let age=0,stage=-1,index=0,song=0,beatTime=0,effect=0,strength=0,lane=0,side=0
  let charge=0,reported=0,called=-1,travel=0,round=0
@@ -60,6 +62,17 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
   song=i;beatTime=0
   w.music('acid'+String(song+1).padStart(2,'0'))
  }
+ function frameLanding(){
+  const wake=ease(age,0,3.8),reach=ease(age,7.54,9.67)*(1-ease(age,9.73,11.38))
+  const y=1.69-(w.reduced?0:1.04*(1-wake))
+  const close=w.reduced?0:ease(age,1.37,5.75)*(1-ease(age,7.21,9.23))+.8*ease(age,12,16)*(1-ease(age,24,30))
+  const framing=Math.min(1,c.aspect*1.52)
+  c.position.set(-.19*close,y+.51*close,2.24-(w.reduced?0:.4*reach)-.96*close+(1-framing)*.93)
+  c.lookAt(0,2.19+.26*close,.19)
+  if(!w.reduced)c.rotateZ(-.32*(1-wake))
+  reflected.intensity=3.8+(w.reduced?0:w.mild?1.1:3.74)*(1-ease(age,0,2.67))
+  return reach
+ }
  function enter(n:number){
   stage=n;age=0;index=0;called=-1
   w.cinematic=n!==2&&n!==4;w.driving=n===5||n===7
@@ -74,7 +87,8 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
   else sun.position.set(54,69,20)
   if(n===1){
    put(hall,new T.PointLight(0xbde5f9,19,6),1.46,3.54,-1.23)
-   put(hall,new T.PointLight(0xef7355,3.8,6),-.93,1.96,2)
+   // The cut, including a skipped approach, already shows the crater.
+   frameLanding()
   }
   if(n===0)w.music('descent')
   if(n===1){w.sound('impact');w.music('temple')}
@@ -107,17 +121,11 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
    globe.sphere.position.set(6*(1-fall),-9+fall*8.6,-168+fall*117)
    globe.sphere.rotation.set(.16,.33+fall*.71,.29)
    c.position.set(0,0,0);c.lookAt(0,0,-1)
-   fire.material.opacity=.88*ease(age,4.4,6.8)
+   fire.material.opacity=w.reduced?0:(w.mild?.34:.71)*ease(age,4.08,7.1)
    w.hud('Mars   /   06',t[12])
    if(f.skip||age>7.23)enter(1)
   }else if(stage===1){
-   const wake=ease(age,0,3.8),reach=ease(age,7.54,9.67)*(1-ease(age,9.73,11.38))
-   const y=1.69-(w.reduced?0:1.04*(1-wake))
-   const close=w.reduced?0:ease(age,1.37,5.75)*(1-ease(age,7.21,9.23))+.8*ease(age,12,16)*(1-ease(age,24,30))
-   const framing=Math.min(1,c.aspect*1.52)
-   c.position.set(-.19*close,y+.51*close,2.24-(w.reduced?0:.4*reach)-.96*close+(1-framing)*.93)
-   c.lookAt(0,2.19+.26*close,.19)
-   if(!w.reduced)c.rotateZ(-.32*(1-wake))
+   const reach=frameLanding()
    visitor.animate(w.reduced?0:age,reach,w.audio?.face?.('visitor'))
    visitor.g.position.set(0,0,.41*reach);const awakening=ease(age,9,10)
    visitor.iris.visible=awakening>.01
