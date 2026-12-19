@@ -4,6 +4,7 @@ import type {Factory,Frame} from './api'
 import {etherText} from './ether-copy'
 import {buildSpace} from './ether-space'
 import {folio, pressureSuit, transit} from './ether-art'
+import {etherFoley} from './ether-foley.ts'
 
 const {sin,cos,hypot,atan2,exp}=Math
 const clip=T.MathUtils.clamp
@@ -26,13 +27,13 @@ export const create:Factory=(w,resume)=>{
   const space=buildSpace(w,points)
   const pages=points.slice(0,17).map((point,id)=>folio(scene,id,point,w.high))
   const suit=pressureSuit(w,t)
-  const gate=transit(w,portal)
+  const gate=transit(w,portal),foley=etherFoley(w)
   let guide=false,reading=-1,bookEdge=false,aim=0,flight=-1
   function display(id:number){
     reading=id;suit.read(id)
     w.ui?.toggleAttribute('data-folio',id>=0)
   }
-  let lastYaw=0,lastPitch=0,started=false,locked=false
+  let lastYaw=0,lastPitch=0,started=false,announced=-1
   const origin=new T.Vector3(),through=new T.Vector3(),oldRotation=new T.Quaternion(),newRotation=new T.Quaternion()
   const onSave=()=>w.checkpoint({type:'margin',pages:[...kept],open:reading})
   w.music(gateOpen()?'white':'fold')
@@ -88,12 +89,15 @@ export const create:Factory=(w,resume)=>{
     }
     lastYaw=w.yaw;lastPitch=w.pitch
     const here=pos.distanceTo(points[aim])
-    const near=here<(aim===17?4.7:2.55)
-    if(!started){started=true;locked=near}
-    else if(near!==locked){
-      locked=near
-      if(near)w.sound('click')
+    const range=aim===17?4.7:2.55,near=here<range
+    // Keep the interaction radius precise. Only the sound needs a margin
+    // against repeated boundary crossings or a close-range spawn.
+    if(here>range+.55)announced=-1
+    if(near&&announced!==aim){
+      announced=aim
+      if(started&&(!f.pressed||guide))foley.beacon(points[aim],aim)
     }
+    started=true
     const arrow=here<.25||hypot(yaw,pitch)<.13?'◎':arrows[(Math.round(atan2(-yaw,pitch)*4/Math.PI)+8)%8]
     const destination=aim===17?t.mars:t.paper+' '+count(aim+1)
     w.hud(t.title+'   '+kept.size+' / 17',
@@ -104,7 +108,7 @@ export const create:Factory=(w,resume)=>{
     if(!near){
       velocity.set(0,0,0);guide=true;w.sound('pulse');return
     }
-    velocity.set(0,0,0)
+    velocity.set(0,0,0);foley.hush()
     if(aim<17){
       kept.add(aim);pages[aim].mesh.visible=false;display(aim)
       if(w.hp>0)award('sheets',kept.size)
@@ -126,7 +130,7 @@ export const create:Factory=(w,resume)=>{
   }
   function read(f:Frame){
     if(f.pressed){
-      display(-1);w.sound('click')
+      display(-1);foley.close()
       guide=false;aim=nearest();onSave()
       return
     }
@@ -135,7 +139,7 @@ export const create:Factory=(w,resume)=>{
     if(step){
       const order=[...kept].sort((a,b)=>a-b)
       display(order[(order.indexOf(reading)+step+order.length)%order.length])
-      onSave();w.sound('click')
+      onSave();foley.turn(step,reading)
     }
     bookEdge=!!axis
     const progress=kept.size+' / 17'
@@ -147,7 +151,9 @@ export const create:Factory=(w,resume)=>{
   if(kept.size){
     const d=lookAt(aim);w.yaw+=d.yaw;w.pitch+=d.pitch
   }
-  return {dispose:()=>w.ui?.removeAttribute('data-folio'),tick(f:Frame){
+  return {pause:foley.pause,resume:foley.resume,dispose(){
+    foley.dispose();w.ui?.removeAttribute('data-folio')
+  },tick(f:Frame){
     if(flight>=0){
       flight+=f.dt
       const k=clip(flight/4.5,0,1)

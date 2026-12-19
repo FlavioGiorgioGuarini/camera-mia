@@ -4,6 +4,34 @@ import type {earthSeam} from './return-earth'
 // Earth only. The shared orbital factory still supplies the registration
 // of both maps and the tessellation of the two irregular hemispheres.
 type Air=ReturnType<typeof earthSeam>['air']
+
+// Keep the two fault lines registered, but only use alternate samples
+// for the atmosphere. The hull encloses the physical shell even halfway
+// along its longest chord. The fragment shader sets the actual altitude.
+function limbHull(mesh:T.Mesh,source:T.SphereGeometry,high:boolean){
+ const {radius,widthSegments:n,heightSegments:m}=source.parameters
+ const w=n/2,h=m/2,p=source.attributes.position
+ const scale=1+(high?.11:.30)/radius
+ const vertices=new Float32Array(3*(w+1)*(h+1))
+ const index=new Uint16Array(6*w*(h-1))
+ let k=0
+ for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){
+  const from=2*(j*(n+1)+i),b=j*(w+1)+i
+  vertices[3*b]=p.getX(from)*scale
+  vertices[3*b+1]=p.getY(from)*scale
+  vertices[3*b+2]=p.getZ(from)*scale
+  if(i===w||j===h)continue
+  const d=b+w+2
+  if(j>0){index[k++]=b+1;index[k++]=b;index[k++]=d}
+  if(j<h-1){index[k++]=b;index[k++]=d-1;index[k++]=d}
+ }
+ const hull=new T.BufferGeometry()
+ hull.setAttribute('position',new T.BufferAttribute(vertices,3))
+ hull.setIndex(new T.BufferAttribute(index,1))
+ mesh.geometry=hull
+ source.dispose()
+}
+
 export function returnAtmosphere(sphere:T.Group,high:boolean,light:T.Vector3,air:Air){
  const halves=sphere.children.filter(o=>o instanceof T.Group)
  const shells=halves.map(g=>g.children.filter((o):o is T.Mesh<T.SphereGeometry,T.Material>=>
@@ -17,13 +45,14 @@ export function returnAtmosphere(sphere:T.Group,high:boolean,light:T.Vector3,air
  // value directly. The renderer owns the two shared textures until release.
  cover.colorSpace=T.NoColorSpace
  if(!high)day.anisotropy=cover.anisotropy=1
- const key={value:light}
+ const key={value:light},radius=ground.geometry.parameters.radius
+ const cloudDepth={value:(cloud.geometry.parameters.radius/radius)**2-1}
  const terrain=new T.ShaderMaterial({
-  uniforms:{...air,key,day:{value:day},cover:{value:cover}},
+  uniforms:{...air,key,cloudDepth,day:{value:day},cover:{value:cover}},
   defines:high?{CLOUD_SHADOW:1}:{},
   vertexShader:`
    uniform vec3 key;
-   uniform float flow;
+   uniform float flow,cloudDepth;
    attribute float cutDistance;
    varying vec3 radial,toEye;
    varying vec2 groundUV,cloudUV;
@@ -31,21 +60,28 @@ export function returnAtmosphere(sphere:T.Group,high:boolean,light:T.Vector3,air
     varying vec2 castUV;
    #endif
    varying float faultDistance;
+   // Intersect a unit-sphere surface ray with the original 50.42 cloud
+   // radius. Project the short displacement onto the map's local axes.
+   vec2 drift(vec3 dir,vec3 east,vec3 north,float span){
+    float mu=max(0.,dot(normal,dir));
+    float travel=cloudDepth/(sqrt(mu*mu+cloudDepth)+mu);
+    vec2 shift=vec2(dot(east,dir)/span,2.*dot(north,dir));
+    return shift*(travel*.15915494*smoothstep(.13,.31,span));
+   }
    void main(){
     vec4 p=modelMatrix*vec4(position,1.);
     radial=mat3(modelMatrix)*normal;
     toEye=cameraPosition-p.xyz;
     groundUV=uv;
-    cloudUV=uv+vec2(flow*.00063,0.);
-    // The local tangent of the map sets the direction of the shadow.
-    // Glide the high clouds independently of the continents.
+    vec2 wind=uv+vec2(flow*.00063,0.);
+    float span=max(.13,length(normal.xz));
+    vec3 east=vec3(normal.z,0.,-normal.x)/span;
+    vec3 north=cross(normal,east);
+    cloudUV=wind+drift(normalize(toEye*mat3(modelMatrix)),east,north,span);
+    // The cloud seen by the pilot moves with the viewpoint. Its shadow
+    // is cast from the sun and must not follow the approaching camera.
     #ifdef CLOUD_SHADOW
-     vec3 sun=normalize((vec4(key,0.)*modelMatrix).xyz);
-     float span=max(.13,length(normal.xz));
-     vec3 east=vec3(normal.z,0.,-normal.x)/span;
-     vec3 north=cross(normal,east);
-     vec2 offset=vec2(dot(east,sun)/span,2.*dot(north,sun));
-     castUV=cloudUV+.00062*offset/max(.36,dot(normal,sun));
+     castUV=wind+drift(normalize(key*mat3(modelMatrix)),east,north,span);
     #endif
     faultDistance=cutDistance;
     gl_Position=projectionMatrix*viewMatrix*p;
@@ -90,32 +126,38 @@ export function returnAtmosphere(sphere:T.Group,high:boolean,light:T.Vector3,air
     #include <colorspace_fragment>
    }`
  })
- // Render the far surface of the thin shell. The opaque planet masks the
- // centre. Altitude along the view ray fades the outer edge into space.
+ // The opaque ground masks the far hull. Project its interpolated radius
+ // onto the plane perpendicular to the ray, without first normalizing it.
+ // This cancels chord sag and keeps the apparent limb circular.
  const halo=new T.ShaderMaterial({
-  uniforms:{key,radius:{value:outer.geometry.parameters.radius}},
+  uniforms:{key,radius:{value:radius},thickness:{value:outer.geometry.parameters.radius-radius}},
   side:T.BackSide,transparent:true,blending:T.AdditiveBlending,depthWrite:false,
   vertexShader:`
    varying vec3 radial,toEye;
    void main(){
     vec4 p=modelMatrix*vec4(position,1.);
-    radial=mat3(modelMatrix)*normal;
+    radial=mat3(modelMatrix)*position;
     toEye=cameraPosition-p.xyz;
     gl_Position=projectionMatrix*viewMatrix*p;
    }`,
   fragmentShader:`
    uniform vec3 key;
-   uniform float radius;
+   uniform float radius,thickness;
    varying vec3 radial,toEye;
    void main(){
-    vec3 n=normalize(radial),v=normalize(toEye);
-    float mu=dot(n,v);
-    float altitude=radius*sqrt(max(0.,1.-mu*mu))-50.;
-    vec3 tangent=normalize(n-v*mu+vec3(.00001));
-    float lit=smoothstep(-.27,.39,dot(tangent,normalize(key)));
-    float fade=smoothstep(-.13,.02,altitude)*(1.-smoothstep(.01,.82,altitude));
-    vec3 sky=mix(vec3(.019,.159,.42),vec3(.23,.66,1.),lit);
-    gl_FragColor=vec4(sky,fade*(.41+.34*lit));
+    vec3 v=normalize(toEye);
+    vec3 tangent=radial-v*dot(radial,v);
+    float impact=length(tangent);
+    float h=(impact-radius)/thickness;
+    float solar=dot(tangent,normalize(key))/max(.001,impact);
+    float lit=smoothstep(-.25,.36,solar);
+    // The sun grazes a longer column of dense air at the terminator.
+    float dusk=1.-smoothstep(.015,.23,abs(solar+.045));
+    float fade=smoothstep(-.13,.015,h)*(1.-smoothstep(.71,1.,h));
+    float density=exp(-2.48*max(0.,h));
+    vec3 sky=mix(vec3(.017,.102,.34),vec3(.27,.69,1.),lit);
+    sky+=vec3(.63,.185,.054)*dusk*density;
+    gl_FragColor=vec4(sky,fade*density*(.38+.52*lit));
     #include <colorspace_fragment>
    }`
  })
@@ -124,6 +166,7 @@ export function returnAtmosphere(sphere:T.Group,high:boolean,light:T.Vector3,air
  const old=[ground.material,cloud.material,outer.material]
  for(const [surface,haze,rim] of shells){
   surface.material=terrain;surface.name='Earth · surface'
+  limbHull(rim,rim.geometry,high)
   rim.material=halo;rim.name='Earth · limb'
   haze.removeFromParent();haze.geometry.dispose()
  }

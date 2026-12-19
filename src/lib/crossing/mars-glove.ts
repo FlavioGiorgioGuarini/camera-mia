@@ -1,5 +1,4 @@
 import * as T from 'three'
-import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {group,mesh,pigment,V,ease} from './orbit'
 
@@ -12,9 +11,7 @@ export function glove(parent:T.Group,high:boolean){
  skin.vertexColors=steel.vertexColors=true
  const plate=0xddd4bf,seal=0x151b20,slate=0x36434b,brass=0xc28240,rim=0x98a6ac
  const parts=new Map<T.Object3D,Map<T.Material,T.BufferGeometry[]>>()
- function add(node:T.Object3D,mat:T.Material,geom:T.BufferGeometry,col:number){
-  const b=geom.index?geom.toNonIndexed():geom
-  if(geom.index)geom.dispose()
+ function add(node:T.Object3D,mat:T.Material,b:T.BufferGeometry,col:number){
   const rgb=new T.Color(col)
   const array=new Float32Array(b.attributes.position.count*3)
   for(let i=0;i<array.length;i+=3)rgb.toArray(array,i)
@@ -25,8 +22,19 @@ export function glove(parent:T.Group,high:boolean){
   bucket.push(b);list.set(mat,bucket);parts.set(node,list)
  }
  const detail=high?16:9
+ // One bevel segment per edge. Keep an indexed grid like the bearings
+ // and cables, so common corners can share position, normal and colour.
  function panel(node:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,r:number,col:number,mat:T.Material=steel,angle=0){
-  add(node,mat,new RoundedBoxGeometry(w,h,d,1,r).rotateZ(angle).translate(x,y,z),col)
+  const box=new T.BoxGeometry(1,1,1,3,3,3)
+  const {position:p,normal:n}=box.attributes,v=V()
+  r=Math.min(r,w/2,h/2,d/2)
+  for(let i=0;i<p.count;i++){
+   const a=p.getX(i),b=p.getY(i),c=p.getZ(i)
+   v.set(Math.round(a*2),Math.round(b*2),Math.round(c*2)).normalize()
+   n.setXYZ(i,v.x,v.y,v.z)
+   p.setXYZ(i,Math.sign(a)*(w/2-r)+r*v.x,Math.sign(b)*(h/2-r)+r*v.y,Math.sign(c)*(d/2-r)+r*v.z)
+  }
+  add(node,mat,box.rotateZ(angle).translate(x,y,z),col)
  }
  function tube(node:T.Object3D,p:T.Vector3,q:T.Vector3,r:number,end:number,col:number,mat:T.Material=skin,sides=detail){
   const dir=q.clone().sub(p),mid=p.clone().lerp(q,.5)
@@ -137,9 +145,13 @@ export function glove(parent:T.Group,high:boolean){
   const opposition=ease(u,0,.86),contact=ease(u,.06,.94)
   // Turn the palm clear of the long paper roll, which points along +X.
   hand.rotation.y=smoke?-.96:0
-  const x=smoke?6:2,z=smoke?-2:1
-  seat(thumb,4+(x-4)*opposition,-58+(smoke?45:23)*opposition,16+(z-16)*opposition,-.55+.28*opposition)
-  seat(index,10+(x-10)*contact,56-(smoke?45:22)*contact,11+(z-11)*contact,.18+.21*contact)
+  // Offset the palm, not the paper, so both ridges land on the narrow
+  // ferrule. On the opal the opposite faces sit 23.31 mm from centre.
+  if(smoke)hand.position.set(.003,.001,-.007)
+  else hand.position.set(0,0,0)
+  const z=smoke?-2:.5
+  seat(thumb,4+(smoke?2:-4)*opposition,-58+(smoke?43.83:23.2)*opposition,16+(z-16)*opposition,-.55+(smoke?.3:.51)*opposition)
+  seat(index,10-(smoke?3:8.5)*contact,56-(smoke?40.88:21.94)*contact,11+(z-11)*contact,.18+(smoke?.07:.18)*contact)
   free.forEach(({root,middle,tip},i)=>{
    const delay=i*.075
    const flex=ease(u,delay,.62+delay)

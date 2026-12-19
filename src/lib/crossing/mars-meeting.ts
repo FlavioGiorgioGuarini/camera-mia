@@ -29,6 +29,12 @@ export function meetings(court:T.Group,w:World,model:Awaited<ReturnType<typeof v
  let index=-1,phase:'invite'|'choice'|'handover'|'decline'='invite'
  let time=0,total=0,greeted=false,responded=false,transfer=false
  const grip=V(),eye=V(),held=V(),look=V(),source=V()
+ // At contact, use the same local frame for both sides of the pinch.
+ // One face of the cut icosahedron has normal (0, .93417, .35682).
+ const stoneFace=new T.Quaternion().setFromAxisAngle(V(1,0,0),-.364864)
+ const palm=new T.Quaternion().setFromAxisAngle(V(0,1,0),.17)
+ const seated=palm.clone().multiply(stoneFace)
+ const paperGrip=new T.Quaternion().setFromEuler(new T.Euler(.02,.086,.18)).invert().multiply(palm)
  const easeIn=(x:number)=>ease(x,0,1)
  function reset(){
   cameo.reset()
@@ -84,7 +90,7 @@ export function meetings(court:T.Group,w:World,model:Awaited<ReturnType<typeof v
   const arrive=ease(total,0,1.6)
   const advance=ease(total,.39,2.2)
   const extend=advance*(1-withdrawal)
-  const touch=ease(pass,.27,1.27),pull=ease(pass,1.42,2.33)
+  const touch=ease(pass,.27,1.1),pull=ease(pass,1.42,2.33)
   const rise=ease(pass,2.46,3.54),glint=ease(pass,3.05,3.64)
   const low=Math.max(0,1-ease(pass,2.4,3.5))
   const breath=.009*Math.sin(1.91*t)
@@ -127,15 +133,28 @@ export function meetings(court:T.Group,w:World,model:Awaited<ReturnType<typeof v
   }
   item.g.visible=rise<.96&&withdrawal<.93||transfer&&rise<.96
   item.g.position.copy(held)
-  item.g.rotation.set(smoke?.02:.17*t,smoke?.086+.73*rise:.79*t,smoke?.18-.35*pull:t*.46)
+  if(smoke)item.g.rotation.set(.02,.086+.73*rise,.18-.35*pull)
+  else{
+   // Stop free rotation as the glove arrives. A fixed departure pose
+   // avoids changing the direction of the slerp during a long dialogue.
+   const spin=reduced?0:t-Math.max(0,pass-.27)
+   item.g.rotation.set(.17*spin,.79*spin,spin*.46)
+   if(touch)item.g.quaternion.slerp(seated,touch)
+  }
   item.g.scale.setScalar((smoke?1.12:1.28)*(1-ease(rise,.64,.98)))
   item.tick(t,pull,reduced)
   hand.g.visible=pass>.23&&pass<4.2
   if(hand.g.visible){
    hand.g.position.copy(held).add(V(.31,-.23,.12).multiplyScalar(1-touch))
    hand.g.position.add(V(.26,-.43,-.12).multiplyScalar(ease(pass,3.15,4.2)))
-   hand.g.rotation.set(-.06*pull,.17-.2*pull,-.26*(1-touch)+.13*rise)
-   hand.close(ease(pass,.85,1.29),smoke)
+   if(smoke){
+    hand.g.quaternion.copy(item.g.quaternion).multiply(paperGrip)
+    if(touch<1)hand.g.rotateZ(-.26*(1-touch))
+   }else{
+    hand.g.rotation.set(-.06*pull,.17-.2*pull,-.26*(1-touch)+.13*rise)
+    if(touch===1)item.g.quaternion.copy(hand.g.quaternion).multiply(stoneFace)
+   }
+   hand.close(ease(pass,.85,1.29)*(1-.55*ease(pass,3.15,4.2)),smoke)
   }
   const trip=(smoke?.52:.94)*glint*(w.mild?.17:1)
   w.trip=trip

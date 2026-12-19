@@ -11,8 +11,11 @@ function metalwork(parent:T.Object3D,high:boolean){
  const layers=new Map<T.Material,T.BufferGeometry[]>()
  function append(m:T.Material,g:T.BufferGeometry){
   const bucket=layers.get(m)??[]
-  bucket.push(g.index?g.toNonIndexed():g);layers.set(m,bucket)
-  if(g.index)g.dispose()
+  // The untextured layers can retain every shared vertex of the chains,
+  // rings and pearls. Only the faceted octahedra need an explicit index.
+  g.deleteAttribute('uv')
+  if(!g.index)g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i))
+  bucket.push(g);layers.set(m,bucket)
  }
  function bead(m:T.Material,p:T.Vector3,r:number){
   append(m,new T.SphereGeometry(r,high?10:7,high?7:5).translate(p.x,p.y,p.z))
