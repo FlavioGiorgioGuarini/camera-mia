@@ -12,7 +12,7 @@ const keys='AWSEDFTGYHUJKOLP'
 const modes=['play','inspect','explode','cover'] as const
 const devices=['m','rise','lx'] as const
 type Stage=ReturnType<typeof keysStage>
-type Touch={x:number,y:number,hit:ReturnType<Stage['pick']>,key?:number}
+type Touch={x:number,y:number,hit:ReturnType<Stage['pick']>,key?:number,touch:boolean}
 export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduced:boolean,source:Source){
  const copy=keysCopy(lang),abort=new AbortController(),{signal}=abort
  function el<K extends keyof HTMLElementTagNameMap>(parent:HTMLElement,tag:K,cls='',text=''){
@@ -304,16 +304,27 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
  function bind(s:Stage){
   const canvas=s.canvas
   const force=(e:PointerEvent)=>e.pointerType==='mouse'?.35:e.pressure||.43
+  function release(pointer:number,cancelled:boolean){
+   const t=touches.get(pointer)
+   if(!t)return
+   touches.delete(pointer)
+   if(t.hit?.cc===128)player.control(128,.5)
+   player.off('p'+pointer,.46,cancelled)
+  }
   canvas.addEventListener('pointerdown',e=>{
    if(e.button!==0)return
-   e.preventDefault();canvas.setPointerCapture(e.pointerId)
+   e.preventDefault()
+   release(e.pointerId,true)
+   // A delayed touch or a browser without capture can still play a key.
+   // Track its release at the window, independently of other fingers.
+   try{canvas.setPointerCapture(e.pointerId)}catch{/* Window fallback below. */}
    const hit=s.pick(e.clientX,e.clientY)
    if(mode==='play'&&hit?.octave){octave(hit.octave);return}
    if(mode==='play'&&hit?.preset){preset(hit.preset);return}
    if(mode==='play'&&id==='lx'&&(hit?.kind==='split'||hit?.kind==='layer')){
     (hit.kind==='split'?split:layer).click();return
    }
-   touches.set(e.pointerId,{x:e.clientX,y:e.clientY,hit,key:hit?.note})
+   touches.set(e.pointerId,{x:e.clientX,y:e.clientY,hit,key:hit?.note,touch:e.pointerType==='touch'})
    if(mode!=='play'){
     if(hit?.part&&Object.hasOwn(copy.parts,hit.part))part(hit.part as KeyPart)
     return
@@ -330,9 +341,10 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
     else if(hit.kind==='xy'){player.control(hit.cc,hit.u);player.control(hit.ccY,hit.v)}
    }
   },{signal})
-  canvas.addEventListener('pointermove',e=>{
+  window.addEventListener('pointermove',e=>{
    const touch=touches.get(e.pointerId)
    if(!touch)return
+   if(e.pointerType==='mouse'&&!(e.buttons&1)){release(e.pointerId,true);return}
    const {hit,x,y}=touch,name='p'+e.pointerId
    const dx=(x-e.clientX)/canvas.clientWidth,dy=(y-e.clientY)/canvas.clientHeight
    touch.x=e.clientX;touch.y=e.clientY
@@ -355,15 +367,21 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
    }else if(!hit.wave&&next?.note!==undefined&&!next.pad&&touch.key!==next.note){
     touch.key=next.note;player.virtual(name,next.note,.73,force(e))
    }
-  },{signal})
-  const end=(e:PointerEvent)=>{
-   const t=touches.get(e.pointerId)
-   if(!t)return
-   if(t.hit?.cc===128)player.control(128,.5)
-   touches.delete(e.pointerId)
-   player.off('p'+e.pointerId,.46,e.type==='pointercancel')
+  },{signal,capture:true})
+  const end=(e:PointerEvent)=>release(e.pointerId,e.type!=='pointerup')
+  window.addEventListener('pointerup',end,{signal,capture:true})
+  window.addEventListener('pointercancel',end,{signal,capture:true})
+  canvas.addEventListener('lostpointercapture',end,{signal})
+  window.addEventListener('pointerout',e=>{
+   if(!e.relatedTarget&&touches.has(e.pointerId)&&!canvas.hasPointerCapture?.(e.pointerId))release(e.pointerId,true)
+  },{signal,capture:true})
+  // An OS gesture can end the touch stream without a matching pointer
+  // event. Touch identifiers and pointer IDs are not interchangeable.
+  const finishTouches=(e:TouchEvent)=>{
+   if(!touches.size||Array.from(e.touches).some(t=>t.target===canvas))return
+   for(const [pointer,t] of touches)if(t.touch)release(pointer,e.type==='touchcancel')
   }
-  for(const name of ['pointerup','pointercancel','lostpointercapture'] as const)canvas.addEventListener(name,end,{signal})
+  for(const name of ['touchend','touchcancel'] as const)window.addEventListener(name,finishTouches,{signal,capture:true,passive:true})
  }
  function key(e:KeyboardEvent){
   if(e.target instanceof HTMLSelectElement||e.altKey||e.ctrlKey||e.metaKey||e.isComposing||mode!=='play')return
@@ -425,6 +443,7 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
    player.off(space?'Space':e.code,.45)
   },{signal})
   window.addEventListener('blur',silence,{signal})
+  window.addEventListener('pagehide',silence,{signal})
   document.addEventListener('visibilitychange',()=>document.hidden?silence():stage?.update(),{signal})
   return close
  }catch(e){close();throw e}

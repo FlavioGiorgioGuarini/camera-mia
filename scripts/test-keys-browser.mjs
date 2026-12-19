@@ -178,6 +178,35 @@ try{
   assert.notEqual(await display.textContent(),note,id+' glide')
   await page.mouse.up()
   assert.equal(await lit.count(),0)
+  // Some engines accept capture without actually routing the pointer.
+  // The key must start, then release even if another element gets the up.
+  await canvas.evaluate(el=>{el.setPointerCapture=()=>{}})
+  await page.mouse.move(rect.x+rect.width*.55,rect.y+rect.height*.58)
+  await page.mouse.down()
+  assert.equal(await lit.count(),1,id+' capture ignored')
+  await page.mouse.move(rect.x+rect.width/2,rect.y-8)
+  await page.mouse.up()
+  assert.equal(await lit.count(),0,id+' release outside without capture')
+  // A denied capture cannot swallow a chord. Cancel fingers independently,
+  // including when the final touch ends without sending pointerup.
+  const counts=await canvas.evaluate(el=>{
+   el.setPointerCapture=()=>{throw new DOMException('No capture','NotFoundError')}
+   const r=el.getBoundingClientRect(),steps=[]
+   const sample=()=>steps.push(el.closest('.keys-lab').querySelectorAll('[data-sounding]').length)
+   const press=(pointerId,u)=>el.dispatchEvent(new PointerEvent('pointerdown',{
+    bubbles:true,pointerType:'touch',pointerId,buttons:1,clientX:r.left+r.width*u,clientY:r.top+r.height*.58
+   }))
+   try{
+    press(81,.55);sample()
+    press(82,.68);sample()
+    document.body.dispatchEvent(new PointerEvent('pointercancel',{bubbles:true,pointerId:81}));sample()
+    const event=Object.assign(new Event('touchcancel',{bubbles:true}),{touches:[]})
+    el.dispatchEvent(event);sample()
+    return steps
+   }finally{delete el.setPointerCapture}
+  })
+  assert.deepEqual(counts,[1,2,1,0],id+' independent releases')
+  console.log('PASS ·',id,'outside release and interrupted chord without capture')
   if(id==='m'){
    assert.deepEqual(await page.evaluate(()=>window.plugs),[])
    await connect.tap()
