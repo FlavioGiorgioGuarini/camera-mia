@@ -49,7 +49,11 @@ export function optics(r:T.WebGLRenderer,s:T.Scene,c:T.Camera){
   composer.setSize(w,h)
   fxaa.uniforms.resolution.value.set(1/w,1/h)
  },render:(covered=false)=>{
-  // There are no studio contact shadows on the opaque mercury.
+  // Once the mercury fills the view, release the normal, occlusion and
+  // denoise targets before the next scene allocates its own buffers.
+  // An interrupted reveal can return here without an intervening resize.
+  if(covered&&ao.enabled)ao.setSize(1,1)
+  if(!covered&&!ao.enabled)ao.setSize(composer.readBuffer.width,composer.readBuffer.height)
   ao.enabled=!covered
   if(ao.enabled){geometryCamera.copy(c,false);geometryCamera.layers.set(0)}
   composer.render()

@@ -168,15 +168,15 @@ async function cross(music:boolean,visitData:Visit,replay=false,phoneLook=false)
   game.classList.add('diving');game.dataset.load=destination
   game.setAttribute('aria-label',destination)
  }
- else room?.pause()
  game.showModal()
+ if(!hold)room?.parkForGame()
  function onVisible(){
   if(!hold||!current())return
   void play('mirror',false)
   game.classList.replace('diving','surfacing');game.setAttribute('aria-label','Domain')
   const done=()=>{
    if(!current())return
-   game.classList.remove('surfacing');room?.pause()
+   game.classList.remove('surfacing');room?.parkForGame()
   }
   const canvas=game.querySelector<HTMLCanvasElement>('.cr-shell>canvas')
   if(!gate||!canvas||!game.querySelector('.cr-ui:not([hidden])'))done()

@@ -38,6 +38,10 @@ try{
  }
  await page.waitForSelector(room)
  await check(1)
+ const studio=page.locator('#world canvas').first()
+ const drawing=()=>studio.evaluate(c=>[c.width,c.height])
+ const initial=await drawing()
+ assert(initial.every(d=>d>1))
  for(let i=0;i<5;i++){
   await page.click('#toDomain')
   await page.click('#card[open] #body details summary')
@@ -45,12 +49,20 @@ try{
   await page.waitForSelector('.cr-ui:not([hidden])')
   await check(0)
   assert.equal(await page.locator('#game .cr-shell>canvas').count(),1)
+  assert.deepEqual(await drawing(),[1,1])
+  if(i===2){
+   await page.setViewportSize({width:576,height:1024})
+   await page.evaluate(()=>window.dispatchEvent(new Event('resize')))
+   assert.deepEqual(await drawing(),[1,1])
+  }
   if(i===2)await page.evaluate(()=>document.querySelector('#game').close())
   else if(i%2)await page.keyboard.press('Escape')
   else await page.locator('.cr-nav .cr-round').nth(1).click()
   await page.waitForSelector(room)
   await page.waitForSelector('#game .cr-shell',{state:'detached'})
   await check(1)
+  const [width,height]=await drawing()
+  assert(width>1&&height>1&&Math.abs(width/height-(i<2?16/9:9/16))<.01)
   assert.equal(await page.locator('#game[open],#card[open],#visit.through,#game canvas').count(),0)
  }
  assert.deepEqual(issues,[])

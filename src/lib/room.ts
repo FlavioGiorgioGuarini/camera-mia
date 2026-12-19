@@ -567,7 +567,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  window.addEventListener('blur',cancelInput)
  window.addEventListener('pagehide',cancelInput)
  const panel=document.getElementById('card') as HTMLDialogElement
- let paneOffset=0,paneRise=0,zoom=1,running=false,frame=0,lastTime=0
+ let paneOffset=0,paneRise=0,zoom=1,running=false,frame=0,lastTime=0,parked=false
  function setProfile(mode:Profile){
   profile=mode
   const light=lightScene(mode,compact)
@@ -582,12 +582,16 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(lite)post?.park()
  }
  function sizeBuffer(){
+  if(parked)return
   pixel=resolution.resize(innerWidth,innerHeight,devicePixelRatio,profile)
   r.setDrawingBufferSize(innerWidth,innerHeight,pixel)
   if(!lite){post??=optics(r,s,c);post.resize(pixel,profile)}
  }
  function resize(){
   cancelInput()
+  // Don't rebuild the hidden studio on every rotation or browser bar resize.
+  // resume() always uses the latest viewport before drawing the first frame.
+  if(parked)return
   const view=composition(innerWidth,innerHeight)
   c.aspect=innerWidth/innerHeight;c.fov=view.fov;c.updateProjectionMatrix()
   targets.sponsor.position.fromArray(view.mount)
@@ -856,6 +860,23 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   else resetSensors()
   gate?.cancel();unmask()
  }
+ // Only DOMAIN fully covers the studio. The other panels and instruments
+ // still show its last frame or temporarily borrow this renderer.
+ function parkForGame(){
+  pause()
+  if(parked)return
+  parked=true
+  post?.park()
+  // The key light's shadow is rebuilt by Three on its next visible frame.
+  for(const light of s.children){
+   if(light instanceof T.DirectionalLight&&light.shadow.map){
+    light.shadow.dispose()
+    light.shadow.map=light.shadow.mapPass=null
+    light.shadow.needsUpdate=true
+   }
+  }
+  if(!lost)r.setDrawingBufferSize(1,1,1)
+ }
  function resume(){
   if(lost||document.hidden||!dialog.open||document.querySelector('#cvScreen[open],#showcase[open],#acknowledgements[open],#game[open]:not(.diving,.surfacing),#computer[open],#card[open][data-item=instruments]'))return
   const phase=document.documentElement.dataset.arriving
@@ -864,6 +885,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    else tide(engaged('sash')?'window':'inside')
   }
   if(running)return
+  parked=false
   if(profile!==graphics()){setProfile(graphics());level.sync()}
   resize();lastTime=performance.now();frame=requestAnimationFrame(draw);running=true
  }
@@ -910,5 +932,5 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  el.addEventListener('webglcontextrestored',()=>{lightRoom();reflect.invalidate();lost=false;status.textContent='';state()})
  window.addEventListener('orientationchange',cancelInput)
  window.addEventListener('resize',resize);resize();home();motionPath.update(2,c.position,aim,goal,look)
- return {padMotion,padConfirm,mouseDevice,keyboard,awardsView:()=>wall.viewer(r,()=>s.environment,()=>running,reduced),balcony,cancelView,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate,phoneSensitivity,hasMotion:phone.active,light:()=>lite,speed:(x:number)=>speed=x,home}
+ return {padMotion,padConfirm,mouseDevice,keyboard,awardsView:()=>wall.viewer(r,()=>s.environment,()=>running,reduced),balcony,cancelView,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,parkForGame,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate,phoneSensitivity,hasMotion:phone.active,light:()=>lite,speed:(x:number)=>speed=x,home}
 }

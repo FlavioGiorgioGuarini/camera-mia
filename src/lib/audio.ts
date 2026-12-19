@@ -45,6 +45,22 @@ export function readStereo(){
 let cue:Cue='home',start=0,revision=0,active=false
 let source:AudioBufferSourceNode|undefined,gain:GainNode|undefined
 const buffers=new Map<Cue,Promise<AudioBuffer>>()
+let mirrorRequest:AbortController|undefined
+async function loadCue(name:Cue){
+ const request=name==='mirror'?new AbortController():undefined
+ if(request)mirrorRequest=request
+ const response=await fetch(base+'audio/'+name+'.mp3',{signal:request?.signal})
+ if(!response.ok)throw Error('audio')
+ request?.signal.throwIfAborted()
+ const bytes=await response.arrayBuffer()
+ if(request){
+  request.signal.throwIfAborted()
+  // decodeAudioData cannot be cancelled. A rapid re-entry can reuse this
+  // pending promise, but only the latest transport revision may play it.
+  mirrorRequest=undefined
+ }
+ return ctx.decodeAudioData(bytes)
+}
 export const controls={music:.48,fx:.32,gain:levels[4],cutoff:16500,mono:false}
 let suspending:{audio:AudioContext;pending:Promise<void>}|undefined
 function syncVisibility(audio:AudioContext){
@@ -250,12 +266,19 @@ export function transport(){
 export async function play(next:Cue=cue,on=true){
  if(ctx?.state==='closed'){active=false;init()}
  cue=next;active=on;const token=++revision
+ if(mirrorRequest&&(!on||next!=='mirror')){
+  mirrorRequest.abort();mirrorRequest=undefined
+  buffers.delete('mirror')
+ }
  document.dispatchEvent(new Event('cm:music'))
  if(!on){fade(.22);return}
  init()
- if(!buffers.has(next))buffers.set(next,fetch(base+'audio/'+next+'.mp3').then(r=>{if(!r.ok)throw Error('audio');return r.arrayBuffer()}).then(b=>ctx.decodeAudioData(b)))
+ const pending=buffers.get(next)??loadCue(next)
+ buffers.set(next,pending)
  try{
- const b=await buffers.get(next)!
+ const b=await pending
+ // Only the playing source needs to retain this transition, through its fade.
+ if(next==='mirror'&&buffers.get(next)===pending)buffers.delete(next)
  if(token!==revision)return
  const now=ctx.currentTime,delay=source?1.5:.25
  fade(delay);if(!start)start=now
@@ -264,7 +287,13 @@ export async function play(next:Cue=cue,on=true){
  const track=source,level=gain
  track.onended=()=>{track.disconnect();level.disconnect()}
  source.connect(gain).connect(music);source.start(now,(now-start)%source.loopEnd)
- }catch{buffers.delete(next);if(token===revision){active=false;document.dispatchEvent(new Event('cm:music'))}}
+ }catch{
+  if(buffers.get(next)===pending){
+   buffers.delete(next)
+   if(next==='mirror')mirrorRequest=undefined
+  }
+  if(token===revision){active=false;document.dispatchEvent(new Event('cm:music'))}
+ }
 }
 export function mix(next:Cue){if(next!==cue){cue=next;if(active)void play(next)}}
 export function toggle(){void play(cue,!active)}

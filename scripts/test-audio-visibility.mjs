@@ -67,7 +67,7 @@ globalThis.AudioContext=Context
 globalThis.window=new EventTarget()
 globalThis.document=Object.assign(new EventTarget(),{hidden:false})
 globalThis.fetch=async url=>url.endsWith('.json')?new Response(null,{status:404}):new Response(url)
-const {gameContext}=await import('../src/lib/audio.ts')
+const {gameContext,play,playing,transport}=await import('../src/lib/audio.ts')
 const {orchestra}=await import('../src/lib/crossing/sound.ts')
 hooks.deregister()
 const ctx=gameContext()
@@ -101,6 +101,70 @@ window.dispatchEvent(new Event('pointerdown'))
 await ctx.settle()
 assert.equal(ctx.state,'running')
 console.log('PASS · rapid visibility reversal, delayed resume and gesture retry')
+
+// Delay the actual network and decode boundaries independently. A response
+// may finish even after abort, but must never trigger a stale decode.
+{
+ const fetchBefore=globalThis.fetch,decodeBefore=ctx.decodeAudioData
+ const requests=[],decodes=[]
+ globalThis.fetch=(url,{signal}={})=>{
+  const task=Promise.withResolvers()
+  requests.push({url,signal,finish:()=>task.resolve(new Response(url))})
+  return task.promise
+ }
+ ctx.decodeAudioData=bytes=>{
+  const task=Promise.withResolvers()
+  decodes.push({finish:()=>task.resolve({duration:48,path:new TextDecoder().decode(bytes)})})
+  return task.promise
+ }
+ const flush=()=>new Promise(resolve=>setImmediate(resolve))
+ const first=play('mirror')
+ await play('mirror',false)
+ const again=play('mirror')
+ requests[0].finish()
+ await flush()
+ assert.equal(decodes.length,0,'cancelled transition must not decode a late MP3')
+ assert(requests[0].signal.aborted&&!requests[1].signal.aborted)
+ await first
+ assert(playing()&&!transport(),'a stale completion must not stop a new request')
+ requests[1].finish()
+ await flush()
+ assert.equal(decodes.length,1)
+ await play('mirror',false)
+ const reopened=play('mirror')
+ assert.equal(requests.length,2,'reuse an uninterruptible decode on immediate re-entry')
+ decodes[0].finish()
+ await Promise.all([again,reopened])
+ assert.equal(sources.length,1)
+ assert.equal(transport().buffer.path,'audio/mirror.mp3')
+ const source=sources.at(-1),level=source.out
+ await play('mirror',false)
+ assert.equal(source.until,ctx.currentTime+.22+.01)
+ assert.equal(source.out,level,'let the scheduled fade finish')
+ source.onended()
+ assert(!source.out&&!level.out&&!transport())
+ const next=play('mirror')
+ assert.equal(requests.length,3,'no decoded mirror remains cached')
+ requests[2].finish()
+ await flush()
+ const home=play('home')
+ decodes[1].finish()
+ await next
+ assert.equal(sources.length,1,'late decode must not play after Back')
+ requests[3].finish()
+ await flush()
+ decodes[2].finish()
+ await home
+ const resident=transport().buffer
+ await play('home',false)
+ await play('home')
+ assert.equal(transport().buffer,resident)
+ assert.equal(requests.length,4,'keep the home cache')
+ await play('home',false)
+ globalThis.fetch=fetchBefore
+ ctx.decodeAudioData=decodeBefore
+ console.log('PASS · mirror cancellation, re-entry during decode, fade, release and home cache')
+}
 
 const langs=['it','en','fr','pt-BR','es','ja','zh-Hans','ar','he','ko','sw','pl','ru','uk']
 globalThis.SpeechSynthesisUtterance=class {constructor(text){this.text=text}}
