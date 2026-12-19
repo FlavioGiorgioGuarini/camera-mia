@@ -28,7 +28,34 @@ for(const high of [false,true])for(const reduced of [false,true]){
  const pad=new T.Mesh(tips.geometry,material),wire=new T.Mesh(strings.geometry,material)
  const play=beat=>beat<20?render(beat*quarter,'concert',beat*quarter,true):render(0,'resolve',codaStart+(beat-20)*quarter,true)
  let thumbGap=0,tipGap=0,bite=0,heelGap=0,probes=0
+ const bend=[0,0],n=high?12:7,rootRay=new T.Raycaster()
+ // Measure the rendered cuff against the actual wrist and knuckle
+ // sections. Positions include the pose selected for this chair.
+ function checkWrist(j){
+  const palm=matrix(grips,j),sleeve=matrix(cuffs,j*2+1)
+  grips.getMorphAt(j,thumb)
+  const centre=row=>{
+   const v=new T.Vector3(),sum=new T.Vector3()
+   for(let i=0;i<n;i++)sum.add(thumb.getVertexPosition(row*n+i,v))
+   return sum.divideScalar(n).applyMatrix4(palm)
+  }
+  const heel=centre(0),edge=at(sleeve,0,.5,0)
+  const axis=edge.clone().sub(at(sleeve,0,-.5,0))
+  assert(axis.length()>.30&&axis.length()<.32,'forearm stretch')
+  heelGap=Math.max(heelGap,heel.distanceTo(edge))
+  bend[j]=Math.max(bend[j],T.MathUtils.radToDeg(axis.angleTo(centre(3).sub(heel))))
+  thumb.matrixWorld.copy(palm)
+  rootRay.ray.direction.set(0,0,-1).transformDirection(palm)
+  for(let i=0;i<4;i++){
+   // The base of each finger must start under the surface of the palm.
+   const base=at(matrix(tips,j*4+i),.064,0,-.006)
+   rootRay.ray.origin.copy(base).addScaledVector(rootRay.ray.direction,-.05)
+   const skin=rootRay.intersectObject(thumb,false)[0]
+   assert(skin&&skin.distance<.05,'detached finger '+i+' on desk '+j)
+  }
+ }
  function grip(j,detail=false){
+  checkWrist(j)
   const mount=matrix(instruments,j),scale=new T.Vector3().setFromMatrixScale(mount).x
   const palm=matrix(grips,j),local=mount.invert().multiply(palm)
   thumb.matrixWorld.copy(local)
@@ -45,8 +72,6 @@ for(const high of [false,true])for(const reduced of [false,true]){
    bite=Math.max(bite,-distance)
    probes++
   }
-  const heel=at(palm,.077,-.044,-.061)
-  heelGap=Math.max(heelGap,heel.distanceTo(at(matrix(cuffs,j*2+1),0,.5,0)))
  }
  for(let tick=32;tick<=199;tick++){
   const beat=tick/8
@@ -72,7 +97,20 @@ for(const high of [false,true])for(const reduced of [false,true]){
   assert(gap<.000015,'gap on MIDI '+midi+' = '+mm(gap)+' mm')
   tipGap=Math.max(tipGap,gap)
  }
+ const upload=grips.morphTexture.version
+ for(const phase of ['alarm','incident','resolve']){
+  for(let t=0;t<14;t+=.25){
+   render(15,phase,t,true)
+   checkWrist(0);checkWrist(1)
+  }
+ }
+ render(0,'concert',0,false)
+ assert.equal(grips.count,0)
+ play(13)
+ assert.equal(grips.morphTexture.version,upload,'fixed wrist shapes uploaded again')
+ assert.equal(grips.count,grips.instanceMatrix.count)
  assert(thumbGap<.000005&&bite<.000005&&heelGap<.00151)
+ assert(bend.every(angle=>angle<30),'wrist angles '+bend)
  if(!reduced){
   const camera=new T.PerspectiveCamera(54,1200/762,.01,100)
   for(const [t,i] of [[4.17,3],[4.545,2],[5.295,1],[11.31,6]]){
@@ -88,5 +126,5 @@ for(const high of [false,true])for(const reduced of [false,true]){
    assert(visible?.object===tips&&visible.instanceId===i,'occluded playing finger at '+t)
   }
  }
- console.log(JSON.stringify({high,reduced,probes,thumbMm:mm(thumbGap),padMm:mm(tipGap),biteMm:mm(bite),heelMm:mm(heelGap)}))
+ console.log(JSON.stringify({high,reduced,probes,thumbMm:mm(thumbGap),padMm:mm(tipGap),biteMm:mm(bite),heelMm:mm(heelGap),bend:bend.map(a=>+a.toFixed(2))}))
 }

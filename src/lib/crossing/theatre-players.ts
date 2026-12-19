@@ -525,11 +525,37 @@ export function hand(sign:number,detail:boolean,grip=false){
 }
 // Both grips are defined in the instrument's local frame. Sleeve IK ends
 // at the heel of each palm, leaving the fingertips on the frog and strings.
-const thumbReach=.118,thumbRadius=.012,heelDepth=.061
-function neckGrip(high:boolean){
+const thumbReach=.118,thumbRadius=.012
+// The elbow hangs below the horizontal violin. Its wrist approaches from
+// the little-finger end of the hand, unlike the upright cello. Distances
+// here are metres on the player, independent of the instrument scale.
+const bassWrist=[.083,-.044,-.061],trebleWrist=[.087,.024,-.062]
+function neckGrip(high:boolean,violin:boolean){
  const p=new Plate()
- p.oval(.067,-.007,-.021,.021,.051,.041,0xfff6ec,0,high?9:6)
- p.tube([.077,-.044,-heelDepth],[.066,-.019,-.034],.028,0xfff3e7,0,.032,7)
+ const [x,y,z]=violin?trebleWrist:bassWrist
+ const size=violin?violinScale:1
+ const rows=[
+  [x,y,z,.019,.023,violin?.61:-.88],
+  [.079,y*.78,-.046,.021,.03,violin?.44:-.57],
+  [.071,y*.33,-.029,.022,.039,violin?.25:-.3],
+  [.066,0,-.013,.018,.042,violin?.12:-.12],
+  [.063,0,.004,.011,.036,0]
+ ]
+ const palm=new T.BufferGeometry(),positions:number[]=[],triangles:number[]=[]
+ const n=high?12:7
+ for(const [row,[cx,cy,cz,rx,ry,pitch]] of rows.entries()){
+  for(let i=0;i<n;i++){
+   const u=tau*i/n,dy=ry*sin(u)
+   positions.push(cx+rx*cos(u),cy+dy*cos(pitch),(cz+dy*sin(pitch))/size)
+   const a=row*n+i,b=row*n+(i+1)%n
+   if(row)triangles.push(a-n,b-n,a,b-n,b,a)
+  }
+ }
+ const end=(rows.length-1)*n
+ for(let i=1;i<n-1;i++)triangles.push(end,end+i,end+i+1)
+ palm.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+ palm.setIndex(triangles);palm.computeVertexNormals()
+ p.put(palm,0xfff6ec)
  p.cable([[.066,.015,-.039],[.06,.012,-.072],[.041,.006,-.104],
   [.022,.004,-.124],[.006,0,-.132]],.011,0xf0cfbd,0,high?7:4,5)
  const pad=new T.SphereGeometry(1,6,4).rotateX(PI/2).scale(.013,.012,thumbRadius)
@@ -852,10 +878,24 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const fingers=[-1,1].map(s=>batch('Diteggiatura',hand(s,true,true),5))
  // The first two violin chairs also use the articulated grips. Rotate
  // them in the neck frame rather than mirroring instanced normals.
- const closeStrings=players.filter(({role,index})=>role==='cello'||role==='violin'&&index<5).length
+ const gripDesks=players.filter(({role,index})=>role==='cello'||role==='violin'&&index<5)
+ const closeStrings=gripDesks.length
  const frogs=batch('Violoncello · presa',bowHand(high),closeStrings)
  const bowWrist=wristPose(frogs),toGrip=new T.Matrix4(),toSeat=new T.Matrix4()
- const grips=batch('Violoncello · pollice',neckGrip(high),closeStrings)
+ // One fixed shape per desk. Keep both hands in the same draw call and
+ // upload the shape selection once, even across the empty-house tour.
+ const neck=neckGrip(high,false),treble=neckGrip(high,true)
+ neck.morphAttributes.position=[treble.getAttribute('position')]
+ neck.morphAttributes.normal=[treble.getAttribute('normal')]
+ const grips=batch('Violoncello · pollice',neck,closeStrings)
+ const gripShape=new T.Mesh(neck,satin)
+ grips.count=closeStrings
+ gripDesks.forEach(({role},i)=>{
+  gripShape.morphTargetInfluences![0]=Number(role==='violin')
+  grips.setMorphAt(i,gripShape)
+ })
+ grips.morphTexture!.needsUpdate=true
+ grips.count=0
  const stops=batch('Violoncello · dita',stoppingFinger(high),4*closeStrings)
  const cloth=batch('Maniche',sleeveShape(false,high,true),n*2)
  const cuffs=batch('Polsini',sleeveShape(true,high,true),n*2)
@@ -1167,7 +1207,8 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
       arm(space,s,.925+h,forward,skins[style],.36,true,0,true)
       continue
      }else if(articulated){
-      wrist.set(side*.077*handScale,shift-side*.044*handScale,gripZ-heelDepth).applyMatrix4(mount)
+      const [x,y,z]=low?bassWrist:trebleWrist
+      wrist.set(side*x*handScale,shift+side*y*handScale,gripZ+z*handScale).applyMatrix4(mount)
      }else if(s<0)wrist.set(0,0,0).applyMatrix4(frogSpace)
      else if(!low)wrist.set(-.065,shift,neckZ-.078).applyMatrix4(mount)
      else wrist.set(.022,.49+energy*(.058*sin(bowBeat*1.74)+.005*sin(time*35)),.076).applyMatrix4(mount)
