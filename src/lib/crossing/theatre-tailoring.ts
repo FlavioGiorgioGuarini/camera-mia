@@ -40,6 +40,16 @@ export function jacket(high:boolean){
  return g
 }
 
+// During the time stop, keep the warm light on the cloth and skin.
+// The cold reflection clings to the silhouette, like the edge of the iris.
+export function frostEdge(fragment:string){
+ return fragment.replace('#include <emissivemap_fragment>',`
+  #include <emissivemap_fragment>
+  float rim=1.-min(1.,abs(dot(normal,normalize(vViewPosition))));
+  totalEmissiveRadiance*=.045+rim*rim*(.52+1.68*rim);
+ `)
+}
+
 // Heads and coats share one material. Positive weights mark combed hair,
 // zero leaves faces untouched, negative weights select the woven jacket.
 export function eveningWear(source:T.MeshStandardMaterial,aperture:{value:number}){
@@ -64,7 +74,7 @@ export function eveningWear(source:T.MeshStandardMaterial,aperture:{value:number
   s.fragmentShader=`
    varying vec4 cut;
    varying float fringe;
-  `+s.fragmentShader.replace('#include <opaque_fragment>',`
+  `+frostEdge(s.fragmentShader).replace('#include <opaque_fragment>',`
    vec3 cloth=cut.xyz;
    float px=max(.00001,length(fwidth(cloth))*.63);
    float glancing=1.-abs(dot(normal,normalize(vViewPosition)));

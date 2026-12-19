@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {contacts} from '../src/lib/crossing/theatre-portal.ts'
+import {contacts,fallTimes,releases,reverseShot} from '../src/lib/crossing/theatre-portal.ts'
 import {theatreFoley,foldBuffer} from '../src/lib/crossing/theatre-foley.ts'
 const fx={},voices=[]
 const ctx={currentTime:0,
@@ -26,6 +26,13 @@ function energy(a,t){
 }
 assert(energy(L,contacts[1])>2*energy(R,contacts[1]))
 assert(energy(R,contacts[0])>2*energy(L,contacts[0]))
+for(const lane of [0,1]){
+ const t=releases[lane]+fallTimes[lane]
+ const [near,far]=(t<reverseShot)===Boolean(lane)?[L,R]:[R,L]
+ assert(energy(near,t)>1.5*energy(far,t),'listener orientation at paper landing')
+ assert(energy(near,t)>.025&&energy(near,t)<energy(near,contacts[1])*.08)
+ assert(energy(near,t)>energy(near,t-.11)*4,'paper failed to settle on cue')
+}
 const world={audio:{ctx,fx},mild:true,reduced:false}
 const f=theatreFoley(world)
 f.tick('incident',6)

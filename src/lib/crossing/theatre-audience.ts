@@ -4,12 +4,12 @@ import {face as portrait,mane,portraitPrint,sitterHead} from './theatre-sitters.
 import {contact,upholstery} from './theatre-ornaments.ts'
 import {carved} from './theatre-instruments.ts'
 import {head,gaze,hand} from './theatre-players.ts'
-import {eveningWear,jacket,tailoring} from './theatre-tailoring.ts'
+import {eveningWear,frostEdge,jacket,tailoring} from './theatre-tailoring.ts'
 import {aisleLeg,aisleWave} from './theatre-gait.ts'
 import {readerGesture} from './theatre-gesture.ts'
 import {thresholdReader} from './theatre-nape.ts'
 import {seats,seatX} from './theatre-map.ts'
-import {aperture,theatrePortal,firstLost,contacts,aisleTime,aisleX,distanceRun} from './theatre-portal.ts'
+import {aperture,theatrePortal,firstLost,releases,exitDepth,fallTimes,aisleTime,aisleX,distanceRun} from './theatre-portal.ts'
 
 const {PI,sin,cos,abs,min,max}=Math
 const {smoothstep}=T.MathUtils
@@ -192,8 +192,13 @@ function seated(high:boolean,style:number){
    const shade=warm*(1-.18*smoothstep(y,.028,.072))
    tint.setXYZ(i,tint.getX(i)*shade,tint.getY(i)*shade,tint.getZ(i)*shade)
   }else if(type===mane){
-   uv.setXY(i,.556+x*3.48,.5+y*2.83)
-   const sheen=(.72+.79*smoothstep(y,-.102,.1))*(1+.11*cos(31*x+6*y+style))
+   // Comb around the occiput. A gathered style draws the locks inward
+   // behind the ears, while a longer cut falls almost vertically.
+   const rear=smoothstep(-z,.012,.12),tie=style===3?rear:0
+   const part=(style%2?1:-1)*smoothstep(y,-.065,.124)
+   const u=.548+x*(3.28+.47*rear+.72*tie)+.041*part+.012*sin(29*y+style)
+   uv.setXY(i,u,.49+y*2.74+.044*rear-.036*tie)
+   const sheen=(.77+.64*smoothstep(y,-.081,.087))*(1+.128*cos(47*x+9*y+style))
    tint.setXYZ(i,tint.getX(i)*sheen,tint.getY(i)*sheen,tint.getZ(i)*sheen)
   }
   pos.setXYZ(i,x,y+1.222,z+.019)
@@ -356,7 +361,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
    float alert=smoothstep(delay,.48+delay,startle);
    float jerk=smoothstep(seed*.29,.5+seed*.29,flinch);
    #ifdef USE_MAP
-    if(finish>3.5)vMapUv=vec2(uv.x,uv.y*.2);
+    if(finish>3.5)vMapUv=vec2(uv.x+.042*(fract(seed*37.)-.5),uv.y*.2);
     else if(finish>2.5){
      float tile=complexion.w+8.*step(.43,max(alert,jerk));
      vMapUv=(uv+vec2(mod(tile,4.),floor(tile*.25)+1.))/vec2(4.,5.);
@@ -377,6 +382,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
     if(finish>3.5){
      float silver=fract(seed*17.);
      vColor.rgb=mix(vColor.rgb*(.55+.81*silver),vec3(.39,.335,.283),.68*smoothstep(.81,1.,silver));
+     vColor.rgb*=.54+.46*smoothstep(1.116,1.226,position.y);
     }
     swivel=.228*(fract(seed*19.)-.5)+.112*activity*sin(offset+breath*.59)+.078*chest-sign(guest.x)*alert*(.57+seed*.54);
     nod=guest.y>1. ? .18 : -.058;
@@ -393,6 +399,13 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
     vec2 elbow=vec2(.661,.121);
     transformed.yz=elbow+tilt*(transformed.yz-elbow);
    }else if(finish>2.5){
+    // Use bind coordinates on both sides of the hairline, so skin and
+    // hair remain welded through the glance, including at the temples.
+    float crown=smoothstep(1.235,1.36,position.y);
+    float rear=smoothstep(.025,.119,.019-position.z);
+    transformed.x+=.028*(fract(seed*31.)-.5)*crown;
+    transformed.y+=.031*(fract(seed*11.)-.5)*crown;
+    transformed.z-=.016*(fract(seed*29.)-.5)*rear*smoothstep(1.12,1.18,position.y);
     transformed.x*=.932+.136*fract(seed*23.);
     transformed.y=1.222+(transformed.y-1.222)*(.954+.092*fract(seed*17.));
     transformed.y-=1.135;
@@ -453,6 +466,9 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
  // portrait. The other spectator previously duplicated her entire face.
  const looks=[1,0,5,4,3,2,4,0,5,4,3,2]
  const opening={value:0},clothes=eveningWear(satin,opening)
+ satin.onBeforeCompile=cloth.onBeforeCompile=shader=>{
+  shader.fragmentShader=frostEdge(shader.fragmentShader)
+ }
  const portraits=skin.map((_,i)=>{
   const g=reader(i,high)
   if(!g.hasAttribute('weave')){
@@ -517,18 +533,31 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
  // The last two programmes tumble onto the boards only after their
  // owners disappear. Use one absolute time on pause, skip and re-entry.
  function fall(i:number,t:number){
-  const u=t-contacts[i-firstLost]-.146
-  if(u<0)return
+  const u=max(0,t-releases[i-firstLost])
   const side=i%2?1:-1
-  const progress=reduced?1:min(1,u/1.76)
-  const drift=sin(progress*9+i)*(1-progress)
-  const spiral=cos(u*5+i)*(1-progress)*motion
-  const y=.023+(1.25+.22*cos(i))*(1-progress)+drift*.14
-  const x=side*aisleX+drift*.213
-  const z=8.85-progress*(.619+.248*(i%2))
-  ref.position.set(x,y,z);ref.rotation.set(PI/2+spiral*1.286,i*1.612,drift*2*motion,'YXZ')
-  ref.scale.set(1,1,1);ref.updateMatrix();base.copy(ref.matrix)
-  openBook(.15*(1-progress),false)
+  const progress=reduced?1:min(1,u/fallTimes[i-firstLost])
+  const left=1-progress
+  const catchAir=1-smoothstep(progress,.55,.932)
+  const turn=progress*11+i,drift=sin(turn)*left*progress
+  const spin=i*1.612+side*left*left*1.85
+  const x=side*aisleX+drift*.48
+  const z=8.85-(.619+.248*(i%2))*(1-left*left)+.28*left**6
+  // Fly out folded, stall, then flatten before the spine lands. The
+  // 5 mm stock rests on the runner at half its thickness plus clearance.
+  const scale=.19+.81*smoothstep(progress,0,.131)
+  const height=(1.295+.1*cos(i))*left*(1+progress*.71)+drift*.293
+  const y=.00268+height
+  ref.position.set(x,y,z)
+  ref.rotation.set(PI/2+catchAir*1.27*cos(turn),spin,catchAir*1.09*sin(turn),'YXZ')
+  ref.scale.setScalar(scale);ref.updateMatrix();base.copy(ref.matrix)
+  openBook(catchAir*(.78*left**4+.17),false)
+  // Reuse the two vacated shoe slots. A narrow, occluded spine shadow
+  // spreads out beneath each cover as the leaves settle on the carpet.
+  if(height<.17){
+   base.identity()
+   const span=smoothstep(.17-height,0,.17)
+   put(footprints,0xffffff,x,.001,z,1.35*span,1,.564*span,spin)
+  }
  }
  function spectator(i:number,phase:string,age:number,voice:number){
   const side=i%2?1:-1,r=Math.floor(i/2),style=looks[i]
@@ -537,8 +566,8 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
   const rise=smoothstep(t,0,.63),step=smoothstep(t,.517,1.278)
   const run=distanceRun(i,t)
   const x=side*(seatX(0)-1.085*step),z=seats[r].z-.274*rise+run
-  if(z>=9.15){fall(i,age);return}
-  const through=smoothstep(z,8.37,9.15)
+  if(z>=exitDepth){fall(i,age);return}
+  const through=smoothstep(z,8.37,exitDepth)
   const yaw=-side*PI*(1-.5*smoothstep(t,.287,.828)-.5*smoothstep(t,.81,1.307))
   const distance=run+1.085*step
   const wave=aisleWave(distance)*rise

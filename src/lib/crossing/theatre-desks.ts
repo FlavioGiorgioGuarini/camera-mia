@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Plate} from './club-print.ts'
 import {carved} from './theatre-instruments.ts'
+import {chamberNeck,deskBrows} from './theatre-chamber.ts'
 
 const {sin,cos,PI}=Math,tau=2*PI
 const {smoothstep:ease}=T.MathUtils
@@ -52,12 +53,12 @@ export function deskHead(style:number,tone:number,mane:number,high:boolean){
  const beard=style===0||style===5
  // Height, half width, front, side, nape and projection of the nose.
  const rows=[
-  [-.136,.014,.078,.057,.032,0],[-.112,jaw,.093,.027,-.03,0],
+  [-.133,.029,.08,.048,.018,0],[-.112,jaw,.094,.027,-.03,0],
   [-.084,.072,.094,.008,-.064,0],[-.068,.076,.098,.006,-.079,.001],
   [-.055,.079,.098,.006,-.085,.014],[-.046,.082,.101,.005,-.089,.021],
   [-.028,.085,.101,.004,-.096,.013],[-.009,.085,.099,.001,-.1,.006],
   [.014,.084,.1,-.002,-.103,.001],[.048,.084,.096,-.003,-.101,0],
-  [.082,.075,.079,-.006,-.092,0],[.117,.04,.039,-.012,-.057,0]
+  [.082,.075,.079,-.006,-.092,0]
  ]
  const samples=high?[0,.105,.214,.4,.57,.72,.9,1]:[0,.21,.4,.63,.87,1]
  const front=samples.slice(1).reverse().map(q=>-q).concat(samples)
@@ -86,12 +87,22 @@ export function deskHead(style:number,tone:number,mane:number,high:boolean){
    tri.push(from,to,from+n,to,to+n,from+n)
   }
  }
+ // Trade the last hidden ring under the hair for a closed underside
+ // to the jaw, visible from the stalls. Both fans share their poles.
+ const chin=xyz.length/3,peak=chin+1
+ xyz.push(0,-.136,.055,0,.123,-.012)
+ c.copy(skin).lerp(hair,beard?.62:0).multiplyScalar(.62).toArray(colors,3*chin)
+ hair.toArray(colors,3*peak)
+ for(let i=0;i<n;i++){
+  const k=(i+1)%n
+  tri.push(k,i,chin,chin-n+i,chin-n+k,peak)
+ }
  surface(b,xyz,tri,colors)
- b.tube([0,-.241,-.01],[0,-.069,-.01],.052,tone,0,.048,7)
+ chamberNeck(b,tone,high)
+ deskBrows(b,mane,style)
  crown(b,style,mane,high)
  for(const s of [-1,1]){
   b.oval(s*.085,-.028,-.005,.011,.029,.018,tone,0,high?6:5)
-  b.tube([s*.014,.012,.098],[s*.055,.018,.076],.0037,style===3?0x675246:mane,0,.002,4)
   if(style===1||style===4)b.oval(s*.086,-.057,.001,.005,.009,.005,rim,0,4)
   if(high&&style===0)b.put(new T.RingGeometry(.024,.026,14),rim,0,s*.035,-.007,.102,0,s*.35)
  }
@@ -105,7 +116,7 @@ export function concertCoat(high:boolean){
  const b=new Plate(),n=high?12:10
  // Spend one hidden waist loop on the collar instead of stacking cloth.
  b.shell([[.392,.103,.08],[.438,.183,.134],[.79,.146,.114,.01],
-  [.894,.195,.114,.02],[.968,.213,.088,.012],[1.023,.085,.075,.006]],0x26232a,0,n)
+  [.894,.195,.114,.02],[.977,.213,.088,.012],[1.041,.085,.075,.006]],0x26232a,0,n)
  const xyz:number[]=[],tri:number[]=[],colors:number[]=[],tint=new T.Color()
  function stitch(s:number,a:number,b:number,c:number){
   if(s>0)tri.push(a,b,c)
@@ -113,7 +124,10 @@ export function concertCoat(high:boolean){
  }
  function point(s:number,[x,y,z]:number[],color:number){
   const i=xyz.length/3
-  xyz.push(s*x,y,z)
+  // Lift the whole stand and roll together, tapering into the chest. Keep
+  // the lower button line and the sleeve sockets at their original height.
+  // Give the turned edge a separate 19 mm band above the shirt front.
+  xyz.push(s*x,y+.016*ease(y,.924,1.015)+.005*ease(y,1.015,1.029),z)
   tint.setHex(color).toArray(colors,3*i)
   return i
  }
@@ -155,7 +169,7 @@ export function concertCoat(high:boolean){
   satin.push([[.062,1.038,.087,0x211e29],[.073,1.037,.071,0x393843],[.09,1.034,.015,0x211f28]])
   cloth(s,satin)
   const fold=cloth(s,collar.map(([x,y,z,u,v,w],i)=>[
-   [u,v,w,0xfff0de],[x,y,z,i<2?0xd4bca7:0xba9d85]
+   [u,v,w,0xfff0de],[x,y,z,i<2?0xbfa18a:0xaa8e77]
   ]))
   // Turn the collar in towards the throat rather than leaving a dark hole.
   const inside=point(s,[0,1.009,.015],0x72594b)

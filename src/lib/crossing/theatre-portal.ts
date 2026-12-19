@@ -14,6 +14,12 @@ function arrival(i:number){
  return riseAt(i)+1.131+(8.83+.274-seats[Math.floor(i/2)].z)/speed(i)
 }
 export const contacts=[arrival(10),arrival(11)] as const
+// The audience rig stops drawing each owner at the back of the iris.
+// The folded programme comes back out at that same instant.
+export const exitDepth=9.15
+export const releases=contacts.map((t,lane)=>t+(exitDepth-8.83)/speed(firstLost+lane))
+export const fallTimes=[1.54,1.72] as const
+export const reverseShot=8.12
 export function aisleTime(i:number,age:number){
  if(i<firstLost&&age>6.1){
   // Ease the ten remaining patrons to a halt, then play their stride

@@ -2,6 +2,7 @@ import type {World} from './api'
 import {fragments,montageIndex,seats,seatX} from './theatre-map.ts'
 import type {Phase} from './theatre-state.ts'
 import {flavioMark,theatreCues} from './theatre-cues.ts'
+import {reverseShot} from './theatre-portal.ts'
 
 const cueAt=theatreCues()
 const blend=(t:number,a:number,b:number)=>{
@@ -69,11 +70,11 @@ export function theatreCamera(w:World,phase:Phase,t:number,cue=cueAt(phase,t)){
    // Keep the lens between the two files of fleeing readers. The first
    // cut reveals the threshold, the reverse shot shows the ten returning.
    if(still)shot(0,1.77,3.98,0,1.18,8.94)
-   else if(t<8.12){
+   else if(t<reverseShot){
     const advance=blend(t,2.4,5.9)
     shot(0,2.25-.86*advance,1.2+(4.91-.96*(wide-1))*advance,0,1.18,8.94)
    }else if(t<11.86){
-    const rewind=blend(t,8.12,11.86)
+    const rewind=blend(t,reverseShot,11.86)
     shot(0,1.47+.79*rewind,8.3-4.1*rewind,0,1.18,2-5*rewind)
    }else{
     const away=blend(t,11.86,14.2)

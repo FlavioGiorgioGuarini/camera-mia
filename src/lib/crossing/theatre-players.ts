@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Plate} from './club-print.ts'
 import {contact} from './theatre-ornaments.ts'
+import {batonLength,baton,conductingFrame,coatPanel} from './theatre-conductor.ts'
 import {receivers,stageShadows} from './theatre-boards.ts'
 import {actionAt,bowed,carved,grand,neckBack,noteZ,pit,podium,stand,wind,rise,stringX,stringZ,wireRadius,
  windFinish,fluteLip,lipDepth,mouthCup,buttons,drumScale,headHeight,feltRadius,stickLength,
@@ -9,6 +10,7 @@ import {codaStart,pianoNote,quarter} from './theatre-score.ts'
 import {flavioMark,type TheatreCue} from './theatre-cues.ts'
 import {flavioPortrait,readerEyes,readerHead} from './theatre-portrait.ts'
 import {concertCoat,deskHead} from './theatre-desks.ts'
+import {chamberLips,chamberNeck} from './theatre-chamber.ts'
 
 const {sin,cos,PI}=Math,tau=PI*2
 const {smoothstep:ease,clamp}=T.MathUtils
@@ -71,43 +73,11 @@ function tails(high:boolean){
  b.tube([0,.71,.129],[0,1.013,.11],.007,shirt,0,.065)
  b.cable([[0,.597,-.11],[0,.67,-.098],[0,.902,-.108],[0,.996,-.08]],.0022,0x15141c,0,7,3)
  for(const s of [-1,1]){
-  const tail=new T.PlaneGeometry(1,1,high?5:3,4)
-  const v=tail.getAttribute('position')
-  for(let i=0;i<v.count;i++){
-   const u=v.getX(i)+.5,t=v.getY(i)+.5
-   v.setXYZ(i,s*(.004+.028*(1-t)+u*(.155+.033*(1-t))),.099+u*.06+t*(.52-.06*u),
-    -.177+.061*u*u+.068*t*t+.008*sin(u*3*PI)*(1-t))
-  }
-  // Keep the undersides of both tails visible as the shoulders turn.
-  const ids=Array.from(tail.index!.array)
-  tail.setIndex(ids.concat(ids.slice().reverse()))
-  const normal=tail.getAttribute('normal')
-  for(let i=0;i<normal.count;i++)normal.setXYZ(i,s*.44*(v.getX(i)*s/.19),.115,-1)
-  tail.normalizeNormals()
-  b.put(tail,0x24222d)
+  coatPanel(b,high,s)
   b.cable([[.055*s,.594,-.099],[.084*s,.738,-.081],[.126*s,.874,-.078],[.198*s,.952,-.041]],.0033,0x42404d,0,6,3)
   b.tube([s*.006,.719,.134],[s*.113,.982,.076],.014,lapel,0,.033,6)
   b.tube([0,.988,.162],[s*.053,.984,.15],.012,ink,0,.023,5)
   b.oval(s*.056,.594,-.105,.01,.01,.006,0x897053,0,5)
- }
- return carved(b)
-}
-
-// Axis along the wand. Cork, ferrule, tip and the pinch between thumb and
-// index finger move as one rigid object. The butt is seated at the wrist.
-const batonLength=.382
-function baton(high:boolean){
- const b=new Plate(),tone=skins[2]
- b.oval(-.024,.018,.002,.025,.048,.036,tone,0,high?10:7)
- b.oval(-.008,-.006,.002,.03,.021,.027,tone,0,7)
- b.tube([0,.003,0],[0,.084,0],.011,0xba7c45,0,.007,7)
- b.tube([0,.078,0],[0,.089,0],.008,brass,0,.0063,7)
- b.tube([0,.089,0],[0,batonLength,0],.0042,shirt,0,.00185,6)
- b.cable([[-.028,.002,-.018],[-.016,.031,-.029],[.009,.055,-.022],[.012,.063,-.004]],.0118,tone,0,6,5)
- for(let i=0;i<4;i++){
-  const y=.06-.016*i,z=.022-.002*i
-  b.cable([[-.028,y-.007,z],[-.011,y+.005,z+.002],[.01,y,z-.007],[.013,y-.006,.001]],
-   .0092-.0006*i,tone,0,high?6:4,5)
  }
  return carved(b)
 }
@@ -392,11 +362,12 @@ function throat(b:Plate,tone:number,high:boolean){
 function stagePortrait(style:number,high:boolean,guest=false){
  const b=new Plate(),tone=skins[style],dark=hair[style],jaw=guest?.055:[.063,.051,.056,0,0,.054][style]
  const beard=style===0||style===5
+ const chamber=beard&&!guest
  // Rows from chin to cranium. Keep the nose bridge, nostrils, eye sockets,
  // cheekbones and lip groove on the same shaded surface to preserve profiles.
  const rows=[
-  [-.128,jaw*.56,.087,.05,.024,0],
-  [-.112,jaw,.093,.027,-.029,0],[-.097,.068,.092,.012,-.056,0],
+  [-.128,jaw*(chamber?.69:.56),.087,.05,.024,0],
+  [-.112,jaw+(chamber?.003:0),chamber?.095:.093,.027,-.029,0],[-.097,.068,.092,.012,-.056,0],
   [-.084,.072,.096,.008,-.068,0],[-.072,.075,.097,.007,-.077,0],
   [-.061,.078,.099,.007,-.081,.002],[-.055,.079,.1,.006,-.085,.014],
   [-.049,.081,.1,.005,-.088,.023],[-.042,.083,.101,.005,-.091,.02],
@@ -428,7 +399,10 @@ function stagePortrait(style:number,high:boolean,guest=false){
    pigment.g*=1-.15*cheek-.09*ala
    pigment.b*=1-.18*cheek-.11*ala
    pigment.multiplyScalar(1-.48*socket)
-   if(beard) pigment.lerp(mane,.62*(1-ease(y,-.119,-.087))+.18*ease(u,.047,.07)*(1-ease(y,-.069,-.029)))
+   if(beard){
+    const side=ease(u,.019,.066)
+    pigment.lerp(mane,.53*(1-ease(y,-.126+.039*side,-.091+.05*side))+.21*side*(1-ease(y,-.046,-.018)))
+   }
   }
   // An underlayer follows the hairline, including the partly hidden temples.
   pigment.lerp(mane,ease(y,.049+.033*ease(z,.04,.09),.077+.028*ease(z,.04,.09)))
@@ -452,7 +426,8 @@ function stagePortrait(style:number,high:boolean,guest=false){
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  g.setIndex(tri);g.computeVertexNormals()
  b.put(g,tone);g.setAttribute('pigment',new T.Float32BufferAttribute(tints,3))
- throat(b,tone,high)
+ if(chamber)chamberNeck(b,tone,high,true)
+ else throat(b,tone,high)
  stageHair(b,style,high)
  const blush=[0xb96f51,0xa55744,0x743f32,0,0,0x59322b][style]
  for(const s of [-1,1]){
@@ -468,7 +443,7 @@ function stagePortrait(style:number,high:boolean,guest=false){
   b.oval(s*.086,-.027,-.006,.012,.029,.018,tone,0,7)
   b.oval(s*.09,-.027,.007,.007,.018,.009,blush,0,6)
   b.cable([[s*.091,-.045,.007],[s*.095,-.024,.012],[s*.093,-.005,.006],[s*.087,-.001,-.011]],.0039,tone,0,6,4)
-  b.cable([[0,-.079,.099],[s*.006,-.077,.098],[s*.018,-.08,.096],[s*.024,-.083,.09]],.0026,blush,0,6,4)
+  if(!chamber)b.cable([[0,-.079,.099],[s*.006,-.077,.098],[s*.018,-.08,.096],[s*.024,-.083,.09]],.0026,blush,0,6,4)
   if(style===0&&!guest){
    b.hoop(s*.036,-.006,.105,.026,.00175,brass,0,0,s*.17,high?18:12)
    b.tube([s*.062,.002,.1],[s*.085,.003,-.012],.00195,brass,0,.0015,5)
@@ -484,7 +459,8 @@ function stagePortrait(style:number,high:boolean,guest=false){
   b.cable([[.044-d,.117,.052],[-.008-d,.105,.093],[-.046-d*.45,.072,.095-d*.4],
    [-.031-d*.7,.044+d*.3,.095-d*.4]],.0054,i%2?dark:0x432821,0,10,5)
  }
- b.oval(0,-.088,.095,.014,.0038,.004,blush,0,6)
+ if(chamber)chamberLips(b,blush,high)
+ else b.oval(0,-.088,.095,.014,.0038,.004,blush,0,6)
  return carved(b)
 }
 // Rear desks only. A single tapered palm and a tucked thumb. The back
@@ -819,7 +795,8 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const piano=grand(stage,high)
  const shells=batch('Vestiti di scena',concertCoat(high),n)
  const tailcoat=batch('Frac',tails(high),1)
- const wand=batch('Direzione · presa',baton(high),1)
+ const wand=batch('Direzione · presa',baton(high,skins[2]),1)
+ const conduct=conductingFrame()
  const silk=batch('Primo violino · seta',jacket(high,true),1)
  const faces=skins.map((tone,i)=>batch('Ritratti · '+(i+1),deskHead(i,tone,hair[i],high),Math.ceil(n/6)))
  // These four portraits are the only faces seen close up. Keep all other
@@ -992,7 +969,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
     const turn=(bow&&!low?.16*energy:0)+sin(t*.72)*.045*movement+glance*(reduced?.57:1)+(cello?.14-.38*watch:0)
     const cant=cello?.06+.051*phrase:bow&&!low?-.062-.148*energy:0
     const portrait=portraits.get(index)
-    place(portrait??faces[style],body,cello?-.019-.012*phrase:0,1.246+h,.047+forward,nod,turn,cant)
+    place(portrait??faces[style],body,cello?-.019-.012*phrase:0,(cello?1.228:1.246)+h,.047+forward,nod,turn,cant)
     headSpace.copy(basis)
     const blink=Math.abs(sin((t+p.phase)*.784+.29*sin(t*.61)))
     const open=ease(blink,0,.074)
@@ -1143,11 +1120,9 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
        // at the wrist, never by stretching the conductor's baton or fingers.
        axis.subVectors(tip,wrist).normalize()
        wrist.copy(tip).addScaledVector(axis,-batonLength)
-       local.position.copy(wrist);local.scale.setScalar(1)
-       local.quaternion.setFromUnitVectors(up,axis);local.updateMatrix()
-       put(wand,basis.multiplyMatrices(space,local.matrix))
       }
       arm(space,s,.925+h,forward,skins[style],-.62-force*.34*figure,true,-.41+.22*force*stroke,s<0,true)
+      if(s<0)put(wand,basis.multiplyMatrices(space,conduct(tip,wrist,elbow)))
       continue
      }else if(keys){
       const note=pianoNote(beat),next=pianoNote(Math.min(returning?24:19,Math.floor(beat)+1))

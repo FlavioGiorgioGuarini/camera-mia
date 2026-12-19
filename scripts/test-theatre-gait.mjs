@@ -57,7 +57,8 @@ for(const reduced of [false,true]){
  for(const [t,n] of [[3,24],[4.3,24],[9,20],[12,20]]){
   audience('incident',t,false,t)
   assert.equal(shoes.count,n)
-  assert(shadows.count<=n)
+  // The vacated pair of shoe slots also grounds one fallen programme.
+  assert.equal(shadows.count,n+(24-n)/2)
   const pose=shoes.instanceMatrix.array.slice(0,n*16)
   audience('incident',.1,false,.1)
   audience('incident',t,false,t)

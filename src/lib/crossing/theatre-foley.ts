@@ -1,9 +1,9 @@
 import type {World} from './api'
-import {contacts} from './theatre-portal.ts'
+import {contacts,fallTimes,releases,reverseShot} from './theatre-portal.ts'
 
 // The dolly looks down +Z. The right-hand aisle in the plan is on
 // the left of the picture. Keep the two hits separate, even after a seek.
-const hz=24000,begin=contacts[1]-.65,span=2.86
+const hz=24000,begin=contacts[1]-.65,span=releases[0]+fallTimes[0]+.39-begin
 const tau=Math.PI*2
 export function foldBuffer(ctx:BaseAudioContext){
  const buffer=ctx.createBuffer(2,Math.ceil(hz*span),hz)
@@ -36,6 +36,28 @@ export function foldBuffer(ctx:BaseAudioContext){
    for(let j=0;j<1100;j++){
     const v=amp*Math.exp(-j*.006)*Math.sin(j*phase/(1+.001*j))
     main[start+j]+=v;opposite[start+j+5]+=v*.58
+   }
+  }
+ }
+ // The pages flutter free, then the spine hits the carpet and each
+ // cover follows. The camera has reversed by the second landing.
+ for(const lane of [0,1]){
+  for(const [fraction,lag,amplitude,decay] of [
+   [.24,0,.027,24],[.69,0,.035,28],[1,0,.109,51],[1,.022,.063,76],[1,.041,.039,89]
+  ]){
+   const time=releases[lane]+fallTimes[lane]*fraction+lag
+   const offset=Math.round((time-begin)*hz)
+   const pan=(time<reverseShot?-1:1)*(lane?1:-1)
+   const front=pan<0?left:right,far=pan<0?right:left
+   let slow=0,fast=0
+   const pitch=tau*(143+lane*23+lag*1200)
+   for(let j=0;j<hz*.19;j++){
+    const t=j/hz,n=noise()
+    slow+=.18*(n-slow);fast+=.73*(n-fast)
+    const crease=fraction===1?.43*Math.sin(pitch*t)*Math.exp(-47*t):0
+    const wave=amplitude*(fast-slow+crease)*Math.min(1,t*(fraction===1?950:84))*Math.exp(-t*decay)
+    front[offset+j]+=wave
+    far[offset+j+4]+=wave*.65
    }
   }
  }
