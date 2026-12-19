@@ -790,6 +790,11 @@ async function enterRoom(signal?:AbortSignal,progress?:(percent:number)=>void){
    room.act('lamp');room.switchLabels()
   }
   if(!visit.open)visit.showModal()
+  // The Mac may have opened a letter or a game during a slow download.
+  if(document.documentElement.dataset.arriving==='desktop'){
+   room.pause()
+   return true
+  }
   visit.focus({preventScroll:true});room.resume()
   return true
  }catch(error){

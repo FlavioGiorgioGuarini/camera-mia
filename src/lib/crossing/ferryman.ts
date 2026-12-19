@@ -10,9 +10,9 @@ const group=(root:T.Object3D,x=0,y=0,z=0)=>{
 function part(parent:T.Object3D,g:T.BufferGeometry,m:T.Material,x=0,y=0,z=0){
  const a=new T.Mesh(g,m);a.position.set(x,y,z);parent.add(a);return a
 }
-function rod(parent:T.Object3D,a:T.Vector3,b:T.Vector3,r:number,m:T.Material,end=r){
+function rod(parent:T.Object3D,a:T.Vector3,b:T.Vector3,r:number,m:T.Material,end=r,sides=16){
  const d=b.clone().sub(a)
- const o=part(parent,new T.CylinderGeometry(end,r,d.length(),16),m)
+ const o=part(parent,new T.CylinderGeometry(end,r,d.length(),sides),m)
  o.position.copy(a).lerp(b,.5);o.quaternion.setFromUnitVectors(up,d.normalize())
  return o
 }
@@ -69,6 +69,34 @@ function combine(p:T.Group){
   if(merged){part(p,merged,m);for(const child of items){p.remove(child);child.geometry.dispose()}}
   parts.forEach(g=>g.dispose())
  })
+}
+
+const butt=-.837,throat=1.48,narrow=.023,broad=.032
+function oarGrip(scull:T.Group,brass:T.Material,steel:T.Material,graphite:T.Material,high:boolean){
+ // Seat the wrist behind the wood. It is also the endpoint for the elbow
+ // solver, so the forearm clears the shaft even as the blade feathers.
+ const wrist=group(scull,-.735,.055,-.072)
+ const radius=(x:number)=>narrow+(broad-narrow)*(wrist.position.x+x-butt)/(throat-butt)
+ const sides=high?8:6,pad=.0105,clearance=.00012
+ part(wrist,new T.SphereGeometry(.034,high?12:9,high?8:6),graphite)
+ const palm=part(wrist,new T.SphereGeometry(1,high?16:12,high?12:9),steel,0,0,-wrist.position.z)
+ palm.scale.set(.064,wrist.position.y-radius(0)-clearance,.061)
+ for(let i=-2;i<=2;i++){
+  // The thumb wraps from the opposite side. Place each knuckle on a
+  // vertex of the sixteen-sided taper, with the pole facing the wood.
+  const x=i*.023,side=i===-2?-1:1,r=radius(x)+pad+clearance
+  let a=V(x,-.006,-wrist.position.z+side*.027)
+  for(let j=0;j<3;j++){
+   const angle=side*(3+2*j)*pi/8
+   const b=V(x,r*Math.cos(angle)-wrist.position.y,r*Math.sin(angle)-wrist.position.z)
+   rod(wrist,a,b,j?.007:.009,j===1?steel:brass,.007,sides)
+   const joint=part(wrist,new T.SphereGeometry(pad,sides,4),j===2?steel:graphite,b.x,b.y,b.z)
+   joint.rotation.x=angle
+   a=b
+  }
+ }
+ combine(wrist)
+ return wrist
 }
 
 export function ferryman(boat:T.Group,body:T.Group,head:T.Group,wood:T.Material,brass:T.Material,steel:T.Material,high:boolean){
@@ -135,37 +163,30 @@ export function ferryman(boat:T.Group,body:T.Group,head:T.Group,wood:T.Material,
  const clamp=group(pivot)
  const eye=loop(clamp,brassDark,.072,.012,0);eye.rotation.y=pi/2
  rod(clamp,V(0,-.135,0),V(0,-.065,0),.021,brass)
- rod(scull,V(-.837,0,0),V(1.48,0,0),.023,wood,.032)
+ rod(scull,V(butt,0,0),V(throat,0,0),narrow,wood,broad)
  for(let i=0;i<12;i++){
   const x=i<10?-.076+i*.014:i===10?-.819:1.26
   rod(scull,V(x,0,0),V(x+.009,0,0),i===10?.036:.031,i<10?graphite:brass)
  }
  part(scull,paddle(high),wood)
  rod(scull,V(1.2,0,0),V(1.91,0,0),.031,wood,.024)
- const hand=group(scull,-.735,.033,0)
+ const hand=oarGrip(scull,brass,steel,graphite,high)
  const left=group(boat),digits:T.Group[]=[]
- function fingers(p:T.Group,grip:boolean){
-  const palm=part(p,new T.SphereGeometry(.062,18,14),steel)
-  palm.scale.set(1,.51,1.12)
-  for(let i=-2;i<3;i++){
-   const thumb=i===-2,reach=thumb?.056:.084-Math.abs(i-.3)*.008
-   const x=i*.021
-   const a=V(x,.002,thumb?-.012:.039),b=V(x*1.14,grip?-.021:.007,thumb?-.048:reach)
-   const tip=V(x*1.22,grip?-.074:.018,thumb?-.061:grip?.049:reach+.047)
-   rod(p,a,b,.012,brass,.009)
-   if(grip)rod(p,b,tip,.01,steel,.008)
-   else{
-    const joint=group(p,b.x,b.y,b.z)
-    const end=tip.sub(b)
-    rod(joint,V(),end,.0095,steel,.007)
-    part(joint,new T.SphereGeometry(.0071,8,6),steel,end.x,end.y,end.z)
-    digits.push(joint);combine(joint)
-   }
-   part(p,new T.SphereGeometry(.012,10,8),graphite,...b.toArray())
-  }
-  combine(p)
+ const palm=part(left,new T.SphereGeometry(.062,18,14),steel)
+ palm.scale.set(1,.51,1.12)
+ for(let i=-2;i<3;i++){
+  const thumb=i===-2,reach=thumb?.056:.084-Math.abs(i-.3)*.008
+  const x=i*.021
+  const a=V(x,.002,thumb?-.012:.039),b=V(x*1.14,.007,thumb?-.048:reach)
+  const end=V(x*1.22,.018,thumb?-.061:reach+.047).sub(b)
+  rod(left,a,b,.012,brass,.009)
+  const joint=group(left,b.x,b.y,b.z)
+  rod(joint,V(),end,.0095,steel,.007)
+  part(joint,new T.SphereGeometry(.0071,8,6),steel,end.x,end.y,end.z)
+  digits.push(joint);combine(joint)
+  part(left,new T.SphereGeometry(.012,10,8),graphite,...b.toArray())
  }
- fingers(hand,true);fingers(left,false)
+ combine(left)
  const links=[-1,1].map(side=>{
   const shoulder=group(body,side*.239,-.363,0)
   part(shoulder,new T.SphereGeometry(.098,24,16),verdigris)

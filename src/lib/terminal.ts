@@ -13,11 +13,14 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
  const power=visit.querySelector<HTMLButtonElement>('#macWake')!
  const world=visit.querySelector<HTMLElement>('#world')!
  const desk=visit.querySelector<HTMLElement>('#retro')!
+ const file=desk.querySelector<HTMLButtonElement>('#cameraFile')!
+ const label=file.getAttribute('aria-label')!
  const fault=visit.querySelector<HTMLDialogElement>('#macFault')!
  const loading=new AbortController()
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  let watchdog=0,frame=0,shown=0,target=0,queued=root.hasAttribute('data-wake')
  let available=false,started=false
+ let impatient=0,background=false,pending=false
  delete root.dataset.wake
  delete root.dataset.stalled
  // A direct chapter link has no studio renderer to resume. Show only the
@@ -42,6 +45,11 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
  }
  function enter(){
   if(root.dataset.arriving!=='desktop')return
+  if(background){
+   pending=true
+   file.focus({preventScroll:true})
+   return
+  }
   if(!available){if(!fault.open)fault.showModal();return}
   phase('enter')
   resume()
@@ -61,6 +69,32 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
    finder(visit,new AbortController().signal,enter)
   }
  }
+ // The documents and arcade do not need a renderer. Honour an early press
+ // even on a stalled connection, keeping normal CRT boots and game returns.
+ function earlyDesktop(){
+  if(returnFromGame||inspect||finale)return
+  impatient=window.setTimeout(()=>{
+   if(root.dataset.arriving!=='active'||target===100)return
+   background=true
+   file.setAttribute('aria-busy','true')
+   file.dataset.loading=target+'%'
+   file.setAttribute('aria-label',label+' · '+target+'%')
+   phase('boot');desktop();guard()
+  },1500)
+ }
+ function finishBackground(ok:boolean){
+  if(!background)return
+  background=false;available=ok
+  clearTimeout(watchdog)
+  file.removeAttribute('aria-busy')
+  file.setAttribute('aria-label',label)
+  delete file.dataset.loading
+  const launch=pending&&document.activeElement===file&&!document.hidden
+  pending=false
+  if(launch)enter()
+ }
+ file.addEventListener('blur',()=>{pending=false})
+ file.addEventListener('keydown',e=>{if(e.key==='Escape')pending=false})
  function zoom(){
   if(root.dataset.arriving!=='ready')return
   phase('boot')
@@ -77,9 +111,11 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
   queued=true
   try{fx(196,-.08,.88);fx(293.66,.08,.72);fx(392,0,.6)}catch{}
   if(shown===100)zoom()
+  else earlyDesktop()
  })
  function advance(){
   frame=0
+  if(background||started)return
   shown=reduced?target:shown+Math.ceil((target-shown)*.54)
   meter.setAttribute('aria-valuenow',String(shown))
   number.textContent=shown+'%'
@@ -103,6 +139,11 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
   }
  }
  function unavailable(){
+  if(background){
+   loading.abort()
+   finishBackground(false)
+   return
+  }
   if(root.dataset.arriving!=='active'||target===100)return
   delete visit.dataset.returning
   loading.abort()
@@ -111,15 +152,20 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
   if(!frame)frame=requestAnimationFrame(advance)
  }
  function guard(){
-  if(root.dataset.arriving!=='active')return
+  if(!background&&root.dataset.arriving!=='active')return
   clearTimeout(watchdog)
   if(!document.hidden)watchdog=window.setTimeout(unavailable,25000)
  }
  function update(value:number){
-  if(loading.signal.aborted||value<=target)return
+  if(loading.signal.aborted||value<=target||(started&&!background))return
   if(value===100)available=true
   guard()
   target=value
+  if(background){
+   file.dataset.loading=value+'%'
+   file.setAttribute('aria-label',label+' · '+value+'%')
+   return
+  }
   if(!frame)frame=requestAnimationFrame(advance)
  }
  function progress(value:number){
@@ -144,7 +190,12 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
   }
  })
  progress(8)
- void start(loading.signal,progress).then(opened=>{if(!opened)unavailable()})
+ if(queued)earlyDesktop()
+ void start(loading.signal,progress).then(opened=>{
+  clearTimeout(impatient)
+  if(!opened)unavailable()
+  else finishBackground(true)
+ })
  return ()=>{
   if(root.hasAttribute('data-arriving')||!started)return
   pause()

@@ -455,14 +455,15 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
     if(climbway.tick(f)){
       const upper=climbway.state
       if(!above){resetAttack();horror.silence();jaw.position.y=field.floor(jaw.position.x,jaw.position.z);layers?.silence();dread?.silence();ambushPoint.copy(jaw.position);ascent=0;wallSide=upper.side}
+      limbs?.update(f,upper)
       if(!froze&&upper.phase==='ladder'&&upper.y>=10&&upper.velocity>0){
-        still=0;limbs?.silence();elm?.pause();horror.silence()
+        // Freeze the actual pose at the threshold. Only the sound stops.
+        still=0;limbs?.silence(true);elm?.pause();horror.silence()
         w.camera.position.copy(p);w.camera.position.y+=w.eye
         w.camera.rotation.set(w.pitch,w.yaw,0,'YXZ')
         freeze.begin();w.cinematic=true;w.sound('pulse');w.hud('');w.say('',0)
         return 0
       }
-      limbs?.update(f,upper)
       // Slip behind the tanks while the visitor climbs. The old ground
       // hitbox is kept out of the platform controller until dismount.
       above+=f.dt
@@ -716,7 +717,7 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
       else if(stage==='verge'||stage==='rupture')quake.maps.warm(r)
     },
     resume(){fx?.resume()},
-    pause(){fx?.pause();horror.silence();elm?.pause();layers?.silence();dread?.silence();limbs?.silence()},
+    pause(){fx?.pause();horror.silence();elm?.pause();layers?.silence();dread?.silence();limbs?.silence(still>=0)},
     dispose(){guest?.dispose();fx?.dispose();w.ui?.classList.remove('cr-snared');horror.dispose();elm?.dispose();dread?.dispose();limbs?.dispose();quake.maps.close();rewind.dispose();layers?.dispose();engine?.dispose();rear.dispose();leaf.dispose()},
     tick(f){
       if(lastMild!==w.mild){

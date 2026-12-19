@@ -5,11 +5,11 @@ import {beat,standard,type Score,type CueSheet} from './rome-overdrive'
 import {fleet,freeCar,loadModel,respray,specs,type Build,type CarId} from './rome-fleet'
 import {fitKit} from './rome-kit'
 import {overtake} from './rome-overtake'
+import {wheelMotion} from './rome-wheel-motion'
 
 const {sin,cos,PI}=Math
 const {lerp:mix,clamp,smoothstep:ease,damp}=T.MathUtils
 const vec=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
-const labels=['FL','FR','RL','RR']
 const sports:CarId[]=['dodge','ferrari','diablo']
 const visualCap=(id:CarId)=>Number.isFinite(specs[id].cap)?specs[id].cap:specs[id].base*3
 
@@ -154,24 +154,6 @@ function shots(w:World,car:T.Group,eye:T.Vector3,hub:T.Vector3,rear:T.Vector3,ca
  return {move,restore}
 }
 
-function wheels(car:T.Group,id:CarId){
- const corners=labels.map((tag,i)=>{
-  const wheel=car.getObjectByName('Wheel'+tag)
-  if(!wheel)throw Error('Missing '+id+' wheel '+tag)
-  const rest=wheel.position.clone(),caliper=car.getObjectByName('Brake'+tag)
-  const radius=id==='ferrari'&&i>=2?.362:rest.y
-  return {wheel,rest,caliper,radius,front:i<2}
- })
- return (distance:number,yaw:number,pitch:number,bank:number,bob:number)=>{
-  for(const {wheel,rest,caliper,radius,front} of corners){
-   const steer=front?yaw:0
-   wheel.position.y=rest.y+rest.z*pitch-rest.x*bank-bob
-   wheel.rotation.set(-distance/radius,steer,0,'YXZ')
-   if(caliper){caliper.position.y=wheel.position.y;caliper.rotation.y=steer}
-  }
- }
-}
-
 function lights(car:T.Group,id:CarId,env:T.Texture,high:boolean,c:CueSheet){
  const paint:T.MeshStandardMaterial[]=[],windows:T.MeshStandardMaterial[]=[]
  const head:T.MeshStandardMaterial[]=[],tail:T.MeshStandardMaterial[]=[]
@@ -229,17 +211,17 @@ function rig(w:World,roads:T.Group,car:T.Group,build:Build,others:Map<CarId,T.Gr
  const steering=find('SteeringWheel')??find('Steering'),lever=find('GearLever'),neutral=lever?.rotation.clone()
  const hub=steering?.position.clone()??eye.clone().add(vec(0,-.305,-.365))
  const doors=[find('DoorL')??find('door_hinge_L_1087'),find('DoorR')??find('door_hinge_R_1145')]
- const roll=wheels(car,id),illuminate=lights(car,id,env,w.high,c)
+ const roll=wheelMotion(car,id),illuminate=lights(car,id,env,w.high,c)
  const camera=shots(w,car,eye,hub,find('WheelRR')!.position,cap,track)
  const meter=display(car,eye,hub,id,c)
  const gesture=id==='twingo'?overtake(car):null
  const rivals=Array.from(others,([key,root],i)=>{
-  const shine=lights(root,key,env,false,c),spin=wheels(root,key)
+  const shine=lights(root,key,env,false,c),spin=wheelMotion(root,key)
   root.visible=false;roads.add(root)
   return {root,spin,shine,at:1.5+1.8*i}
  })
  car.name=spec.name;car.visible=false;roads.add(car)
- let turn=0,pitch=0,bank=0,distance=0,lastGear=0,shift=-1
+ let turn=0,pitch=0,bank=0,lightTravel=0,lastGear=0,shift=-1
  function tick(t:number,kph:number,heading:number,steer:number,brake:boolean,gear:number,rpm:number,chase:boolean,dt:number){
   const elapsed=t-c.gameplay,pass=gesture&&elapsed>=0&&elapsed<7?elapsed:-1
   const inside=pass<0&&t>=c.doorClose&&(elapsed<0||!chase)
@@ -252,8 +234,8 @@ function rig(w:World,roads:T.Group,car:T.Group,build:Build,others:Map<CarId,T.Gr
   const bob=quiet*(sin(t*36)*.0019*on+sin(t*21)*.0042*ratio)
   car.visible=true;car.position.copy(w.pos);car.position.y+=bob
   car.rotation.set(pitch,heading,bank,'YXZ')
-  distance+=kph/3.6*dt
-  roll(distance,-turn*mix(.34,.055,ratio),pitch,bank,bob)
+  lightTravel+=kph/3.6*dt
+  roll.step(heading,-turn*mix(.34,.055,ratio),bob)
   if(steering)steering.rotation.z=-turn*.78
   if(lastGear!==gear){shift=t;lastGear=gear}
   if(lever&&neutral){
@@ -267,21 +249,25 @@ function rig(w:World,roads:T.Group,car:T.Group,build:Build,others:Map<CarId,T.Gr
    if(id==='ferrari')hinge.rotation.x=1.16*lift
    else hinge.rotation.set(-1.15*lift,(i?1:-1)*.16*lift,(i?-1:1)*.05*lift,'YXZ')
   })
-  const yaw=quiet*(.94*sin(t*.78)*(1-moving)+distance*.04)+pulse*.017
+  const yaw=quiet*(.94*sin(t*.78)*(1-moving)+lightTravel*.04)+pulse*.017
   illuminate(t,pulse,inside,brake,yaw)
   meter(inside,t,kph,gear,rpm,w.reduced)
   gesture?.tick(elapsed,w.reduced)
   for(const {root,spin,shine,at} of rivals){
    const z=(pass-at)*8.1
    root.visible=pass>=0&&z<6&&z>-23
-   if(!root.visible)continue
+   if(!root.visible){spin.reset();continue}
    root.rotation.y=heading
    root.position.set(-2.51,0,z).applyQuaternion(root.quaternion).add(w.pos)
-   spin(distance-z,0,0,0,0);shine(t,pulse,false,false,yaw)
+   spin.step(heading,0,0);shine(t,pulse,false,false,yaw)
   }
   camera.move(t,kph,turn,chase,pass)
  }
- function hide(){car.visible=false;for(const {root} of rivals)root.visible=false;camera.restore()}
+ function hide(){
+  car.visible=false;roll.reset()
+  for(const {root,spin} of rivals){root.visible=false;spin.reset()}
+  camera.restore()
+ }
  // Park the same instance, including its garage paint. No shot, engine,
  // driver animation or audio clock may take over the pedestrian camera.
  function park(){
@@ -291,7 +277,8 @@ function rig(w:World,roads:T.Group,car:T.Group,build:Build,others:Map<CarId,T.Gr
   for(const hinge of doors)hinge?.rotation.set(0,0,0)
   if(steering)steering.rotation.z=0
   if(lever&&neutral)lever.rotation.copy(neutral)
-  roll(distance,0,0,0,0)
+  roll.step(car.rotation.y,0,0)
+  roll.reset()
   illuminate(c.gameplay+8,0,false,false,.35)
   meter(false,0,0,0,0,true)
   gesture?.tick(9,true)

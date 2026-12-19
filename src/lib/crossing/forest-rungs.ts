@@ -56,8 +56,8 @@ function glove(high:boolean){
  palm.sew(hide,[[0,-46,85,27,1],[0,-41,84,31,3],[0,-34,77,32,2]])
  for(const x of [-21,0,21])palm.sew(slate,[[x,-35,77,4,1],[x,-20,66,8,2],[x,-7,59,8,1]])
  // Opposed thumb crosses beneath the bar. Each finger curls over its top.
- palm.sew(leather,[[-20,-44,55,18,16],[-36,-37,38,17,16],[-49,-27,22,14,13],
-  [-53,-29,6,12,11],[-53,-30,-7,12,11],[-48,-25,-17,10,9],[-46,-22,-22,5,4]],true)
+ palm.sew(leather,[[-20,-44,55,18,16],[-36,-37,38,17,16],[-49,-30,22,14,13],
+  [-53,-34,6,12,11],[-53,-35,-7,12,11],[-48,-30,-17,10,9],[-46,-26,-22,5,4]],true)
  for(let i=0;i<4;i++){
   const x=-32+21.4*i,r=[10.9,11.3,10.6,9.3][i],d=[0,3,1,-7][i]
   digits.sew(leather,[
@@ -113,7 +113,8 @@ export function rungReach(y:number,index:number,arm:boolean){
  const rung=2*Math.floor((d-index)/2)+index
  const phase=ease(d-rung,.56,1.44)
  const level=(j:number)=>clamp(.34+j*.41,0,14.69)
- return {y:mix(level(rung),level(rung+2),phase),swing:Math.sin(pi*phase)}
+ return {y:mix(level(rung),level(rung+2),phase),swing:Math.sin(pi*phase),
+  release:Math.min(d-rung-.5,1.5-(d-rung))}
 }
 
 type Strike='metal'|'wood'|'below'|'breath'|'whisper'
@@ -233,9 +234,11 @@ export function forestRungs(w:World,sample?:(x:number)=>{y:number;z:number;roll:
   joint.lerpVectors(from,to,.5).addScaledVector(bend,Math.sqrt(Math.max(0,length*length-half*half)))
   place(outer,to,joint);place(inner,joint,from)
  }
- function silence(){
-  prev='ground'
-  if(rig)rig.root.visible=false
+ function silence(hold=false){
+  if(!hold){
+   prev='ground'
+   if(rig)rig.root.visible=false
+  }
   audio?.silence()
  }
  function dispose(){
@@ -263,7 +266,7 @@ export function forestRungs(w:World,sample?:(x:number)=>{y:number;z:number;roll:
   torso.set(ladder?dx*Math.cos(a)-dz*Math.sin(a):travel*dz,s.y,ladder?dx*Math.sin(a)+dz*Math.cos(a)-2.56:0)
   // Avoid stretching the wrists across the initial approach to the ladder.
   if(ladder&&Math.abs(torso.x)>.47||ladder&&torso.z>.77)root.visible=false
-  const high=ease(s.y,13.07,13.9),edgeStep=ease(s.y,14.16,14.92)
+  const edgeStep=ease(s.y,14.16,14.92)
   const deck=15,rope=1.02,plank=3.34/14
   const board=Math.floor((w.pos.x-18.33)/plank)
   const phaseShift=(s.y+1.44-.34)/.41
@@ -303,13 +306,25 @@ export function forestRungs(w:World,sample?:(x:number)=>{y:number;z:number;roll:
    const {side,hand,curl,wrist,sleeve,shoe,shin,thigh}=body[i]
    const reach=rungReach(s.y,i,true),foot=rungReach(s.y,i,false)
    if(ladder){
-    const rise=reach.swing*(1-high)
-    // Above the last rung the palm rotates onto each vertical rail,
-    // clears the top lip, then releases as the player steps onto the deck.
-    hand.position.set(side*mix(.196,.34,high),mix(mix(reach.y,14.79,high),s.y+1.08,edgeStep),
-     .138*rise+edgeStep*(torso.z-.32))
-    hand.rotation.set(0,0,-side*high*pi*.5)
-    curl.rotation.x=(.83*rise+.9*edgeStep)
+    // Unhook before drawing the wrist away. The thumb clears the lower
+    // edge while the fingertips pass over the 42 mm steel tube.
+    const arc=w.reduced?.015:.05,transfer=phaseShift-34.5-i
+    if(transfer<0){
+     hand.position.set(side*.196,reach.y,.088*ease(reach.release,.025,.18)+arc*reach.swing)
+     hand.rotation.set(0,0,0)
+     curl.rotation.x=1.1*ease(reach.release,0,.108)
+    }else{
+     // Keep one grip until the opposite hand reaches its square rail.
+     // Rest on the near corner, then let go before overextending the elbow.
+     const turn=ease(transfer,.17,.81),plant=ease(transfer,.81,1)
+     const exit=ease(s.y,13.875+i*.01,14.25+i*.01)
+     const away=.088*ease(transfer,.025,.18)+arc*Math.sin(pi*turn)
+     const z=mix(away,.029,plant)
+     hand.position.set(side*mix(.196,.329,turn),mix(mix(14.28+i*.41,14.85,turn),s.y+1.08,exit),
+      mix(z,torso.z-.32,exit))
+     hand.rotation.set(0,0,-side*turn*pi*.5)
+     curl.rotation.x=mix(1.1*ease(transfer,0,.108),.96,plant)+.14*exit
+    }
     shoe.position.set(side*.13,foot.y+.021, .1+.186*foot.swing)
     if(s.y>14.16){
      shoe.position.y=mix(shoe.position.y,deck,edgeStep)+.09*Math.sin(pi*edgeStep)

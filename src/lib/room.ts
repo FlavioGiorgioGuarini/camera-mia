@@ -49,7 +49,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const el=r.domElement,host=dialog.querySelector<HTMLElement>('#world')!,tags=dialog.querySelector<HTMLElement>('#tags')!,buttons=dialog.querySelector<HTMLElement>('#controls')!
  host.append(el)
  let intro:ReturnType<typeof classic>|undefined
- if(progress&&!dialog.hasAttribute('data-returning')&&document.documentElement.hasAttribute('data-arriving')){
+ if(progress&&!dialog.hasAttribute('data-returning')&&document.documentElement.dataset.arriving==='active'){
   try{intro=classic(r,dialog,reduced,()=>{intro=undefined})}
   catch{delete dialog.dataset.classic}
  }
