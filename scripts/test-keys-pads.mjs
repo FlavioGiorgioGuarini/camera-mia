@@ -12,7 +12,7 @@ for (const lang of ['it','en','fr','pt-BR','es','ja','zh-Hans','ar','he','ko','s
 // Exercise real sample generation and voice lifetimes. No audio device,
 // browser, MIDI permissions, outputs, network requests or timers.
 const rate=44100,hits=[],osc=[],waves=[]
-const param=()=>({setValueAtTime(){},linearRampToValueAtTime(){},setTargetAtTime(){}})
+const param=()=>({setValueAtTime(){},linearRampToValueAtTime(){},setTargetAtTime(){},cancelScheduledValues(){}})
 function node(){
   const n={connect(to){return to},disconnect(){},setPeriodicWave(w){this.wave=w},start(){},stop(at=0){this.cut=at}}
   for(const name of ['gain','frequency','detune','Q','pan','delayTime','threshold','knee','ratio','attack','release'])n[name]=param()

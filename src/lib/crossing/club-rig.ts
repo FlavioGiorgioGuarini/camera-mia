@@ -5,6 +5,8 @@ import type {World} from './api'
 
 const {sin,cos,hypot,PI}=Math
 const cyan=0x44fff8,pink=0xff375a,gold=0xffbb60
+export const danceFloor=-3.548
+const poolY=danceFloor+.008
 
 // The two printed plates run from the same clock as the dancers. The columns
 // follow the measured bass and upper band, independent of device volume.
@@ -188,7 +190,7 @@ export function clubRig(parent:T.Group,b:Batch,high:boolean,prefs:Pick<World,'mi
  const phase=new T.Vector3(),bands=new T.Vector2()
  const uniforms={low:{value:0},air:{value:0},phase:{value:phase},bands:{value:bands},pulse:{value:0},stop:{value:0},level:{value:1},glow:{value:1}}
  // Just above the slab and below the light pools and contact shadows.
- const surface=new T.PlaneGeometry(15,27.5).rotateX(-PI/2).translate(-9,-3.548,-9.915)
+ const surface=new T.PlaneGeometry(15,27.5).rotateX(-PI/2).translate(-9,danceFloor,-9.915)
  parent.add(new T.Mesh(surface,new T.ShaderMaterial({
   vertexShader:deckVertex,fragmentShader:deck,uniforms,defines:high?{FULL_DECK:1}:{}
  })))
@@ -270,8 +272,8 @@ export function clubRig(parent:T.Group,b:Batch,high:boolean,prefs:Pick<World,'mi
    const x=-7.55+running*2.85*sin(t)
    const Z=-9+(z+9)*.92+running*1.61*cos(i*1.057+slow)
    const r=(high?1.24:1.55)*(1+.038*pulse)
-   aim(i,-14.1,4.43,z,x,-3.54,Z,r)
-   pose.position.set(x,-3.54,Z)
+   aim(i,-14.1,4.43,z,x,poolY,Z,r)
+   pose.position.set(x,poolY,Z)
    pose.rotation.set(0,-Math.atan2(Z-z,x+14.1),0)
    pose.scale.set(r*hypot(7.97,x+14.1,Z-z)/7.97,1,r)
    pose.updateMatrix();spill.setMatrixAt(i,pose.matrix)

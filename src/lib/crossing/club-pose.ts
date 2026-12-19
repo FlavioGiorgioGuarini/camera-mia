@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type {ClubFrame} from './club-track.ts'
+import {soles} from './club-sole.ts'
 type Kind='biped'|'ob'|'slayer'
 const {sin,cos,PI}=Math
 
@@ -62,6 +63,7 @@ export function poseBank(root:T.Group,clip:T.AnimationClip,kind:'biped'|'ob',cou
  const poses=choreography(root,kind)
  const skin=root.getObjectByProperty('isSkinnedMesh',true) as T.SkinnedMesh
  const skeleton=skin.skeleton,stride=skeleton.bones.length*16
+ const feet=kind==='biped'?soles(root,skeleton,count):undefined
  const data=new Float32Array(stride*count),dip=new Float32Array(count)
  const map=new T.DataTexture(data,stride/4,count,T.RGBAFormat,T.FloatType)
  map.magFilter=map.minFilter=T.NearestFilter
@@ -73,14 +75,15 @@ export function poseBank(root:T.Group,clip:T.AnimationClip,kind:'biped'|'ob',cou
    const fraction=kind==='biped'?(m.beat/8+row*.25)%1:
     .5-.4999*cos(PI*(m.beat/32+row*.5))
    mixer.setTime(clip.duration*fraction)
-   dip[row]=poses.apply(m,row,drive)
+   const bend=poses.apply(m,row,drive)
    root.updateMatrixWorld(true)
    skeleton.update()
+   dip[row]=feet?.measure(row)??bend
    data.set(skeleton.boneMatrices!.subarray(0,stride),row*stride)
   }
   map.needsUpdate=true
  }
- return {map,update,dip,dispose(){mixer.stopAllAction();mixer.uncacheRoot(root);map.dispose();skeleton.dispose()}}
+ return {map,update,dip,feet,dispose(){mixer.stopAllAction();mixer.uncacheRoot(root);map.dispose();skeleton.dispose()}}
 }
 
 export function paintShader(mat:T.MeshStandardMaterial,palette:T.DataTexture,kind:'biped'|'ob'){
@@ -94,12 +97,13 @@ export function paintShader(mat:T.MeshStandardMaterial,palette:T.DataTexture,kin
    #define USE_SKINNING
    attribute vec4 skinIndex;
    attribute vec4 skinWeight;
+   attribute float clubRow;
    uniform highp sampler2D clubPoses;
    const mat4 bindMatrix=mat4(1.);
    const mat4 bindMatrixInverse=mat4(1.);
    mat4 getBoneMatrix(float i) {
     int x=int(i)*4;
-    int y=gl_InstanceID % textureSize(clubPoses,0).y;
+    int y=int(clubRow);
     return mat4(texelFetch(clubPoses,ivec2(x,y),0),texelFetch(clubPoses,ivec2(x+1,y),0),
      texelFetch(clubPoses,ivec2(x+2,y),0),texelFetch(clubPoses,ivec2(x+3,y),0));
    }`)

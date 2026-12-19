@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {costume} from './theatre-costume.ts'
 import {maskGaze,maskRig} from './theatre-masks.ts'
+import {visor,visorGeometry,ceramic} from './theatre-visor.ts'
 import {base} from '../base.ts'
 import {Plate} from './club-print.ts'
 import {carved} from './theatre-instruments.ts'
@@ -16,40 +17,33 @@ function faceplate(high:boolean){
  const hood=new Plate(),frame=new Plate(),n=high?28:16
  hood.shell([[-.165,.096,.112,-.03],[-.127,.124,.139,-.04],[-.026,.144,.158,-.029],[.092,.133,.137,-.025],
   [.153,.087,.11,-.028],[.179,.053,.066,-.04],[.189,.001,.002,-.046]],black,0,n)
- // The black ceramic shares the polished frame finish, keeping the
- // reflection under the transparent parts of the original emblem.
- frame.oval(0,0,.041,.119,.155,.112,0x070810,0,n)
+ const {rx,ry,rz,depth}=visor
+ const surface=(x:number,y:number)=>depth+rz*Math.sqrt(Math.max(.0,1-(x/rx)**2-(y/ry)**2))
  for(const s of side){
-  hood.cable([[0,.155,.07],[s*.099,.102,.095],[s*.119,0,.083],[s*.063,-.123,.081],[0,-.153,.063]],.008,carbon,0,n)
+  hood.cable([[0,.155,.07],[s*.108,.102,.074],[s*.132,0,.068],[s*.087,-.119,.064],[0,-.153,.061]],.008,carbon,0,n)
   hood.cable([[s*.109,.064,.089],[s*.12,-.033,.08],[s*.105,-.12,.038],[s*.083,-.166,.026]],.014,0x191923)
  }
  // In the close shot the hinges, rim and acoustic ports sit outside
  // the transparent part of the projected emblem.
  for(const s of side){
-  const edge=[0,.18,.39,.62,.86,1].map(t=>{
-   const y=.141-.282*t,x=s*(.038+.066*sin(t*PI))
-   return [x,y,.043+.112*Math.sqrt(Math.max(.01,1-(x/.119)**2-(y/.155)**2))]
+  // Cut the binding on a constant elliptical radius, clear of the stencil
+  // corners and both guides, even where the brow turns under the hood.
+  const edge=Array.from({length:13},(_,i)=>{
+   const a=(i/12-.5)*2.61,x=.945*s*rx*cos(a),y=.945*ry*sin(a)
+   return [x,y,surface(x,y)+.001]
   })
-  frame.cable(edge,.0043,0xb5ab94,0,n,5)
+  frame.cable(edge,.0037,0xb5ab94,0,n,5)
   frame.tube([s*.127,.005,-.011],[s*.153,.005,-.011],.052,carbon,0,.044,n)
   frame.hoop(s*.154,.005,-.011,.036,.004,gold,0,0,PI/2,n)
   frame.tube([s*.154,.005,-.011],[s*.16,.005,-.011],.024,hem,0,.016,n)
   for(let i=0;i<5;i++){
    const x=s*(.026+.01*i),y=-.125+.004*i
-   const z=.042+.112*Math.sqrt(1-(x/.119)**2-(y/.155)**2)
-   frame.tube([x,y,z],[x+s*.003,y+.009,z+.007],.0024,hem,0,.002,5)
+   const end=x+s*.003
+   frame.tube([x,y,surface(x,y)],[end,y+.009,surface(end,y+.009)+.003],.0024,hem,0,.002,5)
   }
   for(let i=0;i<3;i++)hood.cable([[0,.18,-.039],[s*(.054+i*.018),.139,-.077],
    [s*(.119+i*.009),.056,-.081],[s*.118,-.103,-.063]],.004,carbon,0,n,4)
  }
- // Project the unmodified emblem onto the ceramic visor. Its transparent eye reveals the black underneath.
- const plate=new T.PlaneGeometry(.176,.188,n,n)
- const points=plate.attributes.position
- for(let i=0;i<points.count;i++){
-  const r=(points.getX(i)/.119)**2+(points.getY(i)/.155)**2
-  points.setZ(i,.041+.112*Math.sqrt(1.05-r))
- }
- plate.computeVertexNormals()
  // The source only has a viewBox. Give the rasterizer an explicit pixel grid
  // instead of passing an intrinsic-size-less SVG directly to WebGL.
  const stencil=document.createElement('canvas')
@@ -67,11 +61,7 @@ function faceplate(high:boolean){
   for(const path of art.querySelectorAll('path'))pen.fill(new Path2D(path.getAttribute('d')??''),'evenodd')
   logo.needsUpdate=true
  }).catch(()=>{}) // A missing cosmetic asset must not stop the sequence.
- const mark=new T.MeshBasicMaterial({map:logo,alphaTest:.35,toneMapped:false})
- const seam=new Plate()
- for(const x of [.092,.096])seam.cable([-.074,-.028,.018,.062].map(y=>
-  [x,y,.042+.112*Math.sqrt(1-(x/.119)**2-(y/.155)**2)]),x>.093?.0009:.0017,0xb8fdff,0,9,4)
- return {hood:carved(hood),frame:carved(frame),plate,mark,glint:carved(seam)}
+ return {hood:carved(hood),frame:carved(frame),plate:visorGeometry(high),logo}
 }
 
 // In the mirror, two gloves emerge from folds of darkness at the rim.
@@ -270,8 +260,7 @@ export function theatreVisions(scene:T.Scene,high:boolean,reduced=false){
  scene.add(cast)
  const satin=new T.MeshStandardMaterial({vertexColors:true,roughness:.72,metalness:.08})
  const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.28,metalness:.54})
- const sheen=new T.MeshBasicMaterial({vertexColors:true})
- const hand=glove(high),crescent=eclipse(high),{hood,frame,plate,mark,glint}=faceplate(high)
+ const hand=glove(high),crescent=eclipse(high),{hood,frame,plate,logo}=faceplate(high)
  const gesture=maskRig(cast,high,satin),gaze=maskGaze()
  const lining=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.8})
  const lightRing=new T.TorusGeometry(.145,.006,6,high?42:20).scale(1,.855,1)
@@ -290,7 +279,7 @@ export function theatreVisions(scene:T.Scene,high:boolean,reduced=false){
   figure.position.x=3.2*s;figure.rotation.y=-s*.18
   head.position.y=1.72
   collar.position.y=1.54;collar.rotation.x=PI/2
-  head.add(new T.Mesh(hood,satin),new T.Mesh(frame,metal),new T.Mesh(plate,mark),new T.Mesh(glint,sheen))
+  head.add(new T.Mesh(hood,satin),new T.Mesh(frame,metal),new T.Mesh(plate,ceramic(logo,collar.material.emissive)))
   bust.add(robe,tails,collar,head,lowered)
   figure.add(bust,shadow);cast.add(figure)
   const palm=new T.Mesh(hand,satin)

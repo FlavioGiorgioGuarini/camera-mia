@@ -226,13 +226,14 @@ export function keysSynth(ctx:AudioContext,bus:AudioNode,expired?:()=>void) {
     const index=Number.isInteger(program)&&programs[program]?program:selected
     const p=programs[index], velocity=clamp(tone.velocity)
     const drum = pad!==undefined&&Number.isInteger(pad)&&pad>=1&&pad<=8
-    let clear=false
+    let clear=false,holdAttack:((t:number)=>void)|undefined
     const voice:Voice={
       id,tone,oneShot:drum,released:false,
       update(){},
       end(t,lift,cut) {
         if (clear || voice.released&&!cut) return
         if (current.get(id)===voice) current.delete(id)
+        if (!voice.released) holdAttack?.(t)
         voice.released=true
         if (drum&&!cut) return
         const release=cut ? .017 : clamp(p.release*2**((cc(72,.5)-.5)*4)*(1.27-.87*clamp(lift)),.038,3.8)
@@ -287,6 +288,14 @@ export function keysSynth(ctx:AudioContext,bus:AudioNode,expired?:()=>void) {
       env.gain.setValueAtTime(0,now)
       env.gain.linearRampToValueAtTime(1,now+attack)
       env.gain.setTargetAtTime(p.sustain,now+attack,decay)
+      // Releasing during attack must not leave the rising envelope running
+      // underneath the lift fade. Shorten the linear ramp at its exact value.
+      holdAttack=t=>{
+        if (t>=now+attack) return
+        env.gain.cancelScheduledValues(t)
+        if (t>now) env.gain.linearRampToValueAtTime((t-now)/attack,t)
+        else env.gain.setValueAtTime(0,t)
+      }
       bloom.gain.setValueAtTime(p.mix*(.28+velocity*.94),now)
       bloom.gain.setTargetAtTime(p.mix*p.sustain,now+attack,p.sparkle)
       const key=clamp(tone.key,0,127), position=key+clamp(tone.bend,-128,128)
@@ -299,16 +308,21 @@ export function keysSynth(ctx:AudioContext,bus:AudioNode,expired?:()=>void) {
       const amplitude=p.level*velocity**.8*(key<46 ? 1.12:1)
       const delayed=now+cc(78,0)*.54
       motion.gain.value=0
-      let fresh=true
+      let fresh=true,tuning:number|undefined
       voice.update=(t,time)=>{
         const hz=clamp(pitch(key+clamp(t.bend,-128,128)),7,ceiling)
         const pressure=clamp(t.pressure)
         const slide=clamp(t.slide+cc(74,.5)-.5)
         const bright=.4*velocity+.64*slide+.31*pressure+.15*cc(2,0)
         const cutoff=clamp((hz*p.brightness+520)*2**(3.2*(bright-.48)),130,ceiling)
-        const lag=fresh&&glide?.018+cc(5,.18)**2*.54:.004
-        target(a.frequency,hz,time,lag)
-        target(b.frequency,clamp(hz*p.ratio,7,ceiling),time,lag)
+        // Pressure, slide and unrelated CCs must not restart portamento
+        // with the short bend smoothing time.
+        if (hz!==tuning) {
+          const lag=fresh&&glide?.018+cc(5,.18)**2*.54:.004
+          target(a.frequency,hz,time,lag)
+          target(b.frequency,clamp(hz*p.ratio,7,ceiling),time,lag)
+          tuning=hz
+        }
         const loud=amplitude*clamp(t.gain)*(.8+.55*pressure)
         const resonance=.32+cc(71,.17)**2*10
         if (fresh) {

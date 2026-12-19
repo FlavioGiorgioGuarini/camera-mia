@@ -8,6 +8,11 @@ export const fragments:Point[]=[
  [11.9,12,-7.5],[-11.9,15,-10.5],[11.9,18,-4.5],[0,21,11.85],
  [-4,0,-10.3],[0,1.2,-12.7],[9,1.2,-22.3],[0,1.2,-22]
 ].map(([x,y,z])=>({x,y,z}))
+const held=[0,9,14,22]
+export function montageIndex(time:number,still:boolean){
+ const shot=Math.max(0,Math.min(fragments.length-1,Math.floor(time/.35)))
+ return still?held[Math.floor(shot/6)]:shot
+}
 export const seats=Array.from({length:12},(_,row)=>{
  const z=row<6?-5.7+row*.91:1+(row-6)*1.02
  return {z,n:row<6?9:Math.min(10,Math.floor((Math.sqrt(94-z*z)-1.2)/.71))}

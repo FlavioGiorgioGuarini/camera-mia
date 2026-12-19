@@ -87,6 +87,30 @@ try {
       }],
       [1.5,s=>s.panic()]
     ])
+    const cc=(s,cc,value)=>s.send({type:'cc',cc,value})
+    // Compare the same slow Aurora attack, either held or lifted early.
+    // Use identical rendering windows to cancel out detuned partials.
+    const attack=lift=>render(.6,s=>{
+      s.preset(1)
+      cc(s,73,1);cc(s,91,0);cc(s,93,0)
+    },[
+      [.1,s=>s.send({type:'on',id:'a',tone:base})],
+      [.12,s=>{if(lift)s.send({type:'off',id:'a',lift:0})}]
+    ])
+    const held=await attack(false),tap=await attack(true)
+    const early=tap.rms(.2,.26)/held.rms(.2,.26)
+    // A pressure/slide gesture must leave the note travelling towards A5.
+    // A sudden jump to the destination produces a strong 880 Hz component.
+    const high={...base,key:81}
+    const glide=await render(.6,s=>{
+      cc(s,65,1);cc(s,5,1);cc(s,91,0);cc(s,93,0)
+      s.send({type:'on',id:'from',tone:base})
+    },[
+      [.03,s=>s.send({type:'off',id:'from',lift:0,panic:true})],
+      [.1,s=>s.send({type:'on',id:'to',tone:high})],
+      [.115,s=>s.send({type:'change',id:'to',tone:{...high,pressure:.62,slide:.72}})]
+    ])
+    const destination=glide.magnitude(.22,880)/glide.rms(.22,.32)
     const hitTimes=Array.from({length:8},(_,i)=>.1+.75*i)
     const drums=await render(7,s=>{
       for(const cc of [91,93])s.send({type:'cc',cc,value:0})
@@ -99,7 +123,7 @@ try {
       [6.1,s=>s.send({type:'on',id:'held',tone:base})],
       [6.4,s=>s.panic()]
     ])
-    return {notes,zones:{a:zones.magnitude(.15,440),b:zones.magnitude(.15,293.665),peak:zones.peak,tail:zones.rms(2.6,3)},
+    return {notes,early,destination,zones:{a:zones.magnitude(.15,440),b:zones.magnitude(.15,293.665),peak:zones.peak,tail:zones.rms(2.6,3)},
       pads:hitTimes.map(t=>drums.rms(t,t+.12)),drumPeak:drums.peak,
       before:drums.rms(6.15,6.35),after:drums.rms(6.6,7)}
   })
@@ -113,6 +137,9 @@ try {
     assert(n.chord>.005 && n.tail<.0001,n.name+' chord/release')
   }
   assert.equal(result.pads.length,8)
+  console.log('Expression · short / held RMS',result.early,'A5 magnitude / glide RMS',result.destination)
+  assert(result.early>.025&&result.early<.25,'attack continued after key release or was muted')
+  assert(result.destination<.13,'portamento jumped on expression')
   console.log('LX88+ · zones A/B, peak and panic',result.zones)
   assert(result.zones.a>.0005&&result.zones.b>.0005,'silent timbre')
   assert(result.zones.peak<.99&&result.zones.tail<1e-5,'two timbres, 20 voices, panic')

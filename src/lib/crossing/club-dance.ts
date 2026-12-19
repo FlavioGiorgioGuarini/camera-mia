@@ -8,10 +8,10 @@ import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js'
 import {base} from '../base.ts'
 import {choreography,paintShader,poseBank} from './club-pose.ts'
 import {entryRig} from './club-preview.ts'
+import {danceFloor as floor} from './club-rig.ts'
 const {cos,sin,PI}=Math
 const TAU=2*PI
 const smooth=T.MathUtils.smoothstep
-const floor=-3.522
 const guests=[{x:-7.68,z:-6.03},{x:-7.68,z:-11.85}]
 const colors=[0xf03563,0x33e2ea,0xff8420,0x768dff,0xd559ed,0xe6e5db,0x74e99c,0xffcf46,0x2d99ff]
 
@@ -23,7 +23,7 @@ function cast(high:boolean){
  const occupied:{x:number,z:number}[]=[]
  const gap=high?1.57:1.9
  const allowed=(x:number,z:number)=>(x+2.36)**2+(z+15.86)**2>=3.86&&guests.every(g=>(x-g.x)**2+(z-g.z)**2>2.65)&&(z>=-18.3||x<=-4.69)
- const dancers=Array.from({length:high?76:44},()=>{
+ const dancers=Array.from({length:high?76:44},(_,index)=>{
   let x=0,z=0,best=-1
   for(let n=0;n<47;n++){
    const u=-3.13-8.96*rng(),v=3.63-25.24*rng()
@@ -47,7 +47,7 @@ function cast(high:boolean){
   const rest=Math.atan2(pointX-x,pointZ-z)+.76*(rng()-.5)
   const target=Math.atan2(-1.25-x,-15.53-z)
   const arc=Math.atan2(sin(target-rest),cos(target-rest))
-  return {x,z,height:.93+.135*rng(),color:colors[Math.floor(colors.length*rng())],
+  return {index,x,z,height:.93+.135*rng(),color:colors[Math.floor(colors.length*rng())],
    rest,arc,delay:.017*Math.abs(x+6.6)+.008*Math.abs(z+10)+.041*rng(),
    phase:TAU*rng(),energy:.65+.35*rng()}
  })
@@ -71,14 +71,27 @@ function cast(high:boolean){
 type Dancer=ReturnType<typeof cast>[number]
 type Motion=(m:ClubFrame,turn:number,drive:number)=>void
 
-function instances(parent:T.Group,gltf:GLTF,kind:'biped'|'ob',dancers:Dancer[],high:boolean){
+function instances(parent:T.Group,gltf:GLTF,kind:'biped'|'ob',dancers:Dancer[],high:boolean,contacts:T.InstancedBufferAttribute){
  const {scene,animations}=gltf
  const bank=poseBank(scene,animations[0],kind,high?4:2)
+ // Streamed groups compact the preview in arbitrary order. A dancer keeps
+ // the original choreography row across both compaction and LOD handover.
+ const rows=new T.InstancedBufferAttribute(new Uint8Array(dancers.length),1)
+ function assign(){
+  dancers.forEach((v,i)=>{
+   rows.setX(i,v.index%bank.dip.length)
+   if(!bank.feet)contacts.setXYZW(v.index,2,2,2,2)
+  })
+  rows.needsUpdate=true
+  if(!bank.feet)contacts.needsUpdate=true
+ }
+ assign()
  const parts:T.InstancedMesh[]=[]
  scene.traverse(o=>{
   if(!(o instanceof T.SkinnedMesh))return
   const mat=o.material as T.MeshStandardMaterial
   paintShader(mat,bank.map,kind)
+  o.geometry.setAttribute('clubRow',rows)
   const part=new T.InstancedMesh(o.geometry,mat,dancers.length)
   part.name=kind+' · '+mat.name
   part.frustumCulled=false
@@ -87,28 +100,41 @@ function instances(parent:T.Group,gltf:GLTF,kind:'biped'|'ob',dancers:Dancer[],h
   parts.push(part);parent.add(part)
  })
  const dummy=new T.Object3D()
- let locked=false
+ let last:ClubFrame|undefined,lastTurn=0,lastDrive=0
  const update:Motion=(m,turn,drive)=>{
-  if(locked&&turn===1)return
-  locked=turn===1
+  if(!dancers.length||last===m&&lastTurn===turn&&lastDrive===drive)return
+  last=m;lastTurn=turn;lastDrive=drive
   bank.update(m,drive)
   for(let i=0;i<dancers.length;i++){
    const d=dancers[i],lock=smooth(turn,d.delay,.69+d.delay)
    const step=sin(m.beat*PI+d.phase)*drive*d.energy
-   dummy.position.set(d.x,floor-(kind==='ob'?.017:0)-bank.dip[i%bank.dip.length]*d.height,d.z)
-   dummy.rotation.set(0,d.rest+lock*d.arc+.19*step,0)
+   const row=rows.getX(i),yaw=d.rest+lock*d.arc
+   dummy.position.set(d.x,floor-(kind==='ob'?.017:0)-bank.dip[row]*d.height,d.z)
+   dummy.rotation.set(0,yaw+(bank.feet ? .085 : .19)*step,0)
    dummy.scale.setScalar(d.height)
    dummy.updateMatrix()
+   if(bank.feet){
+    const right=bank.feet.right[row],left=bank.feet.left[row],e=dummy.matrix.elements
+    // Pivot on the right tread in the neutral clip, rather than the
+    // airborne pelvis. The scripted turn still rotates the entire stance.
+    const c=cos(yaw)*d.height,s=sin(yaw)*d.height
+    const x=-.252815*c-.029303*s,z=.252815*s-.029303*c
+    e[12]+=x-right.x*e[0]-right.z*e[8]
+    e[14]+=z-right.x*e[2]-right.z*e[10]
+    contacts.setXYZW(d.index,x,z,e[12]-d.x+left.x*e[0]+left.z*e[8],e[14]-d.z+left.x*e[2]+left.z*e[10])
+   }
    for(const part of parts)part.setMatrixAt(i,dummy.matrix)
   }
   for(const part of parts)part.instanceMatrix.needsUpdate=true
+  if(bank.feet)contacts.needsUpdate=true
  }
  if(!parts.length)throw Error('Missing club mesh')
  function replace(spots:Dancer[]){
   // Keep the other instances on screen until their own exact GLB is ready.
   const taken=new Set(spots)
   dancers=dancers.filter(d=>!taken.has(d))
-  locked=false
+  assign()
+  last=undefined
   for(const p of parts){
    p.count=dancers.length
    dancers.forEach((v,i)=>p.setColorAt(i,new T.Color(v.color)))
@@ -159,14 +185,32 @@ function guest(parent:T.Group,model:GLTF,name:string){
 }
 
 function footprints(parent:T.Group,points:{x:number,z:number}[]){
- const shadow=new T.InstancedMesh(new T.PlaneGeometry(1.42,1.12),new T.ShaderMaterial({
+ const plane=new T.PlaneGeometry(1.42,1.12)
+ const contacts=new T.InstancedBufferAttribute(new Float32Array(points.length*4).fill(2),4).setUsage(T.DynamicDrawUsage)
+ plane.setAttribute('treads',contacts)
+ const shadow=new T.InstancedMesh(plane,new T.ShaderMaterial({
   transparent:true,depthWrite:false,
-  vertexShader:'varying vec2 v;void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
-  fragmentShader:'varying vec2 v;void main(){gl_FragColor=vec4(.008,.002,.013,.78*(1.-smoothstep(.07,.5,length(v))));}'
+  vertexShader:`attribute vec4 treads;
+   varying vec2 v; varying vec4 soles;
+   void main(){
+    v=uv-.5;
+    soles=vec4(position.x,-position.y,position.x,-position.y)-treads;
+    gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+   }`,
+  fragmentShader:`varying vec2 v; varying vec4 soles;
+   void main(){
+    float d=min(dot(soles.xy,soles.xy),dot(soles.zw,soles.zw));
+    float contact=1.-smoothstep(.002,.047,d);
+    float shade=.74*(1.-smoothstep(.07,.5,length(v)));
+    gl_FragColor=vec4(.008,.002,.013,mix(shade,.95,contact));
+   }`
  }),points.length)
  const matrix=new T.Matrix4().makeRotationX(-PI/2)
  points.forEach(({x,z},i)=>shadow.setMatrixAt(i,matrix.setPosition(x,floor+.003,z)))
+ // Shade the additive light pools too, independent of camera depth sorting.
+ shadow.renderOrder=1
  parent.add(shadow)
+ return contacts
 }
 
 // Late decodes cannot join a closed scene. Attached meshes and their maps
@@ -195,6 +239,7 @@ export function dance(parent:T.Group,high:boolean,w:World){
  const still={...music}
  const drive=()=>w.reduced?0:music.drive*(1-turn)
  let preview:ReturnType<typeof instances>|undefined
+ let contacts:T.InstancedBufferAttribute
  async function load(name:string,spots?:Dancer[]){
   const signal=cancel.signal
   const controller=new AbortController(),close=()=>controller.abort()
@@ -218,7 +263,7 @@ export function dance(parent:T.Group,high:boolean,w:World){
    if(signal.aborted)return
    const model=await loader.parseAsync(bytes,'')
    if(signal.aborted){discard(model.scene);return}
-   const part=spots?instances(parent,model,name==='biped'?'biped':'ob',spots,high):guest(parent,model,name)
+   const part=spots?instances(parent,model,name==='biped'?'biped':'ob',spots,high,contacts):guest(parent,model,name)
    parts.push(part);part.update(music,turn,drive())
    if(spots){preview?.replace(spots);preview?.update(music,turn,drive())}
    else if(name!=='glitched-skull')footprints(parent,[guests[name==='mf-doom'?0:1]])
@@ -232,9 +277,9 @@ export function dance(parent:T.Group,high:boolean,w:World){
   const bytes=Uint8Array.from(atob(entryRig),c=>c.charCodeAt(0))
   const rig=await loader.parseAsync(bytes.buffer,'')
   if(cancel.signal.aborted){discard(rig.scene);return []}
-  preview=instances(parent,rig,'biped',dancers,high)
+  contacts=footprints(parent,dancers)
+  preview=instances(parent,rig,'biped',dancers,high,contacts)
   preview.update(music,turn,drive())
-  footprints(parent,dancers)
   const jobs:[string,Dancer[]?][]=[['ob-lod',high?heavy.slice(3):heavy],['biped',robots],
     ['mf-doom'],['glitched-skull'],['doom-eternal-slayer']]
   if(high)jobs.push(['ob',heavy.slice(0,3)])

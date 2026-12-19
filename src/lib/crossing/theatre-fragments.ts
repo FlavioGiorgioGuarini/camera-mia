@@ -2,7 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {Plate} from './club-print.ts'
 import {carved} from './theatre-instruments.ts'
-import {fragments} from './theatre-map.ts'
+import {fragments,montageIndex} from './theatre-map.ts'
 import type {theatreCopy} from './theatre-copy.ts'
 
 type Brush=CanvasRenderingContext2D
@@ -51,10 +51,10 @@ function paint(p:Brush,text:string,lang:string){
    else row=next
   }
   lines.push(row)
-  if(lines.length*size*1.29<248)break
+  if(lines.length*size*1.29<232)break
  }
  p.fillStyle='#fffae5'
- for(let i=0;i<lines.length;i++)p.fillText(lines[i],256,193+(i-(lines.length-1)/2)*size*1.29,453)
+ for(let i=0;i<lines.length;i++)p.fillText(lines[i],256,181+(i-(lines.length-1)/2)*size*1.29,453)
 }
 
 function folios(graffiti:string[],lang:string,high:boolean){
@@ -69,18 +69,39 @@ function folios(graffiti:string[],lang:string,high:boolean){
   const ink=p.createLinearGradient(0,0,476,352)
   ink.addColorStop(0,'#1b6459');ink.addColorStop(.38,'#0b292e');ink.addColorStop(.7,'#10252e');ink.addColorStop(1,'#305868')
   p.fillStyle=ink;p.fillRect(0,0,512,352)
-  p.strokeStyle='#c9ac72';p.lineWidth=2
-  p.strokeRect(10,11,492,330)
+  // Emboss and pin the numbered enamel into its brass rebate. Bake the
+  // guilloché into the existing atlas, preserving a quiet centre for text.
+  const trim=p.createLinearGradient(0,0,512,300)
+  for(const [at,color] of [[0,'#a07037'],[.17,'#ffe5a7'],[.48,'#846038'],[.78,'#f3d09a'],[1,'#755632']] as const)
+   trim.addColorStop(at,color)
+  p.strokeStyle='#0a1719';p.lineWidth=9;p.strokeRect(9,10,494,332)
+  p.strokeStyle=trim;p.lineWidth=3;p.strokeRect(10,11,492,330)
+  p.lineWidth=1.5;p.strokeRect(16,17,480,318)
+  p.beginPath()
+  for(let row=0;row<8;row++){
+   for(let x=23;x<491;x+=2){
+    const y=314+10*sin(x*.103+row*.43)+4*sin(.041*x-row*.68)
+    if(x===23)p.moveTo(x,y)
+    else p.lineTo(x,y)
+   }
+  }
+  p.globalAlpha=.52;p.lineWidth=1.1;p.stroke();p.globalAlpha=1
+  for(const x of [23,489])for(const y of [24,328]){
+   p.fillStyle='#061e22';p.beginPath();p.arc(x+1,y+2,5,0,2*PI);p.fill()
+   p.fillStyle=trim;p.beginPath();p.arc(x,y,4.2,0,2*PI);p.fill()
+   p.fillStyle='#614421';p.fillRect(x-2.8,y-.9,5.6,1.8)
+  }
   p.fillStyle='#a5edd2';p.font='bold 27px monospace';p.direction='ltr'
   p.fillText(String(i+1).padStart(2,'0'),35,51)
   for(let n=0;n<23;n++)p.fillRect(87+n*7,36,n===i?5:3,n===i?17:8)
-  for(let n=0;n<5;n++)p.fillRect(308,28+n*5,163,1)
+  p.fillStyle=trim
+  for(let n=0;n<5;n++)p.fillRect(308,28+n*5,163,1.4)
   if(typeof Path2D!=='undefined'){
    p.save();p.translate(253,20);p.scale(1.37,1.37)
    p.strokeStyle='#f6d995';p.lineWidth=1.5;p.lineJoin='round'
    p.stroke(new Path2D(seals[i]));p.restore()
   }
-  p.translate(256,192);p.rotate(.018*sin(i*1.7));p.translate(-256,-192)
+  p.translate(256,181);p.rotate(.009*sin(i*1.7));p.translate(-256,-181)
   paint(p,text,lang)
   // Pinholes in the ink catch light like a worn silkscreen.
   p.fillStyle='#6fc5ae3a'
@@ -162,13 +183,33 @@ function jewel(index:number){
  return g
 }
 
+// Reflections of the warm house lights and the cool gate on each cut face.
+// The response is view-dependent and follows only the existing motion.
+function enamel(){
+ const m=new T.MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.18})
+ m.onBeforeCompile=s=>{
+  s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 reflected=reflect(-normalize(vViewPosition),normal);
+   float rail=abs(reflected.y+.16);
+   float crown=max(0.,dot(reflected,normalize(vec3(-.72,.54,.42))));
+   float wing=max(0.,dot(reflected,normalize(vec3(.63,.13,-.65))));
+   float edge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+   outgoingLight=outgoingLight*(.72+.24*abs(reflected.x))+
+    vec3(1.,.78,.5)*pow(crown,18.)+vec3(.29,.83,1.)*pow(wing,12.)+
+    vec3(.29,.4,.32)*(edge+.6*(1.-smoothstep(.0,.13,rail)));
+   #include <opaque_fragment>
+  `)
+ }
+ return m
+}
+
 export function theatreFragments(scene:T.Scene,high:boolean,copy:ReturnType<typeof theatreCopy>,lang:string){
  const frame=mounting(high)
  const brass=new T.MeshStandardMaterial({vertexColors:true,metalness:.48,roughness:.36})
  const paper=new T.MeshBasicMaterial({map:folios(copy.graffiti,lang,high),toneMapped:false})
  const camera=scene.children.find(o=>o instanceof T.PerspectiveCamera)
  const items=fragments.map((p,i)=>{
-  const glow=new T.MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.18})
+  const glow=enamel()
   const item=new T.Group(),gem=new T.Mesh(jewel(i),glow)
   item.name='IX / '+String(i+1).padStart(2,'0')
   item.position.set(p.x,p.y+1.14,p.z)
@@ -180,8 +221,7 @@ export function theatreFragments(scene:T.Scene,high:boolean,copy:ReturnType<type
   return {item,gem,yaw:Math.abs(p.x)>11?-Math.sign(p.x)*PI/2:0}
  })
  return (phase:string,age:number,found:Set<number>,close:number,reduced:boolean)=>{
-  const shot=Math.min(22,Math.floor(age/.35))
-  const focus=reduced?[0,9,14,22][Math.floor(shot/6)]:shot
+  const focus=montageIndex(age,reduced)
   for(let i=0;i<items.length;i++){
    const {item,gem,yaw}=items[i]
    item.visible=phase==='montage'?i===focus:phase==='search'&&!found.has(i+1)

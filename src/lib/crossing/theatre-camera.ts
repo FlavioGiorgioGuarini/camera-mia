@@ -1,5 +1,5 @@
 import type {World} from './api'
-import {fragments,seats,seatX} from './theatre-map.ts'
+import {fragments,montageIndex,seats,seatX} from './theatre-map.ts'
 import type {Phase} from './theatre-state.ts'
 import {flavioMark,theatreCues} from './theatre-cues.ts'
 
@@ -82,12 +82,13 @@ export function theatreCamera(w:World,phase:Phase,t:number,cue=cueAt(phase,t)){
    break
   }
   case 'montage':{
-   const i=Math.min(22,Math.floor(t/.35))
-   const p=fragments[still?[0,9,14,22][Math.floor(i/6)]:i]
+   // A held frame must keep its own camera side for its entire duration.
+   const i=montageIndex(t,still),p=fragments[i]
    const slide=still?0:.19*Math.sin(Math.PI*((t/.35)%1-.5))
    const dir=Math.abs(p.x)>11?Math.sign(p.x):0
-   const reverse=i===8||i===13||i===18
-   shot(p.x+(dir?-dir*1.65:slide),p.y+1.26,p.z+(dir?slide:reverse?-1.65:1.65),p.x,p.y+1.14,p.z)
+   const reverse=i===0||i===8||i===13||i===18
+   const distance=Math.max(1.65,.462*lens.zoom/(Math.tan(lens.fov*Math.PI/360)*lens.aspect))
+   shot(p.x+(dir?-dir*distance:slide),p.y+1.26,p.z+(dir?slide:reverse?-distance:distance),p.x,p.y+1.14,p.z)
    break
   }
   case 'resolve':detail(0,2,-13.38,.93);break
