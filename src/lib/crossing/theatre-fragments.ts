@@ -51,7 +51,21 @@ function paint(p:Brush,text:string,lang:string){
    else row=next
   }
   lines.push(row)
-  if(lines.length*size*1.29<232)break
+  if(lines.length*size*1.29<232||size===20)break
+ }
+ // Keep the chosen type size and line count. Shorten a line only when
+ // moving its last word makes both lines fit within the longer one.
+ if(!east){
+  for(let end=lines.length-1;end>0;end--){
+   for(let i=end;i>0;i--){
+    const prev=lines[i-1],split=prev.lastIndexOf(' ')
+    if(split<0)continue
+    const next=prev.slice(split+1)+' '+lines[i]
+    if(p.measureText(next).width<Math.min(451,p.measureText(prev).width)){
+     lines[i-1]=prev.slice(0,split);lines[i]=next
+    }
+   }
+  }
  }
  p.fillStyle='#fffae5'
  for(let i=0;i<lines.length;i++)p.fillText(lines[i],256,181+(i-(lines.length-1)/2)*size*1.29,453)
@@ -114,18 +128,30 @@ function folios(graffiti:string[],lang:string,high:boolean){
 }
 
 function mounting(high:boolean){
- const b=new Plate(),gold=0xefcb87
+ const b=new Plate(),gold=0xefcb87,bronze=0x875531,bright=0xffe6aa
  b.box(0,0,0,.733,.51,.046,0x203b39)
  for(const d of [-1,1]){
   b.box(0,d*.256,0,.705,.009,.054,gold)
   b.box(d*.367,0,0,.01,.467,.054,0xb3935e)
-  for(const s of [-1,1]){
-   b.box(d*.348,s*.239,0,.075,.014,.063,gold,0,-d*s*.785)
-   b.tube([d*.363,s*.252,-.032],[d*.363,s*.252,.032],.01,0x86603a)
+  // Both aisles see the raised lip and the fasteners. Share the casting
+  // across all 23 mounts, including the two swept arms of the crown.
+  for(const z of [-.027,.027]){
+   b.tube([-.35,d*.25,z],[.35,d*.25,z],.003,bright,0,.003,6)
+   b.tube([d*.36,-.235,z],[d*.36,.235,z],.003,bright,0,.003,6)
   }
-  for(let n=0;n<9;n++)b.box(d*(.064+n*.027),-.272,0,.013,.024,.021,gold)
+  for(const s of [-1,1]){
+   b.box(d*.35,s*.24,0,.066,.017,.063,bronze,0,-d*s*.785)
+   b.box(d*.35,s*.24,0,.068,.006,.068,bright,0,-d*s*.785)
+   b.tube([d*.363,s*.252,-.032],[d*.363,s*.252,.032],.012,bronze)
+   b.oval(d*.363,s*.252,0,.008,.008,.038,gold,0,high?8:6)
+  }
+  b.cable([[.285*d,.258,0],[.174*d,.277,0],[.124*d,.32,0],[.089*d,.361,0]],.006,gold,0,high?13:7,6)
+  b.cable([[.185*d,.26,0],[.119*d,.286,0],[.081*d,.312,0]],.004,bronze,0,high?9:5)
+  b.oval(.087*d,.36,0,.009,.012,.013,bright,0,high?10:6)
+  for(let n=0;n<9;n++)b.box(d*(.064+n*.027),-.269,0,.013,.017+(8-n)*.0015,.021,gold)
  }
  b.hoop(0,.35,0,.088,.006,gold,0,0,0,high?32:16)
+ if(high)b.hoop(0,.35,0,.093,.002,bronze,0,0,0,32)
  b.tube([0,.255,0],[0,.272,0],.024,0x876441,0,.015)
  return carved(b)
 }
@@ -149,7 +175,7 @@ function jewel(index:number){
  const zone=index<8?0:index<11?1:index<19?2:3
  const sides=[5,6,8,7,9,10,12,11,6,9,12,5,7,8,9,10,11,12,14,6,8,10,12][index]
  const vertices:number[]=[],tints:number[]=[]
- const stone=new T.Color([0x4afcd2,0x68c8ff,0xa0ffe6,0xffd790][zone])
+ const stone=new T.Color([0x11dfae,0x339bff,0xbd8aff,0xffad39][zone])
  const point=(n:number,y:number,r:number,phase=0)=>{
   const a=(n+phase)*2*PI/sides
   const radius=r*(zone===2&&n%2?.79:1)
@@ -194,9 +220,15 @@ function enamel(){
    float crown=max(0.,dot(reflected,normalize(vec3(-.72,.54,.42))));
    float wing=max(0.,dot(reflected,normalize(vec3(.63,.13,-.65))));
    float edge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-   outgoingLight=outgoingLight*(.72+.24*abs(reflected.x))+
-    vec3(1.,.78,.5)*pow(crown,18.)+vec3(.29,.83,1.)*pow(wing,12.)+
-    vec3(.29,.4,.32)*(edge+.6*(1.-smoothstep(.0,.13,rail)));
+   // Light from the core passes through the stone. Only the polished
+   // facets reflect the white light directly, even beside the portal.
+   float focus=1.-smoothstep(1.6,2.7,length(vViewPosition));
+   vec3 tint=vColor.rgb;
+   vec3 body=outgoingLight/(1.+outgoingLight);
+   float streak=1.-smoothstep(.0,.11,rail);
+   outgoingLight=body*.52+tint*(.48+.38*focus+.45*abs(reflected.x))+
+    vec3(1.,.86,.68)*pow(crown,28.)+vec3(.48,.83,1.)*pow(wing,19.)+
+    (.24+tint)*(.8*edge+.78*streak);
    #include <opaque_fragment>
   `)
  }
@@ -205,11 +237,11 @@ function enamel(){
 
 export function theatreFragments(scene:T.Scene,high:boolean,copy:ReturnType<typeof theatreCopy>,lang:string){
  const frame=mounting(high)
+ const glow=enamel()
  const brass=new T.MeshStandardMaterial({vertexColors:true,metalness:.48,roughness:.36})
  const paper=new T.MeshBasicMaterial({map:folios(copy.graffiti,lang,high),toneMapped:false})
  const camera=scene.children.find(o=>o instanceof T.PerspectiveCamera)
  const items=fragments.map((p,i)=>{
-  const glow=enamel()
   const item=new T.Group(),gem=new T.Mesh(jewel(i),glow)
   item.name='IX / '+String(i+1).padStart(2,'0')
   item.position.set(p.x,p.y+1.14,p.z)
@@ -220,27 +252,26 @@ export function theatreFragments(scene:T.Scene,high:boolean,copy:ReturnType<type
   scene.add(item)
   return {item,gem,yaw:Math.abs(p.x)>11?-Math.sign(p.x)*PI/2:0}
  })
- return (phase:string,age:number,found:Set<number>,close:number,reduced:boolean)=>{
+ return (phase:string,age:number,found:Set<number>,reduced:boolean)=>{
   const focus=montageIndex(age,reduced)
   for(let i=0;i<items.length;i++){
    const {item,gem,yaw}=items[i]
    item.visible=phase==='montage'?i===focus:phase==='search'&&!found.has(i+1)
    if(!item.visible)continue
-   const near=phase==='search'&&close===i+1
    const t=reduced?0:age*1.7+i*2.4
-   gem.material.emissive.setHex(near?0xffbc53:0x18b6ac)
-   gem.material.emissiveIntensity=near?.68:.24
    gem.rotation.y=t+.45
-   gem.scale.setScalar((near?1.19:1)+.06*sin(t*2))
-   item.rotation.set(0,yaw+.055*sin(t),.012*sin(t*1.2))
-   if(near&&camera){
+   let approach=0,turn=yaw,tilt=0
+   if(phase==='search'&&camera){
     const dx=camera.position.x-item.position.x,dz=camera.position.z-item.position.z
     const dist=Math.hypot(dx,dz)
-    if(dist>.18){
-     item.rotation.y=Math.atan2(dx,dz)
-     item.rotation.x=-Math.atan2(camera.position.y-item.position.y,dist)
-    }
+    // Start turning before the pickup prompt. Looking down while close
+    // must not flip the inscription back to its distant pose.
+    approach=1-T.MathUtils.smoothstep(dist,1.52,2.9)
+    turn=dist>.001?Math.atan2(dx,dz):item.rotation.y
+    tilt=-approach*Math.atan2(camera.position.y-item.position.y,dist)
    }
+   gem.scale.setScalar(1+.19*approach+.06*sin(t*2))
+   item.rotation.set(tilt,turn+.055*sin(t)*(1-approach),.012*sin(t*1.2)*(1-approach))
   }
  }
 }

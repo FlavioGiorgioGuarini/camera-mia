@@ -1,5 +1,6 @@
 .cr-theatre .cr-ui{--dial:clamp(86px,11vw,126px);--gold:#ffdf9f}
 .cr-theatre.ix-stand .cr-skip{display:none}
+.cr-theatre.ix-reading .cr-aim{display:none}
 .cr-theatre :is(.cr-light,.cr-life,.cr-hp,.cr-tip),.cr-theatre:not(.cr-beacon) .cr-use,.cr-theatre.cr-choose .cr-skip{display:none}
 .cr-theatre .cr-ui:has(.ix-clock:not([hidden])) :is(.cr-header,.cr-mark){display:none}
 .cr-theatre .cr-ui:has(.ix-clock:not([hidden])) :is(.cr-objective,.cr-detail){margin:0 0 4px calc(var(--dial) + 10px);max-width:calc(100% - var(--dial) - 120px)}

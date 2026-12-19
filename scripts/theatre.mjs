@@ -131,6 +131,26 @@ for(const p of fragments)assert.equal(floor(p.x,p.z,p.y),p.y)
 assert(!reach({x:-11.9,y:3,z:-3.5},{x:-11.9,y:3,z:-2.5}))
 assert(!reach({x:0,y:3,z:11.9},{x:0,y:6,z:11.9}))
 assert(!reach({x:0,y:0,z:0},{x:3,y:0,z:0}))
+// The ninth fragment and the threshold overlap. Walk round either edge
+// without leaving the warning zone, then collect instead of crossing.
+for(const side of [-1,1]){
+ const threshold={x:0,y:0,z:9},p={x:0,y:0,z:9.85}
+ const g=performanceState({v:1,phase:'search'})
+ g.resume(0)
+ assert(reach(p,threshold,1.55)&&!reach(p,fragments[8]))
+ g.action();assert(g.state.warned)
+ for(let i=1;i<=45;i++){
+  p.x=side*Math.min(i,20)*.05
+  p.z=9.85-Math.max(0,i-20)*.05
+  assert.equal(floor(p.x,p.z,p.y),0)
+  assert(Math.hypot(p.x,p.z-9)>.58&&reach(p,threshold,1.55))
+ }
+ assert(reach(p,fragments[8]))
+ assert.equal(g.advance(700,false,9),9)
+ assert.equal(g.state.warned,false,'Taking fragment 09 must cancel the pending crossing')
+ g.action();assert.equal(g.state.phase,'search');assert(g.state.warned)
+ g.action();assert.equal(g.state.phase,'lost')
+}
 console.log('PASS · theatre routes, concert, skip, active time, deadline, saves, outcome, tour and collision boundaries')
 
 import script from '../src/lib/crossing/theatre-text.json' with {type:'json'}

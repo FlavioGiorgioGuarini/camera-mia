@@ -83,7 +83,7 @@ export function create(w:World,resume?:unknown):Level{
  let visions:ReturnType<typeof theatreVisions>,shards:ReturnType<typeof theatreFragments>
  let last:Phase|undefined,insert=0,insertAge=1,lastCue='',savedAt=0,breath=0,audienceTime=0
  let active=false,won=false,stepX=0,stepZ=0,lastAge=0,near=0
- let speed=3.4,aid=0
+ let speed=3.4
  const pose=()=>({x:pos.x,y:pos.y,z:pos.z,yaw:w.yaw,pitch:w.pitch})
  const put=(p:Point,yaw=0,pitch=0)=>{pos.set(p.x,p.y,p.z);w.yaw=yaw;w.pitch=pitch;stepX=stepZ=0}
  put(s.pose,s.pose.yaw,s.pose.pitch)
@@ -141,12 +141,12 @@ export function create(w:World,resume?:unknown):Level{
   const time=w.reduced?0:breath
   hall(time,daylight,aperture(p,age),w.reduced?0:gateClock(p,age,s.remaining));lobby(time)
   visions(p,age,s.found,insert,Math.min(1,insertAge/.62),s.remaining,cue,voice)
-  shards(p,age,s.found,near,w.reduced)
  }
  // The free camera is updated after tick. Use this frame's view for both
- // the audience and the orchestra, including the first frame after a cut.
+ // the inscriptions, audience and orchestra, including the first frame after a cut.
  function perform(age:number,frustum?:T.Frustum){
   const p=s.phase,empty=p==='tour'&&s.empty
+  shards(p,age,s.found,w.reduced)
   const cue=cueAt(p,age)
   const voice=cue&&cue.speaker!=='maskLeft'&&cue.speaker!=='maskRight'?
    w.audio?.linePower?.(cue.key)??articulation(cue,age):0
@@ -224,6 +224,7 @@ export function create(w:World,resume?:unknown):Level{
  }
  function hud(age:number){
   let target:number|undefined
+  shell?.classList.toggle('ix-reading',s.phase==='search'&&near!==0)
   const area=areaAt(pos)
   const label=Math.abs(pos.x)>annex.door&&Math.abs(pos.z)<annex.side&&pos.y<=0
     ?pos.x<0?copy.resonance:copy.office
@@ -236,7 +237,7 @@ export function create(w:World,resume?:unknown):Level{
    case 'stand':w.hud('','',copy.alarm);break
    case 'centre':w.hud(copy.centre,'',reach(pos,centre,1.04)?copy.alarm:'');break
    case 'search':{
-    const at=reach(pos,threshold,1.55)
+    const at=!near&&reach(pos,threshold,1.55)
     if(!at)s.warned=false
     target=direction(age)
     const next=hint?.id
@@ -253,19 +254,24 @@ export function create(w:World,resume?:unknown):Level{
   }
   overlay.update(age,target)
  }
+ function readable(){
+  const aid=s.hints?searchAid(s.remaining,s.lastFind,23-s.found.size):0
+  return fragments.findIndex((q,i)=>!s.found.has(i+1)&&reach(pos,q,1.48+.38*aid))+1
+ }
  function tick(f:Frame){
   const now=f.now??performance.now()
   const p=s.phase
-  if(!last)transition()
+  if(!last){
+   transition()
+   if(p==='search'&&f.pressed)near=readable()
+  }
   breath+=f.dt
   // The conductor holds a cue while the player stands up. Only the later
   // anomaly stops the audience, even if the player waits in the aisle.
   if(p!=='montage'&&p!=='search'&&p!=='lost'&&(p!=='incident'||s.age<33000))audienceTime+=f.dt
   const pressed=f.pressed&&!f.skip
-  if(p==='search'){
-   aid=s.hints?searchAid(s.remaining,s.lastFind,23-s.found.size):0
-   near=fragments.findIndex((q,i)=>!s.found.has(i+1)&&reach(pos,q,1.48+.38*aid))+1
-  }
+  // Act on the prompt that was shown, then resolve the next prompt after
+  // walking. A pickup near the threshold must cancel its earlier warning.
   const found=game.advance(now,f.skip,pressed?near:0,f.pressedAt)??0
   if(p===s.phase&&pressed&&!found){
    if(p==='tour')s.empty=!s.empty
@@ -278,6 +284,7 @@ export function create(w:World,resume?:unknown):Level{
   transition()
   const age=s.age*.001
   if(s.phase==='search'){
+   near=readable()
    const area=areaAt(pos)
    if(!s.seen.has(area+1)&&reach(pos,fragments[area],2.65)){
     s.seen.add(area+1)
@@ -287,7 +294,7 @@ export function create(w:World,resume?:unknown):Level{
   }
   if(found){
    if(s.phase==='search')theatreAward(s)
-   insert=found;insertAge=0;near=0
+   insert=found;insertAge=0
    overlay.insert(found,age);save()
   }else if(insert){insertAge+=Math.max(0,age-lastAge);if(insertAge>=.62)insert=0}
   if(s.phase==='incident'){
@@ -326,7 +333,7 @@ export function create(w:World,resume?:unknown):Level{
   dispose(){
    if(last==='concert')window.dispatchEvent(new CustomEvent('cm:concert',{detail:false}))
    score.dispose();foley.dispose();overlay.dispose()
-   shell?.classList.remove('ix-concert','ix-stand')
+   shell?.classList.remove('ix-concert','ix-stand','ix-reading')
   }
  }
 }

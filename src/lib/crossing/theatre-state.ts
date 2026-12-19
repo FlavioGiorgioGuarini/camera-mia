@@ -75,6 +75,7 @@ export function performanceState(input:unknown,pace?:(phase:Phase,at:number)=>nu
    const at=Math.min(now,Math.max(before,pressedAt))
    const accepted=!skip&&Number.isInteger(take)&&take>=1&&take<=23&&!found.has(take)&&at-before<state.remaining
    if(accepted){
+    state.warned=false
     found.add(take);seen.add(take)
     state.lastFind=state.remaining-(at-before)
     if(found.size===23){
