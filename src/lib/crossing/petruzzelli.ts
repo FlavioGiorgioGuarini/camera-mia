@@ -304,7 +304,12 @@ export function create(w:World,resume?:unknown):Level{
    view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
    perform(s.age*.001,view)
   },
-  resume(now){active=true;game.resume(now)},
+  resume(now){
+   active=true;game.resume(now)
+   // The mixer is live at resume. Waiting for the first 3D frame here can
+   // lose the remaining transient on a slow GPU or a cold save restore.
+   foley.tick(s.phase,s.age*.001)
+  },
   pause(){
    if(!active)return
    active=false;game.advance(performance.now());game.pause()
