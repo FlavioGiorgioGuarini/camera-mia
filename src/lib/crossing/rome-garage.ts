@@ -33,7 +33,7 @@ const copy:Record<string,string[]>={
 }
 const {x:px,z:pz}=panel
 export function garageRetry(lang:string){return (copy[lang]??copy.en)[6]}
-export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(build:Build,carry:Map<CarId,T.Group>)=>void,prepared:(id:CarId)=>boolean,access?:{unlocked:boolean;accept:()=>void}){
+export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(build:Build,carry:Map<CarId,T.Group>)=>void,score:{ready:(id:CarId)=>boolean;cancel:()=>void},access?:{unlocked:boolean;accept:()=>void}){
  const {scene,camera,ui}=w
  const [clue,wrong,back,choose,paint,engine,retry,favourite,skip]=copy[w.lang??'']??(w.it?copy.it:copy.en)
  const shop=main.children[0]??main
@@ -105,9 +105,13 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
    if(next==='show')ui.append(colors)
   }
  }
+ function cancelTask(){
+  if(queued==='drive')score.cancel()
+  queued=''
+ }
  function close(){
   if(stage==='off')return
-  session++;queued='';original=undefined
+  session++;cancelTask();original=undefined
   bench?.dispose();bench=undefined;stills?.dispose();stills=undefined
   pending?.controller.abort();pending=undefined
   display('off')
@@ -162,7 +166,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  }
  function scroll(delta:number){
   if(stage!=='show')return
-  queued=''
+  cancelTask()
   index=(index+delta+builds.length)%builds.length
   const {id}=builds[index]
   // Keep the surrounding bays occupied without retaining their 3D meshes.
@@ -240,8 +244,17 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
  }
  function enqueue(task:'inspect'|'drive'){
   if(stage!=='show'||bench)return
-  queued=task
   const id=builds[index].id
+  if(task==='inspect'&&queued==='drive'){
+   cancelTask()
+   // Release any opponents that already arrived for a cancelled race.
+   for(const [key,model] of models){
+    if(key===id)continue
+    freeCar(model);models.delete(key)
+    stills?.restore(builds.find(b=>b.id===key)!)
+   }
+  }
+  queued=task
   for(const key of targets()){
    if(failed.delete(key))transfer.delete(key)
   }
@@ -258,7 +271,7 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
    })
    return
   }
-  if(!prepared(b.id))return
+  if(!score.ready(b.id))return
   if(b.id==='twingo'){
    const missing=(['dodge','ferrari','diablo'] as CarId[]).find(id=>!models.has(id))
    if(missing){
@@ -276,6 +289,8 @@ export function garage(w:World,main:T.Group,initial:Build|undefined,confirm:(bui
    car.removeFromParent();car.updateMatrixWorld(true)
    carry.set(id,car);models.delete(id)
   }
+  // The race takes the prepared score together with the selected meshes.
+  queued=''
   close();w.sound('chime');confirm({...chosen},carry)
  }
  function show(){

@@ -6,7 +6,7 @@ type Reader=(received:number)=>void
 type Chunk=Uint8Array<ArrayBuffer>
 type Job={controller:AbortController;readers:Set<Reader>;received:number;promise:Promise<Chunk>}
 type Part={path:string;size:number}
-const capacity=24*1024*1024
+const capacity=25*1024*1024
 // Bump with the source models, including any same-size replacement.
 const version='garage-117'
 

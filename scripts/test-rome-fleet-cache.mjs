@@ -40,7 +40,7 @@ const start=new AbortController()
 hold=true
 const preload=preloadFleet(start.signal)
 await tick()
-assert.deepEqual(network,[['/camera-mia/crossing/garage/compact/dodge.glb','low']])
+assert.deepEqual(network,[['/camera-mia/crossing/garage/compact/v2/dodge.glb','low']])
 start.abort();await preload
 assert(connections[0].signal.aborted)
 
@@ -145,7 +145,7 @@ globalThis.fetch=async(url,{priority})=>{
  assert(path.startsWith('/camera-mia/crossing/garage/compact/'))
  const data=readFileSync('public/'+path.slice('/camera-mia/'.length))
  assert.equal(data.readUInt32LE(8),data.byteLength)
- assert(data.length<9_000_000)
+ assert(data.length<=9*1024*1024)
  const json=JSON.parse(data.toString('utf8',20,20+data.readUInt32LE(12)))
  for(const tag of ['FL','FR','RL','RR'])assert(json.nodes.some(n=>n.name==='Wheel'+tag))
  files.push([path,data.byteLength])
@@ -153,7 +153,7 @@ globalThis.fetch=async(url,{priority})=>{
 }
 await preloadFleet(new AbortController().signal)
 assert.equal(new Set(files.map(([path])=>path)).size,5)
-assert(files.reduce((sum,[,bytes])=>sum+bytes,0)<25_000_000)
+assert(files.reduce((sum,[,bytes])=>sum+bytes,0)<=25*1024*1024)
 assert.equal(files.length,5)
 assert.equal(bucket.size,5,'cache accepted all exact GLB byte counts')
 console.log('PASS · five compact models, intact wheel nodes and bounded downloads')

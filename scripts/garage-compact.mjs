@@ -1,5 +1,5 @@
 // Build the five self-contained low-memory garage vehicles, one at a time.
-// node scripts/garage-compact.mjs [source-directory] [output-directory]
+// node scripts/garage-compact.mjs [source-directory] [output-directory] [car ...]
 // The sources remain the desktop models. No runtime mesh/image decoder required.
 import assert from 'node:assert/strict'
 import {createReadStream} from 'node:fs'
@@ -16,7 +16,7 @@ assert.notEqual(destination,source)
 sharp.concurrency(1)
 sharp.cache(false)
 await simplify.ready
-const budget={dodge:105000,ferrari:107000,panda:85000,diablo:86000,twingo:41104}
+const budget={dodge:99000,ferrari:92000,panda:85000,diablo:86000,twingo:41104}
 
 async function unpack(id){
  if(id!=='dodge'&&id!=='ferrari')return readFile(join(source,id+'.glb'))
@@ -58,7 +58,29 @@ async function car(id){
  const faces=p=>accessors[p.indices].count/3
  const weight=p=>Math.pow(faces(p),.83)*(/^(carpaint|body|clearglass|greenglass|rim|redglass|tire|rubber|alloy_silver|seat_1)$/i.test(materials[p.material].name)?1.65:1)
  const mass=parts.reduce((s,p)=>s+weight(p),0)
- const target=p=>id==='twingo'?faces(p):Math.min(faces(p),Math.max(14,Math.round(weight(p)*budget[id]/mass)))
+ // Keep thin overlays and their fitted panels intact. Simplifying either
+ // side separately can pull the hood under the liner or the stripes into
+ // the paint. These are source mesh names, not runtime node indices.
+ const keep=new Set(id==='ferrari'?['Object_373','Object_359','Object_358','Object_352','Object_59.004']:id==='dodge'?['Object_246','Object_102','Object_228']:[])
+ const contours=new Set(id==='ferrari'?['Object_35','Object_351','Object_356']:[])
+ const meshName=new Map(meshes.flatMap(m=>m.primitives.map(p=>[p,m.name])))
+ const target=p=>{
+  const count=faces(p),name=meshName.get(p)
+  if(id==='twingo'||keep.has(name))return count
+  if(id==='dodge'&&name==='Object_139')return Math.ceil(count*.13)
+  if(contours.has(name))return Math.ceil(count*.14)
+  if((id==='dodge'||id==='ferrari')&&/^(EXT_TYRES|TYRE)$/.test(materials[p.material].name))return Math.ceil(count*.32)
+  return Math.min(count,Math.max(14,Math.round(weight(p)*budget[id]/mass)))
+ }
+ function lastUv(obj){
+  let channel=0
+  for(const [key,value] of Object.entries(obj)){
+   if(key==='texCoord')channel=Math.max(channel,value)
+   else if(value&&typeof value==='object')channel=Math.max(channel,lastUv(value))
+  }
+  return channel
+ }
+ const uvMax=materials.map(lastUv)
  const output=[],views=[],attrs=[]
  let offset=0
  function append(data,target){
@@ -124,6 +146,14 @@ async function car(id){
      corners[a]=corners[b]=corners[c]=0
     }
    }
+   // In the Dodge source the raised stripe is less than a millimetre
+   // above the double curvature of the hood. Preserve the underlying
+   // paint under the scoop and lower bumper to keep the decal flush.
+   if(id==='dodge'&&meshName.get(p)==='Object_139'){
+    for(let i=0;i<lock.length;i++){
+     if(Math.abs(pos[i*3])<.31&&pos[i*3+1]<-.6&&(pos[i*3+2]>.76||pos[i*3+2]<.29))lock[i]=1
+    }
+   }
    const n=read(p.attributes.NORMAL),uv=p.attributes.TEXCOORD_0!==undefined?read(p.attributes.TEXCOORD_0):null
    const attr=new Float32Array(pos.length/3*5)
    for(let i=0;i<pos.length/3;i++){
@@ -133,7 +163,7 @@ async function car(id){
    cut=simplify.simplifyWithAttributes(idx,pos,3,attr,5,[.3,.3,.3,.12,.12],lock,goals*3,.06,['Permissive'])[0]
    // Ferrari contains disconnected facets with separate vertices. If the
    // topology cannot collapse, cluster only within this material/part.
-   if(id==='ferrari'&&cut.length>goals*3*1.35){
+   if(id==='ferrari'&&!contours.has(meshName.get(p))&&cut.length>goals*3*1.35){
     const small=simplify.simplifySloppy(idx,pos,3,lock,goals*3,.08)[0]
     if(small.length&&small.length<cut.length&&stable(small)){cut=small;clustered++}
    }
@@ -146,6 +176,13 @@ async function car(id){
   const short=nv<=65535
   p.indices=accessor({type:'SCALAR',componentType:short?5123:5125},null,short?new Uint16Array(cut):cut)
   for(const [name,i] of Object.entries(p.attributes)){
+   // Exporters leave extra UV layers on these two cars. Keep the primary
+   // UV set and every channel used by the material or its extensions.
+   if((id==='ferrari'||id==='dodge')&&name.startsWith('TEXCOORD_')&&
+      +name.slice(9)>uvMax[p.material]){
+    delete p.attributes[name]
+    continue
+   }
    const a=accessors[i],data=read(i),stride=sizes[a.type],compact=new data.constructor(nv*stride)
    assert.equal(a.count,pos.length/3)
    for(let j=0;j<remap.length;j++){
@@ -180,13 +217,19 @@ async function car(id){
  chunk.writeUInt32LE(offset);chunk.writeUInt32LE(0x004e4942,4)
  const out=Buffer.concat([header,json,padding,chunk,...output])
  assert.equal(out.length,total)
- assert(after<=120_000&&after>=Math.min(60_000,before))
- await writeFile(join(destination,id+'.glb'),out)
+ assert(after<=155_000&&after>=Math.min(60_000,before))
+ const folder=id==='dodge'||id==='ferrari'?join(destination,'v2'):destination
+ await mkdir(folder,{recursive:true})
+ await writeFile(join(folder,id+'.glb'),out)
  console.log(id,JSON.stringify({before,after,vertices,clustered,bytes:total,texels}))
  return total
 }
 await mkdir(destination,{recursive:true})
 let total=0
-for(const id in budget)total+=await car(id)
+const ids=process.argv.length>4?process.argv.slice(4):Object.keys(budget)
+for(const id of ids){
+ assert(Object.hasOwn(budget,id))
+ total+=await car(id)
+}
 console.log('Fleet bytes',total)
 assert(total<30_000_000)

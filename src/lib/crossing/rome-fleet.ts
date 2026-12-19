@@ -64,10 +64,15 @@ type Progress=(received:number,total:number)=>void
 // Background transfers and racing models are bounded on every platform.
 // Only an explicit inspection on a high detail device needs the source GLB.
 const compactSizes:Record<CarId,number>={
- dodge:7_473_672,ferrari:8_529_848,panda:2_836_708,diablo:3_896_004,twingo:1_061_224
+ dodge:8_641_244,ferrari:9_370_876,panda:2_836_708,diablo:3_896_004,twingo:1_061_224
 }
 function parts(id:CarId,original=false){
- if(!original)return [{path:'compact/'+id+'.glb',size:compactSizes[id]}]
+ if(!original){
+  // Keep old tabs and existing CacheStorage entries usable. Only revised
+  // meshes move to a new URL, without invalidating the other three cars.
+  const dir=id==='dodge'||id==='ferrari'?'compact/v2/':'compact/'
+  return [{path:dir+id+'.glb',size:compactSizes[id]}]
+ }
  const sizes=partSizes[id]
  return sizes.map((size,i)=>({path:sizes.length===1?id+'.glb':'full-'+id+'.glb.gz.part0'+(i+1),size}))
 }

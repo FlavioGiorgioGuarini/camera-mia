@@ -24,7 +24,7 @@ try{
  })
  page.on('pageerror',err=>{issues.push(err.message);console.error(err.message)})
  page.on('console',msg=>{if(msg.type()==='error')console.error(msg.text().slice(0,200))})
- await page.route('**/crossing/garage/compact/dodge.glb*',async request=>{
+ await page.route('**/crossing/garage/compact/v2/dodge.glb*',async request=>{
   held++
   intercepted.resolve()
   await hold

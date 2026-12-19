@@ -52,9 +52,13 @@ export const create:Factory=(w,raw)=>{
     if(cups===3)return {id:'diablo',paint:0,tune:0}
   }
   let queuedScore:ReturnType<typeof overdrive>|undefined,dodgeMix=false
+  function cancelScore(){
+    queuedScore?.dispose()
+    queuedScore=undefined
+  }
   function prepared(id:CarId){
     if(!queuedScore||dodgeMix!==(id==='dodge')){
-      queuedScore?.dispose()
+      cancelScore()
       dodgeMix=id==='dodge'
       queuedScore=overdrive(w,0,scoreFor(id))
     }
@@ -232,7 +236,7 @@ export const create:Factory=(w,raw)=>{
   function* opening(){
     prepareCar()
     if(area==='store'){
-      lift=garage(w,main,build,select,prepared,{
+      lift=garage(w,main,build,select,{ready:prepared,cancel:cancelScore},{
         unlocked:garageUnlocked,
         // Commit before starting any lift, car or music loads. Never save
         // the digits, an in-flight transition or a fictitious car choice.
@@ -682,7 +686,7 @@ export const create:Factory=(w,raw)=>{
     if(area==='store')till?.draw(r)
     else guard?.beforeRender()
   },resume(){cameo.resume()},pause(){cameo.pause();reply.pause();till?.pause();ride?.pause();score?.pause()},dispose(){
-    cameo.dispose();queuedScore?.dispose();guest?.dispose();first.return();backlog.return()
+    cameo.dispose();cancelScore();guest?.dispose();first.return();backlog.return()
     loading(false);reply.dispose();lift?.dispose();water.dispose();till?.dispose();sound.dispose();ride?.dispose();car?.dispose();score?.dispose()
   }}
 }
