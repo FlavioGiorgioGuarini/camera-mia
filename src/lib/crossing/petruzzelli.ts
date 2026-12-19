@@ -6,6 +6,7 @@ import {theatrePlaza} from './theatre-plaza'
 import {theatreHall} from './theatre-hall'
 import {foyer} from './theatre-foyer'
 import {theatreAudience} from './theatre-audience'
+import {paintAudience} from './theatre-sitters'
 import {aperture,contacts,gateClock} from './theatre-portal.ts'
 import {theatreVisions} from './theatre-visions'
 import {theatrePlayers} from './theatre-players'
@@ -99,7 +100,8 @@ export function create(w:World,resume?:unknown):Level{
   yield
   openingGroup(()=>{hall=theatreHall(scene,high)});yield
   openingGroup(()=>{lobby=foyer(scene,high)});yield
-  openingGroup(()=>{crowd=theatreAudience(scene,high,w.reduced)});yield
+  const portraits=yield* paintAudience(high)
+  openingGroup(()=>{crowd=theatreAudience(scene,high,w.reduced,portraits)});yield
   openingGroup(()=>{players=theatrePlayers(scene,high,w.reduced)});yield
   openingGroup(()=>{visions=theatreVisions(scene,high,w.reduced)});yield
   openingGroup(()=>{shards=theatreFragments(scene,high,copy,w.lang??'en')})

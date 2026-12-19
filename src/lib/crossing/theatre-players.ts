@@ -7,6 +7,7 @@ import {actionAt,bowed,carved,grand,noteZ,pit,podium,stand,wind,rise,stringX,str
 import {codaStart,pianoNote,quarter} from './theatre-score.ts'
 import {flavioMark,type TheatreCue} from './theatre-cues.ts'
 import {flavioPortrait,readerEyes,readerHead} from './theatre-portrait.ts'
+import {concertCoat,deskHead} from './theatre-desks.ts'
 
 const {sin,cos,PI}=Math,tau=PI*2
 const {smoothstep:ease,clamp}=T.MathUtils
@@ -112,12 +113,12 @@ function baton(high:boolean){
 
 // Round cap and elbow, narrowing biceps, compression at the joint, then a
 // turned cuff. Colours and piping are baked in the two instanced surfaces.
-function sleeveShape(lower:boolean,high:boolean){
+function sleeveShape(lower:boolean,high:boolean,concert=false){
  const p=new Plate(),n=high?6:5
  if(lower){
   p.shell([[-.686,.08,.08],[-.637,.71,.69],[-.52,1,1],[-.33,1.028,.981],
    [.049,.832,.802],[.342,.76,.752],[.387,.775,.778],[.393,.543,.533]],0x22212a,0,n)
-  p.shell([[.367,.609,.589],[.476,.59,.56],[.486,.468,.433]],shirt,0,n)
+  p.shell([[.367,.609,.589],[concert?.49:.476,.59,.56],[concert?.506:.486,.468,.433]],shirt,0,n)
  }else{
   p.shell([[-.697,.057,.063],[-.659,.701,.708],[-.517,1.14,1.04],[-.292,1.09,1.02],
    [.231,.882,.829],[.292,.912,.886],[.466,.818,.796],[.579,.611,.588]],0x24232b,0,n)
@@ -127,8 +128,14 @@ function sleeveShape(lower:boolean,high:boolean){
   const y=pos.getY(i),z=pos.getZ(i)
   const fold=Math.abs(y-(lower?.342:.231))<.0001
   if(fold){
-   pos.setY(i,y+z*.067)
+   // The folded rim must not cross the following ring at y=.387.
+   pos.setY(i,y+z*(concert&&lower?.034:.067))
    colour.setXYZ(i,colour.getX(i)*.56,colour.getY(i)*.56,colour.getZ(i)*.67)
+  }
+  if(concert){
+   const cuff=lower&&y>=.367&&colour.getX(i)>.7
+   const satin=cuff?(y<.39?.66:y>.5?.79:1):.95+.13*z+.08*pos.getX(i)
+   colour.setXYZ(i,colour.getX(i)*satin,colour.getY(i)*satin,colour.getZ(i)*satin)
   }
  }
  g.computeVertexNormals()
@@ -247,14 +254,18 @@ const eyeY=-.009,eyeZ=.0875
 function lid(upper:boolean,high:boolean){
  const n=high?10:7,pos:number[]=[],tri:number[]=[]
  const lat=upper?[0,.14,.67,1.51]:[-1.53,-.78,-.47,-.36]
- for(let j=0;j<lat.length;j++)for(let i=0;i<=n;i++){
+ const left=lat.length*(n-1),right=left+1
+ for(let j=0;j<lat.length;j++)for(let i=1;i<n;i++){
   const a=PI*(i/n-.5),r=.0149*cos(a)
   pos.push(.018*sin(a),r*sin(lat[j]),r*cos(lat[j]))
-  if(i&&j){
-   const b=j*(n+1)+i
-   tri.push(b-n-2,b-n-1,b,b-n-2,b,b-1)
+  if(j){
+   const b=j*(n-1)+i-1,k=b-n+1
+   if(i===1)tri.push(left,k,b)
+   else tri.push(k-1,k,b,k-1,b,b-1)
+   if(i===n-1)tri.push(k,right,b)
   }
  }
+ pos.push(-.018,0,0,.018,0,0)
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(tri)
  g.computeVertexNormals()
@@ -265,7 +276,7 @@ function lashes(high:boolean){
  p.put(g,0xffffff)
  const c=g.getAttribute('pigment')
  for(let i=0;i<c.count;i++){
-  const shade=[.041,.46,.91,.72][Math.floor(i/(c.count/4))]
+  const shade=i>=c.count-2?.41:[.041,.46,.91,.72][Math.floor(4*i/(c.count-2))]
   c.setXYZ(i,shade,shade*.86,shade*.81)
  }
  return carved(p)
@@ -280,46 +291,58 @@ function iris(high:boolean){
  return carved(p)
 }
 function farGaze(){
- // A darker almond and a large pupil survive the last few pixels of a face.
+ // Follow the same sloping socket as deskHead. These still blink as one
+ // instance, including the lash and the small warm reflection.
  const p=new Plate()
  for(const s of [-1,1]){
   const x=s*.034
-  p.put(new T.CircleGeometry(1,8).scale(.0165,.0056,1),0xa48d7b,0,x,0,.004,0,s*.26)
-  p.put(new T.CircleGeometry(1,8).scale(.0074,.0058,1),0x241413,0,x,0,.0054,0,s*.26)
-  p.tube([x-.015,.001,.005+s*.004],[x+.013,.003,.005-s*.004],.00145,0x37221c,0,.0013,3)
+  p.put(new T.CircleGeometry(1,8).scale(.016,.0056,1),0xc7ac96,0,x,0,-.0061)
+  p.put(new T.CircleGeometry(1,8).scale(.0068,.0055,1),0x32221d,0,x,0,-.0056)
+  p.put(new T.CircleGeometry(1,4).scale(.00135,.00125,1),0xffe6bc,0,x-.0018,.0014,-.0051)
+  p.put(new T.CircleGeometry(1,6).scale(.0156,.00185,1),0x402725,0,x,.0043,-.0048)
  }
- return carved(p)
+ const g=carved(p),pos=g.getAttribute('position')
+ for(let i=0;i<pos.count;i++)pos.setZ(i,pos.getZ(i)-.53*(Math.abs(pos.getX(i))-.034))
+ g.computeVertexNormals()
+ return g
 }
-// Swept longitudinal locks. The temple, parting and nape are one closed cap
-// and every raised ridge samples that same surface, including the sideburns.
+// Crest and shadow are part of the same cap. Separate narrow tubes read
+// as black stripes on the conductor when seen from the auditorium.
 function stageHair(b:Plate,style:number,high:boolean){
  const close=style===5,long=style===2,bun=style===1,sweep=bun||close?-1:1
- const n=high?36:24,rows=high?7:5
+ const n=high?64:40,rows=high?7:5
  const pos:number[]=[],tri:number[]=[],shades:number[]=[]
- function scalp(a:number,t:number,offset=0){
+ function scalp(a:number,t:number){
   const u=sin(a),back=(1-cos(a))*.5
   const wave=sin(a*3+style)*.0034+cos(a*7+t*2)*.002
   const edge=.063+.016*sweep*u-.152*back**1.4-(long?.082:.023)*back**2+wave
   const start=Math.asin(clamp(edge/.16,-.95,.95))
   const phi=start+(PI/2-start)*t
   const az=a-sweep*t*.56+.043*sin(a*4+t*PI)
-  const ridge=(close?.0026:.0037)*sin(az*(close?15:11)+t*5)
+  const ridge=(close?.0018:.0031)*sin(az*(close?15:11)+t*5)+.0012*sin(az*6+t*3)
   const w=sin(PI*t),r=cos(phi)
-  const side=(long?.103:close?.096:.1)+w*.005+ridge+offset
+  const side=(long?.103:close?.096:.1)+w*.005+ridge
   const x=side*r*sin(az)+sweep*.012*t*t
-  const y=(close?.136:long?.144:.147)*sin(phi)+w*(wave+ridge+offset)
-  const z=(.124+w*.004+ridge+offset)*r*cos(az)-.009-.011*t-(long?.057:.018)*back**2*(1-t)
+  const y=(close?.136:long?.144:.147)*sin(phi)+w*(wave+ridge)
+  const z=(.124+w*.004+ridge)*r*cos(az)-.009-.011*t-(long?.057:.018)*back**2*(1-t)
   return [x,y,z]
  }
  for(let j=0;j<=rows;j++)for(let i=0;i<n;i++){
-  const a=i*tau/n,t=j/rows
-  pos.push(...scalp(a,t))
-  shades.push((.54+.53*t)*(.95+.22*sin(a*13+t*2)+.18*cos(a*8-t*3+style)))
+  const a=i*tau/n,t=Math.max(0,j-1)/rows
+  const [x,y,z]=scalp(a,t)
+  pos.push(j?x:.83*x,j?y:y+.006,j?z:.81*z)
+  const shine=.98+.16*sin(a*13+t*2)+.12*cos(a*8-t*3+style)
+  shades.push(j?(.63+.52*t)*shine:.51)
   if(j){
    const u=(j-1)*n+i,v=(j-1)*n+(i+1)%n
    tri.push(u,v,u+n,v,v+n,u+n)
   }
  }
+ // Weld the crown to one pole instead of stacking a full ring of
+ // coincident vertices with independent normals at the same point.
+ const pole=(rows+1)*n
+ pos.push(...scalp(0,1));shades.push(1.05)
+ for(let i=0;i<n;i++)tri.push(pole-n+i,pole-n+(i+1)%n,pole)
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  g.setIndex(tri);g.computeVertexNormals()
@@ -328,12 +351,6 @@ function stageHair(b:Plate,style:number,high:boolean){
  for(let i=0;i<c.count;i++){
   const f=shades[i]
   c.setXYZ(i,c.getX(i)*f,c.getY(i)*f,c.getZ(i)*f)
- }
- const locks=high?14:9
- for(let j=0;j<locks;j++){
-  const a=(j/locks-.5)*5.4+.065*sin(j*8)
-  const strand=Array.from({length:6},(_,k)=>scalp(a,k*(.142+.025*sin(j)),.0008))
-  b.cable(strand,.0026+.0014*sin(j*6.92),j%3===0?[0x49302a,0x854124,0x443639,0,0,0x664a3a][style]:hair[style],0,high?7:5,3)
  }
  if(bun)b.oval(-.008,.046,-.139,.067,.061,.057,hair[style],0,high?12:8)
 }
@@ -399,7 +416,7 @@ function stagePortrait(style:number,high:boolean,guest=false){
   b.put(lower,tone,0,s*.034,eyeY,eyeZ,0,s*.3)
   const shadow=lower.getAttribute('pigment')
   for(let i=0;i<shadow.count;i++){
-   const k=i>=shadow.count*.75?.51:.84
+   const k=i>=3*(shadow.count-2)/4?.51:.84
    shadow.setXYZ(i,skin.r*k,skin.g*k*.88,skin.b*k*.83)
   }
   b.oval(s*.011,-.055,.113,.0045,.0022,.0038,0x41231d,0,5)
@@ -721,11 +738,11 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const occupied=seats.count
  podium(stage,polished)
  const piano=grand(stage,high)
- const shells=batch('Vestiti di scena',jacket(high),n)
+ const shells=batch('Vestiti di scena',concertCoat(high),n)
  const tailcoat=batch('Frac',tails(high),1)
  const wand=batch('Direzione · presa',baton(high),1)
  const silk=batch('Primo violino · seta',jacket(high,true),1)
- const faces=skins.map((_,i)=>batch('Ritratti · '+(i+1),head(i,high),Math.ceil(n/6)))
+ const faces=skins.map((tone,i)=>batch('Ritratti · '+(i+1),deskHead(i,tone,hair[i],high),Math.ceil(n/6)))
  // These four portraits are the only faces seen close up. Keep all other
  // chairs instanced in six groups, and leave the audience geometry untouched.
  const portraits=new Map<number,T.InstancedMesh>()
@@ -747,8 +764,8 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const frogs=batch('Violoncello · presa',frogGrip(high),closeStrings)
  const grips=batch('Violoncello · pollice',neckGrip(high),closeStrings)
  const stops=batch('Violoncello · dita',stoppingFinger(high),4*closeStrings)
- const cloth=batch('Maniche',sleeveShape(false,high),n*2)
- const cuffs=batch('Polsini',sleeveShape(true,high),n*2)
+ const cloth=batch('Maniche',sleeveShape(false,high,true),n*2)
+ const cuffs=batch('Polsini',sleeveShape(true,high,true),n*2)
  const strings=batch('Archi',bowed(high),n,stage,polished)
  const principal=batch('Archi · tavola armonica',bowed(high,true),2,stage,polished)
  const courses=batch('Archi · corde',new T.CylinderGeometry(wireRadius,wireRadius,1,high?5:3,1,true),16,stage,warm)
@@ -908,7 +925,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
       place(pupils,headSpace,s*.034,eyeY,eyeZ,pitch,s*.107+sweep,0)
       place(lids,headSpace,s*.034,eyeY,eyeZ,.454-.864*open+.047*reading-.035*words,s*.3,0,1,1,1,skins[style])
      }
-    }else place(eyes,headSpace,.001*sin(t)+.002*glance,eyeY,.096,0,0,0,1,.07+.93*open,1)
+    }else place(eyes,headSpace,.0004*sin(t)+.0009*glance,eyeY,.096,0,0,0,1,.07+.93*open,1)
     place(mouths,headSpace,0,-.083-.004*words,.095,0,0,0,.019-.004*words,.0028+.009*words,.006,0x5e2725)
    }
    if(bow){

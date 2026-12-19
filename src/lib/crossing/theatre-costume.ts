@@ -102,20 +102,8 @@ export function costume(high:boolean,actor:number){
 // The shoulders, wrists, gloves and individual finger segments are shared
 // by the two performers. All pivots lie at the proximal end of each bone.
 export function limbs(high:boolean){
- const top=new Plate(),cuff=new Plate(),palm=new Plate(),digit=new Plate(),n=high?14:9
- const hem=0x525364,gold=0xd4b275
- top.oval(0,0,0,.103,.087,.104,black,0,n)
- top.shell([[-.288,.067,.067],[-.249,.079,.078],[-.233,.073,.075],[-.15,.087,.087],
-  [-.099,.089,.092],[-.078,.084,.085],[-.026,.105,.104],[.026,.093,.092]],black,0,n)
- top.oval(0,-.292,0,.071,.07,.07,satin,0,n)
- for(const s of side){
-  top.cable([[0,.062,.047],[s*.075,-.02,.068],[s*.063,-.149,.059],[s*.052,-.267,.046]],.004,hem,0,n)
-  cuff.cable([[s*.047,-.01,.058],[s*.05,-.067,.06],[s*.039,-.17,.045],[s*.037,-.23,.04]],.0036,hem,0,n)
- }
- cuff.shell([[-.253,.046,.048],[-.23,.057,.058],[-.203,.053,.055],[-.18,.059,.058],
-  [-.159,.056,.058],[-.048,.079,.078],[0,.068,.07]],black,0,n)
- cuff.hoop(0,-.232,0,.056,.004,hem,0,PI/2,0,n)
- cuff.hoop(0,-.244,0,.053,.003,gold,0,PI/2,0,n)
+ const palm=new Plate(),digit=new Plate(),boot=new Plate(),n=high?14:9
+ const hem=0x525364
  palm.oval(0,-.038,0,.049,.061,.029,satin,0,n)
  palm.oval(0,-.005,0,.039,.037,.036,black,0,n)
  for(let i=0;i<4;i++){
@@ -126,16 +114,9 @@ export function limbs(high:boolean){
  digit.tube([0,0,0],[0,-1,0],.93,satin,0,.79,high?8:6)
  digit.oval(0,0,0,1,.38,1,lapel,0,7)
  digit.oval(0,-1,0,.8,.29,.8,satin,0,6)
- const thigh=new Plate(),shin=new Plate(),boot=new Plate()
- thigh.shell([[-.432,.071,.074],[-.36,.085,.081],[-.24,.088,.097],[-.127,.106,.114],[.012,.108,.122]],black,0,n)
- thigh.oval(0,-.422,0,.077,.081,.082,satin,0,n)
- thigh.cable([[0,-.401,.079],[0,-.223,.099],[0,-.022,.119]],.004,hem,0,8)
- shin.shell([[-.441,.061,.069],[-.378,.07,.074],[-.332,.065,.067],[-.173,.084,.086,-.013],
-  [-.1,.081,.082,-.009],[0,.071,.075]],satin,0,n)
- shin.hoop(0,-.1,-.01,.083,.005,hem,0,PI/2,0,n)
  boot.oval(0,-.053,.048,.077,.061,.151,black,0,n)
  boot.oval(0,-.014,-.006,.068,.08,.08,black,0,n)
  boot.oval(0,-.103,.049,.078,.017,.155,lapel,0,n)
  boot.cable([[-.059,-.054,.046],[0,.004,.079],[.059,-.054,.046]],.008,hem,0,n)
- return {top,cuff,palm,digit,thigh,shin,boot}
+ return {palm,digit,boot}
 }

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {Plate} from './club-print.ts'
 import {carved} from './theatre-instruments.ts'
 import {limbs} from './theatre-costume.ts'
+import {armour,armourGeometry,armourMaterial} from './theatre-armour.ts'
 
 const {sin,cos,PI}=Math
 const side=[-1,1]
@@ -37,18 +38,18 @@ export function maskGaze(){
 // Sample a complete pose from the scene clock. No integrated springs:
 // scrubbing, resuming and skipping a cut all land on the same foot.
 export function maskRig(cast:T.Group,high:boolean,cloth:T.Material){
- const parts=limbs(high),batches:T.InstancedMesh[]=[]
- function batch(p:Plate,label:string,count=4){
-  const mesh=new T.InstancedMesh(carved(p),cloth,count)
+ const parts=limbs(high),plates=armour(high),finish=armourMaterial(high),batches:T.InstancedMesh[]=[]
+ function batch(p:Plate,label:string,material=cloth,count=4){
+  const mesh=new T.InstancedMesh(material===finish?armourGeometry(p):carved(p),material,count)
   mesh.name='IX · '+label
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   mesh.boundingSphere=new T.Sphere(new T.Vector3(0,1.1,0),4.6)
   cast.add(mesh);batches.push(mesh)
   return mesh
  }
- const jacket=batch(parts.top,'Spalle'),gloves=batch(parts.cuff,'Polsi')
- const palms=batch(parts.palm,'Palmi'),digits=batch(parts.digit,'Falangi',56)
- const thighs=batch(parts.thigh,'Cosce'),shins=batch(parts.shin,'Gambali'),boots=batch(parts.boot,'Stivali')
+ const jacket=batch(plates.top,'Spalle',finish),gloves=batch(plates.cuff,'Polsi',finish)
+ const palms=batch(parts.palm,'Palmi'),digits=batch(parts.digit,'Falangi',cloth,56)
+ const thighs=batch(plates.thigh,'Cosce',finish),shins=batch(plates.shin,'Gambali',finish),boots=batch(parts.boot,'Stivali')
  const shoulder=new T.Object3D(),elbow=new T.Object3D(),wrist=new T.Object3D(),joint=new T.Object3D()
  elbow.position.y=-.292;wrist.position.y=-.248
  const hip=new T.Vector3(),knee=new T.Vector3(),ankle=new T.Vector3(),bone=new T.Vector3()
