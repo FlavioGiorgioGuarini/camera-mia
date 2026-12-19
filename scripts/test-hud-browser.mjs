@@ -97,7 +97,7 @@ try{
   await search.locator('#card[open] .primary').click()
   await search.waitForSelector('.cr-ui:not([hidden]) .ix-clock:not([hidden])')
   const cdp=await search.context().newCDPSession(search)
-  for(const [width,height,top,bottom,left,right] of [[390,844,59,34,0,0],[844,390,0,21,59,59],[667,375,0,21,44,0],[320,568,0,0,0,0]]){
+  for(const [width,height,top,bottom,left,right] of [[390,844,59,34,0,0],[844,390,0,21,59,59],[667,375,0,21,44,0],[568,320,0,0,0,0],[320,568,0,0,0,0]]){
    await search.setViewportSize({width,height})
    const insets={top,bottom,left,right}
    await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets})
@@ -110,6 +110,11 @@ try{
       if(a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top)errors.push(s+' overlaps '+name)
      }
      boxes.push([s,a])
+    }
+    if(innerWidth===568){
+     const clock=document.querySelector('.ix-clock').getBoundingClientRect()
+     const arrow=document.querySelector('.ix-arrow').getBoundingClientRect()
+     if(arrow.top<clock.bottom||arrow.right>clock.right)errors.push('arrow in translated text area')
     }
     return errors
    },insets)

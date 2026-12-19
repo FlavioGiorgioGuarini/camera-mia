@@ -49,5 +49,8 @@
  .cr-theatre .cr-choices{inset:calc(var(--hud-top) + 54px) var(--pad-right) auto auto;display:grid;grid-template-columns:1fr;width:142px}
  .ix-paper{left:var(--pad-left);top:18%;max-height:79%;width:calc(100vw - 160px - var(--pad-left) - var(--pad-right));transform:none;padding:14px}
  .ix-message{font-size:14px;margin:5px auto}.ix-heading{font-size:22px}
- .ix-slip{max-width:50vw;bottom:32%}.ix-arrow{top:32%}
+ .ix-slip{max-width:50vw;bottom:32%}
+ /* On short screens translated directions can span the centre.
+    Keep the rotating square clear of both the label and the reticle. */
+ .ix-arrow{left:calc(var(--hud-left) + var(--dial) / 2 - 20px);top:calc(var(--hud-top) + var(--dial) + 10px)}
 }
