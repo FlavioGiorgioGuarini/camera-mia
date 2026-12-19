@@ -66,8 +66,13 @@ async function open(chapter,won=false){
   await page.locator('#card[open] .primary').click()
   if(won){
    await page.locator('.cr-choices button').first().waitFor()
+   // The onstage result already has the same text. Only leaving that
+   // choice completes the campaign and retires the active checkpoint.
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('cm.crossing.1')).data.phase),'won')
    await page.keyboard.press('Digit1')
-   await page.getByText('Dieci si salvano. Due posti restano vuoti.',{exact:true}).last().waitFor()
+   const end=page.locator('.cr-panel[data-scene="end"]')
+   await end.getByText('Dieci si salvano. Due posti restano vuoti.',{exact:true}).waitFor()
+   await end.locator('button.cr-mac').waitFor()
    assert.equal(await page.evaluate(()=>localStorage.getItem('cm.crossing.1')),null)
    console.log('PASS · theatre finale and completed save')
    return

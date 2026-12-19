@@ -199,6 +199,9 @@ function shadow(p:T.Group,x:number,z:number,rx:number,rz:number){
  return mesh
 }
 const down=V(0,-1,0)
+// Socket relative to the tin. The back of the hand meets the cuff while
+// the palm supports the dished bottom and the nails turn up past the rim.
+const socket=V(.08,-.58,-.34)
 function limb(p:T.Group,art:Art,s:number,high:boolean){
  const {layer,pelage}=art
  const upper=pivot(p),lower=pivot(p),thigh=pivot(p),hock=pivot(p),wrist=pivot(p),paw=pivot(p)
@@ -221,16 +224,26 @@ function limb(p:T.Group,art:Art,s:number,high:boolean){
  pants.mass(ink,0,-1,.014,.166,.183,.179)
  shank.loft(coal,[[-1,.124,.152,0],[-.62,.107,.116,-.127],[-.437,.121,.133,-.147],[-.33,.142,.159,-.109],[0,.144,.154,0]])
  pelage(hock,[0,-.315,-.097],[.13,.207,.143],high?765:290,.166,-1)
- claws.mass(coal,0,-.024,.053,.155,.187,.134)
+ if(s>0)claws.mass(coal,-.07,.1078,.205,.181,.119,.237)
+ else claws.mass(coal,0,-.024,.053,.155,.187,.134)
  toes.mass(coal,0,0,.063,.193,.151,.22)
  for(let i=-1.5;i<2;i++){
   const dx=.074*i,x=dx*s,len=.23-.055*abs(i)
-  claws.sweep(smoke,.05,[[x,-.06,.106],[x*1.14,-.143,.164],[x*1.32,-len,.193],[x*1.16,-len-.066,.16]],.5)
-  claws.sweep(bone,.024,[[x*1.18,-len-.052,.17],[x*1.1,-len-.107,.11],[x*1.05,-len-.105,.045]],.029)
+  if(s>0){
+   const u=dx-socket.x,z=Math.sqrt(.32**2-dx**2)-socket.z
+   claws.sweep(smoke,.047,[[u,.117,.331],[u,.169,.441],[u,.191,.538],
+    [u,.187,z-.052],[u,.231,z],[u,.278,z+.006]],.56)
+   claws.sweep(bone,.023,[[u,.268,z+.01],[u,.318,z+.003],[u,.365-.016*abs(i),z-.02]],.029)
+  }else{
+   claws.sweep(smoke,.05,[[x,-.06,.106],[x*1.14,-.143,.164],[x*1.32,-len,.193],[x*1.16,-len-.066,.16]],.5)
+   claws.sweep(bone,.024,[[x*1.18,-len-.052,.17],[x*1.1,-len-.107,.11],[x*1.05,-len-.105,.045]],.029)
+  }
   toes.mass(smoke,dx,0,len,.064,.111,.14)
   toes.sweep(bone,.027,[[dx,.024,len+.108],[dx,-.02,len+.166],[dx,-.069,len+.171]],.02)
  }
- claws.sweep(smoke,.063,[[-s*.119,.07,.07],[-s*.193,-.044,.125],[-s*.175,-.14,.186]],.43)
+ if(s>0)claws.sweep(smoke,.061,[[-.156,.084,.162],[-.275,.154,.195],
+  [-.36,.19,.218],[-.389,.253,.22],[-.378,.332,.213]],.46)
+ else claws.sweep(smoke,.063,[[.119,.07,.07],[.193,-.044,.125],[.175,-.14,.186]],.43)
  for(const layer of [sleeve,trim,arm,pants,shank,claws,toes])layer.finish()
  const v=V()
  function point(node:T.Object3D,from:T.Vector3,to:T.Vector3){
@@ -238,7 +251,7 @@ function limb(p:T.Group,art:Art,s:number,high:boolean){
   node.scale.y=v.length();node.quaternion.setFromUnitVectors(down,v.normalize())
  }
  const hip=V(),knee=V(),elbow=V(),shoulder=V()
- function pose(spine:T.Group,cycle:number,hunt:number,coil:number,crouch:number,hold:T.Vector3){
+ function pose(spine:T.Group,cycle:number,hunt:number,coil:number,crouch:number,tin:T.Group){
   // One contact half-cycle and one recovery. Start and end a swing with zero lift.
   const t=(cycle+(s===1?.5:0))%1
   const lift=t<.5?0:sin(tau*(t-.5))**2
@@ -253,10 +266,15 @@ function limb(p:T.Group,art:Art,s:number,high:boolean){
   knee.x+=s*(.047+.132*crouch)
   point(thigh,hip,knee);point(hock,knee,paw.position)
   shoulder.set(s*.633,1.039,.02).applyMatrix4(spine.matrix)
-  if(s>0)wrist.position.copy(hold).add(v.set(.017,-.329,-.116))
-  else wrist.position.set(-.872-.144*coil,shoulder.y-1.153+.25*hunt+.382*crouch,.17-foot*1.21+.53*crouch)
-  wrist.rotation.set(s>0?-1.31:-.198-.96*crouch,.159*s,s>0?.02:-.21)
+  if(s>0){
+   wrist.quaternion.copy(tin.quaternion)
+   wrist.position.copy(socket).applyQuaternion(tin.quaternion).add(tin.position)
+  }else{
+   wrist.position.set(-.872-.144*coil,shoulder.y-1.153+.25*hunt+.382*crouch,.17-foot*1.21+.53*crouch)
+   wrist.rotation.set(-.198-.96*crouch,-.159,-.21)
+  }
   elbow.lerpVectors(shoulder,wrist.position,.513)
+  if(s>0)elbow.y-=.11
   elbow.x+=s*(.253+.068*coil);elbow.z-=.237+.211*coil
   point(upper,shoulder,elbow);point(lower,elbow,wrist.position)
  }
@@ -316,7 +334,7 @@ export function usher(parent:T.Group,high:boolean,prefs:Prefs){
    o.position.y=.314+.052*sin(3.35*t+i*1.51)*sway+.073*coil*cos(t*24+i)
    o.rotation.x=.13-.197*sin(i+t*2.35)*sway
   }
-  for(const pose of arms)pose(spine,cycle,hunt,coil,crouch,tin.g.position)
+  for(const pose of arms)pose(spine,cycle,hunt,coil,crouch,tin.g)
   anchor.set(0,.387+windup*.137,0).applyQuaternion(tin.g.quaternion).add(tin.g.position)
   rim.position.set(.16,neck.position.y+.57,neck.position.z+1.29)
   rim.intensity=1.22+coil*1.23;rim.color.setHex(prefs.mild?0xffdda1:0xff9f68)

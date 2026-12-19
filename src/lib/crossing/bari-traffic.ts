@@ -3,10 +3,11 @@ import type {World} from './api'
 import {panda} from './bari-panda.ts'
 import {twingo} from './bari-twingo.ts'
 
-// Distances along the actual OSM carriageways, independent of the foot route.
-// Subdivide the turn into Corso Vittorio Emanuele II by sampling both axles.
+// Round the survey polyline in metres. Integrating a smoothstep over
+// each turn gives continuous heading and curvature, including when two
+// short segments share part of their approach. Leave both straights exact.
 function lane(roads:number[][],ids:number[],skip=0){
- const points:T.Vector2[]=[],metres:number[]=[]
+ const points:T.Vector2[]=[],metres:number[]=[],levels:number[]=[]
  for(const id of ids){
   const row=roads[id]
   for(let i=1;i<row.length;i+=2){
@@ -14,22 +15,73 @@ function lane(roads:number[][],ids:number[],skip=0){
    const p=new T.Vector2(row[i]/10,row[i+1]/10),q=points.at(-1),d=q?p.distanceTo(q):0
    if(q&&d<.01)continue
    points.push(p);metres.push((metres.at(-1)??0)+d)
+   levels.push(-.013+.0001*row[0]) // bari-map.ts road surface
   }
  }
- const length=metres.at(-1)!
- function point(at:number,out:T.Vector2){
+ const length=metres.at(-1)!,start=points[0]
+ const tangent=points.slice(1).map((p,i)=>p.clone().sub(points[i]).normalize())
+ const bends=tangent.slice(1).map((v,i)=>{
+  const at=metres[i+1],half=Math.min(10,at,length-at)
+  return {at,half,dx:v.x-tangent[i].x,dz:v.y-tangent[i].y}
+ })
+ let x=0,z=0,sin=0,cos=1,velocity=1,turn=0
+ function sample(s:number){
+  let vx=tangent[0].x,vz=tangent[0].y,ax=0,az=0
+  x=start.x+vx*s;z=start.y+vz*s
+  for(const b of bends){
+   const d=s-b.at,r=b.half
+   if(d<=-r)continue
+   let ramp=d,slope=1
+   if(d<r){
+    const t=.5+.5*d/r
+    ramp=r*t*t*t*(2-t);slope=t*t*(3-2*t)
+    const rate=3*t*(1-t)/r
+    ax+=b.dx*rate;az+=b.dz*rate
+   }
+   x+=b.dx*ramp;z+=b.dz*ramp
+   vx+=b.dx*slope;vz+=b.dz*slope
+  }
+  velocity=Math.hypot(vx,vz)
+  sin=vx/velocity;cos=vz/velocity
+  turn=(cos*ax-sin*az)/velocity
+ }
+ function level(s:number){
   let j=1
-  while(j<points.length-1&&metres[j]<at)j++
-  return out.lerpVectors(points[j-1],points[j],(at-metres[j-1])/(metres[j]-metres[j-1]))
+  while(j<levels.length-1&&metres[j]<s)j++
+  return levels[j]
  }
- const p=new T.Vector2(),q=new T.Vector2()
- function place(car:T.Group,at:number,bias:number){
-  point(at-1.6,p);point(at+1.6,q)
-  const yaw=Math.atan2(q.x-p.x,q.y-p.y)
-  car.position.set((p.x+q.x)/2+bias*Math.cos(yaw),0,(p.y+q.y)/2-bias*Math.sin(yaw))
-  car.rotation.y=yaw
+ function driver(hubs:T.Object3D[],radius:number,bias:number){
+  const rear=Math.min(...hubs.map(h=>h.position.z))
+  const tyres=hubs.map(({position:p})=>({x:bias+p.x,lead:p.z-rear}))
+  // Cache only the correction to straight-line travel. Both passes use
+  // the same table and a checkpoint can seek directly to any wheel phase.
+  const rate=4,last=Math.ceil(length*rate),n=hubs.length
+  const correction=new Float32Array((last+1)*n)
+  for(let j=1;j<=last;j++){
+   sample((j-.5)/rate)
+   for(let i=0;i<n;i++){
+    const {x,lead}=tyres[i],k=j*n+i
+    correction[k]=correction[k-n]+(Math.hypot(velocity-x*turn,lead*turn)-1)/rate
+   }
+  }
+  return (car:T.Group,wheels:T.Object3D[],at:number)=>{
+   const station=at+rear
+   sample(station)
+   // Follow the rear axle. The front kingpins share an instantaneous
+   // turn centre, so the inner tyre steers more and travels less.
+   car.position.set(x+bias*cos-rear*sin,0,z-bias*sin-rear*cos)
+   car.rotation.y=Math.atan2(sin,cos)
+   const f=Math.max(0,Math.min(last,station*rate)),j=Math.min(last-1,Math.floor(f))
+   for(let i=0;i<n;i++){
+    const hub=wheels[i],a=tyres[i],k=j*n+i
+    const roll=at+T.MathUtils.lerp(correction[k],correction[k+n],f-j)
+    const steer=a.lead?Math.atan2(a.lead*turn,velocity-a.x*turn):0
+    hub.rotation.set(roll/radius,steer,0,'YXZ')
+    hub.position.y=radius+level(at+hub.position.z)
+   }
+  }
  }
- return {length,place}
+ return {length,driver}
 }
 
 // Soft contact plus four darker patches just under the tyres, one draw.
@@ -83,7 +135,10 @@ export function traffic(w:World,roads:number[][]){
  const models=[panda(w.high),twingo(w.high)]
  const fleet=models.map(({body,wheels,radius},i)=>{
   const shade=patch.clone()
-  shade.position.set(0,.026,i===0?-.098:0)
+  const zs=wheels.map(h=>h.position.z),rear=Math.min(...zs),front=Math.max(...zs)
+  shade.position.set(0,.008,(rear+front)/2)
+  shade.scale.set(Math.abs(wheels[0].position.x)/(1.47*.48),1,(front-rear)/(4.96*.466))
+  const traverse=cross.driver(wheels,radius,0),pass=avenue.driver(wheels,radius,i===0?2.65:-2.71)
   body.add(shade);body.visible=false;w.scene.add(body)
   // Reuse the two cross-traffic cars once the junction is behind the camera.
   // The second pass shares every buffer and material with the first.
@@ -93,10 +148,9 @@ export function traffic(w:World,roads:number[][]){
    let voice:ReturnType<typeof engine>|undefined,range=Infinity
    function quiet(){voice?.stop();voice=undefined;range=Infinity}
    function hide(){root.visible=false;quiet()}
-   function drive(path:ReturnType<typeof lane>,s:number,lateral:number,speed:number,dt:number){
-    path.place(root,s,lateral)
+   function drive(place:typeof pass,s:number,speed:number,dt:number){
+    place(root,rolling,s)
     root.visible=true
-    for(const hub of rolling)hub.rotation.x=s/radius
     delta.subVectors(root.position,w.camera.position)
     const d=delta.length()
     if(d<36&&w.audio){
@@ -108,7 +162,7 @@ export function traffic(w:World,roads:number[][]){
    }
    return {drive,hide}
   }
-  return {first:vehicle(body,wheels),second:vehicle(second,hubs)}
+  return {traverse,pass,first:vehicle(body,wheels),second:vehicle(second,hubs)}
  })
  let intersection=-1,firstPass=-1,secondPass=-1
  // A checkpoint starts each wave at its expected progress. From then on the
@@ -127,17 +181,17 @@ export function traffic(w:World,roads:number[][]){
    if(firstPass<0){
     const speed=i===0?10.4:10.15
     const s=offset+(i===0?19:1.2)+(intersection-13/8.45)*speed
-    if(s<cross.length-2&&dist<690)pair.first.drive(cross,s,0,speed,dt)
+    if(s<cross.length-2&&dist<690)pair.first.drive(pair.traverse,s,speed,dt)
     else pair.first.hide()
    }else{
-    const laneOffset=i===0?2.65:-2.71,speed=i===0?12.2:11.6
+    const speed=i===0?12.2:11.6
     // The full city extract extends well beyond the final turn. Hold at the
     // distant end if the visitor waits indefinitely, rather than respawning.
     const lead=Math.min(avenue.length-4,(i===0?13:2)+firstPass*speed)
-    pair.first.drive(avenue,lead,laneOffset,speed,dt)
+    pair.first.drive(pair.pass,lead,speed,dt)
     if(secondPass>=0){
      const follow=Math.min(avenue.length-18,(i===0?94:84)+secondPass*speed)
-     pair.second.drive(avenue,follow,laneOffset,speed,dt)
+     pair.second.drive(pair.pass,follow,speed,dt)
     }
    }
   }

@@ -94,7 +94,7 @@ export function panda(high:boolean){
  }
  // The central tub stops inboard of the wheels. Build each outside sill up to
  // its own arched outline so even the tyres seen from below have clearance.
- box(dark,rubber,0,.387,-.006,1.123,.443,3.257)
+ box(dark,rubber,0,.387,-.006,1.072,.443,3.257)
  box(paint,red,0,.409,-.102,1.557,.469,1.633,.04)
  box(paint,red,0,.41,1.54,1.484,.46,.324,.066)
  box(paint,red,0,.411,-1.663,1.426,.455,.153,.045)
@@ -161,7 +161,9 @@ export function panda(high:boolean){
     }
    }
    part(paint,lip,new T.TubeGeometry(new T.CatmullRomCurve3(outline),steps,.012,high?6:4,false))
-   part(dark,rubber,new T.CylinderGeometry(.323,.323,.078,high?26:14).rotateZ(pi/2).scale(1,.797,1),side*.59,.357,z)
+   // Keep the liners behind the inner sidewall, including full steering
+   // lock at the junction. The rear axle needs only its static clearance.
+   part(dark,rubber,new T.CylinderGeometry(.323,.323,.078,high?26:14).rotateZ(pi/2).scale(1,.797,1),side*(z>0?.505:.552),.357,z)
   }
  }
  // Both windscreens bow out slightly. Neighbouring strips share normals.

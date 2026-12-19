@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {registerHooks} from 'node:module'
+
+const hooks=registerHooks({resolve(name,context,next){
+ if(name==='./cinema-sculpt')name+='.ts'
+ return next(name,context)
+}})
+const {usher}=await import('../src/lib/crossing/cinema-usher.ts').finally(()=>hooks.deregister())
+const v=new T.Vector3(),a=v.clone(),b=v.clone(),c=v.clone(),m=new T.Matrix4(),inv=m.clone()
+const ray=new T.Raycaster()
+// Signed clearance from the sloping base, tapered wall and both brass hoops.
+function clearance(p){
+ const r=Math.hypot(p.x,p.z)
+ const base=-.356+Math.max(0,r-.001)*.006/.264
+ const wall=.265+.116*(p.y+.35)/.644
+ return Math.min(Math.max(base-p.y,r-wall),Math.hypot(r-.278,Math.abs(p.y+.32)-.017)-.011)
+}
+for(const high of [false,true])for(const reduced of [false,true]){
+ const parent=new T.Group()
+ const {body,animate,eye}=usher(parent,high,{mild:false,reduced})
+ const tin=body.children.find(g=>g.children.filter(o=>o.isGroup).length===7)
+ const [fore,,,hand]=body.children.slice(-7)
+ const mesh=hand.children[0],g=mesh.geometry
+ assert.equal(hand.children.length,1)
+ assert.equal(g.index.count/3,high?1750:792)
+ const rest=new T.Matrix4()
+ let frames=0,worst=0,arm=1
+ for(const d of [1.64,3.01,6])for(let i=0;i<180;i++){
+  const t=i/60,windup=d<3||t>1.15?0:t/1.15
+  const flight=d>=3&&t>1.15&&t<1.6
+  body.rotation.y=.83*t;body.position.set(.13,0,t)
+  const prior=eye.position.clone()
+  animate(t,1/60,d<2?0:windup?.011:.052,d,windup,t,flight)
+  if(flight)assert(eye.position.equals(prior))
+  parent.updateMatrixWorld(true)
+  inv.copy(tin.matrixWorld).invert()
+  m.multiplyMatrices(inv,hand.matrixWorld)
+  if(!frames)rest.copy(m)
+  assert(m.elements.every((x,j)=>Math.abs(x-rest.elements[j])<1e-6),'hand slipped during release')
+  for(const part of fore.children){
+   m.multiplyMatrices(inv,part.matrixWorld)
+   const pos=part.geometry.attributes.position
+   for(let j=0;j<pos.count;j++)arm=Math.min(arm,clearance(v.fromBufferAttribute(pos,j).applyMatrix4(m)))
+  }
+  if(i%10===0){
+   // Ray through the real triangulated tin and palm, including the throw.
+   a.set(.01,-.33,-.135).applyMatrix4(tin.matrixWorld)
+   b.set(0,-1,0).transformDirection(tin.matrixWorld)
+   ray.set(a,b)
+   const [base,palm]=ray.intersectObjects([...tin.children.slice(0,2),mesh],false)
+   assert(base.object!==mesh&&palm.object===mesh)
+   worst=Math.max(worst,palm.distance-base.distance)
+  }
+  frames++
+ }
+ // The grip is rigid relative to the prop. Check triangle interiors once.
+ const pos=g.attributes.position
+ for(let j=0;j<g.index.count;j+=3){
+  a.fromBufferAttribute(pos,g.index.getX(j)).applyMatrix4(rest)
+  b.fromBufferAttribute(pos,g.index.getX(j+1)).applyMatrix4(rest)
+  c.fromBufferAttribute(pos,g.index.getX(j+2)).applyMatrix4(rest)
+  for(let u=0;u<=8;u++)for(let w=0;w<=8-u;w++){
+   v.copy(a).multiplyScalar(u/8).addScaledVector(b,w/8).addScaledVector(c,1-(u+w)/8)
+   assert(clearance(v)>0,'claw inside the base or rim')
+  }
+ }
+ assert(worst<.0005&&arm>.01)
+ console.log('PASS · usher carrying hand',{high,reduced,frames,palmMm:worst*1000,armMm:arm*1000})
+}

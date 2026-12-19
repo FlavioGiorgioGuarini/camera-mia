@@ -49,32 +49,51 @@ float fBm(vec2 p){
   p=m*p;return h+.034*noise(p);
 }
 `
-const skyFrag=`
-uniform float clock, weather, night, escape, lens, ending, aspect;
+// Recover the world ray at the four corners. A translation of the jet
+// leaves the sky still, while yaw, pitch, roll and lens changes move it
+// with the skyline. The final orbital composition keeps its own framing.
+const skyVert=`
 varying vec2 viewPlane;
+varying vec3 skyRay;
+void main(){
+  viewPlane=position.xy;
+  vec2 focal=vec2(projectionMatrix[0].x,projectionMatrix[1].y);
+  vec2 slope=(position.xy+projectionMatrix[2].xy)/focal;
+  skyRay=vec3(slope,-1.)*mat3(viewMatrix);
+  gl_Position=vec4(position.xy,.999,1.);
+}`
+const skyFrag=`
+uniform float weather, night, escape, lens, ending, aspect;
+uniform vec3 sunDirection;
+varying vec2 viewPlane;
+varying vec3 skyRay;
 ${flow}
-vec3 sky(vec2 p){
+vec3 sky(){
   float daylight=1.-night*.78;
-  float y=smoothstep(-.26,.68,p.y);
+  vec3 ray=normalize(skyRay);
+  float y=smoothstep(-.16,.45,ray.y);
   vec3 dawn=mix(vec3(.81,.344,.165),vec3(.045,.126,.226),y);
   vec3 storms=mix(vec3(.236,.153,.208),vec3(.028,.03,.096),y);
-  vec3 ray=normalize(vec3(p,1.));
-  vec2 cloudUV=ray.xy*vec2(3.1,7.8)+vec2(weather*.013,0.);
+  // Two wind speeds with denser strata towards the horizon. Keep both
+  // fields in sky coordinates so the cumulus stays put through a bank.
+  vec2 cloudUV=ray.xy*vec2(3.8,10.6)/(1.+.62*max(0.,ray.y))+vec2(weather*.013,0.);
   float veil=fBm(cloudUV);
-  float layer=fBm(cloudUV*1.72+veil*.91);
-  float cloud=smoothstep(.35,.76,layer+.37*veil-.067);
-  vec3 smoke=mix(vec3(.233,.218,.268),vec3(.013,.027,.054),smoothstep(.15,.83,layer)*smoothstep(-.26,.77,p.y));
+  float layer=fBm(cloudUV*1.72+veil*.91+vec2(weather*.016,0.));
+  float cloud=smoothstep(.35,.76,layer+.37*veil-.067)*smoothstep(-.035,.18,ray.y);
+  vec3 smoke=mix(vec3(.233,.218,.268),vec3(.013,.027,.054),smoothstep(.15,.83,layer)*y);
   vec3 color=mix(mix(dawn,storms,night),smoke*daylight,cloud*.86);
-  vec2 shift=p-vec2(-.39,.128);
-  float sun=length(shift);
-  color+=vec3(1.,.51,.19)*daylight*(exp(-3.2*sun)*.68+(1.-smoothstep(.076,.081,sun))*(1.3-cloud));
-  color+=vec3(.74,.49,.32)*exp(-9.*abs(shift.y))*exp(-1.6*sun)*daylight;
+  float sun=length(ray-sunDirection);
+  float halo=exp(-4.9*sun);
+  float lining=4.*cloud*(1.-cloud);
+  float disk=(1.-smoothstep(.028,.033,sun))*(1.25-1.18*cloud);
+  color+=vec3(1.,.51,.19)*daylight*(halo*(.76-.38*cloud+.29*lining)+disk);
+  color+=vec3(.74,.49,.32)*exp(-13.*abs(ray.y-sunDirection.y)-2.5*sun)*daylight;
   return color;
 }
 vec3 starField(vec2 p){
   vec2 u=p*398.;
   float point=pow(hash(floor(u)),98.)*(1.-smoothstep(.014,.54,length(fract(u)-.5)));
-  float dust=pow(fBm(vec2(1.8*p.x+clock*.003,4.*p.y-p.x)),3.);
+  float dust=pow(fBm(vec2(1.8*p.x+weather*.003,4.*p.y-p.x)),3.);
   return vec3(.003,.004,.012)+point*vec3(.76,.87,1.)+vec3(.154,.108,.218)*dust;
 }
 vec3 space(vec2 st){
@@ -90,9 +109,9 @@ vec3 space(vec2 st){
   color+=vec3(.046,.37,.93)*exp(-abs(limb)*44.);
   if(limb<0.){
     vec2 sea=vec2(bent.x,limb*1.4);
-    float h=fBm(sea*8.+clock*.013);
+    float h=fBm(sea*8.+weather*.013);
     color=mix(vec3(.002,.011,.036),vec3(.053,.133,.146),smoothstep(.39,.66,h));
-    color+=vec3(.29,.43,.55)*smoothstep(.542,.78,fBm(sea*19.+vec2(h,.06*clock)));
+    color+=vec3(.29,.43,.55)*smoothstep(.542,.78,fBm(sea*19.+vec2(h,.06*weather)));
     color+=vec3(1.,.55,.16)*pow(hash(floor(527.*sea)),9.)*smoothstep(.58,.8,h);
     color+=vec3(.14,.41,.69)*exp(limb*19.);
   }
@@ -103,7 +122,7 @@ vec3 space(vec2 st){
   float radialDistance=length(vec2(q.x,warped*7.));
   float disk=exp(-abs(warped)*11.)*(1.-smoothstep(2.5,6.2,radialDistance));
   float bend=exp(-10.*abs(length(vec2(q.x,q.y*1.16))-1.61));
-  float swirl=fBm(vec2(24.*r+sin(7.*q.x),2.2*radial.y+clock*.34));
+  float swirl=fBm(vec2(24.*r+sin(7.*q.x),2.2*radial.y+weather*.34));
   float fire=(disk*.81+bend*.84+exp(-12.*abs(r-1.071)))*(.24+1.25*swirl);
   fire+=.48*exp(-1.9*abs(r-1.));
   vec3 accretion=mix(vec3(1.,.213,.045),vec3(.81,.78,.62),smoothstep(.4,1.25,fire));
@@ -113,27 +132,47 @@ vec3 space(vec2 st){
 }
 void main(){
   vec2 p=viewPlane*vec2(aspect,1.);
-  vec3 color=escape>.999?space(p):sky(p);
+  vec3 color=escape>.999?space(p):sky();
   if(escape>.001&&escape<=.999)color=mix(color,space(p),escape);
   gl_FragColor=vec4(color,1.);
   #include <colorspace_fragment>
 }`
+// A cell smaller than two pixels contributes its mean, not a moving
+// outlier. Use the same swell where mirrored facades cross the surface.
+const waves=`
+float band(vec2 p,vec2 span,vec2 rate,vec2 drift){
+  vec2 size=span*rate;
+  float weight=1.-smoothstep(.22,.5,max(size.x,size.y));
+  return (noise(p*rate+drift*weather)-.5)*weight;
+}
+float swell(vec2 p,vec2 span){
+  return band(p,span,vec2(.073,.19),vec2(.063,.13));
+}
+`
 const waterFrag=`
 varying vec3 world;
 uniform float weather,night;
+uniform vec3 sunDirection;
 ${flow}
+${waves}
 void main(){
-  vec2 p=world.xz*.87;
-  float wave=fBm(p*vec2(.51,4.)+vec2(weather*.44,weather*.82));
-  float ridge=noise(p*vec2(1.35,25.)-weather*.41)*.46+wave*.54;
+  vec2 p=world.xz,span=fwidth(p);
+  float roll=swell(p,span);
+  float chop=band(p,span,vec2(.21,.56),vec2(.17,.37));
+  float ripple=band(p,span,vec2(.42,1.71),vec2(.44,.82));
+  float crest=band(p,span,vec2(1.35,4.7),vec2(-.41,.63));
+  float wave=.5+roll*.41+chop*.3+ripple*.19+crest*.1;
+  float ridge=.5+roll*.12+chop*.17+ripple*.35+crest*.36;
   vec3 ray=world-cameraPosition;
-  float sun=exp(-.10*abs(ray.x+max(0.,-ray.z)*.46+(wave-.5)*18.));
+  float dist=length(ray);
+  float elevation=cameraPosition.y/max(dist,.01);
+  float offset=dot(ray.xz,vec2(-sunDirection.z,sunDirection.x));
+  float sun=exp(-.11*abs(offset+(wave-.5)*18.))*(1.-.77*smoothstep(.04,.67,abs(elevation-sunDirection.y)));
   vec3 water=mix(vec3(.008,.028,.05),vec3(.052,.126,.147),wave);
   water+=vec3(.47,.185,.054)*sun*(.23+2.*smoothstep(.37,.84,ridge))*(1.-night*.64);
   water+=vec3(.08,.14,.21)*smoothstep(.68,.91,ridge);
-  float dist=length(ray);
   float fog=smoothstep(40.,295.,dist);
-  float grazing=1.-smoothstep(.05,.69,cameraPosition.y/max(dist,.01));
+  float grazing=1.-smoothstep(.05,.69,elevation);
   // The river is less transparent directly beneath the aircraft. A
   // shallow viewing angle reveals the inverted skyline below the plane.
   float opacity=mix(.89,.59,grazing)+.115*(ridge-.5);
@@ -169,7 +208,11 @@ varying vec3 world,norm;
 varying vec2 pane;
 varying float id;
 uniform float night,weather;
+uniform vec3 sunDirection;
 ${flow}
+#ifdef MIRROR
+  ${waves}
+#endif
 void main(){
   float individuality=hash(vec2(id,.56));
   float height=clamp(abs(world.y)/78.,0.,1.);
@@ -179,7 +222,7 @@ void main(){
     // tower vertex. Both reflected and real windows use the same seed.
     float ratio=cameraPosition.y/max(.001,cameraPosition.y-world.y);
     vec2 hit=mix(cameraPosition.xz,world.xz,ratio);
-    float ripple=noise(hit*vec2(.44,3.48)+vec2(.44,.82)*weather)-.5;
+    float ripple=swell(hit,fwidth(hit));
     grid+=vec2(.81,1.83)*ripple*smoothstep(.05,19.,-world.y);
   #endif
   vec3 wall=mix(vec3(.042,.039,.043),vec3(.056,.136,.181),individuality);
@@ -201,7 +244,11 @@ void main(){
   power*=smoothstep(.8,2.8,abs(world.y))*(.62+.38*night);
   vec3 v=normalize(cameraPosition-world);
   vec3 ray=reflect(-v,norm);
-  float sunset=pow(max(0.,dot(ray,normalize(vec3(-.6,.24,-1.)))),12.);
+  #ifdef MIRROR
+    // The virtual window looks up at the real sky above the river.
+    ray.y=-ray.y;
+  #endif
+  float sunset=pow(max(0.,dot(ray,sunDirection)),12.);
   float facing=abs(dot(v,norm));
   float interior=cell.x+.135*dot(v,cross(norm,vec3(0,1,0)))/max(.26,facing);
   float curtain=mix(.18,1.,smoothstep(.65*fract(17.*light)-.08,.65*fract(17.*light)+.05,interior));
@@ -274,8 +321,9 @@ varying vec2 st;
 varying vec2 surface;
 varying float strength;
 ${flow}
+${waves}
 void main(){
-  float crest=noise(surface*vec2(2.1,9.)+weather*.77);
+  float crest=.5+band(surface,fwidth(surface),vec2(1.35,4.7),vec2(-.41,.63));
   float profile=1.-smoothstep(.0,.99,length(st+vec2(.57*(crest-.5),0.)));
   profile*=1.-smoothstep(.78,1.,abs(st.x));
   float glow=profile*strength*(.12+.55*night)*smoothstep(.19,.7,crest);
@@ -332,10 +380,11 @@ class Strip{
 export function harbour(scene:T.Scene,high:boolean,map:T.Texture,monument:T.Group,view:{touch?:boolean;reduced?:boolean;mild?:boolean}={}){
   const deep=high&&!view.touch
   const weather={value:0}
-  const u={clock:{value:0},weather,night:{value:0},escape:{value:0},lens:{value:0},ending:{value:0},aspect:{value:1}}
+  const sunDirection={value:V(-.46,.16,-1).normalize()}
+  const u={sunDirection,weather,night:{value:0},escape:{value:0},lens:{value:0},ending:{value:0},aspect:{value:1}}
   const sky=piece(scene,new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     uniforms:u,depthWrite:false,depthTest:false,
-    vertexShader:`varying vec2 viewPlane;void main(){viewPlane=position.xy;gl_Position=vec4(position.xy,.999,1.);}`,
+    vertexShader:skyVert,
     fragmentShader:skyFrag
   }))
   sky.frustumCulled=false;sky.renderOrder=-500
@@ -348,7 +397,10 @@ export function harbour(scene:T.Scene,high:boolean,map:T.Texture,monument:T.Grou
   }))
   sea.rotation.x=-Math.PI*.5;sea.renderOrder=-5
   const skyLit=attach(scene,new T.HemisphereLight(0xffebdb,0x354465,1.53))
-  const sun=attach(scene,new T.DirectionalLight(0xffad63,2.77),-30,55,-50)
+  // Keep the broad warm key elevated for the aircraft and landmarks,
+  // but align its bearing with the sunset and the path on the river.
+  const keyX=-50*sunDirection.value.x/sunDirection.value.z
+  const sun=attach(scene,new T.DirectionalLight(0xffad63,2.77),keyX,55,-50)
   const rand=dice(9537),low=lamp(0xff994d)
   const sections:WindowUpdate[]=[],strip=()=>new Strip(sections)
   const towers=strip(),wharves=strip(),quays=strip(),struts=strip(),bulbs=strip(),glints=strip(),tanks=strip()
@@ -461,7 +513,7 @@ export function harbour(scene:T.Scene,high:boolean,map:T.Texture,monument:T.Grou
     }
     if(!view.reduced)weather.value+=Math.max(0,clock-previous)*(view.mild?.42:1)
     previous=clock
-    u.clock.value=clock;u.aspect.value=aspect;u.night.value=night
+    u.aspect.value=aspect;u.night.value=night
     u.escape.value=escape;u.lens.value=lens;u.ending.value=ending
     sea.position.z=z
     fill.intensity=1.53+night*.61
