@@ -9,14 +9,24 @@ const effects={
  evade:[93,294,.28,.36,.78],clear:[214,39,.72,.44,.96]
 }
 
-// Coordinates are already in camera space. Move the creature's own effects
-// together, leaving the stereo recording and the player's weapon untouched.
+type Location=()=>{x:number;z:number}
+const bearing=(x:number,distance:number)=>Math.max(-.92,Math.min(.92,1.85*x/distance))
+function locate(read:Location){
+ const {x,z}=read()
+ return bearing(x,Math.max(1,Math.hypot(x,z)))
+}
+
+// Keep the creature's voice and pulse together. A strike stays with the
+// spray instead. Sum the stereo paths before the shared water filter and
+// distance gain so both retain the same underwater colour and level.
 function pursuit(ctx:AudioContext,bus:GainNode){
  const muffler=ctx.createBiquadFilter(),pan=ctx.createStereoPanner(),gain=ctx.createGain()
- const pulse=ctx.createOscillator(),level=ctx.createGain()
- muffler.connect(pan).connect(gain).connect(bus)
+ const pulse=ctx.createOscillator(),level=ctx.createGain(),input=ctx.createGain()
+ const strikes=new Map<StereoPannerNode,Location>()
+ input.channelCount=1;input.channelCountMode='explicit'
+ input.connect(pan).connect(muffler).connect(gain).connect(bus)
  pulse.type='triangle';level.gain.value=0
- pulse.connect(level).connect(muffler);pulse.start()
+ pulse.connect(level).connect(input);pulse.start()
  const started=ctx.currentTime
  let stamp=-1,epoch=0,next=-1,hz=-1,amplitude=-1
  function point(at:number,phase:number,near:number,alarm:number){
@@ -49,7 +59,12 @@ function pursuit(ctx:AudioContext,bus:GainNode){
   }
  }
  return {
-  input:muffler,
+  input,
+  anchor(node:StereoPannerNode,read:Location){
+   strikes.set(node,read)
+   node.connect(muffler)
+   return ()=>strikes.delete(node)
+  },
   follow(x:number,z:number,alarm:number,time:number){
    const now=ctx.currentTime
    const distance=Math.max(1,Math.hypot(x,z)),near=Math.max(0,1-distance/46)
@@ -58,7 +73,8 @@ function pursuit(ctx:AudioContext,bus:GainNode){
    heartbeat(now,time,near,alarm)
    const bucket=Math.floor((now-started)*30+.5)
    if(bucket===stamp)return
-   const side=Math.max(-.92,Math.min(.92,1.85*x/distance))
+   const side=bearing(x,distance)
+   for(const [node,read] of strikes)node.pan.setTargetAtTime(locate(read),now,.022)
    const volume=.42+.58*near,cutoff=460+3500*near*near
    // Enter or resume at the actual bearing, then smooth subsequent motion.
    if(stamp<0){
@@ -73,6 +89,8 @@ function pursuit(ctx:AudioContext,bus:GainNode){
    stamp=bucket
   },
   dispose(){
+   for(const node of strikes.keys())node.disconnect()
+   strikes.clear();input.disconnect()
    pulse.stop();pulse.disconnect();level.disconnect()
    muffler.disconnect();pan.disconnect();gain.disconnect()
   }
@@ -166,7 +184,7 @@ export function abyssAudio(signal:AbortSignal){
    if(cry.offset>=cry.buffer.duration)cries.delete(cry)
   }
  }
- function sound(event:keyof typeof effects|'roar'|'sink',side=0){
+ function sound(event:keyof typeof effects|'roar'|'sink',origin:number|Location=0){
   if(!fx||signal.aborted||paused)return
   const {ctx,bus}=fx
   if(event==='roar'||event==='sink'){
@@ -178,15 +196,25 @@ export function abyssAudio(signal:AbortSignal){
   const [hz,end,d,len,noise]=effects[event]
   const now=ctx.currentTime
   const gain=ctx.createGain(),filter=ctx.createBiquadFilter()
-  const local=event==='evade'?ctx.createStereoPanner():undefined
-  if(local){local.pan.value=.65*Math.sign(side);gain.connect(local).connect(bus)}
+  const spatial=typeof origin==='function'&&(event==='fire'||event==='hit')
+  const local=event==='evade'||spatial?ctx.createStereoPanner():undefined
+  let release:(()=>void)|undefined
+  if(local){
+   local.pan.value=typeof origin==='number'?.65*Math.sign(origin):locate(origin)
+   gain.connect(local)
+   if(creature&&event==='hit'&&typeof origin==='function')release=creature.anchor(local,origin)
+   else local.connect(bus)
+  }
   else if(creature&&(event==='hit'||event==='bite'||event==='clear'))gain.connect(creature.input)
   else gain.connect(bus)
   filter.connect(gain);filter.type='lowpass'
   filter.frequency.setValueAtTime(event==='snap'?6800:hz*9,now)
   filter.frequency.exponentialRampToValueAtTime(end*4,now+d)
-  gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(len,now+.012)
-  gain.gain.exponentialRampToValueAtTime(.001,now+d)
+  // The unpanned mono shot previously fed both speakers at unity.
+  // Match that total power through the equal-power stereo panner.
+  const trim=local&&event==='fire'?Math.SQRT2:1
+  gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(len*trim,now+.012)
+  gain.gain.exponentialRampToValueAtTime(.001*trim,now+d)
   // Reuse a single second of noise across shots, impacts and longer washes.
   if(!noiseBuffer){
    noiseBuffer=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate)
@@ -204,7 +232,7 @@ export function abyssAudio(signal:AbortSignal){
   for(const s of sources){
    sounds.add(s);s.onended=()=>{
     sounds.delete(s);s.disconnect()
-    if(!--running){filter.disconnect();level.disconnect();mix.disconnect();gain.disconnect();local?.disconnect()}
+    if(!--running){release?.();filter.disconnect();level.disconnect();mix.disconnect();gain.disconnect();local?.disconnect()}
    }
    if(s===air)air.start(now,Math.random());else s.start(now)
    s.stop(now+d)

@@ -91,6 +91,13 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
  let game=encounter(),paused=false,returnToDeck=()=>{},attack=false,last='',
   yaw=0,distance=0,burst=1,crash=false,spent=0,lock=-1,blind=0
  const mouse=new T.Vector2(),focus=v(),nose=v(),hit=v(),cursor=v(),target=v(),start=v()
+ const muzzle=v(.045,-.11,-.94),barrel=()=>muzzle
+ function impactAt(point:T.Vector3){
+  // The sweep vectors are reused by the next round. Keep each burst at
+  // its world contact and read it through the current camera during a dodge.
+  const contact=point.clone(),relative=v()
+  return ()=>relative.copy(contact).applyMatrix4(eye.matrixWorldInverse)
+ }
  function reset(){
   game=encounter();game.skip();attack=false;spent=0;crash=false;burst=1;blind=0
   yaw=0;last='';mouse.set(0,0);center.hidden=true
@@ -221,8 +228,8 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   if(playing){
    steer((+keys.has('arrowright')-+keys.has('arrowleft'))*dt,(+keys.has('arrowup')-+keys.has('arrowdown'))*dt)
    if((attack||blind>0)&&game.shoot()){
-    audio.sound('fire')
-    start.set(.045,-.11,-.94).applyMatrix4(eye.matrixWorld)
+    audio.sound('fire',barrel)
+    start.copy(muzzle).applyMatrix4(eye.matrixWorld)
     cursor.set(mouse.x,mouse.y,.8).unproject(eye).sub(eye.position).normalize()
     distance=Math.max(2.4,eye.position.distanceTo(nose))
     target.copy(eye.position).addScaledVector(cursor,distance)
@@ -243,7 +250,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
    const radius=1.77+b.bite*.56
    const gap=hit.distanceTo(nose)
    if(playing&&gap<radius&&game.strike(gap<1.14||b.bite>.55)){
-    audio.sound('hit');award('abyss.hit');round.flight=0;burst=0
+    audio.sound('hit',impactAt(hit));award('abyss.hit');round.flight=0;burst=0
     fizz.position.copy(hit)
    }else{
     round.flight-=dt;shot.addScaledVector(velocity,delta)

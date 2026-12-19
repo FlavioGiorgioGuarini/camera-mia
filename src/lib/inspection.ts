@@ -2,6 +2,35 @@ import * as T from 'three'
 import {stride} from './lift.ts'
 import {liftCover} from './travel-book.ts'
 
+// Work in the inspector's camera axes. The two angled links and the pop
+// filter can swing outside the default crop when the mic is tilted. Bound
+// each rigid part separately and refresh only the flexing lead's bounds.
+function fitArm(root:T.Group,camera:T.PerspectiveCamera){
+ const parts:{mesh:T.Mesh,box:T.Box3,version:number}[]=[]
+ root.traverse(mesh=>{
+  if(mesh instanceof T.Mesh)parts.push({mesh,box:new T.Box3(),version:-1})
+ })
+ const corner=new T.Vector3(),margin=1.05/Math.tan(T.MathUtils.degToRad(camera.fov*.5))
+ return ()=>{
+  root.updateMatrixWorld()
+  let distance=1.84
+  for(const part of parts){
+   const {mesh,box}=part,pos=mesh.geometry.attributes.position
+   const version=pos instanceof T.BufferAttribute?pos.version:pos.data.version
+   if(part.version!==version){
+    box.makeEmpty()
+    for(let i=0;i<pos.count;i++)box.expandByPoint(corner.fromBufferAttribute(pos,i))
+    part.version=version
+   }
+   for(let k=0;k<8;k++){
+    corner.set(k&1?box.max.x:box.min.x,k&2?box.max.y:box.min.y,k&4?box.max.z:box.min.z).applyMatrix4(mesh.matrixWorld)
+    distance=Math.max(distance,corner.z+margin*Math.max(Math.abs(corner.x)/camera.aspect,Math.abs(corner.y)))
+   }
+  }
+  camera.position.z=distance
+ }
+}
+
 // Render the same object and materials as the desk. A small viewport on the existing
 // context avoids keeping another WebGL renderer alive when the card is dismissed.
 export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:string, reduced:boolean) {
@@ -74,7 +103,7 @@ export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:strin
   x=e.clientX;y=e.clientY;dirty=true
  }
  canvas.onlostpointercapture=canvas.onpointercancel=e=>{if(held===e.pointerId)held=undefined}
- if(id==='tape'||ring||phone||pair||book){
+ if(id==='tape'||ring||phone||pair||book||arm){
   canvas.tabIndex=0
   canvas.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight ArrowDown ArrowUp')
   canvas.onkeydown=e=>{
@@ -84,6 +113,7 @@ export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:strin
    e.stopPropagation();e.preventDefault();dirty=true
   }
  }
+ const reframe=arm?fitArm(copy,camera):undefined
  let lastDisplay=-1,lastSolo=-1
  const viewport=new T.Vector4()
  function draw(dt:number,env:T.Texture|null){
@@ -112,6 +142,7 @@ export function inspection(renderer:T.WebGLRenderer, source:T.Group, label:strin
   copy.rotation.y+=(yaw-copy.rotation.y)*factor
   copy.rotation.x+=(pitch-copy.rotation.x)*factor
   dirty=Math.abs(yaw-copy.rotation.y)+Math.abs(pitch-copy.rotation.x)>.0005
+  reframe?.()
   if(pair){
    // The effective bounding depth increases as the pair turns, so pull
    // back to keep even the lower rear corners in frame in portrait.

@@ -6,6 +6,7 @@ import type {World,Frame} from './api'
 import {bronzeFigure} from './bari-bronze'
 import {reliquary} from './bari-case'
 import {grain} from './bari-relief'
+import {courierKit,runningGear,riderContact} from './bari-courier'
 import {bariMap} from './bari-map'
 import {copy} from './beyond'
 
@@ -93,12 +94,12 @@ function sleeve(spine:T.Group,bar:T.Group,s:number,coat:T.Material,leather:T.Mat
 
 // Adult couriers from the other timeline. The riders separate from the
 // scooters on impact and the frame slides to a stop on the paving.
-function courier(parent:T.Group,n:number){
+function courier(parent:T.Group,high:boolean){
  const pivot=group(parent),bike=group(pivot),rider=group(pivot,0,.7,-.09)
  const tyre=pigment(0x121219),steel=pigment(0x777e84,.63,.24)
- const paint=pigment([0x8e2115,0x243574,0x266052][n%3],.38,.26)
- const light=neon(0xffefbf),flesh=pigment(0xaa7357),chin=pigment(0x362622)
- const coat=pigment(n%2?0x2d2726:0x493331)
+ const paint=pigment(0x284369,.38,.26)
+ const light=neon(0xffefbf),leather=pigment(0x191a20)
+ const coat=pigment(0x292f39)
  const wheels=[-.58,.65].map(z=>{
   const hub=group(bike,0,.278,z)
   mesh(hub,new T.TorusGeometry(.211,.067,10,26),tyre).rotation.y=Math.PI/2
@@ -109,36 +110,37 @@ function courier(parent:T.Group,n:number){
  shape(bike,paint,0,.51,-.47,.31,.29,.61);shape(bike,tyre,0,.746,-.31,.246,.094,.502)
  shape(bike,steel,0,.31,0,.44,.085,.99,true)
  const metal=paint.clone();metal.vertexColors=true;metal.color.setHex(0xffffff)
- mesh(bike,fairing(paint.color),metal)
+ const apron=fairing(paint.color)
+ mesh(bike,apron,metal)
  shape(bike,steel,0,.99,.43,.115,.23,.105)
  const bar=group(bike,0,1.12,.42)
  shape(bar,tyre,0,0,0,1.01,.058,.081,true)
- shape(bar,light,0,-.04,.14,.153,.102,.056)
- flare(bar,0xffd996,0,-.04,.3,1.72,.66)
+ shape(bar,light,0,-.038,.169,.119,.087,.051)
+ flare(bar,0xffd996,0,-.04,.244,1.32,.52)
  const spine=group(rider,0,.117,.03),head=group(spine,0,.736,.045)
- shape(spine,coat,0,.31,0,.257,.368,.171)
- shape(head,flesh,0,.005,.015,.119,.157,.124)
- shape(head,chin,0,-.069,.043,.115,.105,.106)
- shape(head,flesh,0,-.014,.134,.029,.042,.032)
- shape(head,tyre,0,.008,.111,.14,.042,.039)
- shape(head,paint,0,.063,-.022,.151,.138,.157)
+ courierKit(spine,head,high)
+ runningGear(bike,bar,high,apron)
+ const contact=riderContact(pivot)
  const arms=[-1,1].map(s=>{
   line(bar,steel,.014,[[s*.34,-.01,.05],[s*.41,.18,.09],[s*.49,.2,.14]])
   shape(bar,tyre,s*.49,.19,.14,.099,.056,.031)
   line(rider,tyre,.094,[[s*.136,.13,-.04],[s*.251,.128,.39],[s*.217,-.328,.261]])
-  shape(rider,chin,s*.228,-.329,.304,.104,.081,.177)
-  return sleeve(spine,bar,s,coat,chin)
+  shape(rider,leather,s*.228,-.329,.304,.104,.081,.177)
+  return sleeve(spine,bar,s,coat,leather)
  })
  let spin=0
- function pose(t:number,dt:number,hand:number,collapse:number,speed:number,reduced:boolean){
+ function pose(t:number,travel:number,hand:number,collapse:number,reduced:boolean){
   const lean=reduced?0:(1-collapse)*(.091*Math.sin(t*3.1)+.048*hand)
   const release=ease(collapse,0,.26),jump=Math.sin(collapse*Math.PI)
-  spin=(spin+dt*speed*(1-.89*collapse)/.278)%tau
+  spin=(spin+travel*(1-.89*collapse)/.278)%tau
   for(const hub of wheels)hub.rotation.x=spin
   wheels[1].rotation.order='YXZ'
   wheels[1].rotation.y=bar.rotation.y=lean*.8
   bike.rotation.z=-hand*collapse*1.38+lean
   bike.position.set(-hand*.42*collapse,.166*collapse,.48*collapse)
+  contact.position.x=bike.position.x-.278*Math.sin(bike.rotation.z)
+  contact.position.z=bike.position.z
+  contact.scale.x=1+.64*collapse
   rider.position.set(hand*collapse*1.13-lean*.7,.7+.64*jump-.51*collapse,-.09-collapse)
   rider.rotation.z=hand*collapse*1.54+lean
   spine.rotation.x=.21-.97*jump+(reduced?0:.027*Math.sin(t*7))
@@ -181,7 +183,7 @@ export async function create(w:World,raw?:{at?:number}){
  const loop=mesh(crystal,new T.TorusKnotGeometry(.073,.008,90,7,2,3),blue)
  const shards=Array.from({length:11},(_,i)=>mesh(crystal,new T.OctahedronGeometry(.034),i%3?rim:blue))
  const cast=flare(crystal,0x52eeff,0,0,-.031,.61,.41)
- const rig=group(scene),body=group(scene),bike=courier(body,1)
+ const rig=group(scene),body=group(scene),bike=courier(body,detail)
  const blood=group(body),rng=random(37)
  const red=pigment(0x740909,.23,.22)
  const spray=new T.InstancedMesh(new T.IcosahedronGeometry(.027,0),red,110)
@@ -190,11 +192,15 @@ export async function create(w:World,raw?:{at?:number}){
  const matrix=new T.Object3D()
  const glow=flare(body,0x45fff1,0,1.22,0,3.8)
  const goal=group(scene),beams=Array.from({length:3},(_,i)=>line(goal,blue,.032,[[-.55,.05,i*.46],[0,.05,i*.46-.38],[.55,.05,i*.46]],5))
- const marks=[18,56,112,171,229,286,348,412,476,544,619,669,722,770,819,863,912,948]
+ // Start on open stretches. In particular leave room for the last full
+ // approach and evade before the turn at 948 m, including in mild mode.
+ const marks=[17,58,112,171,234,276,319,365,417,506,547,586,685,729,773,817,861,905]
  let preloaded=false
  let dist=Number.isFinite(saved)?limit(saved,0,total):0,index=marks.filter(x=>x<dist).length
  let state=Number.isFinite(saved)?2:0,run=Number.isFinite(saved),age=0,side=0,cool=0,attack=0,fall=0
- let progress=0,hit=false,pass=false,spawn=false,hand=1,retreat=0,next=dist+162
+ let progress=0,hit=false,pass=false,spawn=false,hand=1,next=dist+162
+ let riderAt=0,span=0,closing=0,coast=0
+ const lastRider=V()
  let spin=0
  const swing=V(),heading=V(),finish=V(226.5,6.45,739.92)
  const turn=(s:number)=>{state=s;age=0;w.driving=s===2}
@@ -213,12 +219,11 @@ export async function create(w:World,raw?:{at?:number}){
   const old=attack,decay=2.7
   attack=Math.max(0,old-dt*decay)
   spin=(spin+(old*old-attack*attack)/(2*decay))%tau
-  const p=place(rig,dist,side)
-  canopy.position.copy(rig.position)
   wind.value=w.reduced?0:f.time
   caseBody.visible=state<2;crystal.visible=(state===1&&age>.43)||state===2
   goal.visible=state===2;body.visible=false
   if(state<2){
+   const p=place(rig,dist)
    c.position.set(p.x,1.67,p.z)
    c.lookAt(-14.32,7.36,-14.36)
    const framing=present!(c,dt,age,state===1,w.reduced)
@@ -238,6 +243,7 @@ export async function create(w:World,raw?:{at?:number}){
    const speed=run?f.forward>.41?8.82:7.8:0
    const previous=dist
    if(run)dist=Math.min(total,dist+dt*speed)
+   const p=place(rig,dist,side)
    const a=point(dist+3.6),b=point(dist-.45)
    if(dist>next&&dist<total-20){w.checkpoint({at:dist});next+=165}
    if(!preloaded&&dist>total-60){
@@ -245,7 +251,7 @@ export async function create(w:World,raw?:{at?:number}){
     const net=(navigator as Navigator&{connection?:{saveData?:boolean,effectiveType?:string}}).connection
     if(w.high&&!net?.saveData&&!net?.effectiveType?.includes('2g'))void import('./petruzzelli').catch(()=>{})
    }
-   swing.set(p.x+side*Math.cos(rig.rotation.y),1.69+(w.reduced?0:.036*Math.sin(dist*2.39)),p.z-side*Math.sin(rig.rotation.y))
+   swing.copy(rig.position).y=1.69+(w.reduced?0:.036*Math.sin(dist*2.39))
    c.position.copy(swing)
    const yaw=Math.atan2(a.x-b.x,a.z-b.z)
    if(age<=dt+.0001)heading.set(Math.sin(yaw),0,Math.cos(yaw))
@@ -258,7 +264,13 @@ export async function create(w:World,raw?:{at?:number}){
    crystal.position.set(.224*Math.min(1,c.aspect),-.206-(w.reduced?0:.006*Math.cos(dist*2)),-.453-(w.reduced?0:.11*attack))
    if(!spawn&&delta<=1){
     spawn=true;fall=0;progress=0;hit=false;pass=false
+    // Keep the original warning, strike and dodge windows. Relative speed
+    // must exceed maximum sprint even during the longer mild encounter.
+    span=w.mild?3.6:2.61
+    closing=w.mild?10.9:13.6
+    riderAt=previous+2.56+closing*.94*span
     hand=index%3===0?-1:1;w.sound('growl',hand*.63)
+    place(body,riderAt,hand*.53)
    }
    if(f.pressed&&cool<=0){
     run=true;cool=.68;attack=1;w.sound('rush')
@@ -269,19 +281,22 @@ export async function create(w:World,raw?:{at?:number}){
    let cue=run?t[11]:t[9]
    if(spawn){
     body.visible=true
-    const span=w.mild?3.6:2.61
-    if(!fall)progress+=dt/span
+    if(!fall){
+     progress+=dt/span
+     coast=closing-speed
+    }
     if(!fall&&progress>=.94){
      pass=Math.abs(side-hand*.53)>1.04
      if(!pass){w.hurt(w.mild?108:249);w.sound('impact')}
      else w.sound('rush',hand)
      fall=.001
     }
+    lastRider.copy(body.position)
+    riderAt-=dt*(hit?coast*(1-ease(fall+dt*.5,0,.61)):closing-speed)
     if(fall)fall+=dt
-    const reach=2.23+15*(1-Math.min(1,progress))**1.36
-    place(body,dist+reach-(hit?0:fall*11),hand*.53)
+    place(body,riderAt,hand*.53)
     const collapse=hit?ease(fall,0,.61):0
-    bike(f.time,dt,hand,collapse,8+20.4/span*(1-Math.min(1,progress))**.36,w.reduced)
+    bike(f.time,lastRider.distanceTo(body.position),hand,collapse,w.reduced)
     blood.visible=hit&&!w.mild&&fall<.91
     if(blood.visible){
      drops.forEach((v,i)=>{
@@ -311,6 +326,7 @@ export async function create(w:World,raw?:{at?:number}){
    c.lookAt(finish);w.hud(t[10],'Bari · Corso Cavour')
    if(age>6.1||f.skip)w.done()
   }
+  canopy.position.copy(c.position)
   cars.tick(dt,dist)
   if(crystal.visible){
    const u=state===1?ease(age,.35,1.84):1

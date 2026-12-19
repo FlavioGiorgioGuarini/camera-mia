@@ -4,8 +4,14 @@ import {flex,parts} from './fittings.ts'
 // A scissor arm, with a swivelling pedestal and a levelling wrist. The lower
 // clamp is fixed to the shelf. The cable is one moving tube through the clips.
 export function microphone(root:T.Group,lite:boolean){
- const {mesh,pivot,panel,disc,ring,curve}=parts(lite)
+ const {mesh,pivot,panel,ring,curve}=parts(lite)
  const half=Math.PI*.5,full=Math.PI*2
+ // Reserve full radial resolution for the capsule and the main bearings.
+ function disc(p:T.Object3D,m:T.Material,x:number,y:number,z:number,r:number,h:number,tip=r){
+  const radius=Math.max(r,tip)
+  const n=radius<.004?(lite?6:9):radius<.009?(lite?9:14):radius<.015?(lite?12:18):(lite?18:36)
+  return mesh(p,new T.CylinderGeometry(tip,r,h,n),m,x,y,z)
+ }
  const paint=(color:number,roughness:number,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness})
  const iron=paint(0x19191c,.39,.39),felt=paint(0x101014,.89),rubber=paint(0x060609,.54)
  const steel=paint(0x9a9896,.29,.7),dark=paint(0x333237,.37,.45),cord=paint(0xad1212,.46)
@@ -55,11 +61,21 @@ export function microphone(root:T.Group,lite:boolean){
   disc(p,iron,x,y,0,r,.050).rotation.x=half
   for(const s of [-1,1]){
    disc(p,rubber,x,y,s*.025,r*.91,.0036).rotation.x=half
-   ring(p,dark,x,y,s*.027,r*.81,.00085)
+   mesh(p,new T.TorusGeometry(r*.81,.00085,lite?4:6,lite?16:24),dark,x,y,s*.027)
    disc(p,steel,x,y,s*.0275,r*.25,.0034).rotation.x=half
    disc(p,black,x,y,s*.029,r*.108,.001).rotation.x=half
   }
  }
+ const rim=[[.0054,-.0045],[.0064,-.0045],[.0071,-.0034],
+  [.0071,.0034],[.0064,.0045],[.0054,.0045],[.0054,-.0045]]
+ const cuts=lite?8:12
+ const ferrule=new T.LatheGeometry(rim.map(([u,v])=>new T.Vector2(u,v)),cuts,1.08,4.76)
+ // Close both ends of the split shell, including the small bevels.
+ const lastRing=cuts*rim.length,indices=Array.from(ferrule.index!.array)
+ for(let i=1;i<rim.length-2;i++){
+  indices.push(0,i,i+1,lastRing,lastRing+i+1,lastRing+i)
+ }
+ ferrule.setIndex(indices);ferrule.computeVertexNormals()
  function sleeve(p:T.Object3D,len:number,upper:boolean){
   const start=upper?.047:.046,end=upper?.331:len-.041
   bearing(p,0,0,.0325)
@@ -72,19 +88,31 @@ export function microphone(root:T.Group,lite:boolean){
   }
   const label=mesh(p,new T.PlaneGeometry(.091,.027),silk,0,upper?.26:.307,.02175)
   label.rotation.z=upper?-half:half
+  // Split ferrules grip the outside of the red lead. The slot faces the
+  // viewer, and the rubber foot sits on the woven sleeve.
   for(const y of upper?[.076,.267,.322]:[.066,.252,.382]){
-   panel(p,rubber,.023,y,.006,.015,.013,.031,.003)
-   panel(p,dark,.029,y,.014,.013,.011,.014,.003)
-   panel(p,rubber,.031,y,.014,.002,.005,.015)
+   panel(p,rubber,.0235,y,.012,.004,.009,.014)
+   mesh(p,ferrule,dark,.031,y,.014)
   }
  }
  sleeve(lo,.448,false);sleeve(hi,.41,true)
+ // The fixed desk feed exits through an angled grommet in the base cap.
+ const exit=new T.Vector3(.5,.57,1).normalize()
+ const gland=disc(lo,rubber,.001,.0165,.028,.008,.006,.007)
+ gland.position.addScaledVector(exit,-.003)
+ gland.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),exit)
+ mesh(lo,new T.TorusGeometry(.007,.00115,5,lite?12:18),dark,.001,.0165,.028)
+  .quaternion.setFromUnitVectors(new T.Vector3(0,0,1),exit)
  bearing(wrist,0,0,.026)
- disc(wrist,steel,-.029,-.004,0,.008,.056).rotation.z=half
- disc(wrist,rubber,-.049,-.004,.003,.013,.016).rotation.z=half
+ // A fixed collar cups the moving ball behind the cradle. Leave the
+ // microphone socket and the strain relief free to move past the wrist.
+ disc(wrist,steel,-.029,-.009,.005,.008,.025).rotation.z=half
+ disc(wrist,rubber,-.039,-.009,.005,.011,.015,.0125).rotation.z=half
+ disc(wrist,dark,-.034,-.009,.005,.0123,.003).rotation.z=half
+ mesh(balance,new T.SphereGeometry(.014,lite?12:18,lite?7:10),steel)
  mic.rotation.z=1.48
- // Centre of the capsule and three sprung bands inside the yoke.
- const head=pivot(mic,0,.098,0)
+ // The fork pivots on the ball, 45 mm behind the connector centreline.
+ const head=pivot(mic,0,.106,.045)
  disc(head,iron,0,-.025,0,.026,.13,.0255)
  disc(head,dark,0,-.085,0,.0265,.006)
  disc(head,black,0,-.076,0,.0262,.002)
@@ -102,17 +130,26 @@ export function microphone(root:T.Group,lite:boolean){
  for(let i=0;i<8;i++){
   const a=i/8*full,dx=Math.sin(a),dz=Math.cos(a)
   disc(head,iron,.058*dx,-.042,.058*dz,.0017,.057)
+  // Each pair of elastics returns around a pin between the two inner
+  // retaining rings. Offset the two turns to avoid a coincident crossing.
+  const pin=a+full/16
+  disc(head,black,.029*Math.sin(pin),-.042,.029*Math.cos(pin),.0023,.048)
   for(const s of [-1,1]){
-   const b=a+s*.49
-   curve(head,rubber,[[dx*.058,-.067,dz*.058],[Math.sin(b)*.029,-.042,Math.cos(b)*.029],[dx*.058,-.016,dz*.058]],.00124,true)
+   const b=a+s*full/16
+   curve(head,rubber,[[dx*.058,-.066,dz*.058],[Math.sin(b)*.029,-.042+s*.0016,Math.cos(b)*.029],[dx*.058,-.018,dz*.058]],.00124,true)
   }
  }
- // Balanced cradle meets the hinge at a rigid U bracket below the body.
- curve(head,iron,[[0,-.05,-.058],[0,-.08,-.061],[0,-.098,-.047],[0,-.098,0]],.005)
- for(const s of [-1,1])curve(head,iron,[[.045*s,-.067,-.036],[.036*s,-.094,-.028],[0,-.098,-.023]],.0033)
+ disc(head,iron,0,-.106,-.045,.0078,.036).rotation.z=half
+ for(const s of [-1,1]){
+  curve(head,iron,[[.041*s,-.066,-.041],[.034*s,-.089,-.046],[.017*s,-.105,-.045]],.0048)
+  disc(head,dark,.017*s,-.106,-.045,.01,.006).rotation.z=half
+  disc(head,steel,.021*s,-.106,-.045,.0048,.003).rotation.z=half
+ }
  disc(head,dark,0,-.096,0,.014,.016)
  disc(head,iron,0,-.124,0,.0105,.047)
  disc(head,steel,0,-.113,0,.0108,.004)
+ panel(head,steel,0,-.109,.0102,.006,.015,.003)
+ panel(head,dark,0,-.115,.012,.008,.004,.002)
  disc(head,rubber,0,-.149,0,.0108,.024,.008)
  for(let i=0;i<4;i++)disc(head,iron,0,-.143-.004*i,0,.0106-.00065*i,.0014)
  // The screen faces across the mic's diaphragm. Its arm is anchored to the cage.
@@ -125,14 +162,16 @@ export function microphone(root:T.Group,lite:boolean){
  curve(head,iron,[[0,-.043,.058],[0,-.055,.071],[0,-.055,.11],[0,-.049,.128],[0,-.031,.128]],.0035)
  panel(filter,iron,0,-.077,0,.021,.013,.014,.003)
  disc(filter,dark,0,-.09,0,.0078,.015)
- // Red XLR. The last three guide points ride on the swivelling connector.
+ // Red XLR. Leave a service loop outside the elbow and a soft bend
+ // before the connector. All terminal guides follow the microphone.
  const lead=flex(root,cord,.0039,lite,[
-  [root,.003,.010,.019],[root,.024,.013,.022],
-  [lo,.029,.066,.014],[lo,.029,.252,.014],[lo,.029,.382,.014],
-  [lo,.037,.433,.015],[lo,.034,.466,.016],[hi,.034,.012,.014],
-  [hi,.029,.076,.014],[hi,.029,.267,.014],[hi,.029,.322,.014],
-  [hi,.034,.393,.012],[wrist,-.018,.034,.017],
-  [head,.014,-.186,.003],[head,0,-.179,0],[head,0,-.154,0]
+  [root,.003,.010,.019],[base,.016,.023,.036],[lo,.031,.047,.018],
+  [lo,.031,.066,.014],[lo,.031,.252,.014],[lo,.031,.382,.014],
+  [lo,.042,.427,.015],[lo,.045,.463,.016],[hi,.041,.012,.014],
+  [hi,.031,.076,.014],[hi,.031,.267,.014],[hi,.031,.322,.014],
+  [hi,.036,.392,.012],[wrist,-.018,.043,.017],
+  [head,.047,-.166,-.032],[head,.045,-.199,-.006],
+  [head,.021,-.207,0],[head,.004,-.196,0],[head,0,-.179,0],[head,0,-.154,0]
  ])
  let last=-1
  function pose(extension:number){

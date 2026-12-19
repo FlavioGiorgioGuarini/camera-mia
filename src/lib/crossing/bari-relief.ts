@@ -12,7 +12,8 @@ export class Relief{
  private rgb:number[]=[]
  private tri:number[]=[]
  private tone=new T.Color()
- constructor(readonly high:boolean){}
+ readonly high:boolean
+ constructor(high:boolean){this.high=high}
  private vertex(x:number,y:number,z:number,colour:number,light:number){
   const c=this.tone.setHex(colour)
   this.xyz.push(x,y,z);this.rgb.push(c.r*light,c.g*light,c.b*light)

@@ -99,21 +99,51 @@ export function costume(high:boolean,actor:number){
  return {coat,tails:skirts(high,actor,trim)}
 }
 
+// A flattened hand section carries the seams all the way to the knuckles.
+// Widths and front/back depths may differ. The phalanges use a rounder
+// section and a single closed skin instead of overlapping spheres at joints.
+function gloveSkin(n:number,rows:number[][],low:number,high:number,flat=false){
+ const pos=[0,low,0],tri:number[]=[]
+ const shape=(v:number)=>flat?Math.sign(v)*Math.sqrt(Math.abs(v)):v
+ for(const [y,width,back,pad] of rows){
+  const start=pos.length/3
+  for(let i=0;i<n;i++){
+   const a=2*PI*i/n,z=shape(cos(a))
+   pos.push(width*shape(sin(a)),y,z*(z>0?pad:back))
+   const j=start+i,k=start+(i+1)%n
+   if(start===1)tri.push(0,k,j)
+   else tri.push(j-n,k-n,j,j,k-n,k)
+  }
+ }
+ const pole=pos.length/3
+ pos.push(0,high,0)
+ for(let i=0;i<n;i++)tri.push(pole-n+i,pole-n+(i+1)%n,pole)
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ g.setIndex(tri)
+ g.computeVertexNormals()
+ return g
+}
+
 // The shoulders, wrists, gloves and individual finger segments are shared
 // by the two performers. All pivots lie at the proximal end of each bone.
 export function limbs(high:boolean){
  const palm=new Plate(),digit=new Plate(),boot=new Plate(),n=high?14:9
- const hem=0x525364
- palm.oval(0,-.038,0,.049,.061,.029,satin,0,n)
+ const hem=0x777785
+ palm.put(gloveSkin(high?16:12,[
+  [-.079,.037,.013,.012],[-.074,.042,.016,.017],[-.053,.046,.024,.021],
+  [-.034,.044,.026,.025],[-.021,.04,.026,.026],[-.008,.036,.023,.024]
+ ],-.086,.007,true),satin)
  palm.oval(0,-.005,0,.039,.037,.036,black,0,n)
  for(let i=0;i<4;i++){
   const x=(i-1.5)*.021
   palm.cable([[x*.64,-.021,-.025],[x,-.053,-.023],[x,-.074,-.015]],.0036,hem,0,5,4)
   palm.oval(x,-.073,-.009,.011,.014,.013,lapel,0,7)
  }
- digit.tube([0,0,0],[0,-1,0],.93,satin,0,.79,high?8:6)
- digit.oval(0,0,0,1,.38,1,lapel,0,7)
- digit.oval(0,-1,0,.8,.29,.8,satin,0,6)
+ digit.put(gloveSkin(high?8:7,[
+  [-1.17,.54,.49,.59],[-1.02,.826,.76,.884],[-.81,.876,.825,.936],
+  [-.45,.88,.891,.899],[-.17,.988,1.05,.94],[.058,.923,.99,.804]
+ ],-1.24,.24),0x36394a)
  boot.oval(0,-.053,.048,.077,.061,.151,black,0,n)
  boot.oval(0,-.014,-.006,.068,.08,.08,black,0,n)
  boot.oval(0,-.103,.049,.078,.017,.155,lapel,0,n)

@@ -45,12 +45,13 @@ const param=()=>({
  value:0,
  setValueAtTime(v){assert(Number.isFinite(v));this.value=v},
  exponentialRampToValueAtTime(v){assert(v>0);this.setValueAtTime(v)},
- linearRampToValueAtTime(v){this.setValueAtTime(v)},
+ linearRampToValueAtTime(v){this.attack=v;this.setValueAtTime(v)},
  setTargetAtTime(v){this.setValueAtTime(v)}
 })
 const node=(attrs={})=>({...attrs,connect(n){assert(n);this.out=n;return n},disconnect(){this.out=null}})
 function source(type){
- const s=node({kind:type,frequency:param(),start(time,offset){assert(!this.started);this.started=true;this.offset=offset},stop(t){if(!t){this.stopped=true;this.onended?.()}}})
+ const s=node({kind:type,frequency:param(),start(time,offset){assert(!this.started);this.started=true;this.offset=offset},
+  stop(t){this.until=t;if(!t){this.stopped=true;this.onended?.()}}})
  sources.push(s)
  return s
 }
@@ -202,3 +203,77 @@ for(const reduced of [true,false]){
  assert.equal(resets,2);assert.deepEqual(tides.at(-1),['balcony'])
  console.log('PASS mock DOM, models and renderer, three presses, fall, fight, pause, defeat, retry and return',{reduced,renders})
 }
+
+// In these shots the visible flank and the creature's centre straddle the
+// sightline. Follow the actual particles, then dodge across their world point.
+const {dive}=await import('../src/lib/abyss.ts')
+globalThis.requestIdleCallback=()=>{}
+globalThis.fx={ctx,bus:node()}
+let cases=0,worst=0
+for(const aspect of [16/9,.55])for(const reduced of [true,false])for(const fps of [24,30,60,120]){
+ const session=new AbortController(),audio=abyssAudio(session.signal)
+ const game=await dive(session.signal,true,reduced,audio)
+ const offset=panners.length,first=sources.length,keys=new Set()
+ audio.start();game.open(()=>{});game.confirm()
+ let eye,burst,nose
+ const renderer={render(scene,camera){
+  eye=camera
+  burst=scene.children.find(o=>o.isPoints&&o.geometry.attributes.position.count===60)
+  nose=scene.getObjectByName('Pelagic rift').children[0].material.uniforms.mouth.value
+ }}
+ function tick(){
+  ctx.currentTime+=1/fps
+  for(let i=first;i<sources.length;i++){
+   const s=sources[i]
+   if(s.out&&s.until<=ctx.currentTime)s.stop()
+  }
+  game.render(renderer,aspect,1/fps,keys)
+ }
+ const local=p=>p.clone().applyMatrix4(eye.matrixWorldInverse)
+ const bearing=p=>1.85*p.x/Math.hypot(p.x,p.z)
+ for(let j=0;j<Math.round(fps*3.64);j++)tick()
+ const aim=new T.Vector3(aspect<1?2.16:0,.7,-17.8).project(eye)
+ game.ui.onpointermove({pointerType:'mouse',clientX:(1+aim.x)*70,clientY:(1-aim.y)*28})
+ game.confirm();tick()
+ const [body,shot]=panners.slice(offset)
+ assert.equal(shot.out,globalThis.fx.bus)
+ assert(Math.abs(shot.pan.value-1.85*.045)<1e-8)
+ const amplitude=sources.at(-1).out.out.out.gain.attack
+ assert(Math.abs(amplitude**2-2*.46**2)<1e-9,'equal-power shot')
+ for(let j=0;!burst.visible&&j<fps*.75;j++)tick()
+ assert(burst.visible&&!shot.out)
+ const impact=panners.at(-1),start=impact.pan.value
+ assert.notEqual(impact,body)
+ assert.equal(impact.out,body.out,'impact and voice share the water filter')
+ assert(local(nose).x*local(burst.position).x<0)
+ assert(body.pan.value*start<0,'impact should not follow the creature centre')
+ assert(Math.abs(start-bearing(local(burst.position)))<1e-7)
+ game.ui.onkeydown({target:game.ui,code:start>0?'KeyD':'KeyA',preventDefault(){},stopPropagation(){}})
+ for(let i=0;i<Math.round(fps*.12);i++)tick()
+ assert(impact.pan.value*start<0,'camera crossed the point of contact')
+ worst=Math.max(worst,Math.abs(impact.pan.value-bearing(local(burst.position))))
+ if(reduced){
+  for(let i=0;i<Math.ceil(fps*.24);i++)tick()
+  assert(!impact.out&&body.out,'expired impact left the moving creature active')
+  const last=impact.pan.value
+  for(let i=0;i<Math.ceil(fps*.1);i++)tick()
+  assert.equal(impact.pan.value,last,'expired impact no longer tracked')
+ }
+ game.cancel()
+ assert(panners.slice(offset).every(n=>!n.out))
+ const count=panners.length
+ ctx.currentTime+=5;tick()
+ assert.equal(panners.length,count)
+ // A held roar resumes on the frozen pose. Without a held sound the
+ // creature is allocated on the next live frame instead.
+ game.confirm()
+ if(panners.length===count)tick()
+ assert.equal(panners.length,count+1,'resume only the moving creature')
+ assert(Math.abs(panners.at(-1).pan.value-bearing(local(nose)))<1e-6)
+ session.abort()
+ assert(panners.slice(offset).every(n=>!n.out))
+ assert(sources.slice(first).every(n=>!n.out))
+ cases++
+}
+assert(worst<.055,'position updates limited to 30 Hz')
+console.log('PASS · stereo shots, opposite flank, dodge, pause and disposal',{cases,worst})

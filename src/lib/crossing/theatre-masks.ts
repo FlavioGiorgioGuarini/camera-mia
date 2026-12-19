@@ -64,6 +64,7 @@ export function maskRig(cast:T.Group,high:boolean,cloth:T.Material){
  const palms=batch(parts.palm,'Palmi'),digits=batch(parts.digit,'Falangi',cloth,56)
  const thighs=batch(plates.thigh,'Cosce',finish),shins=batch(plates.shin,'Gambali',finish),boots=batch(parts.boot,'Stivali')
  const shoulder=new T.Object3D(),elbow=new T.Object3D(),wrist=new T.Object3D(),joint=new T.Object3D()
+ const opposition=new T.Quaternion(),axis=new T.Vector3()
  elbow.position.y=-.292;wrist.position.y=-.248
  const hip=new T.Vector3(),knee=new T.Vector3(),ankle=new T.Vector3(),bone=new T.Vector3()
  const upper=new T.Matrix4(),hand=new T.Matrix4(),base=new T.Matrix4(),part=new T.Matrix4()
@@ -76,19 +77,27 @@ export function maskRig(cast:T.Group,high:boolean,cloth:T.Material){
  }
  function fingersAt(index:number,arm:number,spread:number,point:number){
   let at=index*14
+  // Hold a deliberate line of accusation through the syllables. Curl
+  // the other three fingers before the thumb crosses their pads.
+  const aim=settle(point,.03,.62),tuck=settle(point,.105,.64)
   for(let i=0;i<5;i++){
    const thumb=i===4,dir=(i-1.5)*arm
    // The thumb opposes the curled fingers. The index leads an open hand
    // while the little finger remains slightly flexed.
    joint.position.set(thumb?-arm*.038:dir*.021,thumb?-.03:-.074+.002*Math.abs(dir),.001)
-   const extension=i>0&&!thumb?spread*(1-.61*point):spread
-   const bend=thumb?.78-.37*spread:1.04-(.96-.064*i)*extension
-   const fan=thumb?-arm*(.56+.48*spread):dir*(.016+.135*extension)
+   const natural=thumb?.78-.37*spread:1.04-(.96-.064*i)*spread
+   const bend=!thumb&&i?natural+(1.131+.01*i-natural)*aim:natural
+   const fan=thumb?-arm*(.56+.48*spread):dir*(.016+.135*spread)*(1-aim)
    let pitch=bend
    for(let j=0;j<(thumb?2:3);j++){
     const length=thumb?.034:fingers[i]*phalanges[j]
     const radius=(thumb?.014:i===3?.009:.0104)*(1-.083*j)
-    joint.rotation.set(-pitch,0,fan,'ZXY')
+    if(!i)joint.rotation.set(-pitch*(1-aim)+aim*(.274-.058*j),0,fan+.03*arm*aim,'ZXY')
+    else joint.rotation.set(-pitch,0,fan,'ZXY')
+    if(thumb&&tuck>0){
+     axis.set(arm*(j?.516:.018),j?-.094:-.378,j?.852:.926).normalize()
+     joint.quaternion.slerp(opposition.setFromUnitVectors(down,axis),tuck)
+    }
     joint.scale.set(radius,length,radius)
     joint.updateMatrix()
     digits.setMatrixAt(at++,part.multiplyMatrices(hand,joint.matrix))
@@ -123,19 +132,22 @@ export function maskRig(cast:T.Group,high:boolean,cloth:T.Material){
    const lead=inner?phrase*(.91+.09*cos(time*2.7)):warning*.72+phrase*.17
    // The shoulder follows the phrase. Give syllables to the glove and
    // collar instead of swinging the entire forearm at the vocal rate.
-   const articulation=lead*((inner?.96:.88)+.009*voice)
+   const articulation=lead*((inner?.96:.88)+.007*voice)
    // Bring the free hand across the lapel and lift the forearm on the
    // second, quieter beat so both gestures read in the portrait crop.
    const present=inner?phrase*(1.55-.55*phrase):0
+   // The pointing arm needs a higher elbow and wrist than the open
+   // palm. Follow through on the shoulder to clear the visor in profile.
+   const accuse=s<0?present:0
    const drift=.035*sin(time*1.41+arm+s)
    shoulder.position.set(arm*.222,1.395+.012*lead+.004*breath,0)
-   shoulder.rotation.set(.086-.88*articulation+drift+(inner?.14:-.12)*lift,
-    arm*(.13+.47*lead-.89*present),arm*(.29+.17*lead),'YZX')
+   shoulder.rotation.set(.086-.88*articulation+drift+(inner?.14:-.12)*lift-.22*accuse,
+    arm*(.13+.47*lead-.89*present+.18*accuse),arm*(.29+.17*lead),'YZX')
    shoulder.updateMatrix()
    elbow.rotation.set(-.48-.94*articulation-drift*.5-(.34+.23*(1-lead))*present,0,-arm*(.27+.22*lead),'ZXY')
    elbow.updateMatrix()
    elbow.matrix.premultiply(shoulder.matrix)
-   wrist.rotation.set(-.17*lead,arm*(.35+.72*lead),arm*(.076+.28*lead),'YXZ')
+   wrist.rotation.set(-.17*lead+.24*accuse,arm*(.35+.72*lead),arm*(.076+.28*lead),'YXZ')
    wrist.updateMatrix()
    wrist.matrix.premultiply(elbow.matrix)
    if(!inner){

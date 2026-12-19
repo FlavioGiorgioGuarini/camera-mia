@@ -2,11 +2,13 @@
 // Replace external art, network and platform services. No storage or WebGL.
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
+import {readFileSync} from 'node:fs'
 import * as T from 'three'
 import {buildSpace} from '../src/lib/crossing/ether-space.ts'
 import {profiles,lightScene} from '../src/lib/crossing/quality.ts'
 
 const fixture=import.meta.url+'?art'
+const route=JSON.parse(readFileSync(new URL('../public/bari/bari.json',import.meta.url))).route.map(([x,z])=>({x,z}))
 const art=`
  import {Group} from 'three'
  const idle=()=>{}, still={update:idle,read:idle,tick:idle}
@@ -17,12 +19,12 @@ const art=`
  export const surface=()=>({crater:()=>new Group()}),temple=()=>idle
  export const meetings=()=>({reset:idle,tick:idle}),assembly=()=>idle,interceptor=()=>({hull:new Group()})
  export const rider=()=>still,nebula=()=>still
- export const bariMap=()=>({route:[{x:0,z:0},{x:0,z:1000}],distance:1000,roads:[]})
- export const bronzeFigure=idle,grain=idle,reliquary=idle,traffic=()=>({tick:idle,dispose:idle})
+ export const bariMap=()=>({route:${JSON.stringify(route)},distance:1000,roads:[]})
+ export const bronzeFigure=idle,reliquary=idle,traffic=()=>({tick:idle,dispose:idle})
 `
 const external=new Set(['../awards-game','../catalog','./visitors','./night-reach','./ether-art',
  './mars-raid','./mars-guests','./mars-meeting','./mars-surface','./mars-art','./mars-road','./mars-temple',
- './bari-map','./bari-bronze','./bari-case','./bari-relief','./bari-traffic'])
+ './bari-map','./bari-bronze','./bari-case','./bari-traffic'])
 const hooks=registerHooks({
  resolve(id,context,next){
   if(context.parentURL?.includes('/src/lib/crossing/')){
@@ -190,6 +192,58 @@ async function strike(reduced,hz,time){
  assert(Math.abs(sweep-(reduced?0:.4+1/5.4))<1e-9)
  return delta
 }
+// Measure the scooter in the street frame, not relative to the moving camera.
+async function scooters(hz,mild,steer=false){
+ const {scene,w,frame,sounds}=await loadChapter('bari',mild,{at:0},hz)
+ w.mild=mild
+ let torus
+ scene.traverse(m=>{if(m.geometry?.type==='TorusGeometry'&&m.geometry.parameters.radius===.211)torus=m})
+ const wheel=torus.parent, bike=wheel.parent,body=bike.parent.parent
+ const prev=new T.Vector3(),forward=new T.Vector3()
+ let active=false,angle=0,back=0,slip=0,count=0,poses=0,peakStep=0
+ let direction=0
+ for(let i=0;i<145*hz&&!w.finished;i++){
+  frame({forward:1,right:steer?direction:0})
+  if(!body.visible){active=false;continue}
+  if(!active){
+   direction=count%3===0?1:-1
+   count++
+  }else{
+   const step=prev.subVectors(body.position,prev)
+   back=Math.min(back,step.dot(forward)*hz)
+   const travel=((wheel.rotation.x-angle+2*Math.PI)%(2*Math.PI))*.278
+   slip=Math.max(slip,Math.abs(step.length()-travel))
+   peakStep=Math.max(peakStep,step.length()*hz)
+   poses++
+  }
+  prev.copy(body.position);angle=wheel.rotation.x;active=true
+  forward.set(0,0,1).applyQuaternion(body.quaternion)
+ }
+ console.log('street',hz,mild,steer,{count,poses,back,slip,peakStep})
+ assert(w.finished)
+ assert.equal(sounds.filter(x=>x==='growl').length,18)
+ assert.equal(count,18)
+ assert.equal(w.hp,1200-(steer?0:18*(mild?108:249)))
+ assert(back>=-1e-6&&slip<.00001&&peakStep<19)
+}
+async function stoppedRider(hz){
+ const {scene,w,frame,sounds}=await loadChapter('bari',false,{at:904},hz)
+ const contact=scene.getObjectByName('Bari · scooter contact')
+ const body=contact.parent.parent
+ const prev=new T.Vector3(),forward=new T.Vector3()
+ let clear=false
+ for(let i=0;i<3*hz;i++){
+  frame({forward:i<hz?-1:1,pressed:i===hz})
+  if(i===0)assert(body.visible)
+  if(!body.visible){clear=true;continue}
+  if(i>0)assert(prev.subVectors(body.position,prev).dot(forward)>=-1e-6,'scooter reversed')
+  prev.copy(body.position)
+  forward.set(0,0,1).applyQuaternion(body.quaternion)
+  assert(contact.material.map.image.data.length===64*64*4)
+ }
+ assert(clear&&w.hp===1200)
+ assert.deepEqual(sounds.filter(s=>['impact','rush','growl'].includes(s)),['growl','rush','impact'])
+}
 async function theatreDoor(reduced){
  const {camera,w,frame,advance}=await loadChapter('bari',reduced,{at:1000})
  frame();frame()
@@ -202,6 +256,8 @@ async function theatreDoor(reduced){
 
 try{
  await etherSpace()
+ for(const [hz,mild,steer] of [[30,false,false],[18,true,true],[60,false,true],[120,true,false]])await scooters(hz,mild,steer)
+ for(const hz of [18,60,120])await stoppedRider(hz)
  for(const reduced of [false,true]){
   const yaw=await crossing(reduced),mars=await contact(reduced),descent=await arrival(reduced)
   await theatreDoor(reduced)

@@ -34,8 +34,14 @@ export function theatreCamera(w:World,phase:Phase,t:number,cue=cueAt(phase,t)){
    }
    // Leave the lowered violin and the bow above the subtitle band.
    case 'violinist':return shot(-1.04,2.49,-14.94+distance+.45,-1.29,2.218,-14.94)
-   case 'maskLeft':return detail(-3.2,2.79,-13.27,1.03)
-   case 'maskRight':return detail(3.2,2.79,-13.27,1.03)
+   case 'maskLeft':case 'maskRight':{
+    // Keep the glove above the dialogue on wide displays, without
+    // moving the lens away from the character's line of sight.
+    const x=cue.speaker==='maskLeft'?-3.2:3.2
+    const short=1-blend(globalThis.innerHeight||740,410,680)
+    const tilt=(.113+.15*short)*blend(lens.aspect,.78,1.32)
+    return shot(x+.08,2.84,-13.27+1.03*wide,x,2.79-tilt,-13.27)
+   }
   }
  }
  switch(phase){
