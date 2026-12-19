@@ -38,6 +38,15 @@ try{
    chapter:2,data:{area:'store',food:0,cups:0,meters:0,hp:1200,count:0,bells:0}
   }))
   window.losses=0
+  // Sample the resting position while the first unlock is still visible,
+  // before a slow renderer or network can outlast the notification.
+  window.addEventListener('cm:trophy',()=>queueMicrotask(()=>{
+   const panel=document.querySelector('[data-rm-garage=show] .rm-panel')
+   const medal=document.querySelector('.medal-alert')
+   if(!panel||!medal||window.garageBadge)return
+   const top=parseFloat(getComputedStyle(medal).top)
+   window.garageBadge={gap:top-panel.getBoundingClientRect().bottom,bottom:top+medal.offsetHeight}
+  }))
   window.inputLog=[]
   for(const name of ['pointerdown','pointerup','pointercancel','click']){
    window.addEventListener(name,e=>{
@@ -119,6 +128,9 @@ try{
  assert(!garage.some(r=>/full-|factory|hellcat|compact|garage-redline/.test(r)))
  await use.tap()
  await page.locator('[data-rm-garage=show]').waitFor()
+ const badge=await page.evaluate(()=>window.garageBadge)
+ assert(badge?.gap>=5 && badge.bottom<page.viewportSize().height/3,'Garage badge '+JSON.stringify(badge))
+ console.log('PASS · garage badge clears vehicle details',badge)
  if(slowDisk)await page.waitForFunction(()=>window.saving)
  await page.locator('.rm-transfer').waitFor({state:'hidden'})
  assert(!/⚠/.test(await page.locator('.rm-panel').innerText()))

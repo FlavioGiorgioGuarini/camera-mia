@@ -56,6 +56,7 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-audio ]]; then tests="chapters-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-garage ]]; then tests="garage-browser keypad-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-storage ]]; then tests="garage-mobile-browser garage-browser keypad-browser chapters-browser"; export GARAGE_CACHE_CHECK=1; fi
+          if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-badges ]]; then tests="garage-mobile-browser hud-browser"; export GARAGE_CACHE_CHECK=1; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-weather ]]; then tests="forest-browser garage-browser chapters-browser gyro-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-lantern ]]; then tests="flight-browser chapters-browser forest-browser portal-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-earth ]]; then tests="chapters-browser threshold-browser hud-browser"; fi

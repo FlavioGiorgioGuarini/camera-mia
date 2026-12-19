@@ -36,7 +36,7 @@ export function medalAlerts(lang:string,reduced:()=>boolean){
   document.querySelector('#game[open]')??document.querySelector('#visit[open]')??document.body
  // Keep notifications clear of hatches, the current task and its hint.
  // Measure the resting box, not the animated translation on entry.
- const avoid=':scope > .dismiss, .cr-ui :is(.cr-header,.cr-objective,.cr-detail,.cr-caption,.cr-actions,.cr-nav,.ix-clock)'
+ const avoid=':scope > .dismiss, .cr-ui :is(.cr-header,.cr-objective,.cr-detail,.cr-caption,.cr-actions,.cr-nav,.ix-clock,.rm-panel)'
  function placeBelowHud(){
   if(!current)return
   current.style.removeProperty('top')
