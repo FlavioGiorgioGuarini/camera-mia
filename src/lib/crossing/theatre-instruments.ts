@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {Plate} from './club-print.ts'
+import {mapleBridge,shaft,soundHoles,soundbox} from './theatre-lutherie.ts'
 import {pianoNote} from './theatre-score.ts'
 
 const {PI,sin,cos}=Math
@@ -59,34 +60,12 @@ export function bowed(high:boolean,solo=false){
  path.bezierCurveTo(.155,.35,.195,.25,.169,.126)
  path.bezierCurveTo(.102,.1,.079,-.04,.163,-.09)
  path.bezierCurveTo(.29,-.23,.21,-.37,0,-.37)
- b.put(cut(path,.12,high,.008),0x612311,0,0,0,-.06)
- // Crown the spruce table with rings of increasing height. A single convex
- // ellipsoid would cut through the sound holes and leave a lip at the waist.
- const rim=path.getPoints(solo?9:high?5:3).slice(0,-1)
- const vertices:number[]=[],triangles:number[]=[],n=rim.length
- const levels=solo?[1.026,1.022,.987,.975,.947,.818,.63,.424,.21,.001]:[1.02,1.014,.85,.46,.001]
- for(const [j,r] of levels.entries())for(const [k,v] of rim.entries()){
-  vertices.push(v.x*r,v.y*r,j===0?.054:.072+.022*(1-r*r))
-  const u=j*n+k,w=j*n+(k+1)%n
-  if(j)triangles.push(u-n,u,w-n,w-n,u,w)
- }
- const board=new T.BufferGeometry()
- board.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
- board.setIndex(triangles);board.computeVertexNormals()
- b.put(board,0xd66f2e)
- const color=board.getAttribute('pigment'),hue=new T.Color(),heart=new T.Color(0xe29043)
- for(let i=0;i<levels.length;i++)for(let j=0;j<n;j++){
-  // Shaded varnish follows the long axis of the wood. Preserve the thin
-  // purfling on the soloists without drawing dark concentric bands at a distance.
-  const x=rim[j].x*levels[i],y=rim[j].y*levels[i]
-  const edge=x*x*23+y*y*6,grain=1+.066*sin(x*293+.42*sin(y*13))+.034*sin(y*71)
-  hue.setHex(0x631c0b).lerp(heart,Math.max(0,1.04-edge)**1.55)
-  if(i<2||solo&&i===3)hue.setHex(i===1?0xe09b54:i?0x331612:0x662115)
-  const shadow=Math.max(0,1-Math.abs(x)*20)*(Math.abs(y)>.07?.39:.18)
-  hue.multiplyScalar(grain*(1-shadow))
-  color.setXYZ(i*n+j,hue.r,hue.g,hue.b)
- }
- b.tube(heel,scroll,heelR,0x74311c,0,scrollR)
+ const height=soundbox(b,path,high,solo)
+ soundHoles(b,height,solo)
+ // Seat each string by one half-radius. This also reaches the flat
+ // underside of the three-sided wire used in the lighter sections.
+ mapleBridge(b,height,solo,high,s=>stringZ(-.064,s)-wireRadius*.5)
+ shaft(b,heel,scroll,heelR,scrollR,8,0x74311c)
  if(solo){
   b.shell([[.282,.03,.044,.055],[.374,.029,.041,.046],[.588,.023,.027,.05],[.617,.024,.027,.05]],0x994b26,0,9)
   b.put(fingerboard(),ebony)
@@ -94,35 +73,22 @@ export function bowed(high:boolean,solo=false){
  b.oval(0,.758,.047,.036,.051,.041,0xc1652c)
  b.tube([0,-.35,.067],[0,-.213,.109],.016,ebony,0,.032)
  if(solo){
-  const bridge=new T.Shape()
-  bridge.moveTo(-.05,.094);bridge.lineTo(-.027,.094);bridge.bezierCurveTo(-.02,.12,.02,.12,.027,.094)
-  bridge.lineTo(.05,.094);bridge.lineTo(.038,.11);bridge.lineTo(.047,.128)
-  bridge.quadraticCurveTo(0,.165,-.047,.128);bridge.lineTo(-.038,.11);bridge.closePath()
   for(const s of [-1,1]){
-   const hole=new T.Path()
-   hole.absellipse(s*.021,.126,.008,.009,0,2*PI,true,0);bridge.holes.push(hole)
-   b.box(s*.038,-.064,.094,.03,.021,.006,glint)
    b.tube([s*.034,.005,.111],[s*.034,.608,.065],.002,0x564339,0,.0013,4)
-   b.cable([[s*.068,.058,.093],[s*.084,.047,.092],[s*.074,-.028,.091],[s*.085,-.097,.09],[s*.105,-.099,.088]],.0066,black,0,18,6)
-   b.oval(s*.068,.059,.093,.011,.011,.004,black)
-   b.oval(s*.104,-.098,.088,.012,.012,.004,black)
-   b.box(s*.073,-.03,.095,.03,.004,.003,ebony,0,s*.18)
    for(const at of [.645,.706]){
     b.oval(s*.066,at+s*.012,.057,.013,.022,.018,ebony)
     b.oval(s*.075,at+s*.012,.062,.007,.008,.008,glint,0,6)
    }
   }
-  b.put(cut(bridge,.012,high,.001),0xf1c381,0,0,-.057,0,PI/2)
   b.cable(Array.from({length:17},(_,j)=>{
    const a=j*.56,r=.035-.0017*j
    return [cos(a)*r,.759+sin(a)*r,.084]
   }),.0045,0x80381e,0,32,5)
   b.box(0,.61,.094,.06,.008,.013,0xffddb4)
   b.tube([0,-.343,.088],[0,-.201,.121],.01,0x35201a,0,.013,6)
- }else b.box(0,-.064,.119,.083,.012,.045,0xecc17e)
+ }
  for(const s of [-1,1]){
-  if(!solo)b.cable([[s*.067,.065,.09],[s*.085,.054,.09],[s*.072,-.02,.09],[s*.087,-.098,.09],[s*.104,-.098,.09]],.006,ebony,0,high?11:5,4)
-  for(const y of [.64,.701])b.tube([0,y,.057],[s*.061,y+s*.012,.057],.007,ebony,0,.014,5)
+  for(const y of [.64,.701])shaft(b,[0,y,.057],[s*.061,y+s*.012,.057],.007,.014,5,ebony,true)
  }
  const count=4
  for(let i=0;i<count;i++){
@@ -132,9 +98,9 @@ export function bowed(high:boolean,solo=false){
    b.oval(x,-.243,.119,.006,.007,.006,iron,0,6)
   }
   const z=stringZ(-.064,x/.0245)
-  b.tube([x,-.21,.119],[x,-.064,z],.0019,paper,0,.0019,3)
+  shaft(b,[x,-.21,.119],[x,-.064,z],.0019,.0019,3,paper)
   // The principal instruments receive instanced, articulated lengths.
-  if(!solo)b.tube([x,-.064,z],[x*.69,.614,.098],wireRadius,paper,0,wireRadius,3)
+  if(!solo)shaft(b,[x,-.064,z],[x*.69,.614,.098],wireRadius,wireRadius,3,paper)
   if(solo)b.tube([x*.69,.614,.098],[Math.sign(x)*.013,i%2?.706:.645,.06],.0015,iron,0,.0015,4)
  }
  return carved(b)

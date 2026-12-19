@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Plate} from './club-print.ts'
 import {contact} from './theatre-ornaments.ts'
+import {receivers,stageShadows} from './theatre-boards.ts'
 import {actionAt,bowed,carved,grand,neckBack,noteZ,pit,podium,stand,wind,rise,stringX,stringZ,wireRadius,
  windFinish,fluteLip,lipDepth,mouthCup,buttons,drumScale,headHeight,feltRadius,stickLength,
  tripod,kettleFeet,pianoX,pianoZ,pianoFeet} from './theatre-instruments.ts'
@@ -733,7 +734,8 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  const chairs=batch('Sedie',chair(),n,stage,satin,false)
  const desks=batch('Leggii',stand(high),n,stage,satin,false)
  const legs=[false,true].map(a=>batch('Pantaloni e scarpe',lower(a),n*2,cast,satin,false))
- const pins=batch('Puntali',new T.CylinderGeometry(.006,.006,1,6),n,stage,warm,false)
+ const lowStrings=players.filter(p=>p.role==='bass'||p.role==='cello')
+ const pins=batch('Puntali',new T.CylinderGeometry(.006,.006,1,6),lowStrings.length*8,stage,warm,false)
  const alloy=windFinish(),skinY=drumScale*headHeight
  const percussion=batch('Timpani',wind('drum',high),4,stage,alloy,false)
  for(const p of players){
@@ -749,7 +751,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  // Use one existing batch for all contacts. Put permanent objects first so
  // an empty-house tour can hide the performers by changing the count alone.
  const fixtures=desks.count*(1+tripod.length)+percussion.count*(1+kettleFeet.length)+pins.count+pianoFeet.length+2
- const seats=batch('Ombra di contatto',new T.PlaneGeometry(1,1).rotateX(-PI/2),n*3+fixtures,stage,contact(scene),false)
+ const seats=batch('Ombra di contatto',new T.PlaneGeometry(1,1).rotateX(-PI/2),n*3+fixtures+receivers,stage,contact(scene),false)
  const footprint=new T.Matrix4()
  function shade(space:T.Matrix4,x:number,z:number,width:number,depth=width){
   place(seats,space,x,.004,z,0,0,0,width,1,depth)
@@ -774,6 +776,33 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  shade(casework,.495,0,1.48,1.82);shade(casework,1.65,-.205,2.38,1.22)
  for(const [x,z] of pianoFeet)shade(casework,x,z,.32)
  for(const {space,lift} of players)if(!lift)shade(space,0,.07,1.04,1.1)
+ stageShadows(seats,cast,high,players,desks,percussion,casework)
+ // In an empty-house tour the low strings lean on a padded rack. Reuse
+ // the endpin cylinders. Leave every rack outside the concert draw range.
+ const bare=pins.count,stowed=new Map<number,{body:T.Matrix4;hook:T.Vector3}>()
+ for(const {space,index,lift} of lowStrings){
+  const scale=lift?1.46:1,z=lift?.314:.418,pin=lift?.562:.219
+  const angle=-.08,depth=.065*scale+.015
+  const y=pin-.008+.37*scale*cos(angle),cz=z+.37*scale*sin(angle)
+  const support=cz-depth*cos(angle),bar=y+depth*sin(angle)
+  const x=-.295*scale,h=Math.max(.82,bar+.173)
+  const body=new T.Matrix4().makeRotationX(angle).setPosition(0,y,cz).premultiply(space)
+  body.scale(new T.Vector3(scale,scale,scale))
+  const hook=new T.Vector3(x+.035,h+.048,support-.0068)
+  stowed.set(index,{body,hook})
+  const r=lift?.222:.166
+  place(pins,space,0,.009,z,0,0,0,r/.006,.018,r/.006,ink)
+  place(pins,space,0,bar/2,support,0,0,0,2,bar,2,ink)
+  place(pins,space,x*.5,bar,support,0,0,PI/2,1.3,-x,1.3,ink)
+  place(pins,space,0,bar,support,0,0,PI/2,2.5,.176*scale,2.5,0x453531)
+  place(pins,space,x,(bar+h)/2,support,0,0,0,1.4,h-bar,1.4,ink)
+  place(pins,space,x+.023,h,support,0,0,PI/2,.67,.046,.67,brass)
+  place(pins,space,x+.046,h+.005,support,0,0,0,.65,.017,.65,brass)
+ }
+ const racks=pins.count
+ // Fit the static bounds with all hooks extended before a concert can
+ // cache a smaller sphere for just the twelve exposed endpins.
+ pins.computeBoundingSphere()
  const empty=seats.count
  for(const {space,lift} of players)if(lift)shade(space,0,.02,.72,.68)
  for(const {space,lift,role} of players)for(const s of [-1,1]){
@@ -874,6 +903,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
   flavio(cue,age,voice,timbre)
   cast.visible=visible
   seats.count=visible?occupied:empty
+  pins.count=visible?bare:racks
   const returning=phase==='resolve'
   const alarm=phase==='alarm',playing=phase==='concert'||returning&&age>=codaStart
   const frozen=phase==='stand'||phase==='centre'||alarm
@@ -898,8 +928,16 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
    const lead=role==='maestro',keys=role==='piano',drum=role==='drum'
    const low=role==='cello'||role==='bass',bow=low||role==='violin'
    if(!visible){
-    // Empty-house tour. Small instruments rest on their seats, bows lie
-    // alongside the fingerboard and the mallets sit on the drum skins.
+    // Small instruments rest on their seats. Hang the large bows by
+    // the frog and let the mallets sit on the drum skins.
+    if(low){
+     const {body,hook}=stowed.get(index)!
+     mount.copy(body)
+     if(index===0)stringsAt(.5,0,0)
+     put(index===0?principal:strings,body)
+     place(bows,space,hook.x,hook.y,hook.z,0,0,-PI/2)
+     continue
+    }
     if(role==='violin'){
      place(strings,space,0,.499,.038,-PI/2,PI-.58,0,.466,.466,.466)
      place(bows,space,-.208,.48,-.093,-PI/2,0,-.644)
@@ -998,11 +1036,6 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
     const stroke=cos(strokeAngle)
     const rest=!low&&returning?1-ease(beat,21.64,22):0
     const travel=.298+.145*stroke*energy*(1-rest)*(reduced?.44:1)
-    if(!visible){
-     if(index===0)stringsAt(.5,0,0)
-     place(bows,mount,.032,-.275,.153,0,0,PI/2,1/size,1/size,1/size)
-     continue
-    }
     // Anticipate a string crossing by a small fraction of a beat. Set the
     // hair tangent to the bridge crown and keep it there through reversals.
     const line=low?undefined:trebleLines[index===1?0:index===4?1:index%3]

@@ -99,55 +99,101 @@ export function deskHead(style:number,tone:number,mane:number,high:boolean){
  return carved(b)
 }
 
-// Sewn panels follow the chest contour. Edge colours model satin catches
-// and pressed folds without a separate material or a second cloth layer.
+// The shirt and the inside edge of the satin roll follow exactly the same
+// seam. A shared, turned collar closes the gap around a moving neck.
 export function concertCoat(high:boolean){
  const b=new Plate(),n=high?12:10
- b.shell([[.392,.103,.08],[.438,.183,.134],[.599,.157,.115],[.797,.146,.114,.01],
-  [.894,.195,.114,.02],[.968,.213,.088,.012],[1.025,.082,.07]],0x26232a,0,n)
+ // Spend one hidden waist loop on the collar instead of stacking cloth.
+ b.shell([[.392,.103,.08],[.438,.183,.134],[.79,.146,.114,.01],
+  [.894,.195,.114,.02],[.968,.213,.088,.012],[1.023,.085,.075,.006]],0x26232a,0,n)
  const xyz:number[]=[],tri:number[]=[],colors:number[]=[],tint=new T.Color()
- // Each row gives the inside and outside edges, from waist to collar.
- function panel(s:number,rows:number[][]){
-  rows.forEach(([x,y,z,inner,u,v,w,outer],i)=>{
-   const a=xyz.length/3
-   xyz.push(s*x,y,z,s*u,v,w)
-   tint.setHex(inner).toArray(colors,colors.length)
-   tint.setHex(outer).toArray(colors,colors.length)
-   if(i)tri.push(...(s>0?[a-2,a-1,a,a-1,a+1,a]:[a-2,a,a-1,a-1,a,a+1]))
-  })
+ function stitch(s:number,a:number,b:number,c:number){
+  if(s>0)tri.push(a,b,c)
+  else tri.push(a,c,b)
  }
+ function point(s:number,[x,y,z]:number[],color:number){
+  const i=xyz.length/3
+  xyz.push(s*x,y,z)
+  tint.setHex(color).toArray(colors,3*i)
+  return i
+ }
+ function cloth(s:number,rows:number[][][]){
+  const n=rows[0].length,start=xyz.length/3
+  for(const [j,row] of rows.entries())for(const [i,p] of row.entries()){
+   const a=point(s,p,p[3])
+   if(j&&i){
+    stitch(s,a-n-1,a-n,a-1)
+    stitch(s,a-n,a,a-1)
+   }
+  }
+  return start
+ }
+ // Height, shirt centre, seam, and outer edge of the shawl lapel.
+ const chest=[
+  [.757,.13,.004,.129,.019,.768,.127],
+  [.878,.145,.051,.134,.097,.87,.115],
+  [.936,.135,.073,.118,.145,.925,.097],
+  [.977,.128,.077,.111,.134,.979,.086],
+  [1.015,.115,.066,.085,.092,1.016,.053]
+ ]
+ const collar=[
+  [0,1.015,.115,0,1.029,.114],[.066,1.015,.088,.062,1.038,.087],
+  [.082,1.015,.015,.081,1.044,.018],[.058,1.015,-.05,.057,1.045,-.046],
+  [0,1.015,-.074,0,1.046,-.066]
+ ]
  for(const s of [-1,1]){
-  panel(s,[
-   [0,.761,.129,0xe6d6c6,.004,.76,.128,0xa79486],
-   [0,.879,.142,0xffefda,.048,.883,.133,0xd4bda9],
-   [0,.957,.128,0xf8e8d8,.079,.962,.107,0xc0ad9b],
-   [0,1.015,.099,0xe2cbb8,.07,1.016,.081,0xfff0da]])
-  panel(s,[
-   [.003,.748,.131,0x35323b,.018,.761,.128,0x1e1b24],
-   [.05,.88,.136,0x47424b,.099,.875,.118,0x2a2631],
-   [.074,.939,.121,0x494553,.133,.922,.104,0x32313f],
-   [.08,.95,.118,0x36323c,.102,.946,.103,0x25212b],
-   [.079,.956,.117,0x4e4951,.148,.971,.085,0x322d37],
-   [.061,1.014,.096,0x3c3942,.088,1.019,.062,0x252431]])
-  panel(s,[
-   [.044,.929,.137,0xbaa99c,.047,.934,.135,0xddcdb9],
-   [.005,.977,.131,0xcbb7a5,.086,.98,.109,0xfff0dd],
-   [.004,1.005,.117,0xfff2dd,.066,1.025,.071,0xf0dfcd]])
-  panel(s,[
-   [.003,.943,.146,0x17151e,.051,.932,.141,0x211c29],
-   [.002,.957,.149,0x292635,.055,.952,.147,0x40394a],
-   [.003,.961,.15,0x201e27,.054,.959,.145,0x24212c],
-   [.003,.97,.146,0x282630,.05,.977,.133,0x383440]])
+  cloth(s,chest.map(([y,front,x,z],i)=>[
+   [0,y,front,i===1?0xffefda:i===3?0xc2a993:0xe4cdb9],
+   [x,y,z,i===4?0xf5dfcc:0xbba18b]
+  ]))
+  // A narrow curved welt catches the light above the dark cloth.
+  const satin=chest.map(([y,,x,z,u,v,w],i)=>[
+   [x,y,z,0x211e29],
+   [x+.31*(u-x),y+.31*(v-y),z+.31*(w-z)+(i===0?.003:.012),i===2?0x575360:0x44404c],
+   [u,v,w,0x211f28]
+  ])
+  satin.push([[.062,1.038,.087,0x211e29],[.073,1.037,.071,0x393843],[.09,1.034,.015,0x211f28]])
+  cloth(s,satin)
+  const fold=cloth(s,collar.map(([x,y,z,u,v,w],i)=>[
+   [u,v,w,0xfff0de],[x,y,z,i<2?0xd4bca7:0xba9d85]
+  ]))
+  // Turn the collar in towards the throat rather than leaving a dark hole.
+  const inside=point(s,[0,1.009,.015],0x72594b)
+  for(let i=0;i<4;i++)stitch(s,fold+2*i,fold+2*i+2,inside)
+  cloth(s,[
+   [[.033,.939,.145,0xb6967a],[.04,.946,.142,0xdac6af]],
+   [[.003,1.015,.116,0xe6cbb2],[.066,1.015,.088,0xfff3e5]]
+  ])
+  // Two folded wings gather into a raised knot.
+  cloth(s,[
+   [[.006,.946,.151,0x1b1823],[.052,.935,.142,0x231f28]],
+   [[.004,.958,.155,0x302a3a],[.054,.953,.15,0x413846]],
+   [[.004,.961,.154,0x16141c],[.054,.958,.144,0x1e1b23]],
+   [[.006,.968,.149,0x322c37],[.05,.976,.134,0x423d49]]
+  ])
  }
- panel(-1,[
-  [.09,.862,.124,0xb7a592,.15,.861,.089,0xc7b4a1],
-  [.096,.879,.123,0xffefda,.146,.87,.094,0xe6d8cb]])
- panel(-1,[
-  [.084,.854,.125,0x28242e,.157,.852,.086,0x2a2731],
-  [.084,.865,.127,0x48424d,.157,.863,.09,0x3b3740]])
+ cloth(-1,[
+  [[.101,.862,.118,0xb7a592],[.15,.861,.089,0xc7b4a1]],
+  [[.107,.877,.114,0xffefda],[.145,.871,.094,0xe6d8cb]]
+ ])
+ cloth(-1,[
+  [[.096,.854,.121,0x28242e],[.157,.852,.086,0x2a2731]],
+  [[.096,.865,.123,0x48424d],[.157,.863,.09,0x3b3740]]
+ ])
+ cloth(1,[
+  [[-.009,.945,.156,0x18161e],[.009,.945,.156,0x18161e]],
+  [[-.01,.96,.16,0x393542],[.01,.96,.16,0x302a38]],
+  [[-.009,.971,.154,0x25212b],[.009,.971,.154,0x1a1722]]
+ ])
+ for(const [y,z] of [[.675,.127],[.732,.129],[.795,.137],[.844,.146],[.889,.148]]){
+  const start=xyz.length/3
+  const facets=y<.77?5:4
+  for(let i=0;i<facets;i++){
+   const a=2*PI*i/facets
+   point(1,[.0048*cos(a),y+.0048*sin(a),z],y<.77?0xb39568:0x493b37)
+   if(i>1)tri.push(start,start+i-1,start+i)
+  }
+ }
  surface(b,xyz,tri,colors)
- b.box(0,.957,.149,.019,.024,.009,0x282430)
- for(const [y,z] of [[.675,.123],[.732,.126],[.795,.137],[.844,.143],[.889,.145]])
-  b.put(new T.CircleGeometry(.0048,6),y<.77?0xb39568:0x493b37,0,0,y,z)
  return carved(b)
 }

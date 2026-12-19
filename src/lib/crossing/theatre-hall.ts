@@ -71,12 +71,29 @@ function lantern(high:boolean){
 
 // Bake the amber cone, off-centre grazing falloff and moulding reveals once.
 // One opaque plaster layer replaces the stack of additive light cards.
-function acousticShell(high:boolean){
+const veneer=new Map<boolean,Uint8Array>()
+export function* paintShell(high:boolean):Generator<void,Uint8Array>{
+ const prior=veneer.get(high)
+ if(prior)return prior
  const w=high?128:64,h=w*4,pixels=new Uint8ClampedArray(4*w*h)
  const {exp,min,max,sqrt}=Math
+ const smooth=T.MathUtils.smoothstep
+ // One shared marquetry panel. Keep both inlays inside the column
+ // footprints so the woodwork also reads from the stalls. Work in
+ // fractions of a half-width, allowing for the 8.73 m vertical span.
+ const grain=new Float32Array(w),groove=new Float32Array(w)
+ for(let i=0;i<w;i++){
+  const u=(i+.5)/w*2-1
+  grain[i]=.032*sin(43*u)+.026*sin(77*u+.12)+.024*cos(26*u)
+  groove[i]=.048*sin(PI*13*u)-.122*max(0,cos(PI*13*u))**8
+ }
  let seed=1903
  for(let j=0;j<h;j++){
   const y=(j+.5)/h
+  const drift=.016*sin(14*y)+.007*cos(23*y)
+  const cut=max(y-.803,.146-y,0)*7.69
+  const bead=.5+.5*cos(y*tau*55)
+  const slope=.94+.15*smooth(y,.08,.23)-.16*smooth(y,.73,.96)
   for(let i=0;i<w;i++){
    const x=(i+.5)/w*2-1,u=abs(x),k=(j*w+i)*4
    const arch=.832+.115*sqrt(max(0,1-(u/.87)**2))
@@ -84,18 +101,46 @@ function acousticShell(high:boolean){
    const penumbra=.6+.4*T.MathUtils.smoothstep(inset,-.016,.031)
    const relief=inset<-.008?.69:inset<-.004?1.27:inset<.002?.54:inset<.007?1.09:1
    const feather=.4+.6*T.MathUtils.smoothstep(y,.028,.14)
-   const shade=penumbra*relief*feather*(1-.46*y)
+   const insetArc=cut?sqrt(x*x+cut*cut):u
+   const d=.624-insetArc
+   const bevel=smooth(d,-.053,-.03)*(1-smooth(d,-.03,-.01))
+   const flute=groove[i]*smooth(d,.012,.09)
+   const wood=grain[i]+.031*sin(71*(u+drift)+2*cos(16*u))
+   const shade=penumbra*relief*feather*(1-.46*y)*slope*
+    (.924+wood+flute-.29*bevel-.18*(1-smooth(d,-.14,-.046)))
    const beam=(x-.062*y)/(.19+1.23*y)
    const light=exp(-beam*beam-((y-.184)**2)*7.3)*shade
    const flame=exp(-x*x*18-((y-.121)**2)*76)
    const dust=((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296-.5)*8
-   pixels[k]=171*shade+191*light+53*flame+dust
-   pixels[k+1]=58*shade+129*light+79*flame+dust
-   pixels[k+2]=41*shade+63*light+58*flame+dust
+   // A narrow brass fillet with pins and a sunburst inside each arch.
+   const rim=(1-smooth(abs(d),.009,.029))*(.61+.28*bead)
+   const lip=.47*(1-smooth(abs(d-.064),0,.017))
+   let gilt=max(rim,lip)
+   if(cut>0&&insetArc<.56){
+    const fan=cos(17*Math.atan2(x,cut))
+    const ribs=smooth(fan,.24,.92)*(1-smooth(insetArc,.286,.55))
+    gilt=max(gilt,.41*ribs,.71*(1-smooth(abs(insetArc-.13),0,.04)))
+   }
+   const trim=gilt*(.83+.35*light-.21*y)
+   pixels[k]=(171*shade+179*light+44*flame)*(1-.66*gilt)+222*trim+dust
+   pixels[k+1]=(58*shade+115*light+64*flame)*(1-.63*gilt)+158*trim+dust
+   pixels[k+2]=(41*shade+59*light+47*flame)*(1-.56*gilt)+73*trim+dust
    pixels[k+3]=255
   }
+  // Share the opening's time budget with the audience and the geometry.
+  if((j+1)%32===0)yield
  }
- const map=new T.DataTexture(new Uint8Array(pixels.buffer),w,h)
+ const baked=new Uint8Array(pixels.buffer)
+ veneer.set(high,baked)
+ return baked
+}
+
+function acousticShell(high:boolean){
+ const steps=paintShell(high)
+ let result=steps.next()
+ while(!result.done)result=steps.next()
+ const w=high?128:64
+ const map=new T.DataTexture(result.value,w,w*4)
  map.name='IX · Conchiglia acustica';map.colorSpace=T.SRGBColorSpace
  map.generateMipmaps=true;map.minFilter=T.LinearMipMapLinearFilter;map.magFilter=T.LinearFilter;map.needsUpdate=true
  return map

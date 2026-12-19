@@ -3,7 +3,7 @@ import * as T from 'three'
 import type {World,Level,Frame} from './api'
 import {theatreFront,theatreDoors} from './bari-map'
 import {theatrePlaza} from './theatre-plaza'
-import {theatreHall} from './theatre-hall'
+import {theatreHall,paintShell} from './theatre-hall'
 import {foyer} from './theatre-foyer'
 import {theatreAudience} from './theatre-audience'
 import {paintAudience} from './theatre-sitters'
@@ -98,6 +98,7 @@ export function create(w:World,resume?:unknown):Level{
   theatreFront(outside,high)
   theatrePlaza(outside,high)
   yield
+  yield* paintShell(high)
   openingGroup(()=>{hall=theatreHall(scene,high)});yield
   openingGroup(()=>{lobby=foyer(scene,high)});yield
   const portraits=yield* paintAudience(high)
