@@ -90,12 +90,28 @@ async function open(chapter,won=false){
   assert.equal(await page.locator('.cr-ui:not([hidden])').count(),1)
   if(quiet){
    assert(await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches))
+   const cdp=await page.context().newCDPSession(page)
+   const insets={top:0,bottom:21,left:59,right:59}
+   await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets})
    await page.setViewportSize({width:837,height:412})
    await page.waitForFunction(()=>Array.from(document.querySelectorAll('canvas')).some(c=>{
     const r=c.getBoundingClientRect()
     return r.width>=innerWidth-1&&r.height>=innerHeight-1&&Math.abs(c.width/c.height-innerWidth/innerHeight)<.04
    }))
    assert.equal(await page.locator('.cr-ui:visible').count(),1)
+   const clipped=await page.evaluate(({left,right,top,bottom})=>{
+    const controls=document.querySelectorAll('.cr-nav,.cr-pad,.cr-actions button,.cr-header,.ix-clock,.cr-caption')
+    const errors=Array.from(controls).filter(el=>{
+     const r=el.getBoundingClientRect()
+     return r.width&&r.height&&(r.left<left||r.right>innerWidth-right||r.top<top||r.bottom>innerHeight-bottom)
+    }).map(el=>el.className)
+    const text=document.querySelector('.cr-caption').getBoundingClientRect()
+    const skip=document.querySelector('.cr-skip').getBoundingClientRect()
+    if(text.height&&skip.height&&text.left<skip.right&&text.right>skip.left&&text.bottom>skip.top&&text.top<skip.bottom)
+     errors.push('caption covers skip')
+    return errors
+   },insets)
+   assert.deepEqual(clipped,[],chapter+' landscape inset, controls outside '+clipped)
   }
   if(evidence)await page.screenshot({path:evidence+'/chapter-'+chapter+'.jpg',quality:90})
   console.log('PASS ·',chapter,chapters[chapter].key,'HUD and audio signal')

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {BariLight,lightStreet} from './bari-light.ts'
 import {casements} from './theatre-casements.ts'
+import {sconces} from './theatre-sconces.ts'
 
 // Geographic layer in public/bari/bari.json, © OpenStreetMap contributors (ODbL).
 // X east, Z south. Footprints use decimetres, route and elevations use metres.
@@ -535,12 +536,7 @@ function theatre(a:Atelier,data?:Data,daylight={value:1}){
   }
   a.text('T E A T R O   P E T R U Z Z E L L I',0,19.4,.614,17.39,1.411,'#392b19','#e0c495')
   put('ring',0xe8c08f,0,24.459,1.01,2.432,2.432,3,'metal')
-  for(const side of [-1,1])for(let i=0;i<=3;i++){
-    const bx=side*(1.63+i*2.983)
-    put('box',iron,bx,5.33,1.22,.087,.09,1.21,'metal')
-    put('ball',sun,bx,5.63,1.78,.372,.573,.372,'glow')
-    put('cone',iron,bx,5.984,1.78,.481,.179,.481,'metal')
-  }
+  sconces(a.root,a.local,a.high,daylight,(x,y,z)=>put('box',0x755139,x,y,z,.221,.324,.086,'metal'))
 }
 
 function masonry(){
