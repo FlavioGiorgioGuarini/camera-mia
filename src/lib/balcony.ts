@@ -87,7 +87,7 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
  const abyss=secret(dialog,ui,fish,hint,reduced,light,()=>{
   arrived=2.45;index=-1;turn=lean=yaw=pitch=0
   hint.textContent=look;readout.textContent='';fish.textContent=cast
- },()=>engaged('lamp'))
+ },()=>engaged('lamp'),frame)
  function change(id:string){act(id);touchSound(id,engaged(id),148)}
  function enter(){
   if(!ui.hidden)return

@@ -70,10 +70,15 @@ for(const lang of ['it','en','fr','pt-BR','es','ja','zh-Hans','ar','he','ko','sw
   assert.equal(play.visible.size,12)
   const count=stage.updates
   chosen.emit(0xe0,127,127)
-  assert.equal(stage.updates-count,id==='lx'?0:1,'manager pitch changes must redraw once')
+  assert.equal(stage.updates-count,1,'manager pitch or physical wheel changes must redraw once')
+  if(id==='lx'){
+   assert.equal(stage.cc.get(128),1,'global LX wheel must move even with no global notes')
+   assert([...play.active.values()].every(t=>t.bend===0),'other LX channels keep their own pitch')
+  }
   chosen.state='disconnected';sync()
   assert.equal(status.at(-1),'missing')
   assert.equal(chosen.closes,1)
+  if(id==='lx')assert.equal(stage.cc.get(128),.5,'wheel recentres on disconnect')
   assert(!play.visible.size&&!listeners(chosen))
   assert.equal(selector.value,'')
   assert.equal(selector.options[0].text,copy.waiting)

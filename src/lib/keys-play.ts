@@ -12,6 +12,7 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
  let hw:AbortController|undefined,batching=false,dirty=false
  let mapping:readonly number[]=lxPads[0]
  let split=false,layer=false,point:number=lxZones.splitNote,secondary=1
+ let localBend=.5
  const doubled=new Set<string>()
  const active=new Map<string,Tone>(),pads=new Map<string,number>(),controls=stage?.cc??new Map<number,number>()
  const visible=stage?.active??new Map<number,number>()
@@ -43,6 +44,14 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
   display(names.slice(-4).join(' · '))
  }
  const notes:Notes={
+  wheel(channel,bend){
+   // The global LX wheel drives the visual model. The decoder already
+   // bends its own channel, independently of any virtual notes.
+   if(id==='lx'&&channel===lxZones.globalChannel-1){
+    controls.set(128,(bend+1)*.5)
+    refresh()
+   }
+  },
   batch(apply){
    // The MPE master wheel can update every voice in a single packet.
    // Apply all audio changes immediately and draw the final chord once.
@@ -103,6 +112,7 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
   // The decoder already applies physical All Notes Off and All Sound Off
   // per channel, so they must not also panic the other zones.
   if(id==='lx'&&cc!==128&&(!physical||![7,11,74,120,123].includes(cc)))synth?.send({type:'cc',cc,value})
+  if(cc===128)localBend=value
   if(cc===128||id==='rise'){
    for(const [name,tone] of active)if(!name.startsWith('m')){
     if(cc===128)tone.bend=(value-.5)*4
@@ -115,7 +125,7 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
   display((cc===128?'PB':'CC '+cc)+' / '+Math.round(value*127))
  }
  function silence(){
-  synth?.panic();active.clear();pads.clear();doubled.clear();controls.set(128,.5);refresh()
+  synth?.panic();active.clear();pads.clear();doubled.clear();localBend=.5;controls.set(128,.5);refresh()
  }
  function padMap(index:number){
   if(dead||id!=='lx'||!Number.isInteger(index)||!lxPads[index]||mapping===lxPads[index])return
@@ -136,7 +146,7 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
    slide=controls.get(114)??controls.get(109)??slide
    pressure=controls.get(111)??pressure
   }
-  const tone={key:pad?mapping[pad-1]:key+offset,velocity,pressure,bend:id==='lx'?((controls.get(128)??.5)-.5)*4:((controls.get(113)??.5)-.5)*2,slide,gain:1}
+  const tone={key:pad?mapping[pad-1]:key+offset,velocity,pressure,bend:id==='lx'?(localBend-.5)*4:((controls.get(113)??.5)-.5)*2,slide,gain:1}
   notes.on(name,tone)
   return tone
  }

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {profiles} from '../src/lib/profiles.ts'
 import {keysCopy} from '../src/lib/keys-copy.ts'
+import {controlsFor,surface} from '../src/lib/keys-controls.ts'
 
 const stub={
  './pad-status':'export function padStatus(){} export function setPadTelemetry(){}',
@@ -112,9 +113,56 @@ const sounding=()=>[...stage.active.keys()].sort((a,b)=>a-b)
 const locales=['it','en','fr','pt-BR','es','ja','zh-Hans','ar','he','ko','sw','pl','ru','uk']
 assert.equal(new Set(locales.map(l=>keysCopy(l).navigate)).size,14)
 const close=keysCard(body,'it','m',false,()=>undefined)
+const picker=body.querySelector('.kl-cc-pick'),amount=body.querySelector('.kl-cc-value')
+const canvas=stage.canvas
+canvas.clientWidth=720;canvas.clientHeight=270;canvas.setPointerCapture=()=>{}
+let hit
+stage.pick=()=>hit
+const pointer=(type,x=0,y=0,pointerType='touch')=>canvas.dispatchEvent(Object.assign(new Event(type,{cancelable:true}),{
+ pointerId:3,button:0,pointerType,clientX:x,clientY:y
+}))
+const near=(actual,expected)=>assert(Math.abs(actual-expected)<1e-8,actual+' vs '+expected)
 studioPad(()=>undefined)
 for(const [device,p] of Object.entries(profiles)){
  body.querySelectorAll('button').find(b=>b.dataset.device===device).click()
+ assert.equal(picker.options.length,device==='m'?0:device==='rise'?5:19)
+ if(device==='rise'){
+  for(const cc of [107,109,111]){
+   hit={cc,kind:'slider',...surface(device,'slider',{x:0,z:-7.8},1,2)}
+   pointer('pointerdown');near(stage.cc.get(cc),.75)
+   pointer('pointermove',0,23);near(stage.cc.get(cc),.5)
+   pointer('pointerup')
+  }
+  hit={cc:113,ccY:114,kind:'xy',...surface(device,'xy',{x:0,z:0},2,2)}
+  pointer('pointerdown')
+  pointer('pointermove',29,22)
+  near(stage.cc.get(113),.75);near(stage.cc.get(114),.25)
+  pointer('pointerup')
+ }
+ if(device==='lx'){
+  for(const [i,c] of controlsFor(device).entries()){
+   const kind=i<9?'slider':i<17?'knob':'wheel'
+   hit={cc:c.cc,kind,...surface(device,kind,{x:0,z:0},1,1)}
+   const span=hit.spanY??100
+   const before=stage.cc.get(c.cc)
+   pointer('pointerdown',0,0,'mouse')
+   pointer('pointermove',3,0,'mouse')
+   assert.equal(stage.cc.get(c.cc),before,'zero vertical travel')
+   pointer('pointermove',3,-.05*span,'mouse')
+   near(stage.cc.get(c.cc),c.rest+.05)
+   assert.equal(picker.selectedIndex,i)
+   pointer('pointercancel')
+   if(c.cc===128)near(stage.cc.get(128),.5)
+  }
+ }
+ for(const [i,c] of controlsFor(device).entries()){
+  picker.selectedIndex=i;picker.onchange()
+  amount.value='53';amount.oninput()
+  near(stage.cc.get(c.cc),53/Number(amount.max))
+  assert(amount.attrs['aria-label'].includes(c.cc===128?'PB':'CC '+c.cc))
+  amount.dispatchEvent(new Event('keyup'))
+  if(c.cc===128)near(stage.cc.get(128),.5)
+ }
  assert.equal(notes().length,p.keyCount)
  assert.equal(selected().length,1)
  selected()[0].focus()
@@ -147,6 +195,26 @@ for(const [device,p] of Object.entries(profiles)){
 }
 button(keysCopy('it').connect).click()
 await new Promise(resolve=>setImmediate(resolve))
+picker.selectedIndex=0;picker.onchange()
+midi(0xb0,73,109)
+assert.equal(amount.value,'109')
+hit={cc:73,kind:'slider',spanY:127}
+pointer('pointerdown');pointer('pointermove',0,4)
+near(stage.cc.get(73),105/127);assert.equal(amount.value,'105')
+pointer('pointerup')
+picker.selectedIndex=18;picker.onchange()
+for(const [lo,hi,value] of [[0,0,0],[0,64,.5],[127,127,1]]){
+ midi(0xe0,lo,hi)
+ near(stage.cc.get(128),value)
+ assert.equal(+amount.value,value*128)
+}
+midi(0xe1,0,0)
+near(stage.cc.get(128),1)
+amount.dispatchEvent(new Event('blur'))
+near(stage.cc.get(128),1)
+midi(0xb0,121,0)
+near(stage.cc.get(128),.5)
+console.log('PASS · 19 LX controls, 5 RISE axes, touch, mouse, native ranges, pitch return and MIDI takeover')
 midi(0x90,66,100)
 down('a','KeyA')
 frame([0])

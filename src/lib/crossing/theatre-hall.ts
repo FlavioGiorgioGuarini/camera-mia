@@ -140,9 +140,13 @@ export function theatreHall(scene:T.Scene,high:boolean){
  }
  // Shape the pleats and their gold piping together. The wings share the
  // existing two batches, even on the first tier and in the double canopy.
- const folds=high?28:16
  const hem=(u:number)=>2.55-.27*Math.pow(abs(cos(u*PI)),4)-.083*(1-cos(u*4*PI))
  const flute=(u:number)=>.5+.5*cos(tau*(high?7:4)*u)
+ // On the light tier, reuse the triangles from nearly straight hem
+ // segments for the ties. Keep all crests, troughs and silhouette turns.
+ const knots=Array.from({length:high?29:17},(_,i)=>i/(high?28:16))
+  .filter((u,i)=>high||i%2===0||abs(hem(u)-.5*(hem(u-1/16)+hem(u+1/16)))>.007)
+ const folds=knots.length-1,knot=(u:number)=>knots[Math.round(u*folds)]
  const cloth=(n:number,m:number,shape:(u:number,v:number)=>Point,shade:(u:number,v:number)=>number)=>{
   const g=surface(n,m,shape),tints=new Float32Array((n+1)*(m+1)*3)
   for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
@@ -151,18 +155,27 @@ export function theatreHall(scene:T.Scene,high:boolean){
   }
   return g.setAttribute('color',new T.BufferAttribute(tints,3))
  }
- const panels=[cloth(folds,1,(u,v)=>[u-.5,v?2.767:hem(u),-.057*flute(u)*(1-.32*v),u*2,v*.42],
-  (u,v)=>(.73+.62*flute(u))*(1-.46*v))]
- const trim=[surface(folds,1,(u,v)=>[u-.5,hem(u)-.022+.033*v,-.057*flute(u)])]
+ const panels=[cloth(folds,1,(t,v)=>{
+  const u=knot(t)
+  return [u-.5,v?2.77:hem(u),-.057*flute(u)*(1-.32*v),u*2,v*.42]
+ },(t,v)=>(.73+.62*flute(knot(t)))*(1-.46*v))]
+ const trim=[surface(folds,1,(t,v)=>{
+  const u=knot(t)
+  return [u-.5,hem(u)-.023+.043*v,-.057*flute(u)]
+ })]
  for(const side of [-1,1]){
   const wing=(u:number,v:number):Point=>[
    side*(.478-u*(.038+.064*v*v)),.968+1.516*v,
    .078-.038*v+.021*cos(u*4*PI),u*.28,v
   ]
-  panels.push(cloth(high?8:4,high?2:1,wing,(u,v)=>(.73-.26*cos(u*4*PI))*(1-.29*v)))
-  trim.push(surface(high?4:1,1,(u,v)=>{
-   const [x,y,z]=wing(u,.379+.026*v)
-   return [x,y-.025*sin(PI*u),z-.021]
+  const rows=high?2:1
+  panels.push(cloth(high?8:4,rows,wing,(u,v)=>(.73-.26*cos(u*4*PI))*(1-.29*v)))
+  // Follow each fold at the cut of the actual cloth. A straight tie
+  // disappears into both valleys on the lower tessellation.
+  trim.push(surface(4,1,(u,v)=>{
+   const h=(.376+.035*v-.016*sin(PI*u))*rows
+   const [x,y,z]=wing(u,0),[a,b,c]=wing(u,1/rows)
+   return [x+(a-x)*h,y+(b-y)*h,z+(c-z)*h-.011]
   }))
  }
  const arch=mergeGeometries(panels),piping=mergeGeometries(trim)
@@ -219,8 +232,9 @@ export function theatreHall(scene:T.Scene,high:boolean){
  place(floor,parquet,0xd7beba,0,0,0)
  tier(ribbon(11,-.23,14.07,-.23),gallery.ceilingPanel,white,1,8)
  tier(ribbon(11,0,14.07,0),gallery.boards,white)
- rail(11.13,-.23,11.13,.91,wine,velvet)
- rail(11,-.23,11.13,-.23,brass)
+ // The coffered ceiling already closes the underside to r=11. Avoid
+ // laying a second, coplanar strip of metal over its front edge.
+ rail(11.13,0,11.13,.91,wine,velvet)
  rail(11,-.23,11,-.12,umber)
  rail(11,-.12,10.93,-.068,gold)
  rail(10.93,-.068,10.93,.032,ivory)
@@ -289,11 +303,14 @@ export function theatreHall(scene:T.Scene,high:boolean){
   for(let i=0;i<=19;i++){
    at(i,11,y)
    if(i>0&&i<19){
-    box(i%2?wine:0x711527,0,1.36,.7,.14,2.72,1.1,velvet)
-    box(brass,0,1.36,1.26,.152,2.72,.035,gilt)
+    box(i%2?wine:0x711527,0,1.385,.7,.14,2.77,1.1,velvet)
+    box(brass,0,1.385,1.26,.152,2.77,.035,gilt)
     place(shaft,gallery.shaft,white,0,1.76,.069,.154,1.78,.154)
-    for(const dy of [1.01,2.406])place(bevel,gilt,gold,0,dy,.069,.237,.17,.237)
-    box(gold,0,2.54,.069,.27,.11,.271,gilt)
+    // A flared capital carries the gilded abacus up to the soffit.
+    // Cover the open cylinder at both ends, including the curved bays.
+    place(bevel,gilt,gold,0,1.01,.069,.237,.17,.237)
+    place(bevel,gilt,brass,0,2.496,.069,.337,.235,.337,0,0,PI)
+    box(gold,0,2.687,.069,.386,.166,.349,gilt)
     box(brass,0,.936,.069,.235,.093,.239,gilt)
    }
    place(ball,gilt,brass,0,.394,-.082,.275,.355,.193)

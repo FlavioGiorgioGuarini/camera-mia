@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {lxPads,lxPresets,profiles as instruments} from './profiles.ts';
+import {lxFaderRest,lxKnobRest} from './keys-controls.ts';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // Millimetres. Project the top photo onto the documented 1276 × 279 mm footprint.
@@ -316,7 +317,6 @@ export function buildLX() {
     return {button,face};
   });
   const lamp = [red,green,red,amber,green,green,red,amber,green];
-  const idleFaders = [.14,.39,.47,.74,.92,.72,.54,.32,.13];
   // Small trim shares draw calls. The actual controls remain individually pickable.
   const stripe = new T.InstancedMesh(rounded(13,.8,1,.28),polymer,faders.length);
   const stripes = new T.InstancedMesh(rounded(1.15,.28,6),mark,pots.length);
@@ -332,7 +332,7 @@ export function buildLX() {
     stamp(controls,rounded(16,.85,51, .42),lower,x,66.43,Z(457));
     stamp(controls,rounded(3,1,44,.45),dark,x,66.7,Z(457));
     const grip=place(controls,cap,rubber,x,70.7,Z(457));
-    bind(grip,id,'slider',idleFaders[i],v=>{
+    bind(grip,id,'slider',lxFaderRest[i],v=>{
       grip.position.z=Z(479-44*v);
       stripe.setMatrixAt(i,matrix.makeTranslation(x,73.94,grip.position.z));
       stripe.instanceMatrix.needsUpdate=true;
@@ -352,7 +352,7 @@ export function buildLX() {
     const x=X(u), z=Z(i<4 ? 435:467);
     stamp(controls,cylinder(8.7,1.5),dark,x,66.85,z);
     const knob=place(controls,cylinder(7.8,20.4,7.05),rubber,x,77.7,z);
-    bind(knob,pots[i],'knob',.32,v=>{
+    bind(knob,pots[i],'knob',lxKnobRest,v=>{
       const a = knob.rotation.y = (.5-v)*5.1;
       stripes.setMatrixAt(i,matrix.makeRotationY(a).setPosition(x-3.56*Math.sin(a),87.86,z-3.56*Math.cos(a)));
       ends.setMatrixAt(i,matrix.makeRotationY(a).setPosition(x-7.2*Math.sin(a),84.48,z-7.2*Math.cos(a)));

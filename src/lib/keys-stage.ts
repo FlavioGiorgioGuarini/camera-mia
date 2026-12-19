@@ -3,6 +3,7 @@ import {profiles,type InstrumentId} from './profiles'
 import {buildLX} from './keys-lx'
 import {buildROLI,keywaveNote} from './keys-roli'
 import {inspectorFrame} from './keys-fit.ts'
+import {surface} from './keys-controls.ts'
 
 export type KeysMode='play'|'inspect'|'explode'|'cover'
 const ray=new T.Raycaster()
@@ -110,9 +111,17 @@ export function keysStage(host:HTMLElement,reduced:boolean,caption:string){
    const u=hit.uv?.x??.5,v=hit.uv?.y??.5
    const wave=d.kind==='keywaves'&&id!=='lx'
    const note:number|undefined=wave&&id!=='lx'?keywaveNote(id,u,v):d.midi??d.notes?.[hit.instanceId??-1]
-   if(mode!=='play'||note!==undefined||d.kind||d.octave||d.preset)
+   if(mode!=='play'||note!==undefined||d.kind||d.octave||d.preset){
+    let track:ReturnType<typeof surface>={}
+    if(mode==='play'&&(d.kind==='slider'||d.kind==='xy')){
+     const scale=new T.Vector3().setFromMatrixScale(hit.object.matrixWorld)
+     track=surface(id,d.kind,hit.object.worldToLocal(hit.point.clone()),
+      scale.x*rect.width/(camera.right-camera.left),scale.z*rect.height*Math.sin(pitch)/(camera.top-camera.bottom))
+    }
     return {note,part,kind:d.kind as string|undefined,cc:(d.bend?128:d.cc) as number|undefined,ccY:d.ccY,
-      octave:d.octave,preset:d.preset,pad:d.pad as number|undefined,u,v,wave}
+      octave:d.octave,preset:d.preset,pad:d.pad as number|undefined,u:track.u??u,v:track.v??v,wave,
+      spanX:track.spanX,spanY:track.spanY}
+   }
   }
  }
  return {canvas,active,cc,instrument,view,pick,update,

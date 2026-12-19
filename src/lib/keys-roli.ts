@@ -2,6 +2,7 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { profiles, roliMPE } from './profiles'
+import { ribbon } from './keys-controls.ts'
 
 // Product sizes, landmark ratios and finishes from ROLI's own galleries:
 // https://roli.com/us/product/seaboard-m and https://roli.com/eu/product/seaboard-2
@@ -305,7 +306,7 @@ function controls(g: T.Group, frame: T.Group, id: Model, top: number) {
   disc(g, green, .86, xc, top + .55, 71.4)
   const faders = roliMPE.midiModeExampleCC.map((cc, i) => {
     const fx = x + (i - 1) * 23.5
-    const m = button(fx, -30.8, 15.7, 61.5)
+    const m = button(fx, ribbon.center, 15.7, 61.5)
     m.userData = { kind: 'slider', cc }
     m.name = ['Glide', 'Slide', 'Press'][i]
     decal(g, 9, 7, fx, top + .5, -55.6, ctx => {
@@ -320,7 +321,7 @@ function controls(g: T.Group, frame: T.Group, id: Model, top: number) {
         ctx.lineTo(a * 1.7, 0); ctx.lineTo(a * .7, 1); ctx.stroke()
       }
     })
-    const line = face(g, white, 1.03, 46, fx, top + .58, -27.1)
+    const line = face(g, white, 1.03, ribbon.length, fx, top + .58, ribbon.end-ribbon.length/2)
     const tip = face(g, green, 7, 1.62, fx, top + .61, -27.1)
     line.raycast = tip.raycast = () => {}
     tip.visible = false
@@ -344,12 +345,12 @@ function controls(g: T.Group, frame: T.Group, id: Model, top: number) {
   return (cc: Values) => {
     for (const { cc: number, tip } of faders) {
       tip.visible = cc.has(number)
-      tip.position.z = -4.1 - 46 * (cc.get(number) ?? 0)
+      tip.position.z = ribbon.end - ribbon.length * (cc.get(number) ?? 0)
     }
     const [a, b] = roliMPE.xyCC
     touch.visible = cc.has(a) || cc.has(b)
-    touch.position.x = x + ((cc.get(a) ?? .5) - .5) * 58
-    touch.position.z = 32 - ((cc.get(b) ?? .5) - .5) * 44
+    touch.position.x = x + ((cc.get(a) ?? .5) - .5) * ribbon.width
+    touch.position.z = 32 - ((cc.get(b) ?? .5) - .5) * ribbon.depth
   }
 }
 

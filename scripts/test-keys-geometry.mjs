@@ -4,6 +4,7 @@ import { registerHooks } from 'node:module'
 import * as T from 'three'
 import { profiles, roliMPE, lxPresets, lxPads } from '../src/lib/profiles.ts'
 import { buildLX } from '../src/lib/keys-lx.ts'
+import {controlRest,surface} from '../src/lib/keys-controls.ts'
 import { inspectorFrame } from '../src/lib/keys-fit.ts'
 
 // Resolve the one Vite extensionless import for Node's native TS loader.
@@ -134,6 +135,23 @@ function controls({id,parts,cast,update}) {
       update()
       assert(indicators.every(m => !m.visible))
     }
+    // Cast through the actual lit tips, including the ends of the long
+    // strips. The raised surface's UVs do not describe the active area.
+    for (const node of [...sliders,panel.find(m=>m.userData.kind==='xy')]) {
+      for (const v of [0,.125,.5,.875,1]) {
+        const {cc,ccY,kind}=node.userData
+        const positions=new Map([[cc,ccY?1-v:v]])
+        if(ccY)positions.set(ccY,v)
+        update(empty,positions)
+        const contact=indicators.find(m=>m.visible).getWorldPosition(vec())
+        const hit=cast(contact)
+        assert.equal(hit.object,node)
+        const point=surface(id,kind,node.worldToLocal(hit.point),1,1)
+        near(point.v,v,'RISE contact Y '+cc)
+        if(ccY)near(point.u,1-v,'RISE contact X '+cc)
+      }
+    }
+    update()
     return
   }
   const {faders,buttons,knobs} = lxPresets[0]
@@ -148,6 +166,16 @@ function controls({id,parts,cast,update}) {
       const low = node.matrix.clone()
       update(empty,full(cc))
       assert(!node.matrix.equals(low),kind+' static '+cc)
+      if(kind==='slider'){
+        for(const py of [.2,1,3.8]){
+          const span=surface(id,kind,vec(),py,py).spanY
+          near(span,(low.elements[14]-node.matrix.elements[14])*py,'fader projected travel '+cc)
+        }
+      }
+      if(kind!=='toggle'){
+        update(empty,new Map([[cc,controlRest(id,cc)]]))
+        assert(node.matrix.equals(rest),kind+' mismatch on first move '+cc)
+      }
       update()
       assert(node.matrix.equals(rest),kind+' reset '+cc)
     }

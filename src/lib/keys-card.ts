@@ -4,6 +4,7 @@ import {keysCopy,type KeyPart} from './keys-copy'
 import {keysPlay,noteName,type Source} from './keys-play'
 import {keyPresets} from './keys-synth'
 import {bindKeysInput} from './keys-input'
+import {controlLabel,controlRest,controlsFor} from './keys-controls.ts'
 import style from './keys-card.css?inline'
 
 const clamp=(v:number)=>Math.max(0,Math.min(v,1))
@@ -68,6 +69,46 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
  const ports=el(midi,'select');ports.hidden=true;ports.setAttribute('aria-label',copy.connect)
  ports.dir='auto'
  const status=el(root,'div','kl-status');status.setAttribute('role','status')
+ // Native controls stay available with a keyboard, a controller or no WebGL.
+ const manualCC=el(root,'div','kl-row kl-cc')
+ el(manualCC,'span','',copy.parts.controls)
+ const dial=el(manualCC,'select','kl-cc-pick')
+ dial.dir='ltr';dial.setAttribute('aria-label',copy.parts.controls)
+ const amount=el(manualCC,'input','kl-cc-value')
+ amount.type='range';amount.dir='ltr';amount.min='0';amount.step='1'
+ const number=el(manualCC,'bdi');number.dir='ltr'
+ let bending=false
+ function syncDial(){
+  const c=controlsFor(id)[dial.selectedIndex]
+  if(!c||!player)return
+  const max=c.cc===128?128:127
+  const value=String(Math.round((player.controls.get(c.cc)??c.rest)*max))
+  if(amount.max!==String(max))amount.max=String(max)
+  if(amount.value!==value)amount.value=value
+  const reading=String(Math.round((player.controls.get(c.cc)??c.rest)*127))
+  if(number.textContent!==reading){
+   number.textContent=reading
+   amount.setAttribute('aria-valuetext',reading)
+  }
+ }
+ function selectDial(i:number){
+  const c=controlsFor(id)[i]
+  if(!c)return
+  dial.selectedIndex=i
+  amount.setAttribute('aria-label',copy.parts.controls+' · '+controlLabel(c))
+  syncDial()
+ }
+ dial.onchange=()=>selectDial(dial.selectedIndex)
+ amount.oninput=()=>{
+  const c=controlsFor(id)[dial.selectedIndex]
+  if(!c||mode!=='play')return
+  bending=c.cc===128
+  player.init();player.control(c.cc,+amount.value/+amount.max)
+ }
+ const center=()=>{
+  if(bending){bending=false;player.control(128,.5)}
+ }
+ for(const event of ['blur','pointerup','pointercancel','keyup'])amount.addEventListener(event,center,{signal})
  const zones=el(root,'div','kl-zones')
  zones.setAttribute('role','group');zones.setAttribute('aria-label',copy.zones[3])
  let stack=false,divide=false
@@ -135,6 +176,7 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
  const touches=new Map<number,Touch>()
  const lit=new Set<HTMLButtonElement>()
  function display(text:string){
+  syncDial()
   const value=text||((profiles[id].mpe?'MPE':'MIDI')+' / '+profiles[id].keyCount)
   if(readout.textContent!==value)readout.textContent=value
   for(const key of lit)if(!player?.visible.has(Number(key.value))){lit.delete(key);delete key.dataset.sounding}
@@ -143,7 +185,7 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
    if(b&&!lit.has(b)){b.dataset.sounding='';lit.add(b)}
   }
  }
- function silence(){touches.clear();heldPad=undefined;player?.silence()}
+ function silence(){touches.clear();heldPad=undefined;bending=false;player?.silence()}
  function unplug(){
   player?.unplug();connected=false
   ports.hidden=true;ports.replaceChildren();connect.textContent=copy.connect;status.textContent=''
@@ -221,6 +263,7 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
   part(list[0])
   stage?.view(next);range.value='1';access()
   keyboard.hidden=guide.hidden=mode!=='play'
+  manualCC.hidden=mode!=='play'||id==='m'
   zones.hidden=bank.hidden=id!=='lx'||mode!=='play'
  }
  function load(next:InstrumentId){
@@ -236,6 +279,9 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
    stage.instrument(id)
   }
   player=keysPlay(id,source,stage,display,program.selectedIndex)
+  dial.replaceChildren()
+  for(const c of controlsFor(id))dial.add(new Option(controlLabel(c),String(c.cc)))
+  selectDial(0)
   primary.textContent=copy.preset+(id==='lx'?' A':'')
   cursor=undefined;keyboard.replaceChildren()
   const anchor=id==='m'?48:60
@@ -278,7 +324,9 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
     player.virtual('p'+e.pointerId,hit.note,vel,force(e),hit.wave?hit.v:.5,hit.pad)
    }else if(hit.cc!==undefined){
     player.init()
+    selectDial(controlsFor(id).findIndex(c=>c.cc===hit.cc))
     if(hit.kind==='toggle')player.control(hit.cc,(player.controls.get(hit.cc)??0)>.5?0:1)
+    else if(id==='rise'&&hit.kind==='slider')player.control(hit.cc,hit.v)
     else if(hit.kind==='xy'){player.control(hit.cc,hit.u);player.control(hit.ccY,hit.v)}
    }
   },{signal})
@@ -291,11 +339,12 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
    if(mode!=='play'||!hit){s.orbit(dx,dy);return}
    if(hit.cc!==undefined){
     if(hit.kind==='toggle')return
-    const base=player.controls.get(hit.cc)??(hit.kind==='knob'?.32:.5)
+    const base=player.controls.get(hit.cc)??controlRest(id,hit.cc)
+    const delta=hit.spanY?(y-e.clientY)/hit.spanY:dy*2.7
     if(hit.kind==='xy'){
-     player.control(hit.cc,clamp(base-6*dx))
-     player.control(hit.ccY,clamp((player.controls.get(hit.ccY)??.5)+3*dy))
-    }else player.control(hit.cc,clamp(base+dy*2.7))
+     if(dx)player.control(hit.cc,clamp(base+(hit.spanX?(e.clientX-x)/hit.spanX:-6*dx)))
+     if(dy)player.control(hit.ccY,clamp((player.controls.get(hit.ccY)??.5)+delta))
+    }else if(dy)player.control(hit.cc,clamp(base+delta))
     return
    }
    if(hit.note===undefined||hit.pad)return

@@ -6,6 +6,7 @@ export type Notes={
  on:(id:string,tone:Tone,channelIndex?:number)=>void
  change:(id:string,tone:Tone)=>void
  off:(id:string,lift:number,panic?:boolean)=>void
+ wheel?:(channelIndex:number,bend:number)=>void
  batch?:(apply:()=>void)=>void
 }
 type Finger={channel:number,key:number,velocity:number,pressed?:number,held?:number,
@@ -43,7 +44,10 @@ export function midiKeyboard(mpe:boolean,notes:Notes,control?:(ch:number,cc:numb
  }
  function reset(){
   for(const id of active.keys())release(id,0,true)
-  for(let i=0;i<16;i++)channels[i]=defaults(i)
+  for(let i=0;i<16;i++){
+   if(channels[i].wheel)notes.wheel?.(i,0)
+   channels[i]=defaults(i)
+  }
  }
  function read(data:ArrayLike<number>){
   const status=data[0],op=status>>4,i=status&15,a=data[1],b=data[2]
@@ -62,7 +66,10 @@ export function midiKeyboard(mpe:boolean,notes:Notes,control?:(ch:number,cc:numb
    return
   }
   if(op===13)c.pressure=a/127
-  if(op===14)c.wheel=centre(a+(b<<7))
+  if(op===14){
+   c.wheel=centre(a+(b<<7))
+   notes.wheel?.(i,c.wheel)
+  }
   if(op===11){
    control?.(i,a,b)
    switch(a){
@@ -73,7 +80,9 @@ export function midiKeyboard(mpe:boolean,notes:Notes,control?:(ch:number,cc:numb
       else lift(k,0)
      }
      return
-    case 121:channels[i]=defaults(i);break
+    case 121:
+     if(c.wheel)notes.wheel?.(i,0)
+     channels[i]=defaults(i);break
     case 7:c.gain=b/127;break
     case 11:c.expression=b/127;break
     case 74:c.slide=b/127;break

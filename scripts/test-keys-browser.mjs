@@ -43,10 +43,35 @@ try{
  for(const [id,n] of [['m',24],['rise',49],['lx',88]]){
   if(id!=='m')await lab.locator('[data-device='+id+']').tap()
   assert.equal(await lab.locator('.kl-notes button').count(),n)
+  assert((await display.textContent()).endsWith(String(n)))
   const bank=lab.locator('.kl-bank')
   assert.equal(await bank.isVisible(),id==='lx')
   const zones=lab.locator('.kl-zones')
   assert.equal(await zones.isVisible(),id==='lx')
+  const cc=lab.locator('.kl-cc-pick'),slider=lab.locator('.kl-cc-value')
+  assert.equal(await cc.isVisible(),id!=='m')
+  if(id!=='m'){
+   await page.setViewportSize({width:360,height:720})
+   assert.equal(await cc.locator('option').count(),id==='lx'?19:5)
+   assert.ok(await lab.evaluate(node=>node.scrollWidth<=node.clientWidth+1))
+   await cc.selectOption({index:1})
+   await slider.focus()
+   await page.keyboard.press('End')
+   assert.equal(await slider.inputValue(),'127')
+   assert.equal(await lab.locator('.kl-cc bdi').textContent(),'127')
+   assert.equal(await display.textContent(),'CC '+await cc.inputValue()+' / 127')
+   assert.equal(await lit.count(),0)
+   if(id==='lx'){
+    await cc.selectOption('128')
+    await slider.focus()
+    await page.keyboard.down('Home')
+    assert.equal(await slider.inputValue(),'0')
+    await page.keyboard.up('Home')
+    assert.equal(await slider.inputValue(),'64','spring returns to centre')
+   }
+   await page.setViewportSize({width:980,height:740})
+   await lab.locator('[data-device='+id+']').focus()
+  }
   if(id==='lx'){
    const split=zones.getByRole('button',{name:/^Split/})
    const layer=zones.getByRole('button',{name:/^Layer/})
@@ -78,7 +103,6 @@ try{
    }
    await selector.selectOption('0')
   }
-  assert((await display.textContent()).endsWith(String(n)))
   await page.keyboard.down('KeyA')
   await page.keyboard.down('KeyD')
   assert.equal(await lit.count(),2)
@@ -136,6 +160,7 @@ try{
    assert.equal(await b.getAttribute('aria-pressed'),'true')
    assert.equal(await bank.isVisible(),id==='lx'&&mode==='play')
    assert.equal(await zones.isVisible(),id==='lx'&&mode==='play')
+   assert.equal(await cc.isVisible(),id!=='m'&&mode==='play')
    if(mode==='explode'){
     await lab.locator('.kl-info button[value=ports]').tap()
     assert((await lab.locator('.kl-info p').innerText()).length>12)
