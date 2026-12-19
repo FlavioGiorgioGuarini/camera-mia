@@ -26,8 +26,8 @@ try{
   localStorage.setItem('cm.crossing.1',JSON.stringify({chapter:2,data:{area:'store',hp:912,food:0,cups:0,meters:0,count:0,bells:0}}))
   const proto=WebGL2RenderingContext.prototype
   const bind=proto.bindTexture,alloc=proto.texImage2D,release=proto.deleteTexture
-  const attached=proto.framebufferTexture2D
-  const sizes=new WeakMap(),targets=new Map()
+  const attached=proto.framebufferTexture2D,attachBuffer=proto.framebufferRenderbuffer
+  const sizes=new WeakMap(),targets=new Map(),lighting=new WeakSet()
   let bound
   const studio=gl=>gl.canvas.parentElement?.id==='world'
   window.addEventListener('webglcontextlost',event=>{
@@ -50,6 +50,17 @@ try{
    if(sizes.has(texture))targets.set(texture,sizes.get(texture))
    return attached.apply(this,arguments)
   }
+  // The full-size polished finish and its filter share the dimensions
+  // of the studio light map. Only the map rendered from a scene has depth.
+  proto.framebufferRenderbuffer=function(kind,attachment,bufferKind,buffer){
+   const result=attachBuffer.apply(this,arguments)
+   if(buffer&&studio(this)&&attachment===this.DEPTH_ATTACHMENT){
+    const colour=this.getFramebufferAttachmentParameter(kind,this.COLOR_ATTACHMENT0,this.FRAMEBUFFER_ATTACHMENT_OBJECT_NAME)
+    const size=sizes.get(colour)
+    if(size?.[0]===768&&size[1]===1024)lighting.add(colour)
+   }
+   return result
+  }
   proto.deleteTexture=function(texture){
    targets.delete(texture)
    return release.apply(this,arguments)
@@ -57,7 +68,8 @@ try{
   window.studioSample=()=>{
    const c=document.querySelector('#world canvas')
    const gl=c.getContext('webgl2')
-   return {size:[c.width,c.height],buffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],targets:[...targets.values()]}
+   return {size:[c.width,c.height],buffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],
+    lights:[...targets.keys()].filter(texture=>lighting.has(texture)).length,targets:[...targets.values()]}
   }
  })
  const sample=()=>page.evaluate(()=>window.studioSample())
@@ -94,10 +106,11 @@ try{
  assert.deepEqual(during.size,[1,1])
  assert.deepEqual(rotated.size,[1,1])
  const environment=([w,h])=>w===768&&h===1024
- assert(initial.targets.some(environment),'missing studio lighting')
+ assert.equal(initial.lights,1,'missing studio lighting')
+ assert.equal(during.lights,compact?0:1)
  assert.deepEqual(during.targets,compact?[]:initial.targets.filter(environment))
  assert.deepEqual(rotated.targets,during.targets)
- assert.equal(returned.targets.filter(environment).length,1)
+ assert.equal(returned.lights,1)
  if(!compact){
   assert(initial.targets.some(([w,h])=>w===2048&&h===2048),'missing studio shadow before entry')
   assert(returned.targets.some(([w,h])=>w===2048&&h===2048),'missing restored shadow')
@@ -145,9 +158,9 @@ try{
  if(compact)await exit.tap()
  else await exit.click()
  await page.waitForSelector(enter)
- await page.waitForFunction(()=>window.studioSample().targets.some(([w,h])=>w===768&&h===1024))
+ await page.waitForFunction(()=>window.studioSample().lights>0)
  const resumed=await sample()
- assert.equal(resumed.targets.filter(environment).length,1)
+ assert.equal(resumed.lights,1)
  assert(resumed.buffer.every(x=>x>1))
  assert(Math.abs(resumed.size[0]/resumed.size[1]-after.width/after.height)<.01)
  assert.equal(await page.locator('#game[open],#visit.through,#game canvas').count(),0)
