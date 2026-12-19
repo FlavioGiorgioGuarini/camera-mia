@@ -31,10 +31,32 @@ try{
   const surfaces=new Map(),store=proto.texStorage2D
   let bound
   const studio=gl=>gl.canvas.parentElement?.id==='world'
+  // Only count byte requests on the studio context. A tiny drawing
+  // buffer or zero visible objects doesn't mean vertex storage was freed.
+  const bindings=new Map(),storage=new Map()
+  const bindBuffer=proto.bindBuffer,bufferData=proto.bufferData,deleteBuffer=proto.deleteBuffer
+  proto.bindBuffer=function(kind,b){
+   if(studio(this))bindings.set(kind,b)
+   return bindBuffer.apply(this,arguments)
+  }
+  proto.bufferData=function(kind,data,usage,offset=0,count=0){
+   const b=bindings.get(kind)
+   if(b&&studio(this)){
+    const stride=data.BYTES_PER_ELEMENT??1
+    storage.set(b,typeof data==='number'?data:count?count*stride:data.byteLength-offset*stride)
+   }
+   return bufferData.apply(this,arguments)
+  }
+  proto.deleteBuffer=function(b){
+   storage.delete(b)
+   return deleteBuffer.apply(this,arguments)
+  }
   window.addEventListener('webglcontextlost',event=>{
    if(event.target.matches('#world canvas')){
     bound=undefined
     targets.clear()
+    bindings.clear()
+    storage.clear()
     surfaces.clear()
    }
   },true)
@@ -77,6 +99,7 @@ try{
    const c=document.querySelector('#world canvas')
    const gl=c.getContext('webgl2')
    return {size:[c.width,c.height],buffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],
+    bytes:[...storage.values()].reduce((a,b)=>a+b,0),
     texels:[...surfaces.values()].reduce((a,b)=>a+b,0),
     lights:[...targets.keys()].filter(texture=>lighting.has(texture)).length,targets:[...targets.values()]}
   }
@@ -120,7 +143,10 @@ try{
  assert.deepEqual(during.targets,compact?[]:initial.targets.filter(environment))
  assert.deepEqual(rotated.targets,during.targets)
  assert(initial.texels>1024*1024&&returned.texels>1024*1024,'missing room texture uploads')
+ assert(initial.bytes>1024*1024&&returned.bytes>1024*1024,'missing room geometry uploads')
  if(compact){
+  assert(during.bytes<initial.bytes/5,'geometry still allocated behind DOMAIN')
+  assert.equal(rotated.bytes,during.bytes)
   assert(during.texels<initial.texels/5,'room surfaces still allocated behind DOMAIN')
   assert.equal(rotated.texels,during.texels)
   // The return looks at the mirror. Match the original desk view and
@@ -129,11 +155,14 @@ try{
   await press('#controls button:first-child')
   await page.waitForFunction(min=>window.studioSample().texels>=min,initial.texels*.95,{timeout:15000})
   const desk=await sample()
+  assert(desk.bytes>=initial.bytes*.95,'incomplete desk geometry on return')
   console.log('PASS · parked studio surface texels',initial.texels,during.texels,desk.texels)
+  console.log('Studio buffers, bytes',initial.bytes,during.bytes,rotated.bytes,desk.bytes)
   await page.setViewportSize(after)
  }
  assert.equal(returned.lights,1)
  if(!compact){
+  assert(during.bytes>=initial.bytes,'desktop should retain studio buffers')
   assert(initial.targets.some(([w,h])=>w===2048&&h===2048),'missing studio shadow before entry')
   assert(returned.targets.some(([w,h])=>w===2048&&h===2048),'missing restored shadow')
   assert(returned.targets.filter(([w,h])=>w===returned.size[0]&&h===returned.size[1]).length>=5,'missing restored postprocessing')
@@ -175,6 +204,7 @@ try{
  console.log(engine.name(),'studio restored behind DOMAIN',JSON.stringify(restored))
  assert.deepEqual(restored.size,[1,1])
  assert.deepEqual(restored.buffer,[1,1])
+ assert.equal(restored.bytes,0)
  assert.deepEqual(restored.targets,[])
  assert.equal(await page.locator('.cr-ui .cr-hp').textContent(),'912 HP')
  if(compact)await exit.tap()
@@ -184,6 +214,7 @@ try{
  const resumed=await sample()
  assert.equal(resumed.lights,1)
  assert(resumed.buffer.every(x=>x>1))
+ assert(resumed.bytes>1024*1024,'missing geometry after context restoration')
  assert(Math.abs(resumed.size[0]/resumed.size[1]-after.width/after.height)<.01)
  assert.equal(await page.locator('#game[open],#visit.through,#game canvas').count(),0)
  assert.deepEqual(errors,[])
@@ -192,7 +223,9 @@ try{
   await press(enter)
   await press('#card[open] .primary')
   await page.waitForSelector('#game[open]:not(.diving,.surfacing) .cr-ui:not([hidden])')
-  assert((await sample()).texels<initial.texels/5)
+  const second=await sample()
+  assert(second.texels<initial.texels/5)
+  assert(second.bytes<initial.bytes/5,'buffers on second entry')
   await exit.tap()
   await page.waitForSelector(enter)
   await page.waitForFunction(()=>window.studioSample().texels>1024*1024)

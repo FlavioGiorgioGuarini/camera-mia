@@ -1,7 +1,33 @@
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import * as T from 'three'
-import {parkMaps} from '../src/lib/park-maps.ts'
+import {parkMaps,parkStudio} from '../src/lib/park-maps.ts'
+
+// A shared mesh, an invisible copy and per-instance data survive parking.
+{
+ const studio=new T.Group(),geo=new T.BoxGeometry(),mat=new T.MeshBasicMaterial()
+ const keys=new T.InstancedMesh(geo,mat,2),hidden=new T.Mesh(geo,mat)
+ const shape=new T.InstancedMesh(geo,mat,1)
+ const weights=shape.morphTexture=new T.DataTexture(new Float32Array([1]),1,1,T.RedFormat,T.FloatType)
+ const start=geo.attributes.position.array.slice()
+ keys.setMatrixAt(1,new T.Matrix4().makeTranslation(3,4,5))
+ hidden.visible=false
+ studio.add(keys,hidden,shape)
+ let shared=0,instances=0
+ geo.addEventListener('dispose',()=>shared++)
+ keys.addEventListener('dispose',()=>instances++)
+ mat.addEventListener('dispose',()=>assert.fail('studio material released'))
+ parkMaps(studio,true)
+ assert.deepEqual([shared,instances],[0,0])
+ parkStudio(studio)
+ assert.deepEqual([shared,instances],[1,1])
+ assert.equal(shape.morphTexture,weights)
+ assert.deepEqual(geo.attributes.position.array,start)
+ const result=new T.Matrix4()
+ keys.getMatrixAt(1,result)
+ assert.ok(result.equals(new T.Matrix4().makeTranslation(3,4,5)))
+ assert.equal(studio.children.length,3)
+}
 
 const scope=new URL('../src/lib/',import.meta.url)
 const hooks=registerHooks({resolve(name,context,next){
