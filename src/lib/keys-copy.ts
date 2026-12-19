@@ -3,12 +3,16 @@ type Locale = 'it' | 'en' | 'fr' | 'pt-BR' | 'es' | 'ja' | 'zh-Hans' | 'ar' | 'h
 type Label = 'title' | 'play' | 'inspect' | 'explode' | 'cover' | 'rotate' | 'zoom' | 'connect' |
   'disconnect' | 'unsupported' | 'denied' | 'waiting' | 'mute' | 'hint' | 'glide' | 'preset' |
   'octave' | 'reset' | 'manual' | 'site' | 'schematic' | 'external' | 'padMap'
-export type KeysCopy = Record<Label, string> & { parts: Record<KeyPart, string>, detail: Record<KeyPart, string> }
+export type KeysCopy = Record<Label, string> & {
+  zones: [split:string, layer:string, point:string, group:string],
+  parts: Record<KeyPart, string>, detail: Record<KeyPart, string>
+}
 
 // Sensor principle: ROLI, GB2515286A fig. 1–2. Controller functions and pad
 // banks: Seaboard M, RISE 2 and Impact LX88+ manuals linked in profiles.ts.
 const labels: Record<Locale, KeysCopy> = {
   it: {
+    zones: ['Usa B sotto la soglia', 'Sovrapponi A e B', 'Soglia', 'Zone virtuali'],
     padMap: 'Mappa pad',
     title: 'Tastiere', play: 'Suona', inspect: 'Esplora', explode: 'Esploso', cover: 'Custodia',
     rotate: 'Ruota', zoom: 'Zoom', connect: 'Collega MIDI', disconnect: 'Scollega',
@@ -34,6 +38,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   en: {
+    zones: ['Play B below the split point', 'Play A and B together', 'Split point', 'Virtual zones'],
     padMap: 'Pad map',
     title: 'Keyboards', play: 'Play', inspect: 'Explore', explode: 'Exploded view', cover: 'Case',
     rotate: 'Rotate', zoom: 'Zoom', connect: 'Connect MIDI', disconnect: 'Disconnect',
@@ -59,6 +64,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   fr: {
+    zones: ['Jouer B sous la note de partage', 'Superposer A et B', 'Note de partage', 'Zones virtuelles'],
     padMap: 'Affectation des pads',
     title: 'Claviers', play: 'Jouer', inspect: 'Explorer', explode: 'Vue éclatée', cover: 'Étui',
     rotate: 'Tourner', zoom: 'Zoom', connect: 'Connexion MIDI', disconnect: 'Déconnecter',
@@ -84,6 +90,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   'pt-BR': {
+    zones: ['Tocar B abaixo do ponto de divisão', 'Sobrepor A e B', 'Ponto de divisão', 'Zonas virtuais'],
     padMap: 'Mapa dos pads',
     title: 'Teclados', play: 'Tocar', inspect: 'Explorar', explode: 'Vista explodida', cover: 'Capa',
     rotate: 'Girar', zoom: 'Zoom', connect: 'Conectar MIDI', disconnect: 'Desconectar',
@@ -109,6 +116,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   es: {
+    zones: ['Tocar B por debajo del punto de división', 'Superponer A y B', 'Punto de división', 'Zonas virtuales'],
     padMap: 'Mapa de pads',
     title: 'Teclados', play: 'Tocar', inspect: 'Explorar', explode: 'Vista de despiece', cover: 'Funda',
     rotate: 'Girar', zoom: 'Zoom', connect: 'Conectar MIDI', disconnect: 'Desconectar',
@@ -134,6 +142,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   ja: {
+    zones: ['分割点より低い鍵で B を演奏', 'A と B を重ねて演奏', '分割点', '仮想ゾーン'],
     padMap: 'パッドマップ',
     title: 'キーボード', play: '演奏', inspect: '観察', explode: '分解図', cover: 'ケース',
     rotate: '回転', zoom: 'ズーム', connect: 'MIDI接続', disconnect: '切断',
@@ -159,6 +168,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   'zh-Hans': {
+    zones: ['分割点以下的低音键演奏 B', '叠加演奏 A 和 B', '分割点', '虚拟分区'],
     padMap: '打击垫映射',
     title: '键盘', play: '演奏', inspect: '探索', explode: '分解图', cover: '琴包',
     rotate: '旋转', zoom: '缩放', connect: '连接 MIDI', disconnect: '断开连接',
@@ -184,6 +194,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   ar: {
+    zones: ['عزف B تحت نقطة التقسيم', 'عزف A وB معًا', 'نقطة التقسيم', 'المناطق الافتراضية'],
     padMap: 'خريطة وسادات العزف',
     title: 'لوحات المفاتيح', play: 'عزف', inspect: 'استكشاف', explode: 'عرض مفكّك', cover: 'الحقيبة',
     rotate: 'تدوير', zoom: 'تكبير', connect: 'توصيل MIDI', disconnect: 'قطع الاتصال',
@@ -209,6 +220,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   he: {
+    zones: ['נגינת B מתחת לנקודת הפיצול', 'נגינת A ו־B יחד', 'נקודת פיצול', 'אזורים וירטואליים'],
     padMap: 'מיפוי פדים',
     title: 'קלידים', play: 'נגינה', inspect: 'סיור', explode: 'תצוגה מפורקת', cover: 'נרתיק',
     rotate: 'סיבוב', zoom: 'זום', connect: 'חיבור MIDI', disconnect: 'ניתוק',
@@ -234,6 +246,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   ko: {
+    zones: ['분할점보다 낮은 건반에서 B 연주', 'A와 B 함께 연주', '분할점', '가상 영역'],
     padMap: '패드 맵',
     title: '키보드', play: '연주', inspect: '살펴보기', explode: '분해도', cover: '케이스',
     rotate: '회전', zoom: '확대·축소', connect: 'MIDI 연결', disconnect: '연결 해제',
@@ -259,6 +272,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   sw: {
+    zones: ['Cheza B chini ya sehemu ya mgawanyo', 'Cheza A na B pamoja', 'Sehemu ya mgawanyo', 'Kanda pepe'],
     padMap: 'Mpangilio wa pedi',
     title: 'Vinanda', play: 'Piga', inspect: 'Chunguza', explode: 'Tenganisha sehemu', cover: 'Kasha',
     rotate: 'Zungusha', zoom: 'Kuza', connect: 'Unganisha MIDI', disconnect: 'Tenganisha',
@@ -284,6 +298,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   pl: {
+    zones: ['Graj barwą B poniżej punktu podziału', 'Graj jednocześnie A i B', 'Punkt podziału', 'Strefy wirtualne'],
     padMap: 'Mapa padów',
     title: 'Klawiatury', play: 'Graj', inspect: 'Obejrzyj', explode: 'Widok rozstrzelony', cover: 'Pokrowiec',
     rotate: 'Obróć', zoom: 'Powiększenie', connect: 'Połącz MIDI', disconnect: 'Rozłącz',
@@ -309,6 +324,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   ru: {
+    zones: ['Играть тембром B ниже точки разделения', 'Играть A и B одновременно', 'Точка разделения', 'Виртуальные зоны'],
     padMap: 'Карта пэдов',
     title: 'Клавиатуры', play: 'Играть', inspect: 'Осмотреть', explode: 'Вид в разборе', cover: 'Чехол',
     rotate: 'Вращать', zoom: 'Масштаб', connect: 'Подключить MIDI', disconnect: 'Отключить',
@@ -334,6 +350,7 @@ const labels: Record<Locale, KeysCopy> = {
     },
   },
   uk: {
+    zones: ['Грати тембром B нижче точки поділу', 'Грати A і B одночасно', 'Точка поділу', 'Віртуальні зони'],
     padMap: 'Карта педів',
     title: 'Клавіатури', play: 'Грати', inspect: 'Оглянути', explode: 'У розібраному вигляді', cover: 'Чохол',
     rotate: 'Обертати', zoom: 'Масштаб', connect: 'Під’єднати MIDI', disconnect: 'Від’єднати',

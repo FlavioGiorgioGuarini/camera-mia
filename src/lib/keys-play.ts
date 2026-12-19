@@ -1,7 +1,7 @@
-import {lxPads,type InstrumentId} from './profiles.ts'
+import {lxPads,lxZones,profiles,type InstrumentId} from './profiles.ts'
 import type {keysStage} from './keys-stage'
 import {connectKeys,type Notes,type Tone} from './keys-midi.ts'
-import {keysSynth} from './keys-synth.ts'
+import {keyPresets,keysSynth} from './keys-synth.ts'
 
 const clamp=(v:number)=>Math.max(0,Math.min(v,1))
 export const noteName=(key:number)=>['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][((key%12)+12)%12]+(Math.floor(key/12)-1)
@@ -11,6 +11,8 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
  let offset=0,program=initial,dead=false,synth:ReturnType<typeof keysSynth>|undefined
  let hw:AbortController|undefined
  let mapping:readonly number[]=lxPads[0]
+ let split=false,layer=false,point:number=lxZones.splitNote,secondary=1
+ const doubled=new Set<string>()
  const active=new Map<string,Tone>(),pads=new Map<string,number>(),controls=stage?.cc??new Map<number,number>()
  const visible=stage?.active??new Map<number,number>()
  function init(){
@@ -26,32 +28,65 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
   for(const [name,tone] of active){
    // Keep pads outside the piano note range. Both can play the same pitch.
    const key=pads.has(name)?-pads.get(name)!:tone.key-(name.startsWith('m')?0:offset)
-   visible.set(key,Math.max(tone.velocity,tone.pressure))
-   names.push(pads.has(name)?'P'+pads.get(name)+' '+noteName(tone.key):noteName(tone.key+Math.round(tone.bend)))
+   const label=pads.has(name)?'P'+pads.get(name)+' '+noteName(tone.key):noteName(tone.key+Math.round(tone.bend))
+   if(!visible.has(key)||!names.includes(label))names.push(label)
+   visible.set(key,Math.max(visible.get(key)??0,tone.velocity,tone.pressure))
   }
   stage?.update()
   display(names.slice(-4).join(' · '))
  }
  const notes:Notes={
-  on(name,tone){
+  on(name,tone,channelIndex){
+   const channel=channelIndex===undefined?undefined:channelIndex+1
    // The input emits pitches from its own map. Match only notes belonging
    // to the selected bank on channel 10, never piano notes on other channels.
-   const pad=id==='lx'&&name.startsWith('m9.')?mapping.indexOf(tone.key)+1||undefined:pads.get(name)
+   const pad=id==='lx'&&channel===10?mapping.indexOf(tone.key)+1||undefined:pads.get(name)
    if(pad)pads.set(name,pad)
-   active.set(name,tone);synth?.send({type:'on',id:name,tone,pad});refresh()
+   // Impact LX88+ User Guide p. 7. The split key is the first upper key.
+   // Incoming hardware channels are already routed. Only virtual keys can
+   // expand to two voices, even if the device sends both zone channels.
+   const zoned=id==='lx'&&!pad
+   const lower=zoned&&channel===undefined&&split&&tone.key-offset<point
+   const useB=lower||zoned&&(channel===lxZones.layerChannel||channel===lxZones.splitChannel)
+   active.set(name,tone)
+   synth?.send({type:'on',id:name,tone,pad,program:useB?secondary:program})
+   if(zoned&&channel===undefined&&layer&&!lower){
+    doubled.add(name)
+    synth?.send({type:'on',id:'layer:'+name,tone,program:secondary})
+   }
+   refresh()
   },
   change(name,tone){
    if(!active.has(name))return
-   active.set(name,tone);synth?.send({type:'change',id:name,tone});refresh()
+   active.set(name,tone);synth?.send({type:'change',id:name,tone})
+   if(doubled.has(name))synth?.send({type:'change',id:'layer:'+name,tone})
+   refresh()
   },
   off(name,lift,panic){
-   if(!active.delete(name))return
-   pads.delete(name);synth?.send({type:'off',id:name,lift,panic});refresh()
+   if(release(name,lift,panic))refresh()
   }
+ }
+ function release(name:string,lift:number,panic=false){
+  if(!active.delete(name))return false
+  pads.delete(name);synth?.send({type:'off',id:name,lift,panic})
+  if(doubled.delete(name))synth?.send({type:'off',id:'layer:'+name,lift,panic})
+  return true
+ }
+ function zones(divide:boolean,stack:boolean,voice:number,at:number=lxZones.splitNote){
+  if(dead||id!=='lx'||!Number.isInteger(voice)||!keyPresets[voice])return
+  if(!Number.isInteger(at)||at<profiles.lx.firstNote||at>=profiles.lx.firstNote+profiles.lx.keyCount)return
+  if(split===divide&&layer===stack&&secondary===voice&&point===at)return
+  for(const name of active.keys())if(!pads.has(name))release(name,0,true)
+  split=divide;layer=stack;secondary=voice;point=at
+  // Local model lamps, beyond the range of physical MIDI CCs.
+  controls.set(129,+layer);controls.set(130,+split)
+  refresh()
  }
  function control(cc:number,value:number,physical=false){
   controls.set(cc,value);stage?.update()
-  if(id==='lx'&&cc!==128&&(!physical||![7,11,74].includes(cc)))synth?.send({type:'cc',cc,value})
+  // The decoder already applies physical All Notes Off and All Sound Off
+  // per channel, so they must not also panic the other zones.
+  if(id==='lx'&&cc!==128&&(!physical||![7,11,74,120,123].includes(cc)))synth?.send({type:'cc',cc,value})
   if(cc===128||id==='rise'){
    for(const [name,tone] of active)if(!name.startsWith('m')){
     if(cc===128)tone.bend=(value-.5)*4
@@ -64,7 +99,7 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
   display((cc===128?'PB':'CC '+cc)+' / '+Math.round(value*127))
  }
  function silence(){
-  synth?.panic();active.clear();pads.clear();controls.set(128,.5);refresh()
+  synth?.panic();active.clear();pads.clear();doubled.clear();controls.set(128,.5);refresh()
  }
  function padMap(index:number){
   if(dead||id!=='lx'||!Number.isInteger(index)||!lxPads[index]||mapping===lxPads[index])return
@@ -89,7 +124,7 @@ export function keysPlay(id:InstrumentId,source:Source,stage:ReturnType<typeof k
   notes.on(name,tone)
   return tone
  }
- return {virtual,control,init,silence,padMap,off:notes.off,active,controls,visible,
+ return {virtual,control,init,silence,padMap,zones,off:notes.off,active,controls,visible,
   glide(name:string,bend:number,pressure:number,slide:number){
    const tone=active.get(name)
    if(tone)notes.change(name,{...tone,bend:bend*(id==='rise'?(controls.get(107)??1):1),pressure:clamp(pressure),slide:clamp(slide)})

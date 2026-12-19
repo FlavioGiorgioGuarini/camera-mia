@@ -2,7 +2,7 @@ import type { Tone } from './keys-midi'
 
 export const keyPresets = ['Tine', 'Aurora', 'Glass', 'Pulse'] as const
 export type KeyEvent =
-  | { type: 'on' | 'change', id: string, tone: Tone, pad?: number }
+  | { type: 'on' | 'change', id: string, tone: Tone, pad?: number, program?:number }
   | { type: 'off', id: string, lift: number, panic?: boolean }
   | { type: 'cc', cc: number, value: number }
 
@@ -145,7 +145,8 @@ export function keysSynth(ctx:AudioContext,bus:AudioNode) {
   const drums=new Map<number,AudioBuffer>()
   const knobs=new Map<number,number>()
   const cc = (n:number,def:number) => knobs.get(n)??def
-  let selected=0, closed=false, lastNote:number|undefined
+  let selected=0, closed=false
+  const lastNotes:number[]=[]
   const wave = (ratios:number[]) => ctx.createPeriodicWave(new Float32Array(ratios.length+1),Float32Array.from([0,...ratios]))
   const waves = programs.map(p=>[wave(p.a),wave(p.b)])
 
@@ -199,7 +200,7 @@ export function keysSynth(ctx:AudioContext,bus:AudioNode) {
     target(vibrato.frequency,2.1+cc(76,.5)*6.2,now)
   }
 
-  function start(id:string,tone:Tone,pad:number|undefined) {
+  function start(id:string,tone:Tone,pad:number|undefined,program=selected) {
     const now=ctx.currentTime
     current.get(id)?.end(now,0,true)
     // Keep a few short tails while stealing voices. Bound even repeated attacks
@@ -220,7 +221,10 @@ export function keysSynth(ctx:AudioContext,bus:AudioNode) {
     function source<N extends AudioScheduledSourceNode>(n:N){sources.push(n);return local(n)}
     const level=local(ctx.createGain())
     level.connect(input)
-    const p=programs[selected], velocity=clamp(tone.velocity)
+    // Both layers use the same voice pool, limiter and effects chain.
+    // Only the oscillator pair and its envelope are chosen per voice.
+    const index=Number.isInteger(program)&&programs[program]?program:selected
+    const p=programs[index], velocity=clamp(tone.velocity)
     const drum = pad!==undefined&&Number.isInteger(pad)&&pad>=1&&pad<=8
     let clear=false
     const voice:Voice={
@@ -257,8 +261,8 @@ export function keysSynth(ctx:AudioContext,bus:AudioNode) {
       voice.update=(t,time)=>target(level.gain,(.11+.42*velocity)*clamp(t.gain),time)
     } else {
       const a=source(ctx.createOscillator()), b=source(ctx.createOscillator())
-      a.setPeriodicWave(waves[selected][0])
-      b.setPeriodicWave(waves[selected][1])
+      a.setPeriodicWave(waves[index][0])
+      b.setPeriodicWave(waves[index][1])
       b.detune.value=p.detune
       const motion=local(ctx.createGain())
       vibrato.connect(motion)
@@ -286,11 +290,12 @@ export function keysSynth(ctx:AudioContext,bus:AudioNode) {
       bloom.gain.setValueAtTime(p.mix*(.28+velocity*.94),now)
       bloom.gain.setTargetAtTime(p.mix*p.sustain,now+attack,p.sparkle)
       const key=clamp(tone.key,0,127), position=key+clamp(tone.bend,-128,128)
+      const lastNote=lastNotes[index]
       const glide=cc(65,0)>.5 && lastNote!==undefined
       const first=glide ? position+(lastNote!-position)*cc(84,1) : position
       a.frequency.value=clamp(pitch(first),7,ceiling)
       b.frequency.value=clamp(pitch(first)*p.ratio,7,ceiling)
-      lastNote=position
+      lastNotes[index]=position
       const amplitude=p.level*velocity**.8*(key<46 ? 1.12:1)
       const delayed=now+cc(78,0)*.54
       motion.gain.value=0
@@ -337,7 +342,7 @@ export function keysSynth(ctx:AudioContext,bus:AudioNode) {
   function panic() {
     if (closed) return
     const now=ctx.currentTime
-    lastNote=undefined
+    lastNotes.length=0
     target(master.gain,0,now,.002)
     for (const voice of pool) voice.end(now,0,true)
   }
@@ -362,7 +367,7 @@ export function keysSynth(ctx:AudioContext,bus:AudioNode) {
     } else if (event.type==='on') {
       if (!(event.tone.velocity>0)) {current.get(event.id)?.end(now,0,false);return}
       target(master.gain,.9,now,.002)
-      start(event.id,event.tone,event.pad)
+      start(event.id,event.tone,event.pad,event.program)
     } else {
       const v=current.get(event.id)
       if (v) {v.tone=event.tone;v.update(v.tone,now)}

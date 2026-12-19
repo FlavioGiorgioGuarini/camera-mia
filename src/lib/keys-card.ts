@@ -1,5 +1,5 @@
 import {keysStage,type KeysMode} from './keys-stage'
-import {profiles,lxPads,type InstrumentId} from './profiles'
+import {profiles,lxPads,lxZones,type InstrumentId} from './profiles'
 import {keysCopy,type KeyPart} from './keys-copy'
 import {keysPlay,noteName,type Source} from './keys-play'
 import {keyPresets} from './keys-synth'
@@ -51,7 +51,7 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
  const parts=el(info,'div','kl-row')
  const description=el(info,'p'),notice=el(info,'small')
  const panel=el(root,'div','kl-strip kl-play')
- const timbre=el(panel,'label','',copy.preset+' ')
+ const timbre=el(panel,'label'),primary=el(timbre,'span','',copy.preset)
  const program=el(timbre,'select')
  for(const name of keyPresets)program.add(new Option(name,name))
  const shift=el(panel,'div','kl-row')
@@ -64,6 +64,26 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
  const connect=button(midi,copy.connect,plug)
  const ports=el(midi,'select');ports.hidden=true;ports.setAttribute('aria-label','MIDI')
  const status=el(root,'div','kl-status');status.setAttribute('role','status')
+ const zones=el(root,'div','kl-zones')
+ zones.setAttribute('role','group');zones.setAttribute('aria-label',copy.zones[3])
+ let stack=false,divide=false
+ const layer=button(zones,'Layer',()=>{stack=!stack;applyZones()})
+ const split=button(zones,'Split',()=>{divide=!divide;applyZones()})
+ layer.title=copy.zones[1];layer.setAttribute('aria-label','Layer · '+layer.title)
+ split.title=copy.zones[0];split.setAttribute('aria-label','Split · '+split.title)
+ const point=el(el(zones,'label','',copy.zones[2]),'select')
+ point.dir='ltr'
+ for(let i=0;i<profiles.lx.keyCount;i++){
+  const key=profiles.lx.firstNote+i
+  point.add(new Option(key+' · '+noteName(key),String(key)))
+ }
+ point.selectedIndex=lxZones.splitNote-profiles.lx.firstNote
+ const secondary=el(el(zones,'label','',copy.preset+' B'),'select')
+ for(const name of keyPresets)secondary.add(new Option(name,name))
+ secondary.selectedIndex=1
+ point.onchange=secondary.onchange=applyZones
+ const routing=el(zones,'small','',copy.zones[3]+' · ')
+ el(routing,'bdi','','MIDI '+lxZones.globalChannel+' → A · '+lxZones.layerChannel+'/'+lxZones.splitChannel+' → B').dir='ltr'
  const bank=el(root,'div','kl-bank')
  const padLabel=el(bank,'label','',copy.padMap)
  const selector=el(padLabel,'select')
@@ -122,6 +142,12 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
   player.program(program.selectedIndex)
  }
  program.onchange=()=>preset()
+ function applyZones(){
+  if(id!=='lx')return
+  for(const [pointer,t] of touches)if(t.hit?.note!==undefined&&!t.hit.pad)touches.delete(pointer)
+  pressed(split,divide);pressed(layer,stack);point.disabled=!divide
+  player.zones(divide,stack,secondary.selectedIndex,point.selectedIndex+profiles.lx.firstNote)
+ }
  function remap(){
   const index=selector.selectedIndex
   if(id!=='lx'||!lxPads[index])return
@@ -140,6 +166,10 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
   transpose.textContent=copy.octave+' '+(offset>0?'+':'')+(offset/12)
   down.disabled=p.firstNote+offset<12;up.disabled=p.firstNote+p.keyCount+offset>116
   for(const b of keyboard.querySelectorAll('button'))b.textContent=noteName(Number(b.value)+offset)
+  if(id==='lx')for(let i=0;i<point.options.length;i++){
+   const pitch=profiles.lx.firstNote+i+offset
+   point.options[i].textContent=pitch+' · '+noteName(pitch)
+  }
  }
  function access(){
   const flat=mode==='play'
@@ -165,7 +195,7 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
   part(list[0])
   stage?.view(next);range.value='1';access()
   keyboard.hidden=mode!=='play'
-  bank.hidden=id!=='lx'||mode!=='play'
+  zones.hidden=bank.hidden=id!=='lx'||mode!=='play'
  }
  function load(next:InstrumentId){
   unplug();player?.close()
@@ -180,6 +210,7 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
    stage.instrument(id)
   }
   player=keysPlay(id,source,stage,display,program.selectedIndex)
+  primary.textContent=copy.preset+(id==='lx'?' A':'')
   keyboard.replaceChildren()
   for(let i=0;i<p.keyCount;i++){
    const k=p.firstNote+i
@@ -190,7 +221,7 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
    b.value=String(k)
    if(noteName(k).includes('♯'))b.className='kl-sharp'
   }
-  remap();octave(0);view('play')
+  remap();applyZones();octave(0);view('play')
  }
  function bind(s:Stage){
   const canvas=s.canvas
@@ -201,6 +232,9 @@ export function keysCard(body:HTMLElement,lang:string,initial:InstrumentId,reduc
    const hit=s.pick(e.clientX,e.clientY)
    if(mode==='play'&&hit?.octave){octave(hit.octave);return}
    if(mode==='play'&&hit?.preset){preset(hit.preset);return}
+   if(mode==='play'&&id==='lx'&&(hit?.kind==='split'||hit?.kind==='layer')){
+    (hit.kind==='split'?split:layer).click();return
+   }
    touches.set(e.pointerId,{x:e.clientX,y:e.clientY,hit,key:hit?.note})
    if(mode!=='play'){
     if(hit?.part&&Object.hasOwn(copy.parts,hit.part))part(hit.part as KeyPart)

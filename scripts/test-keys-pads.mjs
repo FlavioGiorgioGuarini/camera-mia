@@ -1,25 +1,28 @@
 import assert from 'node:assert/strict'
 import { keysPlay, noteName } from '../src/lib/keys-play.ts'
 import { buildLX } from '../src/lib/keys-lx.ts'
-import { lxPads } from '../src/lib/profiles.ts'
+import { lxPads, lxZones } from '../src/lib/profiles.ts'
 import { keysCopy } from '../src/lib/keys-copy.ts'
 
 for (const lang of ['it','en','fr','pt-BR','es','ja','zh-Hans','ar','he','ko','sw','pl','ru','uk']) {
   assert(keysCopy(lang).padMap.trim(),lang)
+  assert.equal(keysCopy(lang).zones.filter(label=>label.trim()).length,4,lang)
 }
 
 // Exercise real sample generation and voice lifetimes. No audio device,
 // browser, MIDI permissions, outputs, network requests or timers.
-const rate=44100,hits=[]
+const rate=44100,hits=[],osc=[],waves=[]
 const param=()=>({setValueAtTime(){},linearRampToValueAtTime(){},setTargetAtTime(){}})
 function node(){
-  const n={connect(to){return to},disconnect(){},setPeriodicWave(){},start(){},stop(at=0){this.cut=at}}
+  const n={connect(to){return to},disconnect(){},setPeriodicWave(w){this.wave=w},start(){},stop(at=0){this.cut=at}}
   for(const name of ['gain','frequency','detune','Q','pan','delayTime','threshold','knee','ratio','attack','release'])n[name]=param()
   return n
 }
 const ctx={
   sampleRate:rate,currentTime:1,
-  createPeriodicWave:node,createOscillator:node,createGain:node,createBiquadFilter:node,
+  createPeriodicWave(){const w=node();waves.push(w);return w},
+  createOscillator(){const o=node();osc.push(o);return o},
+  createGain:node,createBiquadFilter:node,
   createStereoPanner:node,createConvolver:node,createDelay:node,createDynamicsCompressor:node,createWaveShaper:node,
   createBufferSource(){const source=node();hits.push(source);return source},
   createBuffer(channels,length){
@@ -102,7 +105,81 @@ play.padMap(2)
 assert.equal(tail.cut,1.017)
 send(0x99,61,97)
 assert(play.visible.has(61),'unmapped channel-10 note')
+send(0x89,61,0);send(0x80,36,0);play.transpose(0)
+// Every sounding timbre has two oscillators with its own spectra. Exclude
+// LFOs and oscillators already scheduled for a short note-off or panic.
+const live=()=>osc.filter(o=>o.wave&&o.cut>10).map(o=>waves.indexOf(o.wave))
+const A=[0,1],B=[2,3],glass=[4,5]
+assert.equal(lxZones.splitNote,54)
+const controls=unit.root.getObjectByName('controls').children
+function lamps(stack,divide){
+  unit.tick(.05,stage.active,0,0,stage.cc)
+  for(const [kind,on] of [['layer',stack],['split',divide]]){
+    const button=controls.find(o=>o.userData.kind===kind)
+    assert.equal(button.material.emissive.getHex()!==0,on)
+    assert.equal(button.position.y<67,on)
+  }
+}
+play.virtual('key',53)
+assert.deepEqual(live(),A)
+lamps(false,false)
+play.zones(true,false,1)
+assert.deepEqual(live(),[])
+lamps(false,true)
+play.virtual('key',53)
+assert.deepEqual(live(),B)
+play.virtual('key',54)
+assert.deepEqual(live(),A)
+play.zones(true,true,1)
+lamps(true,true)
+play.transpose(12)
+play.virtual('key',53)
+assert.deepEqual(live(),B,'split follows the physical key independent of octave')
+play.virtual('key',54)
+assert.deepEqual(live(),[...A,...B])
+assert.deepEqual([...play.visible.keys()],[54])
+play.glide('key',.5,.9,.42)
+play.off('key',.5)
+assert.deepEqual(live(),[])
+play.transpose(0)
+// Real LX events are already split or layered by the keyboard. The same
+// pitch on two channels lights one key and sounds exactly two timbres.
+send(0x90,50,112);send(0x91,50,76)
+assert.deepEqual(live(),[...A,...B])
+assert.equal(text,noteName(50))
+assert.equal(play.visible.get(50),112/127)
+send(0xb1,64,127);send(0x81,50,10);send(0xb0,120,0)
+assert.deepEqual(live(),B)
+send(0xb1,64,0)
+assert.deepEqual(live(),[])
+send(0x92,80,74)
+assert.deepEqual(live(),B)
+send(0x90,80,88);send(0xb2,123,0)
+assert.deepEqual(live(),A)
+send(0x99,60,99)
+const held=hits.at(-1)
+assert.equal(held.buffer,buffers.get(60))
+play.zones(false,true,2)
+lamps(true,false)
+assert.equal(held.cut,undefined)
+assert.deepEqual([...play.visible.keys()],[-1])
+assert.deepEqual(live(),[])
+send(0x80,80,0);send(0x89,60,0)
+play.virtual('key',22)
+assert.deepEqual(live(),[...A,...glass])
+play.zones(true,true,2,70)
+play.virtual('key',69)
+assert.deepEqual(live(),glass)
+play.virtual('key',70)
+assert.deepEqual(live(),[...A,...glass])
+play.silence()
+assert(!play.visible.size&&!live().length)
+play.zones(false,true,2)
+for(let i=0;i<30;i++)play.virtual('stack'+i,21+i)
+assert.equal(live().length,2*(navigator.hardwareConcurrency<=4?12:20))
+for(let i=0;i<30;i++)play.off('stack'+i,0)
+assert(!play.visible.size&&!live().length)
 play.close()
 assert(!play.active.size&&!play.visible.size)
 unit.dispose()
-console.log('PASS · LX88+ · four pad banks, 32 screen and MIDI routes, 24 sounds, pitched octave, separation, sustain and cleanup')
+console.log('PASS · LX88+ · 32 routes, 24 pad sounds, split + layer, zone lamps, MIDI 1/2/3/10, sustain, polyphony and cleanup')

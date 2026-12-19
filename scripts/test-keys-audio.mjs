@@ -76,6 +76,17 @@ try {
       notes.push({name,peak:b.peak,side:b.side,A4:b.magnitude(.125,440),A5:b.magnitude(.36,880),
         chord:b.rms(.8,.95),tail:b.rms(3.75,4)})
     }
+    // Both layers must sound, even when A and B have different patches.
+    // Check headroom again as both zones reach the shared 20-voice limit.
+    const zones=await render(3,s=>{
+      s.send({type:'on',id:'a',tone:base,program:0})
+      s.send({type:'on',id:'b',tone:{...base,key:62},program:2})
+    },[
+      [.56,s=>{
+        for(let i=0;i<18;i++)s.send({type:'on',id:'z'+i,program:i%2,tone:{...base,key:48+(i>>1),velocity:1}})
+      }],
+      [1.5,s=>s.panic()]
+    ])
     const hitTimes=Array.from({length:8},(_,i)=>.1+.75*i)
     const drums=await render(7,s=>{
       for(const cc of [91,93])s.send({type:'cc',cc,value:0})
@@ -88,7 +99,8 @@ try {
       [6.1,s=>s.send({type:'on',id:'held',tone:base})],
       [6.4,s=>s.panic()]
     ])
-    return {notes,pads:hitTimes.map(t=>drums.rms(t,t+.12)),drumPeak:drums.peak,
+    return {notes,zones:{a:zones.magnitude(.15,440),b:zones.magnitude(.15,293.665),peak:zones.peak,tail:zones.rms(2.6,3)},
+      pads:hitTimes.map(t=>drums.rms(t,t+.12)),drumPeak:drums.peak,
       before:drums.rms(6.15,6.35),after:drums.rms(6.6,7)}
   })
   assert.deepEqual(errors,[])
@@ -101,6 +113,9 @@ try {
     assert(n.chord>.005 && n.tail<.0001,n.name+' chord/release')
   }
   assert.equal(result.pads.length,8)
+  console.log('LX88+ · zones A/B, peak and panic',result.zones)
+  assert(result.zones.a>.0005&&result.zones.b>.0005,'silent timbre')
+  assert(result.zones.peak<.99&&result.zones.tail<1e-5,'two timbres, 20 voices, panic')
   assert(result.pads.every(r=>r>.005),'missing percussion')
   assert(result.drumPeak<.99,'percussion clipping')
   assert(result.before>.005 && result.after<1e-5,'panic')

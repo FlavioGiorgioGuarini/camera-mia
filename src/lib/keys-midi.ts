@@ -2,7 +2,7 @@
 // Channel indices below are zero based. Pitch is always in semitones.
 export type Tone={key:number,velocity:number,pressure:number,bend:number,slide:number,gain:number}
 export type Notes={
- on:(id:string,tone:Tone)=>void
+ on:(id:string,tone:Tone,channelIndex?:number)=>void
  change:(id:string,tone:Tone)=>void
  off:(id:string,lift:number,panic?:boolean)=>void
 }
@@ -46,7 +46,7 @@ export function midiKeyboard(mpe:boolean,notes:Notes,control?:(ch:number,cc:numb
   if(op===9){
    release(id,0,true)
    const f={channel:i,key:a,velocity:b/127}
-   active.set(id,f);notes.on(id,tone(f));return
+   active.set(id,f);notes.on(id,tone(f),i);return
   }
   if(op===10){
    const f=active.get(id)

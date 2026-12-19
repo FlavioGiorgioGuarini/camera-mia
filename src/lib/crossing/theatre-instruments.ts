@@ -22,8 +22,23 @@ function cut(path:T.Shape,depth:number,high:boolean,bevel=.004){
 // The bridge has a shallow crown. The bow and the stopped notes share these
 // coordinates with the strings, including the gradual flattening at the nut.
 export const rise=.0045
+export const wireRadius=.00155
+export const stringX=(y:number,s:number)=>s*.0245*(1-.31*(y+.064)/.678)
+export const actionAt=(y:number)=>.0004+(.614-y)*.012
 export function stringZ(y:number,string=0){
  return .098+(.048-rise*string*string)*(.614-y)/.678
+}
+// The playing surface follows the four courses and narrows toward the nut.
+// The same clearance drives the depressed string in the two close-ups.
+function fingerboard(){
+ const board=new T.BoxGeometry(1,1,1,6,2),a=board.getAttribute('position')
+ for(let i=0;i<a.count;i++){
+  const y=.309+a.getY(i)*.61,s=a.getX(i)*2.96
+  const top=stringZ(y,s)-actionAt(y)-wireRadius
+  a.setXYZ(i,stringX(y,s),y,top+.022*(a.getZ(i)-.5))
+ }
+ board.computeVertexNormals()
+ return board
 }
 // Local Y follows the fingerboard. The same luthier's outline is scaled down for violins.
 export function bowed(high:boolean,solo=false){
@@ -63,7 +78,10 @@ export function bowed(high:boolean,solo=false){
   color.setXYZ(i*n+j,hue.r,hue.g,hue.b)
  }
  b.tube([0,.27,.005],[0,.76,.045],.033,0x74311c,0,.028)
- b.put(new T.BoxGeometry(.077,.617,.022),ebony,0,0,.311,.101,-.073)
+ if(solo){
+  b.shell([[.282,.03,.044,.055],[.374,.029,.041,.046],[.588,.023,.027,.05],[.617,.024,.027,.05]],0x994b26,0,9)
+  b.put(fingerboard(),ebony)
+ }else b.put(new T.BoxGeometry(.077,.617,.022),ebony,0,0,.311,.101,-.073)
  b.oval(0,.758,.047,.036,.051,.041,0xc1652c)
  b.tube([0,-.35,.067],[0,-.213,.109],.016,ebony,0,.032)
  if(solo){
@@ -106,7 +124,8 @@ export function bowed(high:boolean,solo=false){
   }
   const z=stringZ(-.064,x/.0245)
   b.tube([x,-.21,.119],[x,-.064,z],.0019,paper,0,.0019,3)
-  b.tube([x,-.064,z],[x*.69,.614,.098],.00155,paper,0,.00155,3)
+  // The principal instruments receive instanced, articulated lengths.
+  if(!solo)b.tube([x,-.064,z],[x*.69,.614,.098],wireRadius,paper,0,wireRadius,3)
   if(solo)b.tube([x*.69,.614,.098],[Math.sign(x)*.013,i%2?.706:.645,.06],.0015,iron,0,.0015,4)
  }
  return carved(b)

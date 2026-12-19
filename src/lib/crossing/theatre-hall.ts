@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {workshop} from './theatre-ornaments.ts'
 import {annexes} from './theatre-annex.ts'
 import {shellCurve,shellZ} from './theatre-map.ts'
+import {galleryFinishes} from './theatre-loggia.ts'
 
 const {PI,sin,cos,abs}=Math,tau=2*PI
 const bone=0xf5dfba,ivory=0xffefcf,red=0x9b142f,wine=0x560d22,gold=0xe6b35a,brass=0xb68140,umber=0x6a3d26
@@ -101,7 +102,8 @@ function acousticShell(high:boolean){
 
 export function theatreHall(scene:T.Scene,high:boolean){
  const set=workshop(scene,high,'IX · Sala')
- const {hall,maps,finish,ivoryPlaster,gilt,timber,damask,relief,velvet,light,crystal,lit,cube,plane,ball,shaft,bevel,local,place,box,sconce,submit}=set
+ const {hall,maps,finish,ivoryPlaster,gilt,timber,relief,velvet,light,crystal,lit,cube,plane,ball,shaft,bevel,local,place,box,sconce,submit}=set
+ const gallery=galleryFinishes(set,high)
  annexes(set,high)
  function at(bay:number,r:number,y:number){
   const p=edge(bay,r)
@@ -135,14 +137,34 @@ export function theatreHall(scene:T.Scene,high:boolean){
   else if(mat===velvet&&c===red)rimFabric.push(strip)
   else tier(strip,mat,c)
  }
- const arch=surface(high?34:18,1,(u,v)=>{
-  const t=u*PI,drop=.27*Math.pow(abs(cos(t)),4)+.083*(1-cos(t*4))
-  return [u-.5,v?2.765:2.55-drop,0]
- })
- const piping=surface(high?34:18,1,(u,v)=>{
-  const t=u*PI,drop=.27*Math.pow(abs(cos(t)),4)+.083*(1-cos(t*4))
-  return [u-.5,2.52-drop+.039*v,0]
- })
+ // Shape the pleats and their gold piping together. The wings share the
+ // existing two batches, even on the first tier and in the double canopy.
+ const folds=high?28:16
+ const hem=(u:number)=>2.55-.27*Math.pow(abs(cos(u*PI)),4)-.083*(1-cos(u*4*PI))
+ const flute=(u:number)=>.5+.5*cos(tau*(high?7:4)*u)
+ const cloth=(n:number,m:number,shape:(u:number,v:number)=>Point,shade:(u:number,v:number)=>number)=>{
+  const g=surface(n,m,shape),tints=new Float32Array((n+1)*(m+1)*3)
+  for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
+   const k=3*((n+1)*j+i),a=shade(i/n,j/m)
+   tints[k]=a;tints[k+1]=a;tints[k+2]=a
+  }
+  return g.setAttribute('color',new T.BufferAttribute(tints,3))
+ }
+ const panels=[cloth(folds,1,(u,v)=>[u-.5,v?2.767:hem(u),-.057*flute(u)*(1-.32*v),u*2,v*.42],
+  (u,v)=>(.73+.62*flute(u))*(1-.46*v))]
+ const trim=[surface(folds,1,(u,v)=>[u-.5,hem(u)-.022+.033*v,-.057*flute(u)])]
+ for(const side of [-1,1]){
+  const wing=(u:number,v:number):Point=>[
+   side*(.478-u*(.038+.064*v*v)),.968+1.516*v,
+   .078-.038*v+.021*cos(u*4*PI),u*.28,v
+  ]
+  panels.push(cloth(high?8:4,high?2:1,wing,(u,v)=>(.73-.26*cos(u*4*PI))*(1-.29*v)))
+  trim.push(surface(high?4:1,1,(u,v)=>{
+   const [x,y,z]=wing(u,.379+.026*v)
+   return [x,y-.025*sin(PI*u),z-.021]
+  }))
+ }
+ const arch=mergeGeometries(panels),piping=mergeGeometries(trim)
  // Stall floor, stage and balcony galleries. The passage behind each box
  // spans r=12.3..14 and the rear opening spans x=-2.3..2.3 on every floor.
  const stalls=new T.Shape()
@@ -194,15 +216,15 @@ export function theatreHall(scene:T.Scene,high:boolean){
   `)
  }
  place(floor,parquet,0xd7beba,0,0,0)
- tier(ribbon(11,-.23,14.07,-.23),ivoryPlaster,bone,1,8)
- tier(ribbon(11,0,14.07,0),timber,0xe5c7be)
+ tier(ribbon(11,-.23,14.07,-.23),gallery.ceilingPanel,white,1,8)
+ tier(ribbon(11,0,14.07,0),gallery.boards,white)
  rail(11.13,-.23,11.13,.91,wine,velvet)
  rail(11,-.23,11.13,-.23,brass)
  rail(11,-.23,11,-.12,umber)
  rail(11,-.12,10.93,-.068,gold)
- rail(10.93,-.068,10.93,.032,ivory,ivoryPlaster)
+ rail(10.93,-.068,10.93,.032,ivory)
  rail(10.93,.032,11,.06,brass)
- rail(11,.06,11,.76,white,relief)
+ rail(11,.06,11,.76,white,gallery.carving)
  rail(11,.76,10.94,.788,gold)
  rail(10.94,.788,10.94,.841,brass)
  rail(10.94,.841,10.95,.894,red,velvet)
@@ -216,13 +238,13 @@ export function theatreHall(scene:T.Scene,high:boolean){
   cast.push(coloured(ribbon(13.965,0,13.965,.11,a,b),brass))
  }
  tier(mergeGeometries(cast),metal,white)
- tier(mergeGeometries(damaskPanels),damask,white)
+ tier(mergeGeometries(damaskPanels),gallery.lining,white)
  tier(mergeGeometries(rimFabric),velvet,red)
  for(const [a,b] of [[0,4-1.6/3],[4+sideGap,left],[right,15-sideGap],[15+1.6/3,19]]){
   ground.push(ribbon(14,0,14,2.77,a,b))
   skirt.push(ribbon(13.95,0,13.95,.7,a,b))
  }
- place(mergeGeometries(ground),damask,white,0,0,0)
+ place(mergeGeometries(ground),gallery.lining,white,0,0,0)
  place(mergeGeometries(skirt),relief,white,0,0,0)
  const labelPos:number[]=[],labelUV:number[]=[],labelIndices:number[]=[]
  for(let j=1;j<=7;j++){
@@ -235,10 +257,10 @@ export function theatreHall(scene:T.Scene,high:boolean){
    // The top boxes recede into darker velvet. Leave the royal bay clear
    // of the rear passage and carry its gilt canopy around the two piers.
    const hang=j<=2?0x8c1430:j<=4?0x721229:0x531127
-   place(arch,velvet,royal?0xc62144:hang,0,0,depth,width,1,1)
+   place(arch,gallery.valance,royal?0xc62144:hang,0,0,depth,width,1,1)
    place(piping,gilt,gold,0,0,depth-.008,width,1,1)
    if(royal){
-    place(arch,velvet,red,0,-.106,depth+.07,width,1,1)
+    place(arch,gallery.valance,red,0,-.106,depth+.07,width,1,1)
     place(piping,gilt,gold,0,-.106,depth+.061,width,1,1)
     for(const s of [-1,1]){
      box(gold,1.346*s,1.594,-.043,.12,1.4,.15,gilt)
@@ -253,9 +275,8 @@ export function theatreHall(scene:T.Scene,high:boolean){
     // Glazed frames on the rear walls stay beyond the balcony walkway.
     // They pick up alternating amber and blue from adjoining galleries.
     const recess=(i<4||i>=15)?2.947:2.923
-    box(0xe4b06e,0,1.452,recess,1.107,1.259,.066,gilt)
-    box((j+i)%2?0x47343e:0x393042,0,1.452,recess-.039,.967,1.112,.033,gilt)
-    place(cube,gilt,0x81624e,-.238,1.375,recess-.06,.04,.875,.014,0,.276)
+    box(0xb9864a,0,1.452,recess,1.107,1.259,.066,gilt)
+    place(plane,gallery.pane,(j+i)%2?0xffe6ce:0xd9e6ff,0,1.452,recess-.037,1.093,1.246,1,PI)
    }
    const first=labelPos.length/3
    for(const v of [0,1])for(const u of [0,1]){
@@ -269,7 +290,7 @@ export function theatreHall(scene:T.Scene,high:boolean){
    if(i>0&&i<19){
     box(i%2?wine:0x711527,0,1.36,.7,.14,2.72,1.1,velvet)
     box(brass,0,1.36,1.26,.152,2.72,.035,gilt)
-    place(shaft,ivoryPlaster,bone,0,1.76,.069,.154,1.78,.154)
+    place(shaft,gallery.shaft,white,0,1.76,.069,.154,1.78,.154)
     for(const dy of [1.01,2.406])place(bevel,gilt,gold,0,dy,.069,.237,.17,.237)
     box(gold,0,2.54,.069,.27,.11,.271,gilt)
     box(brass,0,.936,.069,.235,.093,.239,gilt)

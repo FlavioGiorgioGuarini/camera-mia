@@ -31,7 +31,8 @@ export function theatreCamera(w:World,phase:Phase,t:number,cue=cueAt(phase,t)){
     const x=-seatX(0),z=seats[0].z
     return shot(x+.19,1.26,z-distance,x,1.19,z)
    }
-   case 'violinist':return shot(-1.09,2.45,-14.94+distance,-1.29,2.351,-14.94)
+   // Leave the lowered violin and the bow above the subtitle band.
+   case 'violinist':return shot(-1.04,2.49,-14.94+distance+.45,-1.29,2.218,-14.94)
    case 'maskLeft':return detail(-3.2,2.79,-13.27,1.03)
    case 'maskRight':return detail(3.2,2.79,-13.27,1.03)
   }

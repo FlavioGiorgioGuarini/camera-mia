@@ -270,10 +270,13 @@ export function buildLX() {
     }
     bind(m,i ? 1:128,'wheel',i ? 0:.5,v=>{m.rotation.x=(.5-v)*.87;});
   }
-  [317,351].forEach(u=>{
+  const zoneButtons=[317,351].map((u,i)=>{
     stamp(controls,cylinder(7.6,1),red,X(u),66.6,Z(459));
-    stamp(controls,cylinder(6.6,3,6.1),paint(0x561116,.33),X(u),67.65,Z(459));
+    const face=paint(0x561116,.33);
+    const button=place(controls,cylinder(6.6,3,6.1),face,X(u),67.65,Z(459));
+    button.userData.kind=i?'split':'layer';
     stamp(controls,cylinder(7.6,3,7),rubber,X(u),67.5,Z(481));
+    return {button,face};
   });
   const lamp = [red,green,red,amber,green,green,red,amber,green];
   const idleFaders = [.14,.39,.47,.74,.92,.72,.54,.32,.13];
@@ -432,6 +435,12 @@ export function buildLX() {
     controls.position.set(0,172*e,-55*e);
     wheels.position.set(0,172*e,-55*e);
     pads.position.set(0,172*e,-55*e);
+    for(let i=0;i<zoneButtons.length;i++){
+      const {button,face}=zoneButtons[i];
+      const on=(cc.get(129+i)??0)>.5;
+      button.position.y=67.65-(on?.8:0);
+      face.emissive.setHex(on?0xe01320:0x000000);
+    }
     const press = 1-Math.exp(-dt*72), release = 1-Math.exp(-dt*34);
     for (const {mesh,rows,black} of keyGroups) {
       let dirty=false;

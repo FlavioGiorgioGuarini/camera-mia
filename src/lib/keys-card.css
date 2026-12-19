@@ -31,8 +31,12 @@
 #body .kl-play{padding:10px 0;border-block:1px solid #26413c}
 #body .kl-play label{display:flex;align-items:center;gap:7px;color:inherit;font-size:inherit;width:auto;margin:0}
 #body .kl-play select{max-width:min(265px,74vw)}
-#body .kl-bank,#body .kl-bank label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-#body .kl-bank label{margin:0;width:auto;color:inherit;font:inherit}
+#body .kl-bank,#body .kl-bank label,#body .kl-zones,#body .kl-zones label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#body .kl-bank label,#body .kl-zones label{margin:0;width:auto;color:inherit;font:inherit}
+#body .kl-zones :is(button,select){min-height:44px}
+#body .kl-zones select:disabled{opacity:.65;cursor:default}
+#body .kl-zones small{font-size:13px;color:#aeccc5}
+#body .kl-zones bdi{white-space:nowrap}
 #body .kl-bank select{min-height:44px;min-width:58px}
 #body .kl-pads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;flex:1 1 600px;min-width:0}
 #body .kl-bank .kl-pads button{font:600 clamp(11px,3vw,13px) ui-monospace,monospace;padding:4px 2px;min-height:44px;border-bottom:3px solid #42c98d}

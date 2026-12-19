@@ -4,6 +4,7 @@ import {contact,upholstery} from './theatre-ornaments.ts'
 import {carved} from './theatre-instruments.ts'
 import {head,gaze,hand} from './theatre-players.ts'
 import {jacket,tailoring} from './theatre-tailoring.ts'
+import {aisleLeg,aisleWave} from './theatre-gait.ts'
 import {seats,seatX} from './theatre-map.ts'
 import {theatrePortal,firstLost,contacts,aisleTime,aisleX,distanceRun} from './theatre-portal.ts'
 
@@ -423,7 +424,16 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
  // the gesture exactly when playback resumes half-way through the sequence.
  const portraits=skin.map((_,i)=>batch(row,reader(i,high),2))
  const eyes=batch(row,gaze(),12)
- const joint=batch(row,new T.SphereGeometry(1,high?7:6,4),12*7,cloth)
+ const joint=batch(row,new T.SphereGeometry(1,high?7:6,4),12*6,cloth)
+ const last=new Plate(),shoeSides=high?12:8
+ last.shell([[-.073,.003,.004,.064],[-.073,.064,.142,.065],[-.057,.066,.144,.065],[-.053,.062,.141,.064]],0x110e15,0,shoeSides)
+ last.shell([[-.053,.063,.142,.064],[-.039,.061,.14,.064],[-.019,.056,.127,.057],
+  [.005,.054,.086,.01],[.057,.051,.064,0],[.063,.043,.058,0]],0x292330,0,shoeSides)
+ const shoes=batch(row,carved(last),24)
+ shoes.name='IX · Scarpe'
+ const footprints=batch(row,new T.PlaneGeometry(.31,.52).rotateX(-PI/2),24,contact(scene))
+ footprints.name='IX · Appoggi'
+ const leg=aisleLeg()
  const trousers=batch(row,new T.CylinderGeometry(.82,1,1,high?8:6),12*4,cloth)
  const arms=tailoring(row,high,satin)
  const hands=[-1,1].map(s=>batch(row,hand(s,high,true),12))
@@ -483,9 +493,10 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   if(z>=9.15){fall(i,age);return}
   const through=smoothstep(z,8.37,9.15)
   const yaw=-side*PI*(1-.5*smoothstep(t,.287,.828)-.5*smoothstep(t,.81,1.307))
-  const wave=sin(step*PI*1.74+run*4.003)*rise
+  const distance=run+1.085*step
+  const wave=aisleWave(distance)*rise
   const stature=.951+.08*(.5+.5*cos(i*3.449))
-  const hip=.507+rise*(.42+.035*(1-abs(wave)))
+  const hip=.507+rise*(.382+.047*wave*wave)
   const inhale=.008*sin(1.48*breath.value+i*3.1)*motion
   // The opening lens is beside the last reader. Her neighbour in the
   // preceding row survives and reveals the signature in the epilogue.
@@ -506,6 +517,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   stem.copy(base)
   const rock=wave*motion,lean=.075*rise-.042*recoil+.095*motion*through+.095*motion*sin(PI*rise)
   const lift=hip+.46*inhale
+  put(joint,0x2e2632,0,hip-.025,0,.187,.117,.127)
   put(coat,silk[i],0,lift,.012,stature,stature,1,.061*rock,lean,-.023*rock)
   const cravat=i%3===0,scarf=i%3===1
   put(joint,scarf?lapel[style]:bone,0,hip+.411*stature,.119+.42*lean,scarf?.121:.063,scarf?.069:.11,.017)
@@ -521,14 +533,17 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false){
   book.makeRotationX(tilt).multiply(hinge.makeRotationZ(motion*(.055*sin(i+age*.86)+.108*wave)))
   book.setPosition(.022*wave,bookY,bookZ)
   for(const s of [-1,1]){
-   const gait=s*wave,kneeX=s*.112,kneeZ=.34-.251*rise+gait*.117
-   const kneeY=.48+.039*max(0,gait)
-   const ankleZ=.296-.344*rise+gait*.255
-   const ankleY=.074+.155*max(0,s*cos(run*4.003))*step
-   limb(0x2e2632,.085,kneeX,hip,0,kneeX,kneeY,kneeZ)
+   const gait=s*wave,kneeX=s*.095
+   const foot=leg(distance,s,rise,smoothstep(step,0,.177),hip)
+   const {kneeY,kneeZ,ankleY,ankleZ}=foot
+   limb(0x2e2632,.094,kneeX,hip,0,kneeX,kneeY,kneeZ)
    limb(0x2e2632,.068,kneeX,kneeY,kneeZ,kneeX,ankleY,ankleZ)
    put(joint,0x2e2632,kneeX,kneeY,kneeZ,.069,.069,.069)
-   put(joint,0x1d1923,kneeX,ankleY-.018,ankleZ+.043,.068,.054,.126,0,.307*rise*gait)
+   put(shoes,0xffffff,kneeX,ankleY,ankleZ,1,1,1,.065*s,foot.pitch)
+   if(through===0){
+    const size=1-.6*foot.lift
+    put(footprints,0xffffff,kneeX,.003,ankleZ+.054,size,1,size,.065*s)
+   }
    // Clear the armrest before the aisle turn. Once standing, swing each
    // elbow opposite the advancing knee while the hands stay on the leaves.
    const elbowY=hip+.216-.069*rise+inhale+.023*gait*motion
