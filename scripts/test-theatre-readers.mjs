@@ -52,4 +52,61 @@ for(const high of [false,true]){
  assert(batches<=16)
  assert(peak<(high?90000:52000))
  console.log('PASS ·',high?'high':'lite',{batches,peak})
+
+ // Check the actual surface seen by the camera, with Three's stored
+ // instance weights. A moving jaw alone cannot guarantee an open mouth.
+ const reader=heads[1],face=new T.Mesh(reader.geometry)
+ const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-1))
+ const colour=new T.Color(),paint=reader.geometry.attributes.color
+ function speech(voice,timbre,time=.9){
+  audience('incident',time,false,time,voice,undefined,false,false,time,timbre)
+  reader.getMorphAt(0,face)
+  const [jaw,brows,lids,round]=face.morphTargetInfluences
+  assert(Math.abs(jaw-voice)<1e-6&&brows>0)
+  const surface=[]
+  for(let mm=78;mm<=98;mm+=.5){
+   ray.ray.origin.set(0,-mm/1000,.3)
+   const [hit]=ray.intersectObject(face)
+   assert(hit,'gap at the lip line')
+   surface.push(colour.fromBufferAttribute(paint,hit.face.a).getHex())
+  }
+  const gap=surface.filter(c=>c===0x652c2a||c===0x36191b).length
+  const teeth=surface.filter(c=>c===0xd8b598||c===0xaa7d69).length
+  return {gap,teeth,lids,round}
+ }
+ const shut=speech(0,1),open=speech(1,-1)
+ assert(shut.gap<5&&shut.teeth===0&&shut.round===0)
+ assert(open.gap>12&&open.teeth>=4&&open.round===-1)
+ assert(speech(.74,1).round===1)
+ assert(speech(0,0,Math.PI/.894-2.42).lids>.8&&open.lids===0)
+ assert.deepEqual(speech(1,-1),open)
+ const live=reader.instanceMatrix.array.slice()
+ audience('incident',.9,false,87,1,undefined,false,false,.9,-1)
+ assert.deepEqual(reader.instanceMatrix.array,live)
+ reader.getMorphAt(0,face)
+ assert.equal(face.morphTargetInfluences[2],open.lids)
+ // The setting retains the same contact point through turns, the approach
+ // to the gate and the reversed stride, even with a scaled-down torso.
+ const pins=scene.getObjectByName('IX · Articolazioni')
+ const inverse=new T.Matrix4(),pin=new T.Matrix4(),center=new T.Vector3()
+ for(let i=0;i<120;i++){
+  audience('incident',i/10,false,10)
+  for(let k=0;k<jackets.count;k++){
+   jackets.getMatrixAt(k,inverse)
+   pins.getMatrixAt(k*6+1,pin)
+   center.setFromMatrixPosition(pin.premultiply(inverse.invert()))
+   assert(Math.hypot(center.x-.065,center.y-.411,center.z-.119)<1e-5)
+  }
+ }
+ audience('search',0,false,5)
+ const frozen=reader.morphTexture.version
+ audience('search',500,false,505)
+ reader.getMorphAt(0,face)
+ assert.equal(face.morphTargetInfluences[0],0)
+ assert.equal(reader.morphTexture.version,frozen)
+ const still=new T.Scene()
+ theatreAudience(still,high,true)('incident',.1,false,0,.75,undefined,false,false,.1,1)
+ still.getObjectByName('IX · Volto 1').getMorphAt(0,face)
+ assert.deepEqual(face.morphTargetInfluences,[.75,0,0,0])
+ console.log('PASS · stalls speech, teeth, blink, seek, freeze and reduced motion')
 }

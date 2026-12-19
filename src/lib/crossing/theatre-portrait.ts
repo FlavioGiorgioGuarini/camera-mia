@@ -146,6 +146,10 @@ function features(b:Sculpt,high:boolean,female:boolean,solo:boolean){
   col.multiplyScalar((.79+.21*ease(z,-.026,.092))*shadeY*(1+.024*jitter))
   // Carry the roots into the skin itself where the crown meets the temples.
   const root=.057+.013*ease(z,.024,.094)-.102*(1-ease(z,-.078,.037))
+  if(female&&!solo&&y>.03&&z>.018){
+   const edge=.068-.016*ease(a,.036,.081)+.0018*sin(355*x)-.005*bell(x-.013,.012)
+   col.lerp(moustache,.79*ease(y,edge-.01,edge+.004))
+  }
   if(!female&&y>.011){
    // Extend the dark roots onto the forehead under each lock. This also
    // leaves a soft contact shadow at the temples at low resolution.
@@ -246,20 +250,25 @@ function lips(b:Sculpt,high:boolean,female:boolean){
   },!upper)
  }
 }
-function speakingMouth(high:boolean){
- const b=sculpt(true),n=high?30:20
+function mouthInterior(b:Sculpt,high:boolean,reader=false){
+ const n=high?30:20
+ const depth=reader?.09856:.1005
  // The upper incisors are visible through the widening opening. The
  // lower lip follows the jaw rather than scaling a dark sphere.
  b.strip(n,2,(u,v)=>{
   const t=u*2-1,w=max(0,1-t*t)**.77
-  b.sample(.0247*t,-.082-.00217*t*t+(v-.5)*.00285*w,.1005-.007*t*t,
+  b.sample(.0247*t,-.082-.00217*t*t+(v-.5)*.00285*w,depth-.007*t*t,
    v<.4?0x652c2a:0x36191b,(-.0107+.012*v)*w-.0028*(1-w))
  })
  b.strip(n,2,(u,v)=>{
   const t=u*2-1,w=max(0,1-t*t)
-  b.sample(.0178*t,-.08165-.0011*t*t-.00027*w*(1-v),.10093-.00365*t*t,
+  b.sample(.0178*t,-.08165-.0011*t*t-.00027*w*(1-v),depth+.00043-.00365*t*t,
    v<.5?0xd8b598:0xaa7d69,-.00323*w*(1-v))
  })
+}
+function speakingMouth(high:boolean){
+ const b=sculpt(true)
+ mouthInterior(b,high)
  return b.finish()
 }
 
@@ -271,14 +280,14 @@ function hair(b:Sculpt,high:boolean,female:boolean,solo:boolean){
  b.strip(high?66:42,rows,(u,v)=>{
   const t=(u-.5)*tau,a=abs(t)
   const line=.069-.016*ease(a,.35,.98)-.068*ease(a,.94,1.51)-.062*ease(a,1.43,2.52)
-    +(female?0:.0027*sin(15*t)+.0023*cos(32*t)-.0039*bell(t+.23,.165))
+    +(female?(solo?0:.0016*sin(31*t)+.0011*cos(18*t)-.0047*bell(t-.15,.098)):.0027*sin(15*t)+.0023*cos(32*t)-.0039*bell(t+.23,.165))
   const phi=(1-v)*Math.acos((line-.006)/.137)
   const radius=sin(phi),comb=.51+.29*sin(36*t+13*v)+.19*sin(62*t+7*v)
   const y=.006+.137*cos(phi)
-  const root=female?0:(1-ease(v,0,.18))*(1-ease(a,1.,1.5))
+  const root=solo?0:(1-ease(v,0,.18))*(1-ease(a,1.,1.5))
   const x=(.096+.0027*comb-.007*root)*radius*sin(t)
   const z=(.12+.0019*comb)*radius*cos(t)-.004
-  const contact=root>0?T.MathUtils.lerp(z,front(x,y,false)+.0001,root):z
+  const contact=root>0?T.MathUtils.lerp(z,front(x,y,female)+.0001,root):z
   shade.copy(base).lerp(light,.219*comb+.094*v).multiplyScalar(1-.29*root)
   b.sample(x,y,contact,shade,0,0,0,0,.1+.9*u,v)
  })
@@ -363,10 +372,13 @@ function neck(b:Sculpt,female:boolean,solo=false){
  })
 }
 function headGeometry(high:boolean,female:boolean,solo=false){
- const b=sculpt(!female)
+ const reader=female&&!solo
+ const b=sculpt(!female||reader)
  features(b,high,female,solo)
  for(const s of [-1,1])eyelids(b,s,high,female,solo)
  lips(b,high,female)
+ // Her entire face occupies a single instanced draw, including the teeth.
+ if(reader)mouthInterior(b,high,true)
  hair(b,high,female,solo)
  if(female)neck(b,true,solo)
  return b.finish()

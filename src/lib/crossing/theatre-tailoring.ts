@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {Plate} from './club-print.ts'
 import {carved} from './theatre-instruments.ts'
 
@@ -11,7 +12,7 @@ export function jacket(high:boolean){
  b.shell([
   [-.1,.207,.166,-.014],[-.085,.211,.17,-.014],[-.005,.211,.164,-.012],
   [.065,.191,.14,-.005],
-  [.143,.162,.116],[.176,.154,.105],[.209,.151,.104,.001],
+  ...(high?[[.143,.162,.116]]:[]),[.176,.154,.105],...(high?[[.209,.151,.104,.001]]:[]),
   [.266,.165,.11,.004],[.355,.191,.122,.006],
   [.404,.199,.119,.003],[.445,.194,.102],[.467,.171,.089],
   [.494,.104,.071],[.497,.089,.073],[.504,.09,.078],[.527,.085,.072],[.533,.065,.059,.003]
@@ -37,7 +38,36 @@ export function jacket(high:boolean){
  }
  g.computeVertexNormals()
  g.setAttribute('weave',new T.Int8BufferAttribute(new Int8Array(p.count).fill(-1),1))
- return g
+ // Turn the satin facings back onto the chest. Each row gives the two
+ // seams and the roll between them, measured on the jacket in millimetres.
+ const cut=[
+  [279,0,5,116,118,114],[355,19,64,126,133,117],
+  [413,35,121,117,118,86],[423,40,107,112,113,87],
+  [438,46,138,104,101,70],[469,54,112,83,85,61],
+  [494,52,82,62,64,40],[523,47,64,60,61,45]
+ ]
+ const pos:number[]=[],tri:number[]=[],colour:number[]=[]
+ for(const side of [-1,1])for(const [row,[y,inner,outer,a,b,c]] of cut.entries()){
+  for(let j=0;j<3;j++){
+   const shade=[.45,1.37,.64][j]
+   pos.push(side*(inner+(outer-inner)*j*.5)*.001,y*.001,[a,b,c][j]*.001)
+   colour.push(shade,shade,1.04*shade)
+   if(row&&j){
+    const v=pos.length/3-1
+    if(side>0)tri.push(v-4,v-3,v-1,v-1,v-3,v)
+    else tri.push(v-4,v-1,v-3,v-1,v,v-3)
+   }
+  }
+ }
+ const folds=new T.BufferGeometry()
+ folds.setIndex(tri)
+ folds.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ folds.setAttribute('color',new T.Float32BufferAttribute(colour,3))
+ folds.setAttribute('weave',new T.Int8BufferAttribute(new Int8Array(pos.length/3).fill(-2),1))
+ folds.computeVertexNormals()
+ const tailored=mergeGeometries([g,folds])
+ g.dispose();folds.dispose()
+ return tailored
 }
 
 // During the time stop, keep the warm light on the cloth and skin.
@@ -74,7 +104,23 @@ export function eveningWear(source:T.MeshStandardMaterial,aperture:{value:number
   s.fragmentShader=`
    varying vec4 cut;
    varying float fringe;
-  `+frostEdge(s.fragmentShader).replace('#include <opaque_fragment>',`
+  `+frostEdge(s.fragmentShader).replace('#include <color_fragment>',`
+   #include <color_fragment>
+   if(cut.w<-.5&&cut.z>.035){
+    float x=abs(cut.x),y=cut.y;
+    float facing=step(cut.w,-1.5);
+    float opening=min(.058,(y-.278)*.263)-x;
+    float bib=smoothstep(-.001,.001,opening)*smoothstep(.278,.309,y);
+    float collar=smoothstep(.444,.453,y-.32*x);
+    float button=length(vec2(x,mod(y-.35,.037)-.0185));
+    float pleat=.78+.09*cos(416.*x)+.1*collar;
+    vec3 silk=vec3(.87,.75,.56)*pleat;
+    silk*=.71+.29*smoothstep(.0,.015,opening);
+    silk*=.82+.18*smoothstep(.0007,.0019,abs(x-.006));
+    silk=mix(silk,vec3(.089,.057,.044),1.-smoothstep(.003,.004,button));
+    diffuseColor.rgb=mix(diffuseColor.rgb,silk,bib*(1.-facing));
+   }
+  `).replace('#include <opaque_fragment>',`
    vec3 cloth=cut.xyz;
    float px=max(.00001,length(fwidth(cloth))*.63);
    float glancing=1.-abs(dot(normal,normalize(vViewPosition)));
@@ -93,6 +139,7 @@ export function eveningWear(source:T.MeshStandardMaterial,aperture:{value:number
     float nap=(1.-smoothstep(.00095,.0027,px))*sin(cloth.x*1340.+cloth.z*725.)*sin(y*1450.);
     outgoingLight*=1.+back*(.178*crease*gathers-.68*seam+.67*cord)+.072*nap;
     outgoingLight+=vec3(.039,.032,.027)*edgeLight;
+    if(cut.w<-1.5)outgoingLight+=vec3(.054,.044,.032)*(.22+edgeLight);
    }else if(cut.w>.05){
     float u=cloth.x+.007*sin(24.*cloth.y+cloth.x*37.)+.11*cloth.z;
     if(cut.w>2.5){

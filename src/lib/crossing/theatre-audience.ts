@@ -566,6 +566,17 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
   return portrait
  })
  const eyes=batch(row,gaze(),12)
+ // Style 1 has one instance. Update its four facial weights only when
+ // the expression changes, leaving the other eleven readers rigid.
+ const speaker=portraits[1]
+ const expression=new T.Mesh(speaker.geometry,clothes)
+ const weights=expression.morphTargetInfluences!
+ function articulate(jaw:number,brow:number,lids:number,round:number){
+  if(speaker.morphTexture&&weights[0]===jaw&&weights[1]===brow&&weights[2]===lids&&weights[3]===round)return
+  weights[0]=jaw;weights[1]=brow;weights[2]=lids;weights[3]=round
+  speaker.setMorphAt(0,expression)
+  speaker.morphTexture!.needsUpdate=true
+ }
  const joint=batch(row,new T.SphereGeometry(1,high?7:6,4),12*6,cloth)
  joint.name='IX · Articolazioni'
  const last=new Plate(),shoeSides=high?12:8
@@ -640,7 +651,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
    put(footprints,0xffffff,x,.001,z,1.35*span,1,.564*span,spin)
   }
  }
- function spectator(i:number,phase:string,age:number,voice:number){
+ function spectator(i:number,phase:string,age:number,voice:number,timbre:number){
   const side=i%2?1:-1,r=Math.floor(i/2),style=looks[i]
   const incident=phase==='incident',resolve=phase==='resolve'
   const t=incident?aisleTime(i,age):0
@@ -680,10 +691,11 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
   const lift=hip+.46*inhale
   put(joint,0x2e2632,0,hip-.025,0,.171,.104,.112)
   put(coat,silk[i],0,lift,.012,stature,stature,1,.061*rock,lean,-.023*rock)
-  const cravat=i%3===0,scarf=i%3===1
-  put(joint,scarf?lapel[style]:bone,0,hip+.411*stature,.119+.42*lean,scarf?.121:.063,scarf?.069:.11,.017)
-  put(joint,lapel[style],cravat?0:scarf?-.056:.085,hip+(scarf?.308:.438)*stature,.137+.41*lean,
-   cravat?.054:scarf?.039:.014,scarf?.13:cravat?.02:.014,.014,0,lean,scarf?-.22:.13*sin(i))
+  // Fasten the brooch and its stone to the moving jacket, not the pelvis.
+  base.copy(ref.matrix)
+  put(joint,0xd7ac61,.065,.411,.119,.013,.017,.005,0,0,-.34)
+  put(joint,i%3===2?bone:lapel[style],.065,.411,.123,.009,.012,.004,0,0,-.34)
+  base.copy(stem)
   const fold=!featured?min(1,.172+.14*sin(i)+.57*rise+.16*recoil):phase==='seat'?smoothstep(age,.17,1.719):resolve?1-smoothstep(age,5.1,8.238):
    ['arrival','ticket','foyer','prologue','won','tour'].includes(phase)?0:1
   const bookY=hip+.33+inhale-.121*rise+.045*look-.046*recoil+.021*wave-.047*act.weight
@@ -725,8 +737,11 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
    palm.setColorAt(palm.count++,light.setHex(skin[style]))
   }
   const notice=phase==='concert'&&!reduced?smoothstep(age,12.58+.04*i,13.41+.04*i):0
-  const turn=activity.value*.128*sin(breath.value*.86+i*2.881)+motion*(side*.678*alarm*(1-rise)+.22*notice)+act.turn
-  const pitch=-.087+.142*rise+.487*look+.053*sin(breath.value+i)*activity.value-.147*recoil+act.nod
+  // Follow the runner into the aisle. The chin lifts after the initial
+  // glance, then settles before she rises from the chair.
+  const glance=i===0&&incident&&!reduced?smoothstep(age,.14,.62)*(1-smoothstep(age,1.66,2.38)):0
+  const turn=activity.value*.128*sin(breath.value*.86+i*2.881)+motion*(side*.678*alarm*(1-rise)+.22*notice)+act.turn-.215*glance
+  const pitch=-.087+.142*rise+.487*look+.053*sin(breath.value+i)*activity.value-.147*recoil+act.nod-.074*glance*smoothstep(age,.34,.86)
   face.makeRotationY(turn)
   face.multiply(leaf.makeRotationX(pitch))
   // Pivot at the nape so the base of the neck stays inside the collar.
@@ -737,14 +752,19 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
   put(portraits[style],white,0,0,0)
   const blink=1-.914*activity.value*(1-smoothstep(abs(sin(breath.value*(.894+.041*i)+i*2.881)),0,.098))
   put(eyes,white,.002*turn,-.009-.003*look,.093,1,blink,1)
-  const words=i===0?voice:0
-  put(joint,0x6a2c28,0,-.083-.004*words,.095,.019-.004*words,.0028+.009*words+.002*recoil,.006)
+  if(i===0){
+   const words=T.MathUtils.clamp(voice,0,1)
+   const concern=reduced?0:.61*alarm+.22*words+.12*startle
+   const round=reduced?0:T.MathUtils.clamp(timbre,-1,1)*smoothstep(words,.025,.57)
+   articulate(words,concern,1-blink,round)
+   put(joint,0x6a2c28,0,-.084-.006*words,.09,.014,.002+.005*words,.005)
+  }else put(joint,0x6a2c28,0,-.083,.095,.019,.0028+.002*recoil,.006)
   base.copy(stem).multiply(book)
   openBook(fold,i===9&&((resolve&&age>5)||phase==='won'||phase==='tour'))
  }
 
  let held=false,quiet='',quietAfter=false
- return (phase:string,age:number,empty:boolean,audienceTime:number,voice=0,view?:T.Frustum,mild=false,aftermath=false,clock=age)=>{
+ return (phase:string,age:number,empty:boolean,audienceTime:number,voice=0,view?:T.Frustum,mild=false,aftermath=false,clock=age,timbre=0)=>{
   for(const m of fixed)m.visible=!view||view.intersectsBox(m.boundingBox!)
   gate(phase,age,mild,aftermath,clock)
   opening.value=aperture(phase,age)
@@ -761,7 +781,9 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
   reaction.value=reduced?0:phase==='alarm'?smoothstep(age,14,17):phase==='incident'||frozen?1:phase==='resolve'?frost:0
   flinch.value=phase==='alarm'&&!reduced?smoothstep(age,.15,.87)*(1-smoothstep(age,1.08,2.4)):0
   activity.value=reduced?0:1-frost
-  breath.value=activity.value?audienceTime:0
+  // Idle time starts afresh on load. During this shot, drive the moving
+  // cast from the saved cutscene clock, including the first blink.
+  breath.value=activity.value?(phase==='incident'?age+2.42:audienceTime):0
   if(still&&held)return
   held=still
   const parked=reduced&&!voice&&!still&&phase!=='incident'&&phase!=='seat'&&phase!=='resolve'
@@ -773,7 +795,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
   arms.begin()
   for(let i=0;i<12;i++){
    if((still||released)&&i>=firstLost)fall(i,12)
-   else spectator(i,still?'incident':phase,still?12:age,still?0:voice)
+   else spectator(i,still?'incident':phase,still?12:age,still?0:voice,still?0:timbre)
   }
   arms.end()
   for(const m of moving){
