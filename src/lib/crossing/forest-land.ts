@@ -248,35 +248,41 @@ function frond(){
 
 // Atmospheric clock shared only by siblings of one woodland. Zero time
 // leaves the scene completely still when motion is reduced.
-const air=new WeakMap<T.Object3D,{value:number}>()
+type Air={value:number;velocity:{value:T.Vector2};rain:{value:number}}
+const air=new WeakMap<T.Object3D,Air>()
 export function groveAir(layer:T.Object3D){
   const owner=layer.parent??layer
   let clock=air.get(owner)
-  if(!clock){clock={value:0};air.set(owner,clock)}
+  if(!clock){
+    clock={value:0,velocity:{value:new T.Vector2(.93,-.21)},rain:{value:0}}
+    air.set(owner,clock)
+  }
   return clock
 }
-function sway(material:T.MeshLambertMaterial,wind:{value:number},pine:boolean){
+function sway(material:T.MeshLambertMaterial,wind:Air,pine:boolean){
   material.customProgramCacheKey=()=>pine?'grove-needles':'grove-rushes'
   material.onBeforeCompile=shader=>{
     shader.uniforms.uAir=wind
-    shader.vertexShader='uniform float uAir;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      #ifdef USE_INSTANCING
+    shader.uniforms.uGust=wind.velocity
+    // Displace after the individual rotations. Needles on opposing
+    // branches now lean with the rain instead of blowing apart.
+    const project=T.ShaderChunk.project_vertex.replace('mvPosition = instanceMatrix * mvPosition;',`
+        mvPosition = instanceMatrix * mvPosition;
         vec3 rootPos=instanceMatrix[3].xyz;
-        float phase=dot(rootPos.xz,vec2(.31,.17))-uAir*1.35;
-        float gust=sin(phase)+.42*sin(phase*1.91+uAir*.46);
+        float phase=dot(rootPos.xz,vec2(.31,-.17))-uAir*1.35;
+        float gust=.55+.47*sin(phase)+.24*sin(phase*1.91+uAir*.46);
         float h=${pine?'clamp(.5+position.y,0.,1.)':'clamp(position.y*1.5,0.,1.)'};
-        transformed.xz+=vec2(.84,-.36)*(${pine?'.029':'.081'}*h*h*gust);
-      #endif
+        mvPosition.xz+=uGust*(${pine?'.087':'.073'}*h*h*gust);
     `)
+    shader.vertexShader='uniform float uAir; uniform vec2 uGust;\n'+shader.vertexShader.replace('#include <project_vertex>',project)
   }
 }
 
 // Reserve a dry, readable centre for the path. Damp hollows catch the
 // moving torch at grazing angles. Macro shadows cut the tiling of needles.
-function woodlandSoil(soil:T.MeshStandardMaterial){
+function woodlandSoil(soil:T.MeshStandardMaterial,wind:Air,high:boolean){
   const m=soil.clone()
-  m.customProgramCacheKey=()=>'grove-soil'
+  m.customProgramCacheKey=()=>high?'grove-soil-rain':'grove-soil'
   m.onBeforeCompile=shader=>{
     shader.vertexShader='attribute float dew; varying float wet;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
@@ -291,6 +297,30 @@ function woodlandSoil(soil:T.MeshStandardMaterial){
         #include <roughnessmap_fragment>
         roughnessFactor=mix(roughnessFactor,max(.17,roughnessFactor*.42),wet);
       `)
+    if(!high)return
+    // Ripples change the reflected beam in wet hollows without moving
+    // the floor. Use metres-based UVs, no secondary pass or texture.
+    shader.uniforms.uAir=wind
+    shader.uniforms.uRain=wind.rain
+    shader.fragmentShader='uniform float uAir,uRain;\n'+shader.fragmentShader.replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      #ifdef USE_MAP
+        if(uRain>0. && wet>.32 && vViewPosition.z<9.){
+          vec2 cell=vMapUv*4.;
+          vec2 j=floor(cell);
+          vec3 a=fract(j.xyx*vec3(.113,.149,.174));
+          a+=dot(a,a.yzx+13.17);
+          vec3 drops=fract((a.xxy+a.yzz)*a.zyx);
+          vec2 q=fract(cell)-.5-(drops.xy-.5)*.32;
+          float age=fract(uAir*1.14+drops.z);
+          float ring=length(q)-age*.29;
+          float strength=(1.-smoothstep(.0,.046,abs(ring)))*sin(3.14159*age);
+          strength*=smoothstep(.32,.68,wet)*(1.-smoothstep(4.,9.,vViewPosition.z));
+          vec3 ripple=mat3(viewMatrix)*vec3(q.x,0.,-q.y);
+          normal=normalize(normal+ripple*(strength*ring*26.));
+        }
+      #endif
+    `)
   }
   return m
 }
@@ -314,6 +344,11 @@ function forestBark(source:T.MeshStandardMaterial){
     shader.fragmentShader='varying float collar;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
       diffuseColor.rgb*=mix(vec3(.86,.95,.93),vec3(.42,.55,.44),collar);
+    `).replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      // Exposed ridges carry a strip of water. The mossy foot stays matte.
+      float film=(1.-collar)*(1.-smoothstep(.26,.86,roughnessFactor));
+      roughnessFactor=mix(roughnessFactor,max(.19,roughnessFactor*.61),film);
     `)
   }
   return m
@@ -370,7 +405,7 @@ export function woodland(root:T.Group,high:boolean,glow:T.Texture,maps:Surfaces,
   ground.setAttribute('color',new T.BufferAttribute(colors,3))
   if(!road)ground.setAttribute('dew',new T.BufferAttribute(dew,1))
   if(!road)field.soil=ground
-  mesh(root,ground,road?maps.earth:woodlandSoil(maps.earth)).receiveShadow=true
+  mesh(root,ground,road?maps.earth:woodlandSoil(maps.earth,groveAir(root),high)).receiveShadow=true
   if(!road){
     // Wide skirt below the original terrain. From the tower a downward
     // view reaches beyond the forest edge, but never into empty sky.

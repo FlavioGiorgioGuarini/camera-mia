@@ -19,7 +19,7 @@ try{
   if(path.includes('/garage/keypad'))panel.push([path.split('/').pop(),response.status()])
  })
  page.on('console',message=>{
-  if(/GL_INVALID|WebGL: INVALID|Garage keypad|THREE.GLTFLoader: Couldn't load/.test(message.text()))issues.push(message.text())
+  if(/GL_INVALID|WebGL: INVALID|Shader Error|Garage keypad|THREE.GLTFLoader: Couldn't load/.test(message.text()))issues.push(message.text())
  })
  page.on('pageerror',err=>{issues.push(err.message);console.error(err.message)})
  page.on('console',msg=>{if(msg.type()==='error')console.error(msg.text().slice(0,200))})

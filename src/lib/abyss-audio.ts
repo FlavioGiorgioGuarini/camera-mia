@@ -1,5 +1,5 @@
 import {sceneFetch} from './crossing/scene-fetch'
-import {switchBus,scoreBus,playing,toggle,tide} from './audio'
+import {switchBus,scoreBus,playing,toggle} from './audio'
 import {base} from './base'
 
 const effects={
@@ -132,6 +132,6 @@ export function abyssAudio(signal:AbortSignal){
   if(live)return
   restore=playing()
   if(restore)toggle()
-  live=true;tide('away');prime();play();sound('snap')
+  live=true;prime();play();sound('snap')
  },ready:()=>!music||!!track,retry:()=>prime(true),warm:()=>prime()}
 }

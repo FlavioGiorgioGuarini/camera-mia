@@ -141,10 +141,12 @@ void main(){
   float radius=.052+min(.065,.65*footprint);
   vec2 rings=exp(-abs(gap)*2.65)*smoothstep(vec2(-.84),vec2(-.05),gap);
   rings.y*=smoothstep(.84,.9,wake.z);
-  float ripple=dot(sin(43.*gap),rings)*wake.w;
+  float ripple=dot(sin(43.*gap),rings)*wake.w*(1.-smoothstep(.078,.19,footprint));
   slope+=.14*ripple*delta/max(.04,dist);
   vec2 foam=1.-smoothstep(vec2(0.),vec2(radius),abs(gap));
-  froth=wake.w*dot(foam,rings)*clamp(.65+choppy.x,.15,.96);
+  float crown=1.-smoothstep(.025,.19,dist);
+  float burst=exp(-6.*wake.z)+step(.84,wake.z)*exp(-6.*abs(wake.z-.84));
+  froth=wake.w*(dot(foam,rings)*clamp(.65+choppy.x,.15,.96)+crown*burst);
  }
  vec3 normal=normalize(vec3(slope.x,1.,slope.y));
  vec3 r=reflect(view,normal);
@@ -155,6 +157,12 @@ void main(){
  float crest=smoothstep(.011,.102,world.y-origin.y+4.5);
  float back=clamp(dot(view,sun),0.,1.);
  water+=vec3(.01,.106,.101)*crest*(.36+back*back)*(1.-.94*dusk);
+ // Let the brightest ridges break into streaks aligned with the wind.
+ // Use existing slopes and grain. Fade them before subpixel aliasing.
+ float spray=smoothstep(.52,.96,crest+.94*tilt.y+.32*choppy.x);
+ float lace=smoothstep(.32,.68,caustic+.36*choppy.x);
+ float whitecap=spray*(.092+.62*lace)*(1.-smoothstep(.14,.72,footprint));
+ water+=crest*crest*vec3(.008,.113,.148)*(.17+.52*back)*(1.-.81*dusk);
  vec3 c=mix(water,.47*sky(r)*vec3(.59,.87,1.),fresnel);
  float a=length(r-sun);
  vec3 glitter=mix(vec3(8.5,4.23,1.64),vec3(1.09,1.96,2.86),dusk);
@@ -174,7 +182,8 @@ void main(){
  float sheen=.52*(1.-smoothstep(.97,1.,glare))*(1.-smoothstep(-2.,-.3,xy.y));
  c=c*(1.-pier.a*sheen)+pier.rgb*sheen*.87;
  c+=vec3(1.85,.56,.11)*dusk*jetty*(.65+blink)*tower*max(.0,choppy.y+.18);
- c=mix(c,mix(vec3(1.09,1.42,1.38),vec3(.12,.23,.27),dusk),froth);
+ c=mix(c,mix(vec3(.69,.94,.98),vec3(.052,.15,.20),dusk),whitecap);
+ c=mix(c,mix(vec3(1.09,1.42,1.38),vec3(.12,.23,.27),dusk),min(1.,froth));
  c=mix(c,mix(vec3(.61,.73,.77),vec3(.017,.044,.08),dusk),smoothstep(74.,230.,length(ray)));
  gl_FragColor=vec4(c,1.);
 `+output

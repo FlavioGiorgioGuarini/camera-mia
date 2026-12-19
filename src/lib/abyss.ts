@@ -35,7 +35,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
  const scene=new T.Scene(),eye=new T.PerspectiveCamera(64,1,.035,104)
  const fog=new T.FogExp2(0x001731,.044),surface=fog.color.clone(),trench=new T.Color(0x010b13)
  scene.fog=fog;scene.background=fog.color
- const water=abyssSea(scene,light)
+ const water=abyssSea(scene,light,reduced)
  const key=new T.DirectionalLight(0x9fcddd,2.1),rim=new T.DirectionalLight(0x4193ac,3.8)
  key.position.set(-5,9,4);rim.position.set(2,4,-8)
  const flare=new T.PointLight(0xf8ecab,0,9),pulse=new T.PointLight(0xff4821,0,10)
@@ -273,6 +273,9 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   if(depth.textContent!==depthLabel)depth.textContent=depthLabel
   r.render(scene,eye)
  }
- return {ui,render,confirm,steer,open(exit:()=>void){returnToDeck=exit;paint();ui.focus({preventScroll:true})},
+ return {ui,render,confirm,steer,open(exit:()=>void,night=false){
+   surface.setHex(night?0x022033:0x074b61)
+   returnToDeck=exit;paint();ui.focus({preventScroll:true})
+  },
   cancel(){if(paused||game.status()==='win'||game.status()==='loss')returnToDeck();else freeze(true)}}
 }

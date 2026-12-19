@@ -1,6 +1,7 @@
 import {award,catalog,progress} from './awards-game'
 import * as T from 'three'
-import {fx,tide,touchSound} from './audio'
+import {fx,tide,touchSound,switchBus} from './audio'
+import {contact,extraction,splashSamples} from './sea-spray'
 import {duration,tackle} from './angling'
 import {names} from './landing'
 import './balcony.css'
@@ -61,13 +62,32 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
  }
  ui.append(readout,count,dots,hint,controls);dialog.append(ui)
  let rig:ReturnType<typeof tackle>|undefined
+ const waterSounds:AudioBuffer[]=[]
+ let wash:AudioBufferSourceNode|undefined
+ function splash(haul:boolean){
+  const fx=switchBus()
+  if(!fx)return
+  const {ctx,bus}=fx,bank=Number(haul)
+  if(!waterSounds[bank]){
+   const pcm=splashSamples(haul,24000)
+   waterSounds[bank]=ctx.createBuffer(1,pcm.length,24000)
+   waterSounds[bank].copyToChannel(pcm,0)
+  }
+  const source=ctx.createBufferSource(),stereo=ctx.createStereoPanner()
+  stereo.pan.value=clamp(turn-castAngle,-.8,.8)
+  source.buffer=waterSounds[bank]
+  source.connect(stereo).connect(bus)
+  source.onended=()=>{source.disconnect();stereo.disconnect();if(wash===source)wash=undefined}
+  wash?.stop();wash=source;source.start()
+ }
+ let castAngle=0
  let arrived=0,leaving=false,index=-1,next=0,t=0,yaw=0,pitch=0,spin=0,lean=0,turn=0
  const startAt=new T.Vector3(),from=new T.Quaternion(),home=frame.getWorldPosition(new T.Vector3()),view=new T.Vector3()
  const pose=new T.Quaternion(),euler=new T.Euler(0,0,0,'YXZ')
  const abyss=secret(dialog,ui,fish,hint,reduced,light,()=>{
   arrived=2.45;index=-1;turn=lean=yaw=pitch=0
   hint.textContent=look;readout.textContent='';fish.textContent=cast
- })
+ },()=>engaged('lamp'))
  function change(id:string){act(id);touchSound(id,engaged(id),148)}
  function enter(){
   if(!ui.hidden)return
@@ -86,6 +106,7 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
  }
  function stop(){
   if(ui.hidden)return
+  wash?.stop();wash=undefined
   abyss.release();rig?.hide();ui.hidden=true;dialog.classList.remove('atSea')
   tide(engaged('sash')?'window':'inside')
  }
@@ -141,10 +162,11 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
   eye.getWorldDirection(aim);aim.add(eye.position)
   const visible=smoothstep(arrived,1.92,2.4)
   if(!leaving&&visible===1&&index>=0&&t<duration){
-   if(t===0)rig.target()
+   if(t===0){rig.target();castAngle=turn}
    const before=t
    t=reduced?duration:Math.min(duration,t+dt)
-   if(!reduced&&before<1.12&&t>=1.12)fx(97,-.06,.27)
+   if(!reduced&&before<contact&&t>=contact)splash(false)
+   if(!reduced&&before<extraction&&t>=extraction)splash(true)
    if(!reduced&&before<2.1&&t>=2.1)fx(318,.11,.11)
    if(t===duration){
     next=(index+1)%names.length
@@ -158,5 +180,8 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
   }
   rig.paint(t,index,spin,visible)
  }
- return {enter,stop,advance,exit,start,drag,title,render:abyss.render,diving:abyss.active}
+ // A tab or instrument card can resume the room mid-dive. Preserve the
+ // current crossfade (or silence) until the player actually resurfaces.
+ function resume(){if(!abyss.active())tide('balcony')}
+ return {enter,stop,resume,advance,exit,start,drag,title,render:abyss.render,diving:abyss.active}
 }

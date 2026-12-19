@@ -2,13 +2,18 @@ import {registerHooks} from 'node:module'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {abyssSea} from '../src/lib/abyss-sea.ts'
+import './test-sea-entry.mjs'
 
 for(const lite of [true,false]){
  function measure(make,update=false){
   const scene=new T.Scene(),water=make(scene,lite),group=scene.children[0]
   assert.equal(group.children.length,8)
   const tip=new T.Vector3(2,1.25,-15)
+  const snow=group.getObjectByName('Marine snow and bioluminescence').geometry
+  water.tick(.3,0,0,tip)
+  const first=snow.drawRange.count
   water.tick(4,.9,1,tip)
+  assert.equal(first-snow.drawRange.count,lite?72:168)
   let count=0,released=0,vertices=0
   for(const o of group.children){
    const g=o.geometry,m=o.material
@@ -28,7 +33,7 @@ for(const lite of [true,false]){
  console.log('PASS · abyss sea',lite,after)
 }
 const replacements={
- './audio':'export const switchBus=()=>globalThis.fx,scoreBus=()=>globalThis.music,playing=()=>false,toggle=()=>{},tide=()=>{}',
+ './audio':'export const switchBus=()=>globalThis.fx,scoreBus=()=>globalThis.music,playing=()=>false,toggle=()=>{},tide=(...v)=>globalThis.tides.push(v)',
  './crossing/scene-fetch':'export const sceneFetch=async ()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(16)})',
  './base':'export const base="test://"'
 }
@@ -118,13 +123,21 @@ globalThis.document={documentElement:{lang:'it'},createElement:element}
 const {secret}=await import('../src/lib/abyss-launch.ts')
 for(const reduced of [true,false]){
  const dialog=element(),bar=element(),fish=element(),hint=element()
+ const tides=globalThis.tides=[]
  let resets=0,renders=0
- const secretFight=secret(dialog,bar,fish,hint,reduced,()=>true,()=>resets++)
+ const secretFight=secret(dialog,bar,fish,hint,reduced,()=>true,()=>resets++,()=>!reduced)
+ const curtain=dialog.children[0]
+ assert.equal(curtain.children[0].hidden,reduced)
+ let time,colour
  const eye=new T.PerspectiveCamera(),aim=new T.Vector3(),home=new T.Vector3()
  const renderer={render(scene,camera){
   const water=scene.getObjectByName('Pelagic rift')
   assert.equal(water.children.length,8)
   const tip=water.children[0].material.uniforms.mouth.value
+  time=water.children[0].material.uniforms.time.value
+  colour=scene.fog.color.getHex()
+  const snow=water.getObjectByName('Marine snow and bioluminescence').geometry
+  assert.equal(snow.attributes.position.count-snow.drawRange.count,reduced||time<2.65?0:72)
   assert(Number.isFinite(tip.x+tip.y+tip.z+camera.rotation.z))
   assert(scene.fog.density>=.044&&scene.fog.density<.053)
   renders++
@@ -133,12 +146,23 @@ for(const reduced of [true,false]){
  secretFight.insist();assert(secretFight.active());assert(fish.disabled)
  for(let i=0;i<5;i++)await new Promise(r=>setImmediate(r))
  for(let i=0;i<190;i++)secretFight.fall(1/30,eye,aim,home)
+ assert.equal(curtain.dataset.night,String(!reduced))
+ assert.equal(curtain.style.opacity,'1')
+ assert(tides.length>10&&tides.every(([name,d],i)=>name==='away'&&(!i||d>=tides[i-1][1])))
+ assert.equal(tides.at(-1)[1],1)
  const keys=new Set()
  const tick=()=>assert(secretFight.render(renderer,.55,1/30,keys))
  tick()
  const ui=dialog.children.find(e=>e.id==='abyss')
  assert.equal(ui.dataset.phase,'intro')
+ assert.equal(colour,reduced?0x074b61:0x022033)
+ secretFight.cancel()
+ const stopped=time
+ for(let i=0;i<15;i++)tick()
+ assert.equal(time,stopped)
+ secretFight.confirm()
  for(let i=0;i<250;i++)tick()
+ assert.equal(colour,0x010b13)
  assert.equal(ui.dataset.phase,'fight')
  secretFight.cancel();assert.equal(ui.dataset.phase,'pause')
  secretFight.confirm()
@@ -148,5 +172,11 @@ for(const reduced of [true,false]){
  assert.equal(ui.dataset.phase,'fight')
  secretFight.cancel();secretFight.cancel()
  assert.equal(resets,1);assert(!fish.disabled&&!secretFight.active())
+ assert.deepEqual(tides.at(-1),['balcony'])
+ for(let i=0;i<3;i++)secretFight.insist()
+ for(let i=0;i<42;i++)secretFight.fall(1/30,eye,aim,home)
+ assert(tides.at(-1)[1]>0&&tides.at(-1)[1]<1)
+ secretFight.cancel()
+ assert.equal(resets,2);assert.deepEqual(tides.at(-1),['balcony'])
  console.log('PASS mock DOM, models and renderer, three presses, fall, fight, pause, defeat, retry and return',{reduced,renders})
 }

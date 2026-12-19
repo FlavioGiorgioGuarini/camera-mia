@@ -79,7 +79,7 @@ function init(){
  }
  update()
  if(replace){
-  if(seaPosition)tide(seaPosition)
+  if(seaPosition)tide(seaPosition,seaDepth)
   if(active)void play(cue)
  }
  }
@@ -144,7 +144,7 @@ export function memorySound(kind:'ring'|'tape',side?:0|1){
   }
  }
 }
-let coast: {source:AudioBufferSourceNode,gain:GainNode}|undefined
+let coast: {source:AudioBufferSourceNode,gain:GainNode,air:BiquadFilterNode}|undefined
 export function hushSea(){
  seaPosition=undefined
  if(!coast)return
@@ -153,14 +153,20 @@ export function hushSea(){
 }
 let water:AudioBuffer|undefined
 type SeaPosition='inside'|'window'|'balcony'|'away'
-let seaPosition:SeaPosition|undefined
-export function tide(where:SeaPosition){
+let seaPosition:SeaPosition|undefined,seaDepth=0
+export function tide(where:SeaPosition,depth=where==='away'?1:0){
  seaPosition=where
+ seaDepth=where==='away'?Math.min(1,Math.max(0,depth)):0
  if(!coast&&where==='away')return
- const volume={inside:.21,window:.59,balcony:1,away:0}[where]
+ const volume={inside:.21,window:.59,balcony:1,away:1-seaDepth*seaDepth}[where]
+ // Only filter the loop of surf, keeping the score, impacts and studio
+ // controls independent. The sound closes before the water covers the lens.
+ const hz={inside:1670,window:7650,balcony:15900,away:15900*Math.pow(.021,seaDepth)}[where]
  init()
  if(coast){
-  coast.gain.gain.setTargetAtTime(volume,ctx.currentTime,.13)
+  const lag=where==='away'?.033:.13
+  coast.gain.gain.setTargetAtTime(volume,ctx.currentTime,lag)
+  coast.air.frequency.setTargetAtTime(hz,ctx.currentTime,lag)
   return
  }
  if(!water){
@@ -168,15 +174,16 @@ export function tide(where:SeaPosition){
   water=ctx.createBuffer(2,rate*11,rate)
   for(const side of [0,1] as const)tidalLoop(water.getChannelData(side),rate,side)
  }
- const source=ctx.createBufferSource(),gain=ctx.createGain()
- source.buffer=water;source.loop=true;source.connect(gain).connect(fxBus)
+ const source=ctx.createBufferSource(),gain=ctx.createGain(),air=ctx.createBiquadFilter()
+ air.type='lowpass';air.frequency.value=hz;air.Q.value=-3
+ source.buffer=water;source.loop=true;source.connect(air).connect(gain).connect(fxBus)
  gain.gain.value=0;gain.gain.setTargetAtTime(volume,ctx.currentTime,.12)
  source.onended=()=>{
-  source.disconnect();gain.disconnect()
+  source.disconnect();air.disconnect();gain.disconnect()
   if(coast?.source===source)coast=undefined
  }
  source.start()
- coast={source,gain}
+ coast={source,gain,air}
 }
 export function touchSound(id:string,opening:boolean,hz:number){
  if(id==='sash')tide(opening?'window':'inside')

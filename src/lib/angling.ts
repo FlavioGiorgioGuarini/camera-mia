@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {catchModel,workshop} from './landing'
 import {floatWake,tide,waterline} from './horizon'
+import {contact,extraction,spray} from './sea-spray'
 
 const {smoothstep,lerp}=T.MathUtils
 const {sin,cos,PI}=Math
@@ -67,7 +68,7 @@ export function tackle(scene:T.Scene,eye:T.PerspectiveCamera,frame:T.Group,reduc
  buffer.setAttribute('position',new T.BufferAttribute(vertices,3).setUsage(T.DynamicDrawUsage))
  const line=new T.Line(buffer,new T.LineBasicMaterial({color:0xe8fff7,transparent:true,opacity:.83,depthWrite:false}))
  line.frustumCulled=false;line.raycast=()=>{};line.layers.set(1);base.add(line)
- const wake=floatWake(frame)
+ const wake=floatWake(frame),mist=reduced?undefined:spray(base)
  let dragSpin=0,previous=0
  const models=new Map<number,ReturnType<typeof catchModel>>()
  const tip=new T.Vector3(),land=new T.Vector3(),end=tip.clone(),pivot=tip.clone(),sea=tip.clone(),back=tip.clone(),aim=tip.clone()
@@ -86,8 +87,8 @@ export function tackle(scene:T.Scene,eye:T.PerspectiveCamera,frame:T.Group,reduc
   wake.w=0
   if(!base.visible)return
   const idle=index<0,complete=t>=duration
-  const paid=idle?0:smoothstep(t,.28,1.12)
-  const haul=idle?0:smoothstep(t,1.96,3.39)
+  const paid=idle?0:smoothstep(t,.28,contact)
+  const haul=idle?0:smoothstep(t,extraction,3.39)
   const pull=idle||reduced?0:sin(PI*smoothstep(t,0,.48))
   const flex=idle||reduced?0:sin(PI*smoothstep(t,.35,1.38))+.46*sin(PI*haul)
   const fov=Math.tan(eye.fov*PI/360)
@@ -111,7 +112,8 @@ export function tackle(scene:T.Scene,eye:T.PerspectiveCamera,frame:T.Group,reduc
   const u=land.x-centre.x,z=land.z-centre.z
   sea.copy(land)
   const level=waterline(u,z,phase)
-  const impact=Math.max(0,t-1.12)
+  const impact=Math.max(0,t-contact)
+  mist?.(idle?0:t,land,level)
   const bob=reduced?0:-.068*sin(impact*17)*Math.exp(-5.3*impact)
   sea.y+=.014+level+bob
   if(idle){

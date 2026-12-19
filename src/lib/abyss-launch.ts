@@ -10,15 +10,17 @@ type Battle=Awaited<ReturnType<typeof import('./abyss').dive>>
 // The fishing rod stays in the room. Reuse its WebGL context, replace only
 // the rendered scene, and give the room its camera and audio back on exit.
 export function secret(dialog:HTMLDialogElement,bar:HTMLElement,fish:HTMLButtonElement,hint:HTMLElement,
- reduced:boolean,light:()=>boolean,reset:()=>void){
+ reduced:boolean,light:()=>boolean,reset:()=>void,night=()=>false){
  const text=abyssWords(document.documentElement.lang)
  const curtain=document.createElement('div')
  curtain.id='submerge';curtain.hidden=true;dialog.append(curtain)
+ const sheet=document.createElement('i')
+ sheet.setAttribute('aria-hidden','true');sheet.hidden=reduced
  const read=document.createElement('output'),retry=document.createElement('button')
  retry.type='button';retry.textContent=text.retry
- curtain.append(read,retry)
+ curtain.append(sheet,read,retry)
  const point=new T.Vector3(),forward=new T.Vector3()
- let presses=0,t=0,dropped=false,revealed=false,ready=false,failed=false,playing=false
+ let presses=0,t=0,dropped=false,revealed=false,ready=false,failed=false,playing=false,dark=false
  let session:AbortController|undefined,request:AbortController|undefined
  let audio:ReturnType<typeof abyssAudio>|undefined,battle:Battle|undefined
  function prepare(){
@@ -79,14 +81,17 @@ export function secret(dialog:HTMLDialogElement,bar:HTMLElement,fish:HTMLButtonE
    return
   }
   shatter();bar.style.visibility='hidden';fish.disabled=true;dialog.focus()
+  dark=night();curtain.dataset.night=String(dark)
   audio?.start();dropped=true;curtain.hidden=false;curtain.style.opacity='0'
   retry.hidden=!failed
  }
  function fall(dt:number,eye:T.PerspectiveCamera,aim:T.Vector3,home:T.Vector3){
+  if(ready||!(dt>0))return
   if(t===0){
    point.copy(eye.position)
    eye.getWorldDirection(forward);forward.y=0;forward.normalize()
   }
+  const before=t
   t+=dt
   const p=T.MathUtils.smoothstep(t,.22,1.79),drop=Math.min(1,Math.max(0,(t-.38)/1.44))
   if(!reduced){
@@ -95,12 +100,22 @@ export function secret(dialog:HTMLDialogElement,bar:HTMLElement,fish:HTMLButtonE
    aim.copy(eye.position).addScaledVector(forward,1-.75*p);aim.y-=.2+1.1*p
   }
   if(!revealed&&t>=1.48){revealed=true;audio?.sound('splash');award('abyss.dive')}
-  curtain.style.opacity=String(T.MathUtils.smoothstep(t,1.44,1.8))
+  // The air above the sea loses its high frequencies first. The splash
+  // and the score have their own buses and play through this boundary.
+  if(t>1.15&&before<1.8){
+   const depth=T.MathUtils.smoothstep(t,1.15,1.8)
+   tide('away',depth)
+   curtain.style.opacity=String(.17*depth+.83*T.MathUtils.smoothstep(t,1.43,1.8))
+   if(!reduced){
+    const cover=T.MathUtils.smoothstep(t,1.44,1.8)
+    sheet.style.transform='translateY('+(101-204*cover)+'%)'
+   }
+  }
   if(t>=1.81&&!ready){
    if(!audio?.ready()&&t<5)audio?.warm()
    if(!failed)read.textContent='↓   '+text.depth+'   ·   '+Math.min(15,Math.round((t-1.8)*4))+' m'
    if(battle&&(audio?.ready()||t>5)){
-    dialog.append(battle.ui);battle.open(done)
+    dialog.append(battle.ui);battle.open(done,dark)
     ready=true
    }
   }

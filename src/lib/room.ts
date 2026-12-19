@@ -845,7 +845,10 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  function resume(){
   if(lost||document.hidden||!dialog.open||document.querySelector('#cvScreen[open],#showcase[open],#acknowledgements[open],#game[open]:not(.diving,.surfacing),#computer[open],#card[open][data-item=instruments]'))return
   const phase=document.documentElement.dataset.arriving
-  if(!crossing&&(phase===undefined||phase==='enter'))tide(mode==='balcony'?'balcony':engaged('sash')?'window':'inside')
+  if(!crossing&&(phase===undefined||phase==='enter')){
+   if(mode==='balcony')trip.resume()
+   else tide(engaged('sash')?'window':'inside')
+  }
   if(running)return
   if(profile!==graphics()){setProfile(graphics());level.sync()}
   resize();lastTime=performance.now();frame=requestAnimationFrame(draw);running=true

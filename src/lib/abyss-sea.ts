@@ -67,7 +67,7 @@ function shape(){
  return {vertex,quad,tri,finish}
 }
 
-export function abyssSea(scene:T.Scene,light:boolean){
+export function abyssSea(scene:T.Scene,light:boolean,reduced=false){
  const root=new T.Group()
  root.name='Pelagic rift'
  scene.add(root)
@@ -404,6 +404,14 @@ export function abyssSea(scene:T.Scene,light:boolean){
   motes.push(range(-27,27),range(-10,13),range(-55,1))
   sparks.push(random()*6.28,random()*.72,random())
  }
+ // Entrained air in the first few metres. Reuse the snow pass and drop
+ // its trailing vertices from the draw range once the air has surfaced.
+ const snowCount=motes.length/3,airCount=reduced?0:light?72:168
+ for(let i=0;i<airCount;i++){
+  const a=random()*6.28,r=range(.43,2.4)
+  motes.push(Math.sin(a)*r,range(1.7,6.8),-2.95+r*Math.cos(a))
+  sparks.push(a,-range(.21,1),random())
+ }
  const snow=new T.BufferGeometry()
  snow.setAttribute('position',new T.Float32BufferAttribute(motes,3))
  snow.setAttribute('spark',new T.Float32BufferAttribute(sparks,3))
@@ -413,11 +421,17 @@ export function abyssSea(scene:T.Scene,light:boolean){
  uniform float alarm;
  uniform vec3 mouth;
  varying vec4 tint;
+ varying float bubble;
  void main(){
   vec3 p=position;
   bool reef=spark.y>1.;
+  bubble=float(spark.y<0.);
   float phase=spark.x;
-  if(!reef){
+  if(bubble>0.){
+   p.y+=time*(1.12+spark.z*1.39);
+   p.x+=.115*sin(time*5.4+phase);
+   p.z+=.08*cos(time*4.9+phase);
+  }else if(!reef){
    p.y=mod(p.y+10.-time*(.065+.14*spark.z),23.)-10.;
    p.x+=.73*cos(time*.51+phase)+.42*sin(time*.19+position.z);
    p.z+=.52*sin(time*.37+phase);
@@ -434,17 +448,29 @@ export function abyssSea(scene:T.Scene,light:boolean){
   tint.w*=exp(-d*(reef?.057:.034))*(reef?.64-.54*alarm:1.+.36*alarm);
   gl_Position=projectionMatrix*mv;
   gl_PointSize=clamp((reef?96.:32.)*spark.y/d,reef?3.:1.3,reef?15.:5.);
+  if(bubble>0.){
+   tint=vec4(.55,.91,1.,.52*(1.-smoothstep(.72,2.65,time))*smoothstep(.4,1.3,d));
+   gl_PointSize=clamp(-62.*spark.y/d,3.,26.);
+  }
  }`,`
  varying vec4 tint;
+ varying float bubble;
  void main(){
   vec2 p=gl_PointCoord-.5;
   float k=max(0.,1.-4.*dot(p,p));
-  gl_FragColor=vec4(tint.rgb,tint.a*k*k*k);
+  float glow=k*k*k;
+  if(bubble>0.){
+   float rim=1.-smoothstep(.025,.146,abs(length(p)-.33));
+   float glint=1.-smoothstep(.035,.124,length(p+vec2(.17,.21)));
+   glow=rim*(.48-.83*p.y)+glint*.56;
+  }
+  gl_FragColor=vec4(tint.rgb,tint.a*glow);
  }`,true,true)
 
  return {
   tick(t:number,depth:number,danger:number,nose:T.Vector3){
    time.value=t
+   snow.setDrawRange(0,snowCount+(t<2.65?airCount:0))
    dive.value=T.MathUtils.clamp(depth,0,1)
    alarm.value=T.MathUtils.clamp(danger,0,1)
    mouth.value.copy(nose)

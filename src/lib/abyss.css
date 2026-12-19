@@ -5,7 +5,12 @@
 #visit .ab-shard:nth-child(3n){background:#f9ad55}
 #abyss,#submerge{position:absolute;inset:0;z-index:22;color:#e3fff8;overflow:hidden;touch-action:none;user-select:none;outline:0;font:600 clamp(12px,1.3vw,16px)/1.4 ui-monospace,monospace;text-shadow:0 1px 5px #000;--ab-mint:#72ffc6;--ab-panel:#011717dc;--ab-pad:max(16px,3vw,env(safe-area-inset-left))}
 #visit #abyss [hidden],#visit #abyss[hidden],#visit #submerge[hidden]{display:none!important}
-#submerge{background:radial-gradient(ellipse at 42% 0,#165d73,#001022 60%,#02070e);display:grid;place-content:center;text-align:center;gap:14px}
+#submerge{background:radial-gradient(ellipse at 42% -10%,#4fa4b2,#074b61 47%,#021224 94%);display:grid;place-content:center;text-align:center;gap:14px}
+#submerge[data-night=true]{background:radial-gradient(ellipse at 42% -10%,#1d5769,#022033 47%,#01091a 94%)}
+#submerge>i{position:absolute;inset:0 -8%;pointer-events:none;transform:translateY(101%);border-radius:48% 57% 0 0/9% 12% 0 0;
+ background:radial-gradient(ellipse at 33% 7%,#ddffff8f,transparent 11%),radial-gradient(ellipse at 68% 4%,#e0fffc80,transparent 14%),
+ linear-gradient(177deg,#93ecedcc 5%,#108997b3 9%,#12527477 23%,transparent 86%);box-shadow:inset 0 5px 16px #80f6f7a8}
+#submerge[data-night=true]>i{opacity:.52}
 #abyss{background:radial-gradient(ellipse at 50% 40%,transparent 34%,#00051738 75%,#00050caa 100%);cursor:none}
 #abyss[data-phase=pause],#abyss[data-phase=win],#abyss[data-phase=loss]{cursor:default}
 #abyss[data-phase=intro]::before,#abyss[data-phase=intro]::after{content:'';position:absolute;inset:0 0 auto;height:6.5%;background:#000911;pointer-events:none}

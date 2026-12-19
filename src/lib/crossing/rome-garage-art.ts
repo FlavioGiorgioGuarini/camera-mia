@@ -5,36 +5,11 @@ import {base} from '../base'
 import type {World} from './api'
 import {elevator,type cabinFile} from './rome-lift'
 import {freeCar} from './rome-fleet'
+import {garageFloor} from './rome-garage-floor.ts'
 
 const {smoothstep:step,lerp:mix,clamp}=T.MathUtils
 const bay=(i:number)=>(2-i)*5.25
 const angle=.49
-
-// A soft tyre/chassis contact on the actual factory floor. No replacement
-// floor surface, baked reflections or extra render pass.
-function contacts(parent:T.Group,slots:T.Group[]){
- const pixels=new Uint8Array(64*128*4)
- for(let i=0;i<64*128;i++){
-  const x=Math.abs((i%64-31.5)/32),z=Math.abs((Math.floor(i/64)-63.5)/64)
-  const edge=Math.max(x,z)
-  pixels[i*4+3]=255*(.48*(1-step(edge,.42,.99))+.37*(1-step(edge,.48,.68)))
- }
- const map=new T.DataTexture(pixels,64,128)
- map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true
- const geo=new T.PlaneGeometry(3.24,6.8)
- const mat=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1})
- const shadows=slots.map(g=>{
-  const m=new T.Mesh(geo,mat)
-  m.position.set(g.position.x,.008,0)
-  m.rotation.set(-Math.PI/2,-angle,0,'YXZ')
-  parent.add(m)
-  return m
- })
- return {
-  tick(){shadows.forEach((s,i)=>s.visible=slots[i].children.length>0)},
-  dispose(){geo.dispose();mat.dispose();map.dispose()}
- }
-}
 
 // Jolt sampled the loaded suspension at 240 Hz. Keep the 12 mm of overshoot.
 export const rideEnd=6.7,doorHold=3.98
@@ -45,7 +20,8 @@ export function garageArt(w:World,file?:ReturnType<typeof cabinFile>){
  const slots=Array.from({length:5},(_,i)=>{
   const g=new T.Group();g.position.x=bay(i);g.rotation.y=-angle;hall.add(g);return g
  })
- const lift=elevator(room,file),shadows=contacts(hall,slots)
+ const lift=elevator(room,file)
+ let floor:ReturnType<typeof garageFloor>|undefined
  const controller=new AbortController()
  let factory:T.Group|undefined,missing=false
  async function load(){
@@ -65,6 +41,7 @@ export function garageArt(w:World,file?:ReturnType<typeof cabinFile>){
   factory.rotation.y=Math.PI/2
   factory.scale.setScalar(2.45)
   factory.position.set(3.46,0,-3.18)
+  floor=garageFloor(factory,slots,w.high)
   hall.add(factory)
  }
  function loadFloor(){
@@ -98,7 +75,7 @@ export function garageArt(w:World,file?:ReturnType<typeof cabinFile>){
   lift.tick(t,descent)
   // Keep the factory roof outside the closed moving cabin.
   hall.visible=t>=2.76
-  if(hall.visible)shadows.tick()
+  if(hall.visible)floor?.()
   const target=bay(clamp(selected,0,4))
   // A critically damped tracking shot stays continuous through a reversal.
   if(w.reduced||!Number.isFinite(center)){center=target;speed=0}
@@ -120,7 +97,7 @@ export function garageArt(w:World,file?:ReturnType<typeof cabinFile>){
  }
  function dispose(){
   controller.abort();scene.remove(room)
-  lift.dispose();shadows.dispose()
+  lift.dispose();floor=undefined
   if(factory)freeCar(factory)
   for(const g of slots)g.clear()
   scene.fog=old.fog;scene.background=old.bg;w.cinematic=old.cinematic
