@@ -760,10 +760,12 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
     return
    }
   }else if(waking){
-   wakeTime+=Math.max(0,Math.min(.1,gap*.001))
+   // The camera is sampled in absolute time, not integrated. A slow GPU
+   // must not trap the player behind closed eyelids. resume() resets lastTime.
+   wakeTime+=wakeTime===0?.016:Math.max(0,gap*.001)
    const open=waking(wakeTime,c.position,aim,goal,look)
    if(wakeTime>=wakeDuration)endWake()
-   else if(wakeTime<1.82)dialog.style.setProperty('--lid',(1-open).toFixed(4))
+   else dialog.style.setProperty('--lid',(1-open).toFixed(4))
   }else if(free||reduced){
    c.position.lerp(goal,reduced?1:1-Math.exp(-dt*24))
    aim.copy(look)

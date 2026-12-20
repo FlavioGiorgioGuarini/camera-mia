@@ -1,8 +1,22 @@
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {earned,guardians,trial} from '../src/lib/crossing/theatre-trial.ts'
 import {phrasesFor,encounters} from '../src/lib/crossing/cinema-duel.ts'
 import {checkpointSlot,readVisit,slot,plusSlot,unlockNext} from '../src/lib/crossing/chapters.ts'
 
+const file=readFileSync('public/crossing/pucci.glb')
+assert.equal(file.readUInt32LE(8),file.length)
+const model=JSON.parse(file.subarray(20,20+file.readUInt32LE(12)))
+assert.match(model.asset.copyright,/Solidusstwoodan/)
+assert.equal(model.images.length,3)
+assert.equal(model.meshes.length,3)
+const clip=model.animations[0]
+for(const name of ['Head','Jaw','Left arm','Right elbow','Cloth_Left_2']){
+ const channel=clip.channels.find(c=>model.nodes[c.target.node].name===name)
+ assert(channel,name)
+ const sampler=clip.samplers[channel.sampler]
+ assert.equal(model.accessors[sampler.input].max[0],10)
+}
 const storage=new Map()
 globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}
 assert.equal(checkpointSlot({chapter:9}),slot)

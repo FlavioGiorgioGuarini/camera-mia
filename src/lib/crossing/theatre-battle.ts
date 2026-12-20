@@ -3,7 +3,8 @@ import {beast} from './theatre-beasts'
 import {battleSound} from './theatre-battle-sound'
 import {evacuation} from './theatre-evac'
 import {waterfront} from './theatre-shore'
-import {reversal} from './theatre-reversal'
+import {proclamation,reversal,rewindLength} from './theatre-reversal'
+import {meridian} from './theatre-meridian'
 import {trial} from './theatre-trial'
 import {release} from './scene-release'
 import type {World,Frame} from './api'
@@ -78,18 +79,28 @@ export function duel(w:World,id:number){
  w.actions=[{label:'◀ '+dodge,run:move(-1)},{label:final?shoot:cut,run:move(0)},{label:dodge+' ▶',run:move(1)}]
  w.hud('');w.cinematic=true
  if(ui)ui.dataset.warden=String(id+1)
+ // Stream the actor during the fight. Never wait for a download on the cut.
+ const encounter=final?reversal(w):undefined,storm=final?meridian(w,group):undefined
+ let scored=false
+ if(encounter){encounter.root.visible=false;group.add(encounter.root)}
  let reset:ReturnType<typeof reversal>|undefined,rewind=0
  function tick(f:Frame){
   const dt=Math.min(.12,f.mediaDt??f.dt)
   if(reset&&intro){
-   rewind+=dt
-   if(rewind>14||f.skip&&rewind>1.8)return true
-   if(rewind>2.65)signal.textContent=''
-   reset.root.visible=rewind<10
+   // The music can advance faster than a software renderer. Keep mouth,
+   // hands and camera on the score, with a fallback for muted/suspended tabs.
+   const filmTime=storm?storm.play(6+rewind+dt)-6:rewind+dt
+   const musicTime=w.audio?.rewindTime?.()
+   rewind=Math.max(filmTime,musicTime===undefined?0:musicTime+proclamation)
+   if(!scored&&rewind>=proclamation){scored=true;w.music('made-in-heaven')}
+   if(rewind>rewindLength||f.skip&&rewind>1.8)return true
+   const speaking=rewind>=proclamation&&rewind<proclamation+1.79
+   panel.hidden=!speaking
+   reset.root.visible=rewind<rewindLength-4
    if(reset.root.visible)reset.tick(rewind)
    else{
     scene.background=shade
-    intro.root.visible=true;intro.tick(14-rewind)
+    intro.root.visible=true;intro.tick(rewindLength-rewind)
    }
    return false
   }
@@ -156,8 +167,8 @@ export function duel(w:World,id:number){
     plume.instanceColor!.needsUpdate=true
    }
    flash.scale.setScalar(1+900*burst)
-   flash.material.opacity=(w.reduced?.24:.93)*Math.sin(pi*burst)
-   if(end&&a.clock-dt<2.1&&a.clock>=2.1)sound.fx('roar')
+   flash.material.opacity=(w.reduced||w.mild?.08:.36)*Math.sin(pi*burst)
+   if(end&&storm)storm.fall(storm.play(a.clock))
    if(rise&&!w.reduced)c.rotateX(.21*rise)
   }else{
    const dist=Math.max(5.3,2.69/Math.tan(c.fov*pi/360)/c.aspect)
@@ -181,22 +192,22 @@ export function duel(w:World,id:number){
    sparks.setMatrixAt(i,tmp.matrix)
   }
   sparks.instanceMatrix.needsUpdate=true
-  if(done&&coast){
+  if(done&&coast&&encounter){
    sound.pause()
-   reset=reversal(w);group.add(reset.root)
+   reset=encounter
    if(plume)plume.visible=false
    monster.root.visible=arena.visible=coast.root.visible=flash.visible=false
-   w.music('made-in-heaven')
+   storm?.hide()
    if(ui)ui.dataset.beat='rewind'
-   signal.textContent='Made in Heaven'
+   panel.hidden=true;signal.textContent='Made in Heaven'
    w.actions=undefined
    return false
   }
   return done
  }
- return {tick,pause:sound.pause,dispose(){
+ return {tick,pause(){sound.pause();storm?.pause()},dispose(){
   if(reset)w.music('')
-  sound.dispose();panel.remove();coast?.dispose();release(group)
+  sound.dispose();panel.remove();coast?.dispose();storm?.dispose();encounter?.dispose();release(group)
   scene.background=background;c.far=far;c.updateProjectionMatrix()
   if(ui){delete ui.dataset.warden;delete ui.dataset.beat;delete ui.dataset.need;delete ui.dataset.form}
   w.actions=undefined;w.cinematic=false

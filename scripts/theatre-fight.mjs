@@ -29,6 +29,7 @@ export async function fight(page,id,touch){
     else await page.keyboard.press(['KeyA','KeyE','KeyD'][n])
     if(step==='wind')await capture('warden-'+key+'-'+phase)
    }else if(step==='rewind'){
+    assert.equal(await ui.getAttribute('data-meridian'),'ready')
     await capture('reset')
     if(gallery){await page.waitForTimeout(4700);await capture('orbits')}
    }else if(step==='fall'&&id===7&&gallery){

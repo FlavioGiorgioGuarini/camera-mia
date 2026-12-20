@@ -14,6 +14,11 @@ try{
   hasTouch:touch,viewport:touch?{width:390,height:844}:{width:920,height:600}})
  page.setDefaultTimeout(45000)
  page.on('pageerror',e=>issues.push(e.message))
+ const finale=[]
+ page.on('request',req=>{
+  const file=new URL(req.url()).pathname.split('/').pop()
+  if(file==='pucci.glb'||file==='made-in-heaven.mp3'||file==='meridiano.mp3')finale.push(file)
+ })
  page.on('response',r=>{if(r.status()>=400)issues.push([r.status(),r.url()])})
  page.on('console',m=>{if(/GL_INVALID|WebGL: INVALID|Shader Error|context lost/i.test(m.text()))issues.push(m.text())})
  await page.addInitScript(origin=>{
@@ -73,6 +78,7 @@ try{
  await expectUse(c.take)
  await act()
  await fight(page,7,touch)
+ assert.deepEqual(finale.sort(),['made-in-heaven.mp3','meridiano.mp3','pucci.glb'])
  const end=await page.waitForFunction(()=>{
   const card=document.querySelector('.ix-slip.ix-coda:not([hidden])')
   const words=document.querySelector('.cr-caption .cm-words')

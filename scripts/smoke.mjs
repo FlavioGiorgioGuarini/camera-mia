@@ -63,6 +63,8 @@ for(const lang of ['',...Object.keys(langs)]){
  const cameraFile=loader.match(/<button id="cameraFile"[\s\S]*?<\/button>/)?.[0]
  assert(loader.includes(json('cv/'+(lang||'it')).welcome)&&cameraFile?.includes('<bdi>'+locale.myRoom+'</bdi>'),lang+' localized Camera mia file')
  assert(html.includes('id="parchment"')&&html.includes('id="acknowledgements"')&&html.includes('https://www.openstreetmap.org/copyright')&&html.includes('licenses.txt'),lang+' credit sheet')
+ assert(html.includes('b7ee40fe4ea64991a383ea212d6406eb')&&html.includes('Solidusstwoodan'),lang+' Pucci model credit')
+ assert(['Crucified','Alexander Bard','Anders Wollbeck','Jean-Pierre Barda','@tddk_art'].every(name=>html.includes(name)),lang+' finale credit')
  assert(/<button[^>]*id="macWake"[^>]*>\s*<\/button>/.test(loader),lang+' unlabelled glass with accessible name')
  assert(loader.includes('id="macFault"')&&loader.includes('id="lang"'),lang+' Mac recovery and language picker')
  for(const id of ['cvItem','cvZoom','cvTurn'])assert(html.includes('id="'+id+'"'),lang+' '+id)

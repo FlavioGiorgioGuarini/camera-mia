@@ -139,6 +139,11 @@
 }
 
 #game .cr-theatre .cr-ui[data-warden] .cr-choices{z-index:2}
+#game .cr-theatre .cr-ui[data-warden][data-beat=rewind] .ix-bout aside{
+ left:50%;transform:translateX(-50%);bottom:calc(82px + env(safe-area-inset-bottom));
+ width:auto;max-width:90%;font:600 clamp(16px,2.4vw,25px)/1.2 Georgia,serif;
+ padding:.32em .8em;white-space:nowrap;background:#080815bf
+}
 #game .cr-ui[data-warden] .cr-choice::before,#game .cr-ui[data-warden] .cr-choice::after{content:none}
 #game .cr-ui[data-warden] .cr-choice{clip-path:var(--cm-cut)}
 @media(max-aspect-ratio:6/5){

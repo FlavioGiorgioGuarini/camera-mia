@@ -27,6 +27,7 @@ export interface World {
   interference?:number
   audio?:{musicBus:GainNode;forestMix?:(cue:'voice'|'strike'|'reset')=>void;narrator?:GainNode;face?:(actor:import('./performance').Role)=>import('./performance').Expression|undefined
     italianCast?:()=>boolean;vocalPower?:()=>number;linePower?:(key:string)=>number|undefined;lineTimbre?:(key:string)=>number;takeLength?:(key?:string)=>number|undefined
+    prepareRewind?:(owner:AbortSignal)=>void;rewindTime?:()=>number|undefined
     immersion?:(depth:number)=>void;ctx:AudioContext;fx:GainNode;noise:AudioBuffer;raveTime?:()=>number|undefined;stare?:(amount:number)=>void;aperture?:(open:number)=>void}
   ui?:HTMLElement
   exit?:()=>void

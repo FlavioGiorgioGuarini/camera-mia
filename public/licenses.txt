@@ -497,9 +497,25 @@ Interactive score timed to the vehicle reveal. No samples of the reference track
 DOMAIN IX · Air BWV 1068/II, Johann Sebastian Bach (public domain).
 Virtual orchestral master ℗ 2026 Flavio Giorgio Guarini. Samples from VSCO 2 CE, CC0.
 https://github.com/sgossner/VSCO-2-CE
-Eight original battle scores, Made in Heaven (synthetic choir), animations and original Giulia interpretation
+Eight original battle scores, animations and original Giulia interpretation
 © 2026 Flavio Giorgio Guarini. Geodata credit in bari/credits.txt.
 No endorsement by vehicle manufacturer or police implied.
+
+DOMAIN IX · Enrico pucci JJBA P6 by Solidusstwoodan
+https://sketchfab.com/3d-models/enrico-pucci-jjba-p6-b7ee40fe4ea64991a383ea212d6406eb
+Model credited under CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/
+FBX with three textures converted to GLB. New skeletal animation, lighting and staging for Camera mia.
+JoJo’s Bizarre Adventure · Hirohiko Araki. Character rights remain with their respective holders.
+
+DOMAIN IX · Made in Heaven · JJBA Stone Ocean Concept Animation · @tddk_art
+https://youtu.be/SAsM_nd1ULQ · Audio from the supplied WAV, 00:00–00:16, mixed with the new cover.
+New in-engine staging using the supplied video as a reference. Original audio excluded from the new recording credit.
+
+DOMAIN IX · Made in Heaven / Crucified · Army of Lovers
+Composition and lyrics by Alexander Bard, Anders Wollbeck and Jean-Pierre Barda.
+https://www.youtube.com/watch?v=ab-IImsyhNM
+New cover recording, arrangement and game mix ℗ 2026 Flavio Giorgio Guarini.
+Master licensing · Flavio Giorgio Guarini. Original composition excluded.
 
 DOMAIN II · DIABLO OVERDRIVE
 Original score, electronic percussion, synthesized vocal gestures and sound effects.

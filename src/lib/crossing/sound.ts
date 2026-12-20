@@ -149,7 +149,7 @@ export function orchestra(lang:string){
   if(track&&cue&&track.node.buffer===cue)ramp(track.channel.gain,level,.064)
  }
  function begin(join=false){
-  if(stopped||holding||!cue)return
+  if(stopped||holding||!cue||last==='made-in-heaven'&&offset>=cue.duration)return
   fade(join?.015:projection?.035:.2)
   const channel=ctx.createGain();channel.gain.value=0
   if(last==='rave'){
@@ -160,7 +160,7 @@ export function orchestra(lang:string){
    channel.connect(shutter);shutter.connect(amb)
   }else channel.connect(amb)
   if(projection){offset=head;start=ctx.currentTime}
-  if(last==='rave')start=ctx.currentTime
+  if(last==='rave'||last==='made-in-heaven')start=ctx.currentTime
   // Close the 32nd bar. Use the same boundary as the dance grid.
   const disc=pressing(last)
   const end=last==='rave'?Math.min(cue.duration,1992282/44100):
@@ -172,6 +172,20 @@ export function orchestra(lang:string){
  function cancelScore(){
   clearTimeout(retryMusic)
   scoreRequest?.abort();scoreRequest=undefined
+ }
+ // Only the last duel holds this recording, including when a player
+ // quits before the final blow. Share its decode with the actual cue.
+ let rewindClip:Promise<AudioBuffer>|undefined
+ function prepareRewind(owner:AbortSignal){
+  if(owner.aborted||rewindClip)return
+  const task=clip('crossing/made-in-heaven',owner,'low')
+  rewindClip=task
+  const forget=()=>{if(rewindClip===task)rewindClip=undefined}
+  owner.addEventListener('abort',forget,{once:true})
+  void task.catch(e=>{forget();if(!owner.aborted)console.warn('IX · cue',e)})
+ }
+ function rewindTime(){
+  if(last==='made-in-heaven'&&cue&&!stopped&&ctx.state==='running')return offset+ctx.currentTime-start
  }
  function music(name:string,lead?:string){
   if(last===name)return
@@ -200,11 +214,11 @@ export function orchestra(lang:string){
   scoreRequest=controller
   const disc=pressing(name)
   const path=disc?'audio/cine-xvii/'+String(disc).padStart(2,'0'):'crossing/'+(name==='rave'?'ferro-nero':name)
-  const urgent=!!disc||name==='rave'||name==='garage-redline'
+  const urgent=!!disc||name==='made-in-heaven'||name==='rave'||name==='garage-redline'
   async function play(attempt=1){
    if(key!==id||abort.signal.aborted)return
    try{
-    const b=await clip(path,controller.signal,urgent?'high':'auto')
+    const b=await (name==='made-in-heaven'&&rewindClip||clip(path,controller.signal,urgent?'high':'auto'))
     if(key!==id)return
     if(name==='cinema')corridor=b
     const join=!!intro
@@ -560,5 +574,5 @@ export function orchestra(lang:string){
  }
  function dispose(){clear();cached=undefined;abort.abort();active.forEach(n=>{n.onended=null;n.stop();n.disconnect()});active.clear();output.disconnect();limiter.disconnect();bus.disconnect()}
  levels(0,true)
- return {unavailable,retryVoice,balance,audio:{ctx,fx,narrator,forestMix,musicBus:amb,noise,immersion,stare,raveTime,aperture,face,vocalPower,linePower,lineTimbre,takeLength,italianCast},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
+ return {unavailable,retryVoice,balance,audio:{ctx,fx,narrator,forestMix,prepareRewind,rewindTime,musicBus:amb,noise,immersion,stare,raveTime,aperture,face,vocalPower,linePower,lineTimbre,takeLength,italianCast},music,project,levels,resume,pause,dispose,sound,clear,narration,speak,line,sayLocal,now:()=>ctx.currentTime}
 }

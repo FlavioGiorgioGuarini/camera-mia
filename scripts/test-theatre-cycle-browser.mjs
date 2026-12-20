@@ -50,7 +50,10 @@ try{
  await ui.locator('.ix-paper').waitFor()
  await ui.locator('.cr-choice').first().click()
  await page.locator('.cr-panel[data-scene=end] .cr-main').click()
- await page.locator('#visit[open] #menu').waitFor()
+ // Allow for the cold studio import on software-rendered CI. Once the
+ // bedroom is visible the actual wake must still release the controls.
+ await page.locator('#visit[open]').waitFor({state:'attached',timeout:85000})
+ await page.locator('#visit[open] #menu').waitFor({timeout:26000})
  assert.equal(await page.evaluate(()=>localStorage.getItem('cm.crossing.cycles.1')),'1')
  await page.locator('#toDomain').click()
  await page.locator('#card[open] button').filter({hasText:'NG+1'}).click()
