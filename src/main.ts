@@ -16,7 +16,7 @@ import {travelCopy} from './lib/travel-copy'
 import type {Proof} from './lib/foil'
 import {pressing} from './lib/vinyl'
 import {consumeRetry,reopen,takeGarageTransfer} from './lib/crossing/recovery'
-import {theatreId,entryLinks,chapterLinks,chapterNumber,readVisit,sideVisit,slot,theatreSlot,type Visit} from './lib/crossing/chapters'
+import {plusSlot,unlocked,theatreId,entryLinks,chapterLinks,chapterNumber,readVisit,sideVisit,slot,theatreSlot,type Visit} from './lib/crossing/chapters'
 import {labels} from './lib/crossing/messages'
 import {base,langs,texts,gear,email} from './lib/catalog'
 const lang=document.documentElement.lang,t=texts(lang)
@@ -121,6 +121,20 @@ function restoreMix(){
  void play('home',wasPlaying)
 }
 let trip=0,activeTrip=false
+// Only the completed ending signals a wake. Esc, the close control and
+// the Macintosh command retain their normal return paths.
+let wakeOnReturn:boolean|undefined
+game.addEventListener('cm-bedroom-wake',e=>{
+ if(activeTrip)wakeOnReturn=still||!!(e as CustomEvent<{reduced?:boolean}>).detail?.reduced
+})
+function resumeFromTrip(){
+ if(!room)return
+ room.resume()
+ if(wakeOnReturn===undefined)return
+ const reduced=wakeOnReturn
+ wakeOnReturn=undefined
+ room.awaken(reduced)
+}
 // Escape returns to the studio. The explicit Macintosh command can keep
 // the studio parked, including its lighting, drawing buffer and surf loop.
 function quit(){leaveGame(false)}
@@ -129,6 +143,7 @@ function leaveGame(toMac:boolean){
  // Native close can run after the browser has already cleared dialog.open.
  if(!activeTrip)return
  activeTrip=false
+ if(toMac)wakeOnReturn=undefined
  trip++;isLoading=false
  game.classList.remove('diving','surfacing');delete game.dataset.load;game.setAttribute('aria-label','Domain')
  const dispose=cleanup;cleanup=undefined
@@ -140,7 +155,7 @@ function leaveGame(toMac:boolean){
   if(room){
    if(!visit.open)visit.showModal()
    if(toMac&&backToMac)backToMac()
-   else {visit.focus({preventScroll:true});room.resume()}
+   else {visit.focus({preventScroll:true});resumeFromTrip()}
   }else{
    returnFromGame=true;fromFinale=toMac
    if(!toMac)tide('inside')
@@ -677,6 +692,16 @@ function openObject(id:string,fromLink=false,garageReturn=false){
   if(!sea)saves.forEach((v,i)=>{if(v!==resume)offer(v,!direct&&!i)})
   add(saved?labelsGame.restartSea:labelsGame.startSea,()=>enter(0)).className=sea||(!saves.length&&!direct)?'primary':'new-trip'
   if(sea)saves.forEach(v=>offer(v))
+  const plus=unlocked()
+  if(plus){
+   let ongoing:Visit|undefined
+   try{ongoing=readVisit(localStorage.getItem(plusSlot))}catch{}
+   if(ongoing?.cycle&&ongoing.cycle<=plus){
+    const v=ongoing
+    add('NG+'+v.cycle+' · '+labelsGame.next+' · '+chapterNumber(v.chapter),()=>playVisit(v)).className='new-trip'
+   }
+   add('NG+'+plus+' · '+labelsGame.restartSea,()=>playVisit({chapter:0,cycle:plus})).className='new-trip'
+  }
   const select=document.createElement('details'),summary=document.createElement('summary')
   summary.textContent=labelsGame.chapters
   select.append(summary);body.append(select)
@@ -840,7 +865,7 @@ function boot(){
   if(room?.engaged('fan'))room.act('fan')
   room?.printSign()
   room?.pause()
- },()=>room?.resume(),returnFromGame,fromFinale,inspect?()=>openObject('mouse',true):undefined)
+ },resumeFromTrip,returnFromGame,fromFinale,inspect?()=>openObject('mouse',true):undefined)
 }
 el('leave').onclick=()=>{playedKeys.clear();backToMac?.()}
 // Repeated native dismissal requests can be non-cancelable. Route Escape

@@ -1,5 +1,5 @@
 /* DOMAIN XVII • Instrument panel. Borders and scope markings are drawn in CSS
-   pixels. The three enamel originals are the only artwork in this layer. */
+   pixels. Dialogue and the protective talisman have separate artwork. */
 #game .cr-panel:not(.cr-surfacing){
  --rail:#22604c;
  padding:clamp(16px,5vh,80px) max(10px,env(safe-area-inset-right),env(safe-area-inset-left));
@@ -101,22 +101,21 @@
 #game .cr-panel>.cr-acknowledge,#game .cr-panel>.cr-wait{margin-bottom:auto;text-align:center}
 #game .cr-panel>.cr-help{text-align:center}
 
-/* The original charms sit in a translucent optical scope, not a second portrait. */
+/* Maria's shield stays upright, separate from the swinging voice pendants. */
 #game .cm-card .cm-souvenir{
  --charm:clamp(60px,5vw,85px);position:absolute;z-index:3;inset-inline-end:clamp(20px,3vw,60px);
  top:clamp(14px,2.1vw,38px);width:var(--charm);height:var(--charm);
  padding:0;background:transparent;cursor:zoom-in;pointer-events:auto;touch-action:manipulation;overflow:visible
 }
-#game .cm-souvenir:before,#game .cm-souvenir:after,#game .cm-pin{position:absolute;pointer-events:none}
+#game .cm-souvenir:before,#game .cm-souvenir:after{position:absolute;pointer-events:none}
 #game .cm-souvenir:before,#game .cm-souvenir:after{content:""}
-#game .cm-pin,#game .cm-still:before,#game .cm-strap:after{
+#game .cm-still:before,#game .cm-strap:after{
  border:1px solid #4dffa3a8;background:radial-gradient(circle,#15d28440 0 48%,transparent 49% 53%,#77ffc54d 54% 55%,transparent 56%),
  repeating-conic-gradient(from 13deg,#5bf9bb80 0 1.3deg,transparent 1.3deg 9deg);
  border-radius:50%;mask:radial-gradient(circle,transparent 0 52%,black 53% 55%,transparent 56% 61%,black 62%)
 }
-#game .cm-pin{inset:0}
 #game .cm-souvenir:after{
- inset:6%;background:var(--cm-souvenir) center/contain no-repeat;transform:rotate(-4deg);
+ inset:0;background:var(--cm-talisman) center/contain no-repeat;
  filter:drop-shadow(0 0 3px #39e99694) drop-shadow(2px 3px 1px #000b)
 }
 #game .cm-souvenir[aria-expanded=false]:before{inset:auto 0 1px auto;width:15px;height:15px;background:linear-gradient(#afffde 0 0) center/100% 2px no-repeat,linear-gradient(#afffde 0 0) center/2px 100% no-repeat;z-index:1}
@@ -125,9 +124,8 @@
  --diameter:min(63vw,49dvh,580px);inset:0;width:100%;height:100%;cursor:zoom-out;z-index:5;outline-offset:-10px;
  background:radial-gradient(ellipse at center,#12533fee,#031411fa 69%),#02100e
 }
-#game .cm-souvenir[aria-expanded=true] .cm-pin{height:var(--diameter);width:var(--diameter);margin:auto}
 #game .cm-souvenir[aria-expanded=true]:after{
- margin:auto;width:calc(var(--diameter)*.86);height:calc(var(--diameter)*.86);
+ margin:auto;width:var(--diameter);height:var(--diameter);
  filter:drop-shadow(0 0 2px #73ffdc) drop-shadow(0 9px 24px #000c)
 }
 #game .cm-souvenir[aria-expanded=true]:before{
@@ -135,7 +133,7 @@
  border:1px solid var(--cm-line);color:#fff;background:var(--cm-ink)
 }
 #game .cm-signature{position:absolute;inset:calc(50% + var(--diameter)/2 + 11px) 0 auto;font:600 clamp(15px,1.45vw,26px) var(--cm-mono);color:var(--cm-green);letter-spacing:.28em;text-transform:uppercase}
-#game .cm-signature:before,#game .cm-signature:after{content:"";display:inline-block;vertical-align:middle;width:7%;height:1px;background:var(--cm-line);margin-inline:1em}
+#game .cm-protection{display:block;color:#ffdfa4;margin-block-start:.26em;font:550 clamp(14px,1.1vw,22px)/1.2 var(--cm-sans);text-transform:none;letter-spacing:normal}
 #game .cm-still{
  width:clamp(76px,9vw,145px);aspect-ratio:1;align-self:center;background:var(--cm-props) 0 0/400% 400%;position:relative;margin:auto;
  filter:drop-shadow(0 0 6px #38ffb45c);isolation:isolate
@@ -174,7 +172,7 @@ html[dir=rtl] #game{--cm-reading:rtl}
  filter:drop-shadow(0 0 2px var(--signal)) drop-shadow(2px 3px 4px #000);z-index:1;transform:rotate(-5deg)
 }
 #game .cm-strap:after{transform:scale(1.2);opacity:.74}
-#game .cm-strap[data-voice=flavio]:before{background:var(--cm-souvenir) center/contain no-repeat}
+#game .cm-strap[data-voice=flavio]:before{background:var(--cm-pendant) center/contain no-repeat}
 #game .cm-separator{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
 #game .cm-demo{--caption-size:16px;--chip:3.1em;position:relative;width:100%;margin:12px auto 0}
 #game .cr-shell.cm-no-props .cm-strap:before,#game .cr-shell.cm-no-props .cm-strap:after{display:none}
@@ -255,7 +253,7 @@ html[dir=rtl] #game{--cm-reading:rtl}
  #game .cm-page .cr-row{min-height:44px}
 }
 @media(prefers-reduced-motion:no-preference){
- #game .cr-shell:not(.cm-still-motion) .cm-strap:before,#game .cr-shell:not(.cm-still-motion) .cm-souvenir:after{animation:cm-lock .32s ease-out both}
+ #game .cr-shell:not(.cm-still-motion) .cm-strap:before{animation:cm-lock .32s ease-out both}
  @keyframes cm-lock{from{transform:rotate(9deg) scale(.83);opacity:.4}to{transform:rotate(-4deg) scale(1);opacity:1}}
 }
 @media(forced-colors:active){

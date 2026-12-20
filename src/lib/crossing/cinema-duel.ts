@@ -50,9 +50,13 @@ export type Beat='intro'|'ready'|'wind'|'strike'|'open'|'cut'|'miss'|'death'|'wo
 type Effect='rise'|'wind'|'strike'|'counter'|'wound'|'death'
 export type Weapon='punch'|'iris'|'claw'|'reel'
 export const direction=(letter:string):Move=>letter==='L'?-1:letter==='R'?1:0
+export function phrasesFor(id:number,cycle=0){
+ const base=encounters[id][1]
+ return cycle?[...base,'LRP','RPLR',cycle%2?'PRLLP':'LLPRR']:base
+}
 export function duel(id:number,from:number,assisted:boolean,reduced:boolean,
- cue:(effect:Effect,pan:number,weapon?:Weapon)=>void,hurt:(damage:number)=>void,save:(round:number)=>void){
- const [,phrases,tempo]=encounters[id]
+ cue:(effect:Effect,pan:number,weapon?:Weapon)=>void,hurt:(damage:number)=>void,save:(round:number)=>void,cycle=0){
+ const phrases=phrasesFor(id,cycle),tempo=encounters[id][2]*(1-cycle*.034)
  const total=phrases.length
  let round=Number.isInteger(from)&&from>=0&&from<total?from:0
  let index=0,age=0,time=0,duration=from===round&&round>0?.6:reduced?.87:id>=17?3.46+.21*(id-17):2.1+(id%4)*.19

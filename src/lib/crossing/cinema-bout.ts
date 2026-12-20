@@ -1,6 +1,6 @@
 import type {World,Frame} from './api'
 import {shotgun} from './cinema-shotgun'
-import {duel,encounters,type Move,type DuelFrame} from './cinema-duel'
+import {duel,encounters,phrasesFor,type Move,type DuelFrame} from './cinema-duel'
 import {duelAudio} from './cinema-duel-audio'
 import {negative} from './cinema-negative'
 import {number} from './cinema-films'
@@ -44,7 +44,7 @@ export function bout(w:World){
    bar=document.createElement('div');bar.className='cr-seals';bar.setAttribute('aria-hidden','true')
    ui.append(bar)
   }
-  bar?.replaceChildren(...encounters[id][1].map(()=>document.createElement('i')))
+  bar?.replaceChildren(...phrasesFor(id,w.cycle).map(()=>document.createElement('i')))
   if(ui)ui.dataset.duel='intro'
   prop??=shotgun(w.scene,w.high)
   stage=render
@@ -52,7 +52,7 @@ export function bout(w:World){
    arena??=negative(w.scene,w.high)
    arena.enter(id)
   }
-  step=duel(id,round,w.mild,w.reduced,(event,pan,weapon)=>sound.cue(id,event,pan,w.mild,weapon),w.hurt,save)
+  step=duel(id,round,w.mild,w.reduced,(event,pan,weapon)=>sound.cue(id,event,pan,w.mild,weapon),w.hurt,save,w.cycle)
   w.cinematic=true;w.actions=undefined;w.screening=undefined
   w.camera.zoom=1;w.camera.updateProjectionMatrix()
   w.say('',0)

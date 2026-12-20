@@ -90,7 +90,7 @@ const cameo=['crossing/rome-horse.glb','crossing/rome-encore.mp3']
 const vault=await capture(entrance)
 const terrace=await capture({chapter:2,data:{area:'roof'}})
 assert.equal(terrace[0],'crossing/escape.mp3')
-assert(terrace.includes('crossing/hard-core-techno-380591.mp3'))
+assert(terrace.includes('crossing/ferro-nero.mp3'))
 assert(!terrace.some(url=>/\/(rome|sotto-la-dodicesima-arcata|legion-reply)\.mp3$/.test(url)))
 assert.deepEqual(vault.slice(1,3),cameo)
 assert(!vault.includes('crossing/store.mp3'))

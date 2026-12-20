@@ -60,7 +60,7 @@ const tick=(p,dt=0,finish=0)=>p.tick(dt,180,4,true,finish,true)
  assert.equal(p.ready(),false)
  await flush()
  assert.equal(p.ready(),true)
- assert.deepEqual(gets,['/camera-mia/crossing/diablo/drift-night.opus','/camera-mia/crossing/diablo/drift-night.m4a'])
+ assert.deepEqual(gets,['/camera-mia/crossing/diablo/linha-de-fogo.opus','/camera-mia/crossing/diablo/linha-de-fogo.m4a'])
  assert.equal(w.starts.length,0)
  near(tick(p),0)
  const {node,at,pos}=w.starts[0]

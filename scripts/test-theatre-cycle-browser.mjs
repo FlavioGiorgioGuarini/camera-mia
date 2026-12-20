@@ -1,0 +1,60 @@
+import {chromium,webkit} from 'playwright'
+import assert from 'node:assert/strict'
+import {fight} from './theatre-fight.mjs'
+const touch=process.env.IX_ENGINE==='webkit'
+const site=process.argv[2]||'http://127.0.0.1:4321/camera-mia/'
+const engine=touch?webkit:chromium
+const browser=await engine.launch({executablePath:touch?undefined:process.env.CHROMIUM_PATH})
+const issues=[]
+try{
+ const page=await browser.newPage({locale:'it-IT',serviceWorkers:'block',hasTouch:touch,viewport:touch?{width:390,height:844}:{width:990,height:692}})
+ page.setDefaultTimeout(40000)
+ page.on('pageerror',e=>issues.push(e.message))
+ page.on('console',m=>{if(/GL_INVALID|WebGL: INVALID|Shader Error|context lost|VALIDATE_STATUS/i.test(m.text()))issues.push(m.text().slice(0,200))})
+ const slot='cm.crossing.1'
+ const url=new URL('it/?cm-retry=1#domain-9',site).href
+ await page.addInitScript(({origin,slot})=>{
+  if(location.origin!==origin||window!==window.top)return
+  if(sessionStorage.visit==='ending'){
+   localStorage.setItem(slot,JSON.stringify({chapter:9,data:{v:1,phase:'won',wardens:8,found:Array.from({length:23},(_,i)=>i+1)}}))
+  }else if(!sessionStorage.visit){
+   sessionStorage.visit='1'
+   localStorage.setItem('cm.graphics.1','low')
+   localStorage.setItem(slot,JSON.stringify({chapter:9,data:{v:1,phase:'search',pose:{x:.04,y:0,z:6.61,yaw:Math.PI,pitch:-.638},found:[1,2],remaining:560000}}))
+  }
+ },{origin:new URL(url).origin,slot})
+ async function open(){
+  await page.goto(url,{waitUntil:'domcontentloaded'})
+  await page.locator('#card[open] .primary').click()
+ }
+ const ui=page.locator('.cr-ui:not([hidden])')
+ const save=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).data,slot)
+ await open()
+ await ui.locator('.cr-use').filter({hasText:'Raccogli il frammento'}).waitFor()
+ if(touch)await ui.locator('.cr-use').tap()
+ else await page.keyboard.press('KeyE')
+ await ui.locator('.ix-bout').waitFor()
+ const first=await save()
+ assert.equal(first.wardens,0)
+ assert.deepEqual(first.found,[1,2,9])
+ await page.locator('.cr-nav .cr-round').first().click()
+ assert.equal((await save()).remaining,first.remaining)
+ await page.goto('about:blank')
+ await open()
+ await fight(page,0,touch)
+ assert(first.remaining-(await save()).remaining<2500)
+ assert.equal(await ui.locator('.ix-engraving svg').count(),1)
+ await page.evaluate(()=>sessionStorage.visit='ending')
+ await page.goto('about:blank')
+ await open()
+ await ui.locator('.ix-paper').waitFor()
+ await ui.locator('.cr-choice').first().click()
+ await page.locator('.cr-panel[data-scene=end] .cr-main').click()
+ await page.locator('#visit[open] #menu').waitFor()
+ assert.equal(await page.evaluate(()=>localStorage.getItem('cm.crossing.cycles.1')),'1')
+ await page.locator('#toDomain').click()
+ await page.locator('#card[open] button').filter({hasText:'NG+1'}).click()
+ await ui.waitFor()
+ assert.deepEqual(issues,[])
+ console.log('PASS · theatre retry, frozen clock, portrait, bedroom and NG+1 prologue',engine.name())
+}finally{await browser.close()}

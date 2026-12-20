@@ -18,6 +18,8 @@ import {theatreCamera} from './theatre-camera'
 import {bearing} from './foley'
 import {theatreCues,articulation} from './theatre-cues.ts'
 import {theatreCaptions} from './theatre-captions'
+import {duel} from './theatre-battle'
+import {earned,guardians} from './theatre-trial'
 import {theatreHud} from './theatre-hud'
 import {theatreCopy} from './theatre-copy'
 import {theatreAward} from '../awards-game'
@@ -60,6 +62,8 @@ export function create(w:World,resume?:unknown):Level{
  const cueAt=(phase:Phase,at:number)=>(w.audio?.italianCast?.()?originalCues:localCues)(phase,at)
  const pace=(p:Phase,age:number)=>cueAt(p,age)?.pace??1
  const game=performanceState(resume,pace),s=game.state,score=theatreScore(w.audio,w)
+ let wardens=guardians(s.found.size,resume),fight:ReturnType<typeof duel>|undefined
+ const pending=()=>(s.phase==='resolve'||s.phase==='search')&&wardens<earned(s.found.size)
  const foley=theatreFoley(w)
  const overlay=theatreHud(w,s,copy)
  const shell=w.ui?.parentElement
@@ -97,7 +101,7 @@ export function create(w:World,resume?:unknown):Level{
  const put=(p:Point,yaw=0,pitch=0)=>{pos.set(p.x,p.y,p.z);w.yaw=yaw;w.pitch=pitch;stepX=stepZ=0}
  put(s.pose,s.pose.yaw,s.pose.pitch)
  function save(){
-  if(s.phase!=='tour')w.checkpoint(game.snapshot(pose()))
+  if(s.phase!=='tour')w.checkpoint({...game.snapshot(pose()),wardens})
  }
  function openingGroup(fn:()=>void){
   const n=scene.children.length
@@ -155,7 +159,7 @@ export function create(w:World,resume?:unknown):Level{
  // the inscriptions, audience and orchestra, including the first frame after a cut.
  function perform(age:number,frustum?:T.Frustum){
   const p=s.phase,empty=p==='tour'&&s.empty
-  shards(p,age,s.found,w.reduced)
+  shards(fight?'duel':p,age,s.found,w.reduced)
   const cue=cueAt(p,age)
   const voice=cue&&cue.speaker!=='maskLeft'&&cue.speaker!=='maskRight'?
    w.audio?.linePower?.(cue.key)??articulation(cue,age):0
@@ -214,7 +218,7 @@ export function create(w:World,resume?:unknown):Level{
   if(p==='lost'||p==='won'){
    if(p==='lost')w.sound('pulse')
    w.actions=[
-    p==='won'?{label:copy.continue,run:w.done}:{label:copy.retry,run:()=>{game.retry();transition()}},
+    p==='won'?{label:copy.continue,run:w.done}:{label:copy.retry,run:()=>{game.retry();wardens=0;transition()}},
     {label:copy.tour,run:tour},{label:copy.return,run:()=>w.exit?.()}
    ]
   }
@@ -262,10 +266,24 @@ export function create(w:World,resume?:unknown):Level{
   const aid=s.hints?searchAid(s.remaining,s.lastFind,23-s.found.size):0
   return fragments.findIndex((q,i)=>!s.found.has(i+1)&&reach(pos,q,1.48+.38*aid))+1
  }
+ function challenge(){
+  game.pause();score.pause();foley.pause();dialogue.clear()
+  stepX=stepZ=0;near=0;save()
+  if(wardens===7)outside.visible=inside.visible=entrance.visible=stub.visible=false
+  fight=duel(w,wardens)
+ }
  function tick(f:Frame){
   const now=f.now??performance.now()
   markClock(now)
   const p=s.phase
+  if(fight){
+   if(fight.tick(f)){
+    fight.dispose();fight=undefined;wardens++
+    game.resume(now);save();transition();render(s.age*.001);hud(s.age*.001)
+   }
+   return
+  }
+  if(pending()){challenge();return}
   if(!last){
    transition()
    if(p==='search'&&f.pressed)near=readable()
@@ -278,6 +296,11 @@ export function create(w:World,resume?:unknown):Level{
   // Act on the prompt that was shown, then resolve the next prompt after
   // walking. A pickup near the threshold must cancel its earlier warning.
   const found=game.advance(now,f.skip,pressed?near:0,f.pressedAt)??0
+  if(found&&pending()){
+   if(s.phase==='search')theatreAward(s)
+   insert=found;insertAge=0;overlay.insert(found);overlay.update()
+   challenge();return
+  }
   if(p===s.phase&&pressed&&!found){
    if(p==='tour')s.empty=!s.empty
    else if(p==='ticket'||p==='foyer'||p==='stand'||p==='centre'&&reach(pos,centre,1.04)||p==='search'&&reach(pos,threshold,1.55))game.action()
@@ -324,7 +347,9 @@ export function create(w:World,resume?:unknown):Level{
    perform(s.age*.001,view)
   },
   resume(now){
-   active=true;game.resume(now);markClock(now)
+   active=true
+   if(fight||pending())return
+   game.resume(now);markClock(now)
    // The mixer is live at resume. Waiting for the first 3D frame here can
    // lose the remaining transient on a slow GPU or a cold save restore.
    const age=s.age*.001
@@ -333,6 +358,7 @@ export function create(w:World,resume?:unknown):Level{
   },
   pause(){
    if(!active)return
+   if(fight||pending()){active=false;fight?.pause();save();return}
    const now=performance.now()
    const stoppedAt=audioClock&&sampleAt>=0&&audioClock.state!=='running'
     ?frameAt+1000*Math.max(0,audioClock.currentTime-sampleAt):now
@@ -342,7 +368,7 @@ export function create(w:World,resume?:unknown):Level{
   },
   dispose(){
    if(quiet(last))window.dispatchEvent(new CustomEvent('cm:concert',{detail:false}))
-   score.dispose();foley.dispose();overlay.dispose()
+   fight?.dispose();score.dispose();foley.dispose();overlay.dispose()
    shell?.classList.remove('ix-concert','ix-stand','ix-reading')
   }
  }

@@ -1,4 +1,5 @@
 import {chromium,webkit} from 'playwright'
+import {fight} from './theatre-fight.mjs'
 import assert from 'node:assert/strict'
 import text from '../src/lib/crossing/theatre-text.json' with {type:'json'}
 
@@ -71,6 +72,7 @@ try{
  await page.locator('#card[open] .primary').click()
  await expectUse(c.take)
  await act()
+ await fight(page,7,touch)
  const end=await page.waitForFunction(()=>{
   const card=document.querySelector('.ix-slip.ix-coda:not([hidden])')
   const words=document.querySelector('.cr-caption .cm-words')

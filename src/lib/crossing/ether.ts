@@ -4,6 +4,7 @@ import type {Factory,Frame} from './api'
 import {etherText} from './ether-copy'
 import {buildSpace} from './ether-space'
 import {folio, pressureSuit, transit} from './ether-art'
+import {sling} from './ether-sling.ts'
 import {etherFoley} from './ether-foley.ts'
 
 const {sin,cos,hypot,atan2,exp}=Math
@@ -28,6 +29,7 @@ export const create:Factory=(w,resume)=>{
   const pages=points.slice(0,17).map((point,id)=>folio(scene,id,point,w.high))
   const suit=pressureSuit(w,t)
   const gate=transit(w,portal,space.field),foley=etherFoley(w)
+  const race=sling(w,resume)
   w.guiding=false
   let reading=-1,bookEdge=false,aim=0,flight=-1
   function display(id:number){
@@ -36,7 +38,7 @@ export const create:Factory=(w,resume)=>{
   }
   let lastYaw=0,lastPitch=0,started=false,announced=-1
   const origin=new T.Vector3(),through=new T.Vector3(),oldRotation=new T.Quaternion(),newRotation=new T.Quaternion()
-  const onSave=()=>w.checkpoint({type:'margin',pages:[...kept],open:reading})
+  const onSave=()=>w.checkpoint({type:'margin',pages:[...kept],open:reading,...race.saved()})
   w.music(gateOpen()?'white':'fold')
   w.eye=0;w.cinematic=false;pos.set(0,0,0);w.yaw=0;w.pitch=0
   for(const id of kept)pages[id].mesh.visible=false
@@ -71,11 +73,12 @@ export const create:Factory=(w,resume)=>{
     }
     if(!w.guiding)aim=nearest()
     const {d,yaw,pitch}=lookAt(aim)
+    const boost=race.track(f,aim,points[aim],d)
     if(w.guiding){
       const blend=1-exp(-dt*(w.reduced?11:6.3))
       w.yaw+=yaw*blend;w.pitch+=pitch*blend
       const clearance=aim===17?3.16:1.89
-      const travel=Math.min(Math.max(0,d-clearance),dt*8.15,Math.max(0,d-clearance)*(1-exp(-dt*5.7)))
+      const travel=Math.min(Math.max(0,d-clearance),dt*8.15*boost,Math.max(0,d-clearance)*(1-exp(-dt*5.7*boost)))
       pos.addScaledVector(line.normalize(),travel)
       if(d-clearance<.06&&Math.abs(yaw)+Math.abs(pitch)<.1)w.guiding=false
     }else{
@@ -83,7 +86,7 @@ export const create:Factory=(w,resume)=>{
       // rapidly on release to make stopping with a thumbstick as easy as a key.
       const ax=cos(w.yaw),az=sin(w.yaw),up=sin(w.pitch),look=cos(w.pitch)
       v.set(-az*look*f.forward+ax*f.right,up*f.forward,-ax*look*f.forward-az*f.right)
-      v.multiplyScalar((f.run?10.3:5.35)/Math.max(1,v.length()))
+      v.multiplyScalar((f.run?10.3:5.35)*Math.min(1.7,boost)/Math.max(1,v.length()))
       velocity.lerp(v,w.reduced?1:1-exp(-dt*(v.lengthSq()?8:13)))
       pos.addScaledVector(velocity,dt)
       pos.x=clip(pos.x,-27,27);pos.y=clip(pos.y,-22,22);pos.z=clip(pos.z,portal.z-13,15)
@@ -101,7 +104,7 @@ export const create:Factory=(w,resume)=>{
     started=true
     const arrow=here<.25||hypot(yaw,pitch)<.13?'◎':arrows[(Math.round(atan2(-yaw,pitch)*4/Math.PI)+8)%8]
     const destination=aim===17?t.mars:t.paper+' '+count(aim+1)
-    w.hud(t.title+'   '+kept.size+' / 17',
+    w.hud(t.title+'   '+kept.size+' / 17'+race.badge(),
       arrow+'   '+destination+'   ·   '+Math.ceil(here)+' '+t.metre+'   ·   '+(w.guiding?t.tracking:near?t.near:t.pilot),
       w.guiding?t.stop:near?(aim===17?t.cross:t.read):t.guide)
     if(!f.pressed)return
@@ -112,7 +115,7 @@ export const create:Factory=(w,resume)=>{
     }
     velocity.set(0,0,0);foley.hush()
     if(aim<17){
-      kept.add(aim);pages[aim].mesh.visible=false;display(aim)
+      race.bank(aim);kept.add(aim);pages[aim].mesh.visible=false;display(aim)
       if(w.hp>0)award('sheets',kept.size)
       bookEdge=true;w.sound('chime');onSave()
       if(kept.size===1)w.line('margin',3.9)
@@ -154,7 +157,7 @@ export const create:Factory=(w,resume)=>{
     const d=lookAt(aim);w.yaw+=d.yaw;w.pitch+=d.pitch
   }
   return {pause:foley.pause,resume:foley.resume,dispose(){
-    w.guiding=false;foley.dispose();w.ui?.removeAttribute('data-folio')
+    w.guiding=false;race.dispose();foley.dispose();w.ui?.removeAttribute('data-folio')
   },tick(f:Frame){
     if(flight>=0){
       flight+=f.dt

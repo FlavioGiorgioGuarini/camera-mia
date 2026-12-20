@@ -30,6 +30,8 @@ export function theatreHud(w:World,s:State,c:Copy){
  const signature=node(paper,'small','signature','FGG · Bari · XII 2026')
  const arrow=node(root,'div','arrow','↑');arrow.setAttribute('aria-hidden','true')
  const card=node(root,'div','slip')
+ const seal=node(card,'span','engraving')
+ seal.setAttribute('aria-hidden','true')
  const glyph=node(card,'strong','serial'),label=node(card,'div','copy')
  label.dir='auto';card.setAttribute('role','status');card.setAttribute('aria-atomic','true')
  let last=-1,shown=0
@@ -53,6 +55,16 @@ export function theatreHud(w:World,s:State,c:Copy){
   setHidden(card,!id)
   if(shown!==id){
    shown=id
+   seal.replaceChildren()
+   if(id){
+    const path=(n:number,r:number,k:number)=>Array.from({length:n},(_,i)=>{
+     const a=2*Math.PI*i*k/n-Math.PI/2
+     return (i?'L':'M')+(32+r*Math.cos(a)).toFixed(2)+' '+(32+r*Math.sin(a)).toFixed(2)
+    }).join('')+'Z'
+    const n=5+id%6
+    seal.innerHTML='<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="32" cy="32" r="30"/><path d="'+path(n,26,1)+' '+path(n,26,2)+' '+path(3+Math.floor(id/6),12,1)+'"/><circle cx="32" cy="32" r="3" fill="currentColor"/></svg>'
+    seal.style.color='hsl('+(id*47%360)+' 80% 75%)'
+   }
    card.classList.toggle('ix-coda',s.phase==='resolve'&&!!id)
    glyph.textContent=id?pad(id):'';label.textContent=id?c.graffiti[id-1]:''
   }

@@ -8,6 +8,7 @@ import {classic} from './classic'
 import {signedPaper} from './folio-paper'
 import {hold} from './hold'
 import {roomMotion} from './room-motion'
+import {bedroomWake,wakeDuration} from './bedroom-wake'
 import {clipRay,sightLines,visibleHit} from './sight'
 import {surface} from './finish'
 import {retireUndercoats} from './patina'
@@ -106,6 +107,23 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  function where(id:string){return targets[id].getWorldPosition(new T.Vector3())}
  const dist:Record<string,number>={ring:.085,tape:.26,mac:.65,monitor:.89,mouse:.29,key:.64}
  const motionPath=roomMotion()
+ let waking:ReturnType<typeof bedroomWake>|undefined,wakeTime=0
+ function endWake(){
+  if(!waking)return false
+  waking=undefined
+  dialog.classList.remove('awakening')
+  dialog.style.removeProperty('--lid')
+  return true
+ }
+ function awaken(still:boolean){
+  cancelInput();home()
+  // Finish the old mirror move so it cannot resume after the last frame.
+  motionPath.update(2,c.position,aim,goal,look)
+  if(still||reduced||lost||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+  waking=bedroomWake(where('bed'));wakeTime=0
+  dialog.style.setProperty('--lid','1')
+  dialog.classList.add('awakening')
+ }
  let detour=false
  function cans(id:string){
   const p=where(id),left=id==='aiaiai',u=targets[id].userData.progress||0
@@ -243,9 +261,11 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   targets.chair.userData.seated=false
   dismissWalkTip()
   free=false;selected='';mode='home';resetSensors()
-  const {back,eye,aim,offset}=composition(innerWidth,innerHeight)
+  homeFrame(composition(innerWidth,innerHeight));syncControls()
+ }
+ function homeFrame({back,eye,aim,offset}:ReturnType<typeof composition>){
   goal.set(back,eye,-.022)
-  look.set(1.6,aim,offset);syncControls()
+  look.set(1.6,aim,offset)
  }
  function setFree(){
   dismissWalkTip()
@@ -293,6 +313,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  // Confirm the object in the centre using the same occlusion rules as pointer picking.
  function padConfirm(){
+  if(endWake())return
   if(!running||crossing||panel.open||lost||!dialog.open)return
   if(dialog.classList.contains('clean')){clean(false);return}
   if(mode==='balcony'){trip.start();return}
@@ -331,6 +352,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   hour.textContent=engaged('lamp')?t.morning:t.evening
  }
  function syncControls(){
+  endWake()
   if(mode!=='balcony')trip.stop()
   if(!free&&!reduced&&mode!=='balcony')motionPath.begin(c.position,aim,goal,look,detour)
   sill.hidden=mode!=='window'
@@ -366,6 +388,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   }
  }
  function cancelView(){
+  if(endWake())return true
   if(mode==='balcony'){
    if(dialog.classList.contains('clean'))clean(false)
    trip.exit()
@@ -485,6 +508,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   touch={id:e.pointerId,x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,drag:false}
  }
  el.onpointerdown=e=>{
+  if(endWake()){e.preventDefault();return}
   if(e.button!==0||crossing||contacts.has(e.pointerId))return
   if(document.activeElement===level.select)level.select.blur()
   trackContact(el,e,moveContact,up=>{
@@ -572,6 +596,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  dialog.onkeydown=e=>{
   if(crossing||document.documentElement.hasAttribute('data-arriving'))return
   if(e.key==='Escape'&&e.repeat){e.preventDefault();return}
+  if(endWake()){e.preventDefault();return}
   if(e.target===level.select)return
   const k=e.key.toLowerCase(),hidden=dialog.classList.contains('clean')
   if(mode==='balcony'&&trip.diving()&&e.code==='KeyH')return
@@ -621,7 +646,8 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   c.aspect=innerWidth/innerHeight;c.fov=view.fov;c.updateProjectionMatrix()
   targets.sponsor.position.fromArray(view.mount)
   sizeBuffer()
-  if(mode==='home')home()
+  if(waking)homeFrame(view)
+  else if(mode==='home')home()
   else if(!crossing&&['cv','logo','sponsor','push','volt','mirror','ring','tape','passport','adam','bed','window','fan','phone','sit','wires','chair','lamp','lens','garland','instruments'].includes(mode))focus(mode)
  }
  const lights=[v(1.562,-.368,.076),v(1.562,-.246,.076),v(1.605,.13,.214),
@@ -733,6 +759,11 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
     if(running)frame=requestAnimationFrame(draw)
     return
    }
+  }else if(waking){
+   wakeTime+=Math.max(0,Math.min(.1,gap*.001))
+   const open=waking(wakeTime,c.position,aim,goal,look)
+   if(wakeTime>=wakeDuration)endWake()
+   else if(wakeTime<1.82)dialog.style.setProperty('--lid',(1-open).toFixed(4))
   }else if(free||reduced){
    c.position.lerp(goal,reduced?1:1-Math.exp(-dt*24))
    aim.copy(look)
@@ -792,7 +823,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   const logo=targets.logo.getWorldPosition(pos).project(c);tick(dt,c,logo.z>0&&logo.z<1&&Math.abs(logo.x)<1&&Math.abs(logo.y)<1)
   // The card is modal. Keep its opener focusable for native focus return,
   // but leave the printed invitation clear and skip hidden raycasts.
-  if(gate||panel.open||dialog.classList.contains('clean'))printedCV.visible=true
+  if(gate||waking||panel.open||dialog.classList.contains('clean'))printedCV.visible=true
   else placeMarkers()
   reflect(r,c)
   closeup?.draw(dt,s.environment)
@@ -991,7 +1022,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const state=()=>{if(document.hidden||document.documentElement.dataset.arriving==='desktop'||document.querySelector('#computer[open],#game[open]:not(.diving,.surfacing)'))pause();else resume()}
  document.addEventListener('visibilitychange',state)
  el.addEventListener('webglcontextlost',e=>{
-  e.preventDefault();lost=true;clean(false);pause();note(t.lost)
+  e.preventDefault();lost=true;endWake();clean(false);pause();note(t.lost)
   // Release the old environment and postprocessing targets in the lost
   // context. A resize after restoration must only touch the new targets.
   releaseLighting()
@@ -1015,5 +1046,5 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   shrinkBuffer()
  }
  window.addEventListener('resize',resize);resize();home();motionPath.update(2,c.position,aim,goal,look)
- return {padMotion,padConfirm,mouseDevice,keyboard,awardsView:()=>wall.viewer(r,()=>s.environment,()=>running,reduced),balcony,cancelView,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,parkForGame,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate,phoneSensitivity,hasMotion:phone.active,light:()=>lite,speed:(x:number)=>speed=x,home}
+ return {padMotion,padConfirm,mouseDevice,keyboard,awardsView:()=>wall.viewer(r,()=>s.environment,()=>running,reduced),balcony,cancelView,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,awaken,resume,pause,parkForGame,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate,phoneSensitivity,hasMotion:phone.active,light:()=>lite,speed:(x:number)=>speed=x,home}
 }

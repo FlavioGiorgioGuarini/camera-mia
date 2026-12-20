@@ -19,6 +19,40 @@ try{
  </style><div id="game"><div class="cr-shell cm-still-motion" dir="ltr">
  <div class="cr-caption" dir="auto"><span dir="auto" class="cm-strap"></span><span class="cm-separator"> · </span><span class="cm-words" dir="auto"></span></div>
  </div></div>`)
+ // Read the same CSS sprites as the live page. A caption cannot borrow
+ // the shield from the pause panel or fall back to the camera sprite.
+ const template=readFileSync('src/pages/[...lang].astro','utf8')
+ const art=Object.fromEntries(['pendant','talisman'].map(key=>{
+  const file=template.split("'--cm-"+key+"':")[1].match(/stage\/[a-z-]+\.svg/)[0]
+  assert.equal(file,key==='pendant'?'stage/flavio-pendant.svg':'stage/maria-talisman.svg')
+  const data=readFileSync('public/'+file).toString('base64')
+  return [key,'data:image/svg+xml;base64,'+data]
+ }))
+ const icons=await page.evaluate(async art=>{
+  const game=document.getElementById('game'),shell=game.querySelector('.cr-shell')
+  for(const [key,src] of Object.entries(art)){
+   const image=new Image()
+   image.src=src
+   await image.decode()
+   game.style.setProperty('--cm-'+key,'url("'+src+'")')
+  }
+  const voice=game.querySelector('.cm-strap')
+  voice.dataset.voice='flavio'
+  const pendant=getComputedStyle(voice,'::before').backgroundImage.includes(art.pendant)
+  voice.dataset.voice='codex'
+  const other=getComputedStyle(voice,'::before').backgroundImage
+  const pause=document.createElement('button')
+  pause.className='cm-souvenir'
+  shell.append(pause)
+  const talisman=getComputedStyle(pause,'::after').backgroundImage.includes(art.talisman)
+  shell.classList.add('cm-no-props')
+  const hidden=getComputedStyle(pause).display==='none'&&getComputedStyle(voice,'::before').display==='none'
+  shell.classList.remove('cm-no-props')
+  pause.remove()
+  return {pendant,talisman,other:!Object.values(art).some(url=>other.includes(url)),hidden}
+ },art)
+ assert.deepEqual(icons,{pendant:true,talisman:true,other:true,hidden:true})
+ console.log('PASS ·',engine.name(),'Flavio portrait, Maria shield, other speaker and hidden props')
  for(const [width,height] of [[388,818],[818,388],[1180,720]]){
   await page.setViewportSize({width,height})
   const checks=await page.evaluate(languages=>{

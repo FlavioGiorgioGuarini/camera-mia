@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import * as T from 'three'
+import {bedroomWake,wakeDuration} from '../src/lib/bedroom-wake.ts'
+import {composition} from '../src/lib/framing.ts'
+import {headroom} from '../src/lib/room-motion.ts'
 import {dressPanel} from '../src/lib/cotton.ts'
 
 // Curved and flat panels should keep the same crest, but a valley must
@@ -61,6 +64,28 @@ async function check(lite){
  assert.equal(buffers.length,4)
  const clearance=bounds.min.y+.745
  assert(clearance>=0&&clearance<.009,'Floor clearance (m): '+clearance)
+ // The first open-eyed view actually sees the modelled blanket. The
+ // subsequent rise clears the pillows and reaches the live responsive pose.
+ scene.updateMatrixWorld(true)
+ const pose=bedroomWake(bed.getWorldPosition(new T.Vector3()))
+ for(const [w,h] of [[320,568],[844,390],[1440,900]]){
+  const view=composition(w,h),eye=new T.Vector3(),aim=eye.clone()
+  const home=new T.Vector3(view.back,view.eye,-.022),look=new T.Vector3(1.6,view.aim,view.offset)
+  const camera=new T.PerspectiveCamera(view.fov,w/h,.012,245),ray=new T.Raycaster()
+  pose(.47,eye,aim,home,look)
+  camera.position.copy(eye);camera.lookAt(aim);camera.updateMatrixWorld()
+  ray.setFromCamera(new T.Vector2(0,-.31),camera)
+  assert.ok(ray.intersectObject(shell).length,'Wake should see the duvet')
+  for(const fps of [20,60,120]){
+   for(let i=0;i<=Math.ceil(wakeDuration*fps);i++){
+    const aperture=pose(i/fps,eye,aim,home,look)
+    assert(aperture>=0&&aperture<=1)
+    assert(eye.y>Math.max(bounds.max.y+.012,headroom(eye.x,eye.z)))
+    assert(aim.x>eye.x)
+   }
+   assert(eye.distanceTo(home)<1e-8&&aim.distanceTo(look)<1e-8)
+  }
+ }
  let bytes=0,triangles=0
  for(const g of buffers){
   assert(g.index&&g.index.array.every(i=>i<g.attributes.position.count))

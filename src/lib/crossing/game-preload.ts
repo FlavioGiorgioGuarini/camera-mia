@@ -43,7 +43,7 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
  const add=(...paths:string[])=>paths.forEach(path=>files.add(path))
  const tracks=(...songs:(string|undefined)[])=>songs.filter(Boolean).map(name=>'crossing/'+name+'.mp3')
  const audio=(...songs:(string|undefined)[])=>add(...tracks(...songs))
- const club=['crossing/gianluca-dance.png','crossing/hard-core-techno-380591.mp3','crossing/club/ob-lod.glb']
+ const club=['crossing/gianluca-dance.png','crossing/ferro-nero.mp3','crossing/club/ob-lod.glb']
  const biped=lite?'biped-lite':'biped'
  const garage=()=>{
   add('crossing/garage/keypad-panel.glb','crossing/garage/'+(lite?'elevator-lite':'elevator')+'.glb')
@@ -51,7 +51,7 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
   if(lite)return
   add('crossing/garage/factory.glb')
   audio('garage/hellcat')
-  add('crossing/diablo/drift-night.opus')
+  add('crossing/diablo/linha-de-fogo.opus')
  }
  // The store is the only place where the PIN can be entered. Keep the
  // cabin, score and hall ahead of later chapters, including on a fresh game.

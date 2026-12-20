@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>Maria</title>
+  <defs>
+    <linearGradient id="metal" x1=".26" y1="0" x2=".68" y2="1">
+      <stop stop-color="#fffadf"/><stop offset=".23" stop-color="#ffc367"/>
+      <stop offset=".49" stop-color="#985522"/><stop offset=".63" stop-color="#fff4ba"/>
+      <stop offset=".8" stop-color="#ffc060"/><stop offset=".99" stop-color="#ac4d26"/>
+    </linearGradient>
+    <linearGradient id="sky" x2=".15" y2="1">
+      <stop stop-color="#126bbb"/><stop offset=".47" stop-color="#77ffed"/><stop offset=".72" stop-color="#25848d"/><stop offset="1" stop-color="#081f48"/>
+    </linearGradient>
+    <linearGradient id="face" x1=".15" y1=".15" x2=".86" y2=".75">
+      <stop stop-color="#ffce93"/><stop offset=".47" stop-color="#ffb57d"/><stop offset=".94" stop-color="#ba512d"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".6" y2="1">
+      <stop stop-color="#36598b"/><stop offset=".56" stop-color="#17152d"/><stop offset="1" stop-color="#090e1e"/>
+    </linearGradient>
+    <path id="shield" d="M128 5Q179 36 234 36L226 120Q218 205 128 252Q38 205 30 120L22 36Q77 36 128 5Z"/>
+    <path id="heart" d="M128 21Q180 48 218 49L211 119Q205 190 128 235Q51 190 45 119L38 49Q77 48 128 21Z"/>
+    <clipPath id="window"><use href="#heart"/></clipPath>
+    <g id="guard">
+      <path d="M5 68L32 88L42 138L13 106Z M14 120L43 147L62 187L29 163Z" fill="#146caa" stroke="url(#metal)" stroke-width="4"/>
+      <path d="M6 69L32 90L38 116ZM15 121L46 151L53 170Z" fill="#72ffe6"/>
+      <path d="M33 53L38 116L50 58Z" fill="#ddfffd"/>
+    </g>
+    <g id="spark"><path d="M0-16L4-4L13 0L4 4L0 16L-4 4L-13 0L-4-4Z" fill="#fffae5"/></g>
+  </defs>
+  <use href="#shield" fill="url(#metal)" stroke="#ffdda5" stroke-width="3"/>
+  <use href="#heart" fill="url(#sky)" stroke="#10254a" stroke-width="9"/>
+  <g clip-path="url(#window)">
+    <path d="M44 61L116 139L85 42L127 127L169 40L142 140L212 62L153 152L224 118L127 206L30 125L100 152Z" fill="#beffe7" opacity=".48"/>
+    <path d="M79 158Q53 157 63 130C24 96 65 96 61 74Q64 56 79 56C83 36 114 28 126 36C148 23 162 44 175 46Q201 49 197 80Q201 90 212 83Q211 97 202 99Q228 117 199 135Q213 161 164 169L112 192Z" fill="#231128" stroke="#ffcc84" stroke-width="3"/>
+    <path d="M20 218Q52 152 85 155L119 145L170 159Q224 165 232 219L126 245Z" fill="#551f25"/>
+    <path d="M71 164L95 172Q132 189 158 171Q170 159 174 163L210 179M45 177Q69 177 108 195Q132 207 174 185Q186 179 208 193M62 205Q85 207 110 218Q140 225 164 212Q181 205 191 206M103 232L155 234" stroke="#3cc6ff" stroke-width="9" fill="none"/>
+    <path d="M98 146L96 163Q122 198 162 160L154 148L159 124Z" fill="url(#face)"/>
+    <path d="M106 157Q129 176 153 145L158 119L102 142Z" fill="#943427"/>
+    <path d="M88 156Q106 206 166 157" stroke="#3f131f" stroke-width="16" fill="none"/>
+    <path d="M93 156Q112 196 162 157" stroke="#ffc897" stroke-width="5" fill="none"/>
+    <path d="M81 91Q78 57 118 51Q166 46 167 91L157 121Q130 157 101 153Q89 152 86 135Z" fill="url(#face)"/>
+    <path d="M91 96L102 99L99 112L104 117L110 113L103 116L100 110L103 99Z" fill="#bc542f"/>
+    <path d="M85 98L94 111Q96 118 102 117Q93 117 91 127L83 116Z" fill="#ffcc92"/>
+    <path d="M90 128Q99 123 102 125Q109 122 121 130Q105 138 90 128Z" fill="#9d2438"/>
+    <path d="M92 128L119 130Q103 127 92 128Z" fill="#4a142b"/>
+    <path d="M72 106C47 93 76 81 74 67Q73 51 98 50C116 30 159 35 171 54Q196 52 188 85Q211 81 196 114Q210 142 175 150Q193 167 171 178Q179 162 153 164C128 148 179 122 153 91Q137 72 142 67Q118 95 92 81Q116 92 112 57Q81 78 79 99L90 142Q57 138 72 106Z" fill="#2b1425"/>
+    <path d="M57 93Q78 90 78 73Q83 52 106 54Q89 56 82 78Q72 100 57 93M116 44Q155 27 177 71Q155 45 116 44M136 52C147 77 179 83 196 67Q180 97 136 52M103 76Q123 78 123 53Q134 85 103 76M175 146C146 154 193 111 166 98Q192 101 176 125Q159 142 175 146M183 134Q215 123 197 105Q204 121 183 134M64 117Q62 142 84 138Q66 129 64 117" fill="#915037"/>
+    <path d="M112 50Q132 41 143 49M148 70Q174 84 191 74M156 147Q151 138 165 124M69 94Q78 91 81 82" fill="none" stroke="#ed9a57" stroke-width="3"/>
+    <path d="M70 91Q82 85 102 94Q126 84 158 84L170 87L170 97L155 104Q145 116 116 114Q107 114 102 101Q100 115 94 115Q70 115 70 91Z" fill="url(#glass)" stroke="#ffefcb" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M75 95L84 93L79 105ZM87 94L91 94L85 106ZM111 96L130 91L114 108ZM131 91L138 91L120 109Z" fill="#a2e3ff" opacity=".6"/>
+    <use href="#spark" transform="translate(154 85) scale(.67)"/>
+  </g>
+  <use href="#heart" stroke="#ffe0a6" stroke-width="2.5" fill="none"/>
+  <use href="#guard"/><use href="#guard" transform="translate(256 0) scale(-1 1)"/>
+  <path d="M89 220L115 222L128 197L141 222L167 220L128 251Z" fill="url(#metal)" stroke="#ffdb85" stroke-width="2"/>
+  <path d="M128 206L140 226L128 243L116 226Z" fill="#08abc4" stroke="#112e55" stroke-width="3"/>
+  <path d="M128 206V226H116Z" fill="#eaffff"/><path d="M128 243V226H140Z" fill="#07558e"/>
+  <use href="#spark" x="128" y="24"/><use href="#spark" x="34" y="60"/><use href="#spark" x="222" y="60"/>
+</svg>

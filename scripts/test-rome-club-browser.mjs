@@ -49,7 +49,7 @@ try{
     }
     await wait
    }
-   if(path.endsWith('/crossing/hard-core-techno-380591.mp3')){probe.requests++;await wait}
+   if(path.endsWith('/crossing/ferro-nero.mp3')){probe.requests++;await wait}
    if(path.endsWith('/audio/cine-xvii/22.mp3')){probe.hall=true;await corridor}
    return get.call(this,input,...rest)
   }
@@ -102,7 +102,7 @@ try{
    return draw.apply(this,arguments)
   }
  },{slot,bytes:statSync('src/lib/crossing/club-intro.mp3').size,
-  fullBytes:statSync('public/crossing/hard-core-techno-380591.mp3').size})
+  fullBytes:statSync('public/crossing/ferro-nero.mp3').size})
  const module='**/_astro/cinema.*.js'
  await page.route(module,async route=>{await pending;await route.continue()})
  await page.goto(new URL('it/?cm-retry=1#domain-2',site).href,{waitUntil:'domcontentloaded'})
@@ -168,7 +168,7 @@ try{
  await page.keyboard.press('KeyP')
  await resume.waitFor()
  await page.evaluate(()=>window.unblock())
- await page.waitForFunction(()=>window.foyer.length>181&&window.foyer.guests===2)
+ await page.waitForFunction(()=>window.foyer.length>45&&window.foyer.guests===2)
  assert.deepEqual(await page.evaluate(()=>window.foyer.master),[])
  await resume.click()
  await page.waitForFunction(()=>window.foyer.batches[15]===6&&window.foyer.batches[29]===3&&window.foyer.master.length)
@@ -178,7 +178,7 @@ try{
  assert.equal(live.master[0].running,'running')
  const shift=Math.abs(live.master[0].seek-live.position)
  assert(Math.min(shift,Math.abs(shift-live.duration))<.03)
- assert(Math.abs(live.master[0].end-8006103/44100)<.001)
+ assert(Math.abs(live.master[0].end-1992282/44100)<.001)
  await photo('streamed')
  // On a software renderer each physics frame advances at most 50 ms.
  // Use the real sprint and cinematic skip rather than idling through the stare.

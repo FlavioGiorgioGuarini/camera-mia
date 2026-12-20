@@ -161,11 +161,11 @@ export function orchestra(lang:string){
   }else channel.connect(amb)
   if(projection){offset=head;start=ctx.currentTime}
   if(last==='rave')start=ctx.currentTime
-  // Close the 122nd bar after the echo. Use the same boundary as the dance grid.
+  // Close the 32nd bar. Use the same boundary as the dance grid.
   const disc=pressing(last)
-  const end=last==='rave'?Math.min(cue.duration,8006103/44100):
+  const end=last==='rave'?Math.min(cue.duration,1992282/44100):
    disc?Math.min(cue.duration,5760/cinemaBpm[disc-1]):cue.duration
-  track={node:source(cue,channel,true,offset,end),channel}
+  track={node:source(cue,channel,last!=='made-in-heaven',offset,end),channel}
   ramp(channel.gain,last==='rave'?raveGain:disc?.75:1,join?.015:projection?.038:last==='rave'?.17:.28)
  }
  let scoreRequest:AbortController|undefined,retryMusic:ReturnType<typeof setTimeout>|undefined
@@ -199,7 +199,7 @@ export function orchestra(lang:string){
   const controller=new AbortController()
   scoreRequest=controller
   const disc=pressing(name)
-  const path=disc?'audio/cine-xvii/'+String(disc).padStart(2,'0'):'crossing/'+(name==='rave'?'hard-core-techno-380591':name)
+  const path=disc?'audio/cine-xvii/'+String(disc).padStart(2,'0'):'crossing/'+(name==='rave'?'ferro-nero':name)
   const urgent=!!disc||name==='rave'||name==='garage-redline'
   async function play(attempt=1){
    if(key!==id||abort.signal.aborted)return

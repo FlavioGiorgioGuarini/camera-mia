@@ -491,11 +491,15 @@ strings, metallic percussion and a circular reverberation tail.
 The special thanks in the credits link to the artists’ official release.
 
 DOMAIN II · Diablo reveal and chase
-Phonk Aggressive Drift Night by alex-morgan, Pixabay track 573644.
-https://pixabay.com/music/phonk-phonk-aggressive-drift-night-573644/
-https://pixabay.com/service/license-summary/
-Adapted for interactive playback with a synchronized engine score, camera cuts
-and adaptive mix. Content ID registered. No standalone redistribution.
+Linha de Fogo · Original composition and master ℗ © 2026 Flavio Giorgio Guarini.
+Interactive score timed to the vehicle reveal. No samples of the reference track.
+
+DOMAIN IX · Air BWV 1068/II, Johann Sebastian Bach (public domain).
+Virtual orchestral master ℗ 2026 Flavio Giorgio Guarini. Samples from VSCO 2 CE, CC0.
+https://github.com/sgossner/VSCO-2-CE
+Eight original battle scores, Made in Heaven (synthetic choir), animations and original Giulia interpretation
+© 2026 Flavio Giorgio Guarini. Geodata credit in bari/credits.txt.
+No endorsement by vehicle manufacturer or police implied.
 
 DOMAIN II · DIABLO OVERDRIVE
 Original score, electronic percussion, synthesized vocal gestures and sound effects.
@@ -549,10 +553,8 @@ The author credits CSR2 and AC as references for the body and interior.
 GLB conversion, material adaptation, runtime rig and animation for this non-commercial game.
 
 DOMAIN III · CINE XVII
-Hard core Techno — DJDoblina, Pixabay 380591
-https://pixabay.com/music/techno-trance-hard-core-techno-380591/
-https://pixabay.com/service/license-summary/
-Integrated with reactive choreography, synchronised stage lighting and interactive sound design.
+Ferro nero · Original composition and master ℗ © 2026 Flavio Giorgio Guarini.
+Reactive choreography and stage lighting.
 
 DOMAIN III · CINE XVII · Dance floor
 Thank you to the five artists who made this floor possible.

@@ -12,6 +12,7 @@ export interface Frame {
   forward:number; right:number; run:boolean; use:boolean; pressed:boolean; light:boolean; skip:boolean
 }
 export interface World {
+  cycle?:number
   /** Cancels asset transfers when the player leaves DOMAIN. */
   signal?:AbortSignal
   /** Optional direct interaction within a directed camera shot. */

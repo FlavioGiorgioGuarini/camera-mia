@@ -62,10 +62,10 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import grid from '../src/lib/crossing/club-grid.json' with {type:'json'}
 import {clubFrame,danceCell} from '../src/lib/crossing/club-track.ts'
-const song=readFileSync('public/crossing/hard-core-techno-380591.mp3')
+const song=readFileSync('public/crossing/ferro-nero.mp3')
 assert.equal(createHash('sha256').update(song).digest('hex'),grid.sha256)
-assert.equal(grid.loop,8006103/44100)
-assert.equal(grid.beats.length,488)
+assert.equal(grid.loop,1992282/44100)
+assert.equal(grid.beats.length,128)
 for(const [i,t] of grid.beats.entries()){
  assert(t<(grid.beats[i+1]??grid.loop))
  const frame=clubFrame(t)
@@ -73,14 +73,14 @@ for(const [i,t] of grid.beats.entries()){
  assert.equal(frame.hit,grid.kick[i])
  assert(Math.abs(clubFrame(t+grid.loop*20).beat-i)<1e-8)
 }
-for(const t of [5.929,77.491,136.929071]){
+for(const t of [grid.beats[16],grid.beats[48],grid.beats[96]]){
  assert(clubFrame(t).hit>.86)
  assert(clubFrame(t+.04).low>.62)
 }
-assert(clubFrame(71).drive<clubFrame(78).drive)
-assert.equal(clubFrame(177).hit,0)
+assert(clubFrame(grid.beats[76]).drive<clubFrame(grid.beats[80]).drive)
+assert.equal(clubFrame(grid.beats[64]).hit,0)
 assert.deepEqual(new Set([16,16.5,17,17.5].map(danceCell)),new Set([0,1,2,3]))
-console.log('PASS club music · 488 beats, breaks, 4 cells, 20 loops')
+console.log('PASS club music · 128 beats, breaks, 4 cells, 20 loops')
 
 // Exercise the real instance transforms without constructing the renderer.
 for(const high of [false,true])for(const mild of [false,true])for(const reduced of [false,true]){
@@ -103,7 +103,7 @@ for(const high of [false,true])for(const mild of [false,true])for(const reduced 
  assert(end.every((x,i)=>Math.abs(x-start[i])<.0001))
  for(const a of [...u.phase.value,...u.bands.value])assert(Math.abs(1-Math.cos(a))<1e-8)
  const version=shaft.instanceMatrix.version
- const loud=advance(77.491)
+ const loud=advance(grid.beats[96])
  if(reduced){
   assert.deepEqual(loud,start)
   assert.equal(shaft.instanceMatrix.version,version)
@@ -112,7 +112,7 @@ for(const high of [false,true])for(const mild of [false,true])for(const reduced 
   assert.equal(u.pulse.value,0)
  }else{
   assert.notDeepEqual(loud,start)
-  assert(Math.abs(u.pulse.value-clubFrame(77.491).hit*(mild?.28:1))<1e-8)
+  assert(Math.abs(u.pulse.value-clubFrame(grid.beats[96]).hit*(mild?.28:1))<1e-8)
  }
  const axis=new Matrix4(),spot=new Matrix4()
  for(let i=0;i<pool.count;i++){

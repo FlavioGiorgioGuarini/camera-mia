@@ -48,6 +48,15 @@ dialog{background:#12141a;color:var(--cream);border:none;margin:auto;padding:0}d
 }
 #visit.through :is(#tags,#controls,.hud,#dpad,#scroll,#tip){display:none}
 #visit.through{pointer-events:none}
+/* The eyelids are drawn above the real studio canvas, never over another
+   dialog. The canvas remains a tap target throughout the wake. */
+#visit.awakening :is(#tags,#controls,.hud,#dpad,#scroll,#sill){visibility:hidden}
+#visit.awakening #world:before,#visit.awakening #world:after{
+ content:"";position:absolute;inset-inline:-8%;height:64%;z-index:1;pointer-events:none;
+ background:#030409;box-shadow:0 0 6vh 3vh #030409c9;transform:scaleY(var(--lid,0))
+}
+#visit.awakening #world:before{top:0;transform-origin:top;border-radius:0 0 50% 50% / 0 0 15% 15%}
+#visit.awakening #world:after{bottom:0;transform-origin:bottom;border-radius:50% 50% 0 0 / 15% 15% 0 0}
 #game .cancel-load{position:absolute;right:16px;top:max(env(safe-area-inset-top),16px);min-width:44px;background:#070a0ce0;color:white}
 #game:is(.diving,.surfacing),#game:is(.diving,.surfacing)::backdrop{background:transparent;backdrop-filter:none}
 #game:is(.diving,.surfacing) .cr-shell{background:transparent}

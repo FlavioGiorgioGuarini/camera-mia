@@ -47,21 +47,21 @@ export function stageMenu(overlay:HTMLElement,o:Options,preferences:ReturnType<t
  card.dir=document.documentElement.dir
  const top=add(card,'div','cm-head')
  top.append(overlay.querySelector('.cr-id')!,overlay.querySelector('.cr-title')!)
- const charm=add(card,'button','cm-souvenir')
- charm.type='button'
- add(charm,'span','cm-pin').setAttribute('aria-hidden','true')
- charm.setAttribute('aria-label',t.props+' · Flavio / Maria')
- const signature=add(charm,'span','cm-signature','Maria')
+ const talisman=add(card,'button','cm-souvenir')
+ talisman.type='button'
+ talisman.setAttribute('aria-label','Maria · '+t.talisman)
+ const signature=add(talisman,'span','cm-signature','Maria')
+ add(signature,'span','cm-protection',t.talisman)
  signature.setAttribute('aria-hidden','true')
  const expand=(on:boolean)=>{
-  charm.setAttribute('aria-expanded',String(on))
-  for(const area of card.children)if(area instanceof HTMLElement&&area!==charm)area.inert=on
+  talisman.setAttribute('aria-expanded',String(on))
+  for(const area of card.children)if(area instanceof HTMLElement&&area!==talisman)area.inert=on
  }
  expand(false)
- charm.onclick=()=>expand(charm.getAttribute('aria-expanded')!=='true')
- charm.onblur=()=>expand(false)
- charm.onkeydown=e=>{
-  if(e.key==='Escape'&&charm.getAttribute('aria-expanded')==='true'){
+ talisman.onclick=()=>expand(talisman.getAttribute('aria-expanded')!=='true')
+ talisman.onblur=()=>expand(false)
+ talisman.onkeydown=e=>{
+  if(e.key==='Escape'&&talisman.getAttribute('aria-expanded')==='true'){
    e.preventDefault();e.stopPropagation();expand(false)
   }
  }

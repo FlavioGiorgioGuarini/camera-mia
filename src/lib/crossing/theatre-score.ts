@@ -1,12 +1,15 @@
 import type {World} from './api'
+import {theatreAir} from './theatre-air.ts'
 import {annex,fragments,shotMs} from './theatre-map.ts'
 
-// La ventitreesima battuta · five measures, four beats each. The keyboard and
-// the camera read the same transport as the orchestra, even with sound off.
+// The twenty camera pulses follow the first twenty eighth notes of the Air.
+// The keyboard doubles chord tones on the white keys, leaving each chromatic
+// alteration to the bass desk. The following five pulses belong to the coda.
 export const quarter=60/80
 export const lidCue=13.2
 const motif=[38,45,52,53],answer=[65,64,50,57,62]
-export const pianoNote=(beat:number)=>beat<20?motif[Math.floor(beat)%4]+(beat>=4?12:0):answer[Math.min(4,Math.floor(beat)-20)]
+const continuo=[38,50,57,50,47,59,57,45,43,55,52,59,45,57,55,43,57,57,52,40]
+export const pianoNote=(beat:number)=>beat<20?continuo[Math.floor(beat)]:answer[Math.min(4,Math.floor(beat)-20)]
 export const codaStart=8
 export const sections=['piano','cello','winds','strings','brass','timpani'] as const
 type Section=typeof sections[number]
@@ -14,44 +17,25 @@ type Note={part:Section;at:number;end:number;midi:number;level:number;reverse:bo
 const note=(part:Section,at:number,duration:number,midi:number,level:number,reverse=false):Note=>
  ({part,at,end:at+duration,midi,level,reverse})
 
+// Self-contained reduction of the opening if the recorded desks have not
+// arrived yet. First two measures plus two beats, Dörffel 1885, p. 54.
 function overture(){
- const score:Note[]=[]
- function phrase(part:Section,beat:number,length:number,level:number,...pitches:number[]){
-  for(const pitch of pitches)score.push(note(part,beat*quarter,Math.min(20-beat,length)*quarter,pitch,level))
+ const score:Note[]=[],bass=[50,62,61,49,47,59,57,45,43,55,56,44,45,57,55,43,42,54,52,40]
+ for(let i=0;i<20;i++){
+  score.push(note('piano',i*quarter,quarter,pianoNote(i),i%2?.067:.092))
+  score.push(note('cello',i*quarter,quarter,bass[i],i%2?.086:.118))
  }
- for(let beat=0;beat<20;beat++){
-  const accent=[1,.72,.84,.62][beat%4]
-  phrase('piano',beat,beat<4?3.5:2.2,accent*(beat<4?.27:.185),pianoNote(beat))
+ function line(level:number,...notes:number[]){
+  let at=0
+  for(let i=0;i<notes.length;i+=2){
+   const length=notes[i+1]*quarter/4
+   score.push(note('strings',at,length,notes[i],level))
+   at+=length
+  }
  }
- // Answer in the tenor register, then contrary motion over the chromatic bass.
- phrase('cello',4,1.66,.141,57)
- phrase('cello',5.5,.65,.112,55)
- phrase('cello',6,1.25,.134,53)
- phrase('cello',7,1.07,.116,52)
- phrase('cello',8,2.1,.145,50)
- phrase('cello',10,1.1,.125,49)
- phrase('cello',11,1.2,.106,48)
- phrase('cello',12,1.9,.14,46)
- phrase('cello',13.75,.56,.11,48)
- phrase('cello',14,2.3,.14,50)
- phrase('cello',16,4,.132,45)
- phrase('winds',8,1.2,.091,65,69)
- phrase('winds',9,1.76,.102,72)
- phrase('winds',10.5,.65,.082,70)
- phrase('winds',11,1.34,.089,69)
- phrase('winds',12,2.14,.079,65,74)
- phrase('winds',14,2.14,.081,67,76)
- phrase('winds',16,2.6,.086,70,76)
- phrase('winds',18.5,1.5,.073,73)
- phrase('strings',12,2.3,.103,62,69,77)
- phrase('strings',14,1.12,.096,65,72,76)
- phrase('strings',15,1.16,.098,67,70,74)
- phrase('strings',16,2.12,.106,64,69,73)
- phrase('strings',18,2,.099,62,70,76)
- phrase('brass',16,4,.101,33,52)
- phrase('brass',18,2,.062,55)
- phrase('timpani',16,2.76,.232,33)
- phrase('timpani',18.5,1.15,.135,40)
+ line(.127,78,36,83,2,79,2,78,.53,76,1.47,74,2,73,2,74,2,73,7.47,71,.53,69,8,81,16)
+ line(.078,74,40,71,8,69,20,72,2,71,2,72,4,81,2,72,2)
+ line(.071,69,16,71,16,59,8,64,8,64,20,63,4,63,4,64,4)
  return score.sort((a,b)=>a.at-b.at)
 }
 const concert=overture()
@@ -373,12 +357,13 @@ export function scheduleTheatreStem(ctx:OfflineAudioContext,part?:Section,phase:
 export function theatreScore(audio:World['audio'],listener?:Listener){
  const muted=(a:NonNullable<World['audio']>)=>a.musicBus.gain?.value===0||a.ctx.state&&a.ctx.state!=='running'
  let orchestra=audio&&!muted(audio)?band(audio.ctx,audio.musicBus,listener):undefined
+ const air=audio?theatreAir(audio.ctx,audio.musicBus):undefined
  let disposed=false
  let last='',origin=0,index=0,list:Note[]=[],holdAt=0,lastTime=0,held=0,holding=false
  function pause(){
   if(holding&&audio)held=Math.max(0,audio.ctx.currentTime-holdAt)
   holding=false
-  orchestra?.pause();last=''
+  air?.pause();orchestra?.pause();last=''
  }
  function tick(phase:string,age:number,remaining:number,found:number,taken:number,stretch=1){
   if(!audio||disposed)return
@@ -388,10 +373,17 @@ export function theatreScore(audio:World['audio'],listener?:Listener){
   // Respect the shared score channel. Never touch master, speech or
   // effects gains. A silent channel can rejoin at the current cue age.
   if(muted(audio)){
-   if(last)orchestra?.pause()
+   if(last){air?.pause();orchestra?.pause()}
    last=''
    return
   }
+  if(phase==='ticket'||phase==='foyer'||phase==='seat')air?.load()
+  const listening=phase==='concert'||waiting||phase==='tour'
+  if(listening&&air?.play(waiting?15+now-holdAt:age)){
+   if(last!=='air'){orchestra?.silence();last='air'}
+   return
+  }
+  if(last==='air'){air?.pause(false);last=''}
   orchestra??=band(audio.ctx,audio.musicBus,listener)
   const elapsed=Math.max(0,1800-remaining/1000)
   const bar=Math.floor(elapsed/3)
@@ -420,5 +412,5 @@ export function theatreScore(audio:World['audio'],listener?:Listener){
   }
   orchestra.spatial(now)
  }
- return {tick,pause,dispose(){disposed=true;orchestra?.dispose();orchestra=undefined}}
+ return {tick,pause,dispose(){disposed=true;air?.close();orchestra?.dispose();orchestra=undefined}}
 }

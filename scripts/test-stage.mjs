@@ -35,7 +35,7 @@ const samples={
  ko:['이름 표시','여행자','첫 번째 가면','두 번째 가면'],
  sw:['Onyesha majina','Msafiri','Mwenye barakoa wa kwanza','Mwenye barakoa wa pili']
 }
-const menu='sound screen controls access subtitles names size props effects reset mixerHelp screenHelp accessHelp controlsHelp'.split(' ')
+const menu='sound screen controls access subtitles names size props talisman effects reset mixerHelp screenHelp accessHelp controlsHelp'.split(' ')
 const roles={
  1:{traveller:'satnav fault'},
  2:{legion:'legion',traveller:'bass',witness:'witness'},

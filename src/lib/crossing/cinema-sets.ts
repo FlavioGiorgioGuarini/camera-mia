@@ -1,3 +1,4 @@
+import {nightGuest} from './club-maria'
 import {base} from '../base.ts'
 import {clubFrame,danceCell} from './club-track'
 import {shutter} from './club-passage'
@@ -239,6 +240,8 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
     new T.MeshBasicMaterial({map:atlas,alphaTest:.42,toneMapped:false}))
   guest.name='Gianluca · NOCTURNE'
   guest.rotation.y=PI/2;guest.position.set(-13.65,.365,-9);p.add(guest)
+  const maria=prefs.cycle?nightGuest(p):null
+  guest.visible=!maria
   async function original(){
     for(let i=0;i<2&&!signal.aborted;i++){
       try{
@@ -258,11 +261,11 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
     if(signal.aborted){small.dispose();return []}
     atlas.dispose()
     guest.material.map=atlas=prepare(small)
-    void original()
+    if(!maria)void original()
     return [small]
   }
-  panel(p,-13.6,2.39,-9,3.6,.64,'Gianluca','#160f29','#8affef',PI/2)
-  panel(p,-13.13,-1.58,-9,5.8,.86,'GNLC TATOO','#180d2b','#efff60',PI/2)
+  panel(p,-13.6,2.39,-9,3.6,.64,maria?'Maria':'Gianluca','#160f29','#8affef',PI/2)
+  panel(p,-13.13,-1.58,-9,5.8,.86,maria?'FERRO NERO':'GNLC TATOO','#180d2b','#efff60',PI/2)
   for(const s of [-1,1]){
     b.put(1,cyan,-13.14,-1.58,-9+s*2.99,.038,.96,.069)
     b.put(1,pink,-13.13,-1.15,-9+s*2,.056,.045,3.85)
@@ -295,7 +298,8 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
     doors(leave)
     const music=clubFrame(prefs.audio?.raveTime?.()??seconds)
     const beat=music.beat*PI,phase=prefs.reduced?0:(1-turn)*(prefs.mild?.27:1)
-    if(turn<.5)atlas.offset.x=prefs.reduced?.25:danceCell(music.beat)*.25
+    if(maria)maria(prefs.reduced?0:beat)
+    else if(turn<.5)atlas.offset.x=prefs.reduced?.25:danceCell(music.beat)*.25
     sky.intensity=28-24*turn
     wash.color.setRGB(1,.019+.108*turn,.209-.17*turn)
     wash.intensity=28+phase*(6*music.drive*sin(beat*.5)+4*music.hit)

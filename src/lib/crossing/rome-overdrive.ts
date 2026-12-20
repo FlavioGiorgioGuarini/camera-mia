@@ -2,7 +2,7 @@ import {sceneFetch} from './scene-fetch'
 import type {World} from './api'
 import {base} from '../base'
 
-// Phonk Aggressive Drift Night. The audio and render clocks share one
+// Linha de Fogo. The audio and render clocks share one
 // timeline, including the 50-bar loop. Keep the two codecs on identical cuts.
 export const cues={
  silhouette:0,
@@ -117,7 +117,7 @@ export function overdrive(w:World,offset:number,track:Score=standard){
   for(const ext of ['opus','m4a']){
    if(abort.signal.aborted)return
    try{
-    const response=await sceneFetch(base+'crossing/diablo/drift-night.'+ext,{signal:abort.signal})
+    const response=await sceneFetch(base+'crossing/diablo/linha-de-fogo.'+ext,{signal:abort.signal})
     if(!response.ok)continue
     const raw=await response.arrayBuffer()
     if(abort.signal.aborted)return

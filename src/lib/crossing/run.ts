@@ -29,7 +29,8 @@ import {labels} from './messages'
 import {texts} from '../catalog'
 import {base} from '../base'
 import {flightFiles} from './flight-files'
-import {chapters,chapterNumber,checkpointSlot,type Visit} from './chapters'
+import {cycleWorld} from './cycle-world'
+import {cycleOf,unlockNext,chapters,chapterNumber,checkpointSlot,type Visit} from './chapters'
 type Options={
  phoneLook?:boolean;replay?:boolean;hold?:Promise<void>;onVisible?:()=>void;lang:string;lite:boolean;reduced:boolean;low:boolean
  volume:number;music:boolean;onExit:()=>void;onMac:()=>void;setVolume:(v:number)=>void;visit:Visit
@@ -55,6 +56,7 @@ export function run(host:HTMLElement,o:Options){
  let w:World,l:Level|undefined,torch:T.SpotLight,frame=0,last=0,elapsed=0,speech=0,injury=0
  let injuryView:ReturnType<typeof parasite>|undefined,fatal=0,ambush=-18
  let serial=0,save=o.visit,chapter=save.chapter,finished=false,sens=o.sensitivity??1,lantern=true,music=o.music,mute=!!o.mute,volume=o.volume
+ let echo:ReturnType<typeof cycleWorld>|undefined
  let pauseOnReady=!!o.paused
  let held=false,tap=false,skip=false,runFast=false,walkX=0,walkZ=0,lookX=0,lookY=0
  const resolution=sampling(compact),lens=viewport()
@@ -201,7 +203,7 @@ export function run(host:HTMLElement,o:Options){
   root.classList.toggle('cr-concert',chapter===6&&!w.cinematic&&!!seenActions)
   seenActions?.forEach(({label,run})=>{
    const b=btn(options,'choice',label,run)
-   if(ui.dataset.duel==='fight'&&'PointerEvent' in window){
+   if((ui.dataset.duel==='fight'||ui.dataset.warden)&&'PointerEvent' in window){
     // Count contact on the displayed cue. Waiting for release can turn a
     // late parry into a shot or consume a second cue on a slow renderer.
     b.onpointerdown=e=>{
@@ -507,7 +509,7 @@ export function run(host:HTMLElement,o:Options){
   if(!['KeyW','KeyS','KeyA','KeyD','KeyE','KeyF','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftRight','ShiftLeft','Space','KeyP'].includes(e.code))return
   e.preventDefault();e.stopPropagation()
   // Capture a tap even if both key events fall between rendered frames.
-  if((ui.hasAttribute('data-folio')||ui.dataset.duel==='fight')&&['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(e.code)){
+  if((ui.hasAttribute('data-folio')||ui.dataset.warden||ui.dataset.duel==='fight')&&['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(e.code)){
    if(!e.repeat)pageStep+=e.code==='KeyA'||e.code==='ArrowLeft'?-1:1
    return
   }
@@ -612,10 +614,10 @@ export function run(host:HTMLElement,o:Options){
  }
  function checkpoint(data:unknown){
   if(o.replay)return
-  save={chapter,data:structuredClone(data),preview:save.preview}
+  save={chapter,data:structuredClone(data),preview:save.preview,cycle:save.cycle}
   const slot=checkpointSlot(save)
   if(!slot)return
-  try{localStorage.setItem(slot,JSON.stringify({chapter,data:save.data}))}catch{}
+  try{localStorage.setItem(slot,JSON.stringify({chapter,data:save.data,cycle:save.cycle}))}catch{}
  }
  function move(f:Frame,canWalk:(x:number,z:number)=>boolean,walk=3.4,sprint=6.7){
   const n=Math.max(1,Math.hypot(f.forward,f.right)),d=f.dt*(f.run?sprint:walk)*w.speed/n
@@ -632,7 +634,7 @@ export function run(host:HTMLElement,o:Options){
   return x!==w.pos.x||z!==w.pos.z
  }
  function hurt(v:number){
-  w.hp=clamp(w.hp-v,0,1200)
+  w.hp=clamp(w.hp-v*(1+.115*(w.cycle??0)),0,1200)
   if(v<=0)return
   injury=Math.min(1,injury+.48)
   if(!w.mild&&(!w.hp||elapsed-ambush>12&&!w.driving)){
@@ -678,7 +680,21 @@ export function run(host:HTMLElement,o:Options){
   }
   if(next==='end'){
    make('p',overlay,'help',uiText.final)
-   btn(overlay,'main',t.exit,o.onExit)
+   const wake=()=>{
+    if(state!=='end'||signal.aborted)return
+    host.dispatchEvent(new CustomEvent('cm-bedroom-wake',{detail:{reduced:w.reduced}}))
+    o.onExit()
+   }
+   btn(overlay,'main',t.exit,wake)
+   if(!o.replay&&!save.preview){
+    const plus=unlockNext(w.cycle??0)
+    btn(overlay,'next','NG+'+plus+' · '+t.restart,()=>retry({chapter:0,cycle:plus}))
+   }
+   const current=serial
+   const exitTimer=window.setTimeout(()=>{
+    if(serial===current&&!document.hidden&&overlay.querySelector('.cr-main')===document.activeElement)wake()
+   },12000)
+   signal.addEventListener('abort',()=>clearTimeout(exitTimer),{once:true})
    btn(overlay,'next','♫  Macintosh',o.onMac).classList.add('cr-mac')
    btn(overlay,'next',t.restart,()=>retry({chapter:0}))
   }else{
@@ -777,6 +793,7 @@ export function run(host:HTMLElement,o:Options){
  let land:ReturnType<typeof shore>|undefined
  async function start(visit:Visit,washedAshore=false){
   const token=++serial
+  echo?.dispose();echo=undefined
   if(!finished||chapter!==3||visit.chapter!==4)cancelDeparture()
   const advancing=finished&&chapter>0&&visit.chapter===chapter+1&&!visit.preview
   const beacon=chapter===0&&visit.chapter===1?w?.beacon:undefined
@@ -809,7 +826,7 @@ export function run(host:HTMLElement,o:Options){
   root.classList.remove('cm-dub-it')
   r.renderLists.dispose();speech=elapsed=injury=step=fatal=0;ambush=-18;text.textContent='';lantern=true
   hintUntil=7;readingTime=0
-  mark.textContent='DOMAIN   /   '+chapterNumber(chapter);hud('');cover.style.opacity='0'
+  mark.textContent='DOMAIN   /   '+chapterNumber(chapter)+(visit.cycle?' · NG+'+visit.cycle:'');hud('');cover.style.opacity='0'
   const scene=new T.Scene(),camera=lens.create(innerWidth,innerHeight)
   land=washedAshore&&!o.reduced?shore(camera):undefined
   injuryView=chapter&&chapter!==1&&chapter<9?parasite(camera,!lite):undefined
@@ -826,7 +843,7 @@ export function run(host:HTMLElement,o:Options){
    torch.shadow.radius=1.6
   }
   camera.add(torch,torch.target)
-  w={scene,camera,touch,lang:o.lang,high:!lite,reduced:o.reduced,mild:o.low,it,pos:new T.Vector3(),yaw:0,pitch:0,eye:1.64,cinematic:false,speed:1,hp:1200,
+  w={cycle:cycleOf(visit.cycle),scene,camera,touch,lang:o.lang,high:!lite,reduced:o.reduced,mild:o.low,it,pos:new T.Vector3(),yaw:0,pitch:0,eye:1.64,cinematic:false,speed:1,hp:1200,
     signal,ui,exit:o.onExit,finishChapter:()=>{
      try{localStorage.setItem('cm.completed.'+chapters[chapter].key,'1')}catch{}
     },move,hurt,hud,say,line,audio:sound.audio,sound:sound.sound,music:sound.music,project:sound.project,checkpoint,done:()=>{finished=true}}
@@ -856,9 +873,9 @@ export function run(host:HTMLElement,o:Options){
    // A resumed line can start on the very first frame. Decode just the
    // relevant artwork during assembly, never hold the scene for an image.
    if(preferences.prefs.props&&preferences.prefs.subtitles&&(chapter===0||spoken)){
-    for(const sheet of finale?['souvenir']:['props','souvenir']){
+    for(const file of finale?['flavio-pendant.svg']:['props.webp','flavio-pendant.svg']){
      const image=new Image()
-     image.src=base+'stage/'+sheet+'.webp'
+     image.src=base+'stage/'+file
      void image.decode?.().catch(()=>{})
     }
    }
@@ -920,6 +937,7 @@ export function run(host:HTMLElement,o:Options){
     if(token!==serial||signal.aborted)return
     o.hold=undefined
    }
+   if(w.cycle)echo=cycleWorld(w,chapter,w.cycle)
    if(!visit.data&&chapter>0&&save===visit)checkpoint(undefined)
    if(document.hidden||pauseOnReady)menu('pause');else resume()
   }catch(e){if(token===serial&&!signal.aborted){cancelDeparture();console.error(e);menu('fail')}}
@@ -965,6 +983,7 @@ export function run(host:HTMLElement,o:Options){
   if((plainNotice?readingTime:elapsed)>speech&&text.firstChild)text.replaceChildren()
   try{
    if(fatal===0)l.tick(f)
+   echo?.tick(dt)
    lens.afterTick(w.camera)
    // A trophy replay is a screening only. Never advance the campaign.
    if(o.replay&&(w.driving||finished)){o.onExit();return}
@@ -990,7 +1009,7 @@ export function run(host:HTMLElement,o:Options){
      menu('end')
      const slot=checkpointSlot(save)
      if(slot)try{localStorage.removeItem(slot)}catch{}
-    }else void start({chapter:chapter+1,preview:save.preview},chapter===0&&elapsed>=78&&!f.skip)
+    }else void start({chapter:chapter+1,preview:save.preview,cycle:save.cycle},chapter===0&&elapsed>=78&&!f.skip)
     return
    }
    if(!w.cinematic){
@@ -1048,7 +1067,7 @@ export function run(host:HTMLElement,o:Options){
   if(signal.aborted)return
   ++serial;cancelAnimationFrame(frame);ac.abort()
   for(const stop of [reset,cancelDeparture,closeShore,()=>supplies?.discard(),()=>{if(state==='play')l?.pause?.()},
-    ()=>l?.dispose?.(),()=>sound.dispose(),
+    ()=>echo?.dispose(),()=>l?.dispose?.(),()=>sound.dispose(),
     ()=>w&&release(w.scene),()=>glass.dispose(),()=>r.dispose(),()=>{if(!r.getContext().isContextLost())r.forceContextLoss()},()=>root.remove()]){
    try{stop()}catch(error){console.error(error)}
   }

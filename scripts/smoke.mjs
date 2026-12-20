@@ -147,7 +147,7 @@ for(const lod of ['room','fine']){
 console.log('PASS · asset paths, 14 locales, GLB structure, private path exclusions')
 
 assert(fs.readFileSync('src/lib/crossing/rome-osm.json').equals(fs.readFileSync(dist+'rome/roma.json')))
-for(const name of 'sea wave forest drive chase rupture store garage-redline rome catacombs sotto-la-dodicesima-arcata escape hard-core-techno-380591 cinema credits guide'.split(' ')){
+for(const name of 'sea wave forest drive chase rupture store garage-redline rome catacombs sotto-la-dodicesima-arcata escape ferro-nero cinema credits guide'.split(' ')){
  const f=dist+'crossing/'+name+'.mp3'
  assert(fs.statSync(f).size>50000,f)
 }

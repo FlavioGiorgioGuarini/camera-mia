@@ -1,6 +1,7 @@
 import track from './club-grid.json' with {type:'json'}
 
-// Measured kick positions include changes of tempo. The 20 Hz envelopes
+// Ferro nero · 170 BPM. Beat markers are rounded to the source sample.
+// The two 20 Hz envelopes
 // encode 32–140 Hz and 1.3–10 kHz energy in 4 bits per band per sample.
 const {beats,kick,bass,treble,loop}=track
 export const clubBeatCount=beats.length
@@ -10,18 +11,26 @@ function level(band:string,at:number){
  return sample(band,i)*(1-f)+sample(band,i+1)*f
 }
 export function clubFrame(seconds:number){
- const time=Math.max(0,seconds)%loop
+ // Avoid returning the last pose on an exact downbeat after many wraps.
+ const t=Math.max(0,seconds)%loop
+ const time=t>=loop-1e-10?0:t
  let i=0,hi=beats.length
  while(i+1<hi){
   const m=(i+hi)>>>1
-  if(beats[m]<=time)i=m
+  if(beats[m]<=time+1e-10)i=m
   else hi=m
  }
  const next=beats[i+1]??loop
  const phase=Math.max(0,(time-beats[i])/(next-beats[i]))
  const beat=i+phase
- const low=level(bass,time*20),air=level(treble,time*20)
- const hit=kick[i]*(1-phase)**3
+ // The downbeat at sample zero is live. Start opening the spotlights in
+ // the preceding 16 ms, including across the splice, so their size and
+ // band levels stay continuous as the loop turns over.
+ const lift=Math.max(0,1-(next-time)/.016)**2
+ const wrap=i===beats.length-1?lift:0
+ const low=level(bass,time*20)*(1-wrap)+sample(bass,0)*wrap
+ const air=level(treble,time*20)*(1-wrap)+sample(treble,0)*wrap
+ const hit=Math.max(kick[i]*(1-phase)**3,kick[(i+1)%kick.length]*lift)
  const drive=.18+.54*low+.24*air+.13*hit
  return {beat,low,air,hit,drive}
 }
