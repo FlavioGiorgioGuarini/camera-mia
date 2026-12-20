@@ -1097,7 +1097,7 @@ export function trophies(scene:T.Scene,lite:boolean){
    trayDirty=dirty=true
   }
   refreshDetail=syncDisplay
-  function draw(ctx:CanvasRenderingContext2D,c:T.Camera){
+  function draw(ctx:CanvasRenderingContext2D,c:T.Camera,source=stage){
    const gl=r.domElement,ratio=r.getPixelRatio(),dest=ctx.canvas
    const k=Math.min(gl.width/dest.width,gl.height/dest.height,lite?.72:1)
    const w=Math.floor(k*dest.width),h=Math.floor(k*dest.height)
@@ -1108,14 +1108,37 @@ export function trophies(scene:T.Scene,lite:boolean){
     r.setViewport(0,0,w/ratio,h/ratio)
     r.setScissor(0,0,w/ratio,h/ratio)
     r.setScissorTest(true)
-    r.render(stage,c)
+    r.render(source,c)
     ctx.drawImage(gl,0,gl.height-h,w,h,0,0,dest.width,dest.height)
    }finally{
     r.setScissorTest(prev);r.setScissor(scissor);r.setViewport(viewport)
    }
   }
+  // The replay borrows the trophy viewport before the room draws. No
+  // second WebGL context, cloned scene or stream of recorded frames.
+  let reel:(()=>void)|undefined
+  function project(drawFrame:(seconds:number)=>{scene:T.Scene;camera:T.Camera},signal:AbortSignal){
+   const ctx=surface(lite?480:768,lite?270:432)
+   let age=0,lastPaint=0
+   function paintActor(){
+    if(document.hidden||signal.aborted||!ctx.canvas.isConnected){lastPaint=0;return}
+    const now=performance.now()
+    if(lastPaint&&now-lastPaint<1000/(lite?20:30)-1)return
+    if(lastPaint)age+=Math.min(.1,(now-lastPaint)/1000)
+    lastPaint=now
+    const {scene,camera}=drawFrame(age)
+    draw(ctx,camera,scene)
+   }
+   reel=paintActor
+   signal.addEventListener('abort',()=>{
+    if(reel===paintActor)reel=undefined
+    ctx.canvas.remove()
+   },{once:true})
+   return ctx.canvas
+  }
   function render(t:number){
    if(closed||r.getContext().isContextLost()||!r.domElement.width||!r.domElement.height)return
+   reel?.()
    if(!dirty&&!trayDirty&&(reduced||focused<0||t-last<1/(lite?20:30)))return
    if(auto&&!reduced)angle+=Math.max(0,Math.min(.1,t-last))
    last=t
@@ -1198,7 +1221,7 @@ export function trophies(scene:T.Scene,lite:boolean){
   }
   frame=requestAnimationFrame(wake)
   return {
-   shelf:shelf.canvas,detail:detail.canvas,page,reset,
+   shelf:shelf.canvas,detail:detail.canvas,page,reset,project,
    hit:(x:number,y:number)=>at((x-.5)*470,(.5-y)*660),
    turn(dx:number,dy:number){
     yaw+=dx+Math.sin(angle*.65)*.39
@@ -1209,7 +1232,7 @@ export function trophies(scene:T.Scene,lite:boolean){
    close(){
     if(closed)return
     closed=true
-    paint=undefined
+    paint=undefined;reel=undefined
     refreshDetail=refreshPage=undefined
     display?.removeFromParent()
     cancelAnimationFrame(frame)

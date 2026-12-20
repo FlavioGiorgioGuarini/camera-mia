@@ -44,7 +44,7 @@ const {sin,cos}=Math
 const {smoothstep}=T.MathUtils
 // Three silhouettes assembled on the existing flight rig. The luminous
 // fragments and incoming wave use one instanced draw each. No shadow pass.
-export function storm(w:World,world:T.Group,boss:T.Group){
+export function storm(w:Pick<World,'high'|'reduced'>,world:T.Group,boss:T.Group){
  const count=w.high?42:24
  const crown=block(boss,0,.49,0)
  const wake=block(world)

@@ -370,41 +370,60 @@ function openObject(id:string,fromLink=false,garageReturn=false){
   panel(awardWords(lang).title,id)
   room.focus(id)
   let track:HTMLButtonElement|undefined,stop=()=>{}
-  const close=awardsCard(body,lang,room.awardsView(),undefined,()=>{
+  const gallery=room.awardsView()
+  const close=awardsCard(body,lang,gallery,undefined,()=>{
    void cross(controls.music>0,{chapter:2,data:{area:'street',cups:3}},true)
   },async (key,i,button)=>{
    const same=track===button
    stop();track=undefined
    if(same)return
+   const ctl=new AbortController(),{signal}=ctl
    const bus=scoreBus()
-   if(!bus)return
+   const row=button.closest('li')!,label=row.querySelector('bdi')!,name=label.textContent
+   let releaseMusic=()=>{},frame=0
    track=button
+   button.setAttribute('aria-pressed','true')
+   stop=()=>{
+    stop=()=>{}
+    cancelAnimationFrame(frame);ctl.abort();releaseMusic()
+    label.textContent=name;button.setAttribute('aria-pressed','false')
+   }
    try{
     const [{encore},{recital}]=await Promise.all([import('./lib/crossing/encore'),import('./lib/crossing/recitals')])
-    if(track!==button||!button.isConnected)return
-    const [family,id]=key.split(':')
-    const mix=bus.ctx.createGain();mix.connect(bus.bus)
-    const restore=playing()
-    if(restore)toggle()
-    const player=encore({ctx:bus.ctx,musicBus:mix},family==='usher'?'cinema':family as Parameters<typeof encore>[1],family==='usher'?17:+id,i)
-    button.setAttribute('aria-pressed','true')
+    if(signal.aborted)return
     button.title=recital(key,i)
-    const label=button.closest('li')!.querySelector('bdi')!,name=label.textContent
     label.textContent=name+' · '+button.title
-    let frame=0
+    const [family,id]=key.split(':')
+    let player:ReturnType<typeof encore>|undefined
+    if(bus){
+     const mix=bus.ctx.createGain();mix.connect(bus.bus)
+     const restore=playing()
+     if(restore)toggle()
+     releaseMusic=()=>{
+      player?.dispose();mix.disconnect()
+      if(restore&&!playing()&&!game.open)toggle()
+     }
+     player=encore({ctx:bus.ctx,musicBus:mix},family==='usher'?'cinema':family as Parameters<typeof encore>[1],family==='usher'?17:+id,i)
+    }
     const play=()=>{
      if(!button.isConnected||!button.closest('details')?.open){stop();track=undefined;return}
-     if(document.hidden)player.pause();else player.tick()
+     if(document.hidden)player?.pause();else player?.tick()
      frame=requestAnimationFrame(play)
     }
-    stop=()=>{
-     stop=()=>{}
-     cancelAnimationFrame(frame);player.dispose();mix.disconnect()
-     label.textContent=name;button.setAttribute('aria-pressed','false')
-     if(restore&&!playing()&&!game.open)toggle()
-    }
     play()
-   }catch(error){track=undefined;console.error(error)}
+    if(signal.aborted)return
+    // A cold GLB or an unavailable network must not suppress the score.
+    const {projection}=await import('./lib/crossing/projection')
+    const reel=await projection(key,i,still,low,signal)
+    if(signal.aborted)return
+    const canvas=gallery.project(reel.frame,signal)
+    canvas.setAttribute('role','img');canvas.setAttribute('aria-label',label.textContent)
+    row.append(canvas)
+   }catch(error){
+    if(signal.aborted)return
+    console.error(error)
+    if(!frame){stop();track=undefined}
+   }
   })
   onPanelClose=()=>{track=undefined;stop();close()}
   return

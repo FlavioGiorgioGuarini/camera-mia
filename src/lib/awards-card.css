@@ -154,3 +154,5 @@
 .aw-bestiary li{flex-wrap:wrap}
 .aw-bestiary li button{min-width:44px;min-height:44px;padding:4px;font-size:13px;border:1px solid #528d75;color:#a1ffc8;background:#102e27}
 .aw-bestiary li button[aria-pressed=true]{color:#10291e;background:#a6ffd4}
+
+.aw-bestiary li canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;flex-basis:100%;margin-top:5px;border-bottom:1px solid #528d75}
