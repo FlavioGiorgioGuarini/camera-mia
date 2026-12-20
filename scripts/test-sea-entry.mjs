@@ -55,14 +55,14 @@ const mocks={
  './catalog':'export const base=""',
  './balcony.css':'export {}',
  './awards-game':'export const award=()=>{},catalog=[],progress=()=>({})',
- './landing':'export const names=["catch"]',
+ './landing':'export const names=["catch"],fishId=6,emptyHook=7',
  './finish':'export const surface=()=>{}',
  './abyss-launch':'export const secret=()=>({active:()=>globalThis.inDive,release(){},prepare(){},insist(){globalThis.inDive=true}})'
 }
 const hooks=registerHooks({resolve(id,context,next){
  if(id==='./landing'&&context.parentURL.endsWith('/angling.ts'))return next(id+'.ts',context)
  if(id in mocks)return {url:'data:text/javascript,'+encodeURIComponent(mocks[id]),shortCircuit:true}
- return next(['./audio','./sea-spray','./angling','./horizon'].includes(id)?id+'.ts':id,context)
+ return next(['./audio','./bite','./sea-spray','./angling','./horizon'].includes(id)?id+'.ts':id,context)
 }})
 const param=()=>({value:0,steps:[],setTargetAtTime(v,t,d){this.value=v;this.steps.push([v,t,d])},
  setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}})
@@ -87,7 +87,7 @@ class Context {
  async resume(){this.state='running'}
 }
 function element(){
- return {dataset:{},style:{},classList:{add(){},remove(){},toggle(){}},append(){},setAttribute(){},replaceChildren(){},focus(){}}
+ return {dataset:{},style:{setProperty(){}},classList:{add(){},remove(){},toggle(){}},append(){},setAttribute(){},replaceChildren(){},focus(){}}
 }
 globalThis.AudioContext=Context
 globalThis.window=new EventTarget()
@@ -106,13 +106,21 @@ trip.enter()
 assert.equal(air.frequency.value,15900)
 const keys=new Set(),aim=new T.Vector3()
 for(let i=0;i<95;i++)trip.advance(1/30,keys,aim)
-trip.start()
-for(let i=0;i<120;i++)trip.advance(1/30,keys,aim)
+function land(){
+ trip.start()
+ for(let i=0;i<120;i++){
+  if(i===54)trip.start()
+  trip.advance(1/30,keys,aim)
+ }
+}
+land()
 assert.deepEqual(sources.map(s=>s.buffer.length),[264000,8880,12480])
 assert.equal(sources.at(-1).out.out,level.out,'splash and sea share FX bus')
 controls.fx=0;controls.cutoff=975;mix()
 assert.equal(level.out.gain.value,0)
 assert.equal(filters[0].frequency.value,975)
+land()
+assert(!trip.diving(),'the fish cannot count as hardware')
 trip.start()
 assert(trip.diving())
 for(const d of [.1,.45,.85,1]){
@@ -138,7 +146,7 @@ trip.stop()
 assert.equal(level.gain.value,.59)
 assert.equal(air.frequency.value,7650)
 trip.enter();trip.resume()
-assert.equal(sources.length,3,'single loop survives deck return')
+assert.equal(sources.filter(s=>s.buffer.length===264000).length,1,'single loop survives deck return')
 assert.equal(level.gain.value,1)
 trip.stop()
 // Exercise the real float, spray and balcony camera. Reverse the view
@@ -155,6 +163,10 @@ for(const fps of [18,30,60,120]){
  trip.start()
  let time=0
  for(const t of [contact,extraction]){
+  if(t===extraction){
+   while(time<1.8){step();time+=dt}
+   trip.start()
+  }
   const dir=t===contact?1:-1
   while(time<t-.31){step();time+=dt}
   trip.drag(dir*.33,0)
@@ -192,7 +204,9 @@ const quietScene=new T.Scene()
 const quiet=fishing(element(),quietScene,new T.PerspectiveCamera(),new T.Group(),true,{},id=>id==='sash',()=>{},()=>{},()=>true)
 quiet.enter();quiet.advance(1/30,keys,aim)
 const active=sources.length
-quiet.start();quiet.advance(1/30,keys,aim)
+quiet.start()
+for(let i=0;i<55;i++)quiet.advance(1/30,keys,aim)
+quiet.start();quiet.advance(1/30,keys,aim);quiet.advance(1/30,keys,aim)
 assert.equal(sources.length,active,'reduced mode skipped the two impacts')
 assert(!quietScene.getObjectByName('Float spray'))
 quiet.stop()

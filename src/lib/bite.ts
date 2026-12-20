@@ -6,6 +6,9 @@ export function bite(assist:boolean){
  function step(dt:number){
   if(result||!(dt>0))return
   time=Math.min(end,time+Math.min(dt,.1))
+  // Keep the inclusive edges identical after summing fractional frame times.
+  if(Math.abs(time-open)<1e-9)time=open
+  if(Math.abs(time-close)<1e-9)time=close
   if(time>=end)result='late'
  }
  function phase(){return time<open?'early':time<=close?'ready':'late'}

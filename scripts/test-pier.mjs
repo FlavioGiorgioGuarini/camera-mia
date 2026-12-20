@@ -41,6 +41,20 @@ for(const [assist,frames,result] of [[false,8,'early'],[false,36,'hit'],[false,5
  assert.equal(at,attempt.position)
 }
 const lost=bite(false)
+for(const hz of [18,30,60,90,120,144])for(const assist of [true,false]){
+ const close=assist?4.05:2.45
+ for(const [seconds,expected] of [[1.599,'early'],[1.6,'hit'],[close,'hit'],[close+.001,'late']]){
+  const cast=bite(assist)
+  const frames=Math.floor(seconds*hz)
+  for(let i=0;i<frames;i++)cast.step(1/hz)
+  cast.step(seconds-frames/hz)
+  const pos=cast.position
+  cast.step(0)
+  assert.equal(pos>=cast.start&&pos<=cast.stop,expected==='hit')
+  cast.pull();cast.step(1);cast.pull()
+  assert.equal(cast.result,expected)
+ }
+}
 for(let i=0;i<100;i++)lost.step(.05)
 assert.equal(lost.result,'late')
 assert(fishId>=names.length&&emptyHook>fishId)

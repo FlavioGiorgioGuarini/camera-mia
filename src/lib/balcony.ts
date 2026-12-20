@@ -81,6 +81,9 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
  function options(){
   extras.hidden=false
   retry.hidden=!hasFish&&!caught.size
+  retry.textContent=hasFish?'↻  🐟':tryFish
+  retry.setAttribute('aria-label',tryFish)
+  retry.title=tryFish
   assist.hidden=reduced
  }
  ui.append(readout,count,dots,hint,track,extras,controls);dialog.append(ui)
@@ -124,7 +127,8 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
   if(!engaged('sash'))change('sash')
   tide('balcony')
   ui.hidden=false;dialog.classList.add('atSea')
-  hint.textContent=look;dayLabel();tally();options();readout.textContent=hasFish?'':tryFish
+  hint.textContent=hasFish?look:'';dayLabel();tally();options()
+  readout.textContent=hasFish||caught.size?'':tryFish
   fish.textContent=cast;fish.disabled=false
   fish.focus({preventScroll:true})
  }
@@ -162,7 +166,7 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
   if(!round||ui.dataset.bite===round.phase())return
   const phase=ui.dataset.bite=round.phase()
   const msg=phase==='ready'?pull:phase==='early'?holdOn:late
-  readout.textContent=msg;fish.textContent=phase==='ready'?pull:cast;hint.textContent=index===fishId?tryFish:look
+  readout.textContent=msg;fish.textContent=phase==='ready'?pull:cast;hint.textContent=''
   if(phase==='ready')fx(784,.04,.16)
  }
  function reeling(){
@@ -241,7 +245,7 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
      readout.textContent=names[index]
     }
     options()
-    hint.textContent=index===emptyHook?tryFish:rotate;fish.textContent=cast;fish.disabled=false
+    hint.textContent=index===emptyHook?'':rotate;fish.textContent=cast;fish.disabled=false
     fx(index===emptyHook?147:587.33,.06,.36)
     if(document.activeElement===ui||document.activeElement===document.body)fish.focus({preventScroll:true})
    }

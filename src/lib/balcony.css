@@ -36,6 +36,10 @@
 #balcony .bite-track{position:relative;width:min(78vw,265px);height:12px;border:1px solid white;border-radius:8px;
  background:linear-gradient(to right,#071517ed var(--open),#78ffc1 var(--open) var(--close),#071517ed var(--close))}
 #balcony .bite-track em{position:absolute;width:4px;height:22px;border-radius:4px;background:white;box-shadow:0 0 0 2px #071517;transform:translateX(-50%)}
+#balcony .bite-track::before{content:'';position:absolute;inset:0 calc(100% - var(--close)) 0 var(--open);border-inline:2px solid white;background:repeating-linear-gradient(120deg,transparent 0 4px,#052619aa 4px 6px)}
+#balcony .bite-options,#balcony>div:last-child{max-width:100%;min-width:0}
+#balcony button{overflow-wrap:anywhere}
+#balcony :is(span,output):empty{display:none}
 #balcony[data-bite=ready] [data-cast]{outline:3px double white;outline-offset:3px}
 #balcony[data-bite] output{background:#071517e8;padding:3px 14px;border-radius:16px}
 #balcony[data-stars]::after{content:'';position:fixed;top:6%;left:29%;background:white;width:3px;height:3px;border-radius:50%;
