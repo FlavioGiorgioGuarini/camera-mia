@@ -686,7 +686,11 @@ export const create:Factory=(w,raw)=>{
     water.draw(r,clock,frameTime,onStreet)
     if(onStreet&&ride)water.behind(()=>ride!.draw(r,clock,frameTime))
     if(area==='store')till?.draw(r)
-    else guard?.beforeRender()
+    else{
+      guard?.beforeRender()
+      // Include the forced turn towards the pursuer in this frame's view.
+      vault?.sightlines(w.camera,area==='vault'&&!flight?s:0)
+    }
   },resume(){cameo.resume()},pause(){cameo.pause();reply.pause();till?.pause();lift?.pause();ride?.pause();score?.pause()},dispose(){
     cameo.dispose();cancelScore();guest?.dispose();first.return();backlog.return()
     loading(false);reply.dispose();lift?.dispose();water.dispose();till?.dispose();sound.dispose();ride?.dispose();car?.dispose();score?.dispose()

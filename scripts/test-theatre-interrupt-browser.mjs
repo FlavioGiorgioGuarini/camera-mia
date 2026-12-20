@@ -117,12 +117,31 @@ try{
   engine.name(),{first:first.age,second:second.age,notes:resumed.length,attempts})
  await page.close()
 
+ const baseline=process.env.ROME_BASELINE
+ if(baseline){
+  assert.match(baseline,/^rome\.[\w-]+\.js$/)
+  const before=await collect(baseline),after=await collect()
+  for(const name of ['pickup','reveal']){
+   assert.equal(after[name].size,before[name].size)
+   assert(after[name].triangles<before[name].triangles*.8,name+' must submit fewer hidden triangles')
+  }
+ }else await collect()
+ assert.deepEqual(issues,[])
+ console.log('PASS II · one resume and first fragment without any audio device',engine.name())
+}finally{await browser.close()}
+
+async function collect(previous){
  // No working output device from the outset. A manual pause must still
  // allow a one-tap return to the same pickup after changing graphics.
+ const issues=[]
  const quiet=await browser.newPage({locale:'it-IT',serviceWorkers:'block',reducedMotion:'reduce',
   viewport:{width:960,height:640}})
  quiet.setDefaultTimeout(45000)
  quiet.on('pageerror',e=>issues.push(e.message))
+ quiet.on('console',m=>{if(/GL_INVALID|WebGL: INVALID|Shader Error|context lost/i.test(m.text()))issues.push(m.text())})
+ if(previous)await quiet.route('**/_astro/rome.*.js',route=>
+  route.fulfill({path:'public/_astro/'+previous,contentType:'text/javascript'}))
+ if(process.env.ROME_BASELINE)await quiet.addInitScript(measure)
  await quiet.addInitScript(slot=>{
   Object.defineProperty(navigator,'connection',{value:{saveData:true}})
   localStorage.setItem(slot,JSON.stringify({chapter:2,data:{area:'vault',food:7,meters:16,count:0,bells:3}}))
@@ -136,6 +155,7 @@ try{
  await quiet.locator('.cr-nav .cr-round').first().click()
  await quiet.locator('.cr-panel .cm-tab[data-page=screen]').click()
  await quiet.locator('.cr-panel [data-graphics]').selectOption('medium')
+ if(process.env.ROME_BASELINE)await quiet.evaluate(()=>{window.romeFrames.pickup=[]})
  await quiet.locator('.cr-panel .cr-main').click()
  const before=Date.now()
  await pickup.click()
@@ -154,5 +174,41 @@ try{
   throw error
  }
  assert.deepEqual(issues,[])
- console.log('PASS II · one resume and first fragment without any audio device',engine.name())
-}finally{await browser.close()}
+ const frames=await quiet.evaluate(()=>window.romeFrames)
+ await quiet.close()
+ if(!frames)return
+ const result={}
+ for(const name of ['pickup','reveal']){
+  const shots=frames[name].sort((a,b)=>a.triangles-b.triangles)
+  assert(shots.length&&shots[0].triangles>0,name)
+  result[name]=shots[Math.floor(shots.length/2)]
+ }
+ console.log('Rome WebGL',engine.name(),previous||'candidate',JSON.stringify(result))
+ return result
+}
+
+// Instrument the test tab only. Count actually submitted triangles, including
+// instances, at the same save point before and after the camera turns.
+function measure(){
+ const gl=WebGL2RenderingContext.prototype
+ let triangles=0,draws=0,size=''
+ window.romeFrames={pickup:[],reveal:[]}
+ for(const key of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced']){
+  const draw=gl[key],index=key.includes('Elements')?1:2
+  gl[key]=function(...args){
+   if(args[0]===this.TRIANGLES&&this.canvas.getAttribute?.('aria-label')==='Domain'){
+    triangles+=args[index]/3*(key.endsWith('Instanced')?args.at(-1):1)
+    draws++
+    if(draws===1)size=this.canvas.width+'x'+this.canvas.height
+   }
+   return draw.apply(this,args)
+  }
+ }
+ requestAnimationFrame(function finish(){
+  const hud=document.querySelector('.cr-objective')?.textContent||''
+  const shot=hud.includes('0/12')?'pickup':hud.includes('Il primo osso')?'reveal':''
+  if(shot&&triangles)window.romeFrames[shot].push({triangles,draws,size})
+  triangles=draws=0
+  if(!hud.includes('1/12'))requestAnimationFrame(finish)
+ })
+}

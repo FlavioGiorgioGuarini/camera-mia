@@ -134,3 +134,61 @@ for(const high of [false,true]){
  assert(labelBytes<=(high?4000000:1800000))
 }
 console.log('PASS · twelve plinths, paving, light and numeral alignment, tilt, comfort and draw budgets')
+
+// Exercise the real instanced batches, independent of GPU speed.
+delete globalThis.document
+for(const high of [false,true]){
+ const a=new Art(),scene=new T.Group(),build=art.amphitheatre(a,scene,high)
+ let step=build.next()
+ while(!step.done)step=build.next()
+ const {route,fragment,door,sightlines}=step.value
+ for(const _ of a.flush()){}
+ scene.updateMatrixWorld(true)
+ const tube=route.getObjectByName('Hypogeum · vault and paving')
+ const camera=new T.PerspectiveCamera(67,1,.04,500)
+ const count=at=>{
+  sightlines(camera,at)
+  let triangles=0
+  scene.traverseVisible(mesh=>{
+   if(mesh.isMesh)triangles+=(mesh.geometry.index?.count??mesh.geometry.attributes.position.count)/3*
+    (mesh.isInstancedMesh?mesh.count:1)
+  })
+  assert(door.visible&&route.visible&&fragment.every(x=>x.visible))
+  return Math.round(triangles)
+ }
+ const all=count(0)
+ for(const aspect of [390/844,1.5,2.4]){
+  camera.aspect=aspect
+  camera.updateProjectionMatrix()
+  camera.position.copy(passage.point(16))
+  camera.position.y+=1.64
+  camera.lookAt(passage.point(24))
+  const inward=count(16)
+  camera.position.set(85.1,1.37,.17)
+  camera.lookAt(89.6,2.16,0)
+  const turn=count(16)
+  assert(inward<all*.45&&turn>inward&&turn<all*.8)
+  assert.equal(count(art.rung/2),inward)
+  assert.equal(count(art.rung),all)
+  assert.equal(count(0),all)
+  if(aspect===1.5)console.log('Rome static triangles before frustum culling',{high,all,inward,turn})
+ }
+ // Rays from both sides of the path to the top, spring and foot of each
+ // hidden opening must hit the lining first, even at the cutover distances.
+ for(const d of [8.9,16,45,68,85,art.rung/2,art.rung-56]){
+  for(const side of [-1.92,1.92]){
+   const eye=along(passage.point(d),passage.heading(d),0,side)
+   eye.y+=1.64
+   for(const end of d<68?[art.rung+8.8]:[0,art.rung+8.8]){
+    for(const edge of [-2.61,0,2.61])for(const y of [.018,3.12,5.47]){
+     const to=along(passage.point(end),passage.heading(end),0,edge)
+     to.y+=y
+     ray.far=eye.distanceTo(to)
+     ray.set(eye,to.sub(eye).normalize())
+     assert(ray.intersectObject(tube,false).length>0,'uncovered portal at '+[d,side,end,edge,y])
+    }
+   }
+  }
+ }
+}
+console.log('PASS · hidden stands, east gate, ascent and both tunnel bends')

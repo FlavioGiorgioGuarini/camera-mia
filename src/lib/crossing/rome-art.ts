@@ -800,20 +800,21 @@ function storm(g:T.Group,high:boolean){
 }
 
 // The western skyline is theatrical scenery outside the OSM road corridor.
-function vista(a:Art,g:T.Group,high:boolean){
+function vista(a:Art,g:T.Group,east:T.Group,high:boolean){
   const r=prng(404),box=a.box.bind(a)
   const plaster=[0x805448,0x76504a,0x8c6955,0xa57455,0x4c4947,0x544235]
   const row=(x:number,z:number,ang:number,w:number,h:number,depth:number,detail:boolean)=>{
+    const frontage=x>65?east:g
     const origin=vec(x,0,z),base=plaster[Math.floor(r()*plaster.length)]
     const piece=(side:number,dy:number,d:number,width:number,height:number,thick:number,col:number,finish:Finish='matte')=>{
       const b=along(origin,ang,depth/2+d,side)
-      box(g,col,b.x,dy,b.z,width,height,thick,ang,finish)
+      box(frontage,col,b.x,dy,b.z,width,height,thick,ang,finish)
     }
-    box(g,base,x,h/2-.16,z,w,h,depth,ang,'wall')
-    box(g,0x302b2f,x,h,z,w+.59,.33,depth+.57,ang)
-    box(g,0xa18b77,x,h+.19,z,w+.81,.1,depth+.76,ang)
-    box(g,0x614337,x+.7,h+1.24,z,3.8,2.4,4.7,ang,'wall')
-    box(g,0x2d2627,x+.7,h+2.52,z,4.1,.2,4.9,ang)
+    box(frontage,base,x,h/2-.16,z,w,h,depth,ang,'wall')
+    box(frontage,0x302b2f,x,h,z,w+.59,.33,depth+.57,ang)
+    box(frontage,0xa18b77,x,h+.19,z,w+.81,.1,depth+.76,ang)
+    box(frontage,0x614337,x+.7,h+1.24,z,3.8,2.4,4.7,ang,'wall')
+    box(frontage,0x2d2627,x+.7,h+2.52,z,4.1,.2,4.9,ang)
     const offset=r()*w*.36
     piece(offset,h+1,-2,.79,2,.75,0x715249,'wall')
     piece(offset,h+2.13,-2,1.1,.22,1.1,0x3b342f)
@@ -945,20 +946,24 @@ function piazza(a:Art,g:T.Group,high:boolean){
   }
 }
 
-export function* amphitheatre(a:Art,g:T.Group,high:boolean){
+export function* amphitheatre(a:Art,root:T.Group,high:boolean){
   const box=a.box.bind(a),rnd=prng(38)
   const tint=[0xedceab,0xc3a483,0xd9b69b,0xe2c197,0xe3c8b3]
   const stone=()=>tint[Math.floor(rnd()*tint.length)]
-  storm(g,high);vista(a,g,high)
+  // Keep the batches visible through Porta XII separate from the far stands.
+  // The door, actors and playable passage have their own lifetimes.
+  const east=group(root),bowl=group(root)
+  storm(east,high);vista(a,bowl,east,high)
   yield
-  piazza(a,g,high)
-  forecourt(a,g,high)
+  piazza(a,east,high)
+  forecourt(a,east,high)
   yield
   const ramp=passage.pts.slice(115)
   const intersects=(q:T.Vector3,low:number,high:number,pad:number)=>ramp.some(r=>r.y+2.35>=low&&r.y-.1<=high&&Math.hypot(r.x-q.x,r.z-q.z)<pad)
   // Roman amphitheatre. 80 bays on each of three orders. Broken south facade.
   for(let i=0;i<80;i++){
     yield
+    const g=i<9||i>71?east:bowl
     const t=i*tau/80,p=oval(t,94,78),prev=oval(t-pi/80,94,78),next=oval(t+pi/80,94,78)
     const hd=yaw(prev,next)+pi/2,w=prev.distanceTo(next)
     const standing=i===0||i>38||i<5
@@ -1066,13 +1071,13 @@ export function* amphitheatre(a:Art,g:T.Group,high:boolean){
   for(const s of [-1,1]){
     for(let i=-21;i<21;i++)for(let j=0;j<16;j++){
       const q=vec(i*10+5,0,s*(j*10+8.5))
-      if(!intersects(q,-.45,0,10))box(g,0x705e53,q.x,-.225,q.z,10,.41,10,0,'wall')
+      if(!intersects(q,-.45,0,10))box(q.x>79?east:bowl,0x705e53,q.x,-.225,q.z,10,.41,10,0,'wall')
     }
   }
-  box(g,0x735844,-75,-.22,0,249,.4,7.2,0,'wall')
-  box(g,0x6d6055,161,-.22,0,135,.4,7.22,0,'wall')
-  const {door,open}=porta(a,g,high)
-  const route=group(g)
+  box(bowl,0x735844,-75,-.22,0,249,.4,7.2,0,'wall')
+  box(east,0x6d6055,161,-.22,0,135,.4,7.22,0,'wall')
+  const {door,open}=porta(a,root,high)
+  const route=group(root)
 
   // Local planked ramps bank through the interior of the arena.
   for(let d=0;d<passage.size;d+=1.38){
@@ -1117,7 +1122,7 @@ export function* amphitheatre(a:Art,g:T.Group,high:boolean){
   }
   hypogeum(a,route,high)
   const fragment=reliquaries(a,route,high)
-  const exit=group(g,-147,15,0)
+  const exit=group(bowl,-147,15,0)
   for(const s of [-1,1]){
     const tank=vec(-6,1.8,s*6.28)
     a.put(exit,'round',0x856545,tank.x,tank.y,tank.z,2.1,3.55,2.1,0,'iron')
@@ -1138,7 +1143,21 @@ export function* amphitheatre(a:Art,g:T.Group,high:boolean){
   box(exit,0x081419,-2.16,1.51,0,.28,3.02,2.56)
   box(exit,0x82ffdb,-1.99,3.12,0,.09,.13,2.65,0,'light')
   sign(exit,'USCITA   ↗',-1.97,3.63,0,2.09,.46,'#bbffe9','#072e2a',pi/2)
-  return {route,fragment,door,open}
+  // The continuous lining turns away from both openings. Leave a generous
+  // margin at each bend and restore the whole skyline before the ascent.
+  const mouth=new T.Box3(vec(89,-1,-3.5),vec(91,6.5,3.5))
+  const view=new T.Frustum(),clip=new T.Matrix4()
+  function sightlines(camera:T.Camera,metres:number){
+    const enclosed=metres>=8.9&&metres<rung-56&&camera.position.x<89
+    bowl.visible=!enclosed
+    east.visible=!enclosed
+    if(enclosed&&metres<68){
+      camera.updateWorldMatrix(true,false)
+      view.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+      east.visible=view.intersectsBox(mouth)
+    }
+  }
+  return {route,fragment,door,open,sightlines}
 }
 
 export function reliquaries(a:Art,route:T.Group,high:boolean){

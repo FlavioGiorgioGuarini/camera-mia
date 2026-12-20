@@ -107,6 +107,8 @@ function lining(a:Art,route:T.Group,high:boolean){
  }
  const tunnel=new T.Mesh(geo,stone)
  tunnel.name='Hypogeum · vault and paving'
+ // Fill depth before shading stonework on the other side of the vault.
+ tunnel.renderOrder=-2
  route.add(tunnel)
 }
 
