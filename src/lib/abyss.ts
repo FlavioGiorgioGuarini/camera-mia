@@ -8,7 +8,7 @@ import {abyssSea} from './abyss-sea'
 import {encounter,reveal} from './abyss-round'
 import {harpoonTrigger} from './abyss-trigger'
 import {award,syncBossAwards} from './awards-game'
-import {resumeJourney,encounterEvent,chronicle} from './crossing/journey'
+import {resumeDive,encounterEvent,chronicle} from './crossing/journey'
 import {mantle} from './crossing/last-stand'
 import {encore} from './crossing/encore'
 import type {abyssAudio} from './abyss-audio'
@@ -74,7 +74,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   const el=document.createElement(tag);el.className=cls;el.textContent=text;parent.append(el);return el
  }
  const head=node('div',ui,'ab-scope')
- node('span',head,'','REAPER LEVIATHAN')
+ const name=node('span',head,'','REAPER LEVIATHAN')
  const life=node('i',head,'ab-bar'),hp=node('i',node('div',ui,'ab-vitals','HP'),'ab-bar')
  const depth=node('output',ui,'ab-depth')
  const center=node('div',ui,'ab-focus'),title=node('strong',center,'')
@@ -92,9 +92,9 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
  const pause=button(status,'Ⅱ',()=>freeze(true));pause.setAttribute('aria-label',copy.pause)
  const go=button(center,copy.resume,()=>{if(paused)freeze(false);else reset()})
  const back=button(center,copy.back,()=>returnToDeck())
- let visit=resumeJourney(),extra=0,score:ReturnType<typeof encore>|undefined,spines:ReturnType<typeof mantle>|undefined
+ let visit:ReturnType<typeof resumeDive>['visit'],extra=0,score:ReturnType<typeof encore>|undefined,spines:ReturnType<typeof mantle>|undefined
  signal.addEventListener('abort',()=>{score?.dispose();spines?.dispose()},{once:true})
- let game=encounter(reduced,visit?.cycle),paused=false,returnToDeck=()=>{},last='',
+ let game=encounter(reduced),paused=false,returnToDeck=()=>{},last='',
   yaw=0,distance=0,burst=1,crash=false,spent=0,blind=0
  const mouse=new T.Vector2(),focus=v(),nose=v(),hit=v(),cursor=v(),target=v(),start=v()
  const muzzle=v(.045,-.11,-.94),barrel=()=>muzzle
@@ -124,14 +124,14 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   last=mode;ui.dataset.phase=mode
   const intro=mode==='intro',lost=mode==='loss',win=mode==='win'
   center.hidden=mode==='fight'||intro
-  skip.hidden=!intro;pause.hidden=win||lost||paused
+  skip.hidden=!intro||!!game.data.cut;pause.hidden=win||lost||paused
   head.hidden=hp.parentElement!.hidden=aim.hidden=controls.hidden=mode!=='fight'
   if(!center.hidden){
    title.textContent=paused?copy.pause:win?copy.win:copy.loss
    go.textContent=paused?copy.resume:copy.retry;go.hidden=win
   }
   hint.hidden=!center.hidden
-  if(intro)hint.textContent=copy.enter
+  if(intro)hint.textContent=game.data.form?name.textContent:copy.enter
  }
  function evade(direction:number){
   if(!paused&&game.dodge(direction))audio.sound('evade',direction)
@@ -171,6 +171,8 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   const {age,over,hull,health,charge,player,locked,red,dash,phase,form,cut}=game.data,b=game.boss
   if(form>extra){
    extra=form
+   name.textContent=['Nautilus','Charybdis','Thalassa'][form-1]
+   hint.textContent=name.textContent
    if(visit&&encounterEvent(visit,'fishing:0',form-1))syncBossAwards(chronicle())
    spines??=mantle(beast.root,'fishing',reduced)
    score?.dispose()
@@ -182,7 +184,6 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   if(form){
    if(game.status()!=='loss')score?.tick(game.status()==='win',visit?.cycle)
    spines?.pose(form-1,age,1-cut/3.65,b.danger)
-   if(cut)hint.textContent=['Nautilus','Charybdis','Thalassa'][form-1]
   }
   const mode=game.status(),playing=mode==='fight',victory=mode==='win'
   if((victory||mode==='loss')&&spent===0){
@@ -227,7 +228,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   lamp.intensity=clamp(3.35*eye.position.distanceToSquared(nose),23,545)*step(age,3.25,5.25)
   lamp.target.position.copy(nose)
   const recoil=Math.max(0,1-(.49-charge)*5)
-  const loading=!reduced&&mode==='intro'&&age>reveal-1.68
+  const loading=!reduced&&mode==='intro'&&!form&&age>reveal-1.68
   rifle.root.visible=playing||loading
   rifle.tick(age,recoil,1-charge/.49)
   chamber.visible=loading
@@ -309,9 +310,11 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   r.render(scene,eye)
  }
  return {ui,render,confirm,steer,open(exit:()=>void,night=false){
-   // The dive can be preloaded in an earlier journey.
-   const current=resumeJourney()
-   if(current?.journey!==visit?.journey){visit=current;game=encounter(reduced,visit?.cycle)}
+   // Preload can span chapter changes even inside the same journey.
+   const entry=resumeDive()
+   visit=entry.visit
+   game=encounter(reduced,visit?.cycle,entry.form)
+   game.rejoin()
    surface.setHex(night?0x022033:0x074b61)
    returnToDeck=exit;paint();ui.focus({preventScroll:true})
    // Preload starts while fishing. Install listeners only once the player

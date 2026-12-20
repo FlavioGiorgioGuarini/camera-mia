@@ -75,6 +75,18 @@ export function resumeJourney():Visit|undefined{
  const r=archive().run
  if(r&&!r.ending)return {chapter:r.next,cycle:r.cycle,journey:r.id,data:r.data}
 }
+// The balcony is accessible between any two chapters. Its checkpoint is
+// the contiguous discoveries of THIS run, never the permanent bestiary.
+export function resumeDive(){
+ const r=archive().run
+ if(!r||r.ending)return {visit:undefined,form:0}
+ const visit:Visit={chapter:r.next,cycle:r.cycle,journey:r.id}
+ let form=0
+ if(r.cycle&&!r.victories.includes('fishing:0')){
+  while(form<3&&r.forms.includes('fishing:0:'+form))form++
+ }
+ return {visit,form}
+}
 export function beginJourney(next:boolean,earned:number[],expected?:string){
  return transaction<Visit>(s=>{
   const last=s.run

@@ -5,11 +5,17 @@ const ease=(t:number)=>{const a=clamp(t);return a*a*(3-2*a)}
 export const reveal=8
 export function encounter(reduced=false,cycle=0,restore=0){
  const rank=Math.min(7,Math.max(0,cycle))
- let form=rank&&Number.isInteger(restore)&&restore>=1&&restore<=3?restore:0,cut=0,origin=0,previousSide=0
+ let form=rank&&Number.isInteger(restore)&&restore>=1&&restore<=3?restore:0,cut=0,previousSide=0
  let age=0,phase=0,pass=0,aim=0,locked=false,hit=false
  let health=100,hull=100,charge=0,fired=0
  let over=0,player=0,dash=0,drive=0,stress=0,red=0
  const boss={x:0,y:0,z:0,yaw:0,bite:0,danger:0,injury:0}
+ const origin={...boss}
+ function manifest(){
+  Object.assign(origin,boss)
+  cut=3.65;pass=phase=0;hit=locked=false
+  dash=drive=0
+ }
  const status=()=>health<=0?'win':hull<=0?'loss':cut>0||age<reveal?'intro':'fight'
  function shoot(){
   if(status()!=='fight'||charge>0)return false
@@ -20,7 +26,7 @@ export function encounter(reduced=false,cycle=0,restore=0){
   if(status()!=='fight')return false
   health=Math.max(0,health-(weak?8:4)/(form?1+rank*.056:1));boss.injury=1
   if(!health&&rank&&form<3){
-   form++;cut=3.65;origin=boss.z;health=100;pass=0;phase=0;hit=locked=false
+   form++;manifest();health=100
    charge=.45;hull=Math.min(100,hull+18)
   }
   return true
@@ -40,11 +46,13 @@ export function encounter(reduced=false,cycle=0,restore=0){
   if(cut>0){
    cut=Math.max(0,cut-dt)
    const k=1-cut/3.65,arc=Math.sin(Math.PI*k),emerge=ease((k-.35)/.65)
-   boss.danger=0;boss.bite=arc
-   boss.x=form===2?11*arc:form===3?-6*Math.sin(2*Math.PI*k):0
-   boss.y=2-(form===1?10:4)*arc
-   boss.z=origin+( -16-origin)*ease(k)-12*arc
-   boss.yaw=reduced?0:(form===2?-1:1)*arc*(1-emerge)
+   const settle=1-ease(k/.46),sweep=reduced?0:ease(k/.26)*arc
+   player*=Math.exp(-dt*2.7)
+   boss.danger=origin.danger*settle;boss.bite=origin.bite*settle+(1-settle)*arc
+   boss.x=origin.x*settle+(form===2?9:form===3?-11*Math.cos(Math.PI*k):0)*sweep
+   boss.y=2+(origin.y-2)*settle-(form===1?10:4)*sweep
+   boss.z=origin.z+(-16-origin.z)*ease(k)-(reduced?3:12)*arc
+   boss.yaw=origin.yaw*settle+(form===2?-1:1)*sweep*(1-emerge)
    return
   }
   if(mode==='intro'){
@@ -100,5 +108,9 @@ export function encounter(reduced=false,cycle=0,restore=0){
   if(prior<4.2&&phase>=4.2)return 'roar'
  }
  return {boss,step,shoot,dodge,strike,status,skip(){if(age<reveal)age=reveal},
+  rejoin(){
+   if(!form||age)return
+   age=reveal;boss.y=-4;boss.z=-34;manifest()
+  },
   get data(){return {age,form,cut,health,hull,charge,fired,over,player,red,dash,phase,locked:locked&&!hit,stress}}}
 }
