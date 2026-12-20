@@ -191,12 +191,14 @@ console.log('PASS · 27 additional music cues, 5 voice banks, 120 clips, 4 more 
 // Verify exact responses, including shared dependencies of the last chapters.
 const supported=JSON.parse(fs.readFileSync('scripts/compat.json','utf8'))
 const builtFiles=new Set(fs.readdirSync(dist+'_astro'))
+const missingImports=new Map()
 // Check the dependency closure, including old Vite import(`./file.js`)
 // calls. A valid checksum on the importer doesn't make its children load.
 function checkLinks(file,data){
  if(!file.endsWith('.js'))return
  for(const [,name] of data.toString('utf8').matchAll(/(?:["'`/(]|^)([\w.-]+\.[\w-]{8}\.(?:js|css))["'`?)\s]/g)){
-  assert(builtFiles.has(name),file+' imports missing '+name)
+  // Report every missing dependency once, even across many earlier releases.
+  if(!builtFiles.has(name)&&!missingImports.has(name))missingImports.set(name,file)
  }
 }
 for(const [file,expected] of Object.entries(supported)){
@@ -206,6 +208,7 @@ for(const [file,expected] of Object.entries(supported)){
  checkLinks(file,data)
 }
 for(const file of builtFiles)if(!supported[file]&&file.endsWith('.js'))checkLinks(file,fs.readFileSync(dist+'_astro/'+file))
+assert.equal(missingImports.size,0,Array.from(missingImports,([name,file])=>file+' imports missing '+name).join('\n'))
 for(const file of fs.readdirSync('public/_astro'))assert.ok(supported[file],file)
 console.log('PASS ·',Object.keys(supported).length,'published module and stylesheet URLs still available')
 

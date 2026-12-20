@@ -1,0 +1,1 @@
+function e(e,t,n=()=>performance.now()){let r=n()+t;do if(e.next().done)return!0;while(n()<r);return!1}async function t(t,n){for(;n();){if(e(t,5))return n();await new Promise(e=>setTimeout(e,1))}return t.return(void 0),!1}export{t as n,e as t};
