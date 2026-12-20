@@ -212,6 +212,7 @@ export function run(host:HTMLElement,o:Options){
   root.classList.toggle('cr-watch',chapter===2&&!!seenActions)
   root.classList.toggle('cr-choose',chapter!==2&&!!seenActions)
   root.classList.toggle('cr-meeting',chapter===6&&w.cinematic&&!!seenActions)
+  root.classList.toggle('cr-concert',chapter===6&&!w.cinematic&&!!seenActions)
   seenActions?.forEach(({label,run})=>{
    const b=btn(options,'choice',label,run)
    if(ui.dataset.rmGarage)touchRelease(b,run)

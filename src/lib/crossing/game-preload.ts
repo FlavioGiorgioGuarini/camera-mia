@@ -124,7 +124,14 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
    for(const name of [biped,'mf-doom','glitched-skull','doom-eternal-slayer'])add('crossing/club/'+name+'.glb')
    if(!lite)add('crossing/club/ob.glb')
   }
-  if(id===6&&!(playing&&first===6))add('guest/shrk.glb','guest/dog.glb','orbit/booth106.glb')
+  if(id===6){
+   const stage=(data as {stage?:number}|undefined)?.stage
+   if(first===6&&(playing||stage===6||stage===7||stage===8))continue
+   for(const path of ['orbit/booth106.glb','guest/shrk.glb','guest/dog.glb']){
+    add(path)
+    if(first===6)entry.add(path)
+   }
+  }
  }
  add('abyss/horror-trailer-576252.mp3','abyss/bullet.glb','abyss/reaper.glb','abyss/rifle.glb')
  return {order,files,entry}

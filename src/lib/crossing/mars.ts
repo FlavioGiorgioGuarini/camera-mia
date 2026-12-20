@@ -2,6 +2,7 @@ import {arena,pilot} from './mars-raid'
 import {entryLight,impact} from './mars-impact'
 import {award} from '../awards-game'
 import {appearances} from './mars-guests'
+import {concert} from './mars-concert'
 import {meetings} from './mars-meeting'
 import {encounterText} from './mars-lines'
 import {surface} from './mars-surface'
@@ -27,10 +28,11 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
  entryLight(globe.sphere,sun.position)
  const ambient=put(s,new T.HemisphereLight(0xffcfb2,0x6a4650,1.33))
  const weather={value:0}
- const [model,soil,craft,attach]=await Promise.all([
-  visitors(w.signal),surface(w.high,weather,w.mild,w.signal),pilot(w.signal),appearances(w)
+ const [model,soil,craft]=await Promise.all([
+  visitors(w.signal),surface(w.high,weather,w.mild,w.signal),pilot(w.signal)
  ])
- const updateHall=temple(court,w.high),dance=await assembly(court,w.high,model)
+ const show=concert(w.signal),attach=appearances(w,show.add)
+ const updateHall=temple(court,w.high),dance=assembly(court,w.high,model,show.add)
  const visitor=model.actor(hall,0xb6beb5)
  const dialogues=encounterText(w.lang)
  const pulse=put(court,new T.PointLight(0x24e6e1,56,35),0,4,-6)
@@ -76,6 +78,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
   return reach
  }
  function enter(n:number){
+  if(n>=6)show.dispose()
   stage=n;age=0;index=0;called=-1
   w.cinematic=n!==2&&n!==4;w.driving=n===5||n===7
   w.trip=w.mach=undefined;w.actions=undefined
@@ -108,12 +111,17 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
   if([2,4,5,6,7,8].includes(n))w.checkpoint({stage:n})
  }
  const crash=impact(w,voids,hall)
+ // On a concert save the console is already in shot. For earlier saves,
+ // start streaming on the first frame, after descent music has priority.
+ if(seek===4||seek===5)await show.start()
+ let loadShow=seek<4
  enter(seek)
  function teleport(i:number){w.say('',0);enter(i)}
  const contact=['tongue','haze','reply','open','third','pineal']
  const starts=[.87,5.08,9.79,13.69,18.16,22.94,30.77]
  const lanes=[-1,1,-1,1,1,-1,-1,1,-1,1]
  return {tick(f:Frame){
+  if(loadShow){loadShow=false;void show.start()}
   const dt=f.dt;age+=dt;beatTime+=dt
   weather.value=w.reduced?0:f.time
   const beat=Math.exp(-((beatTime*170/60)%1)*6)
@@ -206,5 +214,5 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
    if(age>8.6||f.skip)w.done()
   }
   crash(stage,age)
- },dispose(){w.actions=undefined;w.trip=w.mach=undefined}}
+ },dispose(){show.dispose();w.actions=undefined;w.trip=w.mach=undefined}}
 }

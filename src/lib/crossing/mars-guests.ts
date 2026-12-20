@@ -1,6 +1,5 @@
 import * as T from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {base} from '../catalog'
+import type {ConcertProp} from './mars-concert'
 import {ease} from './orbit'
 import type {World} from './api'
 
@@ -54,16 +53,20 @@ const synthetic:Record<string,string>={
  it:'Voce sintetica',en:'Synthetic voice',es:'Voz sintética',fr:'Voix de synthèse','pt-BR':'Voz sintética',pl:'Głos syntetyczny',
  ru:'Синтезированный голос',uk:'Синтезований голос',ar:'صوت اصطناعي',he:'קול סינתטי',sw:'Sauti ya sintetiki',ja:'合成音声',ko:'합성 음성','zh-Hans':'合成语音'
 }
-export async function appearances(w:World){
- const loader=new GLTFLoader()
- const actors=await Promise.all(['shrk','dog'].map(async(file,i)=>loader.loadAsync(base+'guest/'+file+'.glb').then(g=>rig(g.scene,!!i)).catch(()=>undefined)))
+export function appearances(w:World,add:ConcertProp){
  return (root:T.Group)=>{
   const gate=new T.Group();root.add(gate)
   const light=new T.PointLight(0xffe6c6,0,3.8,2);gate.add(light)
   const rim=new T.PointLight(0x56cdea,0,3.6,2);gate.add(rim)
   const band=new T.Mesh(new T.TorusGeometry(1,.007,8,90),new T.MeshBasicMaterial({color:0xffc073,transparent:true,opacity:.67,depthWrite:false,blending:T.AdditiveBlending}))
   gate.add(band);gate.visible=false
-  for(const a of actors)if(a)gate.add(a.object)
+  const actors:ReturnType<typeof rig>[]=[]
+  for(const [index,name] of ['shrk','dog'].entries()){
+   add('guest/'+name+'.glb',scene=>{
+    const actor=rig(scene,index===1)
+    actors[index]=actor;gate.add(actor.object)
+   })
+  }
   function reset(){gate.visible=false;for(const a of actors)if(a)a.object.visible=false}
   return {reset,display(index:number,pass:number,person:T.Object3D){
    const t=pass-3.32,smoke=index===1,actor=actors[index]

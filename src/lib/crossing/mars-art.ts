@@ -1,6 +1,5 @@
 import * as T from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {base} from '../base'
+import type {ConcertProp} from './mars-concert'
 import {consoleReach} from './night-reach'
 import {group,mesh,pigment,neon,flare,ease,V,random,tau,put,ship} from './orbit'
 const {cos,sin}=Math
@@ -92,18 +91,17 @@ function signals(desk:T.Group){
  }
 }
 
-export async function assembly(parent:T.Group,high:boolean,model:Awaited<ReturnType<typeof visitors>>){
- const booth=await new GLTFLoader().loadAsync(base+'orbit/booth106.glb').then(g=>g.scene).catch(()=>undefined)
- if(!booth){
-  const crowd=model.dancers(parent,high)
-  return (t:number,_k:number,_beat:number,reduced:boolean)=>crowd(t,reduced)
- }
- const rack=booth
- const spindle=rack.getObjectByName('Spindle')!
+export function assembly(parent:T.Group,high:boolean,model:Awaited<ReturnType<typeof visitors>>,add:ConcertProp){
  const dj=model.actor(parent,0xbeb9ba,false,.86);dj.g.position.set(0,.06,-9.6)
  const dancers=model.dancers(parent,high)
- rack.position.set(0,0,-8.97);parent.add(rack)
- const meter=signals(rack),hands=dj.limbs.map(limb=>grip(limb,rack))
+ let desk:ReturnType<typeof install>|undefined
+ function install(rack:T.Group){
+  const spindle=rack.getObjectByName('Spindle')
+  if(!spindle)throw Error('Missing turntable spindle')
+  rack.position.set(0,0,-8.97);rack.visible=false;parent.add(rack)
+  return {rack,spindle,meter:signals(rack),hands:dj.limbs.map(limb=>grip(limb,rack))}
+ }
+ add('orbit/booth106.glb',rack=>{desk=install(rack)})
  function dance(t:number,k:number,beat:number,reduced:boolean,face?:Expression){
   const time=reduced?0:t
   dj.animate(time,0,face);dj.g.scale.set(1+.12*k,1-.21*k,1)
@@ -114,6 +112,9 @@ export async function assembly(parent:T.Group,high:boolean,model:Awaited<ReturnT
    hand.rotation.x-=.46*k
    hand.rotation.y+=s*.42*k
   }
+  dancers(t,reduced)
+  if(!desk)return
+  const {rack,spindle,meter,hands}=desk
   rack.visible=k>.01;rack.scale.setScalar(Math.max(.02,k))
   if(rack.visible){
    const cue=.5+.5*sin(time*1.73-.78)
@@ -122,7 +123,6 @@ export async function assembly(parent:T.Group,high:boolean,model:Awaited<ReturnT
    hands[0](cue,k)
    hands[1](.5+.5*sin(time*2.7+.61),k)
   }
-  dancers(t,reduced)
  }
  return dance
 }

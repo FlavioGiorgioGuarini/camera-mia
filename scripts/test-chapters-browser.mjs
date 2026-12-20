@@ -9,30 +9,33 @@ const issues=[]
 const quiet=process.env.CM_COMFORT==='1'
 const detail=process.env.CM_DETAIL==='1'
 const evidence=process.env.CM_FRAME_DIR
-async function open(chapter,won=false){
+async function open(chapter,won=false,floor=false){
  const page=await browser.newPage({locale:'it-IT',serviceWorkers:'block',
   viewport:quiet?{width:412,height:837}:{width:960,height:540},
-  reducedMotion:quiet?'reduce':'no-preference',hasTouch:quiet})
+  reducedMotion:quiet?'reduce':'no-preference',hasTouch:quiet||floor})
  page.setDefaultTimeout(45000)
  const fail=message=>issues.push(chapter+' '+message)
  page.on('pageerror',error=>fail(error.message))
  page.on('response',response=>{if(response.status()>=400)fail(response.status()+' '+response.url())})
- page.on('console',m=>{if(/GL_INVALID|WebGL: INVALID|Shader Error|context lost/i.test(m.text()))fail(m.text())})
+ page.on('console',m=>{if(/GL_INVALID|WebGL: INVALID|Shader Error|context lost|Mars concert/i.test(m.text()))fail(m.text())})
  try{
-  await page.addInitScript(({chapter,won,detail})=>{
+  await page.addInitScript(({chapter,won,detail,floor})=>{
    Object.defineProperty(navigator,'connection',{value:{saveData:true}})
-   if(chapter===2||chapter===6){
+   if(floor)localStorage.setItem('cm.crossing.1',JSON.stringify({chapter,data:{stage:4}}))
+   else if(chapter===2||chapter===6){
     // Keep guest clips in flight until the first playable frame. In Rome
     // release the main cast when the scene calls music('store') on entry.
     const request=window.fetch.bind(window)
-    const probe=window.entryProbe={guests:0,parallel:false,expired:false}
+    const probe=window.entryProbe={guests:0,models:[],parallel:false,expired:false}
     let built
     const scene=new Promise(resolve=>{built=resolve})
     const guests=new Promise(resolve=>{window.releaseGuests=resolve})
     window.fetch=async(input,init)=>{
      const path=new URL(input.url??input,location.href).pathname
-     if(path.endsWith('/crossing/garage/giudizio.mp3')||/\/guest\/take[12]\.mp3$/.test(path)){
-      probe.guests++
+     const concert=chapter===6&&/\/(?:orbit\/booth106|guest\/(?:shrk|dog))\.glb$/.test(path)
+     if(concert||path.endsWith('/crossing/garage/giudizio.mp3')||/\/guest\/take[12]\.mp3$/.test(path)){
+      if(concert)probe.models.push(path.split('/').pop())
+      else probe.guests++
       init?.signal?.addEventListener('abort',()=>{probe.expired=true;window.releaseGuests()},{once:true})
       await guests
      }else if(path.includes('/crossing/dub/cast-2-it-')){
@@ -60,8 +63,8 @@ async function open(chapter,won=false){
     m.getFloatTimeDomainData(samples)
     return Math.max(...samples)
    }))
-  },{chapter,won,detail})
-  const url=new URL('it/'+(won?'?cm-retry=1':'')+'#domain-'+chapter,site)
+  },{chapter,won,detail,floor})
+  const url=new URL('it/'+(won||floor?'?cm-retry=1':'')+'#domain-'+chapter,site)
   await page.goto(url.href,{waitUntil:'domcontentloaded'})
   await page.locator('#card[open] .primary').click()
   if(won){
@@ -89,11 +92,37 @@ async function open(chapter,won=false){
   await page.waitForSelector('.cr-ui:not([hidden])')
   await page.waitForTimeout(600)
   await page.waitForFunction(()=>window.peak()>1e-6,null,{timeout:12000,polling:100})
+  if(floor){
+   const keys=page.locator('.cr-concert .cr-choice')
+   await keys.first().waitFor()
+   const cdp=await page.context().newCDPSession(page)
+   for(const [width,height,side] of [[390,844,0],[568,320,0],[756,308,46]]){
+    await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{left:side,right:side,bottom:21,top:0}})
+    await page.setViewportSize({width,height})
+    const buttons=await page.locator('.cr-choice,.cr-pad').evaluateAll(nodes=>nodes.map(el=>{
+     const r=el.getBoundingClientRect()
+     const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)
+     return r.width>=44&&r.height>=44&&el.contains(hit)&&nodes.every(other=>{
+      if(other===el)return true
+      const b=other.getBoundingClientRect()
+      return r.left>=b.right||r.right<=b.left||r.top>=b.bottom||r.bottom<=b.top
+     })
+    }))
+    assert.deepEqual(buttons,Array(6).fill(true),'concert controls at '+width)
+   }
+   await keys.first().tap()
+   await page.locator('.cr-objective').filter({hasText:/02\s*·\s*12/}).waitFor()
+   await keys.last().tap()
+   await page.locator('.cr-concert').waitFor({state:'detached'})
+   console.log('PASS · concert save, six separate touch targets, change track and leave')
+   return
+  }
   if(chapter===2||chapter===6){
    const probe=await page.evaluate(()=>{window.releaseGuests();return window.entryProbe})
    assert.equal(probe.guests,chapter===2?1:2)
    assert(!probe.expired,'Guest request timed out before the scene started')
    if(chapter===2)assert(probe.parallel,'Rome waited for the cast before constructing the shop')
+   if(chapter===6)assert.deepEqual(probe.models.sort(),['booth106.glb','dog.glb','shrk.glb'])
    console.log('PASS ·',chapter,'started with guest requests still pending')
   }
   assert.equal(await page.locator('.cr-ui:not([hidden])').count(),1)
@@ -130,6 +159,7 @@ try{
  assert.equal(theatreId,9)
  assert.equal(chapters.length,10)
  for(const i of chapters.keys())await open(i)
+ await open(6,false,true)
  await open(theatreId,true)
  assert.deepEqual(issues,[])
 }finally{await browser.close()}

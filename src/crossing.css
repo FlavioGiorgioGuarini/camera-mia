@@ -126,6 +126,24 @@
 .cr-choose:not(.cr-film) .cr-choice{padding:10px 12px;border:1px solid #fff5;border-radius:4px;background:#060a0fe6;color:#fffbf0;min-height:44px}
 .cr-choose:not(.cr-film) .cr-choice:is(:focus-visible,:hover){background:#ebe2cd;color:#171614}
 .cr-choose:not(.cr-film) .cr-tip{display:none}
+/* On the dance floor Next track is already the first choice. Keep the
+   four touch targets between the sticks or above them on narrow screens. */
+.cr-touch.cr-concert .cr-actions{display:none}
+.cr-touch.cr-concert .cr-choices{
+ --deck-pad:clamp(77px,24vw,128px);
+ --deck-foot:max(18px,env(safe-area-inset-bottom));
+ inset:auto calc(var(--pad-right) + var(--deck-pad) + 10px) var(--deck-foot) calc(var(--pad-left) + var(--deck-pad) + 10px);
+ width:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))
+}
+.cr-touch.cr-concert .cr-choices .cr-choice{padding:5px;white-space:normal}
+#game .cr-touch.cr-concert .cr-choice:first-child{--key-fill:var(--cue-focus);--key-print:var(--cue-ink)}
+@media(max-height:520px){.cr-touch.cr-concert .cr-choices{--deck-pad:95px}}
+@media(max-width:710px){.cr-touch.cr-concert .cr-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:530px){
+ .cr-touch.cr-concert .cr-choices{
+  inset:auto var(--pad-right) calc(var(--deck-foot) + var(--deck-pad) + 8px) var(--pad-left)
+ }
+}
 @media(max-width:680px){
  .cr-meeting .cr-choices{bottom:max(82px,calc(74px + env(safe-area-inset-bottom)))}
  .cr-meeting .cr-caption{bottom:max(147px,calc(139px + env(safe-area-inset-bottom)))}

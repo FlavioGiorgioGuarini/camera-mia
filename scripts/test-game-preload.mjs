@@ -63,7 +63,13 @@ assert(!(await capture(3,3)).some(u=>u.startsWith('crossing/club/')))
 const directMars=await capture(6,6)
 assert(!directMars.some(u=>u.startsWith('guest/')||u.startsWith('orbit/')))
 assert.equal(directMars[0],'crossing/descent.mp3')
-assert((await capture(6)).includes('orbit/Diffuse.webp'))
+const descent=await capture(6)
+assert(descent.includes('orbit/Diffuse.webp'))
+for(const file of ['orbit/booth106.glb','guest/dog.glb','guest/shrk.glb']){
+ assert.equal(descent.filter(u=>u===file).length,1)
+}
+const course=await capture({chapter:6,data:{stage:7}})
+assert(!course.some(u=>/booth106|guest\/.+\.glb/.test(u)),'late Mars save should skip the concert models')
 const vault=await capture(2,{chapter:2,data:{area:'vault'}})
 assert(vault.indexOf('crossing/rome-horse.glb')<vault.indexOf(queue[0]))
 for(const files of [ny,room,playing,vault]){
@@ -159,7 +165,7 @@ for(const [chapter,files] of [
  [2,['crossing/store.mp3','crossing/garage/keypad-panel.glb','crossing/garage/giudizio.mp3']],
  [3,['crossing/gianluca-dance.png']],
  [5,['crossing/fold.mp3']],
- [6,['crossing/alien-voice.mp3','crossing/descent.mp3','guest/take1.mp3','guest/take2.mp3']],
+ [6,['crossing/alien-voice.mp3','crossing/descent.mp3','guest/take1.mp3','guest/take2.mp3','orbit/booth106.glb','guest/dog.glb','guest/shrk.glb']],
  [7,['crossing/repair.mp3','bari/bari.json']],
  [8,['crossing/adriatic.mp3','crossing/oldtown.mp3']],
  [9,['crossing/curtain.mp3']]
@@ -447,3 +453,45 @@ const stalled=new Response(new ReadableStream({
 await assert.rejects(readSceneGLB(stalled,stop.signal,()=>stop.abort()),{name:'AbortError'})
 assert(cancelled)
 console.log('PASS · GLB header boundaries, gzip and server unpacking, byte equality, truncation, corrupt lengths and abort')
+
+// A restart can leave an embedded image decoder running even after the
+// transfer has finished. Neither the old callback nor a second start may
+// install that model into a new visit.
+{
+ const {concert}=await import('../src/lib/crossing/mars-concert.ts')
+ const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js')
+ const parse=GLTFLoader.prototype.parseAsync,fetchBefore=globalThis.fetch
+ try{
+  const owner=new AbortController(),show=concert(owner.signal)
+  const decoding=Promise.withResolvers(),model=Promise.withResolvers()
+  let requests=0,installed=0
+  globalThis.fetch=async()=>{requests++;return new Response(original)}
+  GLTFLoader.prototype.parseAsync=()=>{decoding.resolve();return model.promise}
+  show.add('guest/delayed.glb',()=>installed++)
+  assert.equal(requests,0)
+  const job=show.start()
+  await decoding.promise
+  await show.start()
+  show.dispose()
+  model.resolve({scene:{}})
+  await job
+  assert.equal(requests,1)
+  assert.equal(installed,0)
+  assert.equal(getEventListeners(owner.signal,'abort').length,0)
+  const next=concert(owner.signal)
+  let aborted=false
+  globalThis.fetch=async(url,{signal})=>new Promise((_,reject)=>{
+   signal.addEventListener('abort',()=>{aborted=true;reject(signal.reason)},{once:true})
+  })
+  next.add('guest/stalled.glb',()=>installed++)
+  const pending=next.start()
+  owner.abort()
+  await pending
+  assert(aborted)
+  assert.equal(installed,0)
+ }finally{
+  GLTFLoader.prototype.parseAsync=parse
+  globalThis.fetch=fetchBefore
+ }
+ console.log('PASS · Mars concert defers models, starts once and cancels during transfer or decode')
+}
