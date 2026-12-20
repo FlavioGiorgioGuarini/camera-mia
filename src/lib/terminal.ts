@@ -203,7 +203,12 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
  // launch. Blur, Escape and opening a document still cancel it.
  document.addEventListener('visibilitychange',()=>{guard();resumeLaunch()})
  window.addEventListener('pagehide',()=>{away=true;guard()})
- window.addEventListener('pageshow',()=>{away=false;guard();resumeLaunch()})
+ window.addEventListener('pageshow',event=>{
+  // An initial load event may still be queued when the visitor leaves.
+  // Only a restored document can resume a launch suspended by pagehide.
+  if(away&&!event.persisted)return
+  away=false;guard();resumeLaunch()
+ })
  visit.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&!e.repeat&&e.target===visit&&['ready','active'].includes(root.dataset.arriving??'')){
    e.preventDefault();power.click()

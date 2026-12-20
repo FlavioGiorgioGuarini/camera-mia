@@ -66,7 +66,12 @@ try{
      observer.observe(world,{childList:true})
     })
    }
-   if(action==='enter')await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})))
+   if(action==='enter')await page.evaluate(()=>{
+    window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+    // When the faster Finder beats window.load, the initial pageshow can
+    // arrive after the simulated suspension. It is not a cache restore.
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:false}))
+   })
    allowRoom()
    await page.waitForSelector('#cameraFile:not([aria-busy])',{state:'attached'})
    if(action==='enter'){
