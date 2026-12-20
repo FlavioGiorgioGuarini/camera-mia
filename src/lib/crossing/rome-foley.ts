@@ -1,4 +1,5 @@
 import type {World} from './api'
+import type {RideTimeline} from './rome-sling'
 type Cue=(at:number,hz:number,end:number,duration:number,level:number,pan:number,noise?:boolean)=>void
 
 // Dedicated effects bus. Gain follows the game's effects volume and pause ramp.
@@ -43,8 +44,19 @@ export function vaultAudio(audio:World['audio']){
   knock(hz*1.49,hz*1.5,1.67,.028,-pan,.097)
  }
  // Friction from a looped noise source, plus the metal wheel and its bearing.
- function travel(){
-  if(!audio)return
+ function travel(plan:RideTimeline,offset:number){
+  if(!audio||audio.ctx.state!=='running'||offset>=plan.end)return
+  const {start,peak,stop:brakeEnd,cut,back,still}=plan
+  const velocity=(at:number)=>{
+   const t=plan.elapsed(at)
+   return Math.max(0,Math.min((t-start)/(plan.elapsed(peak)-start),(brakeEnd-at)/(brakeEnd-peak)))
+  }
+  const cancel=sequence(offset,cue=>{
+   latch(-.21,false,plan.grip,cue)
+   for(const at of plan.seams)cue(at,780,172,.081,.036*velocity(at),0,true)
+   latch(.31,true,plan.brake,cue)
+  })
+  if(offset>=brakeEnd)return cancel
   const {ctx,fx}=audio,output=ctx.createGain(),wind=ctx.createGain(),rim=ctx.createGain()
   const b=ctx.createBiquadFilter(),n=ctx.createBufferSource(),motor=ctx.createOscillator()
   const tooth=ctx.createOscillator(),mix=ctx.createGain()
@@ -52,23 +64,25 @@ export function vaultAudio(audio:World['audio']){
   b.type='lowpass';b.Q.value=1.6;n.connect(b).connect(wind).connect(output)
   motor.type='triangle';motor.connect(rim).connect(output)
   tooth.type='sine';tooth.connect(mix).connect(output)
+  wind.gain.value=.19;rim.gain.value=.043;mix.gain.value=.016
+  // Schedule the speed curve and the wheel joints on the same clock.
+  // At low frame rates no bearing impacts are lost or bunched together.
+  const now=ctx.currentTime,origin=now-offset
+  const points=still?[start,cut,back,peak,brakeEnd]:[start,peak,brakeEnd]
+  function automate(param:AudioParam,base:number,range:number){
+   param.setValueAtTime(base+range*velocity(offset),now)
+   for(const at of points)if(at>offset)
+    param.linearRampToValueAtTime(base+range*velocity(at),origin+at)
+  }
+  automate(output.gain,0,1)
+  automate(b.frequency,190,1070)
+  automate(motor.frequency,58,207)
+  automate(tooth.frequency,352,642)
   const playing=[n,motor,tooth]
-  for(const src of playing){src.start();stop(src)}
-  let last=0
-  return {
-   roll(v:number,at:number){
-    const t=ctx.currentTime
-    output.gain.setTargetAtTime(v,t,.028)
-    wind.gain.value=.19;rim.gain.value=.043;mix.gain.value=.016
-    b.frequency.setTargetAtTime(190+1070*v,t,.036)
-    motor.frequency.setTargetAtTime(58+207*v,t,.019)
-    tooth.frequency.setTargetAtTime(352+642*v,t,.027)
-    if(Math.floor(at*10)>last){last=Math.floor(at*10);knock(780,172,.081,.036*v,0,0,true)}
-   },
-   finish(){
-    output.gain.setTargetAtTime(0,ctx.currentTime,.015)
-    for(const src of playing)src.stop(ctx.currentTime+.12)
-   }
+  for(const src of playing){src.start(now);stop(src,origin+brakeEnd+.06)}
+  return ()=>{
+   cancel?.()
+   for(const src of playing)if(sources.has(src))src.stop()
   }
  }
  // Schedule the whole shot on the audio thread. On resume only queue

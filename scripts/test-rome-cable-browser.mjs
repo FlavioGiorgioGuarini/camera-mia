@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict'
+import {statSync} from 'node:fs'
+import {chromium,webkit} from 'playwright'
+import {slot} from '../src/lib/crossing/chapters.ts'
+
+const site=process.argv[2]||'http://127.0.0.1:4321/camera-mia/'
+const engine=process.env.IX_ENGINE==='webkit'?webkit:chromium
+const browser=await engine.launch({executablePath:engine===chromium?process.env.CHROMIUM_PATH:undefined})
+try{
+ const still=engine===webkit,lang=still?'it':'en'
+ const page=await browser.newPage({locale:still?'it-IT':'en-US',serviceWorkers:'block',
+  reducedMotion:still?'reduce':'no-preference',isMobile:true,hasTouch:true,viewport:{width:390,height:844}})
+ page.setDefaultTimeout(75000)
+ const issues=[]
+ page.on('pageerror',e=>issues.push(e.message))
+ page.on('console',m=>{if(/GL_INVALID|WebGL: INVALID|Shader Error|context lost/i.test(m.text()))issues.push(m.text())})
+ await page.addInitScript(({slot,bytes})=>{
+  localStorage.setItem('cm.graphics.1','low')
+  localStorage.setItem(slot,JSON.stringify({chapter:2,data:{area:'vault',food:7,meters:999999,
+   count:12,bells:3,hp:869,encore:true}}))
+  const timing=window.cableProbe={takes:[],saves:0}
+  const decode=AudioContext.prototype.decodeAudioData
+  let clip
+  AudioContext.prototype.decodeAudioData=function(data){
+   const match=data.byteLength===bytes
+   const pending=decode.apply(this,arguments)
+   if(match)pending.then(value=>{clip=value;timing.seconds=clip.duration})
+   return pending
+  }
+  const play=AudioBufferSourceNode.prototype.start,stop=AudioBufferSourceNode.prototype.stop
+  AudioBufferSourceNode.prototype.start=function(at,seek){
+   if(clip&&this.buffer===clip)timing.takes.push({at:performance.now(),seek,lead:at-this.context.currentTime})
+   return play.apply(this,arguments)
+  }
+  AudioBufferSourceNode.prototype.stop=function(){
+   if(clip&&this.buffer===clip)timing.takes.at(-1).stopped=performance.now()
+   return stop.apply(this,arguments)
+  }
+  const store=Storage.prototype.setItem
+  Storage.prototype.setItem=function(key,value){
+   store.call(this,key,value)
+   if(key===slot&&JSON.parse(value).data?.area==='roof'){
+    timing.saved??=performance.now()
+    timing.saves++
+   }
+  }
+ },{slot,bytes:statSync('public/crossing/legion-reply.mp3').size})
+ await page.goto(new URL(lang+'/?cm-retry=1#domain-2',site).href,{waitUntil:'domcontentloaded'})
+ await page.locator('#card[open] .primary').click()
+ const use=page.locator('.cr-use.cr-live')
+ await use.waitFor()
+ await page.waitForFunction(()=>window.cableProbe.seconds)
+ await use.tap()
+ const caption=page.locator('.cm-words').filter({hasText:still?'VAFFANCULO!':'FUCK YOU!'})
+ await caption.waitFor({state:'attached',timeout:15000})
+ await page.keyboard.press('KeyP')
+ const resume=page.locator('[data-scene="pause"] .cr-main')
+ await resume.waitFor()
+ await page.waitForTimeout(1450)
+ assert.equal(await page.evaluate(()=>window.cableProbe.saves),0)
+ await resume.click()
+ await page.waitForFunction(()=>window.cableProbe.saved,null,{timeout:16000})
+ const {timing,data}=await page.evaluate(slot=>({timing:window.cableProbe,data:JSON.parse(localStorage.getItem(slot)).data}),slot)
+ console.log('Rome cable',engine.name(),lang,JSON.stringify(timing))
+ assert.equal(timing.saves,1)
+ assert.equal(timing.takes.length,2)
+ const [first,second]=timing.takes
+ assert.equal(first.seek,0)
+ assert(Math.abs(first.lead-(still?1.08:2.26))<.08)
+ assert(second.seek>0&&second.seek<timing.seconds)
+ assert(second.at-first.stopped>=1400)
+ const active=timing.saved-second.at+first.stopped-first.at
+ assert(active>=(still?3750:5750)&&active<(still?5600:7600))
+ assert.deepEqual([data.area,data.meters,data.count,data.bells,data.food,data.hp,data.encore],['roof',0,12,3,7,869,true])
+ await page.waitForFunction(label=>document.querySelector('.cr-objective')?.textContent===label,still?'Terrazza':'Rooftop')
+ assert.equal(await caption.count(),0)
+ assert.deepEqual(issues,[])
+ console.log('PASS · Rome XII cable, subtitle, pause, spoken resume and single landing',engine.name(),Math.round(active),'ms')
+}finally{await browser.close()}

@@ -20,6 +20,9 @@ const {hypogeum}=await import('../src/lib/crossing/rome-hypogeum.ts')
 const {vigil}=await import('../src/lib/crossing/rome-vigil.ts')
 const {vaultAudio}=await import('../src/lib/crossing/rome-foley.ts')
 const {shotClock}=await import('../src/lib/crossing/rome-clock.ts')
+const {rideTimeline,descent,cablePoint,wheelAngle,landing}=await import('../src/lib/crossing/rome-sling.ts')
+const {retort}=await import('../src/lib/crossing/rome-retort.ts')
+const {rigLine}=await import('../src/lib/crossing/rome-cable.ts')
 const {thresholdTime,sealTime}=await import('../src/lib/crossing/rome-entry.ts')
 hooks.deregister()
 const {passage,shards,Art,along}=art
@@ -204,11 +207,11 @@ console.log('PASS · hidden stands, east gate, ascent and both tunnel bends')
 for(const reduced of [false,true]){
  const events=[]
  const param=()=>({setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}})
- const node=()=>({gain:param(),pan:{},frequency:param(),Q:{},connect(to){return to},
-  start(t){events.push(this);this.at=t},stop(t){this.stopAt=t??0}})
+ const node=()=>({gain:param(),pan:{},frequency:param(),Q:{},connect(to){this.output=to;return to},
+  start(t,offset){events.push(this);this.at=t;this.seek=offset},stop(t){this.stopAt=t??0},disconnect(){}})
  const ctx={currentTime:10,state:'running',createGain:node,createOscillator:node,
   createStereoPanner:node,createBufferSource:node,createBiquadFilter:node}
- const audio={ctx,fx:node(),linePower:key=>{assert.equal(key,'legion');return .6},lineTimbre:()=>.12}
+ const audio={ctx,fx:node(),narrator:node(),linePower:key=>{assert.equal(key,'legion');return .6},lineTimbre:()=>.12}
  const w={pos:passage.point(16),camera:new T.PerspectiveCamera(67,reduced?.5:1.75,.04,500),
   reduced,high:false,audio,line(){},hud(){},say(){}}
  const sfx=vaultAudio(audio),stage=new T.Group(),a=new Art()
@@ -269,6 +272,94 @@ for(const reduced of [false,true]){
  guard.awaken(frame(135200))
  assert.equal(events.length,27)
  assert(!guard.playing()&&!w.cinematic)
+ // Exercise the real moving rig and a long interruption during the line.
+ const plan=rideTimeline(reduced),captions=[]
+ const reply=retort({...w,say:(...args)=>captions.push(args)},'FUCK YOU!')
+ const line=rigLine(w,new T.Group())
+ const {camera}=w
+ camera.position.copy(passage.point(passage.size));camera.position.y+=1.64
+ camera.rotation.set(.02,Math.PI/2,0,'YXZ')
+ camera.zoom=1.13
+ const from=camera.position.clone(),q=camera.quaternion.clone()
+ line.ready()
+ const mount=line.update(plan.elapsed(plan.cut-.005),reduced,false)
+ if(reduced)assert(camera.position.equals(from)&&camera.quaternion.equals(q))
+ else assert(mount.grip>.99)
+ let arc=0,maxSlip=0
+ for(let i=1;i<=200;i++){
+  const s=.008+.971*i/200
+  arc+=cablePoint(s).distanceTo(cablePoint(s-.971/200))
+  maxSlip=Math.max(maxSlip,Math.abs(arc+wheelAngle(s)*.059))
+ }
+ assert(maxSlip<.00001)
+ for(const [i,t] of plan.seams.entries()){
+  assert(Math.abs(descent(plan.elapsed(t),reduced,1).at-(i+1)/10)<1e-8)
+ }
+ assert(Math.abs(descent(plan.elapsed(plan.brake),reduced,1).at-.975)<1e-8)
+ events.length=0;ctx.state='running';ctx.currentTime=20
+ const schedule=offset=>sfx.travel(plan,offset)
+ const ride=shotClock(ctx)
+ ride.start(frame(1000),schedule)
+ assert.equal(events.length,20)
+ const queued=events.filter(n=>n.seek===.19).map(n=>n.at-20)
+ assert(plan.seams.every(t=>queued.some(x=>Math.abs(x-t)<1e-8)))
+ const elapsed=plan.word+.34
+ ride.pause(1000+elapsed*1000)
+ assert(events.every(n=>n.stopAt===0))
+ ctx.currentTime=104;events.length=0
+ ride.resume(85000)
+ assert(events.every(n=>n.at>=104))
+ assert(Math.abs(ride.read(frame(85000+1000*(plan.end-elapsed)))-plan.end)<1e-8)
+ ride.finish(true)
+ assert(events.every(n=>n.stopAt===0))
+ const originalFetch=globalThis.fetch
+ try{
+  events.length=0
+  const pcm=Float32Array.from({length:11200},(_,i)=>i<5000?.1*Math.sin(i*.5):0)
+  ctx.decodeAudioData=async()=>({duration:1.4,sampleRate:8000,getChannelData:()=>pcm})
+  globalThis.fetch=async()=>new Response(new Uint8Array([0]))
+  reply.prime()
+  reply.schedule(plan,0)
+  ctx.currentTime+=reduced?plan.word+.21:.05
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(events.length,1)
+  assert.equal(events[0].output,audio.narrator)
+  assert(Math.abs(events[0].at-(104+plan.word+(reduced?.21:0)))<1e-6)
+  assert(Math.abs(events[0].seek-(reduced?.21:0))<1e-6)
+  assert(reply.voice(.23).power>.4&&reply.voice(.93).power===0)
+  reply.pause()
+  assert.equal(events[0].stopAt,0)
+  ctx.currentTime=203
+  reply.schedule(plan,elapsed)
+  assert.equal(events[1].at,203)
+  assert(Math.abs(events[1].seek-.34)<1e-6)
+ }finally{globalThis.fetch=originalFetch}
+ let limit=0
+ for(const aspect of [.44,.56,1,1.77,2.4]){
+  camera.aspect=aspect
+  for(const t of [.86,1.16,1.53,1.87,2.39]){
+   const {face,tip,hand}=guard.taunt(t,{power:.72,timbre:.3},reduced)
+   reply.show(t,t-.84,face,reduced)
+   camera.updateMatrixWorld(true)
+   for(const p of [face,hand,tip]){
+    const ndc=p.clone().project(camera)
+    assert(ndc.z>0&&ndc.z<1)
+    limit=Math.max(limit,Math.abs(ndc.x),Math.abs(ndc.y))
+   }
+  }
+ }
+ console.log('Rome cable · stationary, maximum framing, rolling slip in metres',reduced,limit,maxSlip)
+ assert(limit<.97)
+ assert.equal(captions.length,1)
+ assert.equal(captions[0][2],'legion')
+ assert(reply.end())
+ assert.equal(events[1].stopAt,0)
+ assert.equal(captions.at(-1)[0],'')
+ assert.equal(camera.zoom,1.13)
+ line.update(Infinity,reduced,true)
+ assert(camera.position.distanceTo(landing)<1e-6)
+ assert(camera.getWorldDirection(new T.Vector3()).x<-.99999)
+ reply.dispose()
  sfx.dispose()
 }
 console.log('PASS · legion wake occupies 4.2 active seconds, independent of frame rate, sound output and pause')

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import domain from '../src/domain-text.json' with {type:'json'}
 import dialogue from '../src/lib/crossing/dialogue.json' with {type:'json'}
+import rome from '../src/lib/crossing/rome-hud.json' with {type:'json'}
 import theatre from '../src/lib/crossing/theatre-text.json' with {type:'json'}
 import {stageCopy} from '../src/lib/crossing/stage-copy.ts'
 import {tagName} from '../src/lib/crossing/voice-tags.ts'
@@ -99,6 +100,9 @@ function testLocale(lang){
  }
  assert.equal(cast.size,19);assert.equal(new Set(cast.values()).size,19,lang)
  check(lang,2,'','VAFFANCULO!','legion',cast.get('legion'))
+ assert(rome[lang].retort.trim())
+ assert.equal(rome[lang].retort==='VAFFANCULO!',lang==='it')
+ check(lang,2,'legion',rome[lang].retort,'legion',cast.get('legion'))
  const sea=ferry(lang).speech
  for(const [i,[,,who,en]] of dialogue.entries()){
   const text=sea?.[i]??en

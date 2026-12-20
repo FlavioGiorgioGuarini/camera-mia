@@ -17,6 +17,7 @@ import {vigil} from './rome-vigil'
 import {nightShop} from './rome-checkout'
 import {cart,panel} from './rome-basket'
 import {rigLine} from './rome-cable'
+import {rideTimeline,type RideTimeline} from './rome-sling'
 import {vaultAudio} from './rome-foley'
 import * as T from 'three'
 import type {Factory,Frame} from './api'
@@ -131,10 +132,10 @@ export const create:Factory=(w,raw)=>{
     shadow.position.set(103.2,.048,-.63);shadow.rotation.y=pi/2+.51
     roads.add(shadow)
   }
-  let checkpointAt=0,flight=0,damageTimer=0,footfall=0
+  let checkpointAt=0,flight:RideTimeline|undefined,damageTimer=0,footfall=0
   const a=new Art(),main=group(scene),shop=group(main),roads=group(main),ruins=group(main)
   ruins.visible=roads.visible=false
-  const reply=retort(w)
+  const reply=retort(w,text.retort)
   let threshold=-1,closeTime=0
   const entry=shotClock(w.audio?.ctx)
   const glance=new T.Quaternion()
@@ -175,7 +176,7 @@ export const create:Factory=(w,raw)=>{
   for(const side of [-1,1])a.box(dash,0x75f8af,side*.276,0,0,.68,.056,.057,0,'light',0,side*.63)
   halo(dash,0x3bea9b,0,0,0,1.68,.74,.34)
   const sound=vaultAudio(w.audio)
-  let travel:ReturnType<typeof sound.travel>,caught=false,braked=false
+  const cable=shotClock(w.audio?.ctx)
   const random=prng(393),drops=new Float32Array((high?920:265)*6)
   for(let i=0;i<drops.length;i+=6){
     const x=(random()-.5)*38,y=random()*20,z=(random()-.5)*38
@@ -285,7 +286,7 @@ export const create:Factory=(w,raw)=>{
     ...(area==='street'?{chase,score:score?.time()}:{})} satisfies Save)
   const cameo=encore(w,seenEncore,()=>{seenEncore=true;save()},()=>w.music(cue(s)))
   function enter(next:Area,at=0,fresh=true){
-    area=next;s=at;flight=0;w.cinematic=false;w.pitch=0;damageTimer=0;w.eye=1.64
+    area=next;s=at;flight=undefined;w.cinematic=false;w.pitch=0;damageTimer=0;w.eye=1.64
     threshold=-1;closeTime=0
     shop.visible=area==='store';roads.visible=area==='street'
     glow.visible=warning.visible=accent.visible=!shop.visible
@@ -561,30 +562,37 @@ export const create:Factory=(w,raw)=>{
         if(w.hp>0)save()
       }else{
         if(w.hp<=0)return
-        line.ready();w.cinematic=true;flight=.001;dash.visible=false;watcher.reset()
-        travel=sound.travel();w.hud(text.cable,'');w.say(text.view,1.31)
+        const plan=flight=rideTimeline(w.reduced)
+        line.ready();w.cinematic=true;dash.visible=false;watcher.reset()
+        cable.start(f,offset=>{
+          const stop=sound.travel(plan,offset)
+          reply.schedule(plan,offset)
+          return ()=>{stop?.();reply.pause()}
+        })
+        w.hud(text.cable,'');w.say(text.view,1.31)
       }
     }
   }
-  function fly(f:Frame){
-    // Keep the trolley rolling under the reverse shot. Reduced motion uses
-    // a locked camera and holds the last portion of the trip for the line.
-    flight+=f.mediaDt??f.dt
-    const start=w.reduced?.24:1.42
-    const t=flight-start
-    const at=w.reduced?Math.max(0,flight-T.MathUtils.clamp(t,0,2.52)):flight
-    const r=line.update(f.skip?Infinity:at)
-    if(!f.skip&&t>=0&&t<2.52){
-      const target=guard!.taunt(t)
-      reply.show(t,target.face)
-    }else if(reply.end())guard!.reset()
-    if(!f.skip&&!caught&&r.start>.74){caught=true;sound.latch(-.21)}
-    if(!f.skip&&!braked&&r.at>.975){braked=true;sound.latch(.31,true)}
-    travel?.roll(r.v,r.at)
-    if(r.done){
-      travel?.finish();travel=undefined
-      enter('roof');w.sound('impact');award('escape')
+  function fly(f:Frame,plan:RideTimeline){
+    const time=cable.read(f),still=plan.still||w.reduced
+    const done=f.skip||time>=plan.end
+    line.update(done?Infinity:plan.elapsed(time),still,done||time>=plan.back)
+    if(!done&&time>=plan.cut&&time<plan.back){
+      const t=time-plan.cut,age=time-plan.word
+      const target=guard!.taunt(t,still?undefined:reply.voice(age),still)
+      reply.show(t,age,target.face,still)
+    }else if(done||time>=plan.back){
+      if(reply.end())guard!.reset()
     }
+    if(!done)return
+    cable.finish(f.skip)
+    enter('roof');w.sound('impact');award('escape')
+    roofHud()
+  }
+  function roofHud(){
+    const d=pos.distanceTo(exit)
+    w.hud(text.roof,ar(yaw(pos,exit)-w.yaw)+' '+text.door+' · '+Math.ceil(d)+' '+text.meter,d<2.66?text.enter:'')
+    return d
   }
   function tick(f:Frame){
     clock=f.time;frameTime=f.mediaDt??f.dt
@@ -597,15 +605,13 @@ export const create:Factory=(w,raw)=>{
     if(area==='street'&&street.size-s<630&&!count)cameo.prime()
     footfall+=f.dt;damageTimer-=f.dt;breath-=f.dt
     if(threshold>=0)cross(f)
-    else if(flight)fly(f)
+    else if(flight)fly(f,flight)
     else if(area==='store')storeTick(f)
     else if(area==='street')streetTick(f)
     else if(area==='vault')vaultTick(f)
     else{
       w.move(f,(x,z)=>x> -156&&x< -137&&Math.abs(z)<11&&(x> -148.54||Math.abs(z)>3.92),walk(),sprint())
-      const d=pos.distanceTo(exit)
-      w.hud(text.roof,ar(yaw(pos,exit)-w.yaw)+' '+text.door+' · '+Math.ceil(d)+' '+text.meter,d<2.66?text.enter:'')
-      if(d<2.66&&f.pressed){w.sound('click');w.done()}
+      if(roofHud()<2.66&&f.pressed){w.sound('click');w.done()}
     }
     // At the handoff the camera is inside the lining but only 39 cm down.
     // Use the tunnel light from the first covered metre, including Continue.
@@ -709,12 +715,12 @@ export const create:Factory=(w,raw)=>{
       // Include the forced turn towards the pursuer in this frame's view.
       vault?.sightlines(w.camera,threshold>=0?crossingAt(threshold):area==='vault'&&!flight?s:0)
     }
-  },resume(now){entry.resume(now);guard?.resumeWake(now);cameo.resume()},pause(){
+  },resume(now){entry.resume(now);cable.resume(now);guard?.resumeWake(now);cameo.resume()},pause(){
     const now=performance.now()
-    entry.pause(now);guard?.pauseWake(now)
-    cameo.pause();reply.pause();till?.pause();lift?.pause();ride?.pause();score?.pause()
+    entry.pause(now);cable.pause(now);guard?.pauseWake(now)
+    cameo.pause();till?.pause();lift?.pause();ride?.pause();score?.pause()
   },dispose(){
-    entry.finish(true);cameo.dispose();cancelScore();guest?.dispose();first.return();backlog.return()
+    entry.finish(true);cable.finish(true);cameo.dispose();cancelScore();guest?.dispose();first.return();backlog.return()
     loading(false);reply.dispose();lift?.dispose();water.dispose();till?.dispose();sound.dispose();ride?.dispose();car?.dispose();score?.dispose()
   }}
 }

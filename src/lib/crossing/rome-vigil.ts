@@ -164,7 +164,7 @@ export function* vigil(w:World,base:T.Group,a:Art,sound:ReturnType<typeof vaultA
   }
   return {strike,dist}
  }
- function taunt(seconds:number){
+ function taunt(seconds:number,speech?:{power:number;timbre:number},still=w.reduced){
   const t=Math.max(0,seconds)
   taunting=true;at=passage.size-2.6
   rig.visible=shadow.visible=true
@@ -172,9 +172,9 @@ export function* vigil(w:World,base:T.Group,a:Art,sound:ReturnType<typeof vaultA
   rig.rotation.y=-Math.PI/2;rig.scale.setScalar(1)
   shadow.position.copy(rig.position);shadow.position.y+=.031;shadow.rotation.set(0,rig.rotation.y,0)
   const shout=ease(t,.84,1.16)*(1-ease(t,1.86,2.2))
-  const cry=shout*(w.reduced?1:.94+.06*Math.cos((t-1.16)*22))
-  const {hand,tip}=boss.taunt(t,cry,w.mild,w.reduced)
-  animate(t,1,cry,w.mild,w.reduced)
+  const cry=shout*(still?1:speech?.power??(.94+.06*Math.cos((t-1.16)*22)))
+  const {hand,tip}=boss.taunt(t,cry,w.mild,still)
+  animate(t,1,cry,w.mild,still,still?0:speech?.power,speech?.timbre)
   const face=head.getWorldPosition(portrait)
   return {face,hand,tip,cry}
  }

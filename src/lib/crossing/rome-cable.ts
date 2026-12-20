@@ -2,7 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type {World} from './api'
-import {cablePoint,descent,slope,span} from './rome-sling'
+import {cablePoint,descent,landing,slope,wheelAngle} from './rome-sling'
 
 const pi=Math.PI,tau=2*pi
 const vec=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
@@ -260,16 +260,25 @@ export function rigLine(w:World,parent:T.Group){
  function ready(){
   from.copy(camera.position);attitude.copy(camera.quaternion)
  }
- function update(seconds:number){
-  const r=descent(seconds,w.reduced,camera.aspect)
+ function update(seconds:number,still=w.reduced,landed=false){
+  const r=descent(seconds,still,camera.aspect)
   trolley.position.copy(r.foot)
   frame.rotation.x=slope(r.s)
-  for(const wheel of wheels)wheel.rotation.x=-r.at*.971*span/.059
+  const angle=wheelAngle(r.s)
+  for(const wheel of wheels)wheel.rotation.x=angle
   hanger.rotation.z=r.lean*.72
-  hanger.rotation.x=w.reduced?0:Math.sin(r.u*pi)*.046*Math.cos(r.u*7)
+  hanger.rotation.x=still?0:Math.sin(r.u*pi)*.046*Math.cos(r.u*7)
   const grip=.201-.062*r.narrow
   hands.forEach((g,i)=>g.pose(T.MathUtils.smoothstep(r.reach,i*.053,.945+.055*i),r.grip,grip))
-  if(seconds>0){
+  if(still&&seconds>0){
+   // The reverse shot masks the cut. Never race down 47 m in a second.
+   if(landed){
+    camera.position.copy(landing)
+    camera.rotation.set(0,pi/2,0,'YXZ')
+   }else{
+    camera.position.copy(from);camera.quaternion.copy(attitude)
+   }
+  }else if(seconds>0){
    aim.setFromEuler(euler.set(r.pitch,pi/2,r.lean,'YXZ'))
    camera.quaternion.slerpQuaternions(attitude,aim,r.start)
    camera.position.lerpVectors(from,r.eye,r.start)
