@@ -2,14 +2,15 @@ import {dermis} from './dermis'
 import type {Expression} from './performance'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {sceneAsset} from './scene-fetch'
 import {base} from '../catalog'
 import {pigment,neon,ease,group,shape,put,line,random} from './orbit'
 
 // Mint Gray Alien Creature, CC0. Source mesh in bind pose, Y up, face on +Z.
 // Weight the continuous skin before posing. A forearm blend closes over the
 // hand instead of revealing a joint when the translator reaches forward.
-export async function visitors(){
- const file=await new GLTFLoader().loadAsync(base+'orbit/grey.glb')
+export async function visitors(signal?:AbortSignal){
+ const file=await sceneAsset(new GLTFLoader(),base+'orbit/grey.glb',signal)
  const src=file.scene.children[0] as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
  const geometry=src.geometry,p=geometry.attributes.position
  const indices=new Uint16Array(p.count*4),weights=new Float32Array(p.count*4)

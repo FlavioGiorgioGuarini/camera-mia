@@ -47,7 +47,7 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
  const black=ship(space);black.position.set(53,0,-112)
  const silver=pigment(0x74777b,.29),led=neon(0x84f6ff)
  const panels=cockpit(attic,detail)
- const grey=await visitors()
+ const grey=await visitors(w.signal)
  const hosts=[-1,1].map((s,i)=>{
   const host=grey.actor(attic,s>0?0xc1bcb4:0xacaabf,false,s*.94)
   host.g.scale.setScalar(.91+s*.028)

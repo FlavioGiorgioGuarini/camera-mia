@@ -1,11 +1,13 @@
 import * as T from 'three'
 import {base} from '../catalog'
+import {sceneAsset} from './scene-fetch'
 import {mesh,group,random,ease,put} from './orbit'
 import {basin,contacts,relief,sampleBed} from './mars-soil.ts'
 
-export async function surface(high:boolean,clock={value:0},mild=false){
+export async function surface(high:boolean,clock={value:0},mild=false,signal?:AbortSignal){
  const loader=new T.TextureLoader()
- const [color,normal,depth]=await Promise.all(['Diffuse','nor_gl','Displacement'].map(n=>loader.loadAsync(base+'orbit/'+n+'.webp')))
+ const [color,normal,depth]=await Promise.all(['Diffuse','nor_gl','Displacement'].map(n=>
+  sceneAsset(loader,base+'orbit/'+n+'.webp',signal)))
  color.colorSpace=T.SRGBColorSpace
  for(const map of [color,normal]){
   map.wrapS=map.wrapT=T.RepeatWrapping

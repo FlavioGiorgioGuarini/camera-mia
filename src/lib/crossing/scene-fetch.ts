@@ -4,9 +4,50 @@ type Claim=(signal:AbortSignal)=>Promise<Response>
 const pending=new Map<string,Claim>()
 const requested=new Set<string>()
 
+// On mobile, even an immediately repeated GET for a large GLB can go
+// back to the network. Bridge the short interval between the last byte
+// and the mirror opening. Only hold the entry assets, once, without
+// copying the chunks or retaining a decoded model.
+const recent=new Map<string,{size:number,take:(signal:AbortSignal)=>Response,drop:()=>void}>()
+const budget=14*1024*1024
+function offer(url:string,owner:AbortSignal,source:Response,chunks:Uint8Array[],size:number){
+ if(owner.aborted||source.status!==200||size<20||size>budget||
+    /no-store|no-cache/i.test(source.headers.get('cache-control')??''))return
+ let total=size
+ for(const item of recent.values())total+=item.size
+ for(const item of recent.values()){
+  if(total<=budget)break
+  total-=item.size;item.drop()
+ }
+ const expiry=setTimeout(drop,12000)
+ function drop(){
+  clearTimeout(expiry)
+  owner.removeEventListener('abort',drop)
+  recent.delete(url)
+ }
+ function take(signal:AbortSignal){
+  drop()
+  let i=0
+  return new Response(new ReadableStream<Uint8Array>({
+   pull(out){
+    signal.throwIfAborted()
+    out.enqueue(chunks[i++])
+    if(i===chunks.length)out.close()
+   }
+  }),source)
+ }
+ recent.set(url,{size,take,drop})
+ owner.addEventListener('abort',drop,{once:true})
+}
+
 export async function sceneFetch(url:string,init:RequestInit&{signal:AbortSignal}){
  init.signal.throwIfAborted()
  requested.add(url)
+ const finished=recent.get(url)
+ if(finished){
+  if(!init.cache||init.cache==='default')return finished.take(init.signal)
+  finished.drop()
+ }
  const claim=pending.get(url)
  if(claim&&init.cache!=='reload'){
   try{
@@ -25,8 +66,24 @@ export async function sceneFetch(url:string,init:RequestInit&{signal:AbortSignal
  return fetch(url,init)
 }
 
-export async function primeScene(url:string,owner:AbortSignal){
- if(owner.aborted||requested.has(url)||pending.has(url))return
+// Self-contained GLBs and terrain maps can use Three's normal decoders
+// while claiming a matching transfer. External references need a base URL
+// and must continue to use their regular loader instead.
+export async function sceneAsset<T>(loader:{loadAsync:(url:string)=>Promise<T>},url:string,signal?:AbortSignal){
+ signal?.throwIfAborted()
+ requested.add(url)
+ if(!signal||(!pending.has(url)&&!recent.has(url)))return loader.loadAsync(url)
+ const response=await sceneFetch(url,{signal,priority:'high'})
+ if(!response.ok)throw Error('Scene asset HTTP '+response.status+' '+url)
+ const blob=await response.blob()
+ signal.throwIfAborted()
+ const local=URL.createObjectURL(blob)
+ try{return await loader.loadAsync(local)}
+ finally{URL.revokeObjectURL(local)}
+}
+
+export async function primeScene(url:string,owner:AbortSignal,entryAsset=false){
+ if(owner.aborted||requested.has(url)||pending.has(url)||recent.has(url))return
  const network=new AbortController(),cancel=()=>network.abort()
  let signal=owner,claimed=false,source:Response|undefined
  let forward:ReadableStreamDefaultController<Uint8Array>|undefined
@@ -61,10 +118,10 @@ export async function primeScene(url:string,owner:AbortSignal){
    cancel(){forward=undefined;cancel()}
   }),response)
  }
- // Three's own URL loaders only use the browser cache. They never claim
- // a sceneFetch response, so don't retain model data for them in JS.
- const share=/\.(?:glb|mp3|wav|opus|glb\.gz)$/.test(url)&&
-  !/\/(?:orbit\/[^/]+|guest\/[^/]+|crossing\/night\/unwired(?:-lite)?)\.glb$/.test(url)
+ // Plain URL loaders only use the browser cache. Hold chunks for
+ // sceneAsset and sceneFetch consumers, not for unclaimable models.
+ const share=entryAsset||(/\.(?:glb|mp3|wav|opus|glb\.gz)$/.test(url)&&
+  !/\/(?:orbit\/[^/]+|guest\/[^/]+|crossing\/night\/unwired(?:-lite)?)\.glb$/.test(url))
  const headers=fetch(url,{priority:'low',signal:network.signal})
  if(share){
   pending.set(url,claim)
@@ -89,6 +146,7 @@ export async function primeScene(url:string,owner:AbortSignal){
    clearTimeout(timer);timer=setTimeout(cancel,18000)
   }
   forward?.close()
+  if(entryAsset&&pending.get(url)===claim)offer(url,owner,response,prefix.splice(0),bytes)
  }catch(error){
   forward?.error(error)
   throw error

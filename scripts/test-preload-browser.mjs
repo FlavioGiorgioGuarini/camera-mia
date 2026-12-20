@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {chromium,webkit} from 'playwright'
 const site=new URL(process.argv[2]||'http://127.0.0.1:4321/camera-mia/')
 const engine=process.env.PRELOAD_ENGINE==='webkit'?webkit:chromium
+const finished=process.env.PRELOAD_FINISHED==='1'
 const browser=await engine.launch({executablePath:engine===chromium?process.env.CHROMIUM_PATH:undefined})
 const page=await browser.newPage({locale:'it-IT',viewport:{width:844,height:480},isMobile:engine===webkit,hasTouch:true,serviceWorkers:'block'})
 page.setDefaultTimeout(60000)
@@ -9,7 +10,15 @@ const issues=[]
 page.on('pageerror',err=>issues.push(err.message))
 page.on('response',r=>{if(r.status()>=400)issues.push(r.status()+' '+r.url())})
 try{
- await page.addInitScript(()=>{
+ // Astro preview sends no-cache. Exercise the completed-response path
+ // with the real Pages policy locally, leaving public headers untouched.
+ if(finished&&['localhost','127.0.0.1'].includes(site.hostname)){
+  await page.route('**/crossing/flight/godzilla.glb',async route=>{
+   const response=await route.fetch()
+   await route.fulfill({response,headers:{...response.headers(),'cache-control':'max-age=600'}})
+  })
+ }
+ await page.addInitScript(finished=>{
   const connection=Object.assign(new EventTarget(),{effectiveType:'4g',downlink:30,saveData:false})
   Object.defineProperty(navigator,'connection',{value:connection})
   localStorage.setItem('cm.graphics.1','low')
@@ -29,10 +38,10 @@ try{
    if(String(url).includes('/crossing/flight/')){
     const name=String(url).split('/').pop()
     window.requests.push([name,options?.priority])
-    if(name==='godzilla.glb'&&options?.priority==='low'){
+    if(options?.priority==='low'&&name===(finished?'liberty.glb':'godzilla.glb')){
      const response=await fetch(url,options)
-     // Let the preloader take the first five bytes, then transfer the
-     // live download to the flight partway through its GLB header.
+     // Pause on the first or second GLB to cover both a split header
+     // and a completed Godzilla download just before entering the game.
      let sent=false
      const stream=response.body.pipeThrough(new TransformStream({
       async transform(chunk,out){
@@ -52,7 +61,7 @@ try{
    }
    return fetch(url,options)
   }
- })
+ },finished)
  await page.goto(new URL('it/',site).href,{waitUntil:'domcontentloaded'})
  await page.waitForSelector('html[data-arriving=ready]')
  await page.locator('#macWake').tap()
@@ -60,10 +69,12 @@ try{
  const mirror=page.locator('html:not([data-arriving]) #visit[open] #toDomain')
  await mirror.waitFor()
  await page.waitForFunction(()=>window.modelPending)
- assert.deepEqual(await page.evaluate(()=>window.requests),[['godzilla.glb','low']])
+ const expected=[['godzilla.glb','low']]
+ if(finished)expected.push(['liberty.glb','low'])
+ assert.deepEqual(await page.evaluate(()=>window.requests),expected)
  await mirror.tap()
  await page.locator('#card[open] .primary').tap()
- await page.waitForFunction(()=>window.requests.some(([file,p])=>file==='liberty.glb'&&p==='high'))
+ await page.waitForFunction(target=>window.requests.some(([file,p])=>file===target&&p==='high'),finished?'roar.wav':'liberty.glb')
  await page.evaluate(()=>window.releaseModel())
  await page.waitForSelector('.cr-ui:not([hidden])')
  await page.waitForFunction(()=>document.querySelector('.cr-objective')?.textContent.includes('New York'))
@@ -71,7 +82,7 @@ try{
  assert.deepEqual(names.sort(),['godzilla.glb','liberty.glb','prison-song.mp3','roar.wav'])
  assert.equal(await page.evaluate(()=>!!window.cloned),false)
  assert.deepEqual(issues,[])
- console.log('PASS ·',engine.name(),'touch, room → mirror → IV with split header, no clone, one request per model and track even when data saver activates')
+ console.log('PASS ·',engine.name(),'touch, room → mirror → IV',finished?'after download':'with split header','no clone, one request per model and track even when data saver activates')
 } catch(error){
  console.error(issues,await page.evaluate(()=>[window.requests,document.body.innerText.slice(-320)]))
  throw error

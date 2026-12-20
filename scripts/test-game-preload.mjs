@@ -1,9 +1,10 @@
 import {registerHooks} from 'node:module'
 import {getEventListeners} from 'node:events'
+import {resolveObjectURL} from 'node:buffer'
 import {statSync,readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {chapters} from '../src/lib/crossing/chapters.ts'
-import {primeScene,sceneFetch} from '../src/lib/crossing/scene-fetch.ts'
+import {primeScene,sceneFetch,sceneAsset} from '../src/lib/crossing/scene-fetch.ts'
 import {readSceneGLB} from '../src/lib/crossing/scene-glb.ts'
 import {gzipSync} from 'node:zlib'
 const root='/camera-mia/'
@@ -54,7 +55,8 @@ assert(!playing.some(u=>u.includes('giudizio')||u.includes('cast-2-it')))
 assert.deepEqual(ny.filter(u=>u.startsWith(flight)).sort(),['godzilla.glb','liberty.glb','prison-song.mp3','roar.wav'].map(k=>flight+k))
 assert(!(await capture(4,4)).some(u=>u.startsWith(flight)))
 assert(!(await capture(3,3)).some(u=>u.startsWith('crossing/club/')))
-assert(!(await capture(6,6)).some(u=>u.startsWith('guest/take')))
+assert(!(await capture(6,6)).some(u=>u.startsWith('guest/')||u.startsWith('orbit/')))
+assert((await capture(6)).includes('orbit/Diffuse.webp'))
 const vault=await capture(2,{chapter:2,data:{area:'vault'}})
 assert(vault.indexOf('crossing/rome-horse.glb')<vault.indexOf(queue[0]))
 for(const files of [ny,room,playing,vault]){
@@ -205,6 +207,80 @@ globalThis.fetch=async()=>new Response('new')
 assert.equal(await (await sceneFetch('cancel.glb',{signal})).text(),'new')
 await assert.rejects(aborting,{name:'AbortError'})
 console.log('PASS · one GET before headers and mid-stream, full contents, transfer ownership, cancel, HTTP failure and cache release')
+
+// Finish the room's transfer just before the chapter asks for its cast.
+// The tests above still require ordinary files to be released immediately.
+{
+ const clock=globalThis.setTimeout,timers=new Set()
+ const resident=new AbortController(),player=new AbortController()
+ const model=new Uint8Array(64).fill(17)
+ let count=0
+ try{
+  globalThis.setTimeout=(fn,ms,...args)=>{
+   if(ms!==12000)return clock(fn,ms,...args)
+   timers.add(fn)
+   return undefined
+  }
+  globalThis.fetch=async url=>{
+   count++
+   const bytes=url.includes('large')?new Uint8Array(8*1024*1024):model
+   return new Response(new ReadableStream({start(c){c.enqueue(bytes);c.close()}}),
+    {headers:{'Cache-Control':url.includes('private')?'no-store':'max-age=600'}})
+  }
+  const warm=url=>primeScene(url,resident.signal,true)
+  const take=(url,cache)=>sceneFetch(url,{signal:player.signal,cache})
+  const name='/camera-mia/orbit/grey.glb'
+  await warm(name);await warm(name)
+  const result=await take(name)
+  assert.equal((await result.body.getReader().read()).value,model)
+  assert.equal(count,1)
+  assert.equal(getEventListeners(resident.signal,'abort').length,0)
+  await take(name)
+  assert.equal(count,2,'a model can be consumed only once')
+  for(const [url,mode] of [['expired.glb','expire'],['private.glb','no-store'],['retry.glb','reload']]){
+   const before=count
+   await warm(url)
+   if(mode==='expire')for(const fire of timers)fire()
+   await take(url,mode==='reload'?mode:undefined)
+   assert.equal(count,before+2,mode)
+  }
+  await warm('large-1.glb');await warm('large-2.glb')
+  const before=count
+  await take('large-2.glb')
+  assert.equal(count,before)
+  await take('large-1.glb')
+  assert.equal(count,before+1,'oldest entry must yield the byte budget')
+  await warm('left.glb');resident.abort()
+  await take('left.glb')
+  assert.equal(count,before+3,'leaving discards unclaimed bytes')
+  const terrain=new AbortController()
+  for(const fail of [true,false]){
+   const path='orbit/terrain-'+fail+'.webp'
+   const start=count
+   await primeScene(path,terrain.signal,true)
+   let local
+   const loader={async loadAsync(url){
+    local=url
+    const bytes=await resolveObjectURL(url).arrayBuffer()
+    if(fail)throw Error('decode failed')
+    return new Uint8Array(bytes)
+   }}
+   const map=sceneAsset(loader,path,player.signal)
+   if(fail)await assert.rejects(map,/decode failed/)
+   else assert.deepEqual(await map,model)
+   assert.equal(count,start+1)
+   assert.match(local,/^blob:/)
+   assert.equal(resolveObjectURL(local),undefined,'decoder must release its object URL')
+  }
+  const cold='orbit/cold.webp'
+  assert.equal(await sceneAsset({loadAsync:async url=>url},cold,player.signal),cold)
+  const prior=count
+  await primeScene(cold,terrain.signal,true)
+  assert.equal(count,prior,'do not schedule a second transfer after a cold entry')
+  terrain.abort()
+ }finally{globalThis.setTimeout=clock;resident.abort()}
+}
+console.log('PASS · completed entry models, no second transfer, byte limit, expiry, retry and departure')
 
 // A speculative request must not consume the real scene's first attempt.
 // Simulate failure after transfer of ownership but before response headers.

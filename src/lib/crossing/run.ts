@@ -761,7 +761,7 @@ export function run(host:HTMLElement,o:Options){
   }
   camera.add(torch,torch.target)
   w={scene,camera,touch,lang:o.lang,high:!lite,reduced:o.reduced,mild:o.low,it,pos:new T.Vector3(),yaw:0,pitch:0,eye:1.64,cinematic:false,speed:1,hp:1200,
-    ui,exit:o.onExit,finishChapter:()=>{
+    signal,ui,exit:o.onExit,finishChapter:()=>{
      try{localStorage.setItem('cm.completed.'+chapters[chapter].key,'1')}catch{}
     },move,hurt,hud,say,line,audio:sound.audio,sound:sound.sound,music:sound.music,project:sound.project,checkpoint,done:()=>{finished=true}}
   w.beacon=beacon

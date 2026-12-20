@@ -27,7 +27,9 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
  entryLight(globe.sphere,sun.position)
  const ambient=put(s,new T.HemisphereLight(0xffcfb2,0x6a4650,1.33))
  const weather={value:0}
- const [model,soil,craft,attach]=await Promise.all([visitors(),surface(w.high,weather,w.mild),pilot(),appearances(w)])
+ const [model,soil,craft,attach]=await Promise.all([
+  visitors(w.signal),surface(w.high,weather,w.mild,w.signal),pilot(w.signal),appearances(w)
+ ])
  const updateHall=temple(court,w.high),dance=await assembly(court,w.high,model)
  const visitor=model.actor(hall,0xb6beb5)
  const dialogues=encounterText(w.lang)

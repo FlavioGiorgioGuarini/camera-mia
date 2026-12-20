@@ -21,6 +21,8 @@ function resume():Visit{
  try{return readVisit(localStorage.getItem(slot))??{chapter:0}}catch{return {chapter:0}}
 }
 
+const terrain=['orbit/grey.glb','orbit/skiff.glb','orbit/Diffuse.webp','orbit/nor_gl.webp','orbit/Displacement.webp']
+
 // Use the game's URLs, including its language fallback. The normal HTTP
 // cache can serve these straight to Three and the mixer, without decoding
 // a single image, mesh or audio buffer while the portfolio is on screen.
@@ -88,8 +90,10 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
    case 5:audio('fold','white');break
    case 6:
     audio('descent','temple','nova')
-    if(!active)add('guest/take1.mp3','guest/take2.mp3')
-    add('orbit/grey.glb','orbit/skiff.glb','orbit/Diffuse.webp','orbit/nor_gl.webp','orbit/Displacement.webp')
+    if(!active){
+     add('guest/take1.mp3','guest/take2.mp3')
+     add(...terrain)
+    }
     break
    case 7:audio('repair');break
    case 8:audio('adriatic','oldtown');add('bari/bari.json');break
@@ -106,7 +110,7 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
    for(const name of ['biped','mf-doom','glitched-skull','doom-eternal-slayer'])add('crossing/club/'+name+'.glb')
    if(!lite)add('crossing/club/ob.glb')
   }
-  if(id===6)add('guest/shrk.glb','guest/dog.glb','orbit/booth106.glb')
+  if(id===6&&!(playing&&first===6))add('guest/shrk.glb','guest/dog.glb','orbit/booth106.glb')
  }
  add('abyss/horror-trailer-576252.mp3','abyss/bullet.glb','abyss/reaper.glb','abyss/rifle.glb')
  return {order,files}
@@ -134,6 +138,12 @@ function idle(signal:AbortSignal){
 function session(){
  const stop=new AbortController(),{signal}=stop,owners=new Set<AbortSignal>()
  let routes:number[]=[],assets:string[]=[],work:Promise<void>|undefined
+ let entry:number|undefined
+ function preload(file:string){
+  const cast=entry===4&&(file==='crossing/flight/godzilla.glb'||file==='crossing/flight/liberty.glb')||
+   entry===6&&terrain.includes(file)
+  return primeScene(base+file,signal,cast)
+ }
  let resolveWork:()=>void
  type Queue='routes'|'assets'|'fleet'
  const running=new Set<Queue>()
@@ -171,7 +181,7 @@ function session(){
  function schedule(){
   if(!signal.aborted&&!limited()){
    if(routes.length)launch('routes',()=>process(()=>routes.shift(),i=>chapters[i].load()))
-   if(assets.length)launch('assets',()=>process(()=>assets.shift(),file=>primeScene(base+file,signal)))
+   if(assets.length)launch('assets',()=>process(()=>assets.shift(),preload))
   }
   if(running.size)return
   net?.removeEventListener?.('change',check)
@@ -187,6 +197,7 @@ function session(){
  }
  function join(owner:AbortSignal,lang:string,visit?:Visit){
   const {order,files}=plan(visit??resume(),!!visit,lang,lightScene(graphics(),compactDevice()))
+  entry=visit?undefined:order[0]
   routes=order.filter(i=>i!==visit?.chapter&&!visited.has(i))
   assets=[...files].filter(path=>!visited.has(path))
   if(!work&&!routes.length&&!assets.length)return

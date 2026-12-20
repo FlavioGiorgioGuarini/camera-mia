@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {sceneAsset} from './scene-fetch'
 import {base} from '../catalog'
 import {group,mesh,flare,neon,V} from './orbit'
 import {Raid,core,radius,hz,recharge} from './raid'
@@ -23,8 +24,8 @@ const tips:Record<string,string[]>={
  pl:['Ruszaj','Unik','Odbij','Odbito','Trafienie']
 }
 
-export async function pilot(){
- try{return (await new GLTFLoader().loadAsync(base+'orbit/skiff.glb')).scene}
+export async function pilot(signal?:AbortSignal){
+ try{return (await sceneAsset(new GLTFLoader(),base+'orbit/skiff.glb',signal)).scene}
  catch{
   const fallback=new T.Group()
   mesh(fallback,new T.OctahedronGeometry(core),neon(0xbafff6))
