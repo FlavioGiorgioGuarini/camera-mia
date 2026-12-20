@@ -29,7 +29,8 @@ try{
   const attached=proto.framebufferTexture2D,attachBuffer=proto.framebufferRenderbuffer
   const sizes=new WeakMap(),targets=new Map(),lighting=new WeakSet()
   const surfaces=new Map(),store=proto.texStorage2D
-  let peakTexels=0
+  let peakTexels=0,atGameUpload
+  const texels=()=>[...surfaces.values()].reduce((a,b)=>a+b,0)
   let bound
   const studio=gl=>gl.canvas.parentElement?.id==='world'
   // Only count byte requests on the studio context. A tiny drawing
@@ -69,7 +70,9 @@ try{
   proto.texStorage2D=function(kind,levels,format,width,height){
    if(kind===this.TEXTURE_2D&&bound&&studio(this)&&levels>1){
     surfaces.set(bound,width*height)
-    peakTexels=Math.max(peakTexels,[...surfaces.values()].reduce((a,b)=>a+b,0))
+    peakTexels=Math.max(peakTexels,texels())
+   }else if(!atGameUpload&&kind===this.TEXTURE_2D&&levels>1&&width*height>=256*256&&this.canvas.closest?.('#game')){
+    atGameUpload={texels:texels(),width:this.canvas.ownerDocument.querySelector('#world canvas').width}
    }
    return store.apply(this,arguments)
   }
@@ -104,7 +107,7 @@ try{
    const gl=c.getContext('webgl2')
    return {size:[c.width,c.height],buffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],
     bytes:[...storage.values()].reduce((a,b)=>a+b,0),
-    texels:[...surfaces.values()].reduce((a,b)=>a+b,0),peakTexels,
+    texels:texels(),peakTexels,atGameUpload,
     lights:[...targets.keys()].filter(texture=>lighting.has(texture)).length,targets:[...targets.values()]}
   }
  })
@@ -163,6 +166,8 @@ try{
  assert(initial.texels>1024*1024&&returned.texels>1024*1024,'missing room texture uploads')
  assert(initial.bytes>1024*1024&&returned.bytes>1024*1024,'missing room geometry uploads')
  if(compact){
+  assert(during.atGameUpload?.width>1,'first game upload must occur during the mirror transition')
+  assert(during.atGameUpload.texels<initial.texels/5,'studio maps overlap the first game upload')
   assert(during.bytes<initial.bytes/5,'geometry still allocated behind DOMAIN')
   assert.equal(rotated.bytes,during.bytes)
   assert(during.texels<initial.texels/5,'room surfaces still allocated behind DOMAIN')
@@ -249,5 +254,33 @@ try{
   await page.waitForFunction(()=>window.studioSample().texels>1024*1024)
   assert.deepEqual(errors,[])
   console.log('PASS · re-entry after WebGL restore')
+
+  // Cancel while the liquid still covers the room, after maps have been
+  // released but before the full parking routine can shrink the renderer.
+  await page.setViewportSize(before)
+  await press(enter)
+  await page.evaluate(()=>{
+   const game=document.querySelector('#game')
+   const observer=new MutationObserver(()=>{
+    if(!game.matches('[open].surfacing'))return
+    observer.disconnect()
+    window.atCancel=window.studioSample()
+    game.dispatchEvent(new Event('cancel',{cancelable:true}))
+   })
+   observer.observe(game,{attributes:true,attributeFilter:['class']})
+  })
+  await press('#card[open] .primary')
+  await page.waitForFunction(()=>window.atCancel!==undefined)
+  const interrupted=await page.evaluate(()=>window.atCancel)
+  assert(interrupted.size[0]>1&&interrupted.texels<initial.texels/5)
+  await page.waitForSelector(enter)
+  await press('#controls button:first-child')
+  await page.waitForFunction(min=>window.studioSample().texels>=min,initial.texels*.95,{timeout:15000})
+  const cancelled=await sample()
+  assert.equal(cancelled.lights,1)
+  assert(cancelled.bytes>1024*1024)
+  assert.equal(await page.locator('#game[open],#visit.through,#game canvas').count(),0)
+  assert.deepEqual(errors,[])
+  console.log('PASS · cancel during reveal, studio texels',interrupted.texels,cancelled.texels)
  }
 }finally{await browser.close()}

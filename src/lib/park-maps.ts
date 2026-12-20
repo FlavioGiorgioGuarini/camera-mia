@@ -8,8 +8,8 @@ export const isParking=(map:T.Texture)=>parking.has(map)
 // DOMAIN covers the entire studio. Drop WebGL buffers as well as textures
 // on compact devices, retaining the arrays for Three to upload on demand.
 // The shop's short trips into the lift only park canvas maps.
-export function parkStudio(root:T.Object3D){
- parkMaps(root)
+export function parkStudio(root:T.Object3D,{mapsParked=false}={}){
+ if(!mapsParked)parkMaps(root)
  const geometries=new Set<T.BufferGeometry>()
  root.traverse(node=>{
   if(!(node instanceof T.Mesh||node instanceof T.Line||node instanceof T.Points))return

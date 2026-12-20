@@ -11,7 +11,7 @@ import {roomMotion} from './room-motion'
 import {clipRay,sightLines,visibleHit} from './sight'
 import {surface} from './finish'
 import {retireUndercoats} from './patina'
-import {parkStudio} from './park-maps'
+import {parkMaps,parkStudio} from './park-maps'
 import {gallery} from './awards'
 import {gateClock,opening,rendezvous,liquidLayer} from './sluice'
 import {inks,type Proof} from './foil'
@@ -748,6 +748,12 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    c.layers.set(liquidLayer)
    try{if(!lite&&post)post.render(true);else r.render(s,c)}
    finally{c.layers.mask=mask}
+   // The liquid and its droplets are procedural. The studio maps can
+   // leave the GPU before DOMAIN uploads its first frame.
+   if(compact&&!gate.mapsParked){
+    parkMaps(s)
+    gate.mapsParked=true
+   }
    gate.painted()
    if(aperture>=1)unmask()
    if(running)frame=requestAnimationFrame(draw)
@@ -867,7 +873,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    })
   }
  }
- let gate:(ReturnType<typeof gateClock>&{start:T.Vector3,aim:T.Vector3,offset:number})|undefined
+ let gate:(ReturnType<typeof gateClock>&{start:T.Vector3,aim:T.Vector3,offset:number,mapsParked:boolean})|undefined
  let peeling:{canvas:HTMLCanvasElement,duration:number,done:()=>void}|undefined
  function unmask(){
   if(!peeling)return
@@ -880,7 +886,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   if(!dialog.open||lost||reduced||!running||document.hidden)return
   chime.silence();focus('mirror');detour=false;crossing=true
   cancelInput();dialog.classList.add('through')
-  const ticket=gate=Object.assign(gateClock(),{start:c.position.clone(),aim:aim.clone(),offset:paneOffset})
+  const ticket=gate=Object.assign(gateClock(),{start:c.position.clone(),aim:aim.clone(),offset:paneOffset,mapsParked:false})
   return {
    ready:ticket.ready,
    reveal(canvas:HTMLCanvasElement,duration:number,done:()=>void){
@@ -915,7 +921,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   // depth. On phones and low-memory devices give that space to the game.
   if(compact){
    releaseLighting()
-   if(!lost)parkStudio(s)
+   if(!lost)parkStudio(s,{mapsParked:gate?.mapsParked})
   }
   // The key light's shadow is rebuilt by Three on its next visible frame.
   for(const light of s.children){

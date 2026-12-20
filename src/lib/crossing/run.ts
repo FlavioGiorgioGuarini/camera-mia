@@ -814,6 +814,9 @@ export function run(host:HTMLElement,o:Options){
     while(valid()&&ext&&performance.now()<deadline&&r.info.programs?.some(p=>
      p.program&&!gl.getProgramParameter(p.program as WebGLProgram,ext.COMPLETION_STATUS_KHR)
     ))await breathe()
+    // Load assets and compile during the approach. Let the mirror free
+    // the room's textures before the first large upload on mobile.
+    if(compact&&o.hold)await o.hold
     if(!valid())return
     for(let i=0;i<textures.length;i++){
      r.initTexture(textures[i])
