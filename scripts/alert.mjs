@@ -31,7 +31,11 @@ const source=readFileSync(new URL('../src/lib/award-alert.ts',import.meta.url),'
  .replace("'./awards-words'",JSON.stringify(new URL('../src/lib/awards-words.ts',import.meta.url).href))
  .replace("import {controls,medalSound} from './audio'","const controls={fx:1},medalSound=(...args)=>window.chimes.push(args)")
 const {medalAlerts}=await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(source)).toString('base64'))
-globalThis.ResizeObserver=globalThis.MutationObserver=class{observe(){}disconnect(){}}
+globalThis.MutationObserver=class{observe(){}disconnect(){}}
+globalThis.ResizeObserver=class{
+ observe(){assert.fail('The transient body owner and its floating toast must not be observed')}
+ disconnect(){}
+}
 for(const locale of locales){
  const timers=[],outputs=[],symbols=new Set()
  globalThis.document=Object.assign(new EventTarget(),{

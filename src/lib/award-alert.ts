@@ -72,9 +72,11 @@ export function medalAlerts(lang:string,reduced:()=>boolean){
  // Popover layout can reflow the observed HUD. Apply positions only once
  // the browser has finished delivering this frame's resize observations.
  let frame=0
- const size=new ResizeObserver(()=>{
-  if(!frame)frame=requestAnimationFrame(()=>{frame=0;placeBelowHud()})
- })
+ const queuePlacement=()=>{
+  if(current&&!frame)frame=requestAnimationFrame(()=>{frame=0;placeBelowHud()})
+ }
+ const size=new ResizeObserver(queuePlacement)
+ window.addEventListener('resize',queuePlacement)
  // A loader may replace its own children without closing its dialog.
  const children=new MutationObserver(()=>{if(current&&!current.isConnected)place()})
  function place(){
@@ -86,9 +88,11 @@ export function medalAlerts(lang:string,reduced:()=>boolean){
    // active age, excluding time spent hidden or listening to the concert.
    current.style.setProperty('--medal-delay',(timeLeft()-lifetime)+'ms')
    owner.append(current)
-   size.observe(owner)
-   size.observe(current)
-   owner.querySelectorAll?.(avoid).forEach(node=>size.observe(node))
+   // The top-layer popover moves through body, Finder and CV during the
+   // return from the theatre. Watching it and its transient dialog during
+   // that handoff can make WebKit resize them again within one delivery.
+   // Only the in-game HUD changes independently of viewport / dialog events.
+   if(owner.id==='game')owner.querySelectorAll(avoid).forEach(node=>size.observe(node))
    children.observe(owner,{childList:true})
   }
   if(current.showPopover&&!current.matches(':popover-open'))current.showPopover()
