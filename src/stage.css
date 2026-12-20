@@ -55,6 +55,7 @@
 #game .cm-selected{font:740 1.3em/1.2 var(--cm-sans);max-width:100%;margin:0;color:var(--cm-green);overflow-wrap:anywhere}
 #game .cm-help{font:inherit;color:#c1dfd4;text-align:start;white-space:pre-line;overflow-wrap:anywhere}
 #game .cm-page{display:grid;gap:7px;min-width:0;padding:2px}
+#game .cm-current{border-inline-start:3px solid var(--cm-green);padding:.5em .8em;white-space:pre-line;overflow-wrap:anywhere;line-height:1.45;background:#0e302b;color:var(--cm-green);text-align:start;font-variant-numeric:tabular-nums}
 #game .cm-page .cr-row{
  display:flex;position:relative;gap:.55em;min-height:clamp(46px,6vh,70px);align-items:center;
  padding:3px 3.5%;font:inherit;cursor:pointer;min-width:0;

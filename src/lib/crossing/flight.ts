@@ -84,7 +84,7 @@ export const create:Factory=(w,resume)=>{
   let hidden:ReturnType<typeof course>|undefined,score:ReturnType<typeof encore>|undefined
   let reveal=0,announced=false
   let x=0,y=0,bank=0,vx=0,vy=0,freeze=false,ready=false,ended=false,called=false
-  let warning=false,flightTime=0,glance=0,flare=0
+  let warning=false,flightTime=0,glance=0,flare=0,missed=false
   const aim=V(),forward=V()
   const pitch0=c.fov
   const flame=attach(world,new T.PointLight(0xff4b19,0,46),0,15,0)
@@ -235,6 +235,9 @@ export const create:Factory=(w,resume)=>{
       if(!ready){ready=true;w.sound('click',sx*.75)}
       if(!warning&&u>.65){warning=true;w.sound(active?'chime':'pulse',sx*.61)}
       let note=stopped?t.stopped:active?'✓':t.incoming
+      // The missed gate is behind the plane. Show the NEW steering
+      // direction until alignment or the next warning, never a U-turn.
+      if(missed&&!active&&!stopped&&u<.52)note='×  ·  '+t.incoming
       if(glance>.21)note=t.skim
       if(phase===0&&segment===0&&!active&&u<.55&&!w.touch)note=t.help
       if(hidden){
@@ -249,6 +252,7 @@ export const create:Factory=(w,resume)=>{
       gate.draw(w.reduced?0:clock,tx,altitude+ty,z-gap,radius,height,active,w.mild?.52:.83)
       frame(dt,z,0,0,0)
       if(u===1){
+        missed=!active
         if(!active){
           const damage=hidden?(w.mild?118:262+(phase-4)*43):w.mild?143:318+phase*32
           w.hurt(damage);w.sound('impact',sx*.57);flare=1

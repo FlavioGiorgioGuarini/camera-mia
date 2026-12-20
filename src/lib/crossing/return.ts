@@ -151,7 +151,8 @@ export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
    }else{
     black.visible=false
     earth.split(1-ease(charge,0,1))
-    w.hud(t[2],Math.floor(charge*100)+' %',t[3])
+    const trend=charge>0&&charge<1?(f.use?'▲  ':'▼  '):''
+    w.hud(t[2],trend+Math.floor(charge*100)+' %',t[3])
     if(charge>=1){change(3);w.sound('chime');w.music('adriatic')}
    }
   }else if(phase===3){

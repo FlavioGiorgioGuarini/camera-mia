@@ -305,7 +305,9 @@ export async function create(w:World,raw?:{at?:number}){
     if(fall>(hit?.91:.53)){spawn=false;index++;body.visible=false}
    }
    const ready=spawn&&progress>.21&&progress<.94&&!fall&&cool<=0
-   w.hud(p.name||'Bari Vecchia',cue+' · '+Math.ceil((total-dist)*distance/total)+' m',ready?t[8]:run?t[7]:t[31])
+   const detail=ready?cue+'   '+Math.max(.1,(.94-progress)*span).toFixed(1)+' s':
+    (fall&&(hit||pass)?'✓  ':'')+cue+' · '+Math.ceil((total-dist)*distance/total)+' m'
+   w.hud(p.name||'Bari Vecchia',detail,ready?t[8]:run?t[7]:t[31])
    if(dist===total){
     if(previous<total&&w.hp>0){
      // A midway restore refills HP. It cannot certify an uninjured run.

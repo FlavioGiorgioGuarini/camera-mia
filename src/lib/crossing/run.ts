@@ -262,12 +262,11 @@ export function run(host:HTMLElement,o:Options){
   const active=controller.active(),b=controller.labels()
   root.classList.toggle('cr-gamepad',active)
   tip.textContent=active?padHelp():movementHelp()
-  const help=overlay.querySelector('.cr-help')
-  if(state==='pause'&&help)help.textContent=pauseHelp()
   light.textContent=(active?b.light:'F')+' ◉'
   sprint.textContent=(active?b.run+'  ':'')+uiText.run
   jump.textContent=(active?b.skip+'  ':'')+uiText.skip
   use.textContent=(active?b.use+'  ':touch?'':'E  ')+(verb||uiText.use)
+  if(state==='pause')refreshPaused?.()
   hintUntil=elapsed+7
   labelChoices()
  }
@@ -594,6 +593,15 @@ export function run(host:HTMLElement,o:Options){
   o.recover({...o,visit,volume,music,mute,sensitivity:sens,phoneLook:phoneEnabled,
    paused:pauseOnReady,hold:undefined,onVisible:undefined})
  }
+ let refreshPaused:(()=>void)|undefined
+ // Build only on demand. A paused panel must never expose an action
+ // from an earlier scene, nor enumerate choices the player hasn't seen.
+ function currentStep(){
+  if(ui.hasAttribute('data-duel')||ui.hasAttribute('data-warden')||ui.hasAttribute('data-rm-garage')||w.actions)
+   return uiText.names[chapter]
+  const action=verb?use.textContent:''
+  return [...new Set([objective.textContent||uiText.names[chapter],detail.textContent,action].filter(Boolean))].join('\n')
+ }
  function hud(a:string,b='',c=''){
   if(objective.textContent!==a)objective.textContent=a
   if(detail.textContent!==b)detail.textContent=b
@@ -679,6 +687,7 @@ export function run(host:HTMLElement,o:Options){
   overlay.classList.remove('cr-surfacing')
   overlay.dataset.scene=next
   retryAudio.hidden=true
+  refreshPaused=undefined
   state=next;cancelAnimationFrame(frame);l?.pause?.();sound.pause();reset()
   pause.hidden=true;ui.hidden=true;overlay.hidden=false;overlay.replaceChildren()
   make('small',overlay,'id','DOMAIN    /    '+chapterNumber(chapter))
@@ -739,9 +748,9 @@ export function run(host:HTMLElement,o:Options){
   }
   btn(overlay,'acknowledge',site.credits,openCredits)
   if(next==='pause'){
-   stageMenu(overlay,{
+   refreshPaused=stageMenu(overlay,{
     phone:touch||phoneEnabled?{active:phoneEnabled,failed:phoneFailed,words:site,toggle:togglePhone,recenter:resume}:undefined,
-    lang:o.lang,help:pauseHelp(),voices:uiText.voices,music:site.music,extra:l?.programme,
+    lang:o.lang,help:pauseHelp,current:currentStep,voices:uiText.voices,music:site.music,extra:l?.programme,
     profile:graphicsControl(o.lang,mode=>{
     // Keep the live level intact. Re-budget on resume and use the new
     // geometry tier on the next level load, including an explicit retry.
@@ -1073,7 +1082,7 @@ export function run(host:HTMLElement,o:Options){
    const reading=chapter===1&&!!w.actions
    // Opening the page demonstrates the controls. Keep the impact in view
    // when it closes, even if a checkpoint starts next to the page.
-   if(reading)hintUntil=0
+   if(reading||f.pressed||f.looking||f.forward||f.right)hintUntil=0
    root.classList.toggle('cr-reading',reading)
    root.classList.toggle('cm-still-motion',w.reduced)
    root.classList.toggle('cr-film',w.cinematic)
@@ -1086,8 +1095,9 @@ export function run(host:HTMLElement,o:Options){
    setHidden(jump,!w.cinematic||!!w.driving||reading||(chapter===3&&!!w.actions))
    // A narrow desktop window can wrap the help over a dialogue even in portrait.
    // Defer both hints and phone notices without spending their reading time.
-   const captioned=!!text.firstChild
-   const canHint=!ui.hasAttribute('data-folio')&&!(controller.active()?w.actions||w.driving:touch||w.cinematic)
+   const captioned=!!text.firstChild||!!w.screening?.subtitle
+   const canHint=preferences.prefs.hints&&!ui.hasAttribute('data-folio')&&!w.actions&&!w.driving&&
+    (controller.active()||!(touch||w.cinematic))
    if(captioned){
     if(noticeUntil)noticeUntil+=dt
     if(canHint&&hintUntil>elapsed)hintUntil+=dt

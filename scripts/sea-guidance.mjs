@@ -19,6 +19,14 @@ for(const lang of 'ar en es fr he it ja ko pl pt-BR ru sw uk zh-Hans'.split(' ')
   assert.equal(signal(8,false).cue,'Ora cerca la luce dell’altra barca')
  }
  assert.equal(signal(9.99,true).received,0)
+ for(let n=0;n<=3;n++){
+  const voyage=seaSignals(lang,start,end+.38,copy.look)
+  for(const [i,t] of [10,20,30].entries()){
+   voyage(t,i<n)
+   assert(!voyage(t+.01,false).reply)
+  }
+  assert.equal(voyage(68,false).received,n)
+ }
  for(const [index,t] of [10,20,30].entries()){
   const first=signal(t,true)
   assert(first.reply&&!first.cue)

@@ -200,7 +200,12 @@ export function* nightShop(w:World,a:Art,shop:T.Group,text:typeof labels.it,buy?
    const garage=(units===3||pos.z>=3||pos.x>3.1&&pos.z>2)&&!pay&&!drink.near
     ?'\n'+direction(pos.z<2.1?0:pos.x-panel.x,pos.z-panel.z)+' B / 02  ·  PIN':''
    if(coffee)w.hud(bar.text[0]+' · '+cups+'/3',text.shop+' '+units+'/3',bar.text[1])
-   else w.hud(text.shop+' '+units+'/3',detail+guide+(hint?'\n'+hint:'')+garage,action)
+   else{
+    // Keep an item or the till legible at arm's length. Show at most
+    // one wayfinding cue while walking between interactions.
+    const side=action?'':guide||(!food&&pos.x<=3.1?'':garage||(hint?'\n'+hint:''))
+    w.hud(text.shop+' '+units+'/3',detail+side,action)
+   }
    if(!pay||coffee)queued=false
    if(coffee){items.tick(f.dt,food);slide(food,0,f.dt,0);return {food,leave:false,beam:1.04}}
    if(f.pressed&&item>=0){

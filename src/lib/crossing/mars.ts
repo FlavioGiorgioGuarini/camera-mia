@@ -170,7 +170,7 @@ export async function create(w:World,raw?:{stage?:number;song?:number}){
      }
      effect=Math.max(0,effect-dt)
      w.trip=w.reduced?0:ease(effect,0,1.4)*strength*(w.mild?.17:1)
-     w.hud(t[17]+'   /   '+String(song+1).padStart(2,'0')+' · 12','170 BPM  ·  '+t[28],t[18])
+     w.hud(t[17]+'   /   '+String(song+1).padStart(2,'0')+' · 12','170 BPM  ·  '+t[28]+'   /   '+t[19],t[18])
     }
    }else if(stage===3){
     const k=w.reduced?.5:ease(age,0,4.45)

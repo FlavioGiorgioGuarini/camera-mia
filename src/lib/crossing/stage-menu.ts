@@ -5,7 +5,12 @@ import {graphicsControl} from '../graphics-profile'
 import {phoneSensitivity} from '../phone-look'
 
 const storage='cm.stage.1'
-const initial={effects:1,voices:1,music:1,size:1,subtitles:true,names:true,props:true}
+const initial={effects:1,voices:1,music:1,size:1,subtitles:true,names:true,props:true,hints:true}
+const hintLabels:Record<string,string>={
+ it:'Suggerimenti sui comandi',en:'Control hints',fr:'Aide aux commandes',es:'Pistas de controles',
+ 'pt-BR':'Dicas de controles',pl:'Wskazówki sterowania',uk:'Підказки керування',ru:'Подсказки управления',
+ sw:'Vidokezo vya vidhibiti',ar:'تلميحات التحكم',he:'רמזי שליטה',ja:'操作ヒント',ko:'조작 안내','zh-Hans':'操作提示'
+}
 type Settings=typeof initial
 function preferences(){
  const value={...initial}
@@ -15,7 +20,7 @@ function preferences(){
    const v=data[key]
    if(Number.isFinite(v)&&v>=(key==='size'?.8:0)&&v<=(key==='size'?1.4:1))value[key]=v
   }
-  for(const key of ['subtitles','names','props'] as const)if(typeof data[key]==='boolean')value[key]=data[key]
+  for(const key of ['subtitles','names','props','hints'] as const)if(typeof data[key]==='boolean')value[key]=data[key]
  }catch{/* A storage failure should not prevent entering a level. */}
  return value
 }
@@ -35,7 +40,7 @@ export function stagePreferences(root:HTMLElement,balance:(fx:number,v:number,m:
 type Options={
  lang:string;voices:string;music:string
  phone?:{active:boolean;failed:boolean;words:Record<string,string>;toggle:(enable:boolean)=>Promise<boolean>;recenter:()=>void}
- help:string;profile:ReturnType<typeof graphicsControl>['label'];extra?:(panel:HTMLElement)=>void
+ help:()=>string;current:()=>string;profile:ReturnType<typeof graphicsControl>['label'];extra?:(panel:HTMLElement)=>void
 }
 function add<K extends keyof HTMLElementTagNameMap>(parent:HTMLElement,tag:K,cls:string,text=''){
  const e=document.createElement(tag);e.className=cls;e.textContent=text;parent.append(e);return e
@@ -82,7 +87,7 @@ export function stageMenu(overlay:HTMLElement,o:Options,preferences:ReturnType<t
  overlay.append(card)
  const sections=[
   ['sound',t.sound,t.mixerHelp,15],['screen',t.screen,t.screenHelp,0],
-  ['controls',t.controls,t.controlsHelp+'\n\n'+o.help,10],['access',t.access,t.accessHelp,2]
+  ['controls',t.controls,t.controlsHelp,10],['access',t.access,t.accessHelp,2]
  ] as const
  const panes=sections.map(([key,title])=>{
   const button=add(tabs,'button','cm-tab',title);button.type='button';button.dataset.page=key
@@ -116,7 +121,7 @@ export function stageMenu(overlay:HTMLElement,o:Options,preferences:ReturnType<t
   input.oninput=()=>update({[key]:input.valueAsNumber})
   return bind(item,initial[key])
  }
- function toggle(key:'names'|'props'|'subtitles',label:string){
+ function toggle(key:'names'|'props'|'subtitles'|'hints',label:string){
   const item=document.createElement('label')
   item.className='cr-row';item.textContent=label
   const input=add(item,'input','cr-check')
@@ -129,7 +134,14 @@ export function stageMenu(overlay:HTMLElement,o:Options,preferences:ReturnType<t
  switches.append(bind(voice,true),bind(music,true))
  video.append(o.profile,bind(motion,true))
  defaults.set(o.profile.querySelector('select')!,'auto')
- controls.append(bind(sensitivity,1))
+ const reminder=add(controls,'div','cm-current')
+ reminder.dir='auto'
+ function refreshHelp(){
+  reminder.textContent=o.current()
+  reminder.hidden=!reminder.textContent
+  if(card.dataset.page==='controls')blurb.textContent=t.controlsHelp+'\n\n'+o.help()
+ }
+ controls.append(bind(sensitivity,1),toggle('hints',hintLabels[o.lang]??hintLabels.en))
  if(o.phone){
   const phone=o.phone,words=phone.words
   const label=add(controls,'label','cr-row',words.motion)
@@ -170,6 +182,7 @@ export function stageMenu(overlay:HTMLElement,o:Options,preferences:ReturnType<t
   demo.hidden=key!=='access';prop.hidden=key==='access'||key==='controls'
   prop.style.backgroundPosition=(id%4*100/3)+'% '+(Math.floor(id/4)*100/3)+'%'
   card.dataset.page=key
+  if(key==='controls')refreshHelp()
  }
  for(const [i,{button,page}] of panes.entries()){
   button.onclick=()=>show(i)
@@ -194,4 +207,5 @@ export function stageMenu(overlay:HTMLElement,o:Options,preferences:ReturnType<t
   }
  }
  show(0)
+ return refreshHelp
 }

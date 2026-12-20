@@ -543,9 +543,11 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
     const clue=can?target:arrow(guide[0],guide[1])+'  '+target+' · '+Math.ceil(d)+' '+text.metre
     if(i>=0){
       const o=letters[i]!
-      o.flame.material.opacity=w.reduced?.74:.74+.08*Math.sin(f.time*3)
+      const calling=i===0&&count===0&&!can
+      o.flame.material.opacity=w.reduced?(calling?.95:.74):calling?.83+.15*Math.sin(f.time*3):.74+.08*Math.sin(f.time*3)
     }
     ember.position.set(x,2,z+.34)
+    ember.intensity=i===0&&count===0&&!can?6.6:3.8
     const prompt=can?(i===-1?text.start:text.read):''
     const danger=hit.warning?'   ◈ '+hit.warning:hit.near>.44?'   ◈ '+Math.ceil(hit.d)+' '+text.metre+(hit.beam?' ❄':''):''
     if(radio(f,can,danger))return hit.near
@@ -556,6 +558,7 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
     }
     const phase=form()
     const notice=elapsed<changeUntil?'\n'+cues[phase-1]:''
+    if(hit.warning||notice||prompt)extra=''
     w.hud((phase?numerals[phase]+'   /   ':'')+text.pages+' 0'+count+' / 08'+danger,clue+extra+notice,prompt||climbway.prompt())
     if(can&&f.pressed){
       if(i===-1)stageTo('drive')
