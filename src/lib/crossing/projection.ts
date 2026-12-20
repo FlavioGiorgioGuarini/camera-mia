@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {base} from '../base'
 import {ascension,reversalShot} from './ascension'
+import {gatePress,gateShot} from './cinema-press'
 import {release} from './scene-release'
 import {recital} from './recitals'
 
@@ -53,8 +54,11 @@ export async function projection(key:string,index:number,reduced:boolean,mild:bo
    }else{
     const {usher}=await import('./cinema-usher')
     const m=usher(group,false,{mild,reduced})
+    const press=gatePress(scene,0,1,reduced,mild)
+    dispose.push(press.dispose)
     tag=20;host=m.spine;height=2.34;range=9.4
     play=(t,u,a,c,dt)=>{
+     press.pose(phase,t,c.growth,1,a,a*.42,c.body)
      m.animate(t,dt,0,6,a,1.6);m.metamorph(4,t,1,a,a*.47,0,c.body)
      m.eye.visible=false
     }
@@ -113,14 +117,15 @@ export async function projection(key:string,index:number,reduced:boolean,mild:bo
   let last=0
   function frame(t:number){
    const u=Math.min(1,t/seconds)
-   const cut=reversalShot(tag,phase,u,reduced)
+   const gate=family==='usher'?gateShot(phase,u,reduced,mild,1):undefined
+   const cut=gate??reversalShot(tag,phase,u,reduced)
    const impact=Math.sin(Math.PI*T.MathUtils.smoothstep(t,seconds*.74,seconds+1.14))**2
    const power=reduced?.23*impact:impact
    pose(t,u,power,cut,Math.min(.1,Math.max(1/120,t-last)))
    last=t
    const drift=reduced?0:Math.sin(.36*t+id)*.13
    const az=bearing+drift+cut.pan
-   const d=range*(1+.075*index-.18*power)
+   const d=range*(1+.075*index-.18*power)*(gate?.dolly??1)
    camera.position.set(d*Math.sin(az),height+d*(.05+cut.tilt*.28),d*Math.cos(az))
    camera.lookAt(0,height+cut.lift*.38,0)
    camera.rotateZ(cut.roll*.68)

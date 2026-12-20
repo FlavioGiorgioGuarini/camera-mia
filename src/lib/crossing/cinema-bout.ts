@@ -29,7 +29,8 @@ export function bout(w:World){
  const sound=duelAudio(w.audio)
  const ui=w.ui
  let prop:ReturnType<typeof shotgun>|undefined
- let stage:((state:DuelFrame)=>void)|undefined
+ let stage:((state:DuelFrame,playhead:number)=>void)|undefined
+ let cursor=0,lastAudio:number|undefined
  const objective=()=>room<17?number(room)+'    '+encounters[room][0]:usher+'   /   '+encounters[room][0]
  let arena:ReturnType<typeof negative>|undefined
  let score:ReturnType<typeof encore>|undefined
@@ -41,7 +42,7 @@ export function bout(w:World){
  const left={label:'◀ '+dodge,run:act(-1)},right={label:dodge+' ▶',run:act(1)}
  const defend=[left,{label:block,run:act(0)},right]
  const punish=[left,{label:cut,run:act(0)},right]
- function enter(id:number,film:string,round:number,save:(n:number)=>void,render?:(state:DuelFrame)=>void){
+ function enter(id:number,film:string,round:number,save:(n:number)=>void,render?:(state:DuelFrame,playhead:number)=>void){
   room=id;title=film;held=live=0;input=undefined;awarded=silenced=false
   if(ui&&!css){
    css=document.createElement('style');css.textContent=style;ui.append(css)
@@ -77,6 +78,7 @@ export function bout(w:World){
   if(!silenced&&(phase==='hush'||extra)){silenced=true;w.music('')}
   if(extra>live){
    score?.dispose()
+   cursor=0;lastAudio=undefined
    live=extra
    score=w.audio&&encore(w.audio,'cinema',Math.min(room,17),extra-1)
    w.form?.(bossKey,extra-1)
@@ -108,12 +110,21 @@ export function bout(w:World){
    while(bar.children.length<cells)bar.append(document.createElement('i'))
    for(let i=0;i<cells;i++)bar.children[i].classList.toggle('cr-spent',i<spent)
   }
-  if(stage)stage(state)
+  if(stage){
+   if(extra){
+    const ctx=w.audio?.ctx
+    const stamp=ctx?.state==='running'?ctx.currentTime:undefined
+    if(stamp===undefined)cursor+=Math.max(0,Math.min(.1,f.mediaDt??f.dt))
+    else if(lastAudio!==undefined)cursor+=Math.max(0,stamp-lastAudio)
+    lastAudio=stamp
+   }
+   stage(state,cursor)
+  }
   else arena?.frame(state,w.camera,w.reduced,w.mild)
   prop?.frame(w.camera,state,w.reduced,w.mild)
   return false
  }
- function pause(){input=undefined;held=0;sound.silence();score?.pause()}
+ function pause(){input=undefined;held=0;lastAudio=undefined;sound.silence();score?.pause()}
  function leave(){
   if(!step)return
   score?.dispose();score=undefined

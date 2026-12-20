@@ -11,7 +11,8 @@ import {route,thresholds,encounters,phrasesFor,type DuelFrame} from './cinema-du
 import {bout} from './cinema-bout'
 import {foley} from './cinema-foley'
 import {foyer} from './cinema-foyer'
-import {ascension,reversalShot} from './ascension'
+import {ascension} from './ascension'
+import {gatePress,gateShot} from './cinema-press'
 import {usher} from './cinema-usher'
 import * as T from 'three'
 import type {Factory,Frame} from './api'
@@ -79,6 +80,11 @@ export const create:Factory=(w,resume)=>{
   const hunter=usher(hall.p,w.high,w)
   const wolf=hunter.body,eye=hunter.eye
   let anatomy:ReturnType<typeof ascension>|undefined
+  let press:ReturnType<typeof gatePress>|undefined
+  function clearHunt(){
+    press?.dispose();press=undefined
+    anatomy?.dispose();anatomy=undefined
+  }
   const ballistic=new T.Vector3(),victim=new T.Vector3()
   const main=new T.DirectionalLight(0xffe6c6,1.38)
   main.position.set(-5,8,2)
@@ -120,15 +126,16 @@ export const create:Factory=(w,resume)=>{
   }
   // A cut back into the real corridor. Camera and actor always fit between
   // the lateral walls, including the last encounter 7 m from the exit.
-  function stalk(frame:DuelFrame){
+  function stalk(frame:DuelFrame,playhead:number){
     const {phase:p,fraction:u,time,expected}=frame
     const n=defeated+1
     const reveal=p==='intro'?ease((u-.11)/.66):1
     const attack=p==='wind'||p==='strike'
-    const draw=p==='wind'?ease(u):p==='strike'?1-ease(u*2.7):0,slash=p==='strike'?u:0
+    const feint=frame.hesitation&&!w.reduced?.27*sin(PI*ease((u-.24)/.44)):0
+    const draw=p==='wind'?ease(u)*(1-feint):p==='strike'?1-ease(u*2.7):0,slash=p==='strike'?u:0
     const blocked=p==='strike'&&frame.success&&expected===0
     const rebound=blocked?sin(PI*ease((u-.46)/.54)):0
-    const event=p==='evolve'?reversalShot(20,frame.extra,u,w.reduced):undefined
+    const event=p==='evolve'?gateShot(frame.extra,u,w.reduced,w.mild,w.cycle??0):undefined
     const hit=p==='cut'?1-u:.62*rebound,death=p==='death'||p==='hush'?u:event?.body??0
     const motion=w.reduced?0:w.mild?.42:1
     const drift=(1-reveal)*motion,impact=sin(PI*slash)
@@ -143,13 +150,15 @@ export const create:Factory=(w,resume)=>{
     // On a miss he closes the gap, jaws open. Ease out to the exact
     // starting eyeline before the next cue. No rush in reduced motion.
     const rush=p==='miss'?sin(PI*ease(u))**2:0
-    const z=center+distance*(1-(1-framing)*drift+.08*death*motion)-.28*impact*motion
+    const z=center+distance*(1-(1-framing)*drift+.08*death*motion)*(event?.dolly??1)-.28*impact*motion
     const lunge=attack&&frame.weapon==='iris'?.16:.56+.12*n
     wolf.position.set(-expected*.39*draw,0,center-1.6*drift+motion*(impact*lunge-hit*.5+Math.max(0,distance-2.25)*rush))
     wolf.rotation.y=atan2(x-wolf.position.x,z-wolf.position.z)*.76
     hunter.animate(time,0,0,6-4.3*rush*motion,draw,hit?1-hit:1.6)
     hunter.metamorph(n,time,reveal,draw,slash,hit,death,attack?frame:undefined,z-wolf.position.z)
     if(frame.extra){
+      press??=gatePress(hall.p,center,w.cycle??0,w.reduced,w.mild)
+      press.pose(frame.extra,playhead,event?.growth??frame.extra,attack?-expected:0,draw,impact,death)
       anatomy??=ascension(hunter.spine,'usher',defeated,w.cycle,w.high,w.reduced)
       anatomy.tick(time,event?.growth??frame.extra,draw,impact,hit,death,-expected)
     }
@@ -161,7 +170,7 @@ export const create:Factory=(w,resume)=>{
     const h=1.56+(event?.tilt??0)+([0,.42,2.4,3.98,3.17][n]-1.56)*drift+.78*death*motion
     camera.position.set(x,h,z)
     camera.lookAt(-.31*tilt,1.98+([0,1.87,2.18,2.83,3.16][n]-1.98)*drift-.81*death,center+(wolf.position.z-center)*rush)
-    camera.rotateZ(.09*tilt+.031*motion*(hit-expected*impact))
+    camera.rotateZ(.09*tilt+.031*motion*(hit-expected*impact)+(event?.roll??0))
     hall.lamp.position.set(-1.3,3.98,center+2.35)
     hall.lamp.intensity=25+12*draw+17*hit+4*n+11*rush*motion+33*(event?.spill??0)
     hall.lamp.position.z+=rush*(wolf.position.z-center)
@@ -243,7 +252,7 @@ export const create:Factory=(w,resume)=>{
     contest.enter(room,roomName(room),round,n=>save(doorZ(room),undefined,n))
   }
   function victory(){
-    anatomy?.dispose();anatomy=undefined
+    clearHunt()
     contest.leave()
     if(mainFight){
       const z=doorZ(cleared-1)
@@ -486,7 +495,7 @@ export const create:Factory=(w,resume)=>{
     night.animate(0,0,view.open,0)
     w.audio?.aperture?.(view.open)
   }
-  return {ready:night?.start()??Promise.resolve([]),pause:contest.pause,dispose(){anatomy?.dispose();closeClub();contest.dispose();theatreSound?.silence();reel?.silence()},tick(f:Frame){
+  return {ready:night?.start()??Promise.resolve([]),pause:contest.pause,dispose(){clearHunt();closeClub();contest.dispose();theatreSound?.silence();reel?.silence()},tick(f:Frame){
     since+=phase==='threshold'?(f.mediaDt??f.dt):f.dt
     const skip=f.skip||w.reduced
     switch(phase){
