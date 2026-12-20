@@ -48,10 +48,23 @@ try{
        if(sent){out.enqueue(chunk);return}
        if(!chunk.length)return
        sent=true
-       out.enqueue(chunk.subarray(0,5))
+       out.enqueue(chunk.subarray(0,1))
        window.modelPending=true
+       // Software rendering can take longer than the 18 s stall timeout.
+       // Model a slow but progressing response. Keep the GLB header
+       // incomplete until the foreground reader has taken ownership.
+       let offset=1
+       while(offset<Math.min(chunk.length,11)){
+        let timer
+        const next=new Promise(resolve=>{timer=setTimeout(()=>resolve(true),5000)})
+        const waiting=await Promise.race([gate,next])
+        clearTimeout(timer)
+        if(!waiting)break
+        out.enqueue(chunk.subarray(offset,offset+1))
+        offset++
+       }
        await gate
-       if(chunk.length>5)out.enqueue(chunk.subarray(5))
+       if(chunk.length>offset)out.enqueue(chunk.subarray(offset))
       }
      }))
      const pending=new Response(stream,response)
