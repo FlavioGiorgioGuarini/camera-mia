@@ -6,7 +6,7 @@ import {receivers,stageShadows} from './theatre-boards.ts'
 import {actionAt,bowed,carved,grand,neckBack,noteZ,pit,podium,stand,wind,rise,stringX,stringZ,wireRadius,
  windFinish,fluteLip,lipDepth,mouthCup,buttons,drumScale,headHeight,feltRadius,stickLength,
  tripod,kettleFeet,pianoX,pianoZ,pianoFeet} from './theatre-instruments.ts'
-import {codaStart,pianoNote,quarter} from './theatre-score.ts'
+import {codaStart,lidCue,pianoNote,quarter} from './theatre-score.ts'
 import {standFinish} from './theatre-stand.ts'
 import {flavioMark,type TheatreCue} from './theatre-cues.ts'
 import {flavioPortrait,portraitEyes,portraitSkin,readerEyes,readerHead,speakingFace} from './theatre-portrait.ts'
@@ -848,7 +848,8 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
  }
  const occupied=seats.count
  podium(stage,polished)
- const piano=grand(stage,high)
+ const keyShadows=new T.Vector2(2,2)
+ const piano=grand(stage,high,keyShadows)
  const shells=batch('Vestiti di scena',concertCoat(high),n)
  const tailcoat=batch('Frac',tails(high),1)
  const wand=batch('Direzione · presa',baton(high,skins[2]),1)
@@ -947,18 +948,24 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
   bend.addScaledVector(axis,-bend.dot(axis)).normalize()
   elbow.lerpVectors(shoulder,wrist,.495).addScaledVector(bend,Math.sqrt(Math.max(.001,.309**2-.25*reach**2)))
  }
- function arm(space:T.Matrix4,s:number,y:number,z:number,skin:number,palm:number,near:boolean,turn=0,gripped=false,lead=false,roll=.087){
+ function sleeves(space:T.Matrix4,s:number,y:number,z:number,lead:boolean,keyboard=false){
   shoulder.set(s*.192,y,z)
   if(lead)shoulder.applyMatrix4(pivot)
   bendArm(s)
   bone(cloth,space,shoulder,elbow,.072)
-  bone(cuffs,space,elbow,wrist,.064)
-  if(!gripped)place(near?fingers[s<0?0:1]:hands,space,wrist.x,wrist.y,wrist.z,palm,turn,s*roll+(!near&&s<0?PI:0),1,1,1,skin)
+  // The keyboard target is the palm centre. Stop the shirt at the heel
+  // without moving the fingertips off the hinged keys.
+  bone(cuffs,space,elbow,keyboard?tip.lerpVectors(wrist,elbow,.106):wrist,.064)
+ }
+ function arm(space:T.Matrix4,s:number,y:number,z:number,skin:number,palm:number,near:boolean,turn=0,gripped=false,lead=false){
+  sleeves(space,s,y,z,lead)
+  if(!gripped)place(near?fingers[s<0?0:1]:hands,space,wrist.x,wrist.y,wrist.z,palm,turn,s*.087+(!near&&s<0?PI:0),1,1,1,skin)
  }
  let previousCast:boolean|undefined
  return (seconds:number,phase:string,age:number,visible:boolean,cue?:TheatreCue,voice=0,view?:T.Frustum,timbre=0)=>{
   flavio(cue,age,voice,timbre)
   cast.visible=visible
+  if(!visible)keyShadows.set(2,2)
   seats.count=visible?occupied:empty
   pins.count=visible?bare:racks
   const returning=phase==='resolve'
@@ -968,7 +975,7 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
   const time=phase==='concert'?seconds:age
   const hit=beat%1
   const press=playing?(beat>=19&&beat<20||beat>=24?1:1-ease(hit,.38,.72)):0
-  const show=phase==='concert'?ease(seconds,13.2,14.37):frozen?1:0
+  const show=phase==='concert'?ease(seconds,lidCue,14.37):frozen?1:0
   piano(beat,press,show,reduced?0:time,alarm&&age>=37.5)
   // All animated instances use the same world-space pit volume. Their
   // poses are absolute, so no simulation step is needed while out of view.
@@ -1271,7 +1278,10 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
       // The rolled hand's pad is 6.9 mm inward and 70.4 mm below the wrist.
       // This point, forward of the sharps, travels 6.3 mm on the hinged ivory.
       wrist.set(x+(target-x)*ease(hit,.72,.965)+s*.0069,.82142+.014*lift-(strike?.0063*press:0),.455)
-      arm(space,s,.925+h,forward,skins[style],.27,true,-s*.13,false,false,.6-.37*lift)
+      const side=s<0?0:1
+      keyShadows.setComponent(side,-wrist.x)
+      sleeves(space,s,.925+h,forward,false,true)
+      place(fingers[side],space,wrist.x,wrist.y,wrist.z,.27,-s*.13,s*(.6-.37*lift),1,1,1,skins[style])
       continue
      }else if(drum){
       const distance=beat-(returning?22:s<0?16:18.5)

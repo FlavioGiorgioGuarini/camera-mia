@@ -4,6 +4,7 @@ import {annex} from './theatre-map.ts'
 // La ventitreesima battuta · five measures, four beats each. The keyboard and
 // the camera read the same transport as the orchestra, even with sound off.
 export const quarter=60/80
+export const lidCue=13.2
 const motif=[38,45,52,53],answer=[65,64,50,57,62]
 export const pianoNote=(beat:number)=>beat<20?motif[Math.floor(beat)%4]+(beat>=4?12:0):answer[Math.min(4,Math.floor(beat)-20)]
 export const codaStart=8

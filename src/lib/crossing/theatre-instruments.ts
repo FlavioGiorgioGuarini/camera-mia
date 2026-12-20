@@ -312,7 +312,32 @@ function pianoCase(body:Plate){
  }
  return new T.Mesh(g,mat)
 }
-export function grand(parent:T.Group,high:boolean){
+// One keyboard draw. Evaluate the joint in unit key space and the two
+// soft contact shadows in metres, after the individual key has pivoted.
+function keyFinish(hands:T.Vector2){
+ const mat=new T.MeshStandardMaterial({roughness:.32})
+ mat.onBeforeCompile=shader=>{
+  shader.uniforms.palmZ={value:hands}
+  const varyings='varying vec4 vKey;\n'
+  shader.vertexShader=varyings+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   vKey=vec4(position.z,instanceMatrix[2].z,(instanceMatrix*vec4(position,1.)).xz);
+  `)
+  shader.fragmentShader='uniform vec2 palmZ;\n'+varyings+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   float footprint=fwidth(vKey.x);
+   float joint=smoothstep(.419,.498,abs(vKey.x))*(1.-smoothstep(.07,.38,footprint));
+   vec2 dz=abs(vec2(vKey.w)-palmZ);
+   vec2 offset=vec2(vKey.z-.034,min(dz.x,dz.y))/vec2(.107,.084);
+   float contact=1.-smoothstep(.015,1.,dot(offset,offset));
+   float ivory=step(.02,vKey.y);
+   float rear=smoothstep(.073,.25,vKey.z);
+   outgoingLight*=mix(1.34,.83-.22*rear,ivory)*(1.-.61*joint)*(1.-.57*contact);
+   #include <opaque_fragment>
+  `)
+ }
+ return mat
+}
+export function grand(parent:T.Group,high:boolean,hands:T.Vector2){
  const body=new Plate(),path=new T.Shape(),origin=new T.Group()
  origin.name='Pianoforte · lacca nera'
  origin.position.set(pianoX,pit,pianoZ);parent.add(origin)
@@ -378,7 +403,7 @@ export function grand(parent:T.Group,high:boolean){
  angled.rotateX(PI/2).translate(0,0,.716).rotateX(-1.06).translate(0,lid,-.716)
  body.tube([.24,lid,-.72],[2.28,lid,-.72],.008,glint)
  body.cable([[.23,.995,.716],[.78,.995,.716],[1.12,.995,.621],[1.62,.995,.327],[2.29,.995,.222]],.008,glint)
- const keyboard=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.27}),88)
+ const keyboard=new T.InstancedMesh(new T.BoxGeometry(),keyFinish(hands),88)
  const ivory=new T.Object3D(),color=new T.Color()
  const strike=(midi:number,down:number)=>{
   const white=naturals.includes(midi%12)

@@ -3,6 +3,8 @@ import * as T from 'three'
 import {theatrePlayers} from '../src/lib/crossing/theatre-players.ts'
 import {noteZ} from '../src/lib/crossing/theatre-instruments.ts'
 import {quarter,pianoNote,codaStart} from '../src/lib/crossing/theatre-score.ts'
+import {theatreCamera} from '../src/lib/crossing/theatre-camera.ts'
+import {viewport} from '../src/lib/crossing/viewport.ts'
 
 const keyMatrix=(keys,note)=>{
  const m=new T.Matrix4()
@@ -47,6 +49,10 @@ for(const high of [false,true])for(const reduced of [false,true]){
  }
  const hands=[]
  scene.traverse(m=>{if(m.name==='Diteggiatura')hands.push(m)})
+ const finishShader={...T.ShaderLib.standard,uniforms:{}}
+ keys.material.onBeforeCompile(finishShader)
+ const shadows=finishShader.uniforms.palmZ.value
+ const cuffs=scene.getObjectByName('Polsini'),sleeve=new T.Matrix4()
  const m=new T.Matrix4(),point=new T.Vector3(),tip=new T.Vector3()
  for(let beat=0;beat<25;beat++)for(const fraction of [.08,.32,.55,.72,.83,.951]){
   const t=beat+fraction,version=keys.instanceMatrix.version
@@ -66,6 +72,11 @@ for(const high of [false,true])for(const reduced of [false,true]){
    hand.getMatrixAt(i,m)
    if(Math.abs(m.elements[12]-piano.position.x)>.1)continue
    found++
+   const side=hands.indexOf(hand)
+   assert(Math.abs(shadows.getComponent(side)+piano.position.z-m.elements[14])<1e-6)
+   cuffs.getMatrixAt(6+side,sleeve)
+   const setback=at(sleeve,0,.506).distanceTo(at(m,0))
+   assert(setback>.027&&setback<.033,'shirt must end at the heel of the palm')
    const vertices=hand.geometry.attributes.position
    for(let j=0;j<vertices.count;j++){
     point.fromBufferAttribute(vertices,j).applyMatrix4(m).sub(piano.position)
@@ -81,6 +92,30 @@ for(const high of [false,true])for(const reduced of [false,true]){
    assert(Math.abs(tip.x)<.5)
   }
  }
+ // Both attacks, the release and the change of register. A projected
+ // point alone would not detect a cuff hiding a hand or an intervening lid.
+ if(!reduced)for(const size of [[320,960],[390,844],[874,402],[768,1024],[1440,900]]){
+  const camera=viewport().create(...size)
+  for(const time of [12,12.39,12.725,12.75,13.19]){
+   render(time,'concert',time,true)
+   scene.updateMatrixWorld(true)
+   theatreCamera({camera,reduced},'concert',time)
+   camera.updateMatrixWorld()
+   function visible(target,mesh,id){
+    const q=target.clone().project(camera)
+    assert(Math.max(Math.abs(q.x),Math.abs(q.y))<.9&&Math.abs(q.z)<1)
+    const ray=new T.Raycaster(camera.position,target.sub(camera.position).normalize())
+    const hit=ray.intersectObjects([cuffs,...hands,piano],true).find(h=>h.object.visible)
+    assert(hit?.object===mesh&&hit.instanceId===id,'obstruction at '+time+' / '+size)
+   }
+   const note=pianoNote(time/quarter)
+   visible(at(keyMatrix(keys,note),-.12,.5).add(piano.position),keys,note-21)
+   for(const hand of hands)for(let i=0;i<hand.count;i++){
+    hand.getMatrixAt(i,m)
+    if(Math.abs(m.elements[12]-piano.position.x)<.1)visible(at(m,0).add(new T.Vector3(.048,-.039,0)),hand,i)
+   }
+  }
+ }
  render(0,'stand',1,true)
  assert(cipher.visible&&!timer.visible)
  const pos=cipher.position.clone()
@@ -91,6 +126,7 @@ for(const high of [false,true])for(const reduced of [false,true]){
  const depth=p=>(p.z+.716)*Math.sin(1.06)-(p.y-.984)*Math.cos(1.06)
  assert(depth(timer.position)>.06&&depth(cipher.position)>.06)
  render(0,'tour',0,false)
+ assert(shadows.toArray().every(z=>Math.abs(z)>1),'empty stage keeps hand shadows')
  assert(!timer.visible&&!cipher.visible)
  for(let midi=21;midi<=108;midi++)assert(keyMatrix(keys,midi).equals(rest[midi]))
 }

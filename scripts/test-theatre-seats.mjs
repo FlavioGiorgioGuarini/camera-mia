@@ -2,10 +2,32 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {theatreAudience} from '../src/lib/crossing/theatre-audience.ts'
 import {upholstery} from '../src/lib/crossing/theatre-ornaments.ts'
-import {seats} from '../src/lib/crossing/theatre-map.ts'
+import {seats,seatX} from '../src/lib/crossing/theatre-map.ts'
+import {theatreCamera} from '../src/lib/crossing/theatre-camera.ts'
+import {viewport} from '../src/lib/crossing/viewport.ts'
 
 const count=seats.reduce((k,row)=>k+row.n*2,0)
 const V=(...xyz)=>new T.Vector3(...xyz)
+// At the opening downbeat both files of readers should frame the
+// conductor. A held wide shot must remain identical through the last bar.
+for(const size of [[320,960],[390,844],[874,402],[768,1024],[1440,900]])for(const reduced of [false,true]){
+ const camera=viewport().create(...size)
+ let held
+ for(const t of reduced?[0,3,6,9,11.25,12,13.2,14.95]:[0,.75,1.5,2.25,2.999]){
+  theatreCamera({camera,reduced},'concert',t)
+  camera.updateMatrixWorld()
+  const conductor=V(0,2.87,-14.35).project(camera)
+  assert(Math.abs(conductor.x)<.04&&Math.abs(conductor.y)<.3)
+  for(const side of [-1,1])for(const {z} of seats.slice(0,2)){
+   const head=V(side*seatX(0),1.25,z).project(camera)
+   assert(side*head.x>0&&Math.abs(head.x)<.95&&head.y>-.85&&head.y<conductor.y-.1)
+  }
+  if(reduced){
+   held??=camera.matrixWorld.clone()
+   assert(camera.matrixWorld.equals(held))
+  }
+ }
+}
 for(const high of [false,true]){
  const scene=new T.Scene(),show=theatreAudience(scene,high)
  const house=scene.getObjectByName('IX · Platea')
