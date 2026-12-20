@@ -64,7 +64,10 @@ try{
   const saves=await page.evaluate(()=>window.cableProbe.platform)
   assert.deepEqual(saves,[{area:'vault',food:7,meters:504,count:12,bells:3,cups:0,hp:869,encore:true}])
   await page.reload({waitUntil:'domcontentloaded'})
-  await page.locator('#card[open] .primary').click()
+  // cm-retry is consumed on first entry. On an ordinary #domain-2 reload
+  // the primary button starts a new visit, so select Continue for slot 02.
+  await page.locator('#card[open] button').filter({hasText:/· 02$/}).click()
+  await page.locator('.cr-objective').filter({hasText:'12/12'}).waitFor({timeout:20000})
  }
  await use.waitFor()
  assert.equal(await detail.textContent(),still?'Afferra la maniglia del cavo':'Grab the zipline handle')
