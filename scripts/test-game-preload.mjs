@@ -73,8 +73,15 @@ for(const file of ['orbit/booth106.glb','guest/dog.glb','guest/shrk.glb']){
 }
 const course=await capture({chapter:6,data:{stage:7}})
 assert(!course.some(u=>/booth106|guest\/.+\.glb/.test(u)),'late Mars save should skip the concert models')
-const vault=await capture(2,{chapter:2,data:{area:'vault'}})
-assert(vault.indexOf('crossing/rome-horse.glb')<vault.indexOf(queue[0]))
+const entrance={chapter:2,data:{area:'vault',count:0}}
+const cameo=['crossing/rome-horse.glb','crossing/rome-encore.mp3']
+const vault=await capture(entrance)
+assert.deepEqual(vault.slice(1,3),cameo)
+assert(!vault.includes('crossing/store.mp3'))
+for(const files of [await capture(2,entrance),await capture({chapter:2,data:{area:'vault',count:1}}),
+ await capture({chapter:2,data:{area:'vault',encore:true}}),await capture({chapter:2,data:{area:'roof'}})]){
+ assert(!files.some(url=>cameo.includes(url)),'only warm an unseen entrance from the room')
+}
 for(const files of [ny,room,playing,vault]){
  assert.equal(new Set(files).size,files.length)
  for(const file of files)assert(statSync('public/'+file).size>0,file)
@@ -162,10 +169,11 @@ net.type='wifi'
  delete globalThis.window
  console.log('PASS · scene preload stops between a cancelled GET and pagehide')
 }
-for(const [chapter,files] of [
+for(const [chapter,files,data] of [
  [0,['crossing/sea.mp3']],
  [1,['crossing/forest.mp3','crossing/night/unwired.glb','crossing/night/grain.webp','crossing/night/slender-web.glb.gz']],
  [2,['crossing/store.mp3','crossing/garage/keypad-panel.glb','crossing/garage/giudizio.mp3']],
+ [2,cameo,entrance.data],
  [3,['crossing/gianluca-dance.png']],
  [5,['crossing/fold.mp3']],
  [6,['crossing/alien-voice.mp3','crossing/descent.mp3','guest/take1.mp3','guest/take2.mp3','orbit/booth106.glb','guest/dog.glb','guest/shrk.glb']],
@@ -173,18 +181,21 @@ for(const [chapter,files] of [
  [8,['crossing/adriatic.mp3','crossing/oldtown.mp3']],
  [9,['crossing/curtain.mp3']]
 ]){
- const {warmGame}=await import('../src/lib/crossing/game-preload.ts?case=opening-'+chapter)
+ const {warmGame}=await import('../src/lib/crossing/game-preload.ts?case=opening-'+chapter+'-'+(data?.area||'start'))
  const owner=new AbortController(),player=new AbortController()
  const requests=[]
- const prefix=chapter?'/cast-'+chapter+'-en-':'/sea-en-'
- globalThis.localStorage={getItem:k=>k==='cm.crossing.1'?JSON.stringify({chapter}):null}
+ // The English bank for Rome is already claimed by the shop case. Use
+ // another real dub to keep the foreground deduplication active.
+ const language=data?.area==='vault'?'es':'en'
+ const prefix=chapter?'/cast-'+chapter+'-'+language+'-':'/sea-en-'
+ globalThis.localStorage={getItem:k=>k==='cm.crossing.1'?JSON.stringify({chapter,data}):null}
  globalThis.fetch=async url=>{
   requests.push(url)
   const cacheable=files.includes(url.slice(root.length))||url.includes(prefix)||url.endsWith('/nova.mp3')
   return new Response('body for '+url,{headers:{'Cache-Control':cacheable?'max-age=600':'no-store'}})
  }
  try{
-  await warmGame(owner.signal,'en')
+  await warmGame(owner.signal,language)
   const bank=requests.find(u=>u.includes(prefix))
   assert(bank,prefix)
   for(const url of [bank,...files.map(n=>root+n)]){

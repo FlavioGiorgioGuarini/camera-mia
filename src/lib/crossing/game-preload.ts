@@ -29,7 +29,9 @@ const flight=['godzilla.glb','liberty.glb','roar.wav','prison-song.mp3'].map(fil
 // a single image, mesh or audio buffer while the portfolio is on screen.
 function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
  const {chapter:first,data}=visit
- const area=(data as {area?:unknown}|undefined)?.area
+ const saved=data as {area?:unknown;count?:unknown;encore?:unknown}|undefined
+ const area=saved?.area
+ const cameo=['crossing/rome-horse.glb','crossing/rome-encore.mp3']
  const shopping=first===2&&area!=='street'&&area!=='vault'&&area!=='roof'
  const start=[first,first+1]
  const order=[...new Set([...start,...chapters.map((_,id)=>id)])]
@@ -55,7 +57,12 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
   garage()
  }else if(first===2){
   audio('sotto-la-dodicesima-arcata')
-  if(area==='vault')add('crossing/rome-horse.glb','crossing/rome-encore.mp3')
+  // A direct resume starts these two reads in the foreground. Only the
+  // room needs a speculative handoff, and only before the first pickup.
+  if(area==='vault'&&!playing&&saved?.encore!==true&&!saved?.count){
+   add(...cameo)
+   for(const file of cameo)entry.add(file)
+  }
   add(...club)
  }
  for(const id of order){
@@ -78,11 +85,11 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
     audio('drive','chase','rupture')
     break
    case 2:
-    if(!active)opening(...tracks('store','garage/giudizio'))
+    if(!active&&(first!==2||shopping))opening(...tracks('store','garage/giudizio'))
     if(first!==2||shopping)garage()
     if(shopping)opening('crossing/garage/keypad-panel.glb')
     audio('rome','sotto-la-dodicesima-arcata','legion-reply','escape')
-    add('crossing/rome-horse.glb','crossing/rome-encore.mp3')
+    if(first!==2||shopping||area==='street')add(...cameo)
     break
    case 3:
     if(!active){

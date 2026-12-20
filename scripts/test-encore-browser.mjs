@@ -11,7 +11,7 @@ try{
  page.on('pageerror',err=>issues.push(err.message))
  page.on('console',m=>{if(/GL_INVALID|WebGL: INVALID|Shader Error|context lost|Porta XII (guest|audio)/.test(m.text()))issues.push(m.text())})
  const hits=[]
- page.on('response',r=>{if(/rome-(horse|encore)\./.test(r.url())&&r.ok())hits.push(r.url())})
+ page.on('response',r=>{if(/rome-(horse|encore)\./.test(r.url())&&r.ok())hits.push(new URL(r.url()).pathname.split('/').pop())})
  await page.addInitScript(()=>{
   localStorage.setItem('cm.graphics.1','low')
   if(!localStorage.getItem('cm.crossing.1'))localStorage.setItem('cm.crossing.1',JSON.stringify({chapter:2,data:{area:'vault',food:7,meters:10,count:0,bells:3}}))
@@ -31,7 +31,7 @@ try{
  await page.keyboard.down('ArrowLeft')
  await page.waitForFunction(()=>window.encore.length===1)
  await page.keyboard.up('ArrowLeft')
- assert.equal(hits.length,2)
+ assert.deepEqual(hits.sort(),['rome-encore.mp3','rome-horse.glb'])
  await page.waitForTimeout(2060)
  await shot(page,'Encore')
  await page.keyboard.press('KeyP')

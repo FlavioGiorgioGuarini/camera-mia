@@ -236,6 +236,8 @@ export const create:Factory=(w,raw)=>{
   }
   function* opening(){
     prepareCar()
+    // Take the room's transfer before spending several frames building the arena.
+    if(area==='vault'&&!count)cameo.prime()
     if(area==='store'){
       lift=garage(w,main,build,select,{ready:prepared,cancel:cancelScore},{
         unlocked:garageUnlocked,
@@ -303,7 +305,7 @@ export const create:Factory=(w,raw)=>{
     }else{
       const track=area==='street'?riding:passage
       pos.copy(track.point(s));w.yaw=track.heading(s)
-      if(area==='vault'&&!count)cameo.prime()
+      if(fresh&&area==='vault'&&!count)cameo.prime()
       if(area==='vault'&&count>=10)reply.prime()
       if(area==='vault'&&count)guard!.start(Math.max(7.5,s-15))
       checkpointAt=Math.floor(s/385)*385
