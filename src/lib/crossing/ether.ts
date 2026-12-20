@@ -27,8 +27,9 @@ export const create:Factory=(w,resume)=>{
   const space=buildSpace(w,points)
   const pages=points.slice(0,17).map((point,id)=>folio(scene,id,point,w.high))
   const suit=pressureSuit(w,t)
-  const gate=transit(w,portal),foley=etherFoley(w)
-  let guide=false,reading=-1,bookEdge=false,aim=0,flight=-1
+  const gate=transit(w,portal,space.field),foley=etherFoley(w)
+  w.guiding=false
+  let reading=-1,bookEdge=false,aim=0,flight=-1
   function display(id:number){
     reading=id;suit.read(id)
     w.ui?.toggleAttribute('data-folio',id>=0)
@@ -64,19 +65,19 @@ export const create:Factory=(w,resume)=>{
     return {yaw,pitch,d:line.length()}
   }
   function approach(f:Frame){
-    const dt=f.dt
-    if(guide&&(f.forward||f.right||Math.abs(lastYaw-w.yaw)+Math.abs(lastPitch-w.pitch)>.0005)){
-      guide=false;velocity.set(0,0,0)
+    const dt=f.dt,stopping=w.guiding&&f.pressed
+    if(w.guiding&&(f.forward||f.right||Math.abs(lastYaw-w.yaw)+Math.abs(lastPitch-w.pitch)>.0005)){
+      w.guiding=false;velocity.set(0,0,0)
     }
-    if(!guide)aim=nearest()
+    if(!w.guiding)aim=nearest()
     const {d,yaw,pitch}=lookAt(aim)
-    if(guide){
+    if(w.guiding){
       const blend=1-exp(-dt*(w.reduced?11:6.3))
       w.yaw+=yaw*blend;w.pitch+=pitch*blend
       const clearance=aim===17?3.16:1.89
       const travel=Math.min(Math.max(0,d-clearance),dt*8.15,Math.max(0,d-clearance)*(1-exp(-dt*5.7)))
       pos.addScaledVector(line.normalize(),travel)
-      if(d-clearance<.06&&Math.abs(yaw)+Math.abs(pitch)<.1)guide=false
+      if(d-clearance<.06&&Math.abs(yaw)+Math.abs(pitch)<.1)w.guiding=false
     }else{
       // Six-direction travel via forward gaze, strafe and reverse. Thrusters damp
       // rapidly on release to make stopping with a thumbstick as easy as a key.
@@ -95,18 +96,19 @@ export const create:Factory=(w,resume)=>{
     if(here>range+.55)announced=-1
     if(near&&announced!==aim){
       announced=aim
-      if(started&&(!f.pressed||guide))foley.beacon(points[aim],aim)
+      if(started&&(!f.pressed||w.guiding))foley.beacon(points[aim],aim)
     }
     started=true
     const arrow=here<.25||hypot(yaw,pitch)<.13?'◎':arrows[(Math.round(atan2(-yaw,pitch)*4/Math.PI)+8)%8]
     const destination=aim===17?t.mars:t.paper+' '+count(aim+1)
     w.hud(t.title+'   '+kept.size+' / 17',
-      arrow+'   '+destination+'   ·   '+Math.ceil(here)+' '+t.metre+'   ·   '+(guide?t.tracking:near?t.near:t.pilot),
-      guide?t.stop:near?(aim===17?t.cross:t.read):t.guide)
+      arrow+'   '+destination+'   ·   '+Math.ceil(here)+' '+t.metre+'   ·   '+(w.guiding?t.tracking:near?t.near:t.pilot),
+      w.guiding?t.stop:near?(aim===17?t.cross:t.read):t.guide)
     if(!f.pressed)return
-    if(guide){guide=false;return}
+    // A tap on Stop in the arrival frame must not collect the page.
+    if(stopping){w.guiding=false;return}
     if(!near){
-      velocity.set(0,0,0);guide=true;w.sound('pulse');return
+      velocity.set(0,0,0);w.guiding=true;w.sound('pulse');return
     }
     velocity.set(0,0,0);foley.hush()
     if(aim<17){
@@ -131,7 +133,7 @@ export const create:Factory=(w,resume)=>{
   function read(f:Frame){
     if(f.pressed){
       display(-1);foley.close()
-      guide=false;aim=nearest();onSave()
+      w.guiding=false;aim=nearest();onSave()
       return
     }
     const axis=f.right>.54?1:f.right<-.54?-1:0
@@ -152,7 +154,7 @@ export const create:Factory=(w,resume)=>{
     const d=lookAt(aim);w.yaw+=d.yaw;w.pitch+=d.pitch
   }
   return {pause:foley.pause,resume:foley.resume,dispose(){
-    foley.dispose();w.ui?.removeAttribute('data-folio')
+    w.guiding=false;foley.dispose();w.ui?.removeAttribute('data-folio')
   },tick(f:Frame){
     if(flight>=0){
       flight+=f.dt
@@ -172,6 +174,6 @@ export const create:Factory=(w,resume)=>{
     space.update(gaze,time)
     for(let i=0;i<17;i++)if(!kept.has(i))pages[i].update(gaze,time,i===aim)
     gate.update(gaze,time,gateOpen(),flight)
-    suit.update(time,flight<0,guide?1:velocity.length()/10,kept.size)
+    suit.update(time,flight<0,w.guiding?1:velocity.length()/10,kept.size)
   }}
 }

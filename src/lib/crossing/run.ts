@@ -370,7 +370,7 @@ export function run(host:HTMLElement,o:Options){
  // Only the ferry invites a look around during a directed shot. Do not
  // steer a vehicle, choose a PIN digit or move a scripted shot by tilting.
  const manualLook=()=>!!finger||!!lookX||!!lookY||locked||freeMouse
- const phoneView=()=>state==='play'&&!signal.aborted&&!w.driving&&!w.actions&&w.hp>0&&!readingFolio()&&
+ const phoneView=()=>state==='play'&&!signal.aborted&&!w.driving&&!w.guiding&&!w.actions&&w.hp>0&&!readingFolio()&&
   (!w.cinematic||chapter===0&&!!w.gaze)
  const phone=phoneInput(()=>phoneView()&&!manualLook(),()=>{
   phoneEnabled=false;phoneFailed=true;noticeUntil=elapsed+5
@@ -850,7 +850,9 @@ export function run(host:HTMLElement,o:Options){
    // A completed inventory is restored directly into the final dialogue.
    const finale=phase==='resolve'||(phase==='search'&&Array.isArray(theatre?.found)&&theatre.found.length>=23)
    const spoken=phase==='alarm'||phase==='incident'||finale
-   const voice=sound.narration(chapter,chapter!==9||spoken).catch(()=>{})
+   // The archive speaks only on pickup, never on entry or when reopening
+   // a saved page. Its bank can join the active line at the playhead.
+   const voice=sound.narration(chapter,chapter!==5&&(chapter!==9||spoken)).catch(()=>{})
    // A resumed line can start on the very first frame. Decode just the
    // relevant artwork during assembly, never hold the scene for an image.
    if(preferences.prefs.props&&preferences.prefs.subtitles&&(chapter===0||spoken)){

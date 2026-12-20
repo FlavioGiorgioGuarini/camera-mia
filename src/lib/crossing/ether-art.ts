@@ -159,14 +159,39 @@ export function pressureSuit(w:World,t:Script){
   return {read,update}
 }
 
-export function transit(w:World,destination:T.Vector3){
+export function transit(w:World,destination:T.Vector3,field:T.Texture){
   const p=new T.Group();p.position.copy(destination);w.scene.add(p)
   const time={value:0},opening={value:0}
   const tunnel=new T.Mesh(new T.PlaneGeometry(10,10),new T.ShaderMaterial({
-    uniforms:{uTime:time,uGate:opening},transparent:true,depthWrite:false,side:T.DoubleSide,
+    uniforms:{uTime:time,uGate:opening,field:{value:field}},transparent:true,depthWrite:false,side:T.DoubleSide,
     vertexShader:`varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`
       varying vec2 q;uniform float uTime;uniform float uGate;
+      uniform sampler2D field;
+
+      // Orthographic rays through the aperture. Recover the lit hemisphere
+      // and use the same mipmapped dust field as the surrounding sky.
+      vec3 mars(vec2 p,float t){
+        float r=length(p);
+        vec3 n=vec3(p,sqrt(max(0.,1.-dot(p,p))));
+        vec3 sun=normalize(vec3(.84,.49,.22));
+        float illumination=dot(n,sun);
+        vec2 uv=vec2(.81*n.x+.34*n.y-.19*n.z+.012*t,n.y-.33*n.x+.08*n.z);
+        vec4 rock=texture2D(field,uv*vec2(.032,.061))-.5;
+        vec4 sand=texture2D(field,uv*vec2(.12,.28)+.014*rock.rg)-.5;
+        vec4 grit=texture2D(field,uv*.97+.049*rock.gb+.015*sand.ar)-.5;
+        float ridges=rock.a+.64*sand.b+.37*grit.g;
+        vec3 soil=mix(vec3(.23,.042,.016),vec3(.99,.42,.15),smoothstep(-.46,.42,ridges));
+        soil=mix(soil,vec3(.83,.73,.6),smoothstep(.97,1.04,uv.y+.039*rock.x));
+        float day=smoothstep(-.16,.19,illumination);
+        vec3 planet=vec3(.006,.009,.023)+soil*(.031+day*(.11+.78*max(0.,illumination)));
+        vec3 limb=mix(vec3(.06,.32,.49),vec3(1.,.51,.19),day);
+        float edge=abs(r-1.);
+        vec3 haze=limb*(.46*exp(-48.*edge)+.24*exp(-7.*edge))*(.33+.67*day);
+        float aa=clamp(fwidth(r),.001,.12);
+        vec3 space=vec3(.002,.006,.017)+vec3(.23,.091,.028)*pow(clamp(dot(p,sun.xy)*.65,0.,1.),5.);
+        return mix(planet,space,smoothstep(1.-aa,1.+aa,r))+haze;
+      }
       void main(){
         float r=max(length(q),.001),a=atan(q.y,q.x);
         float wave=sin(6.*a+18.*r-uTime*.7);
@@ -177,18 +202,31 @@ export function transit(w:World,destination:T.Vector3){
         vec3 flame=mix(vec3(.116,.47,.86),vec3(.93,.68,.17),ribbon);
         vec3 hue=mix(vec3(.012,.036,.055),flame*(.143+.37*filament),smoothstep(.0,.52,r));
         hue+=corona*vec3(.84,.72,.56)*(.65+.2*filament);
-        hue+=uGate*vec3(.98,.96,.89)*(1.-smoothstep(.38,.56,r));
+        if(uGate>0.){
+          // A narrower second rim stays in view on portrait displays.
+          float spiral=a*3.+log(.08+r)*12.-uTime*.68;
+          float lens=r+.006*sin(spiral)+.003*wave;
+          float edge=abs(lens-.157);
+          float strands=.5+.5*cos(spiral*3.+wave*1.71+filament);
+          vec3 metal=mix(vec3(.069,.61,.77),vec3(1.,.52,.19),.5+.5*sin(spiral));
+          vec3 arc=metal*(.003/(edge+.003)+.31*strands*exp(-10.*edge));
+          vec3 farSide=mars(q*10.4,uTime);
+          vec3 window=mix(farSide,hue,smoothstep(.143,.24,lens));
+          hue=mix(hue,window+arc*smoothstep(.1,.155,r),uGate);
+        }
         gl_FragColor=vec4(hue,(1.-smoothstep(.68,.997,r))*mix(.24,1.,uGate));
         #include <colorspace_fragment>
       }`
   }))
   const halo=new T.Mesh(new T.TorusGeometry(2.61,.045,10,106),new T.MeshBasicMaterial({color:0x9fe0f6}))
+  tunnel.name='Etere / Mars aperture'
   p.add(tunnel,halo)
   const fade=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:0xfff6df,transparent:true,opacity:0,depthTest:false,depthWrite:false,fog:false}))
   fade.renderOrder=120;w.camera.add(fade)
   return {update(eye:T.Vector3,seconds:number,active:boolean,elapsed:number){
     p.visible=eye.distanceTo(destination)<51||active
-    p.lookAt(eye);time.value=seconds;opening.value=active?1:0
+    p.lookAt(eye);time.value=seconds
+    opening.value=active?1:0
     halo.visible=active
     fade.visible=elapsed>=0
     if(fade.visible){

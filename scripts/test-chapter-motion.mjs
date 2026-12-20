@@ -13,7 +13,8 @@ const art=`
  import {Group} from 'three'
  const idle=()=>{}, still={update:idle,read:idle,tick:idle}
  export const base='',award=idle,unlock=idle,consoleReach=()=>idle
- export const pressureSuit=()=>still,folio=()=>({...still,mesh:new Group()}),transit=()=>still
+ export const pressureSuit=()=>still,folio=()=>({...still,mesh:new Group()})
+ export {transit} from '../src/lib/crossing/ether-art.ts'
  export const visitors=()=>({actor:()=>({g:new Group(),limbs:[{},{}],skull:new Group(),iris:new Group(),animate:idle})})
  export const pilot=idle,appearances=idle,arena=()=>({root:new Group()})
  export const surface=()=>({crater:()=>new Group()}),temple=()=>idle
@@ -59,7 +60,13 @@ async function loadChapter(id,reduced,data,hz=30,clock=0){
 
 async function etherSpace(){
  const actual=await loadChapter('ether',false)
- const path=actual.scene.getObjectByName('Etere / page ribbon').geometry.attributes.position
+ const ribbon=actual.scene.getObjectByName('Etere / page ribbon')
+ const path=ribbon.geometry.attributes.position
+ const aperture=actual.scene.getObjectByName('Etere / Mars aperture')
+ assert.equal(aperture.material.uniforms.field.value,actual.scene.getObjectByName('Etere / firmament').material.uniforms.field.value)
+ assert(!ribbon.material.depthWrite&&ribbon.material.blending===T.AdditiveBlending)
+ actual.frame()
+ assert.equal(aperture.material.uniforms.uGate.value,0)
  const waypoints=Array.from({length:18},(_,i)=>new T.Vector3().fromBufferAttribute(path,i*16))
  const variants=new Set()
  for(const mobile of [false,true])for(const mode of profiles){
@@ -120,12 +127,16 @@ async function etherSpace(){
  }
 }
 async function crossing(reduced){
- const {w,camera,frame,advance}=await loadChapter('ether',reduced,{pages:Array.from({length:17},(_,i)=>i)})
+ const {w,camera,scene,frame,advance}=await loadChapter('ether',reduced,{pages:Array.from({length:17},(_,i)=>i)})
  w.pos.set(0,2,-138);w.yaw=Math.PI;w.pitch=0
  frame({pressed:true})
  assert(w.cinematic)
  const from=camera.quaternion.clone()
+ const portal=scene.getObjectByName('Etere / Mars aperture').material.uniforms
+ assert.equal(portal.uGate.value,1)
+ const before=portal.uTime.value
  advance(1.3)
+ assert.equal(portal.uTime.value===before,reduced)
  const turn=from.angleTo(camera.quaternion)
  assert(reduced?turn<1e-7:turn>3)
  frame({skip:true})

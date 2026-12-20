@@ -31,8 +31,9 @@ function veil(){
 export function universe(w:World){
   // Render after opaque cells so hidden pixels skip the sky shader. Recover
   // a translation-free ray for any aspect ratio, without sphere tessellation.
+  const field=veil()
   const background=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
-    depthWrite:false,uniforms:{field:{value:veil()},contrast:{value:w.mild?.65:1}},
+    depthWrite:false,uniforms:{field:{value:field},contrast:{value:w.mild?.65:1}},
     defines:w.high?{FINE_GAS:1}:{},
     vertexShader:`
       varying vec3 ray;
@@ -83,6 +84,7 @@ export function universe(w:World){
   background.name='Etere / firmament'
   background.renderOrder=12; background.frustumCulled=false
   w.scene.add(background)
+  return field
 }
 
 export function glass(mild:boolean){

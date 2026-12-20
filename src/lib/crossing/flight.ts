@@ -78,13 +78,19 @@ export const create:Factory=(w,resume)=>{
   const aim=V(),forward=V()
   const pitch0=c.fov
   const flame=attach(world,new T.PointLight(0xff4b19,0,46),0,15,0)
+  const stick=w.touch?w.ui?.querySelector<HTMLElement>('.cr-left'):null
+  function clearCue(){
+    if(!stick)return
+    delete stick.dataset.ring
+    stick.style.removeProperty('--bearing')
+  }
   function start(next:number){
     phase=next;segment=age=flightTime=0
     warning=freeze=ready=false
     gate.rig.visible=false
     w.cinematic=true;w.driving=next<3
     called=false
-    if(next===3)w.sound('rush')
+    if(next===3){clearCue();w.sound('rush')}
     if(next!==stage)w.checkpoint({phase:next})
   }
   start(stage)
@@ -165,6 +171,13 @@ export const create:Factory=(w,resume)=>{
       bank=damp(bank,clamp(.17*input(f.right)+vx,-1,1),12,dt)
       const margin=Math.hypot((tx-x)/radius,(ty-y)/height)
       const active=margin<1
+      // An absolute target on the stick. The lock follows the actual plane,
+      // including inertia and frozen time, rather than the thumb position.
+      if(stick){
+        if(!ready)stick.style.setProperty('--bearing',Math.atan2(sx,sy)+'rad')
+        const cue=active?'lock':'seek'
+        if(stick.dataset.ring!==cue)stick.dataset.ring=cue
+      }
       const stop=phase>0&&segment%2===0
       const stopped=stop&&u>=.19&&u<.44
       if(freeze!==stopped){
@@ -199,6 +212,6 @@ export const create:Factory=(w,resume)=>{
         }
       }
     },
-    dispose(){actors.dispose();w.driving=w.cinematic=false;c.fov=pitch0}
+    dispose(){clearCue();actors.dispose();w.driving=w.cinematic=false;c.fov=pitch0}
   }
 }

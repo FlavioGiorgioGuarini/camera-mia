@@ -141,6 +141,22 @@
 #game .cr-pad[data-held]::before {opacity:1}
 #game .cr-pad[data-held] .cr-nub::after {background:var(--cue-hot)}
 
+/* Project the next breach onto the rim, clear of the moving thumb. */
+#game .cr-left[data-ring]::after {
+ inset:-8%;z-index:1;transform:rotate(var(--bearing));color:#89eaff;
+ clip-path:polygon(35% 12%,50% 1%,65% 12%,56% 12%,50% 8%,44% 12%);
+}
+#game .cr-left[data-ring]::before {opacity:1;border-color:#89eaff;background-color:#05151dd9}
+#game .cr-left[data-ring=lock]::after {
+ inset:36%;transform:none;color:var(--cue-green);
+ clip-path:polygon(0 51%,15% 36%,39% 61%,85% 13%,100% 28%,39% 90%);
+}
+#game .cr-left[data-ring=lock] .cr-nub::after {background:var(--cue-ink)}
+#game .cr-left[data-ring=lock]::before {border:3px double var(--cue-green);background-color:#073327c9}
+@media (forced-colors:active) {
+ #game .cr-left[data-ring]::after {background:Highlight}
+}
+
 /* Instruments and in-scene selection cards. */
 #game .cr-ui :is(.cr-dial,.ix-slip,.ix-clock,.ix-arrow) {
  background:var(--cue-card) center/100% 100% no-repeat;

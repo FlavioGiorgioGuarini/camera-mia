@@ -49,7 +49,7 @@ jobs:
           ./node_modules/.bin/playwright install firefox
           scripts/cm firefox
       - name: Install touch WebKit for studio and theatre transitions
-        if: endsWith(github.ref_name, '-handoff') || endsWith(github.ref_name, '-fragments') || endsWith(github.ref_name, '-macreturn') || endsWith(github.ref_name, '-overture') || endsWith(github.ref_name, '-interruption') || endsWith(github.ref_name, '-vault') || endsWith(github.ref_name, '-gate')
+        if: endsWith(github.ref_name, '-handoff') || endsWith(github.ref_name, '-fragments') || endsWith(github.ref_name, '-macreturn') || endsWith(github.ref_name, '-overture') || endsWith(github.ref_name, '-interruption') || endsWith(github.ref_name, '-vault') || endsWith(github.ref_name, '-gate') || endsWith(github.ref_name, '-margin')
         run: ./node_modules/.bin/playwright install --with-deps webkit
       - name: Check transitions, garage, HUD and chapter audio
         run: |
@@ -111,9 +111,15 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-gate ]]; then
             tests="rome-gate-browser rome-cable-browser rome-club-browser cinema-boss-browser encore-browser chapters-browser"
           fi
+          if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-margin ]]; then
+            tests="flight-browser flight-ether-browser ether-book-browser gyro-browser chapters-browser"
+          fi
           for test in $tests; do
             node "scripts/test-$test.mjs" || result=1
           done
+          if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-margin ]]; then
+            IX_ENGINE=webkit LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a node scripts/test-flight-ether-browser.mjs || result=1
+          fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-handoff ]]; then
             STUDIO_ENGINE=webkit LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a node scripts/test-studio-park-browser.mjs || result=1
           fi

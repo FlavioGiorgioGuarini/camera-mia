@@ -176,7 +176,7 @@ function surfaces(end:number){
 
 export function buildSpace(w:World,points:T.Vector3[]){
   const {scene,high}=w
-  universe(w)
+  const field=universe(w)
   scene.fog=new T.FogExp2(0x121b31,high?.019:.027)
   // Match the warm source in the sky and its reflection in the facets.
   const key=new T.DirectionalLight(0xffd5a5,2.48);key.position.set(6.2,2.7,-8.8)
@@ -200,7 +200,8 @@ export function buildSpace(w:World,points:T.Vector3[]){
     const a=PI+i*2.342,center=points[i],x=cos(a),y=sin(a)
     for(const sign of [-1,1]){
       const root=V(center.x+x*sign*8.56,center.y+y*sign*8.56-.64,center.z)
-      if(i===0&&sign===1)root.set(-5.55,-.85,-5.24)
+      // Leave space to turn at spawn, including the near corner of the bed.
+      if(i===0&&sign===1)root.set(-7.2,-.85,-6.9)
       place(sign===1?(high&&i%3===0?2:1):0,root,i===0&&sign===1?2.36:1.75,sign===1?.44:-.35,i===0&&sign===1?0:a-(sign===1?PI:0),.1*sin(i))
       transform.position.set(root.x*1.47,root.y*1.28+3.1,root.z+3.54)
       transform.rotation.set(.54*i,.4+a,.3+sign*.44)
@@ -276,11 +277,31 @@ export function buildSpace(w:World,points:T.Vector3[]){
   const ribbon=new T.CatmullRomCurve3(points)
   const glints=ribbon.getPoints(17*16)
   const path=new T.BufferGeometry().setFromPoints(glints)
-  const trail=new T.Points(path,new T.PointsMaterial({color:0x84e7ee,size:.04,opacity:.81,transparent:true,depthWrite:false}))
+  // A sheet viewed along the route should never have a square point sprite
+  // in front of it. Fade the last few metres and filter the light in screen space.
+  const trail=new T.Points(path,new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`
+      varying float light;
+      void main(){
+        vec4 mv=modelViewMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*mv;
+        float z=max(.1,-mv.z);
+        light=smoothstep(2.5,5.,z)*(1.-smoothstep(17.,41.,z));
+        gl_PointSize=clamp(43./z,2.,9.);
+      }`,
+    fragmentShader:`
+      varying float light;
+      void main(){
+        vec2 p=gl_PointCoord*2.-1.;
+        float glow=max(0.,1.-dot(p,p));
+        gl_FragColor=vec4(.49,.97,1.,glow*glow*light);
+      }`
+  }))
   trail.name='Etere / page ribbon';scene.add(trail)
   const dust=motes(w,windows)
   let sector=Infinity
-  return {update(gaze:T.Vector3,time:number){
+  return {field,update(gaze:T.Vector3,time:number){
     const center=Math.round(gaze.z/8)*8
     if(center!==sector){
       sector=center

@@ -44,6 +44,26 @@ function rig(reduced=false,mild=false){
  }
  return {w,frame,ctx,fx,sources,nodes,buffers,saves,sounds}
 }
+{
+ const {w,frame,saves}=rig()
+ const level=create(w)
+ frame(level,{pressed:true})
+ assert.equal(w.guiding,true)
+ w.pos.z=-3.1
+ frame(level,{pressed:true})
+ assert.equal(w.guiding,false)
+ assert.equal(saves.length,0,'Stop at the end of the approach cannot turn into Read')
+ frame(level,{pressed:true})
+ assert.deepEqual(saves,[{type:'margin',pages:[0],open:0}])
+ frame(level,{pressed:true})
+ frame(level,{pressed:true})
+ assert.equal(w.guiding,true)
+ frame(level,{forward:1})
+ assert.equal(w.guiding,false,'manual thrust cancels guidance')
+ frame(level,{pressed:true})
+ level.dispose()
+ assert.equal(w.guiding,false)
+}
 for(const reduced of [false,true])for(const mild of [false,true]){
  const {w,frame,ctx,fx,sources,nodes,buffers,saves,sounds}=rig(reduced,mild)
  const level=create(w)

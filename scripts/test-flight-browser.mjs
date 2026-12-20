@@ -49,6 +49,14 @@ async function run(phase,viewport){
    await shot(page,'Approach')
    await page.keyboard.up('ArrowRight')
   }
+  if(phase===2){
+   const target=page.locator('.cr-left[data-ring="seek"]')
+   const angle=await target.evaluate(el=>parseFloat(el.style.getPropertyValue('--bearing')))
+   assert(Math.abs(angle+Math.PI/2)<.00001)
+   await page.keyboard.down('ArrowLeft')
+   await page.locator('.cr-left[data-ring="lock"]').waitFor()
+   await page.keyboard.up('ArrowLeft')
+  }
   if(phase===3){
    // The former plea triggered 560 ms after entering orbit.
    await page.waitForFunction(()=>document.querySelector('.cr-objective')?.textContent.includes('Orizzonte'))

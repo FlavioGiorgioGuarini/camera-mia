@@ -34,6 +34,8 @@ export interface World {
   flightFiles?:ReturnType<typeof import('./flight-files').flightFiles>
   scene:Scene; lang?:string; touch:boolean; camera:PerspectiveCamera; high:boolean; reduced:boolean; mild:boolean; it:boolean
   /** navigation state in meters. Engine sets camera using pos + eye at end unless cinematic=true */
+  /** Assisted flight owns orientation until arrival or manual input. */
+  guiding?:boolean
   pos:Vector3; driving?:boolean; headlight?:boolean; yaw:number; pitch:number; eye:number; cinematic:boolean; speed:number; hp:number
   /** use each frame if needed, returns whether move succeeded. Defaults to normal walk/sprint. x and z are proposed new center */
   move:(f:Frame,canWalk:(x:number,z:number)=>boolean,walk?:number,sprint?:number)=>boolean
