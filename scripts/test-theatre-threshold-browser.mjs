@@ -15,7 +15,8 @@ try{
  page.on('pageerror',e=>issues.push(e.message))
  page.on('response',r=>{if(r.status()>=400)issues.push([r.status(),r.url()])})
  page.on('console',m=>{if(/GL_INVALID|WebGL: INVALID|Shader Error|context lost/i.test(m.text()))issues.push(m.text())})
- await page.addInitScript(()=>{
+ await page.addInitScript(origin=>{
+  if(location.origin!==origin||window!==window.top)return
   Object.defineProperty(navigator,'connection',{value:{saveData:true}})
   localStorage.setItem('cm.graphics.1','low')
   const finish=sessionStorage.getItem('ix-final')==='yes'
@@ -24,7 +25,7 @@ try{
   localStorage.setItem('cm.crossing.1',JSON.stringify({chapter:9,data:{v:1,phase:'search',pose,found,concertComplete:true}}))
   window.holds=[]
   window.addEventListener('cm:concert',e=>window.holds.push(e.detail))
- })
+ },new URL(site).origin)
  const url=new URL('it/?cm-retry=1#domain-9',site).href
  await page.goto(url,{waitUntil:'domcontentloaded'})
  await page.locator('#card[open] .primary').click()
