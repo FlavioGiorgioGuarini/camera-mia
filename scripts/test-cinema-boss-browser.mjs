@@ -127,35 +127,41 @@ try{
   await page.evaluate(({slot,data})=>localStorage.setItem(slot,JSON.stringify({chapter:3,data})),
     {slot,data:{cinema:1,z,seen:trials.map((_,i)=>i),cleared,defeated,duel:{room:20,round:5}}})
   await boot()
-  await beat('wind')
-  assert.match(await page.locator('.cr-objective').innerText(),/Controllore.*IV/i)
-  // Measure the rail once. Playwright's actionability wait for each tap
-  // costs several attack frames on a software GPU. Observe the actual lock
-  // when it is committed, including a lock cleared by the following frame.
-  const rail=await page.locator('.cr-choices button').evaluateAll(buttons=>{
+  // Set up before the first telegraph. During a chain send one real
+  // touch per cue without extra locator or screenshot waits. Judge the
+  // resolved strike, including a parry on the last rendered frame.
+  await beat('ready')
+  const rail=await page.evaluate(()=>{
    const ui=document.querySelector('.cr-ui')
-   window.locked=[]
+   window.strikes=[]
+   window.contacts=[]
+   ui.addEventListener('pointerdown',e=>window.contacts.push([ui.dataset.beat,e.target.textContent]),true)
+   let target
    new MutationObserver(()=>{
-    if(ui.dataset.locked==='yes')window.locked.push(ui.dataset.target)
-   }).observe(ui,{attributes:true,attributeFilter:['data-locked']})
-   return buttons.map(b=>{
+    if(ui.dataset.beat==='wind')target=ui.dataset.target
+    if(ui.dataset.beat==='strike')window.strikes.push([target,ui.querySelector('.cr-detail').textContent])
+   }).observe(ui,{attributes:true,attributeFilter:['data-beat']})
+   return [...ui.querySelectorAll('.cr-choices button')].map(b=>{
     const r=b.getBoundingClientRect()
+    if(!r.width||!r.height)throw Error('Invisible combat control')
     return [r.left+r.width/2,r.top+r.height/2]
    })
   })
+  assert.equal(rail.length,3)
   const expected=[]
   for(const key of hunts[3][1].at(-1)){
-   await beat('wind')
    const i='LPR'.indexOf(key)
-   expected.push(String(1+i))
-   assert.equal(await page.locator('.cr-ui').getAttribute('data-target'),expected.at(-1))
+   expected.push([String(1+i),'✓'])
+   await beat('wind')
    await page.touchscreen.tap(...rail[i])
    await beat('strike')
-   assert.deepEqual(await page.evaluate(()=>window.locked),expected)
+   const outcome=await page.evaluate(()=>[window.strikes,window.contacts])
+   assert.deepEqual(outcome[0],expected,JSON.stringify(outcome))
   }
   await beat('open')
   await photo('last')
   await page.touchscreen.tap(...rail[1])
+  assert.match(await page.locator('.cr-objective').innerText(),/Controllore.*IV/i)
   await page.waitForFunction(slot=>JSON.parse(localStorage.getItem(slot)).data.defeated===4,slot)
   assert.equal((await saved()).duel,undefined)
   assert(requests.has('21.mp3'))

@@ -198,7 +198,15 @@ export function run(host:HTMLElement,o:Options){
   root.classList.toggle('cr-concert',chapter===6&&!w.cinematic&&!!seenActions)
   seenActions?.forEach(({label,run})=>{
    const b=btn(options,'choice',label,run)
-   if(ui.dataset.rmGarage||ui.dataset.duel==='fight')touchRelease(b,run)
+   if(ui.dataset.duel==='fight'&&'PointerEvent' in window){
+    // Count contact on the displayed cue. Waiting for release can turn a
+    // late parry into a shot or consume a second cue on a slow renderer.
+    b.onpointerdown=e=>{
+     if(e.button===0&&e.isPrimary&&state==='play'&&!ui.hidden)run()
+    }
+    // Keep keyboard / accessibility activation, ignore compatibility clicks.
+    b.onclick=e=>{if(e.detail===0&&state==='play'&&!ui.hidden)run()}
+   }else if(ui.dataset.rmGarage)touchRelease(b,run)
   })
   labelChoices()
   if(hadFocus)(options.querySelector('button')??canvas).focus({preventScroll:true})
