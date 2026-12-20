@@ -129,16 +129,33 @@ try{
   await boot()
   await beat('wind')
   assert.match(await page.locator('.cr-objective').innerText(),/Controllore.*IV/i)
+  // Measure the rail once. Playwright's actionability wait for each tap
+  // costs several attack frames on a software GPU. Observe the actual lock
+  // when it is committed, including a lock cleared by the following frame.
+  const rail=await page.locator('.cr-choices button').evaluateAll(buttons=>{
+   const ui=document.querySelector('.cr-ui')
+   window.locked=[]
+   new MutationObserver(()=>{
+    if(ui.dataset.locked==='yes')window.locked.push(ui.dataset.target)
+   }).observe(ui,{attributes:true,attributeFilter:['data-locked']})
+   return buttons.map(b=>{
+    const r=b.getBoundingClientRect()
+    return [r.left+r.width/2,r.top+r.height/2]
+   })
+  })
+  const expected=[]
   for(const key of hunts[3][1].at(-1)){
    await beat('wind')
-   assert.equal(await page.locator('.cr-ui').getAttribute('data-target'),String(1+'LPR'.indexOf(key)))
-   await button('LPR'.indexOf(key)).tap()
-   await page.waitForFunction(()=>document.querySelector('.cr-ui')?.dataset.locked==='yes',null,{timeout:2500})
+   const i='LPR'.indexOf(key)
+   expected.push(String(1+i))
+   assert.equal(await page.locator('.cr-ui').getAttribute('data-target'),expected.at(-1))
+   await page.touchscreen.tap(...rail[i])
    await beat('strike')
+   assert.deepEqual(await page.evaluate(()=>window.locked),expected)
   }
   await beat('open')
   await photo('last')
-  await button(1).tap()
+  await page.touchscreen.tap(...rail[1])
   await page.waitForFunction(slot=>JSON.parse(localStorage.getItem(slot)).data.defeated===4,slot)
   assert.equal((await saved()).duel,undefined)
   assert(requests.has('21.mp3'))
