@@ -90,4 +90,44 @@ try{
  assert.equal(await ui.locator('.ix-slip').isVisible(),false)
  assert.deepEqual(issues,[])
  console.log('PASS · IX / 23 · last inscription, subtitle clearance, trophy hold and release')
+ // A direct chapter has no studio renderer. Finder must open while its
+ // module is still in flight, and the download must not steal CV focus.
+ let release
+ const gate=new Promise(resolve=>{release=resolve})
+ let requests=0
+ await page.route('**/_astro/room.*.js',async route=>{
+  requests++;await gate;await route.continue()
+ })
+ const press=el=>touch?el.tap():el.click()
+ await press(ui.locator('.cr-choices button').first())
+ const mac=page.locator('[data-scene="end"] .cr-mac')
+ await mac.waitFor()
+ const file=page.locator('#cameraFile')
+ const start=Date.now()
+ let elapsed
+ try{
+  await press(mac)
+  await file.waitFor({timeout:5000})
+  elapsed=Date.now()-start
+  assert.equal(await file.getAttribute('aria-busy'),'true')
+  assert.equal(await page.locator('#game[open],#game canvas,#world canvas').count(),0)
+  await press(page.locator('#resumeFile'))
+  await page.locator('#macCV[open] .paperText').waitFor()
+  assert.equal(requests,1)
+ }finally{release()}
+ await page.locator('#cameraFile:not([aria-busy])').waitFor({state:'attached'})
+ assert(await page.evaluate(()=>!!document.activeElement?.closest('#macCV')))
+ assert.equal(await page.evaluate(()=>localStorage.getItem('cm.crossing.1')),null)
+ const world=page.locator('#world canvas')
+ const buffer=()=>world.evaluate(c=>[c.width,c.height])
+ assert.deepEqual(await buffer(),[1,1])
+ await page.keyboard.press('Escape')
+ await page.setViewportSize({width:740,height:360})
+ await press(file)
+ await page.waitForSelector('html:not([data-arriving]) #visit[open] #menu')
+ const [w,h]=await buffer()
+ assert(w>1&&h>1&&Math.abs(w/h-740/360)<.02)
+ assert.equal(requests,1)
+ assert.deepEqual(issues,[])
+ console.log('PASS · IX direct to Finder before studio, CV, rotate and return',touch?'WebKit':'Chromium',elapsed,'ms',w,h)
 }finally{await browser.close()}

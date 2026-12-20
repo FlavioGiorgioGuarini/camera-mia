@@ -67,4 +67,32 @@ try{
  }
  assert.deepEqual(issues,[])
  console.log('PASS · five DOMAIN returns',await page.evaluate(()=>window.coast()))
+ // The last choice goes to Finder, not back through the studio first.
+ // A silent, single-frame surf restart is still a wasted audio source.
+ const before=await page.evaluate(()=>window.coast())
+ await page.evaluate(()=>localStorage.setItem('cm.crossing.1',JSON.stringify({chapter:9,data:{
+  v:1,phase:'won',found:Array.from({length:23},(_,i)=>i+1),concertComplete:true
+ }})))
+ await page.click('#toDomain')
+ await page.locator('#card[open] .primary').click()
+ await page.locator('#game[open] .cr-choices button').first().click()
+ await check(0)
+ assert.deepEqual(await drawing(),[1,1])
+ await page.locator('[data-scene="end"] .cr-mac').click()
+ await page.waitForSelector('html[data-arriving=desktop] #cameraFile')
+ await page.setViewportSize({width:1024,height:576})
+ await page.evaluate(()=>window.dispatchEvent(new Event('resize')))
+ assert.deepEqual(await drawing(),[1,1])
+ assert.deepEqual(await page.evaluate(()=>window.coast()),{...before,playing:0})
+ assert.equal(await page.evaluate(()=>document.activeElement?.id),'cameraFile')
+ assert.equal(await page.locator('#game[open],#game canvas').count(),0)
+ await page.locator('#cameraFile').click()
+ await page.waitForSelector(room)
+ await check(1)
+ assert.equal(await page.evaluate(()=>window.coast().started),before.started+1)
+ const [w,h]=await drawing()
+ assert(w>1&&h>1&&Math.abs(w/h-16/9)<.01)
+ assert.equal(await page.locator('#world canvas').count(),1)
+ assert.deepEqual(issues,[])
+ console.log('PASS · IX to Finder with the studio parked, rotation and a single audio restart',w,h)
 }finally{await browser.close()}

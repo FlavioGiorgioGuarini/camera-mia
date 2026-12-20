@@ -121,7 +121,11 @@ function restoreMix(){
  void play('home',wasPlaying)
 }
 let trip=0,activeTrip=false
-function quit(){
+// Escape returns to the studio. The explicit Macintosh command can keep
+// the studio parked, including its lighting, drawing buffer and surf loop.
+function quit(){leaveGame(false)}
+function finale(){leaveGame(true)}
+function leaveGame(toMac:boolean){
  // Native close can run after the browser has already cleared dialog.open.
  if(!activeTrip)return
  activeTrip=false
@@ -135,16 +139,13 @@ function quit(){
  try{restoreMix()}finally{
   if(room){
    if(!visit.open)visit.showModal()
-   visit.focus({preventScroll:true});room.resume()
-  }else {returnFromGame=true;tide('inside')}
+   if(toMac&&backToMac)backToMac()
+   else {visit.focus({preventScroll:true});room.resume()}
+  }else{
+   returnFromGame=true;fromFinale=toMac
+   if(!toMac)tide('inside')
+  }
  }
-}
-// The Macintosh command is explicit. Escape always returns to the studio.
-function finale(){
- if(!activeTrip)return
- fromFinale=!room
- quit()
- backToMac?.()
 }
 async function cross(music:boolean,visitData:Visit,replay=false,phoneLook=false){
  if(isLoading||activeTrip)return

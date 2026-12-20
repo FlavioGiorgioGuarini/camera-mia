@@ -910,8 +910,12 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   else resetSensors()
   gate?.cancel();unmask()
  }
- // Only DOMAIN fully covers the studio. The other panels and instruments
- // still show its last frame or temporarily borrow this renderer.
+ function shrinkBuffer(){
+  if(lost)el.width=el.height=1
+  else r.setDrawingBufferSize(1,1,1)
+ }
+ // DOMAIN fully covers the studio. The other panels and instruments
+ // can still show its last frame or temporarily borrow this renderer.
  function parkForGame(){
   pause()
   if(parked)return
@@ -933,12 +937,12 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   }
   // A context lost during the dive can be restored long after the HUD
   // appears. Keep even the initial replacement buffer small in that case.
-  if(lost)el.width=el.height=1
-  else r.setDrawingBufferSize(1,1,1)
+  shrinkBuffer()
  }
  function resume(){
   if(lost||document.hidden||!dialog.open||document.querySelector('#cvScreen[open],#showcase[open],#acknowledgements[open],#game[open]:not(.diving,.surfacing),#computer[open],#card[open][data-item=instruments]'))return
   const phase=document.documentElement.dataset.arriving
+  if(phase==='desktop')return
   if(!crossing&&(phase===undefined||phase==='enter')){
    if(mode==='balcony')trip.resume()
    else tide(engaged('sash')?'window':'inside')
@@ -1003,6 +1007,13 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   reflect.invalidate();lost=false;status.textContent='';state()
  })
  window.addEventListener('orientationchange',cancelInput)
+ // Finder may already be showing the CV while the room finishes loading.
+ // Defer both the full drawing buffer and the postprocessing targets to
+ // the first actual entry, using the viewport at that time.
+ if(document.documentElement.dataset.arriving==='desktop'){
+  parked=true
+  shrinkBuffer()
+ }
  window.addEventListener('resize',resize);resize();home();motionPath.update(2,c.position,aim,goal,look)
  return {padMotion,padConfirm,mouseDevice,keyboard,awardsView:()=>wall.viewer(r,()=>s.environment,()=>running,reduced),balcony,cancelView,turns:(id:string)=>Number(targets[id].userData.turn??0),printSign,proof,spool,wound,switchLabels,leaveWater,resume,pause,parkForGame,armPosition,engaged,cross,clean,focus,inspect,act,motion,calibrate,phoneSensitivity,hasMotion:phone.active,light:()=>lite,speed:(x:number)=>speed=x,home}
 }

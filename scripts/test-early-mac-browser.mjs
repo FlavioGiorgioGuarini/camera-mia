@@ -66,8 +66,14 @@ try{
      observer.observe(world,{childList:true})
     })
    }
+   if(action==='enter')await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})))
    allowRoom()
    await page.waitForSelector('#cameraFile:not([aria-busy])',{state:'attached'})
+   if(action==='enter'){
+    assert.equal(await page.locator('html').getAttribute('data-arriving'),'desktop')
+    assert.equal(await page.evaluate(()=>document.activeElement?.id),'cameraFile')
+    await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
+   }
    if(action==='resume'){
     await page.waitForFunction(()=>window.earlyLoss)
     assert(await page.locator('#macCV[open]').isVisible())

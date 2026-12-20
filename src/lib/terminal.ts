@@ -20,7 +20,7 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  let watchdog=0,frame=0,shown=0,target=0,queued=root.hasAttribute('data-wake')
  let available=false,started=false
- let impatient=0,background=false,pending=false
+ let impatient=0,background=false,pending=false,away=false
  delete root.dataset.wake
  delete root.dataset.stalled
  // A direct chapter link has no studio renderer to resume. Show only the
@@ -45,11 +45,12 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
  }
  function enter(){
   if(root.dataset.arriving!=='desktop')return
-  if(background){
+  if(background||away||document.hidden){
    pending=true
    file.focus({preventScroll:true})
    return
   }
+  pending=false
   // Finishing the background download doesn't imply that the browser
   // has restored WebGL. Keep the desktop usable until the next attempt.
   const gl=available&&world.querySelector('canvas')?.getContext('webgl2')
@@ -72,18 +73,26 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
    finder(visit,new AbortController().signal,enter)
   }
  }
- // The documents and arcade do not need a renderer. Honour an early press
- // even on a stalled connection, keeping normal CRT boots and game returns.
+ // Neither the documents nor the arcade needs the 3D room. A direct
+ // chapter can end before the studio module has even been requested.
+ function backgroundDesktop(){
+  background=true
+  file.setAttribute('aria-busy','true')
+  file.dataset.loading=target+'%'
+  file.setAttribute('aria-label',label+' · '+target+'%')
+  phase('boot');desktop();guard()
+ }
  function earlyDesktop(){
-  if(returnFromGame||inspect||finale)return
+  if(returnFromGame||inspect)return
   impatient=window.setTimeout(()=>{
    if(root.dataset.arriving!=='active'||target===100)return
-   background=true
-   file.setAttribute('aria-busy','true')
-   file.dataset.loading=target+'%'
-   file.setAttribute('aria-label',label+' · '+target+'%')
-   phase('boot');desktop();guard()
+   backgroundDesktop()
   },1500)
+ }
+ function resumeLaunch(){
+  if(!pending||background||away||document.hidden)return
+  pending=false
+  if(document.activeElement===file)enter()
  }
  function finishBackground(ok:boolean){
   if(!background)return
@@ -92,9 +101,7 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
   file.removeAttribute('aria-busy')
   file.setAttribute('aria-label',label)
   delete file.dataset.loading
-  const launch=pending&&document.activeElement===file&&!document.hidden
-  pending=false
-  if(launch)enter()
+  resumeLaunch()
  }
  file.addEventListener('blur',()=>{pending=false})
  file.addEventListener('keydown',e=>{if(e.key==='Escape')pending=false})
@@ -125,7 +132,6 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
   bar.style.transform='scaleX('+shown/100+')'
   if(shown<target)frame=requestAnimationFrame(advance)
   else if(shown===100){
-   if(finale&&available){phase('boot');desktop();return}
    if((returnFromGame||inspect)&&available){
     returnFromGame=false
     visit.dispatchEvent(new Event('classic-release'))
@@ -157,7 +163,7 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
  function guard(){
   if(!background&&root.dataset.arriving!=='active')return
   clearTimeout(watchdog)
-  if(!document.hidden)watchdog=window.setTimeout(unavailable,25000)
+  if(!away&&!document.hidden)watchdog=window.setTimeout(unavailable,25000)
  }
  function update(value:number){
   if(loading.signal.aborted||value<=target||(started&&!background))return
@@ -186,14 +192,19 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
   }
   visit.addEventListener('classic-painted',painted)
  }
- document.addEventListener('visibilitychange',guard)
+ // Finishing a download while suspended must not discard an explicit
+ // launch. Blur, Escape and opening a document still cancel it.
+ document.addEventListener('visibilitychange',()=>{guard();resumeLaunch()})
+ window.addEventListener('pagehide',()=>{away=true;guard()})
+ window.addEventListener('pageshow',()=>{away=false;guard();resumeLaunch()})
  visit.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&e.target===visit&&root.dataset.arriving==='ready'){
    e.preventDefault();power.click()
   }
  })
  progress(8)
- if(queued)earlyDesktop()
+ if(finale)backgroundDesktop()
+ else if(queued)earlyDesktop()
  void start(loading.signal,progress).then(opened=>{
   clearTimeout(impatient)
   if(!opened)unavailable()
