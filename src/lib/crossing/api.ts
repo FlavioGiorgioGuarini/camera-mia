@@ -37,8 +37,8 @@ export interface World {
   move:(f:Frame,canWalk:(x:number,z:number)=>boolean,walk?:number,sprint?:number)=>boolean
   hurt:(amount:number)=>void
   hud:(objective:string,detail?:string,action?:string)=>void
-  line:(key:string,seconds?:number,seek?:number)=>void
-  say:(line:string,seconds?:number)=>void
+  line:(key:string,seconds?:number,seek?:number,caption?:string)=>void
+  say:(line:string,seconds?:number,key?:string)=>void
   sound:(kind:'chime'|'impact'|'growl'|'step'|'click'|'rush'|'pulse',pan?:number)=>void
   music:(name:string,lead?:string)=>void
   project?:(position:number,playing:boolean)=>void

@@ -645,6 +645,58 @@ function bowPhase(beat:number,low:boolean){
 }
 // A speaking double for the first-person player. The reverse shot uses the
 // same aisle mark without changing the saved or playable camera position.
+// Separate from the curled grip on bows and programmes. The wrist is at
+// the base of the palm, +Z runs to the tips, and -Y is the palm surface.
+function openHand(sign:number,high:boolean){
+ const b=new Plate(),n=high?8:6
+ b.oval(0,0,.043,.045,.02,.057,0xfff6ea,0,high?12:9)
+ b.oval(-sign*.018,-.009,.039,.023,.014,.036,0xffdfd1,0,n)
+ b.tube([-sign*.018,-.005,.028],[-sign*.052,-.015,.068],.018,0xffefdb,0,.011,n)
+ b.tube([-sign*.052,-.015,.068],[-sign*.065,-.024,.091],.0115,0xffecdb,0,.01,n)
+ b.oval(-sign*.065,-.024,.091,.0098,.0095,.011,0xffdcce,0,n)
+ for(let i=0;i<4;i++){
+  const x=sign*(i-1.5)*.019,tip=[.158,.17,.159,.138][i],r=i===3?.008:.0093
+  // One continuous surface per finger. The first ring meets the palm
+  // from inside. Only the fingertip needs a cap.
+  const y=-.016-i*.001,positions:number[]=[],triangles:number[]=[]
+  const rings=[[x,0,.069,1.17],[x*1.35,-.003,.078+(tip-.078)*.55,1.04],
+   [x*1.57,y+.004,tip-.01,.88],[x*1.64,y,tip,.81],[x*1.66,y-.002,tip+.006,.52]]
+  for(const [j,[cx,cy,z,radius]] of rings.entries())for(let k=0;k<n;k++){
+   const theta=tau*k/n
+   positions.push(cx+r*radius*cos(theta),cy+r*radius*sin(theta),z)
+   const a=j*n+k,c=j*n+(k+1)%n
+   if(j)triangles.push(a-n,c-n,a,c-n,c,a)
+   if(j===rings.length-1)triangles.push(a,c,n*rings.length)
+  }
+  positions.push(x*1.66,y-.003,tip+.0085)
+  const finger=new T.BufferGeometry()
+  finger.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  finger.setIndex(triangles);finger.computeVertexNormals()
+  b.put(finger,0xffe8d9)
+  if(high)b.oval(x*1.64,y+.006,tip-.003,.005,.0028,.009,0xfff7f6,0,6)
+ }
+ const geo=carved(b)
+ // Fold the relaxed fingers from the knuckles, then the middle joints.
+ // Precompute the bent surface and its normals once for each hand.
+ const folded=geo.clone(),points=folded.getAttribute('position')
+ const joints=[[.118,.68],[.078,.46]]
+ for(let i=0;i<points.count;i++){
+  const x=points.getX(i)
+  let y=points.getY(i),z=points.getZ(i)
+  const curl=ease(x*sign,-.056,-.04) // thumb stays opposed
+  for(const [joint,angle] of joints){
+   if(z<=joint)continue
+   const a=curl*angle*ease(z,joint,joint+.015),dy=y+.009,dz=z-joint
+   y=dy*cos(a)-dz*sin(a)-.009
+   z=joint+dy*sin(a)+dz*cos(a)
+  }
+  points.setXYZ(i,x,y,z)
+ }
+ folded.computeVertexNormals()
+ geo.morphAttributes.position=[points]
+ geo.morphAttributes.normal=[folded.getAttribute('normal')]
+ return geo
+}
 export function theatreFlavio(parent:T.Object3D,high:boolean,reduced:boolean){
  const root=new T.Group(),face=new T.Group()
  root.name='IX · Flavio';face.name='Flavio · volto'
@@ -661,7 +713,8 @@ export function theatreFlavio(parent:T.Object3D,high:boolean,reduced:boolean){
  const top=sleeveShape(false,high),cuff=sleeveShape(true,high)
  const sides=[-1,1].map(s=>{
   part(root,leg).position.set(s*.108,0,s*.029)
-  const upper=part(root,top),lower=part(root,cuff),palm=part(root,hand(s,true),skin)
+  const upper=part(root,top),lower=part(root,cuff),palm=part(root,openHand(s,high),skin)
+  palm.name=s<0?'Flavio · destra':'Flavio · sinistra'
   return {s,upper,lower,palm}
  })
  const up=new T.Vector3(0,1,0),axis=new T.Vector3()
@@ -672,26 +725,40 @@ export function theatreFlavio(parent:T.Object3D,high:boolean,reduced:boolean){
   mesh.scale.set(width,axis.length(),width)
   mesh.quaternion.setFromUnitVectors(up,axis.normalize())
  }
- return (cue:TheatreCue|undefined,age:number,voice:number,timbre:number)=>{
+ const gaze=new T.Vector3(),inverse=new T.Quaternion()
+ return (cue:TheatreCue|undefined,age:number,voice:number,timbre:number,lens?:T.Vector3)=>{
   root.visible=cue?.speaker==='flavio'
   if(!root.visible||!cue)return
   const t=reduced?0:age-cue.start,calling=cue.phase==='alarm',pleading=cue.phase==='incident'
-  const gesture=reduced?0:ease(t,.08,.56)*(1-ease(t,calling?2:3,calling?3:4.7))
+  const u=t/(cue.voiceEnd-cue.start)
+  const gesture=ease(u,.01,.11)*(1-ease(u,calling?.18:.71,calling?.31:.96))
   const direction=calling?-.12:pleading?.17:-.05
-  const blink=reduced?1:ease(Math.abs(sin(t*.94+.62)),0,.091)
+  const blink=reduced?1:ease(Math.abs(sin(t*cue.pace*.94+.62)),0,.091)
   face.position.set(0,flavioMark.y+.004*sin(t*2.7),.018+.016*gesture)
   face.rotation.set(-.065+.027*sin(t*3.1)+(reduced?0:.044*voice),direction+.055*sin(t*1.52),.029*sin(t*2.39),'YXZ')
-  perform(t,voice,blink,calling,pleading,reduced,timbre)
+  if(lens){
+   // Follow the moving lens in head space, even after a screen rotation.
+   gaze.copy(lens).sub(root.position).applyQuaternion(inverse.copy(root.quaternion).invert())
+   gaze.sub(face.position).applyQuaternion(inverse.copy(face.quaternion).invert())
+   gaze.y+=.009;gaze.z-=.093;gaze.setLength(.012)
+  }
+  perform(t,voice,blink,calling,pleading,reduced,timbre,lens?gaze:undefined)
   for(const {s,upper,lower,palm} of sides){
-   // One raised palm to stop the music, both palms open in the appeal.
-   const lift=gesture*(pleading?.73:s<0?1:.19)
-   const pitch=.2+lift*.98,bend=.26+lift*1.86
+   // Stagger the appeal by one breath. The nearer hand comes in towards
+   // the lapel before the other opens to the stalls. Both bones keep their
+   // lengths while the wrist supinates and clears the sleeve.
+   const reach=u-(s>0?.127:0)
+   const offer=ease(reach,.025,.165)*(1-ease(reach,.65,.855))
+   const lift=pleading?offer*(1-.12*ease(reach,.2,.34)+.12*ease(reach,.41,.53)):
+    calling?gesture*(s<0?1:.18):gesture*.45
+   const pitch=.15+lift*(s<0?.77:.71),bend=.23+lift*2.7
    shoulder.set(s*.188,1.427,0)
    elbow.set(s*.075,-.3*cos(pitch),.3*sin(pitch)).add(shoulder)
-   wrist.set(-s*.064*lift,-.293*cos(bend),.293*sin(bend)).add(elbow)
+   wrist.set(-s*.13*lift,-.265*cos(bend),.265*sin(bend)).setLength(.27).add(elbow)
    sleeve(upper,shoulder,elbow,.072);sleeve(lower,elbow,wrist,.064)
+   palm.rotation.set(PI/2-bend-lift*.17-.95*sin(PI*lift),-s*(.12+.26*lift),-s*(.13+.18*lift),'YXZ')
    palm.position.copy(wrist)
-   palm.rotation.set(PI/2-bend,s*.13,s*(pleading?.5:.23))
+   palm.morphTargetInfluences![0]=1-ease(lift,.4,.98)
   }
  }
 }
@@ -962,8 +1029,8 @@ export function theatrePlayers(scene:T.Scene,high:boolean,reduced=false){
   if(!gripped)place(near?fingers[s<0?0:1]:hands,space,wrist.x,wrist.y,wrist.z,palm,turn,s*.087+(!near&&s<0?PI:0),1,1,1,skin)
  }
  let previousCast:boolean|undefined
- return (seconds:number,phase:string,age:number,visible:boolean,cue?:TheatreCue,voice=0,view?:T.Frustum,timbre=0)=>{
-  flavio(cue,age,voice,timbre)
+ return (seconds:number,phase:string,age:number,visible:boolean,cue?:TheatreCue,voice=0,view?:T.Frustum,timbre=0,lens?:T.Vector3)=>{
+  flavio(cue,age,voice,timbre,lens)
   cast.visible=visible
   if(!visible)keyShadows.set(2,2)
   seats.count=visible?occupied:empty

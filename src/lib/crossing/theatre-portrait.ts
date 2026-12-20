@@ -532,7 +532,7 @@ export function flavioPortrait(root:T.Group,face:T.Group,high:boolean,mark:numbe
  throat.position.set(0,mark,.019)
  throat.name='Flavio · collo'
  root.add(throat);face.add(head,eyes.mesh,mouth)
- return (time:number,voice:number,open:number,call:boolean,appeal:boolean,reduced:boolean,timbre=0)=>{
+ return (time:number,voice:number,open:number,call:boolean,appeal:boolean,reduced:boolean,timbre=0,aim?:T.Vector3)=>{
   const articulation=clamp(voice,0,1)
   const concern=call?.41:appeal?.77:.063
   const f=head.morphTargetInfluences!
@@ -547,6 +547,6 @@ export function flavioPortrait(root:T.Group,face:T.Group,high:boolean,mark:numbe
   const turn=reduced?0:ease(time,.53,.597)-ease(time,1.08,1.15)
   const back=reduced?0:ease(time,2.38,2.461)-ease(time,2.74,2.8)
   const glance=(call?1:-1)*(.00157*turn-.00109*back)
-  eyes.focus.set((call?-.00136:appeal?.00158:-.00081)+glance,.00039+.00087*turn-.00036*back)
+  eyes.focus.set((aim?.x??(call?-.00136:appeal?.00158:-.00081))+glance,(aim?.y??.00039)+.00087*turn-.00036*back)
  }
 }

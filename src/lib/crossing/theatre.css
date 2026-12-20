@@ -15,6 +15,22 @@
 .cr-theatre .cr-use{white-space:normal;overflow-wrap:anywhere}
 .cr-theatre.cr-touch:not(.cr-film) .cr-actions{display:flex;width:min(410px,52vw - 32px);max-width:calc(100% - 32px);bottom:max(16px,env(safe-area-inset-bottom))}
 .cr-theatre .cr-objective{max-width:calc(100% - 104px)}
+/* Keep the skip target in one place throughout each shot, even in the
+   gaps between voices. On a short screen let it share the lower strip. */
+#game .cr-shell.cr-theatre.cr-film .cr-ui .cr-caption:has(.cm-strap){
+ width:min(32em,92vw);text-wrap:balance;line-height:1.32
+}
+@media(max-height:530px) and (orientation:landscape){
+ .cr-theatre.cr-film .cr-ui{--ix-skip:min(24vw,116px);--ix-foot:max(10px,env(safe-area-inset-bottom))}
+ #game .cr-theatre.cr-film .cr-actions{
+  left:auto;right:var(--hud-right);bottom:var(--ix-foot);transform:none;max-width:var(--ix-skip)
+ }
+ #game .cr-shell.cr-theatre.cr-film .cr-ui .cr-caption:has(.cm-strap){
+  --chip:2.84em;bottom:var(--ix-foot);left:calc((100% + var(--hud-left) - var(--hud-right) - var(--ix-skip) - 10px)/2);
+  width:min(32em,100% - var(--hud-left) - var(--hud-right) - var(--ix-skip) - 10px);
+  padding-block:.45em;padding-inline-end:.8em
+ }
+}
 .ix-clock,.ix-arrow,.ix-slip,.ix-paper{position:absolute;color:#fff4d7}
 .ix-clock{inset:var(--hud-top) auto auto var(--hud-left);display:flex;flex-direction:column;justify-content:center;align-items:center;width:var(--dial);height:var(--dial);font:500 calc(var(--dial)*.198)/1.15 var(--mono);font-variant-numeric:tabular-nums;border:1px solid #fae3b18a;background:radial-gradient(#230d12,#120b0fe8 66%,#1f1918a6);border-radius:50%;box-shadow:0 7px 22px #0005}
 .ix-count{font-size:.6em;color:var(--gold);margin-top:.25em}

@@ -17,6 +17,7 @@ import {guide} from './theatre-guide'
 import {theatreCamera} from './theatre-camera'
 import {bearing} from './foley'
 import {theatreCues,articulation} from './theatre-cues.ts'
+import {theatreCaptions} from './theatre-captions'
 import {theatreHud} from './theatre-hud'
 import {theatreCopy} from './theatre-copy'
 import {theatreAward} from '../awards-game'
@@ -81,7 +82,7 @@ export function create(w:World,resume?:unknown):Level{
  let hall:ReturnType<typeof theatreHall>,lobby:ReturnType<typeof foyer>
  let crowd:ReturnType<typeof theatreAudience>,players:ReturnType<typeof theatrePlayers>
  let visions:ReturnType<typeof theatreVisions>,shards:ReturnType<typeof theatreFragments>
- let last:Phase|undefined,insert=0,insertAge=1,lastCue='',savedAt=0,breath=0,audienceTime=0
+ let last:Phase|undefined,insert=0,insertAge=1,savedAt=0,breath=0,audienceTime=0
  let active=false,won=false,stepX=0,stepZ=0,lastAge=0,near=0
  let speed=3.4
  const pose=()=>({x:pos.x,y:pos.y,z:pos.z,yaw:w.yaw,pitch:w.pitch})
@@ -153,7 +154,7 @@ export function create(w:World,resume?:unknown):Level{
   const timbre=cue&&voice>.025&&!w.reduced?w.audio?.lineTimbre?.(cue.key):0
   crowd(p,age,empty,audienceTime,cue?.speaker==='stalls'?voice:0,frustum,w.mild,aftermath,gateClock(p,age,s.remaining),timbre)
   const music=p==='concert'?age:p==='seat'||p==='foyer'?0:p==='resolve'?Math.max(0,age-8):15
-  players(music,p,age,!empty,cue,voice,frustum,timbre)
+  players(music,p,age,!empty,cue,voice,frustum,timbre,w.camera.position)
  }
  function move(f:Frame){
   const n=Math.max(1,Math.hypot(f.right,f.forward))
@@ -173,14 +174,7 @@ export function create(w:World,resume?:unknown):Level{
    pos.y=floor(pos.x,pos.z,pos.y)!
   }
  }
- function speech(age:number){
-  const cue=cueAt(s.phase,age)
-  if(!cue||lastCue===cue.key)return
-  lastCue=cue.key
-  // On checkpoint re-entry the camera and score already seek to this age.
-  const seek=(age-cue.start)*cue.pace
-  w.line(cue.key,Math.max(.5,(cue.end-age)*cue.pace-.12),seek>.18?seek:0)
- }
+ const dialogue=theatreCaptions(w,copy.lines)
  let hint:ReturnType<typeof guide>,nextHint=0
  function direction(age:number){
   if(!s.hints||near||s.warned)return
@@ -193,9 +187,9 @@ export function create(w:World,resume?:unknown):Level{
  function transition(){
   const p=s.phase,old=last
   if(old===p)return
-  last=p;lastCue='';lastAge=0;near=0;hint=undefined
+  last=p;lastAge=0;near=0;hint=undefined
   stepX=stepZ=0;speed=3.4
-  w.line('',0);w.actions=undefined
+  dialogue.clear();w.actions=undefined
   shell?.classList.toggle('ix-concert',p==='concert')
   if(p==='concert'||old==='concert')window.dispatchEvent(new CustomEvent('cm:concert',{detail:p==='concert'}))
   shell?.classList.toggle('ix-stand',p==='stand')
@@ -305,7 +299,7 @@ export function create(w:World,resume?:unknown):Level{
   }
   foley.tick(s.phase,age)
   lastAge=age
-  speech(age);hud(age);render(age)
+  dialogue.speak(cueAt(s.phase,age),age);hud(age);render(age)
   score.tick(s.phase,age,s.remaining,s.found.size,found,pace(s.phase,age))
   if(now-savedAt>=5000){save();savedAt=now}
  }

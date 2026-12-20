@@ -571,7 +571,11 @@ export function run(host:HTMLElement,o:Options){
  function say(line:string,secs=4,key=''){
   // A repeated proximity hint must not restart the pendant swing or reset scrolling.
   if(line!==captionLine||key!==captionKey||(!text.firstChild&&line)){
-   printCaption(text,chapter,key,line,o.lang)
+   // Replace only the spoken words within a take. Keep the speaker,
+   // pendant animation and audio source mounted across phrase changes.
+   const words=chapter===9&&key&&key===captionKey&&text.querySelector('.cm-words')
+   if(words)words.textContent=line.slice(line.indexOf(' · ')+3)
+   else printCaption(text,chapter,key,line,o.lang)
    captionLine=line;captionKey=key
   }
   // Physics advances by at most 50 ms per frame. Don't let a slow renderer
@@ -581,7 +585,10 @@ export function run(host:HTMLElement,o:Options){
   speech=(plainNotice?readingTime:elapsed)+secs
   if(chapter===0&&line)sound.sayLocal(line.replace('CODEX  /  ',''))
  }
- function line(key:string,secs=4,seek=0){say(sound.line(key,seek,secs),secs,key)}
+ function line(key:string,secs=4,seek=0,caption?:string){
+  const full=sound.line(key,seek,secs)
+  say(caption??full,secs,key)
+ }
  function checkpoint(data:unknown){
   if(o.replay)return
   save={chapter,data:structuredClone(data),preview:save.preview}

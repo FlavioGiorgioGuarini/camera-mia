@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {theatreCamera} from '../src/lib/crossing/theatre-camera.ts'
-import {theatrePlayers} from '../src/lib/crossing/theatre-players.ts'
+import {theatrePlayers,theatreFlavio} from '../src/lib/crossing/theatre-players.ts'
+import {viewport} from '../src/lib/crossing/viewport.ts'
 import {codaStart} from '../src/lib/crossing/theatre-score.ts'
 import {theatreAudience} from '../src/lib/crossing/theatre-audience.ts'
 import {contacts,aisleTime,distanceRun,gateClock} from '../src/lib/crossing/theatre-portal.ts'
 import {performanceState,budgetMs,duration} from '../src/lib/crossing/theatre-state.ts'
 import {seats} from '../src/lib/crossing/theatre-map.ts'
 import {articulation,theatreCues} from '../src/lib/crossing/theatre-cues.ts'
+import {theatreCaptions} from '../src/lib/crossing/theatre-captions.ts'
+import timing from '../src/lib/crossing/theatre-captions.json' with {type:'json'}
 import {chapterDub} from '../src/lib/crossing/dub-cast.ts'
 import text from '../src/lib/crossing/theatre-text.json' with {type:'json'}
 
@@ -48,6 +51,83 @@ for(const [lang,{lines}] of Object.entries(text)){
  assert.equal(at('resolve',11.9).speaker,'flavio')
  assert.equal(at('won',0),undefined)
 }
+
+// Check every phrase with its own recording or local voice, then with the
+// Italian fallback where relevant. Seek into each page in a fresh player.
+let phrases=0
+for(const [lang,{lines}] of Object.entries(text)){
+ for(const dub of chapterDub(9,lang)?[lang]:[lang,'it']){
+  const at=theatreCues(chapterDub(9,dub)?.lines)
+  for(const [i,phase] of phases.entries()){
+   const cue=at(phase,starts[i]),title=lines[i].split(' · ')[0]+' · '
+   const pages=[],audio=[]
+   const player=()=>theatreCaptions({lang,
+    line:(key,secs,offset,caption)=>{if(key){audio.push(offset);pages.push(caption)}},
+    say:(caption,secs,key)=>{assert.equal(key,cue.key);pages.push(caption)}
+   },lines)
+   const stream=player()
+   stream.speak(cue,cue.start)
+   const cuts=[0,...timing[lang][i].filter((_,j)=>j%2),1000]
+   for(let j=1;j<cuts.length;j++){
+    const span=(cuts[j]-cuts[j-1])*.001*(cue.voiceEnd-cue.start)*cue.pace
+    assert(span>.75,`${lang} ${dub} ${cue.key} ${j} ${span}`)
+    const t=cue.start+(cue.voiceEnd-cue.start)*(cuts[j-1]+cuts[j])*.0005
+    stream.speak(cue,t)
+    stream.speak(cue,t)
+    assert.equal(pages.length,j)
+    const caption=pages.at(-1)
+    assert(caption.startsWith(title)&&caption.length>title.length)
+    player().speak(cue,t)
+    assert.equal(pages.pop(),caption)
+    assert(Math.abs(audio.pop()-(t-cue.start)*cue.pace)<.001)
+    if(lang===dub)phrases++
+   }
+   stream.clear()
+   assert.deepEqual(audio,[0])
+   const compact=s=>s.replace(/\s/gu,'')
+   assert.equal(compact(pages.map(c=>c.slice(title.length)).join('')),compact(lines[i].slice(title.length)))
+  }
+ }
+}
+console.log('PASS · theatre caption seek, single voice and complete script',{phrases})
+
+// Use the deformed palms and the same camera as the shot. Check the
+// mouth ray throughout the plea, including the release of each wrist.
+let poses=0
+for(const high of [false,true]){
+ const scene=new T.Scene(),render=theatreFlavio(scene,high,false)
+ const cue=theatreCues(chapterDub(9,'it').lines)('incident',15)
+ const head=scene.getObjectByName('Flavio · volto'),iris=scene.getObjectByName('Flavio · sguardo')
+ const palms=['destra','sinistra'].map(side=>scene.getObjectByName('Flavio · '+side))
+ const mouth=new T.Vector3(),v=new T.Vector3(),ray=new T.Raycaster()
+ for(const [width,height] of [[320,960],[320,568],[568,320],[390,844],[844,390],[1440,900]]){
+  const camera=viewport().create(width,height)
+  for(let n=0;n<=100;n++){
+   const u=n/100,age=cue.start+(cue.voiceEnd-cue.start)*u
+   theatreCamera({camera,reduced:false},cue.phase,age,cue)
+   camera.updateMatrixWorld()
+   render(cue,age,.4,.25,camera.position)
+   scene.updateMatrixWorld(true)
+   const gaze=iris.material.uniforms.focus.value
+   assert(gaze.length()<.006)
+   mouth.set(0,-.093,.099).applyMatrix4(head.matrixWorld)
+   ray.set(camera.position,v.copy(mouth).sub(camera.position).normalize())
+   assert.equal(ray.intersectObjects(palms).length,0)
+   assert(mouth.project(camera).y>.04)
+   for(const palm of palms){
+    if(n===0||n===100)assert.equal(palm.morphTargetInfluences[0],1)
+    if(n===(palm===palms[0]?18:31))assert.equal(palm.morphTargetInfluences[0],0)
+    if(n<31||n>64)continue
+    for(let i=0;i<palm.geometry.attributes.position.count;i++){
+     palm.getVertexPosition(i,v).applyMatrix4(palm.matrixWorld).project(camera)
+     assert(Math.abs(v.x)<.96&&Math.abs(v.z)<1)
+    }
+   }
+   poses++
+  }
+ }
+}
+console.log('PASS · Flavio gaze, palms, articulation and sightlines',{poses})
 
 // Check the projected faces using the actual close-up and audience geometry.
 // The mask centres are stage marks. The canvas logo needs a browser.

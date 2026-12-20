@@ -28,7 +28,12 @@ export function theatreCamera(w:World,phase:Phase,t:number,cue=cueAt(phase,t)){
    case 'flavio':{
     const {x,y,z}=flavioMark
     const offset=phase==='incident'?-.17:phase==='resolve'?.08:.18
-    return shot(x+offset,y-.06,z-distance,x,y-.1,z)
+    const short=1-blend(globalThis.innerHeight||740,380,660)
+    const hands=phase==='incident'||phase==='alarm'
+    // On very tall displays the opening fingers are much closer to the
+    // camera than the face. Keep both hands clear of the vertical edges.
+    const room=hands?.16+.08*(wide-1)+.19*(1-blend(lens.aspect,.32,.45)):0
+    return shot(x+offset,y-.06,z-distance-room,x,y-.11-.058*short-(hands?.064:0),z)
    }
    case 'stalls':{
     const x=-seatX(0),z=seats[0].z
