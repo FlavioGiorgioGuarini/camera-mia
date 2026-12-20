@@ -70,3 +70,5 @@ try{
  await page.close()
  await rejoin(browser,site,mobile)
 }finally{await browser.close()}
+// Release the gallery context before the full corridor WebGL session.
+if(site.hostname==='127.0.0.1')await import('./test-usher-return.mjs')
