@@ -29,6 +29,7 @@ try{
   const attached=proto.framebufferTexture2D,attachBuffer=proto.framebufferRenderbuffer
   const sizes=new WeakMap(),targets=new Map(),lighting=new WeakSet()
   const surfaces=new Map(),store=proto.texStorage2D
+  let peakTexels=0
   let bound
   const studio=gl=>gl.canvas.parentElement?.id==='world'
   // Only count byte requests on the studio context. A tiny drawing
@@ -66,7 +67,10 @@ try{
   }
   // Count actual source texels separately from the lighting and post targets.
   proto.texStorage2D=function(kind,levels,format,width,height){
-   if(kind===this.TEXTURE_2D&&bound&&studio(this)&&levels>1)surfaces.set(bound,width*height)
+   if(kind===this.TEXTURE_2D&&bound&&studio(this)&&levels>1){
+    surfaces.set(bound,width*height)
+    peakTexels=Math.max(peakTexels,[...surfaces.values()].reduce((a,b)=>a+b,0))
+   }
    return store.apply(this,arguments)
   }
   proto.texImage2D=function(kind,level,format,width,height){
@@ -100,7 +104,7 @@ try{
    const gl=c.getContext('webgl2')
    return {size:[c.width,c.height],buffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],
     bytes:[...storage.values()].reduce((a,b)=>a+b,0),
-    texels:[...surfaces.values()].reduce((a,b)=>a+b,0),
+    texels:[...surfaces.values()].reduce((a,b)=>a+b,0),peakTexels,
     lights:[...targets.keys()].filter(texture=>lighting.has(texture)).length,targets:[...targets.values()]}
   }
  })
@@ -112,12 +116,22 @@ try{
  }
  await page.goto(new URL('en/',site).href,{waitUntil:'domcontentloaded'})
  await page.waitForSelector('html[data-arriving=ready]')
+ const crt=await sample()
  await press('#macWake')
+ await page.waitForSelector('html[data-arriving=desktop]')
+ const finder=await sample()
  await press('#cameraFile')
  const enter='html:not([data-arriving]) #visit[open] #toDomain'
  await page.waitForSelector(enter)
  await page.waitForTimeout(380)
  const initial=await sample()
+ if(compact){
+  console.log('Studio startup, CRT / Finder / room',...[crt,finder,initial].map(s=>[s.bytes,s.texels]))
+  assert(crt.bytes>0&&crt.texels>0,'missing Macintosh rendering')
+  assert(crt.bytes<initial.bytes*.5&&crt.texels<initial.texels*.8,'studio behind CRT')
+  assert(finder.bytes>=initial.bytes*.9&&finder.texels>=initial.texels*.9,'cold studio on entry')
+  assert(initial.peakTexels<initial.texels*1.1,'overlapping Macintosh and studio textures')
+ }
  await press(enter)
  await press('#card[open] .primary')
  await page.waitForSelector('#game[open]:not(.diving,.surfacing) .cr-ui:not([hidden])')

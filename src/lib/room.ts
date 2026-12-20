@@ -49,9 +49,17 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  let post:ReturnType<typeof optics>|undefined
  const el=r.domElement,host=dialog.querySelector<HTMLElement>('#world')!,tags=dialog.querySelector<HTMLElement>('#tags')!,buttons=dialog.querySelector<HTMLElement>('#controls')!
  host.append(el)
- let intro:ReturnType<typeof classic>|undefined
+ let intro:ReturnType<typeof classic>|undefined,prepared=false
+ function releaseIntro(){
+  intro=undefined
+  // The Mac has just freed its meshes and textures. Warm one frame under
+  // Finder before the file is interactive. An early boot can precede setup.
+  if(!prepared||!running||document.hidden||lost||context!.isContextLost()||document.documentElement.dataset.arriving!=='desktop')return
+  c.lookAt(aim);c.updateMatrixWorld()
+  r.render(s,c)
+ }
  if(progress&&!dialog.hasAttribute('data-returning')&&document.documentElement.dataset.arriving==='active'){
-  try{intro=classic(r,dialog,reduced,()=>{intro=undefined})}
+  try{intro=classic(r,dialog,reduced,releaseIntro)}
   catch{delete dialog.dataset.classic}
  }
  let env:T.WebGLRenderTarget|undefined
@@ -614,9 +622,20 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   // No studio redraws while the visitor considers the app file. Keep the
   // same context alive for the launch and redraw the CRT on viewport change.
   const phase=document.documentElement.dataset.arriving
-  if(phase==='desktop'||phase==='ready'||phase==='boot'){
+  const starting=compact&&phase==='active'&&intro
+  if(starting||phase==='desktop'||phase==='ready'||phase==='boot'){
+   // The CRT occupies the whole view. Prepare the studio shaders here,
+   // without uploading both sets of models and surface maps at once.
+   if(starting&&progress&&!context!.isContextLost()){
+    r.compile(s,c)
+    prepared=true
+    progress(100)
+    progress=undefined
+   }
    if(phase!=='desktop')intro?.(now)
-   lastTime=now;frame=requestAnimationFrame(draw);return
+   lastTime=now
+   if(running)frame=requestAnimationFrame(draw)
+   return
   }
   const gap=now-lastTime,dt=Math.min(.06,gap*.001||.016);lastTime=now
   if(!panel.open&&!crossing&&!phase){
