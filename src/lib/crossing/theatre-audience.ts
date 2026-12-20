@@ -10,7 +10,8 @@ import {aisleLeg,aisleWave} from './theatre-gait.ts'
 import {readerGesture} from './theatre-gesture.ts'
 import {thresholdReader} from './theatre-nape.ts'
 import {seats,seatX} from './theatre-map.ts'
-import {aperture,theatrePortal,firstLost,releases,exitDepth,fallTimes,aisleTime,aisleX,distanceRun} from './theatre-portal.ts'
+import {aperture,theatrePortal,firstLost,releases,exitDepth,fallTimes,aisleTime,aisleX,distanceRun,
+ rewindStart,rewindEnd,thresholdPull} from './theatre-portal.ts'
 
 const {PI,sin,cos,abs,min,max}=Math
 const {smoothstep}=T.MathUtils
@@ -579,8 +580,21 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
   [.005,.054,.086,.01],[.057,.051,.064,0],[.063,.043,.058,0]],0x292330,0,shoeSides)
  const shoes=batch(row,carved(last),24)
  shoes.name='IX · Scarpe'
- const footprints=batch(row,new T.PlaneGeometry(.31,.52).rotateX(-PI/2),24,contact(scene))
+ // A soft body shadow shares the existing contact map and draw with
+ // the two shoes. Give each instance its own alpha, including on seek.
+ const shadows=new T.PlaneGeometry(.31,.52).rotateX(-PI/2)
+ const tint=new T.InstancedBufferAttribute(new Uint8Array(36*4).fill(255),4,true)
+ shadows.setAttribute('color',tint.setUsage(T.DynamicDrawUsage))
+ const shadeMat=contact(scene).clone()
+ shadeMat.vertexColors=true
+ const footprints=batch(row,shadows,36,shadeMat)
  footprints.name='IX · Appoggi'
+ function shadow(x:number,y:number,z:number,width:number,length:number,yaw:number,alpha=1){
+  ref.position.set(x,y,z);ref.rotation.set(0,yaw,0)
+  ref.scale.set(width,1,length);ref.updateMatrix()
+  tint.setW(footprints.count,alpha)
+  footprints.setMatrixAt(footprints.count++,ref.matrix.premultiply(base))
+ }
  const leg=aisleLeg(),gesture=readerGesture()
  const trousers=batch(row,new T.CylinderGeometry(.82,1,1,high?8:6),12*4,cloth)
  const arms=tailoring(row,high,satin)
@@ -642,7 +656,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
   if(height<.17){
    base.identity()
    const span=smoothstep(.17-height,0,.17)
-   put(footprints,0xffffff,x,.001,z,1.35*span,1,.564*span,spin)
+   shadow(x,.001,z,1.35*span,.564*span,spin)
   }
  }
  function spectator(i:number,phase:string,age:number,voice:number,timbre:number){
@@ -672,6 +686,14 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
   const shock=phase==='alarm'?(i%4===3?0:startle*(.78+.19*cos(i*2.21)))+
    (i%3===2?0:.66*alarm*(1-smoothstep(age,15.1+.08*i,17.4+.12*i))):0
   const act=gesture.cue(i,side,shock,incident?t:-1,run,reduced)
+  if(step>0){
+   // The threshold draws the spill away from the stage. Stretch the
+   // penumbra away from the opening, then fade as the feet lift off.
+   const dz=z-9,d=Math.hypot(x,dz),light=thresholdPull(age)/(1+.078*d*d)
+   const length=.76+.94*light,offset=.31*length/d
+   base.identity()
+   shadow(x+x*offset,.0015,z+dz*offset,2.08,length/.52,Math.atan2(x,dz),step*(1-through)*(.28+.51*light))
+  }
   // The intake catches the shoulders first, then lifts the trailing foot.
   base.makeRotationY(yaw)
   if(through>0){
@@ -709,7 +731,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
    put(shoes,0xffffff,kneeX,ankleY,ankleZ,1,1,1,.065*s,foot.pitch)
    if(through===0){
     const size=1-.6*foot.lift
-    put(footprints,0xffffff,kneeX,.003,ankleZ+.054,size,1,size,.065*s)
+    shadow(kneeX,.003,ankleZ+.054,size,size,.065*s)
    }
    // Clear the armrest before the aisle turn. Once standing, swing each
    // elbow opposite the advancing knee while the hands stay on the leaves.
@@ -770,7 +792,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
   const frozen=phase==='montage'||phase==='search'||phase==='lost'||phase==='incident'&&age>=12
   const released=phase==='won'||phase==='resolve'||aftermath
   const still=frozen||phase==='resolve'&&age<3
-  const frost=phase==='incident'?smoothstep(age,7.36,11.86):phase==='resolve'?1-smoothstep(age,3,4.6):+frozen
+  const frost=phase==='incident'?smoothstep(age,rewindStart,rewindEnd):phase==='resolve'?1-smoothstep(age,3,4.6):+frozen
   satin.emissive.setRGB(.016*frost,.132*frost,.19*frost)
   cloth.emissive.copy(satin.emissive)
   reaction.value=reduced?0:phase==='alarm'?smoothstep(age,14,17):phase==='incident'||frozen?1:phase==='resolve'?frost:0
@@ -793,6 +815,7 @@ export function theatreAudience(scene:T.Scene,high:boolean,reduced=false,seatedM
    else spectator(i,still?'incident':phase,still?12:age,still?0:voice,still?0:timbre)
   }
   arms.end()
+  tint.needsUpdate=true
   for(const m of moving){
    m.instanceMatrix.needsUpdate=true
    if(m.instanceColor)m.instanceColor.needsUpdate=true

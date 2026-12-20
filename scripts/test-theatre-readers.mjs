@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {theatreAudience} from '../src/lib/crossing/theatre-audience.ts'
+import {theatreCamera} from '../src/lib/crossing/theatre-camera.ts'
+import {viewport} from '../src/lib/crossing/viewport.ts'
+import {contacts,firstLost,reverseShot,rewindEnd} from '../src/lib/crossing/theatre-portal.ts'
 
 for(const high of [false,true]){
  const scene=new T.Scene(),audience=theatreAudience(scene,high)
@@ -147,4 +150,50 @@ for(const high of [false,true]){
  }
  assert.equal(seen.size,heads.length)
  console.log('PASS · eye sockets in mm',{checked,minGap,maxGap})
+}
+
+// A head can be in frame but hidden by another row. Check the first hit
+// at each story beat, excluding the brief overlap while the actors turn.
+for(const reduced of [false,true]){
+ const scene=new T.Scene(),show=theatreAudience(scene,!reduced,reduced)
+ const row=scene.getObjectByName('I dodici'),eyes=scene.getObjectByName('IX · Sguardi')
+ const paper=scene.getObjectByName('IX · Programmi'),m=new T.Matrix4(),ray=new T.Raycaster()
+ let faces=0,leaves=0
+ for(const size of [[320,960],[390,844],[874,402],[768,1024],[1440,900]]){
+  const camera=viewport().create(...size)
+  let previous,cut
+  for(const t of [contacts[1],contacts[0],reverseShot,8.6,9,9.43,11.5,rewindEnd,13.94]){
+   show('incident',t,false,t)
+   scene.updateMatrixWorld(true)
+   theatreCamera({camera,reduced},'incident',t)
+   camera.updateMatrixWorld()
+   const label=[size.join('x'),t,reduced?'still':'moving'].join(' ')
+   const shot=t<reverseShot?0:t<rewindEnd?1:2
+   if(reduced&&previous)assert.equal(camera.matrixWorld.equals(previous),shot===cut,label)
+   previous=camera.matrixWorld.clone()
+   cut=shot
+   if(shot===2){
+    for(let i=2*firstLost;i<2*(firstLost+2);i++){
+     paper.getMatrixAt(i,m)
+     const p=new T.Vector3().setFromMatrixPosition(m).project(camera)
+     assert(Math.abs(p.x)<.95&&Math.abs(p.y)<.9&&Math.abs(p.z)<1,`leaf ${i} ${label} ${p.toArray()}`)
+     leaves++
+    }
+    continue
+   }
+   const end=shot===1?firstLost:t===contacts[1]?firstLost+2:firstLost+1
+   assert(eyes.count>=end,label)
+   for(let i=shot===1?0:firstLost;i<end;i++){
+    eyes.getMatrixAt(i,m)
+    const p=new T.Vector3(0,0,-.093).applyMatrix4(m)
+    const screen=p.clone().project(camera)
+    assert(Math.abs(screen.x)<.94&&Math.abs(screen.y)<.86&&Math.abs(screen.z)<1,`framing ${i} ${label} ${screen.toArray()}`)
+    ray.set(camera.position,p.clone().sub(camera.position).normalize())
+    const hit=ray.intersectObject(row,true).find(h=>h.object.visible)
+    assert(hit&&hit.point.distanceTo(p)<.29,`occlusion ${i} ${label} ${hit?.object.name}`)
+    faces++
+   }
+  }
+ }
+ console.log('PASS · threshold framing',{reduced,faces,leaves})
 }

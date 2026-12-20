@@ -54,15 +54,31 @@ for(const high of [false,true]){
 for(const reduced of [false,true]){
  const scene=new T.Scene(),audience=theatreAudience(scene,false,reduced)
  const shoes=scene.getObjectByName('IX · Scarpe'),shadows=scene.getObjectByName('IX · Appoggi')
- for(const [t,n] of [[3,24],[4.3,24],[9,20],[12,20]]){
+ const tint=shadows.geometry.attributes.color
+ assert(shadows.material.vertexColors&&tint.isInstancedBufferAttribute&&tint.itemSize===4)
+ const m=new T.Matrix4(),axis=new T.Vector3(),p=new T.Vector3()
+ for(const [t,n] of [[3,24],[4.3,24],[5.75,24],[9,20],[12,20]]){
   audience('incident',t,false,t)
   assert.equal(shoes.count,n)
   // The vacated pair of shoe slots also grounds one fallen programme.
-  assert.equal(shadows.count,n+(24-n)/2)
+  let contacts=0,cast=0
+  for(let i=0;i<shadows.count;i++){
+   if(tint.getW(i)===1){contacts++;continue}
+   shadows.getMatrixAt(i,m)
+   p.setFromMatrixPosition(m);p.z-=9
+   axis.setFromMatrixColumn(m,2)
+   assert(Math.abs(p.y-.0015)<1e-6&&axis.length()>.76/.52-.0001)
+   assert(axis.normalize().dot(p.normalize())>.999,'shadow points towards the gate')
+   cast++
+  }
+  assert.equal(contacts,n+(24-n)/2)
+  assert.equal(cast,t===12?0:n/2)
+  const opacity=tint.array.slice(0,shadows.count*4)
   const pose=shoes.instanceMatrix.array.slice(0,n*16)
   audience('incident',.1,false,.1)
   audience('incident',t,false,t)
   assert.deepEqual(shoes.instanceMatrix.array.slice(0,n*16),pose)
+  assert.deepEqual(tint.array.slice(0,shadows.count*4),opacity)
  }
 }
 console.log('PASS ·',poses,'leg poses,',contacts,'grounded foot pairs at 30/60/120 Hz, replay and two empty seats')

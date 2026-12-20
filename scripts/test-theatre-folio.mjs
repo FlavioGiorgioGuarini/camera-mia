@@ -8,6 +8,7 @@ for(const high of [false,true])for(const reduced of [false,true]){
  const scene=new T.Scene(),render=theatreAudience(scene,high,reduced)
  const get=name=>scene.getObjectByName('IX · '+name)
  const paper=get('Programmi'),shadows=get('Appoggi'),actors=get('Lettori')
+ const tint=shadows.geometry.attributes.color
  const p=paper.geometry.attributes.position
  const m=new T.Matrix4(),point=new T.Vector3(),xz=new T.Vector3()
  function clearance(index,landed){
@@ -21,6 +22,7 @@ for(const high of [false,true])for(const reduced of [false,true]){
    assert(bottom<.0005,'floating programme at leaf '+index)
    xz.setFromMatrixPosition(m)
    assert(Array.from({length:shadows.count},(_,i)=>{
+    if(tint.getW(i)!==1)return false
     shadows.getMatrixAt(i,m)
     point.setFromMatrixPosition(m)
     return Math.hypot(xz.x-point.x,xz.z-point.z)<.061&&point.y<.002
@@ -32,7 +34,9 @@ for(const high of [false,true])for(const reduced of [false,true]){
    const t=releases[1]+frame/hz
    render('incident',t,false,t)
    assert.equal(paper.count,24,'a leaf disappeared at '+t)
-   assert(shadows.count<=24)
+   let contacts=0
+   for(let i=0;i<shadows.count;i++)if(tint.getW(i)===1)contacts++
+   assert(contacts<=24&&shadows.count-contacts<=actors.count)
    for(let i=20;i<24;i++){
     const u=t-releases[Math.floor(i/2)-10]
     if(u>1e-8)clearance(i,reduced||u>1.73)

@@ -7,7 +7,7 @@ import {theatreHall,paintShell} from './theatre-hall'
 import {foyer} from './theatre-foyer'
 import {theatreAudience} from './theatre-audience'
 import {paintAudience} from './theatre-sitters'
-import {aperture,contacts,gateClock} from './theatre-portal.ts'
+import {aperture,contacts,gateClock,thresholdPull} from './theatre-portal.ts'
 import {theatreVisions} from './theatre-visions'
 import {theatrePlayers} from './theatre-players'
 import {theatreScore} from './theatre-score'
@@ -132,7 +132,7 @@ export function create(w:World,resume?:unknown):Level{
   const blend=street?1-approach:0
   sky.intensity=T.MathUtils.lerp(1.55+daylight*.64,1.26+daylight*.5,blend)*dim
   sun.intensity=T.MathUtils.lerp(1.17+daylight*1.1,1.68+daylight*.54,blend)*dim
-  const pull=p==='incident'?ease(age,2.4,4.87)*(1-ease(age,12,14.2)):0
+  const pull=p==='incident'?thresholdPull(age):0
   spill.position.lerpVectors(stageMark,doorLight,pull)
   spill.color.lerpColors(footlights,thresholdLight,pull)
   spill.intensity=(1-blend)*(80-74*pull)*dim

@@ -19,13 +19,16 @@ export const contacts=[arrival(10),arrival(11)] as const
 export const exitDepth=9.15
 export const releases=contacts.map((t,lane)=>t+(exitDepth-8.83)/speed(firstLost+lane))
 export const fallTimes=[1.54,1.72] as const
+export const rewindStart=7.36
 export const reverseShot=8.12
+export const rewindEnd=11.86
+export const thresholdPull=(t:number)=>smoothstep(t,2.4,4.87)*(1-smoothstep(t,12,14.2))
 export function aisleTime(i:number,age:number){
  if(i<firstLost&&age>6.1){
   // Ease the ten remaining patrons to a halt, then play their stride
   // backwards. The leading survivor stops more than a metre short.
   const brake=min(1,(age-6.1)/.9)
-  age=(6.1+.9*brake*(1-.5*brake))*(1-smoothstep(age,7.36,11.86))
+  age=(6.1+.9*brake*(1-.5*brake))*(1-smoothstep(age,rewindStart,rewindEnd))
  }
  return age-riseAt(i)
 }
