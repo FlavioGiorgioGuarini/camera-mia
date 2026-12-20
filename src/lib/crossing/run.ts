@@ -534,11 +534,12 @@ export function run(host:HTMLElement,o:Options){
  window.addEventListener('pagehide',suspend,{signal})
  // A call or an audio route change can stop the device clock without hiding
  // the page. Only losing an already running clock should cause a pause.
- let running=ctx.state==='running'
+ let running=ctx.state==='running',playedAudio=false
  function audioChanged(){
   if(ctx.state==='closed'){cancelResume();o.onExit();return}
   const interrupted=running&&ctx.state!=='running'
   running=ctx.state==='running'
+  if(running&&state==='play')playedAudio=true
   if(interrupted&&audible()&&(state==='play'||state==='loading'))suspend()
   else if(running&&state==='pause'){
    const requested=waiting!==undefined
@@ -722,7 +723,9 @@ export function run(host:HTMLElement,o:Options){
  }
  function resume(){
   if(!l||signal.aborted||document.hidden||state==='play'||ctx.state==='closed')return
-  if(state==='pause'&&ctx.state!=='running'&&audible()&&!silentPlay){
+  // A device that never started audio (or a player who chose silence)
+  // has no interrupted soundtrack to wait for on an ordinary menu close.
+  if(state==='pause'&&playedAudio&&ctx.state!=='running'&&audible()&&!silentPlay){
    if(waiting!==undefined)return
    const button=overlay.querySelector<HTMLButtonElement>('.cr-main')!
    button.setAttribute('aria-busy','true');button.setAttribute('aria-label',retryContextLabel)
@@ -738,6 +741,7 @@ export function run(host:HTMLElement,o:Options){
   }
   cancelResume()
   running=ctx.state==='running'
+  playedAudio=running
   pauseOnReady=false
   ++permission
   cancelAnimationFrame(frame);controller.release()

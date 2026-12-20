@@ -21,6 +21,11 @@ try{
    localStorage.setItem('cm.crossing.1',JSON.stringify({chapter:2,data:{area:'vault',food:7,meters:16,count:0,bells:3}}))
   }
   window.roomFrames=0
+  const compressor=AudioContext.prototype.createDynamicsCompressor
+  AudioContext.prototype.createDynamicsCompressor=function(){
+   window.mixContext=this
+   return compressor.call(this)
+  }
   const gl=WebGL2RenderingContext.prototype,clear=gl.clear
   gl.clear=function(...args){
    if(this.canvas.closest?.('#world'))roomFrames++
@@ -45,6 +50,11 @@ try{
  await p.locator('.cr-panel .cm-tab[data-page=screen]').click()
  await p.locator('.cr-panel [data-graphics]').selectOption('medium')
  await p.locator('.cr-panel .cr-main').click()
+ console.log('After graphics selection',await p.evaluate(()=>({
+  audio:window.mixContext?.state,visible:!document.hidden,
+  active:!!document.querySelector('.cr-ui:not([hidden])'),
+  waiting:!!document.querySelector('.cr-main[aria-busy]')
+ })))
  await p.locator('.cr-use.cr-live').click()
  await p.waitForFunction(()=>document.querySelector('.cr-objective')?.textContent.includes('1/12'))
  // On direct entry the room is built for the first time on exit. Delay

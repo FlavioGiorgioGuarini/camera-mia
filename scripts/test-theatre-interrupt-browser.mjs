@@ -115,4 +115,30 @@ try{
  assert.deepEqual(issues,[])
  console.log('PASS IX · visible interruption, frozen clock, delayed wake, blur, denied wake, silent play and retry',
   engine.name(),{first:first.age,second:second.age,notes:resumed.length,attempts})
+ await page.close()
+
+ // No working output device from the outset. A manual pause must still
+ // allow a one-tap return to the same pickup after changing graphics.
+ const quiet=await browser.newPage({locale:'it-IT',serviceWorkers:'block',reducedMotion:'reduce',
+  viewport:{width:960,height:640}})
+ quiet.setDefaultTimeout(45000)
+ quiet.on('pageerror',e=>issues.push(e.message))
+ await quiet.addInitScript(slot=>{
+  Object.defineProperty(navigator,'connection',{value:{saveData:true}})
+  localStorage.setItem(slot,JSON.stringify({chapter:2,data:{area:'vault',food:7,meters:16,count:0,bells:3}}))
+  Object.defineProperty(AudioContext.prototype,'state',{get:()=>'suspended'})
+  AudioContext.prototype.resume=async()=>{throw new Error('test device unavailable')}
+ },slot)
+ await quiet.goto(new URL('it/?cm-retry=1#domain-2',site).href,{waitUntil:'domcontentloaded'})
+ await quiet.locator('#card[open] .primary').click()
+ const pickup=quiet.locator('.cr-use.cr-live')
+ await pickup.waitFor()
+ await quiet.locator('.cr-nav .cr-round').first().click()
+ await quiet.locator('.cr-panel .cm-tab[data-page=screen]').click()
+ await quiet.locator('.cr-panel [data-graphics]').selectOption('medium')
+ await quiet.locator('.cr-panel .cr-main').click()
+ await pickup.click()
+ await quiet.waitForFunction(()=>document.querySelector('.cr-objective')?.textContent.includes('1/12'))
+ assert.deepEqual(issues,[])
+ console.log('PASS II · one resume and first fragment without any audio device',engine.name())
 }finally{await browser.close()}
