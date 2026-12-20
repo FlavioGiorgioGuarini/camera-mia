@@ -355,6 +355,9 @@ export function run(host:HTMLElement,o:Options){
  })
  const releaseUse=hold(use,()=>{held=true;activate()},()=>{held=false})
  touchRelease(use,activate)
+ // A tap on Use can replace it with Skip before the compatibility click
+ // arrives at the same coordinates. Require a contact on Skip itself.
+ touchRelease(jump,()=>skip=true)
  function steer(dx:number,dy:number,direct=false){
   if(!w||state!=='play'||(!dx&&!dy)||readingFolio())return
   const d=follow(dx,dy,sens,-1)

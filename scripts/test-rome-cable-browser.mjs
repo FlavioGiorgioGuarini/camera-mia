@@ -18,7 +18,10 @@ try{
   localStorage.setItem('cm.graphics.1','low')
   localStorage.setItem(slot,JSON.stringify({chapter:2,data:{area:'vault',food:7,meters:999999,
    count:12,bells:3,hp:869,encore:true}}))
-  const timing=window.cableProbe={takes:[],saves:0}
+  const timing=window.cableProbe={takes:[],saves:0,inputs:[],captions:[]}
+  for(const name of ['pointerdown','pointerup','click'])document.addEventListener(name,e=>{
+   if(e.target.closest('.cr-actions'))timing.inputs.push([name,e.target.className,e.detail])
+  },true)
   const decode=AudioContext.prototype.decodeAudioData
   let clip
   AudioContext.prototype.decodeAudioData=function(data){
@@ -50,12 +53,44 @@ try{
  const use=page.locator('.cr-use.cr-live')
  await use.waitFor()
  await page.waitForFunction(()=>window.cableProbe.seconds)
+ // Pause at the first paint of the spoken line instead of polling a
+ // short-lived caption from another process on a software GPU.
+ await page.evaluate(()=>{
+  const probe=window.cableProbe,caption=document.querySelector('.cr-caption')
+  const skip=document.querySelector('.cr-skip')
+  const orphan=new MutationObserver(()=>{
+   if(skip.hidden)return
+   orphan.disconnect()
+   // Compatibility click delivered at the new location without a down.
+   skip.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}))
+   probe.retargeted=true
+  })
+  orphan.observe(skip,{attributes:true,attributeFilter:['hidden']})
+  new MutationObserver(()=>{
+   const words=caption.querySelector('.cm-words')?.textContent
+   if(!words)return
+   probe.captions.push(words)
+   if(probe.captions.length===1)requestAnimationFrame(()=>{
+    window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyP'}))
+    window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyP'}))
+   })
+  }).observe(caption,{childList:true})
+ })
  await use.tap()
- const caption=page.locator('.cm-words').filter({hasText:still?'VAFFANCULO!':'FUCK YOU!'})
- await caption.waitFor({state:'attached',timeout:15000})
- await page.keyboard.press('KeyP')
+ const expected=still?'VAFFANCULO!':'FUCK YOU!'
+ const caption=page.locator('.cm-words').filter({hasText:expected})
  const resume=page.locator('[data-scene="pause"] .cr-main')
- await resume.waitFor()
+ try{
+  await resume.waitFor({timeout:15000})
+  assert.equal(await caption.count(),1)
+ }catch(error){
+  console.error('Cable failure',engine.name(),JSON.stringify(await page.evaluate(()=>({
+   probe:window.cableProbe,lang:document.documentElement.lang,
+   objective:document.querySelector('.cr-objective')?.textContent,
+   caption:document.querySelector('.cr-caption')?.textContent
+  }))),issues)
+  throw error
+ }
  await page.waitForTimeout(1450)
  assert.equal(await page.evaluate(()=>window.cableProbe.saves),0)
  await resume.click()
@@ -63,6 +98,7 @@ try{
  const {timing,data}=await page.evaluate(slot=>({timing:window.cableProbe,data:JSON.parse(localStorage.getItem(slot)).data}),slot)
  console.log('Rome cable',engine.name(),lang,JSON.stringify(timing))
  assert.equal(timing.saves,1)
+ assert(timing.retargeted)
  assert.equal(timing.takes.length,2)
  const [first,second]=timing.takes
  assert.equal(first.seek,0)
