@@ -1,5 +1,5 @@
 import type {World} from './api'
-import {annex} from './theatre-map.ts'
+import {annex,fragments,shotMs} from './theatre-map.ts'
 
 // La ventitreesima battuta · five measures, four beats each. The keyboard and
 // the camera read the same transport as the orchestra, even with sound off.
@@ -77,7 +77,7 @@ const scores:Record<string,Note[]>={
  hold:[note('brass',0,6,33,.042),note('strings',0,8,70,.055),note('cello',0,3600,45,.059)],
  alarm:[note('brass',0,.72,33,.057),note('winds',0,1.07,73,.042),note('strings',0,1.78,70,.052),note('cello',0,2.83,45,.069)],
  incident:concert.filter(n=>n.at>=12).map(n=>note(n.part,16+15-n.end,n.end-n.at,n.midi,n.level*.62,true)).sort((a,b)=>a.at-b.at),
- montage:Array.from({length:23},(_,i)=>note(sections[i%5],i*.336,.63,motif[i%4]+12*(i%3),.059)),
+ montage:fragments.map((_,i)=>note(sections[i%5],i*shotMs/1000,.63,motif[i%4]+12*(i%3),.059)),
  resolve:coda,
  lost:[note('timpani',0,.82,35,.184,true),note('brass',0,.92,32,.136,true)]
 }

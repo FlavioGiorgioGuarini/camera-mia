@@ -307,7 +307,7 @@ export function orchestra(lang:string){
   return pending
  }
  const unavailable=()=>!!cast&&!dialogue&&!pending&&!muted()
- async function narration(chapter:number){
+ async function narration(chapter:number,waitForCast=true){
   cancelCast()
   recordings=new AbortController()
   const {signal}=recordings
@@ -363,6 +363,9 @@ export function orchestra(lang:string){
   if(plan.martian&&sheet!=='6-alien')facial('6-alien')
   if(cast){
    const pack=retryVoice()
+   // Let the cast join at the current cue. Silent openings should not
+   // spend the dialogue timeout waiting for the first spoken scene.
+   if(!waitForCast)return
    // Alien greeting is independent of the human-language voice bank.
    const greeting=plan.martian?clip('crossing/'+plan.martian,signal).then(clip=>{
     if(k===token)alien=clip

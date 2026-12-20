@@ -195,7 +195,6 @@ export async function create(w:World,raw?:{at?:number}){
  // Start on open stretches. In particular leave room for the last full
  // approach and evade before the turn at 948 m, including in mild mode.
  const marks=[17,58,112,171,234,276,319,365,417,506,547,586,685,729,773,817,861,905]
- let preloaded=false
  let dist=Number.isFinite(saved)?limit(saved,0,total):0,index=marks.filter(x=>x<dist).length
  let state=Number.isFinite(saved)?2:0,run=Number.isFinite(saved),age=0,side=0,cool=0,attack=0,fall=0
  let progress=0,hit=false,pass=false,spawn=false,hand=1,next=dist+162
@@ -246,11 +245,6 @@ export async function create(w:World,raw?:{at?:number}){
    const p=place(rig,dist,side)
    const a=point(dist+3.6),b=point(dist-.45)
    if(dist>next&&dist<total-20){w.checkpoint({at:dist});next+=165}
-   if(!preloaded&&dist>total-60){
-    preloaded=true
-    const net=(navigator as Navigator&{connection?:{saveData?:boolean,effectiveType?:string}}).connection
-    if(w.high&&!net?.saveData&&!net?.effectiveType?.includes('2g'))void import('./petruzzelli').catch(()=>{})
-   }
    swing.copy(rig.position).y=1.69+(w.reduced?0:.036*Math.sin(dist*2.39))
    c.position.copy(swing)
    const yaw=Math.atan2(a.x-b.x,a.z-b.z)

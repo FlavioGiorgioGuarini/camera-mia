@@ -9,8 +9,10 @@ export const fragments:Point[]=[
  [-4,0,-10.3],[0,1.2,-12.7],[9,1.2,-22.3],[0,1.2,-22]
 ].map(([x,y,z])=>({x,y,z}))
 const held=[0,9,14,22]
+export const shotMs=350
+export const montagePosition=(seconds:number)=>seconds*1000/shotMs
 export function montageIndex(time:number,still:boolean){
- const shot=Math.max(0,Math.min(fragments.length-1,Math.floor(time/.35)))
+ const shot=Math.max(0,Math.min(fragments.length-1,Math.floor(montagePosition(time))))
  return still?held[Math.floor(shot/6)]:shot
 }
 export const seats=Array.from({length:12},(_,row)=>{

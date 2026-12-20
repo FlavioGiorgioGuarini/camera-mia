@@ -1,5 +1,5 @@
 import type {World} from './api'
-import {fragments,montageIndex,seats,seatX} from './theatre-map.ts'
+import {fragments,montageIndex,montagePosition,seats,seatX} from './theatre-map.ts'
 import type {Phase} from './theatre-state.ts'
 import {flavioMark,theatreCues} from './theatre-cues.ts'
 import {contacts,reverseShot,rewindEnd} from './theatre-portal.ts'
@@ -129,7 +129,7 @@ export function theatreCamera(w:World,phase:Phase,t:number,cue=cueAt(phase,t)){
   case 'montage':{
    // A held frame must keep its own camera side for its entire duration.
    const i=montageIndex(t,still),p=fragments[i]
-   const slide=still?0:.19*Math.sin(Math.PI*((t/.35)%1-.5))
+   const slide=still?0:.19*Math.sin(Math.PI*(montagePosition(t)%1-.5))
    const dir=Math.abs(p.x)>11?Math.sign(p.x):0
    const reverse=i===0||i===8||i===13||i===18
    const distance=Math.max(1.65,.462*lens.zoom/(Math.tan(lens.fov*Math.PI/360)*lens.aspect))

@@ -318,7 +318,9 @@ export function create(w:World,resume?:unknown):Level{
    active=true;game.resume(now)
    // The mixer is live at resume. Waiting for the first 3D frame here can
    // lose the remaining transient on a slow GPU or a cold save restore.
-   foley.tick(s.phase,s.age*.001)
+   const age=s.age*.001
+   foley.tick(s.phase,age)
+   score.tick(s.phase,age,s.remaining,s.found.size,0,pace(s.phase,age))
   },
   pause(){
    if(!active)return

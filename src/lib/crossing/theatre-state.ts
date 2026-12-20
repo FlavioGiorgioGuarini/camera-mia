@@ -1,4 +1,4 @@
-import {areaAt,floor,interior,type Point} from './theatre-map.ts'
+import {areaAt,floor,fragments,interior,shotMs,type Point} from './theatre-map.ts'
 export const budgetMs=1_800_000
 export const quickMs=300_000
 // Extend the interaction affordance for a stalled search. Neither the clock
@@ -11,7 +11,7 @@ export function searchAid(remaining:number,lastFind:number,unfound:number){
 export const phases=['arrival','prologue','ticket','foyer','seat','concert','stand','centre','alarm','incident','montage','search','resolve','won','lost','tour'] as const
 export type Phase=typeof phases[number]
 export const duration:Partial<Record<Phase,number>>={
- arrival:4200,prologue:5300,seat:2300,concert:15000,alarm:42000,incident:35500,montage:8050,resolve:12400
+ arrival:4200,prologue:5300,seat:2300,concert:15000,alarm:42000,incident:35500,montage:fragments.length*shotMs,resolve:12400
 }
 export function displayTime(ms:number){
  const s=Math.ceil(Math.max(0,ms)/1000)

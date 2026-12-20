@@ -1,6 +1,25 @@
 import assert from 'node:assert/strict'
 import {PerspectiveCamera} from 'three'
 import {theatreScore} from '../src/lib/crossing/theatre-score.ts'
+import {fragments,montageIndex} from '../src/lib/crossing/theatre-map.ts'
+import {duration} from '../src/lib/crossing/theatre-state.ts'
+
+// In the full montage each attack must land on its own cut, not drift
+// towards the previous shot. The accessible edit still holds four views.
+{
+ const r=session({touch:true})
+ assert.equal(duration.montage,8050)
+ for(let ms=0;ms<duration.montage;ms+=80)r.play('montage',ms/1000)
+ const attacks=r.sources.filter(s=>s.kind==='BufferSource')
+ assert.equal(attacks.length,fragments.length)
+ for(const [i,s] of attacks.entries()){
+  assert.equal(s.begin,i*350/1000)
+  assert.equal(montageIndex(s.begin,false),i)
+  assert.equal(montageIndex(s.begin-.001,false),Math.max(0,i-1))
+  assert.equal(montageIndex(s.begin,true),[0,9,14,22][Math.floor(i/6)])
+ }
+ r.close()
+}
 
 // Inspect the actual graph at the music bus, without an audio device.
 function session({high=true,touch=false,reduced=false,mild=false,volume=.84,rate=48000,broken=false}={}){

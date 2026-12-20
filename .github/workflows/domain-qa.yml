@@ -41,7 +41,7 @@ jobs:
           done
       - run: ./node_modules/.bin/playwright install chromium --only-shell
       - name: Install touch WebKit for studio and theatre transitions
-        if: endsWith(github.ref_name, '-handoff') || endsWith(github.ref_name, '-fragments') || endsWith(github.ref_name, '-macreturn')
+        if: endsWith(github.ref_name, '-handoff') || endsWith(github.ref_name, '-fragments') || endsWith(github.ref_name, '-macreturn') || endsWith(github.ref_name, '-overture')
         run: ./node_modules/.bin/playwright install --with-deps webkit
       - name: Check transitions, garage, HUD and chapter audio
         run: |
@@ -94,6 +94,7 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-encore ]]; then tests="encore-browser"; export FLIGHT_EVIDENCE=ci; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-fragments ]]; then tests="theatre-threshold-browser theatre-lines-browser threshold-browser hud-browser chapters-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-macreturn ]]; then tests="theatre-threshold-browser early-mac-browser domain-return chapters-browser"; fi
+          if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-overture ]]; then tests="bari-handoff-browser theatre-lines-browser threshold-browser chapters-browser"; fi
           for test in $tests; do
             node "scripts/test-$test.mjs" || result=1
           done
@@ -102,5 +103,8 @@ jobs:
           fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-fragments || "$GITHUB_REF_NAME" == codex/check-domain-*-macreturn ]]; then
             IX_ENGINE=webkit LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a node scripts/test-theatre-threshold-browser.mjs || result=1
+          fi
+          if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-overture ]]; then
+            IX_ENGINE=webkit LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a node scripts/test-bari-handoff-browser.mjs || result=1
           fi
           exit "$result"

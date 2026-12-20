@@ -207,6 +207,25 @@ o.dispose()
 // Neither the Rome witness nor the two Mars guests should hold the first
 // frame hostage. Stall real request paths independently of the cast bank.
 const settle=()=>new Promise(resolve=>setImmediate(resolve))
+// Stall the same bank on first arrival and on a voiced checkpoint.
+// When it arrives mid-line the take must join at its live position.
+for(const wait of [false,true]){
+ const test=orchestra('it')
+ const name='dub/cast-9-it-overture',path='/crossing/'+name+'.mp3'
+ packs.set('9-it',{bank:name,lines:{first:[2,2]}})
+ held.set(path,null)
+ const ready=test.narration(9,wait)
+ assert.equal(await Promise.race([ready.then(()=>true),settle().then(()=>false)]),!wait)
+ assert(held.get(path),'cast was never requested')
+ test.levels(1,true);test.resume();test.line('first')
+ ctx.currentTime+=.43
+ held.get(path).resolve()
+ await ready;await settle()
+ close(last().at,2.43)
+ assert.equal(last().buffer.path,path)
+ held.delete(path)
+ test.dispose()
+}
 for(const [chapter,id,path] of [[2,'witness','/crossing/garage/giudizio.mp3'],[6,'guest1','/guest/take1.mp3']]){
  const test=orchestra('it')
  if(chapter===2)packs.set('2-it',{bank:'dub/cast-2-it-test',lines:{reply:[2,1.4]}})

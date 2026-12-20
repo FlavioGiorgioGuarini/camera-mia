@@ -724,6 +724,7 @@ export function run(host:HTMLElement,o:Options){
  let land:ReturnType<typeof shore>|undefined
  async function start(visit:Visit,washedAshore=false){
   const token=++serial
+  const advancing=finished&&chapter>0&&visit.chapter===chapter+1&&!visit.preview
   const beacon=chapter===0&&visit.chapter===1?w?.beacon:undefined
   requested=false
   if(!washedAshore||!beacon)closeShore()
@@ -735,6 +736,9 @@ export function run(host:HTMLElement,o:Options){
    if(token===serial)return m.warmGame(signal,o.lang,visit)
   }).catch(()=>{})
   chapter=visit.chapter;root.classList.toggle('cr-rome',chapter===2);finished=false;save=visit
+  // Persist the crossing before the next import or GPU upload. Direct
+  // starts, previews and the prologue reward keep their own save rules.
+  if(advancing)checkpoint(undefined)
   root.classList.toggle('cr-theatre',chapter===9)
   if(!controller.active())tip.textContent=movementHelp()
   // Keep the crossing reward even if the first forest upload forces a reload.
@@ -781,13 +785,16 @@ export function run(host:HTMLElement,o:Options){
    })
    // Overlap scene construction, first uploads and voice decoding. The
    // mixer stays paused until resume(), including lines queued on entry.
-   const voice=sound.narration(chapter).catch(()=>{})
+   const theatre=chapter===9?visit.data as {phase?:string;found?:unknown}|undefined:undefined
+   const phase=theatre?.phase
+   // A completed inventory is restored directly into the final dialogue.
+   const finale=phase==='resolve'||(phase==='search'&&Array.isArray(theatre?.found)&&theatre.found.length>=23)
+   const spoken=phase==='alarm'||phase==='incident'||finale
+   const voice=sound.narration(chapter,chapter!==9||spoken).catch(()=>{})
    // A resumed line can start on the very first frame. Decode just the
    // relevant artwork during assembly, never hold the scene for an image.
-   const phase=chapter===9?(visit.data as {phase?:string}|undefined)?.phase:undefined
-   if(preferences.prefs.props&&preferences.prefs.subtitles&&
-     (chapter===0||phase==='alarm'||phase==='incident'||phase==='resolve')){
-    for(const sheet of phase==='resolve'?['souvenir']:['props','souvenir']){
+   if(preferences.prefs.props&&preferences.prefs.subtitles&&(chapter===0||spoken)){
+    for(const sheet of finale?['souvenir']:['props','souvenir']){
      const image=new Image()
      image.src=base+'stage/'+sheet+'.webp'
      void image.decode?.().catch(()=>{})
