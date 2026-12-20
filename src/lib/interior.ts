@@ -29,7 +29,9 @@ export function interiorMaps(lite:boolean,autoDesktop=false){
   m.anisotropy=lite?2:8
   if(name.endsWith('albedo'))m.colorSpace=T.SRGBColorSpace
   m.needsUpdate=true
-  loadFinish(m,file,undefined,autoDesktop&&name==='oak-albedo')
+  // Only preflip the two costly uploads. Leave small data maps on the
+  // normal path to keep temporary decoded memory bounded.
+  loadFinish(m,file,undefined,autoDesktop&&(name==='oak-albedo'||name==='weave-normal'))
   return m
  }
  return [

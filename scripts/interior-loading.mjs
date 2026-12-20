@@ -98,11 +98,12 @@ try{
  }
  const previousBitmap=globalThis.createImageBitmap
  try{
-  for(const action of ['upload','park','dispose','late','unsupported']){
+  for(const index of [0,3])for(const action of ['upload','park','dispose','late','unsupported']){
    const requests=[]
    T.ImageLoader.prototype.load=function(url,success){requests.push({url,success})}
    const maps=interiorMaps(true,true)
-   const oak=maps[0],image={width:2048,height:2048}
+   const texture=maps[index],size=index===0?2048:1024,image={width:size,height:size}
+   assert.equal(texture.colorSpace,index===0?T.SRGBColorSpace:T.NoColorSpace)
    let closed=0,uploaded=0
    const bitmap={close(){closed++}}
    globalThis.createImageBitmap=async (source,options)=>{
@@ -111,19 +112,19 @@ try{
     if(action==='unsupported')throw Error('unsupported')
     return bitmap
    }
-   oak.onUpdate=()=>{uploaded++}
-   const ready=requests[0].success(image)
-   if(action==='late')oak.dispose()
+   texture.onUpdate=()=>{uploaded++}
+   const ready=requests[index].success(image)
+   if(action==='late')texture.dispose()
    await ready
-   if(action==='late')assert.equal(oak.image.width,1)
+   if(action==='late')assert.equal(texture.image.width,1)
    else{
-    assert.equal(oak.image,action==='unsupported'?image:bitmap)
-    const revision=oak.version
-    if(action==='park')parkMaps(new T.Mesh(new T.PlaneGeometry(),new T.MeshStandardMaterial({map:oak})))
-    else if(action==='dispose')oak.dispose()
-    else oak.onUpdate(oak)
-    assert.equal(oak.image,image)
-    assert.equal(oak.version,revision)
+    assert.equal(texture.image,action==='unsupported'?image:bitmap)
+    const revision=texture.version
+    if(action==='park')parkMaps(new T.Mesh(new T.PlaneGeometry(),new T.MeshStandardMaterial({map:texture})))
+    else if(action==='dispose')texture.dispose()
+    else texture.onUpdate(texture)
+    assert.equal(texture.image,image)
+    assert.equal(texture.version,revision)
     assert.equal(uploaded,Number(action==='upload'||action==='unsupported'))
    }
    for(const map of maps)map.dispose()
