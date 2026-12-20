@@ -136,8 +136,9 @@ export const create:Factory=(w,resume)=>{
     x=damp(x,0,2,dt);y=damp(y,0,2,dt)
     vx=vy=0;bank=damp(bank,0,5,dt)
     w.hud(rise<.92?t.orbit:t.horizon,'')
-    if(age>6.04&&!warning){
-      warning=true;w.sound('rush',-.19)
+    if((age>6.04||skip)&&!warning){
+      warning=true
+      if(!skip)w.sound('rush',-.19)
       if(stage!==3&&w.hp>0)unlock(8)
     }
     frame(dt,-distance,rise,bend,end)

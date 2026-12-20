@@ -5,10 +5,12 @@ import {registerHooks} from 'node:module'
 import * as T from 'three'
 
 const hook=registerHooks({resolve(name,context,next){
- if(name==='../awards-game')return {url:'data:text/javascript,export function award(){} export function unlock(){}',shortCircuit:true}
+ if(name==='../awards-game')return {url:'data:text/javascript,export function award(){} export function unlock(id){globalThis.medals.push(id)}',shortCircuit:true}
  return next(name.startsWith('.')&&!name.endsWith('.ts')&&!name.endsWith('.js')?name+'.ts':name,context)
 }})
+const {flightFiles}=await import('../src/lib/crossing/flight-files.ts')
 const {create}=await import('../src/lib/crossing/flight.ts').finally(()=>hook.deregister())
+globalThis.medals=[]
 const calls=[],phase=[],played=[]
 globalThis.self=globalThis
 globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
@@ -64,12 +66,59 @@ for(let i=0;!complete&&i<2500;i++){
  }
 }
 assert(complete)
+assert.deepEqual(medals,[8])
 assert.deepEqual(phase,[1,2,3])
 assert.deepEqual(played.map(p=>p.path),['score','roar','score','roar','roar','roar','roar'])
 assert(played.filter(p=>p.path==='score').every(p=>p.node.loop))
 level.dispose()
 assert(played.every(p=>p.node.stopped))
 console.log('PASS · full flight, 18 gates, 4 roar cues, original WAV, cold retry, pause offset, continuous score, no speech')
+
+// A skipped ascent after winning the last wave still reaches orbit.
+// Loading a save already in orbit cannot manufacture a new trophy.
+for(const stage of [2,3]){
+ medals.length=0
+ const boarding=flightFiles(),at=calls.length,silent=played.length
+ boarding.board()
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(calls.length-at,4)
+ assert.equal(played.length,silent)
+ const phases=[]
+ let done=false
+ const test=create({...w,flightFiles:boarding,scene:new T.Scene(),reduced:true,
+  checkpoint:s=>phases.push(s.phase),done:()=>done=true},{phase:stage})
+ await test.ready
+ assert.equal(calls.length-at,4)
+ test.resume()
+ for(let frame=0;!done&&frame<600;frame++){
+  const d=detail[0]
+  test.tick({dt:.05,skip:stage===3||phases.includes(3),forward:/↗|↖/.test(d)?1:/↘|↙/.test(d)?-1:0,right:/←|↙|↖/.test(d)?-1:1})
+ }
+ test.dispose()
+ assert(done)
+ assert.deepEqual(phases,stage===2?[3]:[])
+ assert.deepEqual(medals,stage===2?[8]:[])
+}
+console.log('PASS · flight boarding, four reads, no early playback, skip after victory vs orbit replay')
+
+// Closing the game on the last foyer shot must not need a consumer in IV.
+{
+ const replies=globalThis.fetch
+ let requested=0,cancelled=0
+ try{
+  globalThis.fetch=(_,{signal})=>new Promise((_,reject)=>{
+   requested++
+   signal.addEventListener('abort',()=>{cancelled++;reject(signal.reason)},{once:true})
+  })
+  const files=flightFiles()
+  files.board();files.board()
+  files.dispose();files.dispose()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(requested,4)
+  assert.equal(cancelled,4)
+ }finally{globalThis.fetch=replies}
+}
+console.log('PASS · cinema exit interruption cancels all four reads without restarting')
 
 // Keep the other three requests pending. A permanent failure must release
 // them, and a stalled request may start over only once.
@@ -102,7 +151,12 @@ async function failure(status,retryAfter=false){
     cancel(){cancelled++}
    }))
   }
-  const test=create({...w,scene:new T.Scene()})
+  const files=flightFiles()
+  if(status){
+   files.board()
+   await new Promise(resolve=>setImmediate(resolve))
+  }
+  const test=create({...w,scene:new T.Scene(),flightFiles:files})
   try{await assert.rejects(test.ready,status?new RegExp('New York '+status):{name:'AbortError'})}
   finally{test.dispose()}
   assert.deepEqual(calls,status?['default']:['default','reload'])

@@ -29,9 +29,20 @@ try{
  const ids=sample?process.env.CM_GALLERY.split(',').map(Number):[0]
  await page.addInitScript(({slot,mobile,z})=>{
   window.album=[]
+  window.takeoff={files:[],music:0,roars:0}
+  const fetch=window.fetch
+  window.fetch=function(url,...args){
+   const path=String(url?.url??url)
+   if(path.includes('/crossing/flight/')){
+    window.takeoff.files.push([path.split('/').pop(),JSON.parse(localStorage.getItem(slot)).chapter])
+   }
+   return fetch.call(this,url,...args)
+  }
   const start=AudioBufferSourceNode.prototype.start
   AudioBufferSourceNode.prototype.start=function(...args){
    if(this.loop&&this.loopEnd>30&&this.loopEnd<40)window.album.push(this.loopEnd)
+   if(this.loop&&this.loopEnd===200.5)window.takeoff.music++
+   if(Math.abs(this.buffer?.duration-8.32)<.02)window.takeoff.roars++
    return start.apply(this,args)
   }
   Object.defineProperty(navigator,'connection',{value:{saveData:true}})
@@ -167,6 +178,51 @@ try{
   assert(requests.has('21.mp3'))
   assert.deepEqual(problems,[])
   console.log('PASS · CINE duel, damage, pause, counter, reload, stamp and return',engine.name())
+  // Hold a rig through the cut so a fast connection cannot hide an
+  // early start, two consumers requesting the same bytes or a stale save.
+  const hold=Promise.withResolvers()
+  await page.route('**/crossing/flight/godzilla.glb',async route=>{
+   await hold.promise
+   await route.continue()
+  })
+  await page.keyboard.down('KeyW')
+  try{await use.filter({hasText:'Esci'}).waitFor()}
+  finally{await page.keyboard.up('KeyW')}
+  assert.deepEqual(await page.evaluate(()=>window.takeoff.files),[])
+  await use.tap()
+  await page.waitForFunction(slot=>JSON.parse(localStorage.getItem(slot)).chapter===4,slot)
+  await page.waitForFunction(()=>window.takeoff.files.length>=4)
+  const before=await page.evaluate(()=>window.takeoff)
+  assert.equal(before.music+before.roars,0)
+  assert(await page.locator('.cr-ui').isHidden())
+  hold.resolve()
+  await page.waitForFunction(()=>window.takeoff.roars>0)
+  const launch=await page.evaluate(()=>window.takeoff)
+  console.log('III → IV',engine.name(),launch)
+  assert(launch.files.every(([,chapter])=>chapter===3),'flight transfers must start on the cinema exit')
+  assert.equal(launch.music,1)
+  assert.equal(launch.roars,1)
+  assert.deepEqual(launch.files.map(([name])=>name).sort(),['godzilla.glb','liberty.glb','prison-song.mp3','roar.wav'])
+  assert.match(await page.locator('.cr-objective').innerText(),/New York/)
+  assert.equal(await page.locator('.cr-caption').textContent(),'')
+  assert.equal(await page.locator('.cr-seals,.cr-ui[data-duel]').count(),0)
+  await photo('takeoff')
+  const pad=await page.locator('.cr-pad.cr-left').boundingBox()
+  assert(pad&&pad.width>=44&&pad.height>=44)
+  const x=pad.x+.83*pad.width,y=pad.y+.5*pad.height
+  const input=still?null:await page.context().newCDPSession(page)
+  if(input)await input.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]})
+  else{await page.mouse.move(x,y);await page.mouse.down()}
+  try{
+   await page.waitForFunction(()=>document.querySelector('.cr-detail')?.textContent.includes('✓'))
+   await page.waitForFunction(()=>document.querySelector('.cr-objective')?.textContent.includes('2 / 5'),undefined,{timeout:80000})
+   assert.match(await page.locator('.cr-hp').innerText(),/1200/)
+  }finally{
+   if(input)await input.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+   else await page.mouse.up()
+  }
+  assert.deepEqual(problems,[])
+  console.log('PASS · gate IV → flight, held rig, save, music, roar and first ring',engine.name())
  }
 }catch(error){
  console.error(problems.slice(0,3))

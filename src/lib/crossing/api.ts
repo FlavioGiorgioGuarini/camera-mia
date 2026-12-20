@@ -30,6 +30,8 @@ export interface World {
   ui?:HTMLElement
   exit?:()=>void
   finishChapter?:()=>void
+  boardFlight?:()=>void
+  flightFiles?:ReturnType<typeof import('./flight-files').flightFiles>
   scene:Scene; lang?:string; touch:boolean; camera:PerspectiveCamera; high:boolean; reduced:boolean; mild:boolean; it:boolean
   /** navigation state in meters. Engine sets camera using pos + eye at end unless cinematic=true */
   pos:Vector3; driving?:boolean; headlight?:boolean; yaw:number; pitch:number; eye:number; cinematic:boolean; speed:number; hp:number

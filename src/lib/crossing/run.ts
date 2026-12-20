@@ -28,6 +28,7 @@ import {printCaption} from './stage-caption'
 import {labels} from './messages'
 import {texts} from '../catalog'
 import {base} from '../base'
+import {flightFiles} from './flight-files'
 import {chapters,chapterNumber,checkpointSlot,type Visit} from './chapters'
 type Options={
  phoneLook?:boolean;replay?:boolean;hold?:Promise<void>;onVisible?:()=>void;lang:string;lite:boolean;reduced:boolean;low:boolean
@@ -49,6 +50,8 @@ export function run(host:HTMLElement,o:Options){
  const ctx=sound.audio.ctx
  let importFailed=false
  let state:'loading'|'play'|'pause'|'dead'|'end'|'lost'|'fail'='loading'
+ let departure:ReturnType<typeof flightFiles>|undefined
+ function cancelDeparture(){departure?.dispose();departure=undefined}
  let w:World,l:Level|undefined,torch:T.SpotLight,frame=0,last=0,elapsed=0,speech=0,injury=0
  let injuryView:ReturnType<typeof parasite>|undefined,fatal=0,ambush=-18
  let serial=0,save=o.visit,chapter=save.chapter,finished=false,sens=o.sensitivity??1,lantern=true,music=o.music,mute=!!o.mute,volume=o.volume
@@ -564,6 +567,7 @@ export function run(host:HTMLElement,o:Options){
    pauseOnReady ||= state==='pause'||document.hidden||!document.hasFocus()
    menu('lost')
   }
+  cancelDeparture()
   l?.dispose?.();l=undefined
   if(w)release(w.scene)
   glass.dispose()
@@ -773,6 +777,7 @@ export function run(host:HTMLElement,o:Options){
  let land:ReturnType<typeof shore>|undefined
  async function start(visit:Visit,washedAshore=false){
   const token=++serial
+  if(!finished||chapter!==3||visit.chapter!==4)cancelDeparture()
   const advancing=finished&&chapter>0&&visit.chapter===chapter+1&&!visit.preview
   const beacon=chapter===0&&visit.chapter===1?w?.beacon:undefined
   requested=false
@@ -825,6 +830,12 @@ export function run(host:HTMLElement,o:Options){
     signal,ui,exit:o.onExit,finishChapter:()=>{
      try{localStorage.setItem('cm.completed.'+chapters[chapter].key,'1')}catch{}
     },move,hurt,hud,say,line,audio:sound.audio,sound:sound.sound,music:sound.music,project:sound.project,checkpoint,done:()=>{finished=true}}
+  if(chapter===3&&!o.replay)w.boardFlight=()=>{
+   if(departure||signal.aborted||token!==serial)return
+   departure=flightFiles()
+   departure.board()
+  }
+  if(chapter===4)w.flightFiles=departure
   w.beacon=beacon
   resize();levels()
   try{
@@ -909,7 +920,7 @@ export function run(host:HTMLElement,o:Options){
    }
    if(!visit.data&&chapter>0&&save===visit)checkpoint(undefined)
    if(document.hidden||pauseOnReady)menu('pause');else resume()
-  }catch(e){if(token===serial&&!signal.aborted){console.error(e);menu('fail')}}
+  }catch(e){if(token===serial&&!signal.aborted){cancelDeparture();console.error(e);menu('fail')}}
  }
  function draw(now:number){
   if(state!=='play'||!l)return
@@ -1034,7 +1045,7 @@ export function run(host:HTMLElement,o:Options){
  return ()=>{
   if(signal.aborted)return
   ++serial;cancelAnimationFrame(frame);ac.abort()
-  for(const stop of [reset,closeShore,()=>supplies?.discard(),()=>{if(state==='play')l?.pause?.()},
+  for(const stop of [reset,cancelDeparture,closeShore,()=>supplies?.discard(),()=>{if(state==='play')l?.pause?.()},
     ()=>l?.dispose?.(),()=>sound.dispose(),
     ()=>w&&release(w.scene),()=>glass.dispose(),()=>r.dispose(),()=>{if(!r.getContext().isContextLost())r.forceContextLoss()},()=>root.remove()]){
    try{stop()}catch(error){console.error(error)}

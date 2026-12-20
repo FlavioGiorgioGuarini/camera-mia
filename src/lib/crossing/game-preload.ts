@@ -3,6 +3,7 @@ import {graphics,compactDevice} from '../graphics-profile'
 import {lightScene} from './quality'
 import {chapters,readVisit,slot,type Visit} from './chapters'
 import {primeScene} from './scene-fetch'
+import {flightNames} from './flight-files'
 import {pastClub} from './cinema-save'
 import {voicePlan} from './dialogue-mix'
 import {chapterDub} from './dub-cast'
@@ -23,7 +24,7 @@ function resume():Visit{
 }
 
 const terrain=['orbit/grey.glb','orbit/skiff.glb','orbit/Diffuse.webp','orbit/nor_gl.webp','orbit/Displacement.webp']
-const flight=['godzilla.glb','liberty.glb','roar.wav','prison-song.mp3'].map(file=>'crossing/flight/'+file)
+const flight=flightNames.map(file=>'crossing/flight/'+file)
 
 // Use the game's URLs, including its language fallback. The normal HTTP
 // cache can serve these straight to Three and the mixer, without decoding

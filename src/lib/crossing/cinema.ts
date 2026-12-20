@@ -379,6 +379,7 @@ export const create:Factory=(w,resume)=>{
     if(f.pressed&&finish){
       targetYaw=w.yaw;targetPitch=w.pitch
       next('leave');w.music('credits');w.sound('chime')
+      w.boardFlight?.()
       w.hud('XVII / XVII',copy.end);w.line('ticket',3.6)
       w.cinematic=true;wolf.visible=false;eye.visible=false
     }else if(f.pressed&&ready)enterFilm(nearby)

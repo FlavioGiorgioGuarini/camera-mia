@@ -1,8 +1,6 @@
-import {sceneFetch} from './scene-fetch'
-import {readSceneGLB} from './scene-glb'
+import {flightFiles} from './flight-files'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {base} from '../base'
 import {liberty} from './flight-liberty'
 import {godzilla} from './flight-godzilla'
 import {flightAudio} from './flight-audio'
@@ -15,45 +13,12 @@ function closeImage(texture:T.Texture){
 }
 
 export function cast(w:World,boss:T.Group,pedestal:T.Group,map:T.Texture){
- const controller=new AbortController(),{signal}=controller
+ const files=w.flightFiles??flightFiles()
+ const {signal,read}=files
  const textures=new Set<T.Texture>()
  const loader=new GLTFLoader()
  let king:ReturnType<typeof godzilla>|undefined,statue:ReturnType<typeof liberty>|undefined
  let mix:Awaited<ReturnType<typeof flightAudio>>
- async function read(file:string){
-  const url=base+'crossing/flight/'+file
-  for(let attempt=0;;attempt++){
-   signal.throwIfAborted()
-   const request=new AbortController(),cancel=()=>request.abort()
-   signal.addEventListener('abort',cancel,{once:true})
-   // Bound inactivity rather than total time on a slow link. A stall in
-   // one file must not discard the other rigs or the decoded soundtrack.
-   let timer=setTimeout(cancel,18000),retry=true
-   function progress(){
-    clearTimeout(timer)
-    timer=setTimeout(cancel,18000)
-   }
-   try{
-    const response=await sceneFetch(url,{signal:request.signal,priority:'high',cache:attempt?'reload':'default'})
-    if(!response.ok){
-     retry=[408,500,502,503,504].includes(response.status)&&!response.headers.has('Retry-After')
-     void response.body?.cancel().catch(()=>{})
-     throw Error('New York '+response.status+' '+file)
-    }
-    if(file.endsWith('.glb'))return await readSceneGLB(response,request.signal,progress)
-    if(!response.body)throw Error('Empty New York audio '+file)
-    const audio=response.body.pipeThrough(new TransformStream<Uint8Array,Uint8Array>({
-     transform(chunk,out){if(chunk.byteLength)progress();out.enqueue(chunk)}
-    }),{signal:request.signal})
-    return await new Response(audio).arrayBuffer()
-   }catch(error){
-    if(signal.aborted||attempt||!retry)throw error
-   }finally{
-    clearTimeout(timer)
-    signal.removeEventListener('abort',cancel)
-   }
-  }
- }
  async function rig(file:string,place:(model:T.Group,clips:T.AnimationClip[])=>void){
   const bytes=await read(file)
   if(signal.aborted)return
@@ -90,7 +55,7 @@ export function cast(w:World,boss:T.Group,pedestal:T.Group,map:T.Texture){
   throw error
  })
  function dispose(){
-  controller.abort()
+  files.dispose()
   mix?.dispose();mix=undefined
   for(const entry of textures)closeImage(entry)
   textures.clear()
