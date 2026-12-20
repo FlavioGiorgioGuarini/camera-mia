@@ -51,6 +51,8 @@ try{
  await page.keyboard.up('KeyW')
  await page.keyboard.press('KeyE')
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('cm.crossing.1')).data.count===1)
+ await page.waitForFunction(()=>document.querySelector('.cr-objective')?.textContent.includes('1/12'))
+ assert.equal(await page.evaluate(()=>window.encore.length),2,'the wake must not restart the guest score')
  assert.deepEqual(issues,[])
  console.log('PASS · Porta XII, one turn, cover at',offsets,'medal, restored 0/12 and pickup 1/12')
 }finally{await browser.close()}

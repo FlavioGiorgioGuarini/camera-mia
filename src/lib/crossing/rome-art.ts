@@ -963,7 +963,8 @@ export function* amphitheatre(a:Art,root:T.Group,high:boolean){
   // Roman amphitheatre. 80 bays on each of three orders. Broken south facade.
   for(let i=0;i<80;i++){
     yield
-    const g=i<9||i>71?east:bowl
+    // Only the centre bay and its two flanking piers reach the opening.
+    const g=i===0||i===1||i===79?east:bowl
     const t=i*tau/80,p=oval(t,94,78),prev=oval(t-pi/80,94,78),next=oval(t+pi/80,94,78)
     const hd=yaw(prev,next)+pi/2,w=prev.distanceTo(next)
     const standing=i===0||i>38||i<5
@@ -1077,11 +1078,17 @@ export function* amphitheatre(a:Art,root:T.Group,high:boolean){
   box(bowl,0x735844,-75,-.22,0,249,.4,7.2,0,'wall')
   box(east,0x6d6055,161,-.22,0,135,.4,7.22,0,'wall')
   const {door,open}=porta(a,root,high)
-  const route=group(root)
+  const corridor=group(root)
+  // Batches spanning both bends and the whole spiral survive frustum
+  // culling even from the first plinth. Split only the opaque set dressing
+  // and its lamps. Keep the continuous lining and the relic anchors intact.
+  const descent=group(corridor),gallery=group(corridor),ascent=group(corridor)
+  const section=(d:number)=>d<76?descent:d<rung+11?gallery:ascent
 
   // Local planked ramps bank through the interior of the arena.
   for(let d=0;d<passage.size;d+=1.38){
     yield
+    const route=section(d)
     const p=passage.point(d),q=passage.point(d+1.38),m=p.clone().lerp(q,.5)
     const hd=yaw(p,q),slope=Math.atan2(q.y-p.y,Math.hypot(p.x-q.x,p.z-q.z))
     box(route,d>rung?0x805642:0x674a3c,m.x,m.y-.157,m.z,5.99,.3,p.distanceTo(q)+.29,hd,'wall',slope)
@@ -1111,6 +1118,7 @@ export function* amphitheatre(a:Art,root:T.Group,high:boolean){
   // Fallen travertine, iron tie rods and rusty clamps break the repeating tunnel rhythm.
   for(let d=19;d<rung;d+=2.07){
     yield
+    const route=section(d)
     const hd=passage.heading(d),p=passage.point(d),side=rnd()<.5?1:-1
     for(let j=0;j<4;j++){
       const r=along(p,hd,rnd(),(2.12+rnd()*.54)*side)
@@ -1120,8 +1128,8 @@ export function* amphitheatre(a:Art,root:T.Group,high:boolean){
     from.y+=3.27;to.y+=3.31
     a.rod(route,from,to,.114,0x512212,'iron')
   }
-  hypogeum(a,route,high)
-  const fragment=reliquaries(a,route,high)
+  hypogeum(a,corridor,high,section)
+  const fragment=reliquaries(a,corridor,high)
   const exit=group(bowl,-147,15,0)
   for(const s of [-1,1]){
     const tank=vec(-6,1.8,s*6.28)
@@ -1149,6 +1157,8 @@ export function* amphitheatre(a:Art,root:T.Group,high:boolean){
   const view=new T.Frustum(),clip=new T.Matrix4()
   function sightlines(camera:T.Camera,metres:number){
     const enclosed=metres>=8.9&&metres<rung-56&&camera.position.x<89
+    gallery.visible=!enclosed||metres>=40
+    ascent.visible=!enclosed
     bowl.visible=!enclosed
     east.visible=!enclosed
     if(enclosed&&metres<68){
@@ -1157,7 +1167,7 @@ export function* amphitheatre(a:Art,root:T.Group,high:boolean){
       east.visible=view.intersectsBox(mouth)
     }
   }
-  return {route,fragment,door,open,sightlines}
+  return {route:corridor,fragment,door,open,sightlines}
 }
 
 export function reliquaries(a:Art,route:T.Group,high:boolean){

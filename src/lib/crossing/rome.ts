@@ -513,7 +513,13 @@ export const create:Factory=(w,raw)=>{
     }
     if(!count&&closeTime<=.25&&cameo.tick(f))return
     const watcher=guard!,{fragment}=vault!
-    if(watcher.playing()){watcher.awaken(f);return}
+    if(watcher.playing()){
+      watcher.awaken(f)
+      if(watcher.playing())return
+      // Return the chase HUD on the same frame as the player's camera,
+      // without applying the cinematic's last input to movement or pickup.
+      f={...f,dt:0,pressed:false}
+    }
     const next=shards[count]??passage.size
     move(f,passage,1.92,Math.min(passage.size,next+1.94))
     const dist=Math.max(0,next-s)
@@ -541,7 +547,7 @@ export const create:Factory=(w,raw)=>{
       if(count<12){
         sound.collect(count);count++;fragment[count-1].visible=false
         if(w.hp>0)award('bones',count)
-        if(count===1){cameo.dispose();dash.visible=false;watcher.begin();watcher.awaken(f)}
+        if(count===1){cameo.dispose();dash.visible=false;watcher.begin(f);watcher.awaken(f)}
         if(count===10)reply.prime()
         if(count===12)w.say(text.climb,3)
         if(w.hp>0)save()
@@ -693,7 +699,10 @@ export const create:Factory=(w,raw)=>{
       // Include the forced turn towards the pursuer in this frame's view.
       vault?.sightlines(w.camera,area==='vault'&&!flight?s:0)
     }
-  },resume(){cameo.resume()},pause(){cameo.pause();reply.pause();till?.pause();lift?.pause();ride?.pause();score?.pause()},dispose(){
+  },resume(now){guard?.resumeWake(now);cameo.resume()},pause(){
+    guard?.pauseWake(performance.now())
+    cameo.pause();reply.pause();till?.pause();lift?.pause();ride?.pause();score?.pause()
+  },dispose(){
     cameo.dispose();cancelScore();guest?.dispose();first.return();backlog.return()
     loading(false);reply.dispose();lift?.dispose();water.dispose();till?.dispose();sound.dispose();ride?.dispose();car?.dispose();score?.dispose()
   }}

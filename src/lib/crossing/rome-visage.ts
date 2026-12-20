@@ -272,14 +272,17 @@ export function visage(high:boolean,map=fullMap(high)){
  ember.orb(0xff621c,.178,.044,.331,.017,.009,.012)
  const glow=new T.MeshBasicMaterial({vertexColors:true,color:0xffffff})
  spark.attach(eye,glow);ember.attach(head,glow)
- function animate(time:number,awaken:number,attack:number,mild:boolean,reduced:boolean){
+ function animate(time:number,awaken:number,attack:number,mild:boolean,reduced:boolean,speech=0,timbre=0){
   const t=reduced?0:time
   const stir=T.MathUtils.smoothstep(awaken,.13,.92)
   const cry=stir*Math.sqrt(Math.max(0,attack))*(mild?.58:1)
   const pant=.5+.5*sin(t*4.82+.42*sin(t*2.14))
-  const gape=.012+stir*(.074+.059*pant)+.332*cry
+  // The line starts while the head is still bowed. Let the recording move
+  // the mandible independently of the rising torso and yield to the bite.
+  const voice=reduced?0:speech*(mild?.6:1)*(1-cry)
+  const gape=Math.min(.48,.012+stir*(.074+.059*pant)+.332*cry+voice*(.153+.053*timbre))
   hinge.rotation.x=gape
-  hinge.position.z=pivot[2]+.369*gape
+  hinge.position.z=pivot[2]+.369*gape+.014*voice*timbre
   hinge.rotation.z=-.049+.039*cry
   sinew.scale.y=1+.64*gape
   sinew.rotation.x=.24*gape

@@ -105,7 +105,7 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-overture ]]; then tests="bari-handoff-browser theatre-lines-browser threshold-browser chapters-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-interruption ]]; then tests="theatre-interrupt-browser bari-handoff-browser theatre-lines-browser threshold-browser chapters-browser"; fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-vault ]]; then
-            export ROME_BASELINE="rome.BC_qh-tW.js"
+            export ROME_BASELINE="rome.B3pI8q5d.js"
             tests="theatre-interrupt-browser encore-browser threshold-browser chapters-browser"
           fi
           for test in $tests; do

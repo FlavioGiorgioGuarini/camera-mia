@@ -114,11 +114,11 @@ function lining(a:Art,route:T.Group,high:boolean){
 
 // The entrance sits behind the awakening figure. Further arches follow the
 // existing tunnel supports exactly, including their irregular spacing.
-export function hypogeum(a:Art,route:T.Group,high:boolean){
- lining(a,route,high)
+export function hypogeum(a:Art,corridor:T.Group,high:boolean,section:(d:number)=>T.Group=()=>corridor){
+ lining(a,corridor,high)
  const rand=prng(2057)
  const stone=[0xae8560,0x966d50,0x886550,0x73513f,0x89604c,0x937461]
- function arcade(p:T.Vector3,angle:number,gate:boolean,hasLamp:boolean){
+ function arcade(route:T.Group,p:T.Vector3,angle:number,gate:boolean,hasLamp:boolean){
   if(gate)a.put(route,'arch',0x584034,p.x,p.y-.23,p.z,6.85,5.91,.54,angle,'wall')
   // Each band has a projecting keystone on either approach.
   const tone=gate?0xc0ad8e:stone[Math.floor(rand()*stone.length)]
@@ -153,16 +153,17 @@ export function hypogeum(a:Art,route:T.Group,high:boolean){
    }
   }
  }
- arcade(passage.point(5.47),passage.heading(5.47),true,false)
+ arcade(section(5.47),passage.point(5.47),passage.heading(5.47),true,false)
  for(let d=0;d<rung+10;d+=1.38){
   if(d<=8||d%7>=1.38)continue
   const p=passage.point(d),q=passage.point(d+1.38)
   const angle=yaw(p,q)
-  arcade(p.lerp(q,.5),angle,false,d%9<1.38)
+  arcade(section(d),p.lerp(q,.5),angle,false,d%9<1.38)
  }
  // Grilles at the edge of the walk expose a dark channel between the ribs.
  for(let d=9.4;d<rung;d+=11.21){
   if(d>45&&d<58)continue
+  const route=section(d)
   const side=rand()<.5?1:-1,hd=passage.heading(d)
   const p=passage.point(d),q=passage.point(d+.4)
   const slope=Math.atan2(q.y-p.y,Math.hypot(q.x-p.x,q.z-p.z))

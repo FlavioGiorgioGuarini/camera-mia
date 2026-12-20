@@ -8,21 +8,23 @@ export function vaultAudio(audio:World['audio']){
   node.onended=()=>{sources.delete(node);node.disconnect()}
   if(end!==undefined)node.stop(end)
  }
- function knock(hz:number,end:number,duration:number,level:number,pan:number,delay=0,noise=false){
+ function knock(hz:number,end:number,duration:number,level:number,pan:number,delay=0,noise=false,origin?:number){
   if(!audio)return
-  const {ctx,fx}=audio,t=ctx.currentTime+delay
+  const {ctx,fx}=audio,t=(origin??ctx.currentTime)+delay
   const g=ctx.createGain(),p=ctx.createStereoPanner()
   p.pan.value=pan;g.connect(p).connect(fx)
-  g.gain.value=0;g.gain.linearRampToValueAtTime(level,t+.006)
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(level,t+.006)
   g.gain.exponentialRampToValueAtTime(.00001,t+duration)
   if(noise){
    const b=ctx.createBiquadFilter(),n=ctx.createBufferSource()
-   n.buffer=audio.noise;b.type='bandpass';b.frequency.value=hz;b.Q.value=1.2
+   n.buffer=audio.noise;b.type='bandpass';b.frequency.setValueAtTime(hz,t);b.Q.value=1.2
    b.frequency.exponentialRampToValueAtTime(end,t+duration)
    n.connect(b).connect(g);n.start(t,.19);stop(n,t+duration)
+   return n
   }else{
-   const o=ctx.createOscillator();o.frequency.value=hz;o.frequency.exponentialRampToValueAtTime(end,t+duration)
+   const o=ctx.createOscillator();o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(end,t+duration)
    o.connect(g);o.start(t);stop(o,t+duration)
+   return o
   }
  }
  function latch(pan:number,low=false){
@@ -69,21 +71,30 @@ export function vaultAudio(audio:World['audio']){
  }
  // The falling mortar, the resonant bronze and the last exhalation
  // are cued by the pose, not by a wall clock. Pausing holds the next cue.
- function wake(beat:number,mild:boolean){
+ // Keep the grate, metal scrape and lunge on a single audio timeline, even
+ // if the renderer misses a beat. Pause/skip cancels only this sequence.
+ function wake(offset:number,mild:boolean){
+  if(!audio||audio.ctx.state!=='running')return
+  const start=audio.ctx.currentTime-offset
+  const scheduled:AudioScheduledSourceNode[]=[]
+  function cue(at:number,hz:number,end:number,duration:number,level:number,pan:number,noise=false){
+   if(at<=offset)return
+   const source=knock(hz,end,duration,level,pan,at,noise,start)
+   if(source)scheduled.push(source)
+  }
   const k=mild?.47:1
-  if(beat===0){
-   knock(112,29,1.63,.127*k,-.24)
-   knock(288,87,1.23,.16*k,.21,.023,true)
-   knock(2350,190,1.07,.043*k,-.32,.04,true)
-  }else if(beat===1){
-   knock(285,128,.78,.062*k,-.32)
-   knock(651,637,1.18,.026*k,.22,.036)
-   knock(920,3180,.6,.07*k,.14,0,true)
-  }else{
-   knock(58,38,1.27,.138*k,0)
-   knock(207,53,.71,.118*k,-.21,.021)
-   knock(965,113,.94,.18*k,.19,.012,true)
-   knock(203,114,1.84,.041*k,.02,.128,true)
+  cue(.45,112,29,1.63,.127*k,-.24)
+  cue(.473,288,87,1.23,.16*k,.21,true)
+  cue(.49,2350,190,1.07,.043*k,-.32,true)
+  cue(1.36,285,128,.78,.062*k,-.32)
+  cue(1.396,651,637,1.18,.026*k,.22)
+  cue(1.36,920,3180,.6,.07*k,.14,true)
+  cue(2.87,58,38,1.27,.138*k,0)
+  cue(2.891,207,53,.71,.118*k,-.21)
+  cue(2.882,965,113,.94,.18*k,.19,true)
+  cue(2.998,203,114,1.84,.041*k,.02,true)
+  return ()=>{
+   for(const node of scheduled)if(sources.has(node))node.stop()
   }
  }
  function tread(left:boolean,range:number,bearing:number,mild:boolean){

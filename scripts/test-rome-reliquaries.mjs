@@ -17,6 +17,8 @@ const hooks=registerHooks({
 })
 const art=await import('../src/lib/crossing/rome-art.ts')
 const {hypogeum}=await import('../src/lib/crossing/rome-hypogeum.ts')
+const {vigil}=await import('../src/lib/crossing/rome-vigil.ts')
+const {vaultAudio}=await import('../src/lib/crossing/rome-foley.ts')
 hooks.deregister()
 const {passage,shards,Art,along}=art
 
@@ -167,19 +169,20 @@ for(const high of [false,true]){
   camera.position.set(85.1,1.37,.17)
   camera.lookAt(89.6,2.16,0)
   const turn=count(16)
-  assert(inward<all*.45&&turn>inward&&turn<all*.8)
-  assert.equal(count(art.rung/2),inward)
+  assert(inward<all*.24&&turn>inward&&turn<all*.5)
+  const arc=count(art.rung/2)
+  assert(arc>inward&&arc<all*.33)
   assert.equal(count(art.rung),all)
   assert.equal(count(0),all)
   if(aspect===1.5)console.log('Rome static triangles before frustum culling',{high,all,inward,turn})
  }
  // Rays from both sides of the path to the top, spring and foot of each
  // hidden opening must hit the lining first, even at the cutover distances.
- for(const d of [8.9,16,45,68,85,art.rung/2,art.rung-56]){
+ for(const d of [8.9,16,40,45,68,85,art.rung/2,art.rung-56]){
   for(const side of [-1.92,1.92]){
    const eye=along(passage.point(d),passage.heading(d),0,side)
    eye.y+=1.64
-   for(const end of d<68?[art.rung+8.8]:[0,art.rung+8.8]){
+   for(const end of d<=40?[74,art.rung+8.8]:d<68?[art.rung+8.8]:[0,art.rung+8.8]){
     for(const edge of [-2.61,0,2.61])for(const y of [.018,3.12,5.47]){
      const to=along(passage.point(end),passage.heading(end),0,edge)
      to.y+=y
@@ -192,3 +195,53 @@ for(const high of [false,true]){
  }
 }
 console.log('PASS · hidden stands, east gate, ascent and both tunnel bends')
+
+// Drive the real rig across a long GPU frame, manual pause, system audio
+// interruption and skip. Neither skipped frames nor a sleeping tab should
+// cause the three cue clusters to fire together on the next animation frame.
+for(const reduced of [false,true]){
+ const events=[]
+ const param=()=>({setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}})
+ const node=()=>({gain:param(),pan:{},frequency:param(),Q:{},connect(to){return to},
+  start(t){events.push(this);this.at=t},stop(t){this.stopAt=t??0}})
+ const ctx={currentTime:10,state:'running',createGain:node,createOscillator:node,
+  createStereoPanner:node,createBufferSource:node,createBiquadFilter:node}
+ const audio={ctx,fx:node(),linePower:key=>{assert.equal(key,'legion');return .6},lineTimbre:()=>.12}
+ const w={pos:passage.point(16),camera:new T.PerspectiveCamera(67,reduced?.5:1.75,.04,500),
+  reduced,high:false,audio,line(){},hud(){},say(){}}
+ const sfx=vaultAudio(audio),stage=new T.Group(),a=new Art()
+ const build=vigil(w,stage,a,sfx,{},new T.PointLight(),new T.PointLight())
+ let step=build.next()
+ while(!step.done)step=build.next()
+ const guard=step.value
+ const frame=(now,skip=false)=>({now,skip,time:.05,dt:.05,mediaDt:.25})
+ guard.begin(frame(3000))
+ guard.awaken(frame(3000))
+ assert.deepEqual(events.map(x=>Math.round((x.at-10)*1000)),[450,473,490,1360,1396,1360,2870,2891,2882,2998])
+ guard.awaken(frame(3750))
+ ctx.currentTime=11
+ if(reduced)ctx.state='suspended'
+ guard.pauseWake(reduced?5700:4000)
+ assert(events.every(n=>n.stopAt===0))
+ ctx.currentTime=42;ctx.state='running'
+ guard.resumeWake(124000)
+ guard.resumeWake(124000)
+ assert.equal(events.length,17)
+ assert.equal(events[10].at,42.36)
+ guard.awaken(frame(127199))
+ assert(guard.playing()&&w.cinematic)
+ assert(w.camera.position.toArray().every(Number.isFinite))
+ guard.awaken(frame(127200))
+ assert(!guard.playing()&&!w.cinematic)
+ assert(events.at(-1).stopAt>44)
+ guard.begin(frame(130000))
+ guard.awaken(frame(130030,true))
+ assert(!guard.playing()&&events.slice(17).every(n=>n.stopAt===0))
+ ctx.state='suspended'
+ guard.begin(frame(131000))
+ guard.awaken(frame(135200))
+ assert.equal(events.length,27)
+ assert(!guard.playing()&&!w.cinematic)
+ sfx.dispose()
+}
+console.log('PASS · legion wake occupies 4.2 active seconds, independent of frame rate, sound output and pause')

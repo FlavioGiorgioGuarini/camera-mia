@@ -141,7 +141,7 @@ async function collect(previous){
  quiet.on('console',m=>{if(/GL_INVALID|WebGL: INVALID|Shader Error|context lost/i.test(m.text()))issues.push(m.text())})
  if(previous)await quiet.route('**/_astro/rome.*.js',route=>
   route.fulfill({path:'public/_astro/'+previous,contentType:'text/javascript'}))
- if(process.env.ROME_BASELINE)await quiet.addInitScript(measure)
+ if(process.env.ROME_BASELINE)await quiet.addInitScript(measure,slot)
  await quiet.addInitScript(slot=>{
   Object.defineProperty(navigator,'connection',{value:{saveData:true}})
   localStorage.setItem(slot,JSON.stringify({chapter:2,data:{area:'vault',food:7,meters:16,count:0,bells:3}}))
@@ -177,7 +177,10 @@ async function collect(previous){
  const frames=await quiet.evaluate(()=>window.romeFrames)
  await quiet.close()
  if(!frames)return
- const result={}
+ const {pressed,saved,first,returned}=frames.timing
+ assert(pressed<=saved&&saved<=first&&first<returned,JSON.stringify(frames.timing))
+ const result={inputToSave:Math.round(saved-pressed),inputToDraw:Math.round(first-pressed),
+  saveToChase:Math.round(returned-saved)}
  for(const name of ['pickup','reveal']){
   const shots=frames[name].sort((a,b)=>a.triangles-b.triangles)
   assert(shots.length&&shots[0].triangles>0,name)
@@ -189,17 +192,33 @@ async function collect(previous){
 
 // Instrument the test tab only. Count actually submitted triangles, including
 // instances, at the same save point before and after the camera turns.
-function measure(){
+function measure(slot){
  const gl=WebGL2RenderingContext.prototype
  let triangles=0,draws=0,size=''
- window.romeFrames={pickup:[],reveal:[]}
+ // Browser-local timestamps exclude Playwright's actionability checks and
+ // protocol round trips. Draw is CPU submission, not display presentation.
+ const timing={}
+ window.romeFrames={pickup:[],reveal:[],timing}
+ document.addEventListener('pointerdown',e=>{
+  if(e.target.closest('.cr-use.cr-live'))timing.pressed=performance.now()
+ },true)
+ const set=Storage.prototype.setItem
+ Storage.prototype.setItem=function(key,value){
+  set.call(this,key,value)
+  if(key===slot&&JSON.parse(value).data?.count===1)timing.saved??=performance.now()
+ }
  for(const key of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced']){
   const draw=gl[key],index=key.includes('Elements')?1:2
   gl[key]=function(...args){
    if(args[0]===this.TRIANGLES&&this.canvas.getAttribute?.('aria-label')==='Domain'){
     triangles+=args[index]/3*(key.endsWith('Instanced')?args.at(-1):1)
     draws++
-    if(draws===1)size=this.canvas.width+'x'+this.canvas.height
+    if(draws===1){
+     size=this.canvas.width+'x'+this.canvas.height
+     const title=document.querySelector('.cr-objective')?.textContent||''
+     if(title.includes('Il primo osso'))timing.first??=performance.now()
+     if(title.includes('1/12'))timing.returned??=performance.now()
+    }
    }
    return draw.apply(this,args)
   }

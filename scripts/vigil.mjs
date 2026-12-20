@@ -12,6 +12,16 @@ assert(Math.abs(end.at-8.72)<1e-8)
 assert(emergence(3.43).reach>.95)
 for(const high of [false,true]){
  const face=visage(high),boss=legion(new Group(),high,face.head)
+ const jaw=face.head.children[0]
+ function angle(energy,timbre=0,still=false,mild=false){
+  face.animate(.5,0,0,mild,still,energy,timbre)
+  return jaw.rotation.x
+ }
+ assert(angle(1,1)>angle(1,-1)&&angle(1,-1)>angle(0))
+ assert(angle(1)>angle(1,0,false,true))
+ assert.equal(angle(1,1,true),angle(0,0,true))
+ face.animate(3.43,1,1,false,false,1,1)
+ assert(jaw.rotation.x<=.48)
  for(let tick=0;tick<=24;tick++){
   const t=tick*riseDuration/24
   const {arise,reach}=emergence(t)
