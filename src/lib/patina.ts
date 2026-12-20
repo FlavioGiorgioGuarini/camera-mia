@@ -58,7 +58,10 @@ export function loadFinish(tex:T.Texture<ImageData|HTMLImageElement>,file:string
  pending.add(retire)
  tex.addEventListener('dispose',release)
  const url=base+file+'.webp'
- maps.load(url,image=>{
+ maps.load(url,async image=>{
+  // Avoid making texSubImage2D also decode a full WebP on the first draw.
+  // The texture may have been disposed while the decoder was busy.
+  if(image.decode)try{await image.decode()}catch{if(!image.naturalWidth)return}
   if(!pending.delete(retire))return
   rememberOak(url,image)
   // Reallocate immutable storage while preserving every material reference.

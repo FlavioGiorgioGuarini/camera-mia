@@ -1,12 +1,13 @@
 import * as T from 'three'
 import {finish,relief} from './patina'
+import {graphics} from './graphics-profile'
 
 // Shared linear maps. The source colours, lettering and baked surface normals
 // stay on the original materials. Microfacets are only added to bare solids.
 type Kind='steel'|'grain'
 export function surface(root:T.Object3D,kind?:Kind){
  if(typeof window==='undefined')return
- const low=innerWidth<800
+ const low=innerWidth<800||graphics()==='auto'
  const map=(name:string)=>relief('materials/'+name+(low?'-s':''),1,low)
  root.traverse(n=>{
   if(!(n instanceof T.Mesh)||!n.geometry.attributes.uv)return

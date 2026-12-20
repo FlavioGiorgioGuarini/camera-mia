@@ -27,4 +27,19 @@ for(const compact of [false,true])for(const room of [false,true]){
   assert(result<initial,'adaptive budget at '+w)
  }
 }
-console.log('PASS · frame stalls and recovery, stable 30 Hz, auto at 4K, room and campaign')
+for(const room of [true,false]){
+ const desktop=sampling(false,room),area=1512*982
+ const initial=desktop.resize(1512,982,2,'auto')
+ assert(initial**2*area<=(room?1320001:1520001))
+ assert.equal(desktop.sample(700),initial)
+ for(let i=0;i<60;i++)assert.equal(desktop.sample(16),initial)
+ let value=initial
+ // Five 10% increases plus inter-step cooldowns fit in 20 seconds.
+ for(let i=0;i<1250;i++)value=desktop.sample(16)
+ assert(Math.abs(value**2*area-(room?2600000:3500000))<1)
+ const busy=sampling(false,room)
+ busy.resize(1512,982,2,'auto')
+ for(let i=0;i<21;i++)value=busy.sample(45)
+ assert(value<initial)
+}
+console.log('PASS · cold desktop and recovery, frame stalls, stable 30 Hz, auto at 4K, room and campaign')

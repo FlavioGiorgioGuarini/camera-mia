@@ -28,6 +28,7 @@ import {pool} from './portal'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {assemblyBreak} from './assembly'
 import {edition} from './visionoir'
 import {readStereo,monitorMode} from './audio'
 import {kit,decay} from './performance'
@@ -38,8 +39,9 @@ import {aluminium} from './aluminium'
 import {adapters} from './adapter'
 type V=[number,number,number]
 type Mat=T.Material|number
-export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Record<string,string>,progress?:(percent:number)=>void){
+export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Record<string,string>,progress?:(percent:number)=>void,autoDesktop=false){
  const dyson=loadDyson()
+ const breathe=assemblyBreak()
  const studio=new T.Group();studio.rotation.y=-Math.PI/2;studio.position.set(1.55,0,0);scene.add(studio)
  const targets:Record<string,T.Group>={},materials=new Map<number,T.Material>()
  function mat(color:Mat){
@@ -90,15 +92,18 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  const slide=drawerMotion()
  let releasePower=0
  const mouse=group('mouse',keyTray,.357,.01,.015)
+ await breathe()
  const mouseRig=mxMaster(lite)
  // The adjustable grip point stays 25 mm above the tray surface.
  mouseRig.root.position.y=-.025
  mouse.add(mouseRig.root)
+ await breathe()
  const mac=group('mac',desk,-.435,.030,.093);mac.rotation.y=.148
  const laptop=group('',mac,0,.009,-.106);laptop.rotation.x=-.19
  aluminium(mac,laptop,lite)
  keycaps(group('',mac,0,0,-.038),true,lite)
  const keyboardRig=m96(keyTray,lite,reduced,document.documentElement.lang)
+ await breathe()
  const monitor=group('monitor',desk,0,.46,-.156)
  // Curve the housing and LCD together. Keep the screen UVs in panel space.
  function bow<G extends T.BufferGeometry>(g:G){
@@ -121,6 +126,7 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  const volt=group('volt',desk,.015,.052,.054),preamp=interface476(volt,lite)
  const push=group('push',desk,.435,.048,.045);push.rotation.y=-.08
  const deck=controller(push,lite,t.myRoom)
+ await breathe()
  const mic=group('mic',desk,.338,.202,-.081)
  const boom=microphone(mic,lite)
  // Each lead has two ends. Preserve the slack coiled on the floor, without letting
@@ -165,15 +171,17 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
  const logo=group('logo',scene,1.923,.806,-1.388)
  logo.rotation.y=-Math.PI/2
  progress?.(39)
+ await breathe()
  const turnLogo=edition(logo,lite,reduced)
  progress?.(48)
+ await breathe()
  const mir=group('mirror',scene,-1.03,-.1491,-1.778);mir.rotation.x=-.105
  finishSurface(portalFrame(mir,lite),'steel')
  const ripple=pool(mir,lite,reduced,()=>performance.now()*.001)
  const sponsor=group('sponsor',scene,1.87,.55,1.288);sponsor.rotation.y=-Math.PI/2
  const spin=marquee(sponsor,t,lite,reduced)
  group('bed',scene,-1.17,.08,.05);group('rack',scene,1.79,.032,1.68)
- const furnishings=await interior(scene,targets,lite,reduced,mix,dyson,progress)
+ const furnishings=await interior(scene,targets,lite,reduced,mix,dyson,progress,autoDesktop)
  progress?.(85)
  const orangeLight=new T.PointLight(0xff4a02,.13,.69),under=new T.PointLight(0x0822ff,.68,1.58)
  orangeLight.position.set(.29,.262,-.29);under.position.set(.12,-.32,-.23);studio.add(orangeLight,under)
@@ -271,14 +279,18 @@ export async function makeStudio(scene:T.Scene,lite:boolean,reduced:boolean,t:Re
   const group=batches.get(root)!;if(!group.has(obj.material))group.set(obj.material,[])
   group.get(obj.material)!.push(obj)
  })
- batches.forEach((sets,pivot)=>sets.forEach((meshes,m)=>{
-  if(meshes.length<2)return
+ for(const [pivot,sets] of batches)for(const [m,meshes] of sets){
+  if(meshes.length<2)continue
+  await breathe()
   let inv=pivot.matrixWorld.clone().invert()
-  const geo=meshes.map(o=>{const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(inv.clone().multiply(o.matrixWorld));return g})
-  const merged=mergeGeometries(geo);if(!merged)return
+  const indexed=meshes.every(o=>o.geometry.index!==null)
+  const geo=meshes.map(o=>{const g=o.geometry.index&&!indexed?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(inv.clone().multiply(o.matrixWorld));return g})
+  const merged=mergeGeometries(geo)
+  geo.forEach(g=>g.dispose())
+  if(!merged)continue
   add(pivot,merged,m,0,0,0)
-  for(const o of meshes){o.removeFromParent();o.geometry.dispose()}geo.forEach(g=>g.dispose())
- }))
+  for(const o of meshes){o.removeFromParent();o.geometry.dispose()}
+ }
  studio.traverse(o=>{if(o instanceof T.Mesh&&!o.material.transparent){o.castShadow=true;o.receiveShadow=true}})
  let night=false,ajar=false,lowered=false,running=false,tray=false,tilt=0,arm=0,openAngle=0,lift='',opened=false
  let mouseInspection=false

@@ -91,7 +91,7 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
   impatient=window.setTimeout(()=>{
    if(root.dataset.arriving!=='active'||target===100)return
    backgroundDesktop()
-  },1500)
+  },450)
  }
  function resumeLaunch(){
   if(!pending||background||away||document.hidden)return

@@ -77,7 +77,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  r.shadowMap.enabled=!lite;r.shadowMap.type=T.PCFShadowMap
  progress?.(31)
- const {keyboardRig,mouseRig,reflect,ripple,spool,wound,proof,printSign:printWall,targets,act:moveStudio,tick,revealTray,inspectMouse,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced,t,progress)
+ const {keyboardRig,mouseRig,reflect,ripple,spool,wound,proof,printSign:printWall,targets,act:moveStudio,tick,revealTray,inspectMouse,armPosition,engaged,putDown}=await makeStudio(s,lite,reduced,t,progress,profile==='auto'&&!compact)
  // The browser may have recycled WebGL during the network wait, before
  // our listeners were installed. resume() lights only a usable context.
  lost=context.isContextLost()
@@ -679,13 +679,15 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   // No studio redraws while the visitor considers the app file. Keep the
   // same context alive for the launch and redraw the CRT on viewport change.
   const phase=document.documentElement.dataset.arriving
-  const starting=compact&&phase==='active'&&intro
+  const starting=(compact||profile==='auto')&&phase==='active'&&intro
   if(starting||phase==='desktop'||phase==='ready'||phase==='boot'){
    // The CRT occupies the whole view. Prepare the studio shaders here,
    // without uploading both sets of models and surface maps at once.
    if(starting&&progress&&!context!.isContextLost()){
-    r.compile(s,c)
-    prepared=true
+    // On desktop the CRT is opaque. Avoid drawing the entire studio,
+    // including reflections, occlusion and shadows, behind it twice.
+    if(compact)r.compile(s,c)
+    prepared=compact
     progress(100)
     progress=undefined
    }

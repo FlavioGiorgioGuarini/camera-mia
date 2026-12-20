@@ -34,8 +34,11 @@ export function sampling(compact:boolean,studio=false){
   min=Math.min(floor,max)
   // Browser chrome can resize on each swipe. Never undo a measured cut
   // on rotation, tab return, or a chapter change.
+  // First render shares the GPU with shader and texture uploads. On a
+  // desktop start near 900p, then earn the full Auto budget from real frames.
   const start=mode==='cinematic'?Math.sqrt((compact?1.4:4.2)*1e6/area):
-   mode==='auto'&&!studio?compact?1.12:1.75:max
+   mode==='auto'&&!compact?Math.min(1.25,Math.sqrt((studio?1.32:1.52)*1e6/area)):
+   mode==='auto'&&!studio?1.12:max
   if(mode!==previous)cooldown=0
   value=Math.max(min,Math.min(max,mode===previous&&(limited||value>=max)?value:start))
   previous=mode
@@ -47,7 +50,8 @@ export function sampling(compact:boolean,studio=false){
   // One late frame can be a tab switch or shader compilation. A string
   // of them used to freeze the controller at the most expensive setting.
   slow=ms>=100?slow+1:0
-  if(slow>=5&&value>min&&cooldown<=0){
+  const desktopAuto=!compact&&previous==='auto'
+  if(slow>=(desktopAuto?3:5)&&value>min&&cooldown<=0){
    value=Math.max(min,value*.75)
    slow=bad=good=mean=0;cooldown=1200
    return value
@@ -60,14 +64,14 @@ export function sampling(compact:boolean,studio=false){
   // shader compile or a stable 30 Hz display should not force a downgrade.
   bad=mean>35?bad+gap:Math.max(0,bad-2*gap)
   good=mean<20&&gap<24?good+gap:Math.max(0,good-4*gap)
-  if(bad>=690&&value>min){
+  if(bad>=(desktopAuto?390:690)&&value>min){
    value=Math.max(min,value*.84)
-  }else if(good>=3900&&value<max){
+  }else if(good>=(desktopAuto?2300:3900)&&value<max){
    // Recover the heavily reduced image first. Near the profile ceiling
    // keep the smaller steps to avoid oscillation on borderline devices.
    value=Math.min(max,value*(value<max*.65?1.16:1.1))
   }else return value
-  good=bad=mean=0;cooldown=1800
+  good=bad=mean=0;cooldown=desktopAuto?1200:1800
   return value
  }
  return {resize,sample}

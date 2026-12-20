@@ -12,6 +12,7 @@ import {footwear} from './footwear'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {assemblyBreak} from './assembly'
 type Vec=[number,number,number]
 type M=number|T.Material
 
@@ -37,15 +38,18 @@ export function interiorMaps(lite:boolean){
 }
 
 // Calibration from the scan: room coordinates in metres, origin at desk surface.
-export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite:boolean,reduced:boolean,mix:T.Vector3,model:Promise<T.Group|undefined>,progress?:(percent:number)=>void){
+export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite:boolean,reduced:boolean,mix:T.Vector3,model:Promise<T.Group|undefined>,progress?:(percent:number)=>void,autoDesktop=false){
  const house=new T.Group();scene.add(house)
- const [oak,norm,rough,weave,thread]=interiorMaps(lite)
+ // Auto shares the oak maps with the boat. Keep the desktop geometry,
+ // shadows and interactive close-ups, including the original manual tiers.
+ const [oak,norm,rough,weave,thread]=interiorMaps(lite||autoDesktop)
+ const breathe=assemblyBreak()
  const color=(c:number,props:T.MeshStandardMaterialParameters={})=>new T.MeshStandardMaterial({color:c,...props})
  const floor=color(0xd79c89,{map:oak,normalMap:norm,normalScale:new T.Vector2().setScalar(lite?.58:.42),roughness:1.55,roughnessMap:rough,envMapIntensity:.35})
  const daylight={value:1}
  const plaster=paintRoom(lite,daylight,targets.sponsor,mix)
  const cloth=(c:number)=>color(c,{normalMap:weave,normalScale:new T.Vector2(.44,.44),roughnessMap:thread,roughness:.97})
- const cotton=(c:number)=>finish(color(c,{roughness:.83}),'cotton',lite)
+ const cotton=(c:number)=>finish(color(c,{roughness:.83}),'cotton',lite||autoDesktop)
  const sheets=cotton(0xe2d6c2),linen=cotton(0xffeed9),coal=cloth(0x282938),mat=cloth(0x73999f)
  const nickel=finish(color(0xd5d9de,{metalness:.93,roughness:.17}),'alloy',lite),porcelain=color(0xf6ede5,{roughness:.3})
  const paper=0xf2e5d1,ink=0x141519,green=0x168254,white=0xe6e1d8
@@ -82,6 +86,7 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  windowFrame.userData.id='window';targets.window=windowFrame
  const shutter=casement(windowFrame,lite,reduced)
  progress?.(60)
+ await breathe()
  for(const x of [-.61,.61]){
   box(windowFrame,white,x,0,.018,.072,1.47,.085,.006)
   box(windowFrame,porcelain,x,0,.072,.036,1.46,.036,.005)
@@ -120,6 +125,7 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  for(const x of [-.82,.82])for(const z of [-.59,.59])box(bed,coal,x,-.484,z,.088,.06,.088,.008)
  box(bed,sheets,0,-.124,0,1.957,.238,1.475,.093)
  bedding(bed,lite,linen,sheets,F-bed.position.y)
+ await breathe()
  const night=group(-1.691,-.517,1.32)
  box(night,white,0,0,0,.69,.434,.995,.012)
  for(const z of [-.24,.24]){box(night,porcelain,.354,0,z,.016,.4,.466,.006);box(night,nickel,.371,.12,z,.035,.021,.13,.006)}
@@ -139,6 +145,7 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  cases.userData.id='instruments'
  luggage(targets.bag,cases,lite,coal)
  const standKeys=keyboardStand(lite)
+ await breathe()
  standKeys.position.set(cases.position.x,F,cases.position.z)
  targets.instruments=standKeys
  house.add(standKeys)
@@ -176,6 +183,7 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  contact(seat,0,0,0,.84,.83,chairMarks,128)
  const fixed=[house,windowFrame,...shutter.moving,seat,bed,stand,fan.base]
  for(const root of fixed){
+  await breathe()
   root.updateWorldMatrix(true,true)
   const sets=new Map<T.Material,T.Mesh[]>()
   root.traverse(m=>{
@@ -191,7 +199,7 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
    const inv=root.matrixWorld.clone().invert()
    // The textile panels and cords already share vertices. Expanding them
    // to triangle soup needlessly duplicates the weave, seam and tint.
-   const indexed=root===bed&&meshes.every(o=>o.geometry.index!==null)
+   const indexed=meshes.every(o=>o.geometry.index!==null)
    const gs=meshes.map(o=>(o.geometry.index&&!indexed?o.geometry.toNonIndexed():o.geometry.clone()).applyMatrix4(inv.clone().multiply(o.matrixWorld)))
    const merged=mergeGeometries(gs)
    if(merged){attach(root,merged,m,0,0,0);meshes.forEach(o=>{o.removeFromParent();o.geometry.dispose()})}
