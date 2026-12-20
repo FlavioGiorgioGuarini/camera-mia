@@ -3,6 +3,10 @@ import {base} from './catalog'
 import * as T from 'three'
 import {classicModel,screenH,screenW,screenY} from './classic-model'
 
+declare global {
+ interface Window {cmClassic?:Map<string,Promise<ArrayBuffer|null>>}
+}
+
 // A single curved phosphor surface shares the studio renderer. It wakes
 // from deep green to the pale graphite of the desktop.
 function tube(){
@@ -95,7 +99,14 @@ export function classic(r:T.WebGLRenderer,visit:HTMLDialogElement,reduced:boolea
  // The curved tube and boot overlay stay live even if either GLB fails.
  const loader=new GLTFLoader()
  async function upgrade(name:string,original:T.Group){
-   const {scene:model}=await loader.loadAsync(base+'entry/'+name+'.glb')
+   const initial=window.cmClassic?.get(name)
+   window.cmClassic?.delete(name)
+   const bytes=await initial
+   if(ended||!original.parent)return
+   // A failed early transfer leaves just this part in its procedural form.
+   if(initial&&!bytes)return
+   const path=base+'entry/'
+   const {scene:model}=await (bytes?loader.parseAsync(bytes,path):loader.loadAsync(path+name+'.glb'))
    if(ended||!original.parent){free(model);return}
    model.traverse(part=>{
     if(!(part instanceof T.Mesh))return

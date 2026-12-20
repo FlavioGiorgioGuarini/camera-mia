@@ -7,6 +7,11 @@ const browser=await engine.launch({executablePath:engine===chromium?process.env.
 const page=await browser.newPage({locale:'it-IT',viewport:{width:844,height:480},isMobile:engine===webkit,hasTouch:true,serviceWorkers:'block'})
 page.setDefaultTimeout(60000)
 const issues=[]
+const mac=[]
+page.on('request',r=>{
+ const path=new URL(r.url()).pathname
+ if(path.startsWith(site.pathname+'entry/')&&path.endsWith('.glb'))mac.push(path.split('/').pop())
+})
 page.on('pageerror',err=>issues.push(err.message))
 page.on('response',r=>{if(r.status()>=400)issues.push(r.status()+' '+r.url())})
 try{
@@ -77,6 +82,9 @@ try{
  },finished)
  await page.goto(new URL('it/',site).href,{waitUntil:'domcontentloaded'})
  await page.waitForSelector('html[data-arriving=ready]')
+ await page.waitForSelector('#visit[data-classic]:not([data-classic-pending])',{state:'attached'})
+ assert.deepEqual(mac.sort(),['classic.glb','keyboard.glb'],'single transfer per Macintosh part')
+ assert.equal(await page.evaluate(()=>window.cmClassic?.size??0),0,'unclaimed Macintosh bytes')
  await page.locator('#macWake').tap()
  await page.locator('#cameraFile').tap()
  const mirror=page.locator('html:not([data-arriving]) #visit[open] #toDomain')

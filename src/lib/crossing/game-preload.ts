@@ -33,11 +33,10 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
  const start=[first,first+1]
  const order=[...new Set([...start,...chapters.map((_,id)=>id)])]
   .filter(id=>id>=0&&id<chapters.length)
- const files=new Set<string>()
- const audio=(...songs:(string|undefined)[])=>{
-  for(const name of songs)if(name)files.add('crossing/'+name+'.mp3')
- }
+ const files=new Set<string>(),entry=new Set<string>()
  const add=(...paths:string[])=>paths.forEach(path=>files.add(path))
+ const tracks=(...songs:(string|undefined)[])=>songs.filter(Boolean).map(name=>'crossing/'+name+'.mp3')
+ const audio=(...songs:(string|undefined)[])=>add(...tracks(...songs))
  const club=()=>add('crossing/gianluca-dance.png','crossing/hard-core-techno-380591.mp3','crossing/club/ob-lod.glb')
  const garage=()=>{
   add('crossing/garage/keypad-panel.glb','crossing/garage/'+(lite?'elevator-lite':'elevator')+'.glb')
@@ -60,7 +59,13 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
  for(const id of order){
   const active=playing&&id===first
   const voice=voicePlan(id,lang,Object.hasOwn(takes,lang))
-  if(!active)audio(voice.bank,voice.duet,voice.martian)
+  // Only bridge the saved chapter's opening assets across the mirror.
+  // Subsequent tracks and chapters can stay in the normal browser cache.
+  const opening=(...paths:string[])=>{
+   add(...paths)
+   if(id===first)for(const path of paths)entry.add(path)
+  }
+  if(!active&&id!==6)audio(voice.bank,voice.duet,voice.martian)
   switch(id){
    case 0:audio('sea','wave');break
    case 1:
@@ -85,15 +90,16 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
    case 4:
     // The active flight already requests its cast and soundtrack at high priority.
     if(active)break
-    add('crossing/flight/godzilla.glb','crossing/flight/liberty.glb','crossing/flight/roar.wav')
+    opening('crossing/flight/godzilla.glb','crossing/flight/liberty.glb')
+    add('crossing/flight/roar.wav')
     audio('flight/prison-song');break
    case 5:audio('fold','white');break
    case 6:
-    audio('descent','temple','nova')
-    if(!active){
-     add('guest/take1.mp3','guest/take2.mp3')
-     add(...terrain)
-    }
+    if(!active)opening(...tracks(voice.bank,voice.duet,voice.martian))
+    // On direct entry the score starts only after scene assembly.
+    opening('crossing/descent.mp3')
+    audio('temple','nova')
+    if(!active)opening('guest/take1.mp3','guest/take2.mp3',...terrain)
     break
    case 7:audio('repair');break
    case 8:audio('adriatic','oldtown');add('bari/bari.json');break
@@ -113,7 +119,7 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
   if(id===6&&!(playing&&first===6))add('guest/shrk.glb','guest/dog.glb','orbit/booth106.glb')
  }
  add('abyss/horror-trailer-576252.mp3','abyss/bullet.glb','abyss/reaper.glb','abyss/rifle.glb')
- return {order,files}
+ return {order,files,entry}
 }
 
 function idle(signal:AbortSignal){
@@ -138,11 +144,9 @@ function idle(signal:AbortSignal){
 function session(){
  const stop=new AbortController(),{signal}=stop,owners=new Set<AbortSignal>()
  let routes:number[]=[],assets:string[]=[],work:Promise<void>|undefined
- let entry:number|undefined
+ let entry=new Set<string>()
  function preload(file:string){
-  const cast=entry===4&&(file==='crossing/flight/godzilla.glb'||file==='crossing/flight/liberty.glb')||
-   entry===6&&terrain.includes(file)
-  return primeScene(base+file,signal,cast)
+  return primeScene(base+file,signal,entry.has(file))
  }
  let resolveWork:()=>void
  type Queue='routes'|'assets'|'fleet'
@@ -196,8 +200,8 @@ function session(){
   if(!owners.size)stop.abort()
  }
  function join(owner:AbortSignal,lang:string,visit?:Visit){
-  const {order,files}=plan(visit??resume(),!!visit,lang,lightScene(graphics(),compactDevice()))
-  entry=visit?undefined:order[0]
+  const {order,files,entry:opening}=plan(visit??resume(),!!visit,lang,lightScene(graphics(),compactDevice()))
+  entry=opening
   routes=order.filter(i=>i!==visit?.chapter&&!visited.has(i))
   assets=[...files].filter(path=>!visited.has(path))
   if(!work&&!routes.length&&!assets.length)return

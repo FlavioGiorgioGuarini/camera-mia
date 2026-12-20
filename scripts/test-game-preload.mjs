@@ -55,7 +55,9 @@ assert(!playing.some(u=>u.includes('giudizio')||u.includes('cast-2-it')))
 assert.deepEqual(ny.filter(u=>u.startsWith(flight)).sort(),['godzilla.glb','liberty.glb','prison-song.mp3','roar.wav'].map(k=>flight+k))
 assert(!(await capture(4,4)).some(u=>u.startsWith(flight)))
 assert(!(await capture(3,3)).some(u=>u.startsWith('crossing/club/')))
-assert(!(await capture(6,6)).some(u=>u.startsWith('guest/')||u.startsWith('orbit/')))
+const directMars=await capture(6,6)
+assert(!directMars.some(u=>u.startsWith('guest/')||u.startsWith('orbit/')))
+assert.equal(directMars[0],'crossing/descent.mp3')
 assert((await capture(6)).includes('orbit/Diffuse.webp'))
 const vault=await capture(2,{chapter:2,data:{area:'vault'}})
 assert(vault.indexOf('crossing/rome-horse.glb')<vault.indexOf(queue[0]))
@@ -145,6 +147,30 @@ net.type='wifi'
  assert.equal(getEventListeners(window,'pagehide').length,0)
  delete globalThis.window
  console.log('PASS · scene preload stops between a cancelled GET and pagehide')
+}
+{
+ const {warmGame}=await import('../src/lib/crossing/game-preload.ts?case=mars-audio')
+ const owner=new AbortController(),player=new AbortController()
+ const requests=[]
+ globalThis.localStorage={getItem:k=>k==='cm.crossing.1'?JSON.stringify({chapter:6}):null}
+ globalThis.fetch=async url=>{
+  requests.push(url)
+  return new Response('body for '+url,{headers:{'Cache-Control':url.endsWith('.mp3')?'max-age=600':'no-store'}})
+ }
+ try{
+  await warmGame(owner.signal,'en')
+  const bank=requests.find(u=>u.includes('/cast-6-en-'))
+  assert(bank)
+  for(const url of [bank,...['crossing/alien-voice','crossing/descent','guest/take1','guest/take2'].map(n=>root+n+'.mp3')]){
+   assert(requests.includes(url),url)
+   assert.equal(await (await sceneFetch(url,{signal:player.signal})).text(),'body for '+url)
+   assert.equal(requests.filter(u=>u===url).length,1,url)
+  }
+  const late=root+'crossing/nova.mp3'
+  await sceneFetch(late,{signal:player.signal})
+  assert.equal(requests.filter(u=>u===late).length,2,'later tracks use normal HTTP cache')
+ }finally{owner.abort()}
+ console.log('PASS · Mars cast, greeting, guests and descent handed off once')
 }
 hooks.deregister()
 console.log('PASS · Rome Factory, bytes ahead',bytes(playing.slice(0,3)),'· room and active chapter priorities, save-data, cellular')
