@@ -7,7 +7,8 @@
 .cr-theatre.ix-concert .cr-header,.cr-theatre.ix-concert .cr-skip{opacity:0}
 .cr-theatre.ix-concert .cr-ui{background:none}
 .cr-theatre.ix-concert :is(.cr-nav,.cr-actions){opacity:0;transition:opacity .2s}
-.cr-theatre.ix-concert :is(.cr-nav,.cr-actions):is(:focus-within,:hover),.cr-theatre.ix-concert .cr-skip:focus{opacity:1}
+.cr-theatre.ix-concert :is(.cr-nav,.cr-actions):is(:focus-within,:hover),.cr-theatre.ix-concert .cr-skip:focus,
+.cr-theatre.ix-concert .cr-nav:has(.cr-retry-audio:not([hidden])){opacity:1}
 .cr-theatre .cr-actions button,.cr-theatre .cr-choices button,.cr-theatre .cr-nav button,.ix-option,.ix-summary{min-height:44px}
 .cr-theatre .cr-choices{bottom:max(4%,env(safe-area-inset-bottom))}
 .cr-theatre .cr-choice{padding:10px 16px;border:1px solid #d5b67c96;border-radius:4px;background:#1a1012ef;color:#fff4d7;overflow-wrap:anywhere}

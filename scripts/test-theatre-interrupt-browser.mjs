@@ -1,0 +1,118 @@
+// Exercise a real Web Audio suspension with the document still visible.
+// Simulate a delayed event, a delayed grant and a denied wake independently.
+import assert from 'node:assert/strict'
+import {chromium,webkit} from 'playwright'
+import {slot} from '../src/lib/crossing/chapters.ts'
+
+const site=new URL(process.argv[2]||'http://127.0.0.1:4321/camera-mia/')
+const engine=process.env.IX_ENGINE==='webkit'?webkit:chromium
+const browser=await engine.launch({executablePath:engine===chromium?process.env.CHROMIUM_PATH:undefined})
+try{
+ const page=await browser.newPage({locale:'it-IT',serviceWorkers:'block',reducedMotion:'reduce',
+  isMobile:true,hasTouch:true,viewport:{width:390,height:844}})
+ page.setDefaultTimeout(45000)
+ const issues=[]
+ page.on('pageerror',e=>issues.push(e.message))
+ page.on('response',r=>{if(r.status()>=400)issues.push([r.status(),r.url()])})
+ page.on('console',m=>{if(/GL_INVALID|WebGL: INVALID|Shader Error|context lost/i.test(m.text()))issues.push(m.text())})
+ await page.addInitScript(({origin,slot})=>{
+  if(location.origin!==origin||window!==window.top)return
+  Object.defineProperty(navigator,'connection',{value:{saveData:true}})
+  localStorage.setItem('cm.graphics.1','low')
+  localStorage.setItem('cm.stage.1',JSON.stringify({voices:0}))
+  localStorage.setItem(slot,JSON.stringify({chapter:9,data:{v:1,phase:'concert',age:0}}))
+  const probe=window.probe={interruptions:0,requests:0,notes:[],denied:true}
+  const wall=performance.now.bind(performance)
+  // Mobile JS may be parked long enough for an entire concert to elapse.
+  // Advancing wall time must not manufacture a completed performance.
+  performance.now=()=>wall()+(probe.interruptions===1&&probe.clock?.state==='suspended'?22000:0)
+  const play=AudioBufferSourceNode.prototype.start
+  AudioBufferSourceNode.prototype.start=function(...args){
+   const value=play.apply(this,args)
+   if(!probe.clock&&this.buffer?.numberOfChannels===1&&Math.abs(this.buffer.duration-.093)<.0001&&
+     document.querySelector('.cr-theatre .cr-ui:not([hidden])')){
+    const clock=probe.clock=this.context
+    const wake=clock.resume.bind(clock)
+    clock.resume=()=>{
+     probe.requests++
+     return probe.denied?Promise.reject(new Error('test interruption')):wake()
+    }
+    probe.stop=()=>{probe.interruptions++;probe.denied=true;return clock.suspend()}
+    probe.release=()=>{probe.denied=false;return wake()}
+    queueMicrotask(()=>probe.stop())
+   }
+   return value
+  }
+  const tone=OscillatorNode.prototype.start
+  OscillatorNode.prototype.start=function(...args){
+   if(this.context===probe.clock&&this.type==='custom')
+    probe.notes.push({n:probe.interruptions,state:this.context.state,hz:this.frequency.value})
+   return tone.apply(this,args)
+  }
+ },{origin:site.origin,slot})
+ await page.goto(new URL('it/?cm-retry=1#domain-9',site).href,{waitUntil:'domcontentloaded'})
+ await page.locator('#card[open] .primary').tap()
+ const main=page.locator('.cr-panel[data-scene="pause"]:not([hidden]) .cr-main')
+ const ui=page.locator('.cr-theatre .cr-ui:not([hidden])')
+ const save=()=>page.evaluate(slot=>JSON.parse(localStorage.getItem(slot)).data,slot)
+ await main.waitFor()
+ const first=await save()
+ assert.equal(first.phase,'concert')
+ assert(!first.concertComplete&&first.age>=0&&first.age<15000)
+ assert.equal(await page.evaluate(()=>document.hidden),false)
+ assert.equal(await page.evaluate(()=>probe.clock.state),'suspended')
+ const notes=await page.evaluate(()=>probe.notes.length)
+ // Delayed activation must leave the entire world paused until the device runs.
+ await main.tap()
+ assert.equal(await main.getAttribute('aria-busy'),'true')
+ assert.deepEqual(await save(),first)
+ await page.evaluate(()=>probe.release())
+ await ui.waitFor()
+ await page.waitForFunction(count=>probe.notes.length>count,notes)
+ const resumed=await page.evaluate(count=>probe.notes.slice(count),notes)
+ assert(resumed.every(n=>n.state==='running'))
+ await page.evaluate(()=>probe.stop())
+ await main.waitFor()
+ const second=await save()
+ assert.equal(second.phase,'concert')
+ assert(second.age>=first.age&&!second.concertComplete)
+ // Losing focus during a pending wake cancels the intent to play.
+ await main.tap()
+ await page.evaluate(()=>{
+  window.dispatchEvent(new Event('blur'))
+  return probe.release()
+ })
+ await page.waitForFunction(()=>probe.clock.state==='running')
+ assert(await main.isVisible())
+ assert.equal(await main.getAttribute('aria-busy'),null)
+ assert.deepEqual(await save(),second)
+ // The blocked device cannot trap the user. Music can be re-enabled even
+ // with the independent dialogue slider at zero.
+ await page.evaluate(()=>probe.stop())
+ await main.tap()
+ await main.filter({hasText:'🔇'}).waitFor()
+ const attempts=await page.evaluate(()=>probe.requests)
+ assert(attempts>0&&attempts<13,'unbounded device wake requests')
+ assert.deepEqual(await save(),second)
+ await main.tap()
+ await ui.waitFor()
+ const retry=page.locator('.cr-retry-audio:visible')
+ await retry.waitFor()
+ await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('.cr-nav')).opacity)>.95)
+ assert(await retry.evaluate(b=>{
+  const r=b.getBoundingClientRect()
+  const nav=b.closest('.cr-nav').getBoundingClientRect()
+  return r.height>=44&&r.right<=innerWidth&&r.y>=nav.bottom&&nav.width<=100&&
+   b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+ }))
+ assert.match(await retry.innerText(),/audio/i)
+ await page.evaluate(()=>{probe.denied=false})
+ await retry.tap()
+ await page.waitForFunction(()=>probe.clock.state==='running')
+ await retry.waitFor({state:'hidden'})
+ await page.keyboard.press('KeyP')
+ await main.waitFor()
+ assert.deepEqual(issues,[])
+ console.log('PASS IX · visible interruption, frozen clock, delayed wake, blur, denied wake, silent play and retry',
+  engine.name(),{first:first.age,second:second.age,notes:resumed.length,attempts})
+}finally{await browser.close()}

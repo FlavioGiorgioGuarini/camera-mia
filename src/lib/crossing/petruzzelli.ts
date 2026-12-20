@@ -84,6 +84,14 @@ export function create(w:World,resume?:unknown):Level{
  let visions:ReturnType<typeof theatreVisions>,shards:ReturnType<typeof theatreFragments>
  let last:Phase|undefined,insert=0,insertAge=1,savedAt=0,breath=0,audienceTime=0
  let active=false,won=false,stepX=0,stepZ=0,lastAge=0,near=0
+ // While playing, keep one wall/audio pair. The browser may deliver an
+ // interruption many seconds after the final audible sample.
+ const audioClock=w.audio?.ctx
+ let frameAt=0,sampleAt=-1
+ function markClock(now:number){
+  frameAt=now
+  sampleAt=audioClock?.state==='running'?audioClock.currentTime:-1
+ }
  let speed=3.4
  const pose=()=>({x:pos.x,y:pos.y,z:pos.z,yaw:w.yaw,pitch:w.pitch})
  const put=(p:Point,yaw=0,pitch=0)=>{pos.set(p.x,p.y,p.z);w.yaw=yaw;w.pitch=pitch;stepX=stepZ=0}
@@ -256,6 +264,7 @@ export function create(w:World,resume?:unknown):Level{
  }
  function tick(f:Frame){
   const now=f.now??performance.now()
+  markClock(now)
   const p=s.phase
   if(!last){
    transition()
@@ -315,7 +324,7 @@ export function create(w:World,resume?:unknown):Level{
    perform(s.age*.001,view)
   },
   resume(now){
-   active=true;game.resume(now)
+   active=true;game.resume(now);markClock(now)
    // The mixer is live at resume. Waiting for the first 3D frame here can
    // lose the remaining transient on a slow GPU or a cold save restore.
    const age=s.age*.001
@@ -324,7 +333,10 @@ export function create(w:World,resume?:unknown):Level{
   },
   pause(){
    if(!active)return
-   active=false;game.advance(performance.now());game.pause()
+   const now=performance.now()
+   const stoppedAt=audioClock&&sampleAt>=0&&audioClock.state!=='running'
+    ?frameAt+1000*Math.max(0,audioClock.currentTime-sampleAt):now
+   active=false;game.advance(Math.min(now,stoppedAt));game.pause()
    if(last&&s.phase!==last)transition()
    stepX=stepZ=0;speed=3.4;save();score.pause();foley.pause()
   },

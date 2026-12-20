@@ -22,6 +22,7 @@ import gameStyle from '../../crossing.css?inline'
 import stageControls from '../../stage-controls.css?inline'
 import stageStyle from '../../stage.css?inline'
 import {stagePreferences,stageMenu} from './stage-menu'
+import {stageCopy} from './stage-copy'
 import {printCaption} from './stage-caption'
 import {labels} from './messages'
 import {texts} from '../catalog'
@@ -63,11 +64,7 @@ export function run(host:HTMLElement,o:Options){
  const r=new T.WebGLRenderer({antialias:!lite,powerPreference:'high-performance'})
  const glass=liquidView(r)
  const sound=orchestra(o.lang),keys=new Set<string>()
- // A permanently closed clock cannot drive a level. Preserve the checkpoint
- // and let the studio rebuild its audio graph on the next gesture.
- sound.audio.ctx.addEventListener('statechange',()=>{
-  if(sound.audio.ctx.state==='closed')o.onExit()
- },{signal})
+ const ctx=sound.audio.ctx
  let importFailed=false
  let state:'loading'|'play'|'pause'|'dead'|'end'|'lost'|'fail'='loading'
  let w:World,l:Level|undefined,torch:T.SpotLight,frame=0,last=0,elapsed=0,speech=0,injury=0
@@ -145,18 +142,22 @@ export function run(host:HTMLElement,o:Options){
  const dial=cluster(ui,o.lang)
  const nav=make('div',root,'nav'),pause=btn(nav,'round','Ⅱ',()=>menu('pause')),exit=btn(nav,'round','×',o.onExit)
  pause.setAttribute('aria-label',t.pause);exit.setAttribute('aria-label',t.exit)
- const retryAudio=btn(nav,'retry-audio',uiText.voices+' · '+uiText.retry,()=>{
+ const audioLabel=stageCopy(o.lang).sound
+ const retryVoiceLabel=uiText.voices+' · '+uiText.retry
+ const retryContextLabel=audioLabel+' · '+uiText.retry
+ const retryAudio=btn(nav,'retry-audio',retryVoiceLabel,()=>{
   wakeAudio()
-  void sound.retryVoice()
+  if(voicesOn())void sound.retryVoice()
   canvas.focus({preventScroll:true})
  })
  retryAudio.hidden=true
+ const voicesOn=()=>!mute&&preferences.prefs.voices>0
+ const audible=()=>volume>0&&(preferences.prefs.effects>0||music&&preferences.prefs.music>0||voicesOn())
+ // The studio already wakes on pointerdown and keydown. Keep this explicit
+ // request for click, gamepad and a level that finishes loading late.
  function wakeAudio(){
-  const ctx=sound.audio.ctx
   if(!document.hidden&&ctx.state!=='running'&&ctx.state!=='closed')void ctx.resume().catch(()=>{})
  }
- host.addEventListener('pointerdown',wakeAudio,{signal,capture:true})
- host.addEventListener('keydown',wakeAudio,{signal,capture:true})
  let seenActions:World['actions'],choice=0
  const controller=gamepad()
  let padAvailable=typeof navigator.getGamepads==='function',padPresent=false,hintUntil=0,verb=''
@@ -287,6 +288,7 @@ export function run(host:HTMLElement,o:Options){
  }
  let credits:HTMLDialogElement|undefined,menuTime=0
  function openCredits(){
+  cancelResume()
   document.dispatchEvent(new Event('cm:credits'))
   // The credits are a sibling of #game. Route only the dialog opened
   // from this menu, and wait for neutral at both sides of the transition.
@@ -522,6 +524,7 @@ export function run(host:HTMLElement,o:Options){
  },{signal,capture:true})
  window.addEventListener('keyup',e=>keys.delete(e.code),{signal})
  const suspend=()=>{
+  cancelResume()
   controller.release()
   if(state==='lost'||state==='loading')pauseOnReady=true
   if(state==='play')menu('pause')
@@ -529,6 +532,25 @@ export function run(host:HTMLElement,o:Options){
  }
  window.addEventListener('blur',suspend,{signal});document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()},{signal})
  window.addEventListener('pagehide',suspend,{signal})
+ // A call or an audio route change can stop the device clock without hiding
+ // the page. Only losing an already running clock should cause a pause.
+ let running=ctx.state==='running'
+ function audioChanged(){
+  if(ctx.state==='closed'){cancelResume();o.onExit();return}
+  const interrupted=running&&ctx.state!=='running'
+  running=ctx.state==='running'
+  if(interrupted&&audible()&&(state==='play'||state==='loading'))suspend()
+  else if(running&&state==='pause'){
+   const requested=waiting!==undefined
+   cancelResume()
+   if(requested&&!document.hidden)resume()
+  }
+ }
+ ctx.addEventListener('statechange',audioChanged,{signal})
+ signal.addEventListener('abort',cancelResume,{once:true})
+ overlay.addEventListener('focusin',e=>{
+  if(waiting!==undefined&&e.target instanceof Element&&!e.target.matches('.cr-main'))cancelResume()
+ },{signal})
  function resize(){
   if(state==='play')reset(true)
   else finger=undefined
@@ -629,6 +651,7 @@ export function run(host:HTMLElement,o:Options){
  }
  function levels(){sound.levels(volume,music,mute)}
  function menu(next:'pause'|'end'|'dead'|'lost'|'loading'|'fail'){
+  cancelResume()
   ++permission;phone.stop()
   if(noticeUntil){noticeUntil=0;tip.textContent=movementHelp()}
   restoreMouse=next==='pause'&&(locked||freeMouse)
@@ -685,8 +708,36 @@ export function run(host:HTMLElement,o:Options){
   overlay.querySelector<HTMLElement>('.cr-main, .cr-next')?.focus({preventScroll:true})
   if(padAvailable)frame=requestAnimationFrame(menuInput)
  }
+ // Resume the scene only when the device clock is available. If activation
+ // is denied, keep the checkpoint parked and offer a deliberate silent play.
+ let waiting:number|undefined,silentPlay=false
+ function cancelResume(){
+  if(waiting===undefined&&!silentPlay)return
+  clearTimeout(waiting);waiting=undefined;silentPlay=false
+  const button=overlay.querySelector<HTMLButtonElement>('.cr-main')
+  if(button){
+   button.removeAttribute('aria-busy');button.removeAttribute('aria-label')
+   button.textContent=t.resume
+  }
+ }
  function resume(){
-  if(!l||signal.aborted||document.hidden)return
+  if(!l||signal.aborted||document.hidden||state==='play'||ctx.state==='closed')return
+  if(state==='pause'&&ctx.state!=='running'&&audible()&&!silentPlay){
+   if(waiting!==undefined)return
+   const button=overlay.querySelector<HTMLButtonElement>('.cr-main')!
+   button.setAttribute('aria-busy','true');button.setAttribute('aria-label',retryContextLabel)
+   button.textContent='♫ …'
+   waiting=window.setTimeout(()=>{
+    if(ctx.state==='running'){audioChanged();return}
+    cancelResume();silentPlay=true
+    button.textContent='🔇 '+t.resume
+    button.setAttribute('aria-label',t.resume+' · '+audioLabel+' 0%')
+   },1200)
+   wakeAudio()
+   return
+  }
+  cancelResume()
+  running=ctx.state==='running'
   pauseOnReady=false
   ++permission
   cancelAnimationFrame(frame);controller.release()
@@ -864,6 +915,9 @@ export function run(host:HTMLElement,o:Options){
  }
  function draw(now:number){
   if(state!=='play'||!l)return
+  // The animation frame can arrive before the queued statechange event.
+  if(running!==(ctx.state==='running'))audioChanged()
+  if(state!=='play'||signal.aborted)return
   const pad=poll()
   if(state!=='play')return
   if(pad?.pause){menu('pause');return}
@@ -934,8 +988,10 @@ export function run(host:HTMLElement,o:Options){
    }
    if(land&&!land(elapsed,w.reduced,!!(f.forward||f.right),dt))land=undefined
    illuminate()
-   const audioOff=sound.audio.ctx.state!=='running'
-   const retryable=(audioOff||sound.unavailable())&&volume>0&&!mute&&preferences.prefs.voices>0
+   const audioOff=ctx.state!=='running'
+   const retryable=audioOff?audible():sound.unavailable()&&volume>0&&voicesOn()
+   const label=audioOff?retryContextLabel:retryVoiceLabel
+   if(retryable&&retryAudio.textContent!==label)retryAudio.textContent=label
    if(chapter===9)root.classList.toggle('cm-dub-it',sound.audio.italianCast())
    setHidden(retryAudio,!retryable)
    const reading=chapter===1&&!!w.actions
