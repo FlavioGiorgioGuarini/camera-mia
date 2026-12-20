@@ -48,23 +48,37 @@ export function route(data?:{cleared?:unknown;defeated?:unknown;seen?:number[]})
 export type Move=-1|0|1
 export type Beat='intro'|'ready'|'wind'|'strike'|'open'|'cut'|'miss'|'death'|'won'
 type Effect='rise'|'wind'|'strike'|'counter'|'wound'|'death'
+export type Weapon='punch'|'iris'|'claw'|'reel'
 export const direction=(letter:string):Move=>letter==='L'?-1:letter==='R'?1:0
 export function duel(id:number,from:number,assisted:boolean,reduced:boolean,
- cue:(effect:Effect,pan:number)=>void,hurt:(damage:number)=>void,save:(round:number)=>void){
+ cue:(effect:Effect,pan:number,weapon?:Weapon)=>void,hurt:(damage:number)=>void,save:(round:number)=>void){
  const [,phrases,tempo]=encounters[id]
  const total=phrases.length
  let round=Number.isInteger(from)&&from>=0&&from<total?from:0
  let index=0,age=0,time=0,duration=from===round&&round>0?.6:reduced?.87:id>=17?3.46+.21*(id-17):2.1+(id%4)*.19
  let phase:Beat='intro',response:Move|undefined,success=false
- const safe=()=>direction(phrases[round]?.[index]??'P')
+ // A seal is a checkpoint. Learn only within it. Losing a life or resuming
+ // replays the original opening and never advances the saved score.
+ let mirrored=false,lean:Move=0,early=false,expected:Move=0,weapon:Weapon='punch'
+ const pressure=()=>id===20&&!assisted?Math.min(1,round/(total-1)):0
+ function reset(retry:boolean){
+  index=0;lean=0;early=false
+  mirrored=retry&&!assisted&&id>=18&&!mirrored
+ }
  function start(next:Beat,seconds:number){
   phase=next;age=0;duration=seconds
  }
  function wind(){
   response=undefined;success=false
-  const side=safe()
-  start('wind',(assisted?Math.max(1.75,tempo*1.45):tempo)*(index?.9:1))
-  cue('wind',-side*.82)
+  const side=direction(phrases[round][index])
+  expected=mirrored&&side?(side===1?-1:1):side
+  // The shears cross to catch a premature dodge. A late step buys a
+  // different return. Freeze the cue BEFORE showing it, never during it.
+  if(!assisted&&id>=19&&side&&lean)expected=early?(lean===1?-1:1):lean
+  weapon=id===20&&index===phrases[round].length-1?'reel':
+   id>=18&&!side?'iris':id>=19?'claw':'punch'
+  start('wind',(assisted?Math.max(1.75,tempo*1.45):tempo*(1-.12*pressure()))*(index?.9:1))
+  cue('wind',-expected*.82,id>=17?weapon:undefined)
  }
  cue('rise',encounters[id][3]*.54)
  function tick(delta:number,move:Move|undefined,skip=false){
@@ -80,32 +94,35 @@ export function duel(id:number,from:number,assisted:boolean,reduced:boolean,
     if(age>=duration)wind()
     break
    case 'wind':
-    if(move!==undefined)response=move
+    if(move!==undefined&&move!==response){
+     response=move
+     if(move===expected&&move){lean=move;early=age<duration*.55}
+    }
     if(age>=duration){
-     success=response===safe()
-     cue('strike',-safe()*.65)
+     success=response===expected
+     cue('strike',-expected*.65,id>=17?weapon:undefined)
      start('strike',.39)
     }
     break
    case 'strike':
     if(age<duration)break
     if(!success){
-     cue('wound',-safe()*.56)
+     cue('wound',-expected*.56)
      hurt(Math.round((id<17?68+id*3:112+(id-17)*24)*(assisted?.38:1)))
-     index=0;start('miss',.8)
+     reset(true);start('miss',.8)
     }else if(++index<phrases[round].length)wind()
-    else start('open',assisted?2.45:Math.max(.92,1.55-id*.023))
+    else start('open',assisted?2.45:Math.max(.92,1.55-id*.023-.16*pressure()))
     break
    case 'open':
     if(move===0){
-     round++;index=0
+     round++;reset(false)
      if(round===total){
       cue('death',0);start('death',reduced?.45:id>=17?2.36:1.39)
      }else{
       save(round);cue('counter',round%2?.34:-.34);start('cut',.66)
      }
     }else if(age>=duration){
-     index=0;start('ready',.36)
+     reset(true);start('ready',.36)
     }
     break
    case 'cut':case 'miss':
@@ -116,7 +133,7 @@ export function duel(id:number,from:number,assisted:boolean,reduced:boolean,
     break
   }
   return {phase:phase as Beat,time,fraction:Math.min(1,age/duration),round,total,index,
-   expected:safe(),response,success,chain:phrases[round]?.length??0}
+   expected,response,success,weapon,chain:phrases[round]?.length??0}
  }
  return tick
 }

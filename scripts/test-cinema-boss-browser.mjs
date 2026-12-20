@@ -91,6 +91,41 @@ try{
    assert(requests.has('cinema-shotgun.glb'))
    assert.deepEqual(problems,[])
    console.log('Frame',id,title,await page.evaluate(()=>window.album.at(-1)))
+   if(boss&&process.env.CM_ATTACK){
+    const target=()=>page.locator('.cr-ui').getAttribute('data-target')
+    const aim=async fraction=>page.waitForFunction(fraction=>{
+     const ui=document.querySelector('.cr-ui')
+     return ui?.dataset.beat==='wind'&&Number(ui.style.getPropertyValue('--window'))<1-fraction
+    },fraction)
+    const defend=async()=>{
+     await beat('wind')
+     const side=Number(await target())
+     assert(side>=1&&side<=3)
+     await button(side-1).tap()
+     await beat('strike')
+     assert.equal(await page.locator('.cr-detail').textContent(),'✓')
+     return side
+    }
+    const first=await target()
+    await aim(.56)
+    await photo('draw-'+id)
+    await beat('miss')
+    await page.waitForTimeout(330)
+    await photo('miss-'+id)
+    const reply=await defend()
+    assert.equal(reply,id===17?Number(first):4-Number(first))
+    if(id===20){
+     await aim(.45)
+     await photo('wheel')
+    }
+    if(hunts[id-17][1][0].length>1)await defend()
+    await beat('open')
+    await button(1).tap()
+    await beat('cut')
+    assert.deepEqual((await saved()).duel,{room:id,round:1})
+    assert.deepEqual(problems,[])
+    console.log('PASS · gesture, wound, retry, seal',id)
+   }
   }
  }else{
   await use.tap()
@@ -160,10 +195,13 @@ try{
   })
   assert.equal(rail.length,3)
   const expected=[]
-  for(const key of hunts[3][1].at(-1)){
-   const i='LPR'.indexOf(key)
-   expected.push([String(1+i),'✓'])
+  for(const [index,key] of [...hunts[3][1].at(-1)].entries()){
    await beat('wind')
+   const i=await page.evaluate(()=>Number(document.querySelector('.cr-ui').dataset.target)-1)
+   // The final claws react to the timing of the previous dodge.
+   if(index<2)assert.equal(i,'LPR'.indexOf(key))
+   else assert(i===0||i===2)
+   expected.push([String(1+i),'✓'])
    await page.touchscreen.tap(...rail[i])
    await beat('strike')
    const outcome=await page.evaluate(()=>[window.strikes,window.contacts])

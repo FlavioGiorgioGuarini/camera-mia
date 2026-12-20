@@ -58,6 +58,24 @@ for(const event of ['rise','wind','strike','counter','wound','death']){
  assert.equal(shapes.size,21)
 }
 assert.equal(count,126)
+for(const event of ['wind','strike']){
+ const prints=new Set()
+ for(const weapon of ['punch','iris','claw','reel']){
+  audio.cue(20,event,0,false,weapon)
+  const clip=last.buffer
+  const samples=clip.getChannelData(0)
+  assert(samples.every(s=>Number.isFinite(s)&&Math.abs(s)<=.16))
+  assert(samples[0]===0&&samples.at(-1)===0)
+  prints.add(samples.reduce((sum,s)=>sum+s*s,0).toFixed(4))
+  last.onended()
+  audio.cue(20,event,0,false,weapon)
+  assert.equal(last.buffer,clip)
+  last.onended()
+ }
+ assert.equal(prints.size,4)
+}
+audio.cue(20,'death',-.8,false)
+last.onended()
 assert.ok(peak<=.16)
 const first=last
 audio.cue(20,'death',2,true)

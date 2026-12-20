@@ -1,11 +1,12 @@
 import type {World} from './api'
+import type {Weapon} from './cinema-duel'
 
 const lengths={rise:1.32,wind:.63,strike:.46,counter:.48,wound:.68,death:1.78}
 type Event=keyof typeof lengths
 
 // Print one short mono cut on demand. All timings below are fractions of that
 // cut, so a prop can recur as a short impact and unravel slowly in the finale.
-function print(ctx:AudioContext,noise:Float32Array,id:number,event:Event){
+function print(ctx:AudioContext,noise:Float32Array,id:number,event:Event,weapon?:Weapon){
  const sr=Math.min(ctx.sampleRate,22050),length=Math.ceil(lengths[event]*sr)
  const clip=ctx.createBuffer(1,length,sr),out=clip.getChannelData(0)
  const pitch=event==='death'?.69:event==='wind'?1.17:event==='counter'?1.29:1
@@ -129,7 +130,21 @@ function print(ctx:AudioContext,noise:Float32Array,id:number,event:Event){
   case 17:case 18:case 19:case 20:{
    const phase=id-17
    rasp(0,.88,293+phase*58,103+phase*12,.09,73-phase*5,4+phase)
-   for(let j=0;j<=phase;j++)hit(.14+j*.18,.28,1101-j*114,170,.084,1.51)
+   const wind=event==='wind'
+   if(weapon==='iris'){
+    // Two bands converge as the projector charges, then drop together.
+    for(const f of [371,757])rasp(.02,.94,wind?f:569,wind?569:87,.092,f/4,3)
+    hit(wind?.71:0,wind?.26:.78,1783,wind?1720:304,.069,1.04)
+   }else if(weapon==='claw'){
+    for(const at of [0,.16]){
+     rasp(at,.53,wind?731:3121,wind?2801:238,.083,0,6)
+     hit(at+.22,.54,1097-at*761,363,.055,2.38)
+    }
+   }else if(weapon==='reel'){
+    // Sprockets catch the film faster and faster.
+    for(let i=0;i<9;i++)hit(i*(.157-.0075*i),.15,491+i*132,172,.081,1.39)
+    rasp(.03,.94,wind?151:1690,wind?1690:151,.094,57,9)
+   }else for(let j=0;j<=phase;j++)hit(.14+j*.18,.28,1101-j*114,170,.084,1.51)
    break
   }
   case 16: // The whole back row inhales. Seat springs give way.
@@ -150,18 +165,19 @@ function print(ctx:AudioContext,noise:Float32Array,id:number,event:Event){
 }
 
 export function duelAudio(audio:World['audio']){
- const clips=new Map<Event,AudioBuffer>()
+ const clips=new Map<string,AudioBuffer>()
  const active=new Set<()=>void>()
  let reel=-1
  function silence(){for(const stop of active)stop()}
- function cue(id:number,event:Event,pan:number,mild:boolean){
+ function cue(id:number,event:Event,pan:number,mild:boolean,weapon?:Weapon){
   if(!audio||audio.ctx.state!=='running'||!Number.isInteger(id)||id<0||id>20)return
   const {ctx,fx,noise}=audio
   if(reel!==id){silence();clips.clear();reel=id}
-  let clip=clips.get(event)
+  const key=event+(weapon??'')
+  let clip=clips.get(key)
   if(!clip){
-   clip=print(ctx,noise.getChannelData(0),id,event)
-   clips.set(event,clip)
+   clip=print(ctx,noise.getChannelData(0),id,event,weapon)
+   clips.set(key,clip)
   }
   // At most three simultaneous voices, including the finishing blow.
   if(active.size>=3)active.values().next().value?.()

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {V,pivot,tau,studio,ink,noir,velvet,wine,brass,edge,bone,lip,coal,smoke} from './cinema-sculpt'
 import {usherForms} from './cinema-usher-forms'
+import type {DuelFrame} from './cinema-duel'
 import type {World} from './api'
 const {cos,sin,abs,PI}=Math
 const smooth=T.MathUtils.smoothstep
@@ -444,7 +445,7 @@ export function usher(parent:T.Group,high:boolean,prefs:Prefs){
   previous=cycle
   return contact
  }
- function metamorph(stage:number,time:number,reveal:number,wind:number,strike:number,hit:number,death:number){
+ function metamorph(stage:number,time:number,reveal:number,wind:number,strike:number,hit:number,death:number,frame?:DuelFrame,range?:number){
   if(!forms&&stage===0)return
   forms??=usherForms(art,high,prefs,head,arms[0].wrist,spine,neck)
   const weight=stage===0?0:stage===1?smooth(reveal,0,.72):1
@@ -475,7 +476,7 @@ export function usher(parent:T.Group,high:boolean,prefs:Prefs){
   tin.g.position.copy(rest.tin)
   tin.g.position.y-=(.798-.15*rest.crouch)*fall
   for(const arm of arms)arm.pose(spine,cycle,hunt,rest.coil,rest.crouch,tin.g,rest.reach,draw,cut,fall)
-  forms.pose(stage,time,reveal,draw,cut,flinch,fall)
+  forms.pose(stage,time,reveal,draw,cut,flinch,fall,frame,range)
  }
  return {body,eye,animate,metamorph}
 }

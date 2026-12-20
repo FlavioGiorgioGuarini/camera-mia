@@ -52,7 +52,7 @@ export function bout(w:World){
    arena??=negative(w.scene,w.high)
    arena.enter(id)
   }
-  step=duel(id,round,w.mild,w.reduced,(event,pan)=>sound.cue(id,event,pan,w.mild),w.hurt,save)
+  step=duel(id,round,w.mild,w.reduced,(event,pan,weapon)=>sound.cue(id,event,pan,w.mild,weapon),w.hurt,save)
   w.cinematic=true;w.actions=undefined;w.screening=undefined
   w.camera.zoom=1;w.camera.updateProjectionMatrix()
   w.say('',0)

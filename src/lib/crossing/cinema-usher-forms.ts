@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {pivot,tau,studio,ink,noir,brass,edge,bone,wine} from './cinema-sculpt'
 import type {World} from './api'
+import type {DuelFrame} from './cinema-duel'
 
 const {sin,cos,PI}=Math
 const smooth=T.MathUtils.smoothstep
@@ -79,7 +80,7 @@ export function usherForms(art:ReturnType<typeof studio>,high:boolean,prefs:Pick
 
  // III. Additional arms unfold from the epaulettes like the paired
  // scissors on a mechanical film splicer.
- const claws:{arm:T.Group;elbow:T.Group;s:number}[]=[]
+ const claws:{arm:T.Group;elbow:T.Group;glint:T.Group;s:number}[]=[]
  for(const s of [-1,1]){
   const arm=pivot(spine,s*.49,1.08,-.108),metal=layer(arm,'wet')
   const elbow=pivot(arm,0,.866,0),hook=layer(elbow,'wet')
@@ -102,7 +103,11 @@ export function usherForms(art:ReturnType<typeof studio>,high:boolean,prefs:Pick
    blade(hook,[0,y,.051],[s*.028,y+.134,.051],[-s*.14,y+.012,.066],.021,rust)
   }
   metal.finish();hook.finish()
-  claws.push({arm,elbow,s})
+  const glint=pivot(elbow),hot=layer(glint,'lit')
+  hot.sweep(0xffdc9a,.031,[[s*.127,.299,.052],[s*.085,.647,.058],[-s*.196,.922,.065]],.08,5)
+  hot.append(ring(.107,.017,.089),0xff9857)
+  hot.finish()
+  claws.push({arm,elbow,glint,s})
  }
 
  // IV. A toothed reel turns behind the head. A ring of exposed film
@@ -122,10 +127,44 @@ export function usherForms(art:ReturnType<typeof studio>,high:boolean,prefs:Pick
   }
  }
  wheel.finish();film.finish()
- const nodes=[muzzle,shear,projector,...claws.map(c=>c.arm),reel]
+ // Cast a physical shutter from the active lens or reel. Keep it separate
+ // from the eye used in the corridor and batch the vanes into one draw.
+ const root=spine.parent!
+ const disc=pivot(root),shutter=layer(disc,'lit')
+ shutter.append(ring(.93,.018,0,40),0xff8a49)
+ shutter.append(ring(.77,.009,0,40),0xffdda4)
+ for(let i=0;i<16;i++){
+  const a=i*tau/16
+  const v=(r:number,t:number)=>[r*cos(a+t),r*sin(a+t),0]
+  blade(shutter,v(.94,0),v(.94,.24),v(i%4?1.09:1.26,.39),.035,i%4?0xdd4721:0xffcf81)
+  shutter.append(new T.BoxGeometry(.046,.13,.027).rotateZ(a).translate(.85*cos(a),.85*sin(a),.01),0xffc96a)
+ }
+ shutter.finish()
+ function project(f:DuelFrame,motion:number,range:number){
+  const wheel=f.weapon==='reel'
+  if((!wheel&&f.weapon!=='iris')||!(f.phase==='wind'||f.phase==='strike'))return
+  const casting=f.phase==='strike',u=f.fraction
+  const charge=casting?1:smooth(u,0,.92)
+  const launch=casting?smooth(u,0,.62):0
+  const retract=casting?smooth(u,.61,1):0
+  const reflected=f.success&&!f.expected
+  const travel=motion*launch*(reflected?1-retract:1)
+  disc.visible=charge>.01&&retract<1
+  const source=wheel?reel:lens
+  root.worldToLocal(source.getWorldPosition(disc.position))
+  disc.position.z+=.13
+  disc.position.z+=(Math.max(1.6,range*.62)-disc.position.z)*travel
+  disc.position.y+=(1.86-disc.position.y)*travel
+  disc.position.x-=f.expected*travel*.97
+  disc.rotation.set(.19*f.expected*travel,.34*f.expected*travel,
+   motion*(wheel?-1:1)*(2.2*charge+3.1*travel))
+  const size=wheel?1.03+.09*charge:.23+.23*charge+.23*travel
+  disc.scale.setScalar(Math.max(.001,size*(wheel?1:charge)*(1-retract)))
+ }
+ const nodes=[muzzle,shear,projector,...claws.map(c=>c.arm),reel,disc]
  function hide(){for(const node of nodes)node.visible=false}
  hide()
- function pose(stage:number,t:number,reveal:number,draw:number,cut:number,hit:number,fall:number){
+ function pose(stage:number,t:number,reveal:number,draw:number,cut:number,hit:number,fall:number,fight?:DuelFrame,range=4){
   const motion=prefs.reduced?0:prefs.mild?.42:1
   const beat=sin(t*2.7)*motion
   const open=(index:number)=>stage>index?1:stage===index?smooth(reveal,.04,.89):0
@@ -141,17 +180,27 @@ export function usherForms(art:ReturnType<typeof studio>,high:boolean,prefs:Pick
   lens.rotation.z=motion*(.13*sin(t*1.47)+.4*(1-second))+.58*draw-.71*cut
   lens.scale.set(.84+.11*beat+.23*draw,Math.max(.022,1-fall-.68*hit),1)
   for(let i=0;i<2;i++)ribs[i].rotation.y=(i?1:-1)*(.73*second+.23*beat+.72*draw-.42*cut-.86*fall)
-  for(const {arm,elbow,s} of claws){
-   const f=smooth(third,s>0?.23:0,s>0?1:.77)
-   mount(arm,f)
-   const folded=(1-f)*motion
+  for(const {arm,elbow,glint,s} of claws){
+   const extension=smooth(third,s>0?.23:0,s>0?1:.77)
+   mount(arm,extension)
+   const folded=(1-extension)*motion
    arm.rotation.set(.21-.52*folded-.44*draw+1.02*cut,.073*beat,
     -s*(.79+folded+.11*s*beat-.24*draw+.46*hit+1.26*fall),'ZXY')
    elbow.rotation.set(.51+.23*draw+.53*cut,0,-s*(1.36+.78*folded-.77*draw-.51*cut+.058*beat))
+   const active=fight?.weapon==='claw'&&s===-fight.expected
+   glint.visible=!!active
+   if(active){
+    // Load outside the ears before shearing back across the silhouette.
+    arm.rotation.z+=s*(-.46*draw+.47*cut)
+    arm.rotation.x+=.62*draw
+    elbow.rotation.x+=.34*draw+.37*cut
+   }
   }
   mount(reel,fourth*(1-.64*fall))
   reel.rotation.z=motion*(t*.32+.98*(1-fourth)+.22*hit)+.12*draw-.53*cut
   reel.rotation.x=.21*draw-.29*cut+.67*fall
+  disc.visible=false
+  if(fight)project(fight,motion,range)
  }
  return {pose,hide}
 }

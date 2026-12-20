@@ -122,8 +122,11 @@ export const create:Factory=(w,resume)=>{
     const {phase:p,fraction:u,time,expected}=frame
     const n=defeated+1
     const reveal=p==='intro'?ease((u-.11)/.66):1
-    const draw=p==='wind'?ease(u):0,slash=p==='strike'?u:0
-    const hit=p==='cut'?1-u:0,death=p==='death'?u:0
+    const attack=p==='wind'||p==='strike'
+    const draw=p==='wind'?ease(u):p==='strike'?1-ease(u*2.7):0,slash=p==='strike'?u:0
+    const blocked=p==='strike'&&frame.success&&expected===0
+    const rebound=blocked?sin(PI*ease((u-.46)/.54)):0
+    const hit=p==='cut'?1-u:.62*rebound,death=p==='death'?u:0
     const motion=w.reduced?0:w.mild?.42:1
     const drift=(1-reveal)*motion,impact=sin(PI*slash)
     // First the ticket punch, then the chest iris, the claws and finally
@@ -131,21 +134,26 @@ export const create:Factory=(w,resume)=>{
     const tilt=[0,.85,-.59,-1.06,.32][n]*drift
     const center=doorZ(thresholds[defeated]-1)-3.4
     const distance=Math.max(2.94,2.24/camera.aspect)/Math.tan(camera.fov*PI/360)
-    const dodge=(p==='wind'||p==='strike')?(frame.response??0):0
+    const dodge=attack?(frame.response??0)*(p==='strike'?1-ease((u-.42)/.58):1):0
     const x=tilt*1.72+dodge*.96*motion
     const framing=[0,.56,.45,.82,.39][n]
+    // On a miss he closes the gap, jaws open. Ease out to the exact
+    // starting eyeline before the next cue. No rush in reduced motion.
+    const rush=p==='miss'?sin(PI*ease(u))**2:0
     const z=center+distance*(1-(1-framing)*drift+.08*death*motion)-.28*impact*motion
-    wolf.position.set(-expected*.39*draw,0,center-1.6*drift+motion*(impact*(.56+.12*n)-hit*.5))
+    const lunge=attack&&frame.weapon==='iris'?.16:.56+.12*n
+    wolf.position.set(-expected*.39*draw,0,center-1.6*drift+motion*(impact*lunge-hit*.5+Math.max(0,distance-2.25)*rush))
     wolf.rotation.y=atan2(x-wolf.position.x,z-wolf.position.z)*.76
-    hunter.animate(time,0,0,6,draw,hit?1-hit:1.6)
-    hunter.metamorph(n,time,reveal,draw,slash,hit,death)
+    hunter.animate(time,0,0,6-4.3*rush*motion,draw,hit?1-hit:1.6)
+    hunter.metamorph(n,time,reveal,draw,slash,hit,death,attack?frame:undefined,z-wolf.position.z)
     eye.visible=false
     const h=1.56+([0,.42,2.4,3.98,3.17][n]-1.56)*drift+.78*death*motion
     camera.position.set(x,h,z)
-    camera.lookAt(-.31*tilt,1.98+([0,1.87,2.18,2.83,3.16][n]-1.98)*drift-.81*death,center)
+    camera.lookAt(-.31*tilt,1.98+([0,1.87,2.18,2.83,3.16][n]-1.98)*drift-.81*death,center+(wolf.position.z-center)*rush)
     camera.rotateZ(.09*tilt+.031*motion*(hit-expected*impact))
     hall.lamp.position.set(-1.3,3.98,center+2.35)
-    hall.lamp.intensity=25+12*draw+17*hit+4*n
+    hall.lamp.intensity=25+12*draw+17*hit+4*n+11*rush*motion
+    hall.lamp.position.z+=rush*(wolf.position.z-center)
     hall.lamp.color.setHex([0xffcc89,0xe89c70,0xb5c893,0xff744b,0xff5239][n])
   }
   function arrive(z:number,first=false,round=0){

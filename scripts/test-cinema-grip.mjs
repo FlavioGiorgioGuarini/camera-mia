@@ -104,6 +104,24 @@ for(const high of [false,true])for(const reduced of [false,true]){
   }
   metamorph(stage,5,1,0,0,0,0)
   assert.deepEqual(snapshot(),idle,'accumulated boss pose')
+  if(stage===1)continue
+  const weapon=['','','iris','claw','reel'][stage]
+  for(const expected of weapon==='claw'?[-1,1]:[0]){
+   for(const phase of ['wind','strike']){
+    const strike=phase==='strike'
+    const args=[stage,5,1,strike?0:.7,strike?.6:0,0,0]
+    metamorph(...args)
+    const plainAttack=snapshot()
+    const frame={expected,weapon,phase,success:true,fraction:.6}
+    metamorph(...args,frame,8)
+    const armed=snapshot()
+    assert.equal(armed.length,plainAttack.length+16)
+    metamorph(...args,frame,8)
+    assert.deepEqual(snapshot(),armed,'attack must be stable when paused')
+   }
+  }
+  metamorph(stage,5,1,0,0,0,0)
+  assert.deepEqual(snapshot(),idle,'projectile left behind')
  }
  metamorph(0,5,0,0,0,0,0)
  assert.deepEqual(snapshot(),plain,'residual boss parts in corridor')
