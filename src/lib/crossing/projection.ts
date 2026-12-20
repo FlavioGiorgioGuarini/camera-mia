@@ -89,11 +89,11 @@ export async function projection(key:string,index:number,reduced:boolean,mild:bo
     crown.pose(index,t,u,a)
    }
   }else if(family==='fishing'){
-   const [{loadReaper},{mantle}]=await Promise.all([import('../abyss-reaper'),import('./last-stand')])
+   const [{loadReaper},{metamorphosis}]=await Promise.all([import('../abyss-reaper'),import('../abyss-morph')])
    const m=await loadReaper(signal,reduced)
    group.add(m.root)
-   const crown=mantle(m.root,'fishing',reduced)
-   dispose.push(m.dispose,crown.dispose);height=-.42;range=12;tag=27;floor.visible=false;bearing=-.32
+   const crown=metamorphosis(m.root,reduced,false,signal)
+   dispose.push(m.dispose,crown.dispose);height=-.62;range=13.8;tag=27;floor.visible=false;bearing=-.32
    pose=(t,u,a)=>{m.tick(t,.54,a);crown.pose(index,t,u,a)}
   }else if(family==='flight'){
    const [{GLTFLoader},{sceneFetch},{readSceneGLB},{godzilla},{storm}]=await Promise.all([import('three/addons/loaders/GLTFLoader.js'),import('./scene-fetch'),import('./scene-glb'),import('./flight-godzilla'),import('./flight-encore')])

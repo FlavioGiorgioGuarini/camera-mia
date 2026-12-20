@@ -31,6 +31,10 @@ export async function loadReaper(signal:AbortSignal,reduced=false){
  const bytes=await readSceneGLB(response,signal)
  signal.throwIfAborted()
  const {scene:root,animations}=await new GLTFLoader().parseAsync(bytes,'')
+ // Later transformations attach their own shared meshes to these joints.
+ // Only the imported geometry belongs to the GLB lifecycle.
+ const imported:T.Mesh[]=[]
+ root.traverse(node=>{if(node instanceof T.Mesh)imported.push(node)})
  const mixer=new T.AnimationMixer(root)
  let released=false
  function dispose(){
@@ -40,8 +44,7 @@ export async function loadReaper(signal:AbortSignal,reduced=false){
   root.removeFromParent()
   mixer.stopAllAction()
   mixer.uncacheRoot(root)
-  root.traverse(node=>{
-   if(!(node instanceof T.Mesh))return
+  for(const node of imported){
    if(node instanceof T.SkinnedMesh)node.skeleton.dispose()
    node.geometry.dispose()
    for(const material of [node.material].flat()){
@@ -51,7 +54,7 @@ export async function loadReaper(signal:AbortSignal,reduced=false){
     }
     material.dispose()
    }
-  })
+  }
  }
  try{
   signal.throwIfAborted()

@@ -9,7 +9,7 @@ import {encounter,reveal} from './abyss-round'
 import {harpoonTrigger} from './abyss-trigger'
 import {award,syncBossAwards} from './awards-game'
 import {resumeDive,encounterEvent,chronicle} from './crossing/journey'
-import {mantle} from './crossing/last-stand'
+import {metamorphosis} from './abyss-morph'
 import {encore} from './crossing/encore'
 import type {abyssAudio} from './abyss-audio'
 import {abyssWords} from './abyss-words'
@@ -92,8 +92,9 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
  const pause=button(status,'Ⅱ',()=>freeze(true));pause.setAttribute('aria-label',copy.pause)
  const go=button(center,copy.resume,()=>{if(paused)freeze(false);else reset()})
  const back=button(center,copy.back,()=>returnToDeck())
- let visit:ReturnType<typeof resumeDive>['visit'],extra=0,score:ReturnType<typeof encore>|undefined,spines:ReturnType<typeof mantle>|undefined
- signal.addEventListener('abort',()=>{score?.dispose();spines?.dispose()},{once:true})
+ let visit:ReturnType<typeof resumeDive>['visit'],extra=0,score:ReturnType<typeof encore>|undefined,spines:ReturnType<typeof metamorphosis>|undefined
+ let musicAge=0
+ signal.addEventListener('abort',()=>score?.dispose(),{once:true})
  let game=encounter(reduced),paused=false,returnToDeck=()=>{},last='',
   yaw=0,distance=0,burst=1,crash=false,spent=0,blind=0
  const mouse=new T.Vector2(),focus=v(),nose=v(),hit=v(),cursor=v(),target=v(),start=v()
@@ -174,7 +175,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
    name.textContent=['Nautilus','Charybdis','Thalassa'][form-1]
    hint.textContent=name.textContent
    if(visit&&encounterEvent(visit,'fishing:0',form-1))syncBossAwards(chronicle())
-   spines??=mantle(beast.root,'fishing',reduced)
+   musicAge=0
    score?.dispose()
    const bus=audio.transform()
    score=bus&&encore(bus,'fishing',0,form-1)
@@ -182,8 +183,8 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
    for(const round of rounds){round.flight=0;round.model.visible=false}
   }
   if(form){
-   if(game.status()!=='loss')score?.tick(game.status()==='win',visit?.cycle)
-   spines?.pose(form-1,age,1-cut/3.65,b.danger)
+   if(game.status()!=='loss'){score?.tick(game.status()==='win',visit?.cycle);musicAge+=dt}
+   spines?.pose(form-1,musicAge-Math.max(0,over-2.4),1-cut/3.65,b.danger,score?.beat())
   }
   const mode=game.status(),playing=mode==='fight',victory=mode==='win'
   if((victory||mode==='loss')&&spent===0){
@@ -313,6 +314,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
    // Preload can span chapter changes even inside the same journey.
    const entry=resumeDive()
    visit=entry.visit
+   if(visit?.cycle)spines=metamorphosis(beast.root,reduced,light,signal)
    game=encounter(reduced,visit?.cycle,entry.form)
    game.rejoin()
    surface.setHex(night?0x022033:0x074b61)

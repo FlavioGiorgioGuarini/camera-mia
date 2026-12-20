@@ -117,7 +117,7 @@ Object.assign(replacements,{
  './abyss-reaper':'export const loadReaper=globalThis.prop'
 })
 const real=['./abyss','./abyss-audio','./abyss-words','./abyss-round','./abyss-sea','./abyss-trigger',
- './crossing/journey','./crossing/last-stand','./crossing/encore']
+ './crossing/journey','./abyss-morph','./crossing/encore']
 registerHooks({resolve(id,context,next){return real.includes(id)?next(id+'.ts',context):next(id,context)}})
 const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js')
 GLTFLoader.prototype.parseAsync=async()=>{const scene=new T.Group(),fire=new T.Group();fire.name='fire';scene.add(fire);return {scene}}

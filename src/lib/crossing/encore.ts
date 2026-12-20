@@ -300,5 +300,5 @@ export function encore(audio:Audio,family:Family,boss:number,extra:number){
   pause()
   left?.disconnect();right?.disconnect()
  }
- return {tick,pause,dispose}
+ return {tick,pause,dispose,beat:()=>playing?Math.max(0,ctx.currentTime-origin)/(step*2):undefined}
 }

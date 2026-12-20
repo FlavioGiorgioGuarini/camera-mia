@@ -13,6 +13,7 @@ try{
   Object.defineProperty(navigator,'connection',{value:{saveData:true}})
   localStorage.setItem('cm.graphics.1','low')
   const best={'ng.cinema:0:0':1,'ng.cinema:0:1':1,'ng.cinema:0:2':1,'ng.cinema:0':1,'ng.usher:0:0':1,'ng.theatre:0:0':1}
+  for(let i=0;i<3;i++)best['ng.fishing:0:'+i]=1
   localStorage.setItem('cm.trophies.2',JSON.stringify({version:2,format:'cm.trophies',pads:[],earned:{'boss.form':null,'boss.win':null},best}))
  })
  await page.goto(site.href,{waitUntil:'domcontentloaded'})
@@ -24,8 +25,8 @@ try{
  const shelf=page.locator('#card[open] .aw-bestiary')
  await shelf.locator('summary').click()
  const buttons=shelf.locator('li button:not(.aw-pin)')
- assert.equal(await buttons.count(),5)
- assert.equal(await shelf.locator('li').count(),3)
+ assert.equal(await buttons.count(),8)
+ assert.equal(await shelf.locator('li').count(),4)
  const stable=()=>page.evaluate(()=>Object.fromEntries(Object.entries(JSON.parse(localStorage['cm.trophies.2']).best).filter(([k])=>k.startsWith('ng.'))))
  const prior=await stable()
  const canvas=shelf.locator('canvas')
@@ -39,7 +40,7 @@ try{
  await crest.getByText(/Oculus clausus/).waitFor({timeout:8000})
  await pin.click()
  assert.equal(await crest.isVisible(),false)
- for(const id of [0,1,2,3,4]){
+ for(const id of [0,1,2,3,4,5,6,7]){
   await buttons.nth(id).click()
   await canvas.waitFor()
   assert.equal(await canvas.count(),1)
@@ -64,5 +65,5 @@ try{
  assert.deepEqual(await stable(),prior)
  assert.equal(await page.evaluate(()=>localStorage.getItem('cm.recurrence.1')),null)
  assert.deepEqual(issues,[])
- console.log('PASS · Five playable unlocked projections, earned emblem, rendered pixels, music switch, cleanup and no victory after replay')
+ console.log('PASS · Eight playable unlocked projections, earned emblem, rendered pixels, music switch, cleanup and no victory after replay')
 }finally{await browser.close()}

@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs'
 import {registerHooks} from 'node:module'
 import * as T from 'three'
 import {encounter,reveal} from '../src/lib/abyss-round.ts'
+import {metamorphosis} from '../src/lib/abyss-morph.ts'
 
 for(const fps of [18,30,60,120]){
  const dt=1/fps
@@ -151,10 +152,42 @@ for(const reduced of [false,true]){
  pose(14,1,1,6)
  assert(skin.material.emissiveIntensity>8,'animation did not wake up on rewind')
  assert(settled.distanceTo(pose(17,1,1,6,3))<1e-6)
+ tick(0,0,0)
+ const original=new Set()
+ root.traverse(o=>original.add(o))
+ const rig=metamorphosis(root,reduced,reduced,controller.signal)
+ const geometries=new Map(),parts=[]
+ for(let stage=0;stage<3;stage++){
+  for(const time of [0,.5,1.3,2.4,4.2,6.1]){
+   const amount=Math.min(1,time/3.65),danger=time>4?1:0
+   rig.pose(stage,time,amount,danger)
+   tick(time,danger,danger);root.updateMatrixWorld(true)
+   let count=0,area=0
+   root.traverseVisible(o=>{
+    if(original.has(o)||!o.isMesh)return
+    count++
+    const g=o.geometry
+    if(!geometries.has(g)){
+     geometries.set(g,0)
+     g.addEventListener('dispose',()=>geometries.set(g,geometries.get(g)+1))
+     for(const a of Object.values(g.attributes))assert(a.array.every(Number.isFinite))
+    }
+    if(o.morphTargetInfluences)assert(o.morphTargetInfluences.every(x=>x>=0&&x<=1))
+    area+=Math.abs(o.matrixWorld.determinant())
+    assert(o.getWorldPosition(v()).length()<14,'detached from jaw')
+   })
+   if(time===4.2){parts.push(count);assert(area>1)}
+  }
+ }
+ assert.deepEqual(parts,[4,6,38])
+ assert.equal(geometries.size,6)
  let releases=0
  skin.geometry.addEventListener('dispose',()=>releases++)
  controller.abort();dispose()
  assert.equal(releases,1)
+ for(const count of geometries.values())assert.equal(count,1)
+ root.traverse(o=>assert(original.has(o),'socket still attached'))
+ console.log('PASS · shell, morph fins, jaw chains and exactly-once disposal',parts)
  console.log('PASS · swim',{reduced,peak,seam,cruise,charge,rest,gape})
 }
 globalThis.fetch=fetchBlob
