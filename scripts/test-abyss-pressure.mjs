@@ -111,17 +111,19 @@ console.log('PASS mock Web Audio: stereo direction, single noise buffer, pause, 
 Object.assign(replacements,{
  './audio':replacements['./audio']+',fx=()=>{}',
  './horizon':'export const tide=1',
- './awards-game':'export const award=id=>globalThis.awards.push(id)',
+ './awards-game':'export const award=id=>globalThis.awards.push(id),syncBossAwards=()=>{throw Error("unexpected unlock outside a journey")}',
  './abyss.css':'export {}',
  './abyss-rifle':'export const loadRifle=globalThis.prop',
  './abyss-reaper':'export const loadReaper=globalThis.prop'
 })
-const real=['./abyss','./abyss-audio','./abyss-words','./abyss-round','./abyss-sea','./abyss-trigger']
+const real=['./abyss','./abyss-audio','./abyss-words','./abyss-round','./abyss-sea','./abyss-trigger',
+ './crossing/journey','./crossing/last-stand','./crossing/encore']
 registerHooks({resolve(id,context,next){return real.includes(id)?next(id+'.ts',context):next(id,context)}})
 const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js')
 GLTFLoader.prototype.parseAsync=async()=>{const scene=new T.Group(),fire=new T.Group();fire.name='fire';scene.add(fire);return {scene}}
 globalThis.prop=async()=>({root:new T.Group(),tick(){}})
 globalThis.awards=[]
+globalThis.localStorage={getItem:()=>null,setItem(){throw Error('preview cannot write a campaign')}}
 function element(){
  const el=Object.assign(new EventTarget(),{
  closest(){return null},
