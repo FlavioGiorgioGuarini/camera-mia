@@ -1,3 +1,4 @@
+import {release} from './scene-release'
 import {setHidden,setPressed} from './hud-state'
 import {award} from '../awards-game'
 import {hold} from '../hold'
@@ -32,25 +33,6 @@ type Options={
  phoneLook?:boolean;replay?:boolean;hold?:Promise<void>;onVisible?:()=>void;lang:string;lite:boolean;reduced:boolean;low:boolean
  volume:number;music:boolean;onExit:()=>void;onMac:()=>void;setVolume:(v:number)=>void;visit:Visit
  recover:(options:Options)=>void;paused?:boolean;sensitivity?:number;mute?:boolean
-}
-function release(scene:T.Scene){
- const trash=new Set<T.Material|T.Texture|T.BufferGeometry>()
- scene.traverse(o=>{
-  if(o instanceof T.InstancedMesh)o.dispose()
-  if(o instanceof T.Mesh||o instanceof T.Points||o instanceof T.Sprite||o instanceof T.Line){
-   trash.add(o.geometry)
-   for(const m of Array.isArray(o.material)?o.material:[o.material]){
-    if(trash.has(m))continue
-    trash.add(m);for(const v of Object.values(m))if(v instanceof T.Texture)trash.add(v)
-    if(m instanceof T.ShaderMaterial)for(const v of Object.values(m.uniforms))if(v.value instanceof T.Texture)trash.add(v.value)
-   }
-  }
-  if(o instanceof T.SkinnedMesh)o.skeleton.dispose()
-  if(o instanceof T.Light)o.dispose()
- })
- if(scene.background instanceof T.Texture)trash.add(scene.background)
- if(scene.environment)trash.add(scene.environment)
- trash.forEach(t=>t.dispose());scene.clear()
 }
 export function run(host:HTMLElement,o:Options){
  let reveal=o.onVisible

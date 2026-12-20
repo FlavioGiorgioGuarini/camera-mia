@@ -46,11 +46,23 @@ assert.deepEqual(playing.slice(0,4),queue)
 globalThis.innerWidth=440
 const phone=await capture(2,2)
 const floor=await capture(3,undefined,'ja')
+const clubOnly=url=>/^crossing\/(club\/|hard-core-techno-|gianluca-dance)/.test(url)
+const foyer={chapter:3,data:{cinema:1,z:.1,seen:[]}}
+const hall=await capture(foyer)
+assert(!hall.some(clubOnly)&&hall.includes('crossing/cinema.mp3'))
 assert(floor.includes('crossing/club/biped-lite.glb'))
 assert(!floor.includes('crossing/club/biped.glb'))
 assert(bytes(floor.slice(0,5))<=14*1024*1024,'compact opening cast must fit the handoff budget')
 globalThis.innerWidth=1000
-assert((await capture(3)).includes('crossing/club/biped.glb'))
+const complete=await capture(3)
+assert(complete.includes('crossing/club/biped.glb'))
+const reel={chapter:3,data:{cinema:1,z:-23,reel:{room:4,seconds:12}}}
+assert(!(await capture(reel)).some(clubOnly))
+assert(!(await capture(foyer,foyer)).includes('crossing/cinema.mp3'))
+for(const z of [-91,3,null,'0']){
+ assert((await capture({chapter:3,data:{cinema:1,z}})).includes('crossing/club/biped.glb'))
+}
+console.log('PASS · valid foyer and reel saves skip club bytes',bytes(floor.filter(clubOnly)),bytes(complete.filter(clubOnly)))
 assert.deepEqual(phone.slice(0,3),[queue[0],garage+'elevator-lite.glb',audio])
 assert(!phone.some(u=>/factory|hellcat|\/elevator\.glb/.test(u)))
 assert.deepEqual(room.slice(0,5),['crossing/store.mp3',...queue])

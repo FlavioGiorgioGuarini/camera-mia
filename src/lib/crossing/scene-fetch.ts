@@ -79,10 +79,12 @@ export async function sceneFetch(url:string,init:RequestInit&{signal:AbortSignal
 // Self-contained GLBs and terrain maps can use Three's normal decoders
 // while claiming a matching transfer. External references need a base URL
 // and must continue to use their regular loader instead.
-export async function sceneAsset<T>(loader:{loadAsync:(url:string)=>Promise<T>},url:string,signal?:AbortSignal){
+export async function sceneAsset<T>(loader:{loadAsync:(url:string)=>Promise<T>},url:string,signal?:AbortSignal,abortable=false){
  signal?.throwIfAborted()
  requested.add(url)
- if(!signal||(!pending.has(url)&&!recent.has(url)))return loader.loadAsync(url)
+ // Three's direct URL path cannot abort a download. Short-lived sets may
+ // require cancellation even when no speculative request is pending.
+ if(!signal||(!abortable&&!pending.has(url)&&!recent.has(url)))return loader.loadAsync(url)
  const response=await sceneFetch(url,{signal,priority:'high'})
  if(!response.ok)throw Error('Scene asset HTTP '+response.status+' '+url)
  const blob=await response.blob()

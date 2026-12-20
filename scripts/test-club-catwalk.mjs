@@ -73,6 +73,13 @@ for(const high of [false,true]){
  show.animate(0,0,1,0)
  assert.equal(material.color.r,1)
  assert.equal(map.version,revision)
+ const disposed=[]
+ for(const resource of [deck.geometry,material,map,boxes])resource.addEventListener('dispose',()=>disposed.push(resource))
  show.dispose()
+ show.dispose()
+ assert.equal(disposed.length,4)
+ assert.equal(new Set(disposed).size,4)
+ assert.equal(show.p.parent,null)
+ assert.equal(show.p.children.length,0)
  console.log('PASS · gantry before streaming',{high,draws,triangles,feet:feet.length,mapBytes:data.byteLength})
 }

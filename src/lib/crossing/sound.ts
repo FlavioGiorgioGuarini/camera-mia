@@ -169,8 +169,9 @@ export function orchestra(lang:string){
   if(last===name)return
   cancelScore()
   const film=name.startsWith('reel-')
-  // Do not let the previous score leak into a slow-loading projection.
-  if(projection||film)fade(.035)
+  // The door has shut. Even a stalled foyer download must not leave the
+  // club loop playing in the cinema, or an old score over a projection.
+  if(projection||film||last==='rave')fade(.035)
   projection=film;holding=false;head=0
   shutter=undefined;open=0;raveGain=name==='rave'?.7:1;last=name;cue=undefined;offset=0;start=ctx.currentTime
   intro=undefined

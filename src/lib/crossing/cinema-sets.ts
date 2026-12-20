@@ -8,6 +8,7 @@ import {puppet} from './cinema-puppet'
 import {dance} from './club-dance'
 import {entrySprite} from './club-preview.ts'
 import {sceneAsset} from './scene-fetch.ts'
+import {release} from './scene-release'
 import {clubRig} from './club-rig'
 import * as T from 'three'
 import {festival,number,paint} from './cinema-films'
@@ -226,7 +227,7 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
   b.put(0,black,-14.2,-2.36,-9,2,2.5,8)
   // NOCTURNE's original four-cell AtlasTexture. One plane on the deck,
   // in front of the clock. The changing UV never moves the soles off stage.
-  let closed=false
+  const lifetime=new AbortController(),{signal}=lifetime
   const loader=new T.TextureLoader()
   function prepare(t:T.Texture){
     t.colorSpace=T.SRGBColorSpace;t.repeat.x=.25
@@ -239,22 +240,22 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
   guest.name='Gianluca · NOCTURNE'
   guest.rotation.y=PI/2;guest.position.set(-13.65,.365,-9);p.add(guest)
   async function original(){
-    for(let i=0;i<2&&!closed;i++){
+    for(let i=0;i<2&&!signal.aborted;i++){
       try{
-        const full=prepare(await sceneAsset(loader,base+'crossing/gianluca-dance.png',prefs.signal))
-        if(closed){full.dispose();return}
+        const full=prepare(await sceneAsset(loader,base+'crossing/gianluca-dance.png',signal,true))
+        if(signal.aborted){full.dispose();return}
         full.offset.copy(atlas.offset)
         const old=atlas
         guest.material.map=atlas=full
         old.dispose();return
-      }catch{if(i===0&&!closed)await new Promise(ok=>setTimeout(ok,1100))}
+      }catch{if(i===0&&!signal.aborted)await new Promise(ok=>setTimeout(ok,1100))}
     }
   }
   async function start(){
     // Both boot assets are embedded in this chapter. The original sprite
     // replaces the small atlas at the exact same cell when it is decoded.
     const [small]=await Promise.all([loader.loadAsync(entrySprite),crowd.start()])
-    if(closed){small.dispose();return []}
+    if(signal.aborted){small.dispose();return []}
     atlas.dispose()
     guest.material.map=atlas=prepare(small)
     void original()
@@ -301,7 +302,12 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
     rig(beat*2,turn,gain,music)
     crowd.move(seconds,turn,shot,music)
   }
-  return {p,animate,start,dispose(){closed=true;crowd.dispose()}}
+  return {p,animate,start,dispose(){
+    if(signal.aborted)return
+    lifetime.abort()
+    crowd.dispose()
+    release(p)
+  }}
 }
 export {doorZ,side}
 export function lobby(parent:T.Scene,copy:CinemaText,high:boolean){

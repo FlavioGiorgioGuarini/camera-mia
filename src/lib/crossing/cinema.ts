@@ -6,6 +6,7 @@ import {drumSound} from './club-motor'
 import {entrance,approach,screenSeat,watchingScreen,hallShift,gateZ} from './cinema-camera'
 import {waltz} from './cinema-waltz'
 import {clubSound} from './club-sound'
+import {pastClub} from './cinema-save'
 import {foley} from './cinema-foley'
 import {foyer} from './cinema-foyer'
 import {usher} from './cinema-usher'
@@ -37,9 +38,15 @@ export const create:Factory=(w,resume)=>{
   let flight=0,attack=0,alarm=0,blow=0,cooldown=0
   let targetYaw=0,targetPitch=0,stalker=false,noticed=false
   const next=(p:Phase)=>{phase=p;since=0}
-  const night=club(scene,w.high,w),hall=lobby(scene,copy,w.high),roomSet=theatre(scene,w.high,it,w,copy)
+  let night:ReturnType<typeof club>|undefined
+  const hall=lobby(scene,copy,w.high),roomSet=theatre(scene,w.high,it,w,copy)
   foyer(hall.p,w.high)
   const mechanisms=clubSound(w),motor=drumSound(w)
+  function closeClub(){
+    if(!night)return
+    night.dispose();night=undefined
+    mechanisms.dispose();motor.dispose()
+  }
   const theatreSound=foley(w.audio),reel=waltz(w.audio)
   const [booth,screen,respond]=cameraViews(copy)
   let close=false,angleAge=0,returnZoom=1
@@ -82,7 +89,8 @@ export const create:Factory=(w,resume)=>{
     hall.p.position.z=0;hall.back.visible=true
     if(camera.zoom!==1){camera.zoom=1;camera.updateProjectionMatrix()}
     w.beam=which==='lobby'?40:undefined
-    night.p.visible=which==='club';hall.p.visible=which==='lobby';roomSet.p.visible=which==='film'
+    if(which!=='club')closeClub()
+    hall.p.visible=which==='lobby';roomSet.p.visible=which==='film'
     fog.density=which==='club'?.031:which==='lobby'?.047:.018
   }
   function place(z:number,yaw=0,pitch=0){
@@ -355,19 +363,20 @@ export const create:Factory=(w,resume)=>{
       if(f.pressed)goBack()
     }
   }
-  if(resume?.cinema===1&&Number.isFinite(resume.z)&&resume.z>=-90.79&&resume.z<=2.8){
+  if(pastClub(resume)){
     const r=resume.reel
     if(cleanId(r?.room)&&!seen.has(r.room)&&resume.z===doorZ(r.room)&&
       Number.isInteger(r.seconds)&&r.seconds>0&&r.seconds<filmLength)enterFilm(r.room,r.seconds)
     else arrive(resume.z,true)
   }else{
+    night=club(scene,w.high,w)
     local('club');w.music('rave',openingBeat);place(5.2);w.cinematic=true
     const view=entrance(w.reduced?.58:0,w.eye)
     shot(view.x,view.y,view.z,view.yaw,view.pitch)
     night.animate(0,0,view.open,0)
     w.audio?.aperture?.(view.open)
   }
-  return {ready:night.p.visible?night.start():Promise.resolve([]),dispose(){night.dispose();theatreSound?.silence();reel?.silence();mechanisms.dispose();motor.dispose()},tick(f:Frame){
+  return {ready:night?.start()??Promise.resolve([]),dispose(){closeClub();theatreSound?.silence();reel?.silence()},tick(f:Frame){
     since+=phase==='threshold'?(f.mediaDt??f.dt):f.dt
     const skip=f.skip||w.reduced
     switch(phase){
@@ -379,7 +388,7 @@ export const create:Factory=(w,resume)=>{
         const view=entrance(t,w.eye)
         if(!skip)motor.lift(view.open)
         w.audio?.aperture?.(view.open)
-        night.animate(f.time,0,view.open,0)
+        night!.animate(f.time,0,view.open,0)
         shot(view.x,view.y,view.z,view.yaw,view.pitch)
         w.hud('III   /   GNLC TATOO',copy.overhead)
         if(t===1){place(view.z,view.yaw,view.pitch);pos.x=view.x;next('rave');award('gnlc')}
@@ -387,7 +396,7 @@ export const create:Factory=(w,resume)=>{
       }
       case 'rave':
         w.move(f,(x,z)=>abs(x)<1.36&&z> -16.62&&z<5.6)
-        night.animate(f.time,0,1,0)
+        night!.animate(f.time,0,1,0)
         w.hud('CINE   XVII',copy.follow)
         if(pos.z<-15.57){
           next('stare');w.cinematic=true;w.sound('pulse')
@@ -410,7 +419,7 @@ export const create:Factory=(w,resume)=>{
         const face=atan2(x+2.18,z+15.835)
         shot(x,w.eye+.65*wide+.056*near,z,targetYaw*(1-pull)+hold*face+wide*.67,
           targetPitch*(1-pull)+.044*hold-.74*wide)
-        night.animate(f.time,turn,1,0,t)
+        night!.animate(f.time,turn,1,0,t)
         w.audio?.stare?.(turn*(1-.37*release))
         mechanisms.tick(skip?4.55:since,turn)
         w.hud('CINE   XVII',copy.quiet)
@@ -418,7 +427,7 @@ export const create:Factory=(w,resume)=>{
         break
       }
       case 'gate':
-        night.animate(f.time,1,1,0)
+        night!.animate(f.time,1,1,0)
         w.move(f,(x,z)=>abs(x)<1.35&&z> -18.38&&z<5.6)
         w.hud('CINE   XVII',copy.beyond,pos.z<-15?copy.open:'')
         if(f.pressed&&pos.z<-15){
@@ -436,12 +445,12 @@ export const create:Factory=(w,resume)=>{
       case 'through':{
         const t=skip?1:clamp(since/1.43)
         const view=approach(t,pos.x,pos.z,targetYaw,targetPitch)
-        night.animate(f.time,1,1,view.open)
+        night!.animate(f.time,1,1,view.open)
         w.audio?.stare?.(.63+.37*t)
         w.audio?.aperture?.(1-ease((t-.36)/.64))
         hunter.animate(f.time,f.dt,0,13,0,1.6)
         fog.density=.031+.016*ease(t)
-        night.p.visible=view.z>gateZ-.25
+        night!.p.visible=view.z>gateZ-.25
         shot(view.x,w.eye,view.z,view.yaw,view.pitch)
         if(t>=1){
           arrive(.1,true)

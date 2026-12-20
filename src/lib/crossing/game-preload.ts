@@ -3,6 +3,7 @@ import {graphics,compactDevice} from '../graphics-profile'
 import {lightScene} from './quality'
 import {chapters,readVisit,slot,type Visit} from './chapters'
 import {primeScene} from './scene-fetch'
+import {pastClub} from './cinema-save'
 import {voicePlan} from './dialogue-mix'
 import {chapterDub} from './dub-cast'
 import takes from './takes.json'
@@ -29,6 +30,7 @@ const flight=['godzilla.glb','liberty.glb','roar.wav','prison-song.mp3'].map(fil
 // a single image, mesh or audio buffer while the portfolio is on screen.
 function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
  const {chapter:first,data}=visit
+ const inside=first===3&&pastClub(data)
  const saved=data as {area?:unknown;count?:unknown;encore?:unknown}|undefined
  const area=saved?.area
  const cameo=['crossing/rome-horse.glb','crossing/rome-encore.mp3']
@@ -94,6 +96,10 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
     if(first!==2||shopping||area==='street')add(...cameo)
     break
    case 3:
+    if(inside){
+     if(!active)opening(...tracks('cinema'))
+     break
+    }
     if(!active){
      opening(...club)
      if(first===3&&lite)opening('crossing/club/biped-lite.glb')
@@ -128,7 +134,7 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
   }
   // The compact opening cast and music fit in 14 MiB. Let the two
   // foreground workers stream the larger guests when the floor is visible.
-  if(id===3&&!(first===3&&(playing||lite))){
+  if(id===3&&!inside&&!(first===3&&(playing||lite))){
    for(const name of [biped,'mf-doom','glitched-skull','doom-eternal-slayer'])add('crossing/club/'+name+'.glb')
    if(!lite)add('crossing/club/ob.glb')
   }

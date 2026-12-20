@@ -1,4 +1,5 @@
 import {sceneFetch} from './scene-fetch'
+import {release} from './scene-release'
 import {readSceneGLB} from './scene-glb'
 import type {ClubFrame} from './club-track'
 import * as T from 'three'
@@ -134,14 +135,19 @@ function instances(parent:T.Group,gltf:GLTF,kind:'biped'|'ob',dancers:Dancer[],h
   // Keep the other instances on screen until their own exact GLB is ready.
   const taken=new Set(spots)
   dancers=dancers.filter(d=>!taken.has(d))
+  if(!dancers.length){
+   release(...parts)
+   bank.dispose()
+   return false
+  }
   assign()
   last=undefined
   for(const p of parts){
    p.count=dancers.length
    dancers.forEach((v,i)=>p.setColorAt(i,new T.Color(v.color)))
    if(p.instanceColor)p.instanceColor.needsUpdate=true
-   p.visible=p.count>0
   }
+  return true
  }
  return {update,replace,dispose:bank.dispose}
 }
@@ -214,17 +220,6 @@ function footprints(parent:T.Group,points:{x:number,z:number}[]){
  return contacts
 }
 
-// Late decodes cannot join a closed scene. Attached meshes and their maps
-// are owned by run.release. Unattached late arrivals must be freed here.
-function discard(root:T.Group){
- root.traverse(o=>{
-  if(!(o instanceof T.Mesh))return
-  o.geometry.dispose()
-  for(const value of Object.values(o.material))if(value instanceof T.Texture)value.dispose()
-  o.material.dispose()
-  if(o instanceof T.SkinnedMesh)o.skeleton.dispose()
- })
-}
 export function dance(parent:T.Group,high:boolean,w:World){
  const mat=inkMaterial(),singer=witness(parent,mat,high)
  const loader=new GLTFLoader(),cancel=new AbortController()
@@ -258,10 +253,13 @@ export function dance(parent:T.Group,high:boolean,w:World){
    clearTimeout(timeout)
    if(signal.aborted)return
    const model=await loader.parseAsync(bytes,'')
-   if(signal.aborted){discard(model.scene);return}
+   if(signal.aborted){release(model.scene);return}
    const part=spots?instances(parent,model,name==='biped'?'biped':'ob',spots,high,contacts):guest(parent,model,name)
    parts.push(part);part.update(music,turn,drive())
-   if(spots){preview?.replace(spots);preview?.update(music,turn,drive())}
+   if(spots){
+    if(preview?.replace(spots))preview.update(music,turn,drive())
+    else preview=undefined
+   }
    else if(name!=='glitched-skull')footprints(parent,[guests[name==='mf-doom'?0:1]])
    return true
   }catch(e){if(!signal.aborted)console.warn('CINE XVII',name,e);return false}
@@ -272,7 +270,7 @@ export function dance(parent:T.Group,high:boolean,w:World){
   // with the chapter. No network request can leave the dance floor empty.
   const bytes=Uint8Array.from(atob(entryRig),c=>c.charCodeAt(0))
   const rig=await loader.parseAsync(bytes.buffer,'')
-  if(cancel.signal.aborted){discard(rig.scene);return []}
+  if(cancel.signal.aborted){release(rig.scene);return []}
   contacts=footprints(parent,dancers)
   preview=instances(parent,rig,'biped',dancers,high,contacts)
   preview.update(music,turn,drive())
