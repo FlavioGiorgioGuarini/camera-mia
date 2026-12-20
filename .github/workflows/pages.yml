@@ -32,9 +32,11 @@ jobs:
         run: |
           ./node_modules/.bin/playwright install firefox
           scripts/cm firefox
+      - name: Package the verified site with lossless texture compression
+        run: node scripts/pages-pack.mjs "$RUNNER_TEMP/camera-pages"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: ./dist
+          path: ${{ runner.temp }}/camera-pages
   publish:
     needs: build
     runs-on: ubuntu-latest

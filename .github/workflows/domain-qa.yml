@@ -33,6 +33,8 @@ jobs:
           cache: npm
       - run: npm ci --prefer-offline --no-fund --no-audit
       - run: scripts/cm qa
+      - name: Validate lossless Pages archive and size
+        run: node scripts/pages-pack.mjs "$RUNNER_TEMP/camera-pages"
       - name: Record release fingerprints
         run: |
           cd dist
