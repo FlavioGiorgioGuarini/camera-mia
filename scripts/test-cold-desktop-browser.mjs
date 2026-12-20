@@ -37,14 +37,17 @@ for(const scene of ['room','sea']){
   const gaps=frames.slice(1).map((t,i)=>t-frames[i]).sort((a,b)=>a-b)
   const resources=performance.getEntriesByType('resource')
   const tasks=window.tasks
+  const peak=(a,b)=>Math.max(0,...tasks.filter(([t])=>a<=t&&t<b).map(([,duration])=>duration))
   const pixels=[...document.querySelectorAll('canvas')].filter(c=>c.clientWidth>500).map(c=>c.width*c.height)
   return {msFromNavigation:Math.round(ready),msToUI:Math.round(ready-start),frames:gaps.length,
    p50:Math.round(gaps[Math.floor(gaps.length*.5)]),p95:Math.round(gaps[Math.floor(gaps.length*.95)]),pixels,
    KiB:Math.round(resources.reduce((s,e)=>s+e.transferSize,0)/1024),requests:resources.length,
-   blockingMs:tasks.reduce((s,t)=>s+t[1]-50,0),longTasks:tasks.length,maxBlock:Math.max(0,...tasks.map(t=>t[1]))}
+   blockingMs:tasks.reduce((s,t)=>s+t[1]-50,0),longTasks:tasks.length,maxBlock:peak(0,Infinity),
+   beforeCommand:peak(0,start),opening:peak(start,ready),playing:peak(ready,Infinity)}
  },{start,ready})
  console.log(scene,JSON.stringify(data))
  assert.deepEqual(errors,[])
+ assert.equal(Math.max(data.beforeCommand,data.opening,data.playing),data.maxBlock)
  assert(data.frames>0&&data.pixels.length)
  await page.close()
 }

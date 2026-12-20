@@ -38,7 +38,14 @@ export function optics(r:T.WebGLRenderer,s:T.Scene,c:T.Camera){
  composer.addPass(new OutputPass())
  const fxaa=new ShaderPass(FXAAShader);composer.addPass(fxaa)
  let tier:Profile='auto'
- return {park:()=>composer.setSize(1,1),resize:(ratio:number,mode:Profile='auto')=>{
+ return {prepare(){
+  const previous=r.getRenderTarget()
+  try{
+   r.setRenderTarget(composer.readBuffer)
+   r.compile(s,c)
+   r.getContext().flush()
+  }finally{r.setRenderTarget(previous)}
+ },park:()=>composer.setSize(1,1),resize:(ratio:number,mode:Profile='auto')=>{
   if(mode!==tier){
    // Shader variants only change on explicit selection, never on a slow frame.
    ao.updateGtaoMaterial({samples:mode==='cinematic'?24:mode==='ultra'?18:mode==='high'?12:14})

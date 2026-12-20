@@ -994,6 +994,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   // appears. Keep even the initial replacement buffer small in that case.
   shrinkBuffer()
  }
+ let primed=false
  function resume(){
   if(lost||document.hidden||!dialog.open||document.querySelector('#cvScreen[open],#showcase[open],#acknowledgements[open],#game[open]:not(.diving,.surfacing),#computer[open],#card[open][data-item=instruments]'))return
   const phase=document.documentElement.dataset.arriving
@@ -1006,7 +1007,14 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   parked=false
   if(!env)lightRoom()
   if(profile!==graphics()){setProfile(graphics());level.sync()}
-  resize();lastTime=performance.now();frame=requestAnimationFrame(draw);running=true
+  resize()
+  // Compile against the composer's linear target before the first full
+  // draw. A parked Finder or a CV opened during loading needs no GPU work.
+  if(!primed&&!compact&&profile==='auto'&&post&&context!.getExtension('KHR_parallel_shader_compile')){
+   post.prepare()
+   primed=true
+  }
+  lastTime=performance.now();frame=requestAnimationFrame(draw);running=true
  }
  type Preview=Pick<ReturnType<typeof inspection>,'draw'> & {cancelDrag?:()=>void}
  let closeup:Preview|undefined,keyView:ReturnType<typeof keyboardView>|undefined
@@ -1050,6 +1058,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   // Release the old environment and postprocessing targets in the lost
   // context. A resize after restoration must only touch the new targets.
   releaseLighting()
+  primed=false
   post?.park();retireUndercoats()
   // Detach the old renderer's disposal listeners before it is restored.
   parkStudio(s)
