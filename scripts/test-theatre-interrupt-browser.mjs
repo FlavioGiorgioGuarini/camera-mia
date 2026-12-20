@@ -122,8 +122,16 @@ try{
   assert.match(baseline,/^rome\.[\w-]+\.js$/)
   const before=await collect(baseline),after=await collect()
   for(const name of ['pickup','reveal']){
-   assert.equal(after[name].size,before[name].size)
-   assert(after[name].triangles<before[name].triangles*.8,name+' must submit fewer hidden triangles')
+   // The old cinematic ran across more adaptive resolution steps. Compare
+   // every common backing size instead of two unrelated midpoint frames.
+   const sizes=Object.keys(before[name]).filter(size=>after[name][size])
+   assert(sizes.length,name+' must be measured at matching resolutions')
+   for(const size of sizes){
+    const old=before[name][size],next=after[name][size]
+    assert.equal(next.size,old.size)
+    assert(next.triangles<old.triangles*.8,name+' at '+size+' must submit fewer hidden triangles')
+   }
+   console.log('Rome matched',engine.name(),name,sizes)
   }
  }else await collect()
  assert.deepEqual(issues,[])
@@ -182,9 +190,13 @@ async function collect(previous){
  const result={inputToSave:Math.round(saved-pressed),inputToDraw:Math.round(first-pressed),
   saveToChase:Math.round(returned-saved)}
  for(const name of ['pickup','reveal']){
-  const shots=frames[name].sort((a,b)=>a.triangles-b.triangles)
-  assert(shots.length&&shots[0].triangles>0,name)
-  result[name]=shots[Math.floor(shots.length/2)]
+  const shots=frames[name]
+  assert(shots.length&&shots.every(x=>x.triangles>0),name)
+  result[name]={}
+  for(const [size,batch] of Object.entries(Object.groupBy(shots,x=>x.size))){
+   batch.sort((a,b)=>a.triangles-b.triangles)
+   result[name][size]=batch[Math.floor(batch.length/2)]
+  }
  }
  console.log('Rome WebGL',engine.name(),previous||'candidate',JSON.stringify(result))
  return result
