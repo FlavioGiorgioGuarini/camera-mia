@@ -43,7 +43,7 @@ function undercoat(family:string,normal:boolean){
  }
  return new ImageData(out,size,size)
 }
-export function loadFinish(tex:T.Texture<ImageData|HTMLImageElement>,file:string,onRelease?:()=>void){
+export function loadFinish(tex:T.Texture<ImageData|HTMLImageElement|ImageBitmap>,file:string,onRelease?:()=>void,prepareUpload=false){
  function release(){
   if(isParking(tex))return
   pending.delete(retire)
@@ -62,11 +62,33 @@ export function loadFinish(tex:T.Texture<ImageData|HTMLImageElement>,file:string
   // Avoid making texSubImage2D also decode a full WebP on the first draw.
   // The texture may have been disposed while the decoder was busy.
   if(image.decode)try{await image.decode()}catch{if(!image.naturalWidth)return}
-  if(!pending.delete(retire))return
+  if(!pending.has(retire))return
+  let bitmap:ImageBitmap|undefined
+  if(prepareUpload&&typeof createImageBitmap==='function'){
+   // WebGL ignores UNPACK_FLIP_Y_WEBGL on ImageBitmap sources. Let the
+   // decoder do this work before the first frame instead of during upload.
+   try{bitmap=await createImageBitmap(image,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'})}
+   catch{/* Keep the decoded HTML image on unsupported browsers. */}
+  }
+  if(!pending.delete(retire)){bitmap?.close();return}
   rememberOak(url,image)
   // Reallocate immutable storage while preserving every material reference.
   retire()
-  tex.image=image;tex.needsUpdate=true
+  if(bitmap){
+   // The original image belongs to the room and may be borrowed by the
+   // boat. Restore it without a version bump for future context recovery.
+   const temporary=bitmap
+   const previous=tex.onUpdate
+   function releaseUpload(){
+    tex.removeEventListener('dispose',releaseUpload)
+    tex.onUpdate=previous
+    tex.image=image
+    temporary.close()
+   }
+   tex.onUpdate=t=>{releaseUpload();previous?.(t)}
+   tex.addEventListener('dispose',releaseUpload)
+  }
+  tex.image=bitmap??image;tex.needsUpdate=true
  },undefined,()=>{pending.delete(retire)}) // The undercoat stays available offline.
 }
 export function relief(file:string,repeat:number,lite:boolean){

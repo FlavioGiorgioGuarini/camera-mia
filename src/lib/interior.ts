@@ -18,18 +18,18 @@ type M=number|T.Material
 
 // Download the finishes independently. A missing or slow image leaves a usable
 // colour, flat normal or full roughness multiplier on the first studio frame.
-export function interiorMaps(lite:boolean){
+export function interiorMaps(lite:boolean,autoDesktop=false){
  function map(name:string,x:number,y:number){
   const oak=!lite&&name.startsWith('oak-')
   const file=oak?'finish/'+({'oak-albedo':'deck','oak-normal':'deck-n','oak-roughness':'deck-r'}[name]):'materials/'+name
   const channel=name.endsWith('normal')?128:255
   const pixel=new ImageData(new Uint8ClampedArray([channel,channel,255,255]),1,1)
-  const m=new T.Texture<ImageData|HTMLImageElement>(pixel)
+  const m=new T.Texture<ImageData|HTMLImageElement|ImageBitmap>(pixel)
   m.wrapS=m.wrapT=T.RepeatWrapping;m.repeat.set(x,y)
   m.anisotropy=lite?2:8
   if(name.endsWith('albedo'))m.colorSpace=T.SRGBColorSpace
   m.needsUpdate=true
-  loadFinish(m,file)
+  loadFinish(m,file,undefined,autoDesktop&&name==='oak-albedo')
   return m
  }
  return [
@@ -42,7 +42,7 @@ export async function interior(scene:T.Scene,targets:Record<string,T.Group>,lite
  const house=new T.Group();scene.add(house)
  // Auto shares the oak maps with the boat. Keep the desktop geometry,
  // shadows and interactive close-ups, including the original manual tiers.
- const [oak,norm,rough,weave,thread]=interiorMaps(lite||autoDesktop)
+ const [oak,norm,rough,weave,thread]=interiorMaps(lite||autoDesktop,autoDesktop)
  const breathe=assemblyBreak()
  const color=(c:number,props:T.MeshStandardMaterialParameters={})=>new T.MeshStandardMaterial({color:c,...props})
  const floor=color(0xd79c89,{map:oak,normalMap:norm,normalScale:new T.Vector2().setScalar(lite?.58:.42),roughness:1.55,roughnessMap:rough,envMapIntensity:.35})

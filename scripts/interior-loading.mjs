@@ -96,6 +96,43 @@ try{
   assert.equal(maps[0].colorSpace,T.SRGBColorSpace)
   assert.deepEqual(maps[0].repeat.toArray(),[1.96,2.1])
  }
+ const previousBitmap=globalThis.createImageBitmap
+ try{
+  for(const action of ['upload','park','dispose','late','unsupported']){
+   const requests=[]
+   T.ImageLoader.prototype.load=function(url,success){requests.push({url,success})}
+   const maps=interiorMaps(true,true)
+   const oak=maps[0],image={width:2048,height:2048}
+   let closed=0,uploaded=0
+   const bitmap={close(){closed++}}
+   globalThis.createImageBitmap=async (source,options)=>{
+    assert.equal(source,image)
+    assert.equal(options.imageOrientation,'flipY')
+    if(action==='unsupported')throw Error('unsupported')
+    return bitmap
+   }
+   oak.onUpdate=()=>{uploaded++}
+   const ready=requests[0].success(image)
+   if(action==='late')oak.dispose()
+   await ready
+   if(action==='late')assert.equal(oak.image.width,1)
+   else{
+    assert.equal(oak.image,action==='unsupported'?image:bitmap)
+    const revision=oak.version
+    if(action==='park')parkMaps(new T.Mesh(new T.PlaneGeometry(),new T.MeshStandardMaterial({map:oak})))
+    else if(action==='dispose')oak.dispose()
+    else oak.onUpdate(oak)
+    assert.equal(oak.image,image)
+    assert.equal(oak.version,revision)
+    assert.equal(uploaded,Number(action==='upload'||action==='unsupported'))
+   }
+   for(const map of maps)map.dispose()
+   assert.equal(closed,Number(action!=='unsupported'))
+  }
+ }finally{
+  if(previousBitmap===undefined)delete globalThis.createImageBitmap
+  else globalThis.createImageBitmap=previousBitmap
+ }
 }finally{
  T.ImageLoader.prototype.load=original
  if(pixel===undefined)delete globalThis.ImageData
