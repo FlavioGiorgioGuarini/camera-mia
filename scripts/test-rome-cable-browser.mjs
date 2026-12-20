@@ -14,11 +14,11 @@ try{
  const issues=[]
  page.on('pageerror',e=>issues.push(e.message))
  page.on('console',m=>{if(/GL_INVALID|WebGL: INVALID|Shader Error|context lost/i.test(m.text()))issues.push(m.text())})
- await page.addInitScript(({slot,bytes})=>{
+ await page.addInitScript(({slot,bytes,meters})=>{
   localStorage.setItem('cm.graphics.1','low')
-  localStorage.setItem(slot,JSON.stringify({chapter:2,data:{area:'vault',food:7,meters:999999,
+  if(!localStorage.getItem(slot))localStorage.setItem(slot,JSON.stringify({chapter:2,data:{area:'vault',food:7,meters,
    count:12,bells:3,hp:869,encore:true}}))
-  const timing=window.cableProbe={takes:[],saves:0,inputs:[],captions:[]}
+  const timing=window.cableProbe={takes:[],saves:0,platform:[],inputs:[],captions:[]}
   for(const name of ['pointerdown','pointerup','click'])document.addEventListener(name,e=>{
    if(e.target.closest('.cr-actions'))timing.inputs.push([name,e.target.className,e.detail])
   },true)
@@ -42,16 +42,33 @@ try{
   const store=Storage.prototype.setItem
   Storage.prototype.setItem=function(key,value){
    store.call(this,key,value)
-   if(key===slot&&JSON.parse(value).data?.area==='roof'){
+   if(key!==slot)return
+   const data=JSON.parse(value).data
+   if(data?.area==='vault')timing.platform.push(data)
+   if(data?.area==='roof'){
     timing.saved??=performance.now()
     timing.saves++
    }
   }
- },{slot,bytes:statSync('public/crossing/legion-reply.mp3').size})
+ },{slot,bytes:statSync('public/crossing/legion-reply.mp3').size,meters:still?999999:501})
  await page.goto(new URL(lang+'/?cm-retry=1#domain-2',site).href,{waitUntil:'domcontentloaded'})
  await page.locator('#card[open] .primary').click()
  const use=page.locator('.cr-use.cr-live')
+ const detail=page.locator('.cr-detail')
+ if(!still){
+  // Walk the bend, then actually reload the checkpoint written by the game.
+  await detail.filter({hasText:'Cable'}).waitFor()
+  await page.keyboard.down('w')
+  try{await use.waitFor({timeout:12000})}finally{await page.keyboard.up('w')}
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+  const saves=await page.evaluate(()=>window.cableProbe.platform)
+  assert.deepEqual(saves,[{area:'vault',food:7,meters:504,count:12,bells:3,cups:0,hp:869,encore:true}])
+  await page.reload({waitUntil:'domcontentloaded'})
+  await page.locator('#card[open] .primary').click()
+ }
  await use.waitFor()
+ assert.equal(await detail.textContent(),still?'Afferra la maniglia del cavo':'Grab the zipline handle')
+ assert.doesNotMatch(await page.locator('.cr-caption').textContent(),/Sali entrambe|Climb both/)
  await page.waitForFunction(()=>window.cableProbe.seconds)
  // Pause at the first paint of the spoken line instead of polling a
  // short-lived caption from another process on a software GPU.
@@ -98,6 +115,7 @@ try{
  const {timing,data}=await page.evaluate(slot=>({timing:window.cableProbe,data:JSON.parse(localStorage.getItem(slot)).data}),slot)
  console.log('Rome cable',engine.name(),lang,JSON.stringify(timing))
  assert.equal(timing.saves,1)
+ assert.deepEqual(timing.platform,[])
  assert(timing.retargeted)
  assert.equal(timing.takes.length,2)
  const [first,second]=timing.takes
@@ -111,5 +129,5 @@ try{
  await page.waitForFunction(label=>document.querySelector('.cr-objective')?.textContent===label,still?'Terrazza':'Rooftop')
  assert.equal(await caption.count(),0)
  assert.deepEqual(issues,[])
- console.log('PASS · Rome XII cable, subtitle, pause, spoken resume and single landing',engine.name(),Math.round(active),'ms')
+ console.log('PASS · Rome XII cable, subtitle, pause, spoken resume and single landing',engine.name(),Math.round(active),'ms',still?'legacy save':'platform reload')
 }finally{await browser.close()}

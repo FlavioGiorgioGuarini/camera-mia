@@ -100,6 +100,7 @@ function testLocale(lang){
  }
  assert.equal(cast.size,19);assert.equal(new Set(cast.values()).size,19,lang)
  check(lang,2,'','VAFFANCULO!','legion',cast.get('legion'))
+ assert(rome[lang].board.trim()&&rome[lang].ride.trim(),lang+' cable prompt')
  assert(rome[lang].retort.trim())
  assert.equal(rome[lang].retort==='VAFFANCULO!',lang==='it')
  check(lang,2,'legion',rome[lang].retort,'legion',cast.get('legion'))

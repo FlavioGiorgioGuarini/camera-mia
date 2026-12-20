@@ -280,7 +280,9 @@ export const create:Factory=(w,raw)=>{
   // The twelfth bone can still be behind us at the start of the ramp.
   const cue=(d:number)=>area==='store'?'store':area==='street'?'rome':
     area==='roof'||(count===12&&d>=rung)?'escape':'sotto-la-dodicesima-arcata'
-  const save=()=>w.checkpoint({area,food,meters:Math.floor(s+1e-7),count,bells,cups,hp:w.hp,...(build?{build}:{}),
+  const reach=2.92
+  let cableSaved=area==='vault'&&count===12&&passage.size-s<reach
+  const save=(at=s)=>w.checkpoint({area,food,meters:Math.floor(at+1e-7),count,bells,cups,hp:w.hp,...(build?{build}:{}),
     ...(area==='store'&&garageUnlocked?{garageUnlocked:true}:{}),
     ...(seenEncore?{encore:true}:{}),
     ...(area==='street'?{chase,score:score?.time()}:{})} satisfies Save)
@@ -331,7 +333,8 @@ export const create:Factory=(w,raw)=>{
           if(w.touch&&street.size-s>260)w.say(text.stick,6.6)
         }
         updateCity!(pos)
-      }else w.say(count===12?text.climb:count?text.flee:text.vaultIntro)
+      }else if(count<12)w.say(count?text.flee:text.vaultIntro)
+      else if(s<rung)w.say(text.climb)
     }
     w.music(area==='street'&&(!!build||cups===3)&&!parked?'':cue(s))
     if(fresh){save();w.sound('rush')}
@@ -532,8 +535,8 @@ export const create:Factory=(w,raw)=>{
     const next=shards[count]??passage.size
     move(f,passage,1.92,Math.min(passage.size,next+1.94))
     const dist=Math.max(0,next-s)
-    const proximity=dist<2.92
-    const aim=way(passage,Math.min(s+8,next))
+    const proximity=dist<reach
+    const boarding=count===12&&proximity
     fragment.forEach((relic,i)=>{
       relic.visible=i>=count&&shards[i]-s<45
       if(i===count){
@@ -549,9 +552,21 @@ export const create:Factory=(w,raw)=>{
       }
     }
     if(count===12&&s>=rung)w.music('escape')
-    const label=count===12?(pos.y<10?text.rampA:pos.y<24?text.rampB:text.cable):text.vault
-    w.hud(text.shards+' '+count+'/12',aim+' '+label+' · '+Math.ceil(dist)+' '+text.meter,
-      proximity?(count===12?text.ride:text.pickup):'')
+    const objective=text.shards+' '+count+'/12'
+    if(boarding){
+      dash.visible=false
+      w.hud(objective,text.board,text.ride)
+      if(!cableSaved&&w.hp>0){
+        // Integer saves at the edge can round out of reach. Face the grip
+        // on Continue without snapping the player during the live approach.
+        save(passage.size)
+        cableSaved=true
+      }
+    }else{
+      const aim=way(passage,Math.min(s+8,next))
+      const label=count===12?(pos.y<10?text.rampA:pos.y<24?text.rampB:text.cable):text.vault
+      w.hud(objective,aim+' '+label+' · '+Math.ceil(dist)+' '+text.meter,proximity?text.pickup:'')
+    }
     if(proximity&&f.pressed){
       if(count<12){
         sound.collect(count);count++;fragment[count-1].visible=false
