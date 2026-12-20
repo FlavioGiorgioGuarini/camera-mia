@@ -50,7 +50,7 @@ try{
     await wait
    }
    if(path.endsWith('/crossing/hard-core-techno-380591.mp3')){probe.requests++;await wait}
-   if(path.endsWith('/crossing/cinema.mp3')){probe.hall=true;await corridor}
+   if(path.endsWith('/audio/cine-xvii/22.mp3')){probe.hall=true;await corridor}
    return get.call(this,input,...rest)
   }
   const decode=AudioContext.prototype.decodeAudioData
@@ -180,8 +180,17 @@ try{
  assert(Math.min(shift,Math.abs(shift-live.duration))<.03)
  assert(Math.abs(live.master[0].end-8006103/44100)<.001)
  await photo('streamed')
+ // On a software renderer each physics frame advances at most 50 ms.
+ // Use the real sprint and cinematic skip rather than idling through the stare.
+ await page.keyboard.down('Shift')
  await page.keyboard.down('w')
- try{await enter.filter({hasText:'Apri'}).waitFor()}finally{await page.keyboard.up('w')}
+ try{
+  if(!still){
+   await page.locator('.cr-detail').filter({hasText:'Silenzio in sala'}).waitFor()
+   await page.locator('.cr-skip:not([hidden])').tap()
+  }
+  await enter.filter({hasText:'Apri'}).waitFor()
+ }finally{await page.keyboard.up('w');await page.keyboard.up('Shift')}
  await enter.tap()
  await page.waitForFunction(slot=>JSON.parse(localStorage.getItem(slot)).data?.cinema===1,slot)
  const exit=await page.evaluate(()=>window.foyer)

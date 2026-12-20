@@ -7,6 +7,8 @@ import {entrance,approach,screenSeat,watchingScreen,hallShift,gateZ} from './cin
 import {waltz} from './cinema-waltz'
 import {clubSound} from './club-sound'
 import {pastClub} from './cinema-save'
+import {route,thresholds,type DuelFrame} from './cinema-duel'
+import {bout} from './cinema-bout'
 import {foley} from './cinema-foley'
 import {foyer} from './cinema-foyer'
 import {usher} from './cinema-usher'
@@ -16,7 +18,7 @@ import {festival,filmLength,filmClock,restoredLine,number} from './cinema-films'
 import {club,doorZ,lobby,side,theatre} from './cinema-sets'
 import {cinemaText,dialogue,cameraViews} from './cinema-i18n'
 
-type Phase='threshold'|'rave'|'stare'|'gate'|'through'|'lobby'|'admit'|'film'|'return'|'leave'|'recovered'|'end'
+type Phase='threshold'|'rave'|'stare'|'gate'|'through'|'sighting'|'lobby'|'admit'|'film'|'duel'|'return'|'leave'|'recovered'|'end'
 const cleanId=(n:unknown):n is number=>typeof n==='number'&&Number.isInteger(n)&&n>=0&&n<festival.length
 const clamp=(t:number)=>Math.min(1,Math.max(0,t))
 function ease(t:number){const p=clamp(t);return p*p*(3-2*p)}
@@ -28,6 +30,8 @@ export const create:Factory=(w,resume)=>{
   // Keep the physical door arrows and counters in order in RTL text.
   const ltr=(s:string)=>copy.rtl?'\u2066'+s+'\u2069':s
   const seen=new Set<number>(Array.isArray(resume?.seen)?resume.seen.filter(cleanId):[])
+  let {cleared,defeated}=route({...resume,seen:[...seen]})
+  let mainFight=false
   const story=dialogue(copy),missing=[0,7,14]
   const found=new Set<number>(Array.isArray(resume?.voices)?
     resume.voices.filter((id:unknown)=>cleanId(id)&&seen.has(id)&&missing.includes(id)):[])
@@ -48,6 +52,7 @@ export const create:Factory=(w,resume)=>{
     mechanisms.dispose();motor.dispose()
   }
   const theatreSound=foley(w.audio),reel=waltz(w.audio)
+  const contest=bout(w)
   const [booth,screen,respond]=cameraViews(copy)
   let close=false,angleAge=0,returnZoom=1
   function reverse(){
@@ -106,14 +111,59 @@ export const create:Factory=(w,resume)=>{
     projection.paused=paused;projection.accent=accent
     w.screening=projection
   }
-  function save(z:number,seconds?:number){
-    w.checkpoint({cinema:1,seen:[...seen],voices:[...found],safe,z,
+  function save(z:number,seconds?:number,round?:number){
+    w.checkpoint({cinema:1,cleared,defeated,seen:[...seen],voices:[...found],safe,z,
+      ...(round!==undefined?{duel:{room:mainFight?17+defeated:room,round}}:{}),
       ...(seconds!==undefined?{reel:{room,seconds}}:{})})
   }
-  function arrive(z:number,first=false){
+  // A cut back into the real corridor. Camera and actor always fit between
+  // the lateral walls, including the last encounter 7 m from the exit.
+  function stalk(frame:DuelFrame){
+    const {phase:p,fraction:u,time,expected}=frame
+    const n=defeated+1
+    const reveal=p==='intro'?ease((u-.11)/.66):1
+    const draw=p==='wind'?ease(u):0,slash=p==='strike'?u:0
+    const hit=p==='cut'?1-u:0,death=p==='death'?u:0
+    const motion=w.reduced?0:w.mild?.42:1
+    const drift=(1-reveal)*motion,impact=sin(PI*slash)
+    // First the ticket punch, then the chest iris, the claws and finally
+    // the teeth of the film reel. Finish at the same playable eyeline.
+    const tilt=[0,.85,-.59,-1.06,.32][n]*drift
+    const center=doorZ(thresholds[defeated]-1)-3.4
+    const distance=Math.max(2.94,2.24/camera.aspect)/Math.tan(camera.fov*PI/360)
+    const dodge=(p==='wind'||p==='strike')?(frame.response??0):0
+    const x=tilt*1.72+dodge*.96*motion
+    const framing=[0,.56,.45,.82,.39][n]
+    const z=center+distance*(1-(1-framing)*drift+.08*death*motion)-.28*impact*motion
+    wolf.position.set(-expected*.39*draw,0,center-1.6*drift+motion*(impact*(.56+.12*n)-hit*.5))
+    wolf.rotation.y=atan2(x-wolf.position.x,z-wolf.position.z)*.76
+    hunter.animate(time,0,0,6,draw,hit?1-hit:1.6)
+    hunter.metamorph(n,time,reveal,draw,slash,hit,death)
+    eye.visible=false
+    const h=1.56+([0,.42,2.4,3.98,3.17][n]-1.56)*drift+.78*death*motion
+    camera.position.set(x,h,z)
+    camera.lookAt(-.31*tilt,1.98+([0,1.87,2.18,2.83,3.16][n]-1.98)*drift-.81*death,center)
+    camera.rotateZ(.09*tilt+.031*motion*(hit-expected*impact))
+    hall.lamp.position.set(-1.3,3.98,center+2.35)
+    hall.lamp.intensity=25+12*draw+17*hit+4*n
+    hall.lamp.color.setHex([0xffcc89,0xe89c70,0xb5c893,0xff744b,0xff5239][n])
+  }
+  function arrive(z:number,first=false,round=0){
+    z=Math.max(z,cleared<17?doorZ(cleared)-1.9:-90.79)
     local('lobby');next('lobby');place(z)
     hall.update(seen);hall.lamp.position.z=z
+    hall.lamp.position.set(0,4,z);hall.lamp.intensity=13;hall.lamp.color.setHex(0xffcc89)
+    mainFight=cleared===thresholds[defeated]
+    if(mainFight){
+      next('duel');wolf.visible=true;eye.visible=false
+      const id=17+defeated
+      w.music('hunt-'+number(id))
+      save(z,undefined,round)
+      contest.enter(id,copy.screen+'  '+cleared+' / 17',round,n=>save(z,undefined,n),stalk)
+      return
+    }
     w.music('cinema')
+    if(defeated===4){eye.visible=wolf.visible=false;safe=0;flight=attack=0;save(z);return}
     if(first){
       wolf.position.set(-.82,0,Math.max(-89,z-13))
       if(abs(z-wolf.position.z)<7)wolf.position.z=z+9
@@ -125,7 +175,13 @@ export const create:Factory=(w,resume)=>{
     }
     wolf.visible=safe<=0;eye.visible=false;attack=0;alarm=0;blow=w.mild?.95:.53;cooldown=w.mild?3.5:Math.max(.05,1.1-.1*seen.size)
     flight=0;hunter.animate(0,0,0,13,0,1.6)
+    hunter.metamorph(defeated,0,1,0,0,0,0)
     save(z)
+    if(!first&&!cleared&&z===.1){
+      next('sighting');w.cinematic=true
+      w.hud(contest.usher,copy.noTicket)
+      w.sound('growl')
+    }
   }
   let seated=false,aspect=0
   function seat(reprise=false){
@@ -157,9 +213,41 @@ export const create:Factory=(w,resume)=>{
     w.project?.(elapsed,true)
     w.hud(number(room)+'   '+roomName(room),copy.watch)
   }
+  function challenge(round=0){
+    next('duel')
+    reel?.silence();theatreSound?.silence()
+    roomSet.p.visible=false;fog.density=.055
+    mainFight=false
+    w.music('reel-'+number(room));w.project?.(elapsed,true)
+    save(doorZ(room),undefined,round)
+    contest.enter(room,roomName(room),round,n=>save(doorZ(room),undefined,n))
+  }
+  function victory(){
+    contest.leave()
+    if(mainFight){
+      const z=doorZ(cleared-1)
+      defeated++
+      mainFight=false;w.sound('chime')
+      w.hp=Math.min(1200,w.hp+(w.mild?240:126))
+      arrive(z)
+      blow=2;cooldown=3
+      w.say(contest.usher+'    '+defeated+' / 4    ✓',2.4)
+      return
+    }
+    local('film');next('film');seated=false;seat()
+    warning=false;elapsed=watched=filmLength;gesture=0
+    roomSet.animate(room,0,-1,0,false)
+    if(!stamp){
+      cleared=room+1;seen.add(room);stamp=1;w.sound('chime')
+      if(w.hp>0)award('rooms',seen.size)
+      w.hp=Math.min(1200,w.hp+(w.mild?85:35))
+      save(doorZ(room))
+    }
+    w.say(copy.films[room][1],2.65)
+  }
   function enterFilm(i:number,from=0){
     gesture=0;bowAge=2
-    room=i;watched=elapsed=from;stamp=seen.has(i)?1:0;warning=false;stalker=from>3
+    room=i;watched=elapsed=from;stamp=i<cleared?1:0;warning=false;stalker=from>3
     theatreSound?.silence();wolf.visible=eye.visible=false
     roomSet.enter(i);roomSet.animate(i,from,-1,0,!stamp)
     if(w.reduced||from>0){sit();return}
@@ -196,7 +284,8 @@ export const create:Factory=(w,resume)=>{
     if(!unmasked){
       unmasked=true;join();hall.update(seen);reel?.silence()
       camera.zoom=1;camera.updateProjectionMatrix()
-      w.music('cinema')
+      if(cleared!==thresholds[defeated])w.music('cinema')
+      else w.music('hunt-'+number(17+defeated))
     }
     const view=walkOut(room,t,w.eye)
     hall.swing(room,view.open)
@@ -231,6 +320,7 @@ export const create:Factory=(w,resume)=>{
     const winding=attack>0
     attack=Math.max(0,attack-dt)
     const foot=hunter.animate(f.time,dt,travel,d,winding?1-attack/1.15:0,1.6-blow,flight>0)
+    hunter.metamorph(defeated,f.time,1,winding?1-attack/1.15:0,0,0,0)
     if(foot&&d<10)sound('step')
     if(winding&&attack===0){
       // The centre of the leading eye is already in hall coordinates at the lip.
@@ -258,11 +348,12 @@ export const create:Factory=(w,resume)=>{
     return T.MathUtils.smoothstep(d,1.787,7.77)
   }
   function corridor(f:Frame){
-    w.move(f,(x,z)=>abs(x)<2.36&&z> -90.79&&z<2.8)
+    const barrier=cleared<17?doorZ(cleared)-1.9:-90.79
+    w.move(f,(x,z)=>abs(x)<2.36&&z>barrier&&z<2.8)
     hall.lamp.position.z=pos.z
     // Keep detail as the visitor's light comes into contact with the face.
-    const all=seen.size===festival.length
-    if(safe>0){
+    const all=cleared===festival.length&&defeated===4
+    if(safe>0&&!all){
       safe=Math.max(0,safe-f.dt)
       if(!safe){
         wolf.visible=true
@@ -270,24 +361,21 @@ export const create:Factory=(w,resume)=>{
         blow=.9;cooldown=1.2;w.sound('pulse')
       }
     }
-    const dist=safe>0?Infinity:fight(f)
+    const dist=all||safe>0?Infinity:fight(f)
     const edge=smoothBeam(dist)
     w.beam=1.1+edge*42
     if(w.hp<=0)return
     const nearby=festival.findIndex((_,i)=>abs(doorZ(i)-pos.z)<2.06&&pos.x*side(i)>-1.6)
-    let goal=-1
-    for(let i=0;i<festival.length;i++){
-      if(!seen.has(i)&&(goal<0||abs(doorZ(i)-pos.z)<abs(doorZ(goal)-pos.z)))goal=i
-    }
+    const goal=cleared===17?-1:cleared
     const finish=all&&pos.z< -88.6
     const arrow=goal<0?'':(side(goal)>0?'→':'←')+number(goal)
     const nextDoor=goal<0?copy.exitHint:
       copy.screen+' '+ltr(arrow)+'   ·   '+Math.round(abs(doorZ(goal)-pos.z))+' '+copy.metre+(doorZ(goal)>pos.z+2?'  ↶':'')
-    const urgent=safe>0?story.shield+'   '+Math.ceil(safe)+' '+copy.second:attack>0?copy.dodge:dist<3.8?copy.run:''
-    const ready=nearby>=0
-    const detail=(urgent?urgent+'   ·   ':'')+(!ready?nextDoor:ltr((side(nearby)>0?'→ ':'← ')+number(nearby))+'   '+roomName(nearby)+(seen.has(nearby)?'   ✓':''))
-    w.hud(copy.stamps+'   '+ltr(seen.size+' / 17'),detail,finish?copy.exit:ready?
-      (seen.has(nearby)?copy.replay:copy.enter):'')
+    const urgent=all?'':safe>0?story.shield+'   '+Math.ceil(safe)+' '+copy.second:attack>0?copy.dodge:dist<3.8?copy.run:''
+    const ready=nearby>=0&&nearby<=cleared
+    const detail=(urgent?urgent+'   ·   ':'')+(!ready?nextDoor:ltr((side(nearby)>0?'→ ':'← ')+number(nearby))+'   '+roomName(nearby)+(nearby<cleared?'   ✓':''))
+    w.hud(copy.stamps+'   '+ltr(seen.size+' / 17')+(seen.size===cleared?'':'    ◈ '+cleared+'/17'),detail,finish?copy.exit:ready?
+      (nearby<cleared?copy.replay:copy.enter):'')
     if(f.pressed&&finish){
       targetYaw=w.yaw;targetPitch=w.pitch
       next('leave');w.music('credits');w.sound('chime')
@@ -327,13 +415,8 @@ export const create:Factory=(w,resume)=>{
       watched=elapsed
       const secs=Math.max(0,Math.ceil(filmLength-watched))
       w.hud(number(room)+'   '+roomName(room),facing?copy.watch+'   ·   '+secs+' '+copy.second:copy.face,facing&&seated?'':copy.center)
-      if(watched>=filmLength){
-        w.screening=undefined
-        seen.add(room);stamp=1;w.sound('chime')
-        if(w.hp>0)award('rooms',seen.size)
-        w.hp=Math.min(1200,w.hp+(w.mild?85:35))
-        save(doorZ(room));w.say(copy.films[room][1],2.65)
-      }else{
+      if(watched>=filmLength)challenge()
+      else{
         if(Math.floor(watched)>previous)save(doorZ(room),Math.floor(watched))
         show(watched/filmLength,facing&&filmClock(elapsed,w.reduced).storyTime>4?copy.films[room][1]:'',!facing,festival[room][4])
       }
@@ -357,15 +440,20 @@ export const create:Factory=(w,resume)=>{
         return
       }
       const detail=clue?story.hint+'   '+ltr((side(room)>0?'→':'←')+'   01 · 08 · 15'):
-        seen.size===17?copy.unlocked:copy.toLobby
+        defeated===4?copy.unlocked:copy.toLobby
       w.hud('✓   '+number(room)+'   ·   '+seen.size+' / 17'+(clue?'   ·   '+progress:''),detail,copy.back)
       if(!warning&&since>13){warning=true;w.sound('growl',-side(room)*.6)}
       if(f.pressed)goBack()
     }
   }
   if(pastClub(resume)){
-    const r=resume.reel
-    if(cleanId(r?.room)&&!seen.has(r.room)&&resume.z===doorZ(r.room)&&
+    const r=resume.reel,d=resume.duel
+    if(cleared===thresholds[defeated]){
+      const z=doorZ(cleared-1)
+      arrive(z,true,d?.room===17+defeated&&resume.z===z&&Number.isInteger(d.round)&&d.round>=0?d.round:0)
+    }else if(cleanId(d?.room)&&d.room===cleared&&resume.z===doorZ(d.room)&&Number.isInteger(d.round)&&d.round>=0){
+      room=d.room;roomSet.enter(room);local('film');challenge(d.round)
+    }else if(cleanId(r?.room)&&r.room===cleared&&resume.z===doorZ(r.room)&&
       Number.isInteger(r.seconds)&&r.seconds>0&&r.seconds<filmLength)enterFilm(r.room,r.seconds)
     else arrive(resume.z,true)
   }else{
@@ -376,7 +464,7 @@ export const create:Factory=(w,resume)=>{
     night.animate(0,0,view.open,0)
     w.audio?.aperture?.(view.open)
   }
-  return {ready:night?.start()??Promise.resolve([]),dispose(){closeClub();theatreSound?.silence();reel?.silence()},tick(f:Frame){
+  return {ready:night?.start()??Promise.resolve([]),pause:contest.pause,dispose(){closeClub();contest.dispose();theatreSound?.silence();reel?.silence()},tick(f:Frame){
     since+=phase==='threshold'?(f.mediaDt??f.dt):f.dt
     const skip=f.skip||w.reduced
     switch(phase){
@@ -453,14 +541,30 @@ export const create:Factory=(w,resume)=>{
         night!.p.visible=view.z>gateZ-.25
         shot(view.x,w.eye,view.z,view.yaw,view.pitch)
         if(t>=1){
-          arrive(.1,true)
+          arrive(.1)
           hunter.animate(f.time,0,0,13,0,1.6)
         }
+        break
+      }
+      case 'sighting':{
+        const t=skip?1:clamp(since/2.63)
+        const pan=ease(t)
+        wolf.position.set(-.68+.46*pan,0,-8.7+3.1*pan)
+        wolf.rotation.y=.061
+        hunter.animate(f.time,f.dt,f.dt*1.34,6,ease(t*2.7)*(1-ease((t-.53)*4)),1.6)
+        hall.lamp.position.z=wolf.position.z+1.6
+        camera.position.set(.9*(1-pan),.64+pan, -4.7*(1-pan))
+        camera.lookAt(wolf.position.x,2.7-.64*pan,wolf.position.z)
+        if(t===1){place(.1);next('lobby');cooldown=2.1;blow=.96}
         break
       }
       case 'lobby':corridor(f);break
       case 'admit':crossDoor(f,skip);break
       case 'film':auditorium(f);break
+      case 'duel':
+        if(!mainFight){elapsed+=f.mediaDt??f.dt;w.project?.(elapsed,true)}
+        if(contest.tick(f))victory()
+        break
       case 'return':crossBack(skip);break
       case 'leave':{
         const t=skip?1:clamp(since/5.38)

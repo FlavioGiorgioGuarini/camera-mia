@@ -1,0 +1,78 @@
+.cr-seals{display:none}
+#game .cr-shell .cr-ui[data-duel]{
+ --bottom-rail:max(24px,calc(env(safe-area-inset-bottom) + 12px));
+ --rail-width:min(90vw,518px);
+ background:linear-gradient(#020608b8,transparent 28% 65%,#030607d9),radial-gradient(ellipse at center,transparent 44%,#04060688);
+}
+#game .cr-shell .cr-ui[data-duel]::after{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:repeating-linear-gradient(0deg,#07091111 0 1px,transparent 1px 3px)
+}
+#game .cr-shell .cr-ui[data-duel] :is(.cr-caption,.cr-tip,.cr-aim,.cr-pad,.cr-light,.cr-run,.cr-use){display:none}
+#game .cr-shell .cr-ui[data-duel] .cr-header{max-width:min(235px,59vw)}
+#game .cr-shell .cr-ui[data-duel=fight] .cr-hp,#game .cr-shell .cr-ui[data-duel=fight] .cr-life{display:block}
+#game .cr-shell .cr-ui[data-duel] .cr-objective{
+ position:absolute;top:17%;left:50%;transform:translateX(-50%);padding:0 12px;
+ margin:0;max-width:95vw;background:none;color:#fff4db;clip-path:none;white-space:nowrap;
+ font:500 clamp(20px,3.8vmin,44px)/1.1 'Instrument Serif',serif;letter-spacing:.064em;
+ text-shadow:0 1px 5px #000,0 0 18px #000;border:none;direction:ltr
+}
+#game .cr-shell .cr-ui[data-duel=intro] .cr-objective{top:auto;bottom:22%;font-size:clamp(24px,6vmin,62px)}
+#game .cr-shell .cr-ui[data-duel] .cr-detail{
+ position:absolute;inset:auto auto calc(var(--bottom-rail) + 72px) 50%;transform:translateX(-50%);
+ margin:0;max-width:90vw;width:max-content;text-align:center;line-height:1.28;
+ font-size:clamp(15px,2.1vmin,22px);color:#e6fff6;background:#020c0ce6;
+ border:none;border-bottom:1px solid #6df8b5;padding:7px 17px;clip-path:none
+}
+#game .cr-shell .cr-ui[data-duel=intro] .cr-detail{bottom:15%;background:none;color:#faf0d3;text-shadow:0 0 7px black}
+#game .cr-shell .cr-ui[data-duel=death] .cr-detail{bottom:18%}
+#game .cr-shell .cr-ui[data-duel=fight] .cr-seals{
+ position:absolute;top:calc(17% + clamp(33px,5vmin,57px));left:50%;transform:translateX(-50%) skewX(-17deg);
+ display:flex;gap:4px;width:min(67vw,355px);direction:ltr;filter:drop-shadow(0 1px 3px #000)
+}
+.cr-seals i{flex:1;height:6px;background:linear-gradient(to bottom,#fcdf91,#e99558);border:1px solid #f8d29b}
+.cr-seals .cr-spent{background:#1b1416;border-color:#805d4f}
+#game .cr-shell .cr-ui[data-duel=fight] .cr-choices{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));direction:ltr;gap:7px;
+ inset:auto auto var(--bottom-rail) 50%;width:var(--rail-width);max-width:100%;
+ transform:translateX(-50%);margin:0
+}
+#game .cr-shell .cr-ui[data-duel=fight] .cr-choice{
+ display:flex;align-items:center;justify-content:center;min-height:51px;max-width:none;
+ font:600 clamp(12px,1.8vmin,16px)/1.18 var(--mono);padding:8px 4px;color:#defff2;
+ --key-fill:#081915ed;background:var(--key-fill);border:1px solid #358361;clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px)
+}
+#game .cr-shell .cr-ui[data-duel=fight] .cr-choice:focus-visible{box-shadow:inset 0 0 0 3px white}
+#game .cr-shell .cr-ui[data-duel=fight] .cr-detail:after{
+ content:"";position:absolute;inset:auto 0 0;height:3px;background:#72fdb7;
+ transform:scaleX(var(--window));transform-origin:left
+}
+#game .cr-shell .cr-ui[data-duel=fight][data-target="1"] .cr-choice:nth-child(1),
+#game .cr-shell .cr-ui[data-duel=fight][data-target="2"] .cr-choice:nth-child(2),
+#game .cr-shell .cr-ui[data-duel=fight][data-target="3"] .cr-choice:nth-child(3){
+ --key-fill:#73fcb9;--key-print:#030d08;color:var(--key-print);background:var(--key-fill);border-color:#ccffe1;box-shadow:inset 0 -4px 0 #208356
+}
+#game .cr-shell .cr-ui[data-locked=yes] .cr-detail{color:#7dffc2}
+#game .cr-shell .cr-ui[data-locked=yes] .cr-detail:before{content:"✓  "}
+#game .cr-shell .cr-ui[data-beat=open] .cr-detail{color:#ffe59c;border-color:#ffd07a}
+@media(min-aspect-ratio:6/5){
+ #game .cr-shell .cr-ui[data-duel=fight] .cr-objective{top:var(--hud-top)}
+ #game .cr-shell .cr-ui[data-duel=fight] .cr-seals{top:calc(var(--hud-top) + clamp(32px,5vmin,56px));max-width:36vw}
+}
+@media(max-height:520px){
+ #game .cr-shell .cr-ui[data-duel]{--bottom-rail:max(6px,env(safe-area-inset-bottom));--rail-width:min(68vw,480px)}
+ #game .cr-shell .cr-ui[data-duel] .cr-header{max-width:min(24vw,180px)}
+ #game .cr-shell .cr-ui[data-duel] .cr-choice{min-height:43px}
+ #game .cr-shell .cr-ui[data-duel] .cr-detail{bottom:calc(var(--bottom-rail) + 48px);font-size:13px;padding:4px 8px}
+ #game .cr-shell .cr-ui[data-duel=intro] .cr-objective{bottom:33%}
+ #game .cr-shell .cr-ui[data-duel=intro] .cr-detail{bottom:22%}
+}
+
+#game .cr-shell .cr-ui[data-duel]::before{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(ellipse at 50% 44%,transparent 23%,#11030236 62%,#0201038c);
+}
+#game .cr-shell .cr-ui[data-duel][data-beat=miss]::before{
+ background:radial-gradient(ellipse at 50% 44%,transparent 25%,#550e06a6)
+}
+#game .cr-shell .cr-ui[data-duel] .cr-choices button{touch-action:manipulation}

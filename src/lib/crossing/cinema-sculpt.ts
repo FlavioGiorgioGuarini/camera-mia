@@ -30,6 +30,14 @@ export function studio(high:boolean){
     float shadow=1.-smoothstep(.014,.19,dot(outgoingLight,vec3(.21,.72,.07)));
     outgoingLight*=vec3(1.-shadow*.19)*(.9+.21*h+fabric*.22*(t-.5));
     outgoingLight+=pow(clamp(edgeLight,0.,1.),4.)*vec3(.046,.025,.023);
+    // Worn projector print. Keep grime anchored to metal as the joints
+    // rotate, preserve highlights, and leave the emissive eyes untouched.
+    vec3 chips=floor(fibre*vec3(83.,142.,79.));
+    float pitting=fract(sin(dot(chips,vec3(24.39,17.13,61.53)))*4136.17);
+    float damage=smoothstep(.86,1.,pitting)*(.37+.42*h);
+    outgoingLight*=1.-damage*mix(.89,.46,fabric);
+    float silver=dot(outgoingLight,vec3(.2126,.7152,.0722));
+    outgoingLight=mix(outgoingLight,silver*vec3(1.11,1.,.86),.23);
     outgoingLight=outgoingLight/(1.+.87*outgoingLight);
     #include <opaque_fragment>`)
   }

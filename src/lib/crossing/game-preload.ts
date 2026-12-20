@@ -97,7 +97,7 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
     break
    case 3:
     if(inside){
-     if(!active)opening(...tracks('cinema'))
+     if(!active)opening('audio/cine-xvii/22.mp3','models/cinema-shotgun.glb')
      break
     }
     if(!active){
@@ -105,7 +105,7 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
      if(first===3&&lite)opening('crossing/club/biped-lite.glb')
      else if(first===2||first===3)add('crossing/club/'+biped+'.glb','crossing/club/mf-doom.glb')
     }
-    audio('cinema');break
+    add('audio/cine-xvii/22.mp3','models/cinema-shotgun.glb');break
    case 4:
     // The active flight already requests its cast and soundtrack at high priority.
     if(active)break

@@ -11,6 +11,12 @@ import takes from './takes.json'
 import {gameContext} from '../audio'
 import {base} from '../catalog'
 import type {World} from './api'
+const cinemaBpm=[158,162,154,166,160,152,164,168,160,162,170,164,168,166,172,174,170,160,166,172,178,146]
+// 24 bars per negative. Ignore the MP3 container padding on long fights.
+function pressing(name:string){
+ if(name==='cinema')return 22
+ return /^(reel|hunt)-\d{2}$/.test(name)?Number(name.slice(-2)):0
+}
 export function orchestra(lang:string){
  const ctx=gameContext(),bus=ctx.createGain(),amb=ctx.createGain(),fx=ctx.createGain(),narrator=ctx.createGain()
  const limiter=ctx.createDynamicsCompressor()
@@ -156,9 +162,11 @@ export function orchestra(lang:string){
   if(projection){offset=head;start=ctx.currentTime}
   if(last==='rave')start=ctx.currentTime
   // Close the 122nd bar after the echo. Use the same boundary as the dance grid.
-  const end=last==='rave'?Math.min(cue.duration,8006103/44100):cue.duration
+  const disc=pressing(last)
+  const end=last==='rave'?Math.min(cue.duration,8006103/44100):
+   disc?Math.min(cue.duration,5760/cinemaBpm[disc-1]):cue.duration
   track={node:source(cue,channel,true,offset,end),channel}
-  ramp(channel.gain,last==='rave'?raveGain:1,join?.015:projection?.038:last==='rave'?.17:.28)
+  ramp(channel.gain,last==='rave'?raveGain:disc?.75:1,join?.015:projection?.038:last==='rave'?.17:.28)
  }
  let scoreRequest:AbortController|undefined,retryMusic:ReturnType<typeof setTimeout>|undefined
  function cancelScore(){
@@ -171,7 +179,7 @@ export function orchestra(lang:string){
   const film=name.startsWith('reel-')
   // The door has shut. Even a stalled foyer download must not leave the
   // club loop playing in the cinema, or an old score over a projection.
-  if(projection||film||last==='rave')fade(.035)
+  if(projection||film||last==='rave'||pressing(last))fade(.035)
   projection=film;holding=false;head=0
   shutter=undefined;open=0;raveGain=name==='rave'?.7:1;last=name;cue=undefined;offset=0;start=ctx.currentTime
   intro=undefined
@@ -190,11 +198,13 @@ export function orchestra(lang:string){
   }
   const controller=new AbortController()
   scoreRequest=controller
-  const urgent=name==='rave'||name==='garage-redline'
+  const disc=pressing(name)
+  const path=disc?'audio/cine-xvii/'+String(disc).padStart(2,'0'):'crossing/'+(name==='rave'?'hard-core-techno-380591':name)
+  const urgent=!!disc||name==='rave'||name==='garage-redline'
   async function play(attempt=1){
    if(key!==id||abort.signal.aborted)return
    try{
-    const b=await clip('crossing/'+(name==='rave'?'hard-core-techno-380591':name),controller.signal,urgent?'high':'auto')
+    const b=await clip(path,controller.signal,urgent?'high':'auto')
     if(key!==id)return
     if(name==='cinema')corridor=b
     const join=!!intro

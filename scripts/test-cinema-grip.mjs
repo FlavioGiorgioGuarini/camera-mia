@@ -3,7 +3,7 @@ import * as T from 'three'
 import {registerHooks} from 'node:module'
 
 const hooks=registerHooks({resolve(name,context,next){
- if(name==='./cinema-sculpt')name+='.ts'
+ if(name==='./cinema-sculpt'||name==='./cinema-usher-forms')name+='.ts'
  return next(name,context)
 }})
 const {usher}=await import('../src/lib/crossing/cinema-usher.ts').finally(()=>hooks.deregister())
@@ -18,7 +18,8 @@ function clearance(p){
 }
 for(const high of [false,true])for(const reduced of [false,true]){
  const parent=new T.Group()
- const {body,animate,eye}=usher(parent,high,{mild:false,reduced})
+ const prefs={mild:false,reduced}
+ const {body,animate,eye,metamorph}=usher(parent,high,prefs)
  const tin=body.children.find(g=>g.children.filter(o=>o.isGroup).length===7)
  const [fore,,,hand]=body.children.slice(-7)
  const mesh=hand.children[0],g=mesh.geometry
@@ -26,6 +27,13 @@ for(const high of [false,true])for(const reduced of [false,true]){
  assert.equal(g.index.count/3,high?1750:792)
  const rest=new T.Matrix4()
  let frames=0,worst=0,arm=1
+ function checkForearm(){
+  for(const part of fore.children){
+   m.multiplyMatrices(inv,part.matrixWorld)
+   const pos=part.geometry.attributes.position
+   for(let j=0;j<pos.count;j++)arm=Math.min(arm,clearance(v.fromBufferAttribute(pos,j).applyMatrix4(m)))
+  }
+ }
  for(const d of [1.64,3.01,6])for(let i=0;i<180;i++){
   const t=i/60,windup=d<3||t>1.15?0:t/1.15
   const flight=d>=3&&t>1.15&&t<1.6
@@ -38,11 +46,7 @@ for(const high of [false,true])for(const reduced of [false,true]){
   m.multiplyMatrices(inv,hand.matrixWorld)
   if(!frames)rest.copy(m)
   assert(m.elements.every((x,j)=>Math.abs(x-rest.elements[j])<1e-6),'hand slipped during release')
-  for(const part of fore.children){
-   m.multiplyMatrices(inv,part.matrixWorld)
-   const pos=part.geometry.attributes.position
-   for(let j=0;j<pos.count;j++)arm=Math.min(arm,clearance(v.fromBufferAttribute(pos,j).applyMatrix4(m)))
-  }
+  checkForearm()
   if(i%10===0){
    // Ray through the real triangulated tin and palm, including the throw.
    a.set(.01,-.33,-.135).applyMatrix4(tin.matrixWorld)
@@ -66,5 +70,63 @@ for(const high of [false,true])for(const reduced of [false,true]){
   }
  }
  assert(worst<.0005&&arm>.01)
- console.log('PASS · usher carrying hand',{high,reduced,frames,palmMm:worst*1000,armMm:arm*1000})
+ // Boss parts share the skeleton, never the free projectile's transform.
+ body.rotation.set(0,0,0);body.position.set(0,0,0)
+ animate(5,.016,0,6,0,1.6)
+ const projectile=eye.position.clone()
+ function snapshot(){
+  parent.updateMatrixWorld(true)
+  inv.copy(tin.matrixWorld).invert()
+  m.multiplyMatrices(inv,hand.matrixWorld)
+  assert(m.elements.every((x,j)=>Math.abs(x-rest.elements[j])<1e-6),'boss lost its grip')
+  checkForearm()
+  assert(eye.position.equals(projectile),'boss moved the projectile')
+  const pose=[]
+  body.traverseVisible(node=>{
+   if(!node.isMesh)return
+   assert(node.matrixWorld.elements.every(Number.isFinite))
+   pose.push(...node.matrixWorld.elements.map(x=>Math.round(x*1e7)||0))
+  })
+  return pose
+ }
+ const plain=snapshot()
+ let previous=plain.length
+ for(let stage=1;stage<=4;stage++){
+  metamorph(stage,5,0,0,0,0,0)
+  assert.equal(snapshot().length,previous)
+  metamorph(stage,5,1,0,0,0,0)
+  const idle=snapshot()
+  assert(idle.length>previous)
+  previous=idle.length
+  for(const beat of [[1,0,0,0],[0,.5,0,0],[0,0,1,0],[0,0,0,1]]){
+   metamorph(stage,5,1,...beat)
+   assert.notDeepEqual(snapshot(),idle)
+  }
+  metamorph(stage,5,1,0,0,0,0)
+  assert.deepEqual(snapshot(),idle,'accumulated boss pose')
+ }
+ metamorph(0,5,0,0,0,0,0)
+ assert.deepEqual(snapshot(),plain,'residual boss parts in corridor')
+ animate(5,0,0,6,1,1.6)
+ metamorph(4,5,1,1,0,0,0)
+ animate(5,0,0,6,0,1.6)
+ assert.deepEqual(snapshot(),plain,'corridor AI failed to clear the boss')
+ // Include a close-range death. Even the hanging restraint and blade
+ // should clear the floor as the knees fold.
+ for(const d of [6,2])for(const mild of [false,true]){
+  prefs.mild=mild
+  animate(1,0,0,d,0,1.6)
+  projectile.copy(eye.position)
+  metamorph(4,1,1,0,.5,0,0)
+  snapshot()
+  metamorph(4,1,1,0,0,0,1)
+  snapshot()
+  body.traverseVisible(node=>{
+   if(!node.isMesh)return
+   const pos=node.geometry.attributes.position
+   for(let i=0;i<pos.count;i++)assert(v.fromBufferAttribute(pos,i).applyMatrix4(node.matrixWorld).y>-.01,'below floor')
+  })
+ }
+ assert(arm>.01,'boss forearm intersects the tin')
+ console.log('PASS · usher grip and four forms',{high,reduced,frames,palmMm:worst*1000,armMm:arm*1000})
 }

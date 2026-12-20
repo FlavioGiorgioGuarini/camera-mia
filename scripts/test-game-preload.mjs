@@ -49,7 +49,7 @@ const floor=await capture(3,undefined,'ja')
 const clubOnly=url=>/^crossing\/(club\/|hard-core-techno-|gianluca-dance)/.test(url)
 const foyer={chapter:3,data:{cinema:1,z:.1,seen:[]}}
 const hall=await capture(foyer)
-assert(!hall.some(clubOnly)&&hall.includes('crossing/cinema.mp3'))
+assert(!hall.some(clubOnly)&&hall.includes('audio/cine-xvii/22.mp3'))
 assert(floor.includes('crossing/club/biped-lite.glb'))
 assert(!floor.includes('crossing/club/biped.glb'))
 assert(bytes(floor.slice(0,5))<=14*1024*1024,'compact opening cast must fit the handoff budget')
@@ -58,7 +58,7 @@ const complete=await capture(3)
 assert(complete.includes('crossing/club/biped.glb'))
 const reel={chapter:3,data:{cinema:1,z:-23,reel:{room:4,seconds:12}}}
 assert(!(await capture(reel)).some(clubOnly))
-assert(!(await capture(foyer,foyer)).includes('crossing/cinema.mp3'))
+assert(!(await capture(foyer,foyer)).includes('audio/cine-xvii/22.mp3'))
 for(const z of [-91,3,null,'0']){
  assert((await capture({chapter:3,data:{cinema:1,z}})).includes('crossing/club/biped.glb'))
 }

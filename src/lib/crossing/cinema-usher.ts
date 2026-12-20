@@ -1,21 +1,62 @@
 import * as T from 'three'
 import {V,pivot,tau,studio,ink,noir,velvet,wine,brass,edge,bone,lip,coal,smoke} from './cinema-sculpt'
+import {usherForms} from './cinema-usher-forms'
 import type {World} from './api'
 const {cos,sin,abs,PI}=Math
 const smooth=T.MathUtils.smoothstep
 type Art=ReturnType<typeof studio>
 type Prefs=Pick<World,'mild'|'reduced'>
 
+// A torn restraint on one cheek. The last link has been wrenched open.
+function restraint(head:T.Group,metal:ReturnType<Art['layer']>,art:Art,high:boolean){
+ const iron=0x66504a,rust=0xa66539
+ metal.sweep(iron,.046,[[-.323,.216,.269],[-.356,.084,.331],[-.31,-.033,.394],[-.233,-.115,.497]],.79)
+ metal.sweep(brass,.011,[[-.338,.211,.307],[-.37,.084,.369],[-.317,-.035,.432],[-.249,-.117,.526]],.7)
+ metal.sweep(iron,.043,[[-.324,.038,.373],[-.387,-.044,.349],[-.456,-.066,.311]],.92,5)
+ const link=(open=false)=>new T.TorusGeometry(.046,.012,high?5:4,high?12:8,open?PI*1.52:tau)
+ metal.append(link().translate(-.453,-.071,.33),rust)
+ for(const [x,y,z] of [[-.35,.141,.363],[-.32,-.027,.426],[-.247,-.109,.516]]){
+  metal.append(new T.CylinderGeometry(.022,.025,.023,6).rotateX(PI/2).translate(x,y,z),edge)
+ }
+ const chain=pivot(head,-.453,-.112,.33),links=art.layer(chain,'wet')
+ for(let i=0;i<7;i++){
+  const end=i===6
+  links.append(link(end).rotateZ(end?-1.03:0).scale(1,1.53,1)
+   .rotateY(i%2?-.4:1.17).translate(0,-.055-i*.11,0),end?edge:i%2?brass:rust)
+ }
+ links.finish()
+ return chain
+}
+
+// In the jaw bisector's frame the two attachment points have equal depth
+// and opposite height. The web stretches between them even at full gape.
+function throat(mandible:T.Group,art:Art){
+ const web=pivot(mandible),tissue=art.layer(web,'wet')
+ tissue.loft(0x160410,[[-.229,.171,.05,.22],[0,.205,.117,.125],[.229,.171,.05,.22]],.64,12)
+ for(const s of [-1,1]){
+  for(let i=0;i<3;i++){
+   const z=.224+i*.043,x=s*(.192-.009*i)
+   tissue.sweep(i===0?0x74162b:i===1?0xae3840:0xc78766,.032-i*.012,
+    [[x,z,z],[x*.97,z*.53,z-.016],[x*.91,-.028,z-.031],[x,-z,z]],.81,5,5)
+  }
+ }
+ tissue.finish()
+ return web
+}
+
 function visage(neck:T.Group,art:Art,high:boolean){
  const {layer,pelage}=art
  const head=pivot(neck),mandible=pivot(head,0,-.135,.19)
  const cranium=layer(head),mouth=layer(mandible,'wet'),maxilla=layer(head,'wet')
  const gore=pivot(mandible),blood=layer(gore,'wet')
- const amber=layer(head,'lit')
+ const stare=pivot(head,0,.084,.433),eyes=layer(stare,'lit')
+ const ears:T.Group[]=[]
+ const chain=restraint(head,maxilla,art,high),web=throat(mandible,art)
  cranium.loft(coal,[[-.36,.06,.12,0],[-.26,.24,.31,.06],[-.09,.34,.36,.069],[.08,.375,.36,.054],[.28,.306,.283,.025],[.37,.19,.206,.014],[.4,.001,.005,0]])
  pelage(head,[0,.02,0],[.369,.333,.352],high?5100:1900,.134,-.78,true)
  for(const s of [-1,1]){
   const ear=pivot(head,s*.324,.201,-.027)
+  ears.push(ear)
   const pinna=layer(ear)
   ear.rotation.z=-s*.684;ear.scale.set(1.13,1.52,1.06)
   pinna.loft(coal,[[-.08,.128,.09,0],[.06,.144,.084,-.01],[.23,.094,.053,-.017],[.37,.033,.031,-.04],[.473,.002,.003,-.069]])
@@ -34,10 +75,11 @@ function visage(neck:T.Group,art:Art,high:boolean){
   cranium.sweep(smoke,.079,[[s*.048,.122,.403],[s*.158,.177,.405],[s*.297,.216,.31],[s*.401,.19,.119]],.33)
   cranium.sweep(coal,.045,[[s*.046,.107,.416],[s*.147,.134,.429],[s*.245,.178,.382],[s*.351,.154,.219]],.69)
   cranium.sweep(smoke,.044,[[s*.086,.047,.416],[s*.19,.017,.399],[s*.294,.06,.338],[s*.324,.097,.268]],.82)
-  amber.mass(0xff9b36,s*.17,.084,.425,.089,.036,.023,s*.31)
-  amber.mass(0xffeea6,s*.158,.084,.446,.034,.031,.009)
-  amber.mass(noir,s*.152,.082,.455,.008,.032,.006)
-  amber.mass(0xffffef,s*.163,.098,.462,.009,.009,.004)
+  eyes.mass(0x1e7652,s*.178,0,0,.099,.048,.024,s*.31)
+  eyes.mass(0x7dff9d,s*.165,0,.014,.068,.041,.018,s*.29)
+  eyes.mass(0xdfffb6,s*.155,0,.028,.033,.039,.01)
+  eyes.mass(0x030907,s*.155,0,.037,.009,.041,.005)
+  eyes.mass(0xffffff,s*.155+.009,.016,.042,.008,.008,.003)
   for(let i=0;i<5;i++){
    const k=i*.027
    cranium.sweep(i%2?ink:smoke,.023,[[s*.12,.008-k,.424],[s*.234,-.025-k,.405],[s*(.409+i*.023),.042-k,.273]],.02)
@@ -52,16 +94,17 @@ function visage(neck:T.Group,art:Art,high:boolean){
   pelage(head,[s*.23,-.018,.315],[.107,.046,.078],high?563:170,.056,-.8)
   for(let i=0;i<4;i++){
    for(let j=0;j<3;j++){
-    cranium.mass(coal,s*(.092+.021*i),-.063-.017*j-.008*(i%2),.759-.01*i-.007*j,.007,.006,.007)
+    cranium.append(new T.OctahedronGeometry(.007).translate(s*(.092+.021*i),-.063-.017*j-.008*(i%2),.759-.01*i-.007*j),coal)
    }
   }
   maxilla.mass(noir,s*.061,-.019,.743,.042,.034,.031)
   maxilla.mass(0x050408,s*.065,-.028,.769,.024,.021,.014)
   maxilla.sweep(noir,.032,[[s*.003,-.146,.741],[s*.154,-.167,.699],[s*.226,-.151,.516],[s*.256,-.154,.327]],.84)
   for(let i=0;i<6;i++){
-   const z=.681-.058*i,x=.151+.014*i,r=i===1?.038:.021
-   maxilla.sweep(bone,r,[[x*s,-.166,z],[s*(x+.003),i===1?-.264:-.203,z-.003],[s*(x-.013),i===1?-.363:-.241,z-.036]],.04)
-   mouth.sweep(0xdac597,r*.69,[[x*s,-.138,z-.186],[s*x,-.094,z-.165],[s*(x-.016),i===0?-.003:-.065,z-.176]],.04)
+   const z=.681-.058*i,x=.151+.014*i,r=i===1?.042:.024
+   const tip=i===1?(s<0?-.403:-.364):-.256-.027*cos(i*2+s)
+   maxilla.sweep(bone,r,[[x*s,-.166,z],[s*(x+.009),i===1?-.283:-.203,z+.004],[s*(x-.018),tip,z-.041]],.03)
+   mouth.sweep(0xdac597,r*.76,[[x*s,-.138,z-.186],[s*x,-.094,z-.165],[s*(x-.016),i===0?.016:-.056,z-.176]],.04)
   }
   for(let i=0;i<8;i++){
    const t=i/8
@@ -99,14 +142,14 @@ function visage(neck:T.Group,art:Art,high:boolean){
  for(const y of [.021,.096,.219])badge.band(brass,0,y,y>.12?-.02:0,y>.12?.412:.357,.008,.956)
  for(let i=-6;i<=6;i++){
   const a=i*.178
-  badge.mass(edge,.358*sin(a),.058,.351*cos(a),.009,.009,.011)
+  badge.append(new T.OctahedronGeometry(.011).translate(.358*sin(a),.058,.351*cos(a)),edge)
  }
  badge.mass(brass,0,.144,.363,.092,.091,.022)
  badge.mass(noir,0,.144,.38,.066,.066,.021)
  for(let i=0;i<6;i++)badge.mass(edge,.036*sin(i*tau/6),.144+.036*cos(i*tau/6),.401,.011,.011,.004)
  badge.mass(edge,0,.144,.405,.016,.016,.004)
- cap.finish();badge.finish();cranium.finish();maxilla.finish();mouth.finish();blood.finish();amber.finish()
- return {head,mandible,gore}
+ cap.finish();badge.finish();cranium.finish();maxilla.finish();mouth.finish();blood.finish();eyes.finish()
+ return {head,mandible,gore,chain,web,ears,stare}
 }
 
 function pupil(parent:T.Group,art:Art){
@@ -251,7 +294,8 @@ function limb(p:T.Group,art:Art,s:number,high:boolean){
   node.scale.y=v.length();node.quaternion.setFromUnitVectors(down,v.normalize())
  }
  const hip=V(),knee=V(),elbow=V(),shoulder=V()
- function pose(spine:T.Group,cycle:number,hunt:number,coil:number,crouch:number,tin:T.Group){
+ function pose(spine:T.Group,cycle:number,hunt:number,coil:number,crouch:number,tin:T.Group,reach:number,
+   draw=0,cut=0,fall=0){
   // One contact half-cycle and one recovery. Start and end a swing with zero lift.
   const t=(cycle+(s===1?.5:0))%1
   const lift=t<.5?0:sin(tau*(t-.5))**2
@@ -270,21 +314,30 @@ function limb(p:T.Group,art:Art,s:number,high:boolean){
    wrist.quaternion.copy(tin.quaternion)
    wrist.position.copy(socket).applyQuaternion(tin.quaternion).add(tin.position)
   }else{
-   wrist.position.set(-.872-.144*coil,shoulder.y-1.153+.25*hunt+.382*crouch,.17-foot*1.21+.53*crouch)
-   wrist.rotation.set(-.198-.96*crouch,-.159,-.21)
+   wrist.position.set(-.872-.144*coil+.396*reach,shoulder.y-1.153+.25*hunt+.382*crouch+.38*reach,
+    .17-foot*1.21+.53*crouch+.213*reach)
+   wrist.position.x+=.498*cut-.301*draw
+   wrist.position.y+=1.09*draw+.47*cut+.472*fall
+   wrist.position.z+=.646*cut+.328*draw
+   wrist.rotation.set(-.198-.96*crouch-.38*reach-1.72*draw-.923*cut,-.159+.69*reach+.28*cut,
+    -.21-.56*reach-.55*draw+.49*cut)
   }
   elbow.lerpVectors(shoulder,wrist.position,.513)
-  if(s>0)elbow.y-=.11
+  // Keep the forearm beneath the rim as the torso twists into a cut.
+  if(s>0){
+   elbow.y-=.11+.152*cut+.106*fall
+   elbow.z-=.243*cut+.109*fall
+  }
   elbow.x+=s*(.253+.068*coil);elbow.z-=.237+.211*coil
   point(upper,shoulder,elbow);point(lower,elbow,wrist.position)
  }
- return pose
+ return {pose,wrist}
 }
 
 export function usher(parent:T.Group,high:boolean,prefs:Prefs){
  const art=studio(high)
  const body=pivot(parent),spine=pivot(body,0,1.34,0),neck=pivot(body)
- const {head,mandible,gore}=visage(neck,art,high)
+ const {head,mandible,gore,chain,web,ears,stare}=visage(neck,art,high)
  const tin=hamper(body,art),orb=pupil(parent,art)
  const eye=orb.g
  const rim=new T.PointLight(0xff8238,4,4.7);body.add(rim)
@@ -300,7 +353,18 @@ export function usher(parent:T.Group,high:boolean,prefs:Prefs){
  chest.finish()
  const anchor=V()
  let cycle=0,hunt=0,carry=0,previous=0
+ let forms:ReturnType<typeof usherForms>|undefined
+ // Copy the ordinary pose once before any boss motion. Replaying a reveal,
+ // a hit or a return to the corridor must never accumulate joint offsets.
+ const rest={neck:V(),head:new T.Euler(),back:V(),lean:new T.Euler(),tin:V(),
+  chain:new T.Quaternion(),skull:new T.Quaternion(),jaw:0,stare:1,coil:0,crouch:0,reach:0}
+ function throatPose(){
+  const half=mandible.rotation.x*.5+.116
+  web.rotation.x=half-mandible.rotation.x
+  web.scale.set(1,sin(half),cos(half))
+ }
  function animate(t:number,dt:number,travel:number,d:number,windup:number,recoil:number,flying=false){
+  forms?.hide()
   const reduced=prefs.reduced
   const strain=dt>0?Math.min(travel/dt*.32,1):0
   hunt=T.MathUtils.damp(hunt,strain,6,dt)
@@ -310,7 +374,8 @@ export function usher(parent:T.Group,high:boolean,prefs:Prefs){
   const bite=(1-smooth(recoil,.05,.391))*crouch
   const coil=smooth(windup,0,.72)*(1-smooth(windup,.72,1))
   const snap=smooth(windup,.74,1)
-  carry=snap||Math.max(0,carry-dt*3.1)
+  // The duel samples poses with dt=0. Only live throws have follow-through.
+  carry=snap||(dt>0?Math.max(0,carry-dt*3.1):0)
   const sway=reduced?.14:1
   const breath=.026*sin(3.21*t)*sway
   const turn=beat*.064*hunt*sway
@@ -318,14 +383,39 @@ export function usher(parent:T.Group,high:boolean,prefs:Prefs){
   const shake=sin(39*t)*coil*sway
   const near=1-smooth(d,.96,1.8)
   const fold=near*.69
+  // Stop mid-stride to listen, then square up before the tin rises.
+  // Suppress secondary gestures during the dodge cue and in comfort modes.
+  const menace=prefs.mild?0:1,motion=reduced?0:menace
+  const phase=t%4.7
+  const listen=motion*smooth(phase,.36,.5)*(1-smooth(phase,1.31,1.74))
+    *(1-smooth(windup,0,.24))*(1-carry)*smooth(d,3.8,5.6)
+  // Contact resets recoil. Snap shut, hold the bite and peel the jaw back open.
+  const clamp=motion*crouch*smooth(recoil,0,.078)*(1-smooth(recoil,.19,.56))
+  const gape=menace*crouch*(1-clamp)
+  const reach=motion*crouch*(.54+.46*bite)
   spine.position.set(turn,1.355+breath-.294*crouch-.053*step*hunt,-.111-.537*crouch-fold)
   spine.rotation.set(bend,-turn*1.76+.18*coil,turn*.84+.061*coil)
   spine.updateMatrix()
   neck.position.set(-.036+turn*1.53-.081*coil,2.973+breath*1.6-1.11*crouch-.116*hunt-.043*bite,.288-.126*crouch+.067*bite-fold)
+  neck.position.x-=.137*listen
+  neck.position.z+=.132*clamp+.068*gape
   // Follow the visitor's eye line even when they stand still.
   const angle=Math.atan2(neck.position.y-1.64,Math.max(1.13,d-.22))
-  head.rotation.set(angle*.95+.118+.085*coil+breath,-turn*1.16,.091*beat*sway+.38*coil+.13*bite)
+  head.rotation.set(angle*.95+.118+.085*coil+breath-.105*gape+.057*clamp,
+   -turn*1.16+.09*listen,(.091*beat*sway)*(1-listen)+.38*coil+.13*bite+.56*listen-.16*clamp)
   mandible.rotation.x=.066+.032*sin(t*5)+.252*coil+crouch*(.2+.102*bite)
+    +.54*gape-.233*clamp+.18*listen+.28*motion*carry
+  throatPose()
+  web.visible=!prefs.mild
+  stare.scale.y=1+.38*gape+.25*coil-.52*listen-.26*clamp
+  for(let i=0;i<ears.length;i++){
+   const pin=motion*(.34*crouch+.22*coil)+listen*(i?.46:-.24)
+   ears[i].rotation.set(-pin,0,(i?-1:1)*(.684+pin))
+  }
+  // Cancel the skull's tilt so the broken chain hangs under gravity.
+  chain.quaternion.copy(head.quaternion).invert()
+  chain.rotateZ(motion*(.17*beat*hunt+.26*listen-.15*coil))
+  chain.rotateX(-.14-.32*crouch-motion*(.16*step*hunt+.28*clamp))
   gore.visible=!prefs.mild
   const drop=.66*crouch
   tin.g.position.set(.867+.136*coil,1.925+.08*beat+.093*hunt+.26*coil+.226*carry-drop,.751-.228*coil+.237*carry-.284*crouch-fold)
@@ -334,7 +424,12 @@ export function usher(parent:T.Group,high:boolean,prefs:Prefs){
    o.position.y=.314+.052*sin(3.35*t+i*1.51)*sway+.073*coil*cos(t*24+i)
    o.rotation.x=.13-.197*sin(i+t*2.35)*sway
   }
-  for(const pose of arms)pose(spine,cycle,hunt,coil,crouch,tin.g)
+  rest.neck.copy(neck.position);rest.head.copy(head.rotation)
+  rest.back.copy(spine.position);rest.lean.copy(spine.rotation);rest.tin.copy(tin.g.position)
+  rest.chain.copy(chain.quaternion);rest.skull.copy(head.quaternion)
+  rest.jaw=mandible.rotation.x;rest.stare=stare.scale.y
+  rest.coil=coil;rest.crouch=crouch;rest.reach=reach
+  for(const arm of arms)arm.pose(spine,cycle,hunt,coil,crouch,tin.g,reach)
   anchor.set(0,.387+windup*.137,0).applyQuaternion(tin.g.quaternion).add(tin.g.position)
   rim.position.set(.16,neck.position.y+.57,neck.position.z+1.29)
   rim.intensity=1.22+coil*1.23;rim.color.setHex(prefs.mild?0xffdda1:0xff9f68)
@@ -349,5 +444,38 @@ export function usher(parent:T.Group,high:boolean,prefs:Prefs){
   previous=cycle
   return contact
  }
- return {body,eye,animate}
+ function metamorph(stage:number,time:number,reveal:number,wind:number,strike:number,hit:number,death:number){
+  if(!forms&&stage===0)return
+  forms??=usherForms(art,high,prefs,head,arms[0].wrist,spine,neck)
+  const weight=stage===0?0:stage===1?smooth(reveal,0,.72):1
+  const amplitude=weight*(prefs.reduced?.29:prefs.mild?.66:1)
+  const fall=smooth(death,.04,.994)*weight
+  const draw=amplitude*Math.max(wind,strike>0?Math.max(0,1-strike*3):0)
+  const cut=amplitude*sin(PI*strike)**2,flinch=amplitude*hit
+  const wrench=amplitude*sin(PI*reveal)**2
+  const twist=.39*draw-.53*cut
+  spine.position.copy(rest.back)
+  spine.position.y-=.162*draw+(.59-.19*rest.crouch)*fall
+  spine.rotation.copy(rest.lean)
+  spine.rotation.x+=.24*cut-.12*draw-.17*flinch+.62*fall
+  spine.rotation.y+=twist
+  spine.rotation.z+=.167*flinch-.187*fall
+  spine.updateMatrix()
+  neck.position.copy(rest.neck)
+  neck.position.y-=.18*draw+.16*cut+(1.23-.39*rest.crouch)*fall+.109*wrench
+  neck.position.z+=.37*cut-.126*draw-.172*flinch+.37*fall
+  head.rotation.copy(rest.head)
+  head.rotation.x+=.17*draw-.107*cut-.29*flinch+.76*fall
+  head.rotation.y-=.66*twist
+  head.rotation.z+=.287*draw-.47*flinch+.29*wrench-.57*fall
+  mandible.rotation.x=rest.jaw+.23*draw+.47*cut+.24*flinch+.39*wrench+.24*fall
+  throatPose()
+  stare.scale.y=rest.stare*Math.max(.014,1+.28*draw-.67*flinch-fall)
+  chain.quaternion.copy(head.quaternion).invert().multiply(rest.skull).multiply(rest.chain)
+  tin.g.position.copy(rest.tin)
+  tin.g.position.y-=(.798-.15*rest.crouch)*fall
+  for(const arm of arms)arm.pose(spine,cycle,hunt,rest.coil,rest.crouch,tin.g,rest.reach,draw,cut,fall)
+  forms.pose(stage,time,reveal,draw,cut,flinch,fall)
+ }
+ return {body,eye,animate,metamorph}
 }

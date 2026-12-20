@@ -109,7 +109,7 @@ jobs:
             tests="theatre-interrupt-browser encore-browser threshold-browser chapters-browser"
           fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-gate ]]; then
-            tests="rome-gate-browser rome-cable-browser rome-club-browser encore-browser chapters-browser"
+            tests="rome-gate-browser rome-cable-browser rome-club-browser cinema-boss-browser encore-browser chapters-browser"
           fi
           for test in $tests; do
             node "scripts/test-$test.mjs" || result=1
@@ -130,5 +130,6 @@ jobs:
             IX_ENGINE=webkit LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a node scripts/test-rome-gate-browser.mjs || result=1
             IX_ENGINE=webkit LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a node scripts/test-rome-cable-browser.mjs || result=1
             IX_ENGINE=webkit LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a node scripts/test-rome-club-browser.mjs || result=1
+            IX_ENGINE=webkit LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a node scripts/test-cinema-boss-browser.mjs || result=1
           fi
           exit "$result"

@@ -198,7 +198,7 @@ export function run(host:HTMLElement,o:Options){
   root.classList.toggle('cr-concert',chapter===6&&!w.cinematic&&!!seenActions)
   seenActions?.forEach(({label,run})=>{
    const b=btn(options,'choice',label,run)
-   if(ui.dataset.rmGarage)touchRelease(b,run)
+   if(ui.dataset.rmGarage||ui.dataset.duel==='fight')touchRelease(b,run)
   })
   labelChoices()
   if(hadFocus)(options.querySelector('button')??canvas).focus({preventScroll:true})
@@ -447,6 +447,7 @@ export function run(host:HTMLElement,o:Options){
   finger=undefined
   if(state!=='play'||end.drag||Math.hypot(e.clientX-end.x,e.clientY-end.y)>(e.pointerType==='touch'?8:4))return
   if(end.signal>=0&&end.signal===w.gaze?.signal)activate()
+  else if(ui.dataset.duel==='fight')activate()
   else if(end.action&&end.action===w.actions?.[0]?.run)end.action()
  }
  canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(finger?.id===e.pointerId)finger=undefined}
@@ -495,7 +496,7 @@ export function run(host:HTMLElement,o:Options){
   if(!['KeyW','KeyS','KeyA','KeyD','KeyE','KeyF','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftRight','ShiftLeft','Space','KeyP'].includes(e.code))return
   e.preventDefault();e.stopPropagation()
   // Capture a tap even if both key events fall between rendered frames.
-  if(ui.hasAttribute('data-folio')&&['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(e.code)){
+  if((ui.hasAttribute('data-folio')||ui.dataset.duel==='fight')&&['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(e.code)){
    if(!e.repeat)pageStep+=e.code==='KeyA'||e.code==='ArrowLeft'?-1:1
    return
   }

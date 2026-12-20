@@ -5,7 +5,7 @@ export interface Frame {
   /** Foreground delta for media playback, independent of the physics step. */
   mediaDt?:number
   now?:number;pressedAt?:number
-  /** Discrete archive taps, independent of the continuous stick axis. */
+  /** Discrete archive turns or sideways dodges, independent of stick axes. */
   pageTurns?:number
   looking?:boolean
   /** camera forward / right, normalized components -1..1. positive yaw looks left (-Z default) */

@@ -269,6 +269,16 @@ for(let n=1;n<=17;n++){
  cinemaScores.add(createHash('sha256').update(track).digest('hex'))
 }
 assert.equal(cinemaScores.size,17)
+const negatives=new Set()
+for(let n=1;n<=22;n++){
+ const track=fs.readFileSync(dist+'audio/cine-xvii/'+String(n).padStart(2,'0')+'.mp3')
+ assert(track.length>600000&&track.length<900000)
+ assert.equal(track.toString('ascii',0,3),'ID3')
+ assert(track.subarray(0,2048).includes('Flavio Giorgio Guarini'))
+ negatives.add(createHash('sha256').update(track).digest('hex'))
+}
+assert.equal(negatives.size,22)
+assert.equal(fs.readFileSync(dist+'models/cinema-shotgun.glb').toString('ascii',0,4),'glTF')
 for(const suffix of ['-s','']){
  const maps=['tide/swell'+suffix,'finish/reflection'+suffix]
  for(const finish of ['ebony','alloy','cotton','hide']){

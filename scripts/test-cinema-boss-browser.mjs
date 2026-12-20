@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict'
+import {chromium,webkit} from 'playwright'
+import {slot} from '../src/lib/crossing/chapters.ts'
+import {trials,thresholds,hunts} from '../src/lib/crossing/cinema-duel.ts'
+import {doorZ} from '../src/lib/crossing/cinema-camera.ts'
+
+const site=process.argv[2]||'http://127.0.0.1:4321/camera-mia/'
+const still=process.env.IX_ENGINE==='webkit',engine=still?webkit:chromium
+const browser=await engine.launch({executablePath:still?undefined:process.env.CHROMIUM_PATH})
+const dir=process.env.CM_FRAME_DIR
+const problems=[],requests=new Set()
+try{
+ const sample=!!process.env.CM_GALLERY
+ const mobile=still||!sample||!!process.env.CM_PORTRAIT
+ const page=await browser.newPage({locale:'it-IT',serviceWorkers:'block',reducedMotion:still?'reduce':'no-preference',
+  isMobile:mobile,hasTouch:true,viewport:mobile?{width:390,height:844}:{width:1100,height:670}})
+ page.setDefaultTimeout(36000)
+ page.on('response',response=>{
+  const path=new URL(response.url()).pathname
+  if(!/cine-xvii|cinema-shotgun/.test(path))return
+  if(response.ok())requests.add(path.split('/').pop())
+  else problems.push(path+' '+response.status())
+ })
+ page.on('pageerror',e=>problems.push(e.message))
+ page.on('console',m=>{if(/GL_INVALID|WebGL: INVALID|Shader Error|context lost|VALIDATE_STATUS/i.test(m.text()))problems.push(m.text().slice(0,200))})
+ const photo=async name=>{
+  if(dir)await page.screenshot({path:dir+'/duel-'+engine.name()+'-'+name+'.jpg',type:'jpeg',quality:92})
+ }
+ const ids=sample?process.env.CM_GALLERY.split(',').map(Number):[0]
+ await page.addInitScript(({slot,mobile,z})=>{
+  window.album=[]
+  const start=AudioBufferSourceNode.prototype.start
+  AudioBufferSourceNode.prototype.start=function(...args){
+   if(this.loop&&this.loopEnd>30&&this.loopEnd<40)window.album.push(this.loopEnd)
+   return start.apply(this,args)
+  }
+  Object.defineProperty(navigator,'connection',{value:{saveData:true}})
+  localStorage.setItem('cm.graphics.1',mobile?'low':'cinematic')
+  if(!localStorage.getItem(slot))localStorage.setItem(slot,JSON.stringify({chapter:3,data:{cinema:1,z,seen:[5,9],voices:[]}}))
+ },{slot,mobile,z:doorZ(0)})
+ const retry=new URL('it/?cm-retry=1#domain-3',site).href
+ async function boot(){
+  if(page.url()===retry)await page.reload({waitUntil:'domcontentloaded'})
+  else await page.goto(retry,{waitUntil:'domcontentloaded'})
+  await page.locator('#card[open] .primary').click()
+ }
+ const saved=()=>page.evaluate(slot=>JSON.parse(localStorage.getItem(slot)).data,slot)
+ // Short strike frames require frame polling. Selector backoff can outlast the strike.
+ const beat=s=>page.waitForFunction(s=>document.querySelector('.cr-ui')?.dataset.beat===s,s)
+ const button=n=>page.locator('.cr-choices button').nth(n)
+ const use=page.locator('.cr-use.cr-live')
+ const check=async()=>{
+  const sizes=await page.locator('.cr-choices button').evaluateAll(buttons=>buttons.map(b=>{
+   const r=b.getBoundingClientRect()
+   return r.left>=0&&r.right<=innerWidth+.5&&r.bottom<=innerHeight+.5&&r.height>=42
+  }))
+  assert.deepEqual(sizes,[true,true,true])
+ }
+ await boot()
+ await use.filter({hasText:'Entra'}).waitFor()
+ await photo('usher')
+ if(sample){
+  for(const id of ids){
+   const boss=id>=17,cleared=boss?thresholds[id-17]:id
+   const defeated=boss?id-17:thresholds.filter(n=>n<=id).length
+   const z=doorZ(boss?cleared-1:id)
+   const seen=Array.from({length:cleared},(_,i)=>i)
+   await page.evaluate(({slot,data})=>localStorage.setItem(slot,JSON.stringify({chapter:3,data})),
+    {slot,data:{cinema:1,z,seen,cleared,defeated,duel:{room:id,round:0}}})
+   await boot()
+   await beat('intro')
+   if((boss||id%4===0)&&!still){await page.waitForTimeout(1020);await photo('intro-'+id)}
+   await beat('wind')
+   await check()
+   await photo('boss-'+id)
+   const title=boss?'Controllore':trials[id][0]
+   assert((await page.locator('.cr-objective').textContent()).includes(title))
+   await page.waitForFunction(()=>window.album.length>0)
+   assert(requests.has(String(id+1).padStart(2,'0')+'.mp3'))
+   assert(requests.has('cinema-shotgun.glb'))
+   assert.deepEqual(problems,[])
+   console.log('Frame',id,title,await page.evaluate(()=>window.album.at(-1)))
+  }
+ }else{
+  await use.tap()
+  await page.locator('.cr-screening').waitFor()
+  assert.equal(await page.getByText('Sfida',{exact:true}).count(),0)
+  await beat('intro')
+  assert.deepEqual((await saved()).duel,{room:0,round:0})
+  await beat('wind')
+  await check()
+  await photo('wind')
+  assert.equal(await page.locator('.cr-ui').getAttribute('data-target'),'1')
+  await page.waitForFunction(()=>window.album.length>0)
+  // An unopposed attack costs health, never a free stamp.
+  await beat('miss')
+  assert(!(await page.locator('.cr-hp').innerText()).includes('1200'))
+  assert.deepEqual((await saved()).seen,[5,9])
+  await beat('wind')
+  await page.keyboard.press('KeyP')
+  await page.locator('[data-scene="pause"] .cr-main').click()
+  if(still)await button(0).tap()
+  else await page.keyboard.press('ArrowLeft')
+  await beat('open')
+  await photo('counter')
+  await button(1).tap()
+  await page.waitForFunction(slot=>JSON.parse(localStorage.getItem(slot)).data.duel?.round===1,slot)
+  await boot()
+  await beat('wind')
+  if(still)await button(2).tap()
+  else await page.keyboard.press('KeyD')
+  await beat('open')
+  await page.keyboard.press('KeyE')
+  await page.waitForFunction(slot=>JSON.parse(localStorage.getItem(slot)).data.seen?.includes(0),slot)
+  assert.deepEqual((await saved()).seen,[5,9,0])
+  assert.equal((await saved()).duel,undefined)
+  await use.filter({hasText:'Torna'}).waitFor()
+  assert.equal((await saved()).cleared,1)
+  await photo('won')
+  assert(requests.has('01.mp3')&&requests.has('cinema-shotgun.glb'))
+  await use.tap()
+  await page.locator('.cr-objective').filter({hasText:'Timbri'}).waitFor()
+  assert.deepEqual((await saved()).seen,[5,9,0])
+  assert.deepEqual(problems,[])
+  // A reload between the last seal and the lobby cannot miss a gate.
+  const cleared=17,defeated=3,z=doorZ(16)
+  await page.evaluate(({slot,data})=>localStorage.setItem(slot,JSON.stringify({chapter:3,data})),
+    {slot,data:{cinema:1,z,seen:trials.map((_,i)=>i),cleared,defeated,duel:{room:20,round:5}}})
+  await boot()
+  await beat('wind')
+  assert.match(await page.locator('.cr-objective').innerText(),/Controllore.*IV/i)
+  for(const key of hunts[3][1].at(-1)){
+   await beat('wind')
+   assert.equal(await page.locator('.cr-ui').getAttribute('data-target'),String(1+'LPR'.indexOf(key)))
+   await button('LPR'.indexOf(key)).tap()
+   await page.waitForFunction(()=>document.querySelector('.cr-ui')?.dataset.locked==='yes',null,{timeout:2500})
+   await beat('strike')
+  }
+  await beat('open')
+  await photo('last')
+  await button(1).tap()
+  await page.waitForFunction(slot=>JSON.parse(localStorage.getItem(slot)).data.defeated===4,slot)
+  assert.equal((await saved()).duel,undefined)
+  assert(requests.has('21.mp3'))
+  assert.deepEqual(problems,[])
+  console.log('PASS · CINE duel, damage, pause, counter, reload, stamp and return',engine.name())
+ }
+}catch(error){
+ console.error(problems.slice(0,3))
+ throw error
+}finally{await browser.close()}
