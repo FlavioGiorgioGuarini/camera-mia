@@ -155,7 +155,7 @@ export async function create(w:World,raw?:{at?:number}){
  scene.background=new T.Color(0xffddaa)
  const saved=Number(raw?.at),detail=w.high&&!w.touch
  const finishMap=Number.isFinite(saved)?undefined:grain()
- const {route,distance,roads}=await bariMap(root,w.high,finishMap?mount=>bronzeFigure(mount,detail,finishMap):undefined,true)
+ const {route,distance,roads}=await bariMap(root,w.high,w.signal,finishMap?mount=>bronzeFigure(mount,detail,finishMap):undefined,true)
  const cars=traffic(w,roads)
  const {sky:canopy,wind}=sky(scene,root)
  c.far=2350;c.updateProjectionMatrix();w.cinematic=true

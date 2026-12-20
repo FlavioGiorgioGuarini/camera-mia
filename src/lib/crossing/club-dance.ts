@@ -248,7 +248,8 @@ export function dance(parent:T.Group,high:boolean,w:World){
   let timeout=window.setTimeout(close,18000)
   signal.addEventListener('abort',close,{once:true})
   try{
-   const url=base+'crossing/club/'+name+'.glb'
+   const file=name==='biped'&&!high?'biped-lite':name
+   const url=base+'crossing/club/'+file+'.glb'
    const r=await sceneFetch(url,{signal:controller.signal})
    if(!r.ok)throw Error(name+' '+r.status)
    const bytes=await readSceneGLB(r,controller.signal,()=>{

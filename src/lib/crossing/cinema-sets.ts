@@ -7,6 +7,7 @@ import {gateZ,thresholdZ,lobbyExit,side,doorZ,hinge,spans,backZ} from './cinema-
 import {puppet} from './cinema-puppet'
 import {dance} from './club-dance'
 import {entrySprite} from './club-preview.ts'
+import {sceneAsset} from './scene-fetch.ts'
 import {clubRig} from './club-rig'
 import * as T from 'three'
 import {festival,number,paint} from './cinema-films'
@@ -240,7 +241,7 @@ export function club(parent:T.Scene,high:boolean,prefs:World){
   async function original(){
     for(let i=0;i<2&&!closed;i++){
       try{
-        const full=prepare(await loader.loadAsync(base+'crossing/gianluca-dance.png'))
+        const full=prepare(await sceneAsset(loader,base+'crossing/gianluca-dance.png',prefs.signal))
         if(closed){full.dispose();return}
         full.offset.copy(atlas.offset)
         const old=atlas

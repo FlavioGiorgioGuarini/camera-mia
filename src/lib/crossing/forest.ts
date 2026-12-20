@@ -61,7 +61,7 @@ export function prime(high:boolean){
 }
 export const create=(w:World,resume?:any)=>assemble(w,resume)
 async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>):Promise<Level>{
-  const skin=await fetchSkin(siteBase,w.high).catch(e=>{prepared?.discard();throw e})
+  const skin=await fetchSkin(siteBase,w.high,w.signal).catch(e=>{prepared?.discard();throw e})
   const it=w.it,text=localize(w.lang,it)
   const root=group(w.scene),woods=group(root),road=group(root),atmosphere=group(root)
   const map=glowMap(),weather=haze(w,atmosphere,map)

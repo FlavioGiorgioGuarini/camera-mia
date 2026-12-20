@@ -45,7 +45,12 @@ const queue=[garage+'keypad-panel.glb',garage+'elevator.glb',audio,garage+'facto
 assert.deepEqual(playing.slice(0,4),queue)
 globalThis.innerWidth=440
 const phone=await capture(2,2)
+const floor=await capture(3,undefined,'ja')
+assert(floor.includes('crossing/club/biped-lite.glb'))
+assert(!floor.includes('crossing/club/biped.glb'))
+assert(bytes(floor.slice(0,5))<=14*1024*1024,'compact opening cast must fit the handoff budget')
 globalThis.innerWidth=1000
+assert((await capture(3)).includes('crossing/club/biped.glb'))
 assert.deepEqual(phone.slice(0,3),[queue[0],garage+'elevator-lite.glb',audio])
 assert(!phone.some(u=>/factory|hellcat|\/elevator\.glb/.test(u)))
 assert.deepEqual(room.slice(0,5),['crossing/store.mp3',...queue])
@@ -148,30 +153,44 @@ net.type='wifi'
  delete globalThis.window
  console.log('PASS · scene preload stops between a cancelled GET and pagehide')
 }
-{
- const {warmGame}=await import('../src/lib/crossing/game-preload.ts?case=mars-audio')
+for(const [chapter,files] of [
+ [0,['crossing/sea.mp3']],
+ [1,['crossing/forest.mp3','crossing/night/unwired.glb','crossing/night/grain.webp','crossing/night/slender-web.glb.gz']],
+ [2,['crossing/store.mp3','crossing/garage/keypad-panel.glb','crossing/garage/giudizio.mp3']],
+ [3,['crossing/gianluca-dance.png']],
+ [5,['crossing/fold.mp3']],
+ [6,['crossing/alien-voice.mp3','crossing/descent.mp3','guest/take1.mp3','guest/take2.mp3']],
+ [7,['crossing/repair.mp3','bari/bari.json']],
+ [8,['crossing/adriatic.mp3','crossing/oldtown.mp3']],
+ [9,['crossing/curtain.mp3']]
+]){
+ const {warmGame}=await import('../src/lib/crossing/game-preload.ts?case=opening-'+chapter)
  const owner=new AbortController(),player=new AbortController()
  const requests=[]
- globalThis.localStorage={getItem:k=>k==='cm.crossing.1'?JSON.stringify({chapter:6}):null}
+ const prefix=chapter?'/cast-'+chapter+'-en-':'/sea-en-'
+ globalThis.localStorage={getItem:k=>k==='cm.crossing.1'?JSON.stringify({chapter}):null}
  globalThis.fetch=async url=>{
   requests.push(url)
-  return new Response('body for '+url,{headers:{'Cache-Control':url.endsWith('.mp3')?'max-age=600':'no-store'}})
+  const cacheable=files.includes(url.slice(root.length))||url.includes(prefix)||url.endsWith('/nova.mp3')
+  return new Response('body for '+url,{headers:{'Cache-Control':cacheable?'max-age=600':'no-store'}})
  }
  try{
   await warmGame(owner.signal,'en')
-  const bank=requests.find(u=>u.includes('/cast-6-en-'))
-  assert(bank)
-  for(const url of [bank,...['crossing/alien-voice','crossing/descent','guest/take1','guest/take2'].map(n=>root+n+'.mp3')]){
+  const bank=requests.find(u=>u.includes(prefix))
+  assert(bank,prefix)
+  for(const url of [bank,...files.map(n=>root+n)]){
    assert(requests.includes(url),url)
    assert.equal(await (await sceneFetch(url,{signal:player.signal})).text(),'body for '+url)
    assert.equal(requests.filter(u=>u===url).length,1,url)
   }
-  const late=root+'crossing/nova.mp3'
-  await sceneFetch(late,{signal:player.signal})
-  assert.equal(requests.filter(u=>u===late).length,2,'later tracks use normal HTTP cache')
+  if(chapter===6){
+   const late=root+'crossing/nova.mp3'
+   await sceneFetch(late,{signal:player.signal})
+   assert.equal(requests.filter(u=>u===late).length,2,'later tracks use normal HTTP cache')
+  }
  }finally{owner.abort()}
- console.log('PASS · Mars cast, greeting, guests and descent handed off once')
 }
+console.log('PASS · one transfer for chapter voices, opening scores, cast, keypad and Bari map')
 hooks.deregister()
 console.log('PASS · Rome Factory, bytes ahead',bytes(playing.slice(0,3)),'· room and active chapter priorities, save-data, cellular')
 

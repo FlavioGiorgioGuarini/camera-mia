@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {base} from './base'
 import {isParking} from './park-maps.ts'
+import {rememberOak} from './oak.ts'
 
 // These maps belong to the whole visit, including the small 3D reader.
 // Do not dispose of a shared finish when changing the displayed object.
@@ -56,8 +57,10 @@ export function loadFinish(tex:T.Texture<ImageData|HTMLImageElement>,file:string
  }
  pending.add(retire)
  tex.addEventListener('dispose',release)
- maps.load(base+file+'.webp',image=>{
+ const url=base+file+'.webp'
+ maps.load(url,image=>{
   if(!pending.delete(retire))return
+  rememberOak(url,image)
   // Reallocate immutable storage while preserving every material reference.
   retire()
   tex.image=image;tex.needsUpdate=true

@@ -94,7 +94,7 @@ for(const high of [false,true]){
   // Stream the embedded rig twice to isolate list compaction from differences
   // in the source meshes. Unrelated bodies must not change pose or colour.
   const snapshot=part.instanceMatrix.array.slice(),colors=part.instanceColor.array.slice()
-  pending.get('biped.glb')(new Response(Uint8Array.from(atob(entryRig),c=>c.charCodeAt(0))))
+  pending.get(high?'biped.glb':'biped-lite.glb')(new Response(Uint8Array.from(atob(entryRig),c=>c.charCodeAt(0))))
   await new Promise(resolve=>setImmediate(resolve))
   const streamed=root.children.filter(o=>o.name===part.name)
   assert.equal(streamed.length,2)

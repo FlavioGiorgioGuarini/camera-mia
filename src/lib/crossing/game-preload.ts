@@ -37,7 +37,8 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
  const add=(...paths:string[])=>paths.forEach(path=>files.add(path))
  const tracks=(...songs:(string|undefined)[])=>songs.filter(Boolean).map(name=>'crossing/'+name+'.mp3')
  const audio=(...songs:(string|undefined)[])=>add(...tracks(...songs))
- const club=()=>add('crossing/gianluca-dance.png','crossing/hard-core-techno-380591.mp3','crossing/club/ob-lod.glb')
+ const club=['crossing/gianluca-dance.png','crossing/hard-core-techno-380591.mp3','crossing/club/ob-lod.glb']
+ const biped=lite?'biped-lite':'biped'
  const garage=()=>{
   add('crossing/garage/keypad-panel.glb','crossing/garage/'+(lite?'elevator-lite':'elevator')+'.glb')
   audio('garage-redline')
@@ -54,7 +55,7 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
  }else if(first===2){
   audio('sotto-la-dodicesima-arcata')
   if(area==='vault')add('crossing/rome-horse.glb','crossing/rome-encore.mp3')
-  club()
+  add(...club)
  }
  for(const id of order){
   const active=playing&&id===first
@@ -65,26 +66,28 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
    add(...paths)
    if(id===first)for(const path of paths)entry.add(path)
   }
-  if(!active&&id!==6)audio(voice.bank,voice.duet,voice.martian)
+  if(!active)opening(...tracks(voice.bank,voice.duet,voice.martian))
   switch(id){
-   case 0:audio('sea','wave');break
+   case 0:opening(...tracks('sea'));audio('wave');break
    case 1:
-    audio('forest','night/whisper','night/visitor','night/arrival')
+    opening(...tracks('forest','night/whisper','night/visitor','night/arrival'))
     if(!active)for(const file of ['unwired','dermis','pores','grain'])
-     add('crossing/night/'+file+(lite?'-lite':'')+(file==='unwired'?'.glb':'.webp'))
-    if(typeof DecompressionStream!=='undefined')add('crossing/night/slender-web.glb.gz')
+     opening('crossing/night/'+file+(lite?'-lite':'')+(file==='unwired'?'.glb':'.webp'))
+    if(typeof DecompressionStream!=='undefined')opening('crossing/night/slender-web.glb.gz')
     audio('drive','chase','rupture')
     break
    case 2:
-    if(!active)audio('store','garage/giudizio')
+    if(!active)opening(...tracks('store','garage/giudizio'))
     if(first!==2||shopping)garage()
+    if(shopping)opening('crossing/garage/keypad-panel.glb')
     audio('rome','sotto-la-dodicesima-arcata','legion-reply','escape')
     add('crossing/rome-horse.glb','crossing/rome-encore.mp3')
     break
    case 3:
     if(!active){
-     club()
-     if(first===2||first===3)add('crossing/club/biped.glb','crossing/club/mf-doom.glb')
+     opening(...club)
+     if(first===3&&lite)opening('crossing/club/biped-lite.glb')
+     else if(first===2||first===3)add('crossing/club/'+biped+'.glb','crossing/club/mf-doom.glb')
     }
     audio('cinema');break
    case 4:
@@ -93,17 +96,19 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
     opening('crossing/flight/godzilla.glb','crossing/flight/liberty.glb')
     add('crossing/flight/roar.wav')
     audio('flight/prison-song');break
-   case 5:audio('fold','white');break
+   case 5:opening(...tracks('fold','white'));break
    case 6:
-    if(!active)opening(...tracks(voice.bank,voice.duet,voice.martian))
     // On direct entry the score starts only after scene assembly.
     opening('crossing/descent.mp3')
     audio('temple','nova')
     if(!active)opening('guest/take1.mp3','guest/take2.mp3',...terrain)
     break
-   case 7:audio('repair');break
-   case 8:audio('adriatic','oldtown');add('bari/bari.json');break
-   case 9:audio('curtain',!voice.bank?chapterDub(9,'it')?.bank:undefined);break
+   case 7:
+    opening(...tracks('repair'))
+    if(first===7)opening('bari/bari.json',...tracks('adriatic'))
+    break
+   case 8:opening(...tracks('adriatic','oldtown'),'bari/bari.json');break
+   case 9:opening(...tracks('curtain',!voice.bank?chapterDub(9,'it')?.bank:undefined));break
   }
  }
  // Larger subsequent assets cannot delay the initial cue of another level.
@@ -111,9 +116,12 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
   if(id===2){
    garage()
    add('crossing/garage/bruno.glb')
+   if(shopping)entry.add('crossing/garage/bruno.glb')
   }
-  if(id===3&&!(playing&&first===3)){
-   for(const name of ['biped','mf-doom','glitched-skull','doom-eternal-slayer'])add('crossing/club/'+name+'.glb')
+  // The compact opening cast and music fit in 14 MiB. Let the two
+  // foreground workers stream the larger guests when the floor is visible.
+  if(id===3&&!(first===3&&(playing||lite))){
+   for(const name of [biped,'mf-doom','glitched-skull','doom-eternal-slayer'])add('crossing/club/'+name+'.glb')
    if(!lite)add('crossing/club/ob.glb')
   }
   if(id===6&&!(playing&&first===6))add('guest/shrk.glb','guest/dog.glb','orbit/booth106.glb')

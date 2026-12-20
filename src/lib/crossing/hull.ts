@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {studioOak} from '../oak.ts'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -8,11 +9,13 @@ export function hull(boat:T.Group,base:string,high:boolean){
  const V=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
  const pending:Promise<T.Texture|null>[]=[]
  function texture(layer:string,material='oak'){
-  const map=new T.Texture(),image=new Image()
+  const url=base+'materials/'+material+'-'+layer+'.webp'
+  const borrowed=studioOak(url)
+  const map=new T.Texture(),image=borrowed??new Image()
   let released=false,bitmap:ImageBitmap|undefined
   map.addEventListener('dispose',()=>{released=true;bitmap?.close()})
   pending.push(new Promise(resolve=>{
-   image.onerror=()=>{
+   const fallback=()=>{
     // Failed maps must not black out a hull or reverse its normals.
     if(!released&&typeof ImageData!=='undefined'){
      const neutral=new ImageData(1,1)
@@ -21,7 +24,7 @@ export function hull(boat:T.Group,base:string,high:boolean){
     }
     resolve(null)
    }
-   image.onload=async()=>{
+   const ready=async()=>{
     if(released)return resolve(null)
     // Decode off the upload path. ImageBitmap ignores Texture.flipY,
     // so the inversion belongs in the decode options, exactly once.
@@ -37,7 +40,12 @@ export function hull(boat:T.Group,base:string,high:boolean){
     map.flipY=!bitmap;map.needsUpdate=true
     resolve(map)
    }
-   image.src=base+'materials/'+material+'-'+layer+'.webp'
+   if(borrowed)void ready()
+   else{
+    image.onerror=fallback
+    image.onload=ready
+    image.src=url
+   }
   }))
   if(layer==='albedo')map.colorSpace=T.SRGBColorSpace
   map.wrapS=map.wrapT=T.RepeatWrapping

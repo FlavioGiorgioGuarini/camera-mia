@@ -31,7 +31,7 @@ function earthRepair(w:World){
 export async function create(w:World,resume?:{land?:boolean;earth?:boolean}){
  const {scene,camera:c}=w,t=copy(w.lang)
  const space=group(scene),town=group(scene),attic=group(space)
- const map=await bariMap(town,w.high)
+ const map=await bariMap(town,w.high,w.signal)
  const a=map.route[0],view=sky(scene,town),fog=scene.fog
  scene.fog=null;scene.background=new T.Color(0x030618)
  town.visible=false

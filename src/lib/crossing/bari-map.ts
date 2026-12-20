@@ -2,6 +2,7 @@ import * as T from 'three'
 import {BariLight,lightStreet} from './bari-light.ts'
 import {casements} from './theatre-casements.ts'
 import {sconces} from './theatre-sconces.ts'
+import {sceneFetch} from './scene-fetch.ts'
 
 // Geographic layer in public/bari/bari.json, © OpenStreetMap contributors (ODbL).
 // X east, Z south. Footprints use decimetres, route and elevations use metres.
@@ -1152,11 +1153,12 @@ function contains(points:T.Vector2[],x:number,z:number){
   return inside
 }
 
-export async function bariMap(root:T.Group,high:boolean,figure?:Figure,streetView=false){
+export async function bariMap(root:T.Group,high:boolean,signal=new AbortController().signal,figure?:Figure,streetView=false){
   const base=import.meta.env.BASE_URL
-  const response=await fetch(base+(base.endsWith('/')?'':'/')+'bari/bari.json')
+  const response=await sceneFetch(base+(base.endsWith('/')?'':'/')+'bari/bari.json',{signal,priority:'high'})
   if(!response.ok)throw new Error('Bari OSM '+response.status)
   const data:Data=await response.json()
+  signal.throwIfAborted()
   return buildBari(root,data,high,figure,streetView)
 }
 

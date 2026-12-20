@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mutations} from './forest-mutations.ts'
+import {sceneAsset} from './scene-fetch.ts'
 import type {Reach} from './forest-space'
 import type {NightmareFrame} from './forest-hunt'
 
@@ -11,15 +12,15 @@ type Load={model:T.Group,maps:(T.Texture|null)[]}
 type PoseState=Partial<Pick<NightmareFrame,'climb'|'dissolve'|'mode'|'tree'>> & {
  launch?:number;fall?:number;slam?:number;pounce?:number;rise?:number;glass?:boolean
 }
-export async function fetchSkin(base:string,high:boolean):Promise<Load>{
+export async function fetchSkin(base:string,high:boolean,signal?:AbortSignal):Promise<Load>{
  const folder=base+'crossing/night/',suffix=high?'':'-lite'
  const load=new GLTFLoader(),loader=new T.TextureLoader()
  // UVs are shared by both resolutions. A failed transfer must not
  // discard the other channels or upgrade a phone to the larger maps.
  async function channel(name:string){
   const file=folder+name
-  const t=await loader.loadAsync(file+suffix+'.webp').catch(()=>
-   high?loader.loadAsync(file+'-lite.webp').catch(()=>null):null)
+  const t=await sceneAsset(loader,file+suffix+'.webp',signal).catch(()=>
+   high&&!signal?.aborted?loader.loadAsync(file+'-lite.webp').catch(()=>null):null)
   if(t){
    t.flipY=false;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=2
    if(name==='dermis')t.colorSpace=T.SRGBColorSpace
@@ -27,7 +28,10 @@ export async function fetchSkin(base:string,high:boolean):Promise<Load>{
   return t
  }
  const [{scene:model},maps]=await Promise.all([
-  load.loadAsync(folder+'unwired'+suffix+'.glb').catch(()=>load.loadAsync(folder+'unwired'+(high?'-lite':'')+'.glb')),
+  sceneAsset(load,folder+'unwired'+suffix+'.glb',signal).catch(()=>{
+   signal?.throwIfAborted()
+   return load.loadAsync(folder+'unwired'+(high?'-lite':'')+'.glb')
+  }),
   Promise.all(['dermis','grain','pores'].map(channel))
  ])
  return {model,maps}
