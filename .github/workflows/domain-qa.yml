@@ -49,7 +49,7 @@ jobs:
           ./node_modules/.bin/playwright install firefox
           scripts/cm firefox
       - name: Install touch WebKit for studio and theatre transitions
-        if: endsWith(github.ref_name, '-handoff') || endsWith(github.ref_name, '-fragments') || endsWith(github.ref_name, '-macreturn') || endsWith(github.ref_name, '-overture') || endsWith(github.ref_name, '-interruption') || endsWith(github.ref_name, '-vault')
+        if: endsWith(github.ref_name, '-handoff') || endsWith(github.ref_name, '-fragments') || endsWith(github.ref_name, '-macreturn') || endsWith(github.ref_name, '-overture') || endsWith(github.ref_name, '-interruption') || endsWith(github.ref_name, '-vault') || endsWith(github.ref_name, '-gate')
         run: ./node_modules/.bin/playwright install --with-deps webkit
       - name: Check transitions, garage, HUD and chapter audio
         run: |
@@ -108,6 +108,9 @@ jobs:
             export ROME_BASELINE="rome.B3pI8q5d.js"
             tests="theatre-interrupt-browser encore-browser threshold-browser chapters-browser"
           fi
+          if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-gate ]]; then
+            tests="rome-gate-browser encore-browser chapters-browser"
+          fi
           for test in $tests; do
             node "scripts/test-$test.mjs" || result=1
           done
@@ -122,5 +125,8 @@ jobs:
           fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-interruption || "$GITHUB_REF_NAME" == codex/check-domain-*-vault ]]; then
             IX_ENGINE=webkit LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a node scripts/test-theatre-interrupt-browser.mjs || result=1
+          fi
+          if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-gate ]]; then
+            IX_ENGINE=webkit LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a node scripts/test-rome-gate-browser.mjs || result=1
           fi
           exit "$result"

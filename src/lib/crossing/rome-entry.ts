@@ -35,6 +35,8 @@ export function piazzaCamera(cam:PerspectiveCamera,p:Vector3,left:number){
 // Enter through the moving leaves, then ease onto the ramp before the first relic.
 export const releaseAt=10
 export const thresholdTime=5.2
+export const sealTime=1.65
+export const rampPitch=-.13
 export const unlock=(seconds:number)=>MathUtils.clamp((seconds-1.11)/2.31,0,1)
 export function crossingAt(seconds:number){
  return 3.86*smoothstep(seconds,0,1.84)+(releaseAt-3.86)*smoothstep(seconds,2.77,thresholdTime)
@@ -44,7 +46,8 @@ export function throughXII(cam:PerspectiveCamera,initial:Quaternion,t:number,d:n
  const sway=Math.sin(Math.PI*d/releaseAt)
  cam.position.set(97.5-d,floor+1.64-.13*sway+.023*Math.sin(d*3.4)*sway,.27*sway*Math.cos(d*.55))
  const look=smoothstep(t,1.91,3.98)
- target.set(92-9.36*look,1.62+.42*Math.cos(t*2.7)*(1-look)-1.12*look,0)
+ const lastY=floor+1.64+(97.5-releaseAt-82.64)*Math.tan(rampPitch)
+ target.set(92-9.36*look,1.62+.42*Math.cos(t*2.7)*(1-look)-1.12*look+(lastY-.5)*smoothstep(t,4.24,thresholdTime),0)
  cam.lookAt(target)
  cam.quaternion.slerp(initial,1-smoothstep(t,0,.93))
 }

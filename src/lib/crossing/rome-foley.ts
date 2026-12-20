@@ -1,4 +1,5 @@
 import type {World} from './api'
+type Cue=(at:number,hz:number,end:number,duration:number,level:number,pan:number,noise?:boolean)=>void
 
 // Dedicated effects bus. Gain follows the game's effects volume and pause ramp.
 export function vaultAudio(audio:World['audio']){
@@ -27,11 +28,12 @@ export function vaultAudio(audio:World['audio']){
    return o
   }
  }
- function latch(pan:number,low=false){
-  knock(1930,311,.18,.1,pan,0,true)
-  knock(low?193:342,111,.154,.086,pan,.009)
-  knock(919,762,.24,.032,pan,.024)
-  knock(3300,534,.22,.11,pan,.043,true)
+ const live:Cue=(at,hz,end,duration,level,pan,noise)=>knock(hz,end,duration,level,pan,at,noise)
+ function latch(pan:number,low=false,at=0,cue=live){
+  cue(at,1930,311,.18,.1,pan,true)
+  cue(at+.009,low?193:342,111,.154,.086,pan)
+  cue(at+.024,919,762,.24,.032,pan)
+  cue(at+.043,3300,534,.22,.11,pan,true)
  }
  function collect(index:number){
   const hz=146.83*2**([0,7,10,3,7,12,10,17,15,7,12,19][index]/12),pan=index%2?-.5:.5
@@ -69,11 +71,9 @@ export function vaultAudio(audio:World['audio']){
    }
   }
  }
- // The falling mortar, the resonant bronze and the last exhalation
- // are cued by the pose, not by a wall clock. Pausing holds the next cue.
- // Keep the grate, metal scrape and lunge on a single audio timeline, even
- // if the renderer misses a beat. Pause/skip cancels only this sequence.
- function wake(offset:number,mild:boolean){
+ // Schedule the whole shot on the audio thread. On resume only queue
+ // future transients, even if the pause cut through a multi-part sound.
+ function sequence(offset:number,write:(cue:Cue)=>void){
   if(!audio||audio.ctx.state!=='running')return
   const start=audio.ctx.currentTime-offset
   const scheduled:AudioScheduledSourceNode[]=[]
@@ -82,20 +82,25 @@ export function vaultAudio(audio:World['audio']){
    const source=knock(hz,end,duration,level,pan,at,noise,start)
    if(source)scheduled.push(source)
   }
-  const k=mild?.47:1
-  cue(.45,112,29,1.63,.127*k,-.24)
-  cue(.473,288,87,1.23,.16*k,.21,true)
-  cue(.49,2350,190,1.07,.043*k,-.32,true)
-  cue(1.36,285,128,.78,.062*k,-.32)
-  cue(1.396,651,637,1.18,.026*k,.22)
-  cue(1.36,920,3180,.6,.07*k,.14,true)
-  cue(2.87,58,38,1.27,.138*k,0)
-  cue(2.891,207,53,.71,.118*k,-.21)
-  cue(2.882,965,113,.94,.18*k,.19,true)
-  cue(2.998,203,114,1.84,.041*k,.02,true)
+  write(cue)
   return ()=>{
    for(const node of scheduled)if(sources.has(node))node.stop()
   }
+ }
+ function wake(offset:number,mild:boolean){
+  return sequence(offset,cue=>{
+   const k=mild?.47:1
+   cue(.45,112,29,1.63,.127*k,-.24)
+   cue(.473,288,87,1.23,.16*k,.21,true)
+   cue(.49,2350,190,1.07,.043*k,-.32,true)
+   cue(1.36,285,128,.78,.062*k,-.32)
+   cue(1.396,651,637,1.18,.026*k,.22)
+   cue(1.36,920,3180,.6,.07*k,.14,true)
+   cue(2.87,58,38,1.27,.138*k,0)
+   cue(2.891,207,53,.71,.118*k,-.21)
+   cue(2.882,965,113,.94,.18*k,.19,true)
+   cue(2.998,203,114,1.84,.041*k,.02,true)
+  })
  }
  function tread(left:boolean,range:number,bearing:number,mild:boolean){
   const v=(mild?.57:1)*Math.min(1,6/Math.max(1,range))
@@ -105,26 +110,23 @@ export function vaultAudio(audio:World['audio']){
   knock(left?515:658,492,.43,.021*v,pan,.05)
   knock(221,76,.47,.057*v,-.68*pan,.151,true)
  }
- // Cross each physical stop once even when the frame step changes.
- function threshold(from:number,to:number){
-  const hit=(at:number)=>from<at&&at<=to
-  for(const pan of [-.7,.7]){
-   const later=pan>0?.14:0
-   if(hit(1.29+later))latch(pan)
-   if(hit(1.596+later)){
-    knock(127,48,.84,.062,pan)
-    knock(523,162,1.08,.104,pan,0,true)
-    knock(287,248,.82,.014,pan,.09)
+ function threshold(offset:number){
+  return sequence(offset,cue=>{
+   for(const pan of [-.7,.7]){
+    const later=pan>0?.14:0
+    latch(pan,false,1.29+later,cue)
+    cue(1.596+later,127,48,.84,.062,pan)
+    cue(1.596+later,523,162,1.08,.104,pan,true)
+    cue(1.686+later,287,248,.82,.014,pan)
+    latch(pan,true,2.866+later,cue)
+    cue(2.866+later,93,39,.63,.057,pan)
+    cue(2.958+later,278,71,.52,.094,-pan,true)
    }
-   if(hit(2.866+later)){
-    latch(pan,true);knock(93,39,.63,.057,pan)
-    knock(278,71,.52,.094,-pan,.092,true)
+   for(const [i,t] of [.37,.86,1.36,3.27,3.74,4.2,4.67].entries()){
+    cue(t,206,65,.19,.037,i%2?.13:-.13)
+    cue(t+.016,860,104,.28,.044,i%2?.15:-.15,true)
    }
-  }
-  for(const [i,t] of [.37,.86,1.36,3.27,3.74,4.2,4.67].entries())if(hit(t)){
-   knock(206,65,.19,.037,i%2?.13:-.13)
-   knock(860,104,.28,.044,i%2?.15:-.15,.016,true)
-  }
+  })
  }
  return {threshold,latch,collect,travel,wake,tread,dispose(){for(const src of sources)src.stop();sources.clear()}}
 }

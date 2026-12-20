@@ -19,6 +19,8 @@ const art=await import('../src/lib/crossing/rome-art.ts')
 const {hypogeum}=await import('../src/lib/crossing/rome-hypogeum.ts')
 const {vigil}=await import('../src/lib/crossing/rome-vigil.ts')
 const {vaultAudio}=await import('../src/lib/crossing/rome-foley.ts')
+const {shotClock}=await import('../src/lib/crossing/rome-clock.ts')
+const {thresholdTime,sealTime}=await import('../src/lib/crossing/rome-entry.ts')
 hooks.deregister()
 const {passage,shards,Art,along}=art
 
@@ -215,6 +217,31 @@ for(const reduced of [false,true]){
  while(!step.done)step=build.next()
  const guard=step.value
  const frame=(now,skip=false)=>({now,skip,time:.05,dt:.05,mediaDt:.25})
+ // Gate leaves, footsteps and bolts share a single timeline. Freeze
+ // between two layers of the left bolt and keep the pending right bolt.
+ const entry=shotClock(ctx)
+ entry.start(frame(1000),sfx.threshold)
+ const cues=events.map(x=>Math.round((x.at-10)*1000)).sort((a,b)=>a-b)
+ assert.equal(cues.length,40)
+ assert.equal(cues[0],370)
+ assert.equal(cues.at(-1),4686)
+ assert.equal(entry.read(frame(2200)),1.2)
+ ctx.currentTime=11.3
+ if(reduced)ctx.state='suspended'
+ entry.pause(reduced?9100:2300)
+ assert(events.every(n=>n.stopAt===0))
+ ctx.currentTime=72;ctx.state='running'
+ entry.resume(100000);entry.resume(100000)
+ const pending=events.slice(40).map(x=>Math.round((x.at-72)*1000)).sort((a,b)=>a-b)
+ assert.deepEqual(pending,cues.filter(at=>at>1300).map(at=>at-1300))
+ assert(entry.read(frame(103899))<thresholdTime)
+ assert.equal(entry.read(frame(103900)),thresholdTime)
+ assert(Math.abs(entry.read(frame(105550))-thresholdTime-sealTime)<1e-8)
+ entry.finish()
+ entry.start(frame(106000),sfx.threshold)
+ entry.finish(true)
+ assert(events.slice(-40).every(n=>n.stopAt===0))
+ events.length=0;ctx.currentTime=10
  guard.begin(frame(3000))
  guard.awaken(frame(3000))
  assert.deepEqual(events.map(x=>Math.round((x.at-10)*1000)),[450,473,490,1360,1396,1360,2870,2891,2882,2998])
@@ -245,3 +272,11 @@ for(const reduced of [false,true]){
  sfx.dispose()
 }
 console.log('PASS · legion wake occupies 4.2 active seconds, independent of frame rate, sound output and pause')
+for(const hz of [2,5,10,20,30,60,120]){
+ const silent=shotClock()
+ silent.start({now:200})
+ let frames=0
+ while(frames<1000&&silent.read({now:200+frames*1000/hz,dt:Math.min(.05,1/hz)})<thresholdTime)frames++
+ assert(frames/hz>=thresholdTime&&frames/hz<=thresholdTime+1/hz)
+}
+console.log('PASS · XII gate, 40 sound layers, delayed interruption, skip and silent 2–120 Hz')

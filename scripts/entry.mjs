@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {piazzaCamera,stepOff,revealAt,releaseAt,thresholdTime,crossingAt,throughXII,unlock} from '../src/lib/crossing/rome-entry.ts'
+import {piazzaCamera,stepOff,revealAt,releaseAt,rampPitch,thresholdTime,crossingAt,throughXII,unlock} from '../src/lib/crossing/rome-entry.ts'
 import {flightFromXII} from '../src/lib/crossing/rome-flock.ts'
 import {porta} from '../src/lib/crossing/rome-gate.ts'
 
@@ -84,5 +84,10 @@ for(const rate of [30,60,120]){
  }
  assert.equal(prev,releaseAt)
  assert.ok(prev<16)
+ const floor=-8*(releaseAt-8.5)/Math.hypot(30,8)
+ throughXII(cam,start,thresholdTime,releaseAt,floor)
+ assert(cam.position.distanceTo(new T.Vector3(87.5,1.64+floor,0))<1e-8)
+ const controller=new T.Quaternion().setFromEuler(new T.Euler(rampPitch,Math.PI/2,0,'YXZ'))
+ assert(cam.quaternion.angleTo(controller)<1e-6,'the first walking frame must not snap the pitch')
 }
 console.log('PASS Roma XII · gate clearance and reset, flock, 5 camera aspects, 30/60/120 Hz')

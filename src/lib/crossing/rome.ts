@@ -10,7 +10,8 @@ import {overdrive} from './rome-overdrive'
 import {scoreFor} from './rome-drift'
 import {speedCap} from './rome-line'
 import {roadWater} from './rome-water'
-import {crossingAt,releaseAt,throughXII,thresholdTime,unlock} from './rome-entry'
+import {crossingAt,rampPitch,releaseAt,sealTime,throughXII,thresholdTime,unlock} from './rome-entry'
+import {shotClock} from './rome-clock'
 import {portion} from './staging'
 import {vigil} from './rome-vigil'
 import {nightShop} from './rome-checkout'
@@ -135,6 +136,7 @@ export const create:Factory=(w,raw)=>{
   ruins.visible=roads.visible=false
   const reply=retort(w)
   let threshold=-1,closeTime=0
+  const entry=shotClock(w.audio?.ctx)
   const glance=new T.Quaternion()
   let vault:Built<ReturnType<typeof amphitheatre>>|undefined
   let updateCity:Built<ReturnType<typeof city>>|undefined
@@ -142,7 +144,7 @@ export const create:Factory=(w,raw)=>{
   let guard:Built<ReturnType<typeof vigil>>|undefined
   let line:ReturnType<typeof rigLine>
   let guest:ReturnType<typeof witness>|undefined
-  let arrival=0,spokenTime=-1,gateRequested=false,finished=false
+  let arrival=-1,spokenTime=-1,gateRequested=false,finished=false
   const exit=vec(-149,15,0)
   const sun=new T.DirectionalLight(0xffcbae,1.22),fill=new T.HemisphereLight(0x9abde4,0x684239,1.25)
   sun.position.set(1,1.95,-1.7)
@@ -152,6 +154,7 @@ export const create:Factory=(w,raw)=>{
   const accent=new T.PointLight(0xff1a07,0,4.6,1.8)
   scene.add(sun,fill,glow,warning,accent)
   const vaultSky=new T.Color(0x160f11)
+  const vaultLamp=new T.Color(0xff6318)
   const sky=new T.Color(0x3e5264),fog=new T.FogExp2(sky,high?.008:.013)
   scene.background=sky;scene.fog=fog
   const beacons=gates.map((d,i)=>{
@@ -427,13 +430,14 @@ export const create:Factory=(w,raw)=>{
     if(parked){
       if(!vault){w.hud(text.colosseum+' · XII',district(street.size));return}
       gateRequested ||= f.pressed
-      const step=f.mediaDt??f.dt
-      arrival+=step
       if(!finished){
+        if(arrival<0)entry.start(f)
+        arrival=entry.read(f)
         if(spokenTime<0&&guest?.ready()&&arrival>.43){
           spokenTime=0
+          entry.start(f)
           w.line('witness',3.24)
-        }else if(spokenTime>=0)spokenTime+=step
+        }else if(spokenTime>=0)spokenTime=arrival
         if(spokenTime>=0&&spokenTime<3.32&&!f.skip){
           if(!w.reduced){
             w.cinematic=true
@@ -449,7 +453,8 @@ export const create:Factory=(w,raw)=>{
           w.hud(text.colosseum+' · XII',district(street.size),gateRequested?'…':text.open)
           return
         }
-        if(f.skip&&spokenTime>=0)w.line('',0)
+        if(spokenTime>=0)w.line('',0)
+        entry.finish()
         finished=true
         w.cinematic=false
         w.camera.position.copy(pos);w.camera.position.y+=w.eye
@@ -459,6 +464,7 @@ export const create:Factory=(w,raw)=>{
       if(gateRequested){
         glance.copy(w.camera.quaternion)
         w.cinematic=true;threshold=0
+        if(!f.skip&&!w.reduced)entry.start(f,sound.threshold)
         w.hud(text.colosseum+' · XII')
         cross(f)
       }
@@ -490,26 +496,28 @@ export const create:Factory=(w,raw)=>{
     }
   }
   function cross(f:Frame){
-    const was=threshold
-    threshold+=f.dt
     if(!f.skip&&!w.reduced){
+      threshold=entry.read(f)
       const d=crossingAt(threshold)
       throughXII(w.camera,glance,threshold,d,passage.point(d).y)
       vault!.open(unlock(threshold))
-      sound.threshold(was,threshold)
+      // The street and parked car are behind the sealed section of the ramp.
+      if(d>=8.9)roads.visible=false
       if(threshold<thresholdTime)return
     }
     // A skip, a reduced-motion visit and the full scene share the same save.
     enter('vault',releaseAt)
-    w.pitch=-.13
-    if(!f.skip&&!w.reduced){vault!.open(1);closeTime=1.65}
-    else sound.latch(0,true)
+    w.pitch=rampPitch
+    if(!f.skip&&!w.reduced)closeTime=sealTime
+    else {entry.finish(true);sound.latch(0,true)}
+    // Restore the walking HUD on the handoff frame without reusing the tap.
+    vaultTick({...f,dt:0,pressed:false})
   }
   function vaultTick(f:Frame){
     if(closeTime>0){
-      closeTime=Math.max(0,closeTime-f.dt)
-      vault!.open(closeTime/1.65)
-      if(closeTime===0)sound.latch(.35,true)
+      closeTime=Math.max(0,thresholdTime+sealTime-entry.read(f))
+      vault!.open(closeTime/sealTime)
+      if(closeTime===0){entry.finish();sound.latch(.35,true)}
     }
     if(!count&&closeTime<=.25&&cameo.tick(f))return
     const watcher=guard!,{fragment}=vault!
@@ -599,7 +607,9 @@ export const create:Factory=(w,raw)=>{
       w.hud(text.roof,ar(yaw(pos,exit)-w.yaw)+' '+text.door+' · '+Math.ceil(d)+' '+text.meter,d<2.66?text.enter:'')
       if(d<2.66&&f.pressed){w.sound('click');w.done()}
     }
-    const cave=area==='vault'&&pos.y< -.5
+    // At the handoff the camera is inside the lining but only 39 cm down.
+    // Use the tunnel light from the first covered metre, including Continue.
+    const cave=area==='vault'&&(pos.y< -.5||s>=8.9&&s<=shards[0])
     w.beam=area==='store'?shopBeam:area==='vault'?42:parked&&area==='street'?12:undefined
     sun.intensity=area==='store'&&!roads.visible||cave?0:1.28
     fill.intensity=area==='store'?1.41:cave?.46:1.13
@@ -623,7 +633,7 @@ export const create:Factory=(w,raw)=>{
       if(parked){glow.intensity=24;glow.position.set(94.6,3.54,-1.69)}
       glow.color.setHex(0xff9a51)
     }else{
-      glow.color.setHex(0xff6318)
+      glow.color.copy(vaultLamp)
       glow.position.copy(area==='roof'?exit:lamp);glow.position.y+=cave?2.22:4.12
     }
     if(threshold>=0){
@@ -639,7 +649,7 @@ export const create:Factory=(w,raw)=>{
         const fade=T.MathUtils.smoothstep(threshold,4.24,thresholdTime)
         const end=passage.point(releaseAt);end.y+=2.22
         glow.position.lerp(end,fade)
-        glow.color.setRGB(1,.37-.245*fade,.093*(1-fade))
+        glow.color.lerp(vaultLamp,fade)
       }
     }
     if(flight){
@@ -697,13 +707,14 @@ export const create:Factory=(w,raw)=>{
     else{
       guard?.beforeRender()
       // Include the forced turn towards the pursuer in this frame's view.
-      vault?.sightlines(w.camera,area==='vault'&&!flight?s:0)
+      vault?.sightlines(w.camera,threshold>=0?crossingAt(threshold):area==='vault'&&!flight?s:0)
     }
-  },resume(now){guard?.resumeWake(now);cameo.resume()},pause(){
-    guard?.pauseWake(performance.now())
+  },resume(now){entry.resume(now);guard?.resumeWake(now);cameo.resume()},pause(){
+    const now=performance.now()
+    entry.pause(now);guard?.pauseWake(now)
     cameo.pause();reply.pause();till?.pause();lift?.pause();ride?.pause();score?.pause()
   },dispose(){
-    cameo.dispose();cancelScore();guest?.dispose();first.return();backlog.return()
+    entry.finish(true);cameo.dispose();cancelScore();guest?.dispose();first.return();backlog.return()
     loading(false);reply.dispose();lift?.dispose();water.dispose();till?.dispose();sound.dispose();ride?.dispose();car?.dispose();score?.dispose()
   }}
 }

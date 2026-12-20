@@ -5,6 +5,7 @@ import {chase,ease,emergence,riseDuration} from './rome-pursuit'
 import {along,passage,rung,shards,prng,yaw,vec,type Art} from './rome-art'
 import type {World,Frame} from './api'
 import type {vaultAudio} from './rome-foley'
+import {shotClock} from './rome-clock'
 
 type Names={firstBone:string;wake:string;back:string;ahead:string;flee:string}
 
@@ -71,7 +72,7 @@ export function* vigil(w:World,base:T.Group,a:Art,sound:ReturnType<typeof vaultA
  const shadow=new T.Group();base.add(shadow)
  a.put(shadow,'pool',0x090507,0,0,0,3.8,1,3.15,0,'shade')
  let runner=chase(0),time=-1,glance=0,at=0,stepAt=0,lead=0
- let origin:number|undefined,audioOrigin:number|undefined,stopWake:(()=>void)|undefined
+ const shot=shotClock(w.audio?.ctx)
  const {camera}=w
  const target=vec(),portrait=vec()
  let taunting=false
@@ -81,7 +82,7 @@ export function* vigil(w:World,base:T.Group,a:Art,sound:ReturnType<typeof vaultA
   // The vault can finish streaming while the player is already in the
   // lift, the showroom or the workbench. Only clear the guard's choices.
   if(w.actions===check||w.actions===resume)w.actions=undefined
-  stopWake?.();stopWake=undefined;origin=audioOrigin=undefined
+  shot.finish(true)
   glance=0;time=-1;taunting=false
   rig.visible=shadow.visible=false
   rim.intensity=0
@@ -108,33 +109,18 @@ export function* vigil(w:World,base:T.Group,a:Art,sound:ReturnType<typeof vaultA
   boss.animate(poseTime,stride,awaken,reach,w.mild,w.reduced)
   animate(poseTime,awaken,reach,w.mild,w.reduced,speech,timbre)
  }
- // Locked camera time is independent of the capped movement step. Only
- // foreground time counts, including the part of a frame before pause.
- function resumeWake(now:number){
-  if(time<0||origin!==undefined)return
-  origin=now-time*1000
-  const ctx=w.audio?.ctx
-  audioOrigin=ctx?.state==='running'?ctx.currentTime-time:undefined
-  stopWake=sound.wake(time,w.mild)
- }
- function pauseWake(now:number){
-  if(origin===undefined)return
-  const ctx=w.audio?.ctx
-  const stop=audioOrigin!==undefined&&ctx&&ctx.state!=='running'?ctx.currentTime-audioOrigin:Infinity
-  time=Math.max(time,Math.min(stop,(now-origin)*.001))
-  stopWake?.();stopWake=undefined;origin=audioOrigin=undefined
- }
+ const {pause:pauseWake,resume:resumeWake}=shot
  function begin(f:Frame){
   time=0;w.cinematic=true
   w.hud(text.firstBone,'');w.line('legion',3.3)
-  resumeWake(f.now??performance.now())
+  shot.start(f,offset=>sound.wake(offset,w.mild))
  }
  function awaken(f:Frame){
-  if(origin===undefined)return
-  time=f.now===undefined?time+(f.mediaDt??f.dt):Math.max(time,(f.now-origin)*.001)
+  if(time<0)return
+  time=shot.read(f)
   if(f.skip||time>=riseDuration){
    if(f.skip)w.line('',0)
-   else stopWake=undefined // Let the last impact decay into the chase.
+   shot.finish(f.skip) // Let the last impact decay into the chase.
    start(8.72);lead=1.22
    pose(f,8.72,0,0,1,0)
    w.cinematic=false;w.say(text.flee,2.28)
