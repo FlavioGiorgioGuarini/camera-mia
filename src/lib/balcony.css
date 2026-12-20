@@ -30,3 +30,17 @@
  #sill:has([data-balcony]){gap:4px;inset-inline:6px;bottom:72px}
  #sill:has([data-balcony]) button{padding-inline:7px;min-width:0;max-width:23%;font-size:11px}
 }
+#balcony [hidden]{display:none}
+#balcony .bite-options button{font:inherit;padding:5px 13px}
+#balcony .bite-options button[aria-pressed=true]{border:2px solid #78ffc1;text-decoration:underline}
+#balcony .bite-track{position:relative;width:min(78vw,265px);height:12px;border:1px solid white;border-radius:8px;
+ background:linear-gradient(to right,#071517ed var(--open),#78ffc1 var(--open) var(--close),#071517ed var(--close))}
+#balcony .bite-track em{position:absolute;width:4px;height:22px;border-radius:4px;background:white;box-shadow:0 0 0 2px #071517;transform:translateX(-50%)}
+#balcony[data-bite=ready] [data-cast]{outline:3px double white;outline-offset:3px}
+#balcony[data-bite] output{background:#071517e8;padding:3px 14px;border-radius:16px}
+#balcony[data-stars]::after{content:'';position:fixed;top:6%;left:29%;background:white;width:3px;height:3px;border-radius:50%;
+ filter:drop-shadow(0 0 4px #a5e8ff);box-shadow:5px 16px white,10px 32px white,12px 47px white,5px 60px white,-8px 63px white,-20px 56px white,-23px 42px white,-14px 47px white}
+@media(max-height:500px){
+ #balcony .bite-options{order:1}
+ #balcony:has(.bite-options:not([hidden])) i,#balcony[data-bite] i{display:none}
+}

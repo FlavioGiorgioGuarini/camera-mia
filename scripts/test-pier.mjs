@@ -25,7 +25,38 @@ function fixture(lite,reduced=false){
  return {scene,eye,frame,rig,ocean,water,base,line,bob,read}
 }
 const {spinning}=await import('../src/lib/spinning.ts')
-const {names}=await import('../src/lib/landing.ts')
+const {names,fishId,emptyHook}=await import('../src/lib/landing.ts')
+const {bite,words}=await import('../src/lib/bite.ts')
+assert.equal(Object.keys(words).length,14)
+for(const labels of Object.values(words))assert.equal(labels.length,7)
+for(const [assist,frames,result] of [[false,8,'early'],[false,36,'hit'],[false,51,'late'],[true,51,'hit']]){
+ const attempt=bite(assist)
+ for(let i=0;i<frames;i++)attempt.step(.05)
+ const at=attempt.position
+ attempt.step(0)
+ assert.equal(at,attempt.position)
+ assert.equal(at>=attempt.start&&at<=attempt.stop,result==='hit')
+ attempt.pull();attempt.step(1);attempt.pull()
+ assert.equal(attempt.result,result)
+ assert.equal(at,attempt.position)
+}
+const lost=bite(false)
+for(let i=0;i<100;i++)lost.step(.05)
+assert.equal(lost.result,'late')
+assert(fishId>=names.length&&emptyHook>fishId)
+const {floatWake}=await import('../src/lib/horizon.ts')
+for(const reduced of [true,false]){
+ const {frame,base,rig}=fixture(true,reduced)
+ rig.target();rig.paint(3.45,fishId,0,1)
+ const bream=base.getObjectByName('silver-bream'),tail=bream.children[0]
+ assert(bream.visible)
+ frame.userData.seaTime=.1;rig.paint(3.45,fishId,0,1)
+ assert.equal(tail.rotation.x===0,reduced)
+ rig.target();rig.paint(extraction+.35,emptyHook,0,1)
+ assert(!bream.visible&&base.getObjectByName('empty-hook').visible)
+ assert.equal(floatWake(frame).w>0,!reduced)
+}
+console.log('PASS · 14 languages, early, hit, late, timeout, assist, duplicate pull, fish, hook, ripple')
 assert.equal(names.length,6)
 assert.equal(contact,1.12)
 assert.equal(extraction,1.96)

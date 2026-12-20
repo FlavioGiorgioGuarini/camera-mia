@@ -86,7 +86,7 @@ export function workshop(light=false,fitted=false){
   g.computeVertexNormals()
   put(g,0x39464d,0,0,0,0,0,a)
  }
- return {box,shaft,disc,hoop,finish,vane}
+ return {box,shaft,disc,hoop,finish,vane,put}
 }
 
 const iron=0x203036,zinc=0xd4e1df,black=0x10161b,emerald=0x32eca6,green=0x075546,gold=0xd9bf78
@@ -145,11 +145,40 @@ export function terrace(parent:T.Group,lite:boolean){
  return mesh
 }
 export const names=['CPU','DDR5 RAM','NVIDIA GPU','Flipper Zero','Flipper One','WiFi Pineapple'] as const
+export const fishId=6,emptyHook=7
 export function catchModel(parent:T.Group,index:number){
  const item=new T.Group()
  parent.add(item)
  item.name=names[index]
  const {box,disc,shaft,hoop,finish}=workshop(false,true),rotors:T.Object3D[]=[]
+ if(index===fishId||index===emptyHook){
+  const live=index===fishId
+  item.name=live?'silver-bream':'empty-hook'
+  const w=workshop()
+  w.hoop(zinc,0,.4,0,.022,.008)
+  w.shaft(zinc,[0,.385,0],[0,.275,0],.009)
+  w.put(new T.TorusGeometry(.049,.009,6,24,Math.PI),zinc,.049,.275,0,0,0,Math.PI)
+  w.shaft(zinc,[.098,.275,0],[.09,.314,0],.009,0)
+  if(live){
+   // Nose up, silver belly and a blue-green back. Forked tail swings
+   // about the peduncle independently of the line and inspection angle.
+   w.put(new T.SphereGeometry(1,28,18).scale(.155,.31,.085),0x92cddb,.05,-.036,0)
+   w.put(new T.SphereGeometry(1,24,14).scale(.084,.25,.057),0x146e85,-.042,-.067,0)
+   w.shaft(0x1d7f88,[-.064,.075,0],[-.186,-.154,0],.019,.051)
+   w.shaft(0x3e8792,[.048,-.26,0],[.045,-.378,0],.083,.035)
+   for(const sign of [-1,1]){
+    w.disc(gold,.078,.164,sign*.064,.032,.012)
+    w.disc(black,.078,.167,sign*.072,.019,.008)
+    w.shaft(0x498996,[.057,.045,sign*.083],[.129,-.094,sign*.126],.032,.004)
+   }
+   const fin=workshop()
+   for(const sign of [-1,1])fin.shaft(0xf3ae58,[0,0,0],[.144*sign,-.116,0],.05,.006)
+   const tail=fin.finish(item,.13)
+   tail.position.set(.045,-.36,0);rotors.push(tail)
+  }
+  w.finish(item,.29,.26)
+  return {item,rotors}
+ }
  const screws=(x:number,y:number,z:number)=>{for(const a of [-x,x])for(const b of [-y,y]){
   disc(zinc,a,b,z,.011,.008);box(iron,a,b,z+Math.sign(z)*.004,.014,.003,.002,0,.51)
  }}

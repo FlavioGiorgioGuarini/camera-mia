@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {catchModel,workshop} from './landing'
+import {catchModel,workshop,fishId,emptyHook} from './landing'
 import {floatWake,floatSite,tide} from './horizon'
 import {contact,extraction,spray} from './sea-spray'
 
@@ -173,7 +173,8 @@ export function tackle(scene:T.Scene,eye:T.PerspectiveCamera,frame:T.Group,reduc
    end.set(0,.176,0);bobber.localToWorld(end)
   }
   if(!idle&&!reduced&&paid===1){
-   wake.set(u,z,impact,(1-.48*smoothstep(impact,.17,.76))*(1-smoothstep(impact,1.04,1.94)))
+   if(index===emptyHook&&haul>0)wake.set(u,z,t-extraction,1-haul)
+   else wake.set(u,z,impact,(1-.48*smoothstep(impact,.17,.76))*(1-smoothstep(impact,1.04,1.94)))
   }
   for(const entry of models.values())entry.item.visible=false
   const dt=Math.max(0,Math.min(.075,phase-previous));previous=phase
@@ -193,8 +194,11 @@ export function tackle(scene:T.Scene,eye:T.PerspectiveCamera,frame:T.Group,reduc
    dragSpin=reduced?spin:T.MathUtils.damp(dragSpin,spin,17,dt)
    item.rotateY(dragSpin+(reduced?0:(1-haul)*PI*3+.315*sin(1.63*phase)))
    item.rotateX(.13+(reduced?0:sin(phase)*.092));item.rotateZ(-.072+.102*sway)
-   if(!reduced)for(const rotor of rotors)rotor.rotation.z=phase*5
-   end.set(0,[.369,.148,.192,.22,.22,.06][index],0)
+   if(index===fishId&&!reduced){
+    rotors[0].rotation.x=.64*sin(phase*14)
+    item.rotateZ(.083*sin(phase*7))
+   }else if(!reduced)for(const rotor of rotors)rotor.rotation.z=phase*5
+   end.set(0,[.369,.148,.192,.22,.22,.06,.43,.43][index],0)
    item.localToWorld(end)
    if(transfer<1){
     // At lift-off, start the hook under the float. Take up the leader

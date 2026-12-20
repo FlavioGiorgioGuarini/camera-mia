@@ -3,7 +3,8 @@ import * as T from 'three'
 import {fx,tide,touchSound,switchBus} from './audio'
 import {contact,extraction,splashSamples} from './sea-spray'
 import {duration,tackle} from './angling'
-import {names} from './landing'
+import {names,fishId,emptyHook} from './landing'
+import {bite,words} from './bite'
 import './balcony.css'
 import {secret} from './abyss-launch'
 
@@ -28,6 +29,7 @@ const {smoothstep,clamp,damp}=T.MathUtils
 export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.PerspectiveCamera,frame:T.Group,reduced:boolean,
  labels:Record<string,string>,engaged:(id:string)=>boolean,act:(id:string)=>void,inside:()=>void,light:()=>boolean){
  const [title,back,cast,wait,look,rotate]=copy[document.documentElement.lang]||copy.en
+ const [tryFish,pull,holdOn,early,late,landed,more]=words[document.documentElement.lang]||words.en
  const ui=document.createElement('div')
  ui.id='balcony';ui.hidden=true;ui.tabIndex=-1
  ui.setAttribute('role','group');ui.setAttribute('aria-label',title)
@@ -36,13 +38,28 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
   const b=document.createElement('button')
   b.type='button';b.textContent=label;b.onclick=fn;controls.append(b);return b
  }
- const leave=button('← '+back,exit),fish=button(cast,start)
+ const leave=button('← '+back,exit),fish=button(cast,()=>start())
  leave.dataset.back='';fish.dataset.cast=''
  const sun=button('',()=>{change('lamp');dayLabel()})
  function dayLabel(){
   const night=engaged('lamp')
+  if(!night)delete ui.dataset.stars
   sun.setAttribute('aria-label',night?labels.morning:labels.evening);sun.textContent=night?'☀':'☾'
  }
+ const track=document.createElement('div'),marker=document.createElement('em')
+ track.className='bite-track';track.hidden=true;track.setAttribute('aria-hidden','true');track.append(marker)
+ const extras=document.createElement('div')
+ extras.className='bite-options'
+ let assisted=reduced,hasFish=false,round:ReturnType<typeof bite>|undefined
+ const assist=button(more,()=>{
+  assisted=!assisted
+  assist.setAttribute('aria-pressed',String(assisted))
+ })
+ assist.dataset.assist=''
+ assist.setAttribute('aria-pressed',String(assisted))
+ const retry=button(tryFish,()=>start(true))
+ retry.dataset.fish=''
+ extras.append(assist,retry)
  const count=document.createElement('bdi'),dots=document.createElement('i')
  count.dir='ltr';dots.setAttribute('aria-hidden','true')
  const caught=new Set<number>()
@@ -50,6 +67,7 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
  // Prefer missing hardware after a reload or an imported collection.
  const medals=catalog.filter(m=>m.key.startsWith('catch.')&&m.target===1)
  function restore(){
+  try{hasFish||=localStorage.getItem('cm.fish.1')==='1'}catch{}
   const earned=progress()
   medals.forEach((m,i)=>{if(i<names.length&&earned[m.id])caught.add(i)})
  }
@@ -60,7 +78,12 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
    const b=document.createElement('b');b.classList.toggle('found',caught.has(i));return b
   }))
  }
- ui.append(readout,count,dots,hint,controls);dialog.append(ui)
+ function options(){
+  extras.hidden=false
+  retry.hidden=!hasFish&&!caught.size
+  assist.hidden=reduced
+ }
+ ui.append(readout,count,dots,hint,track,extras,controls);dialog.append(ui)
  let rig:ReturnType<typeof tackle>|undefined
  const waterSounds:AudioBuffer[]=[]
  let wash:{source:AudioBufferSourceNode;stereo:StereoPannerNode;stamp:number;side:number}|undefined
@@ -86,7 +109,7 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
  const startAt=new T.Vector3(),from=new T.Quaternion(),home=frame.getWorldPosition(new T.Vector3()),view=new T.Vector3()
  const pose=new T.Quaternion(),euler=new T.Euler(0,0,0,'YXZ')
  const abyss=secret(dialog,ui,fish,hint,reduced,light,()=>{
-  arrived=2.45;index=-1;turn=lean=yaw=pitch=0
+  options();arrived=2.45;index=-1;turn=lean=yaw=pitch=0
   hint.textContent=look;readout.textContent='';fish.textContent=cast
  },()=>engaged('lamp'),frame)
  function change(id:string){act(id);touchSound(id,engaged(id),148)}
@@ -101,13 +124,14 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
   if(!engaged('sash'))change('sash')
   tide('balcony')
   ui.hidden=false;dialog.classList.add('atSea')
-  hint.textContent=look;dayLabel();tally();readout.textContent=''
+  hint.textContent=look;dayLabel();tally();options();readout.textContent=hasFish?'':tryFish
   fish.textContent=cast;fish.disabled=false
   fish.focus({preventScroll:true})
  }
  function stop(){
   if(ui.hidden)return
   wash?.source.stop();wash=undefined
+  round=undefined;track.hidden=true;delete ui.dataset.bite;delete ui.dataset.stars
   abyss.release();rig?.hide();ui.hidden=true;dialog.classList.remove('atSea')
   tide(engaged('sash')?'window':'inside')
  }
@@ -117,15 +141,33 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
   leaving=true;fish.disabled=true
   if(reduced||arrived<=1.17)inside()
  }
- function start(){
+ function start(explicit=false){
   if(abyss.active()){abyss.confirm();return}
-  if(ui.hidden||leaving||fish.disabled)return
-  if(caught.size===names.length){abyss.insist();return}
-  // A disabled button loses focus, taking the dialogue's arrow keys with it.
-  ui.focus({preventScroll:true})
-  index=next;spin=t=0;fish.disabled=true
-  readout.textContent='';hint.textContent=wait;fish.textContent=wait
+  if(ui.hidden||leaving||fish.disabled||document.hidden)return
+  if(round){round.pull();return}
+  const complete=caught.size===names.length
+  delete ui.dataset.stars
+  if(!explicit&&complete){abyss.insist();return}
+  index=explicit||(!hasFish&&!caught.size)?fishId:next
+  spin=t=0;extras.hidden=true
+  round=bite(assisted||reduced)
+  track.style.setProperty('--open',round.start*100+'%')
+  track.style.setProperty('--close',round.stop*100+'%')
+  marker.style.left='0%';track.hidden=false
+  fish.focus({preventScroll:true})
+  cue()
   fx(234,.22,.11)
+ }
+ function cue(){
+  if(!round||ui.dataset.bite===round.phase())return
+  const phase=ui.dataset.bite=round.phase()
+  const msg=phase==='ready'?pull:phase==='early'?holdOn:late
+  readout.textContent=msg;fish.textContent=phase==='ready'?pull:cast;hint.textContent=index===fishId?tryFish:look
+  if(phase==='ready')fx(784,.04,.16)
+ }
+ function reeling(){
+  ui.focus({preventScroll:true});fish.disabled=true
+  readout.textContent='';hint.textContent=wait;fish.textContent=wait
  }
  const ready=()=>index>=0&&t>=duration
  function drag(x:number,y:number){
@@ -138,7 +180,7 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
   }
  }
  function advance(dt:number,keys:Set<string>,aim:T.Vector3){
-  if(!rig||ui.hidden||!(dt>0))return
+  if(!rig||ui.hidden||document.hidden||!(dt>0))return
   if(abyss.active()){rig.hide();abyss.fall(dt,eye,aim,home);return}
   const side=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'))
   const vertical=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'))
@@ -165,15 +207,42 @@ export function fishing(dialog:HTMLDialogElement,scene:T.Scene,eye:T.Perspective
   const before=t
   if(!leaving&&visible===1&&index>=0&&t<duration){
    if(t===0)rig.target()
-   t=reduced?duration:Math.min(duration,t+dt)
+   if(round){
+    round.step(dt)
+    const mark=reduced?(round.phase()==='ready'?(round.start+round.stop)/2:round.phase()==='late'?1:0):round.position
+    marker.style.left=mark*100+'%'
+    cue()
+    // Never reveal a catch before a pull. Even a very early miss must
+    // touch water before an empty hook can come back over the rail.
+    t=reduced?contact:Math.min(extraction-.01,t+dt)
+    if(round.result&&t>=contact){
+     const result=round.result
+     round=undefined;track.hidden=true;delete ui.dataset.bite
+     reeling()
+     if(result!=='hit'){
+      index=emptyHook;readout.textContent=result==='early'?early:late
+     }
+    }
+   }else t=reduced?duration:Math.min(duration,t+dt)
    if(!reduced&&before<2.1&&t>=2.1)fx(318,.11,.11)
    if(t===duration){
-    next=(index+1)%names.length
-    if(!caught.has(index)){caught.add(index);award('catch',index);tally()}
-    if(caught.size===3)abyss.prepare()
-    readout.textContent=names[index]
-    hint.textContent=rotate;fish.textContent=cast;fish.disabled=false
-    fx(587.33,.06,.36)
+    if(index===fishId){
+     if(!hasFish){
+      hasFish=true
+      try{localStorage.setItem('cm.fish.1','1')}catch{}
+      window.dispatchEvent(new Event('cm-fish-landed'))
+     }
+     if(engaged('lamp'))ui.dataset.stars=''
+     readout.textContent=landed
+    }else if(index!==emptyHook){
+     next=(index+1)%names.length
+     if(!caught.has(index)){caught.add(index);award('catch',index);tally()}
+     if(caught.size===3)abyss.prepare()
+     readout.textContent=names[index]
+    }
+    options()
+    hint.textContent=index===emptyHook?tryFish:rotate;fish.textContent=cast;fish.disabled=false
+    fx(index===emptyHook?147:587.33,.06,.36)
     if(document.activeElement===ui||document.activeElement===document.body)fish.focus({preventScroll:true})
    }
   }
