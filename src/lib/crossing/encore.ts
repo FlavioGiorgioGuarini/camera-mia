@@ -153,6 +153,7 @@ export function encore(audio:Audio,family:Family,boss:number,extra:number){
  const active=new Map<AudioBufferSourceNode,GainNode>()
  let left:StereoPannerNode|undefined,right:StereoPannerNode|undefined
  let warm=false,playing=false,disposed=false,origin=0,elapsed=0,next=0
+ let cadence=Infinity,remember=false
  function prepare(){
   for(const kind of [lead,pad,low,'drum','shaker','tom','snare'] as const)print(ctx,kind)
   if(typeof ctx.createStereoPanner==='function'){
@@ -200,6 +201,21 @@ export function encore(audio:Audio,family:Family,boss:number,extra:number){
  }
  function pulse(n:number,at:number){
   const k=n%meter,bar=Math.floor(n/meter)%16
+  // Resolve on the first unscheduled eighth. Keep the same voices and
+  // transport through the last hit. A resumed tail must not start a new bar.
+  if(n>=cadence){
+   const offset=n-cadence
+   if(offset===0){
+    note('drum',at,.41,0,.273)
+    note(low,at,step*2.65,pitch(0),.192)
+    note(pad,at+.013,step*2.72,pitch(11),.108,1)
+   }
+   if(offset<3){
+    const degree=Number(theme.replace(/\D/g,'')[offset]??0)
+    note(lead,at+.006,step*(offset===2?1.32:.94),pitch(14+(offset===2?0:degree)),.124,offset%2?1:-1)
+   }
+   return
+  }
   const section=Math.floor(bar/4),reply=bar%2,half=Math.floor(meter/2)
   const lift=section===1,rest=section===2,rush=section===3
   const degree=Number(changes[(bar+(rest?2:0))%4])
@@ -228,6 +244,12 @@ export function encore(audio:Audio,family:Family,boss:number,extra:number){
   // Statements, inverted answer, stripped-down bridge, octave counterpoint.
   const index=(reply+(rest?1:0))%2*meter+k
   const ch=theme[index]
+  // In the Singularity the preceding measure returns in reverse as a
+  // quiet answer in the opposite channel, without changing tempo.
+  if(remember&&bar%4===1&&k%2===0){
+   const echo=theme[meter-1-k]
+   if(echo!=='.'&&echo!=='-')note(pad,at+.5*step,1.3*step,pitch(7+degree+Number(echo)),.076,1)
+  }
   if(ch==='.'||ch==='-'||rest&&k%2&&bar!==11)return
   let tied=1
   while(k+tied<meter&&theme[index+tied]==='-')tied++
@@ -251,7 +273,7 @@ export function encore(audio:Audio,family:Family,boss:number,extra:number){
   playing=false
   stop()
  }
- function tick(){
+ function tick(resolve=false,cycle=0){
   if(disposed)return
   if(ctx.state!=='running'||musicBus.gain.value===0){pause();return}
   if(!warm)prepare()
@@ -264,6 +286,9 @@ export function encore(audio:Audio,family:Family,boss:number,extra:number){
   // A slow frame may lose a transient, but never replay the entire absence.
   // Rebuild only the current measure's surviving tails after a long gap.
   next=Math.max(next,Math.floor((now-origin)/step)-meter)
+  remember=cycle>=8
+  if(resolve&&!Number.isFinite(cadence))cadence=Math.max(next,Math.ceil((now-origin)/step))
+  if(next>cadence+2)return
   while(origin+next*step<now+.185){
    pulse(next,origin+(next+(next%2?swing:0))*step)
    next++

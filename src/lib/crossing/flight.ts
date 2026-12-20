@@ -169,7 +169,7 @@ export const create:Factory=(w,resume)=>{
     const rise=retreat*(w.reduced?.027:.198)
     w.hud(announced?hidden!.name:t.orbit,announced?hidden!.path[0]+'   ·   '+t.incoming:'✓')
     frame(dt,-distance,rise,retreat*.98,0)
-    score?.tick()
+    score?.tick(false,w.cycle)
   }
   function finish(dt:number,skip:boolean){
     const rise=smoothstep(age,.76,5.63)
@@ -198,9 +198,9 @@ export const create:Factory=(w,resume)=>{
       age+=dt;flightTime+=dt
       if(!hidden)call()
       if(phase===3){finish(dt,f.skip);return}
-      score?.tick()
       const path=hidden?.path??itinerary[phase],symbol=path[segment],[sx,sy]=arrows[symbol]
       const limit=(hidden?.span??descent[phase])+(w.mild?.42:0)
+      score?.tick(segment===path.length-1&&age>=limit-.95,w.cycle)
       const u=clamp(age/limit,0,1)
       const tx=sx*lateral,ty=sy*vertical
       const collapse=phase===6?1-.19*smoothstep(u,.24,.93):1

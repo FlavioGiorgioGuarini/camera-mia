@@ -120,27 +120,28 @@ export function duel(w:World,id:number,initialPhase=0,savePhase?:(phase:number)=
    const initial=known<0
    known=a.phase
    if(a.extra){
+    title.textContent=recital(ledger,a.extra-1)
+    phase.hidden=true
     overture?.dispose()
     overture=w.audio&&encore(w.audio,'theatre',id,a.extra-1)
     w.form?.(ledger,a.extra-1)
    }
    if(!initial)savePhase?.(a.phase)
   }
-  if(end){overture?.dispose();overture=undefined}
-  else overture?.tick()
+  overture?.tick(end,w.cycle)
   const event=step==='evolve'&&a.extra&&!a.retry?reversalShot(id,a.extra,u,w.reduced):undefined
   const fall=end?sat(u*(final?2.45:1)):silent?T.MathUtils.smoothstep(u,0,.817):event?.body??0
   const wanted=wind?a.side:0,sideKey=wanted<0?'◀':'▶'
   const tag=[step,a.phase,a.chain,a.life,a.hearts,a.shield,a.choice,wanted,age<4].join('/')
   if(tag!==key){
    key=tag
-   phase.textContent=(a.phase+1)+' / '+Math.max(a.original,a.phase+1)
+   if(!a.extra)phase.textContent=(a.phase+1)+' / '+a.original
    health.style.transform='scaleX('+a.life/a.max+')'
    hearts.textContent='◆'.repeat(a.hearts)+'◇'.repeat(3-a.hearts)
    panel.classList.toggle('ix-spent',!a.shield)
    signal.textContent=silent?'✦':arrival?final?(age<4?evacuate:'Bari · Lungomare'):names[id]:
     wind?(a.choice===wanted?'✓ ':sideKey+' ')+dodge+(a.extra?' · '+(1+a.chain):''):strike?final?shoot:cut:
-    step==='loss'?again:end?(final?victory:'✦'):step==='evolve'?recital(ledger,a.extra-1)||names[id]:a.harm?'◇':'✦'
+    step==='loss'?again:end?(final?victory:'✦'):step==='evolve'?names[id]:a.harm?'◇':'✦'
    if(ui){ui.dataset.beat=step;ui.dataset.need=String(wanted);ui.dataset.form=String(a.phase+1)}
   }
   bar.style.transform='scaleX('+(1-u)+')'

@@ -180,14 +180,14 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
    for(const round of rounds){round.flight=0;round.model.visible=false}
   }
   if(form){
-   if(!spent)score?.tick()
+   if(game.status()!=='loss')score?.tick(game.status()==='win',visit?.cycle)
    spines?.pose(form-1,age,1-cut/3.65,b.danger)
    if(cut)hint.textContent=['Nautilus','Charybdis','Thalassa'][form-1]
   }
   const mode=game.status(),playing=mode==='fight',victory=mode==='win'
   if((victory||mode==='loss')&&spent===0){
    spent=1;trigger.cancel();blind=0
-   score?.pause()
+   if(!victory)score?.pause()
    if(victory){
     if(visit&&encounterEvent(visit,'fishing:0'))syncBossAwards(chronicle())
     audio.sound('sink');award('abyss.win');if(hull===100)award('abyss.clean')}

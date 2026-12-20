@@ -212,6 +212,9 @@ export function* vigil(w:World,base:T.Group,a:Art,sound:ReturnType<typeof vaultA
   pose(f,distance,side*(1-strike)*(n===0?.85:n===1?1.2:.26),f.time*2,ease(u,.26,.81),strike)
   rig.position.y-=n===0?2.9*(1-ease(u,0,.7)):0
   const eye=along(p,h,-.62,arc*side*1.2)
+  // The lens has left the player at the cable. Track this shot, including
+  // a cold resume, instead of turning back towards the prior player pose.
+  rig.rotation.y=yaw(eye,rig.position)
   camera.position.copy(eye);camera.position.y+=1.62+arc*(n===2?2.8:.36)
   const focus=head.getWorldPosition(portrait);focus.y-=1
   camera.lookAt(focus)

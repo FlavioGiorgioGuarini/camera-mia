@@ -82,6 +82,16 @@ function exercise(family,boss,extra){
  assert(starts.length-count<32,'late frame fired a backlog')
  ctx.state='suspended';player.tick();assert.equal(live.size,0)
  ctx.state='running';player.tick()
+ const beforeTail=starts.length
+ for(let i=0;i<96;i++){
+  advance(900+i/24);player.tick(true,8)
+  if(i===12){player.pause();player.tick(true,8)}
+ }
+ assert(starts.length>beforeTail,'missing resolution')
+ assert.equal(live.size,0,'loop continued after resolution')
+ const ended=starts.length
+ advance(980);player.tick(true,8)
+ assert.equal(starts.length,ended,'repeated ending')
  player.dispose();player.dispose();player.tick()
  assert.equal(routes.size,0);assert.equal(live.size,0)
  assert.equal(musicBus.gain.value,.84)

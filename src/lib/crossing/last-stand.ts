@@ -69,7 +69,7 @@ export function lastStand(w:World,kind:Pursuit,anchor:T.Object3D,initial:number,
  }
  next(Number.isInteger(initial)&&initial>=0&&initial<3?initial:0)
  function tick(f:Frame){
-  score?.tick();clock+=f.dt
+  score?.tick(left===1&&locked,w.cycle);clock+=f.dt
   const cut=Math.min(1,clock/clip())
   const duration=(forest?1.84:2.08)-.125*stage-.053*rank+(w.mild?.42:0)+(w.touch?.19:0)
   const t=(clock-clip())/duration

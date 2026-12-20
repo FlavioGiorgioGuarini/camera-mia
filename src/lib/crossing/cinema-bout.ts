@@ -81,14 +81,14 @@ export function bout(w:World){
    score=w.audio&&encore(w.audio,'cinema',Math.min(room,17),extra-1)
    w.form?.(bossKey,extra-1)
   }
-  if(phase==='death'){score?.dispose();score=undefined}
-  else score?.tick()
+  score?.tick(phase==='death',w.cycle)
   const active=phase!=='intro'&&phase!=='death'&&phase!=='hush'&&phase!=='evolve'
   const open=phase==='open',wind=phase==='wind',attack=phase==='strike'
   const key=expected<0?'◀':expected>0?'▶':'◇'
   const cue=open?cut:wind?(expected?dodge:block):phase==='miss'?miss:phase==='intro'?title:
    phase==='cut'||phase==='death'||phase==='hush'?broken:phase==='evolve'?recital(bossKey,extra-1)||title:attack&&success?'✓':ready
-  w.hud(objective(),wind?key+'  '+cue+'  '+(index+1)+'/'+chain:open?'◆  '+cue:cue)
+  const form=extra?recital(bossKey,extra-1):''
+  w.hud(form||objective(),wind?key+'  '+cue+'  '+(index+1)+'/'+chain:open?'◆  '+cue:phase==='evolve'?objective():cue)
   w.actions=active?(open?punish:defend):undefined
   if(ui&&bar){
    const data=ui.dataset
@@ -100,8 +100,13 @@ export function bout(w:World){
    if(data.locked!==locked)data.locked=locked
    if(data.beat!==phase)data.beat=phase
    ui.style.setProperty('--window',String(wind||open?1-fraction:0))
-   while(bar.children.length<revealed)bar.append(document.createElement('i'))
-   for(let i=0;i<revealed;i++)bar.children[i].classList.toggle('cr-spent',i<round)
+   // Each new body has its own guard and a final counter. The original
+   // seals are gone. Never expose a later form as an empty segment.
+   const cells=extra?chain+1:revealed
+   const spent=extra?(open?chain:index):round
+   while(bar.children.length>cells)bar.lastElementChild!.remove()
+   while(bar.children.length<cells)bar.append(document.createElement('i'))
+   for(let i=0;i<cells;i++)bar.children[i].classList.toggle('cr-spent',i<spent)
   }
   if(stage)stage(state)
   else arena?.frame(state,w.camera,w.reduced,w.mild)

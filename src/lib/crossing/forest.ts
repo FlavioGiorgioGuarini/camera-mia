@@ -132,10 +132,19 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
   function ambush(){
     const b=vehicle.body.position,c=w.camera
     const here=b.z
+    let impact=-1
     duel=lastStand(w,'forest',jaw.getObjectByName('skull')!,round,(f,n,u,attack,side)=>{
       const rise=ease(u,.12,.87),roll=w.reduced?0:Math.sin(u*Math.PI)
-      const z=here-11+(n===0?5*rise:n===1?3+2*roll:6)+attack*2
-      jaw.visible=true;jaw.position.set(side*(n===1?2.45:1.55)*(1-attack),n===2?7*(1-rise):-4*(1-rise),z)
+      // Land on the tarmac. The first lunge clears the verge, the second
+      // crosses the headlamps from the side, the last plunges vertically.
+      const progress=w.reduced?1:rise
+      const z=here-11+(n===0?5*progress:n===1?3+2*roll:6)+attack*2
+      const altitude=n===0?2.7*Math.sin(Math.PI*progress):n===2?7*(1-progress*progress):0
+      const drift=(n===1?2.45:1.55)+(n===2?0:(1-progress)*(n===1?4:2.6))
+      jaw.visible=true;jaw.position.set(side*drift*(1-attack),altitude,z)
+      const contact=impact!==n&&rise>=.98
+      if(contact){impact=n;w.sound('impact',side*.64)}
+      asphalt.update(f.dt,contact?{cue:'impact',mark:jaw.position,warn:0}:undefined,w.reduced)
       jaw.rotation.y=Math.atan2(-jaw.position.x,here-z)
       monster.pose(f.dt,6.6,false,attack,1,true,false,5,undefined,true,b,false,false,undefined,
         {mode:'attack',rise:Math.max(0,jaw.position.y),pounce:attack,glass:true},7,w.reduced)

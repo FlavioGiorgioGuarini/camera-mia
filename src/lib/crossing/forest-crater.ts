@@ -65,7 +65,7 @@ export function scars(root:T.Group,field:Terrain,high:boolean,asphalt=false,surf
   return {x:Math.cos(a),z:Math.sin(a),vy:2+rand()*5.7,vx:1+4*rand(),s:.04+rand()**3*.17}
  })
  function impact(mark:Spot){
-  center=mark;elapsed=0
+  center={x:mark.x,z:mark.z};elapsed=0
   deform?.(mark)
   const verts:number[]=[],colors:number[]=[],uv:number[]=[]
   // Torn dark center, steep inward wall, tilted slabs with gaps and a
@@ -112,7 +112,7 @@ export function scars(root:T.Group,field:Terrain,high:boolean,asphalt=false,surf
   }
   g.computeVertexNormals();g.computeBoundingSphere()
  }
- function update(dt:number,shot:Breach|undefined,reduced:boolean){
+ function update(dt:number,shot:Pick<Breach,'cue'|'mark'|'warn'>|undefined,reduced:boolean){
   if(shot?.cue==='impact'&&shot.mark)impact(shot.mark)
   const mark=shot?.mark
   warning.visible=!!(mark&&shot.warn)

@@ -340,7 +340,7 @@ export const create:Factory=(w,raw)=>{
         }
         updateCity!(pos)
       }else if(count<12)w.say(count?text.flee:text.vaultIntro)
-      else if(s<rung)w.say(text.climb)
+      else if(s<rung&&round<0)w.say(text.climb)
     }
     w.music(area==='street'&&(!!build||cups===3)&&!parked?'':cue(s))
     if(fresh){save();w.sound('rush')}
@@ -652,6 +652,7 @@ export const create:Factory=(w,raw)=>{
     if(area==='street'&&street.size-s<630&&!count)cameo.prime()
     footfall+=f.dt;damageTimer-=f.dt;breath-=f.dt
     if(round>=0&&area==='vault'&&guard){
+      if(!duel)w.say('',0)
       duel??=lastStand(w,'rome',guard.head,round,guard.sentinel,n=>{round=n;save(passage.size)})
       if(duel.tick(f)){
         duel.dispose();duel=undefined;round=-1;guard.reset()

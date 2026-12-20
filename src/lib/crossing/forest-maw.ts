@@ -44,7 +44,7 @@ export function roadside(w:World,actor:ReturnType<typeof unwired>,vehicle:Return
   const slam=ease(t,.34,.49)*(1-ease(t,.54,.88))
   actor.pose(f.dt,6.6,false,.44+.5*grip,grab,false,false,3.7,undefined,true,b,false,false,undefined,
     {mode:'attack',rise,fall:1-fly,slam,pounce:.64*grip,glass:true},7,w.reduced)
-  road.update(f.dt,impact?{mark,launch:0,fall:0,slam:1,rise:0,dissolve:0,warn:0,hit:false,ghost:false,cue:'impact'}:undefined,w.reduced)
+  road.update(f.dt,impact?{mark,warn:0,cue:'impact'}:undefined,w.reduced)
   head.localToWorld(mouth.set(-.02,.081,.138))
   head.getWorldDirection(front)
   const gap=quiet?1.86:Math.max(.93,1.52-.53*(1-remaining))+.24*Math.max(0,1-c.aspect)
