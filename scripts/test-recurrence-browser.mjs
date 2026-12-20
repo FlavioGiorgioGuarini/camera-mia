@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {chromium,webkit} from 'playwright'
+import {rejoin} from './test-abyss-rejoin.mjs'
 const mobile=process.env.IX_ENGINE==='webkit'
 const site=new URL('it/',process.argv[2]||'http://127.0.0.1:4321/camera-mia/')
 const browser=await (mobile?webkit:chromium).launch({executablePath:mobile?undefined:process.env.CHROMIUM_PATH})
@@ -66,4 +67,6 @@ try{
  assert.equal(await page.evaluate(()=>localStorage.getItem('cm.recurrence.1')),null)
  assert.deepEqual(issues,[])
  console.log('PASS · Eight playable unlocked projections, earned emblem, rendered pixels, music switch, cleanup and no victory after replay')
+ await page.close()
+ await rejoin(browser,site,mobile)
 }finally{await browser.close()}
