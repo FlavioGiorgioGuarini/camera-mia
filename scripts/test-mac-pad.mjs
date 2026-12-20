@@ -85,9 +85,10 @@ for(const hz of [20,60,120]){
  control.focus();panel.selectors['details[open] .resFiles']=files
  measure(files);delete panel.selectors['details[open] .resFiles']
  panel.id='macLetter';measure(letter)
+ panel.id='macOmar';panel.selectors.article=letter;measure(letter)
  panel.id='other';index.focus();measure(index)
- console.log(hz+' Hz · CV, CV from index, PDF, letter, unrelated scroller',readings)
- assert.deepEqual(readings,[280,280,280,280,280])
+ console.log(hz+' Hz · CV, CV from index, PDF, letter, Omar, unrelated scroller',readings)
+ assert.deepEqual(readings,[280,280,280,280,280,280])
 }
 function frame(button=-1,left=0,right=0){
  pad.buttons.forEach((b,i)=>b.pressed=button===i)

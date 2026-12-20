@@ -3,11 +3,21 @@
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {registerHooks} from 'node:module'
+import {createHash} from 'node:crypto'
+import {firstGesture} from '../src/lib/first-gesture.ts'
 
 const src=new URL('../src/',import.meta.url)
 const read=name=>readFileSync(new URL(name,src),'utf8')
 const journey=JSON.parse(read('journey.json'))
+const dedication=read('grazie-omar.txt')
+assert.equal(createHash('sha256').update(dedication).digest('hex'),'8be306361d544db5926f5884afacf713d0071dd8f55d134e5d9a4f42508d4a34')
 const languages=readdirSync(new URL('cv/',src)).filter(name=>name.endsWith('.json')).map(name=>name.slice(0,-5))
+for(const lang of languages){
+ const cues=firstGesture(lang)
+ assert.equal(cues.length,8)
+ assert(cues.every(Boolean)&&cues[3].includes('%'))
+ if(lang!=='en')assert.notEqual(cues,firstGesture('en'),lang)
+}
 assert.equal(languages.length,14)
 globalThis.loadMacEdition=async code=>{
  const edition=JSON.parse(read('cv/'+code+'.json'))

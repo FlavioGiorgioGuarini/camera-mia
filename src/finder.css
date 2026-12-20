@@ -7,6 +7,7 @@
 }
 #retro:not([data-pattern]),#retro[data-pattern="0"]{background:var(--pattern)}
 #macWelcome{justify-content:start;padding-top:20dvh}
+html[data-reboot] #macWelcome{opacity:1}
 .welcomePane{
  background:white;width:min(87vw,780px);border:2px solid;box-shadow:4px 4px;
  display:flex;align-items:start;gap:6%;padding:clamp(20px,4vmin,44px);
@@ -31,18 +32,18 @@
 #retro[dir=rtl] #systemFolder{left:52%}
 #systemFolder.max{top:52%;height:calc(100dvh - 98px);width:calc(100vw - 32px);left:50%}
 #systemFolder.moved{transform:none}
-.folderTitle,:is(#macLetter,#macThanks) header{
+.folderTitle,:is(#macLetter,#macThanks,#macOmar) header{
  display:flex;align-items:center;justify-content:space-between;
  border-bottom:2px solid;cursor:move;touch-action:none;
  background:var(--rule) center/98% 56% no-repeat
 }
-.folderTitle strong,:is(#macLetter,#macThanks) header strong{background:#fff;padding-inline:12px;line-height:1.26;text-align:center}
-#retro .folderTitle button,:is(#macLetter,#macThanks) header button{margin:0 6px;padding:0;width:40px;height:40px;flex:none}
-.folderTitle button:before,:is(#macLetter,#macThanks) header button:before{
+.folderTitle strong,:is(#macLetter,#macThanks,#macOmar) header strong{background:#fff;padding-inline:12px;line-height:1.26;text-align:center}
+#retro .folderTitle button,:is(#macLetter,#macThanks,#macOmar) header button{margin:0 6px;padding:0;width:40px;height:40px;flex:none}
+.folderTitle button:before,:is(#macLetter,#macThanks,#macOmar) header button:before{
  content:'';background:#fff;width:18px;height:18px;border:2px solid;outline:4px solid #fff
 }
 .folderTitle button:last-child:before{background:linear-gradient(90deg,black 0 1px,transparent 1px) 7px 0/100% 9px no-repeat,linear-gradient(black,black) 0 8px/8px 1px no-repeat,#fff}
-#retro .folderTitle button:active:before,:is(#macLetter,#macThanks) header button:active:before{background:#111}
+#retro .folderTitle button:active:before,:is(#macLetter,#macThanks,#macOmar) header button:active:before{background:#111}
 .diskInfo{display:flex;align-items:center;justify-content:space-between;gap:12px;
  border-bottom:4px double;padding-inline:16px 3px;line-height:1.2;font-size:.86em}
 .diskInfo span:first-child{white-space:nowrap}
@@ -84,16 +85,16 @@
 }
 #systemFolder #openHint span{font-size:1em}
 #systemFolder #openHint:before{content:'▸'}
-:is(#macLetter,#macThanks){
+:is(#macLetter,#macThanks,#macOmar){
  background:white;border:2px solid #111;color:#111;box-shadow:4px 5px #111;
  padding:0;width:min(760px,94vw);height:min(840px,91dvh);max-height:95dvh;max-width:96vw;
  font:600 16px/1.2 var(--system);overflow:hidden
 }
-:is(#macLetter,#macThanks) header{cursor:auto;justify-content:start;position:relative;padding-inline:54px}
-:is(#macLetter,#macThanks) header strong{font-size:clamp(13px,2.25vw,17px);margin:4px auto;padding:2px 6px;max-width:100%;overflow-wrap:anywhere}
-:is(#macLetter,#macThanks) header button{position:absolute;inset-inline-start:0}
+:is(#macLetter,#macThanks,#macOmar) header{cursor:auto;justify-content:start;position:relative;padding-inline:54px}
+:is(#macLetter,#macThanks,#macOmar) header strong{font-size:clamp(13px,2.25vw,17px);margin:4px auto;padding:2px 6px;max-width:100%;overflow-wrap:anywhere}
+:is(#macLetter,#macThanks,#macOmar) header button{position:absolute;inset-inline-start:0}
 #macLetter .paperActions{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid;padding:0 12px}
-:is(#macLetter,#macThanks) .saveTXT{min-height:44px;font:700 16px monospace;text-decoration:underline}
+:is(#macLetter,#macThanks,#macOmar) .saveTXT{min-height:44px;font:700 16px monospace;text-decoration:underline}
 #macThanks{width:min(378px,90vw);height:auto;overflow:auto;text-align:start}
 #macThanks p{color:#111;font:500 19px/1.5 'Courier New',monospace;letter-spacing:0;padding:27px 22px;margin:0;user-select:text;-webkit-user-select:text}
 #macThanks .saveTXT{display:flex;align-items:center;justify-content:end;border-top:1px solid;padding:0 16px}
@@ -160,7 +161,7 @@
 }
 @media(prefers-reduced-motion:no-preference){
  #systemFolder:not([hidden]){animation:expandDisk .28s steps(6,end) backwards}
- :is(#macLetter,#macThanks)[open]{animation:openFile .2s steps(6,end)}
+ :is(#macLetter,#macThanks,#macOmar)[open]{animation:openFile .2s steps(6,end)}
  @keyframes expandDisk{from{scale:.06;opacity:.1;transform-origin:90% 15%}to{scale:1;opacity:1;transform-origin:90% 15%}}
 }
 #retro #macLuck{padding:clamp(16px,4vw,36px);width:min(90vw,590px);background:#fff;font:inherit;color:#111;box-shadow:4px 4px #111;border:2px solid;text-align:start}
@@ -219,3 +220,60 @@
  #retro #systemFolder .macFiles button{font-size:14px}
  #systemFolder #openHint{padding:3px 4px;line-height:1.28}
 }
+
+/* The first gesture remains usable while the room downloads. */
+#wakeHint{
+ position:absolute;bottom:max(5dvh,18px + env(safe-area-inset-bottom));inset-inline:10px;margin:auto;
+ width:fit-content;max-width:94vw;background:#02140ee8;border:1px solid #6affad;box-shadow:0 2px 14px #000b;
+ color:#baffd9;font:600 clamp(13px,1.9vmin,17px)/1.4 var(--mono,monospace);
+ text-align:center;pointer-events:none;padding:.55em .9em;text-wrap:balance
+}
+#wakeHint :is(span,b),html[data-arriving=boot] #wakeHint,#visit[data-returning] #wakeHint,
+html:is([data-stalled],[data-studio-pad]) #wakeHint{display:none}
+#macWake:focus-visible+#wakeHint:not([data-queued]) span:nth-child(3),
+#wakeHint[data-queued] b{display:inline}
+@media(pointer:coarse){#macWake:not(:focus-visible)+#wakeHint:not([data-queued]) span:nth-child(2){display:inline}}
+@media not all and (pointer:coarse){#macWake:not(:focus-visible)+#wakeHint:not([data-queued]) span:first-child{display:inline}}
+#retro #systemFolder:not(.list) .macFiles{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:1fr}
+#retro #systemFolder:not(.list) #letterFile{grid-column:auto}
+#retro #systemFolder #cameraFile bdi{background:#111;color:#fff;white-space:normal}
+#retro #systemFolder .macFiles button:focus-visible{outline:2px dotted #111;outline-offset:-2px}
+#retro #systemFolder #omarFile bdi{text-wrap:balance}
+#retro:has(dialog[open],.retroWindow:not([hidden])) #openHint{visibility:hidden}
+@media(min-height:551px) and (max-width:900px),(orientation:portrait) and (max-width:700px){
+ #retro #systemFolder:not(.list) .macFiles{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,1fr)}
+ #retro #systemFolder:not(.list) .macFiles button{font-size:clamp(13px,3.8vw,16px);line-height:1.13}
+}
+@media(max-height:550px) and (orientation:landscape){
+ #retro #systemFolder:not(.list) .macFiles button{font-size:clamp(12px,2.4vw,14px)}
+}
+#macOmar[open]{display:grid;grid-template-rows:minmax(44px,auto) minmax(0,1fr) auto;width:min(670px,94vw);height:min(88dvh,800px)}
+#macOmar article{
+ padding:1em clamp(16px,4vw,39px);overflow:auto;overscroll-behavior:contain;color:#151515;background:#fff;
+ font:500 clamp(16px,2.1vmin,19px)/1.52 'Courier New',monospace;letter-spacing:0;text-align:start;
+ user-select:text;-webkit-user-select:text;touch-action:pan-y pinch-zoom;scrollbar-color:#111 #eee
+}
+#macOmar article p{margin:0;color:inherit;font:inherit;letter-spacing:inherit}
+#macOmar article p+p{margin-top:1em}
+#macOmar article:focus-visible{outline:2px dashed #111;outline-offset:-4px}
+#macOmar .saveTXT{display:flex;align-items:center;justify-content:center;border-top:2px solid;color:#111;letter-spacing:0}
+#macRestart,#macRipple{
+ color:#101010;background:white;width:min(390px,88vw);padding:20px;box-shadow:4px 4px #111;border:2px solid;
+ font:600 17px/1.26 var(--system);text-align:center;overflow-wrap:anywhere
+}
+#macRestart form{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+#macRestart strong{width:100%}
+#retro #macRestart button{border:2px solid;border-radius:8px;white-space:normal;padding:6px 12px;min-height:44px}
+#retro #macRestart button:focus-visible{outline:2px solid;outline-offset:2px}
+#macRipple{position:absolute;inset:0;margin:auto;z-index:20;height:fit-content;pointer-events:none}
+#macRipple svg{display:block;width:94px;margin:0 auto 9px}
+#retro[data-surf]::after,#retro:has(#macRipple:not([hidden]))::after{
+ content:"";pointer-events:none;position:absolute;inset:46% 0 auto;z-index:15;height:18px;
+ background:repeating-linear-gradient(90deg,#111 0 6px,#fff 6px 10px);clip-path:polygon(0 60%,30% 60%,40% 15%,65% 85%,100% 25%,100% 60%,65% 100%,40% 35%,30% 85%,0 85%)
+}
+@media(prefers-reduced-motion:no-preference){
+ #macRipple .float{animation:bobOmar 1.24s steps(10)}
+ #retro[data-surf]::after,#retro:has(#macRipple:not([hidden]))::after{animation:sweepOmar 1.3s steps(22) both}
+}
+@keyframes bobOmar{40%{transform:translateY(17px)}75%{transform:translateY(-3px)}}
+@keyframes sweepOmar{from{transform:translateX(-100%)}to{transform:translateX(100%)}}

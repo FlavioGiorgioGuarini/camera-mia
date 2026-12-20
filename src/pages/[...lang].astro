@@ -52,10 +52,15 @@ const entrance=`(()=>{
    const url=${JSON.stringify(base+'entry/')}+name+'.glb'
    window.cmClassic.set(name,fetch(url).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null))
   }
+  window.addEventListener('keydown',e=>{
+   if(root.dataset.arriving===''&&e.key==='Enter'&&!e.repeat&&e.target===document.body){
+    e.preventDefault();document.getElementById('macWake')?.click()
+   }
+  })
   window.addEventListener('click',e=>{
    if(root.dataset.arriving!==''||!e.target.closest?.('#macWake'))return
    if(root.hasAttribute('data-stalled'))location.reload()
-   else root.dataset.wake=''
+   else {root.dataset.wake='';document.getElementById('wakeHint').dataset.queued=''}
   },{capture:true})
   setTimeout(()=>{
    delete window.cmClassic

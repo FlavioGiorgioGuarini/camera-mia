@@ -93,6 +93,22 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  s.background=new T.Color(0x282534)
  const status=document.createElement('span');status.id='tip';status.role='status';dialog.append(status)
+ const advice=dialog.querySelector<HTMLElement>('#retro')!.dataset
+ let orientation=0
+ dialog.addEventListener('cm-entered',()=>{
+  if(orientation||crossing||mode!=='home'||panel.open||dialog.classList.contains('clean'))return
+  orientation=1
+  if(!status.textContent)note(document.documentElement.hasAttribute('data-studio-pad')?'Ⓡ ↔':advice.look!)
+ })
+ function looked(){
+  if(orientation!==1)return
+  orientation=2
+  if(!status.textContent||status.textContent===advice.look||status.textContent===t.drag||status.textContent==='Ⓡ ↔')note('◇ '+advice.select!)
+ }
+ function explored(){
+  orientation=3
+  if(status.textContent===advice.look||status.textContent==='◇ '+advice.select||status.textContent==='Ⓡ ↔')status.textContent=''
+ }
  let timer=0
  function note(text:string){clearTimeout(timer);status.textContent=text;timer=window.setTimeout(()=>status.textContent='',4500)}
  // Clear only the free-camera prompt. Leave sensor and WebGL alerts intact.
@@ -133,6 +149,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   goal.copy(look).add(v(-(c.aspect<1?.328:.273),.151-.118*raised,(left?.113:.067)-.206*raised))
  }
  function focus(id:string){
+  explored()
   const seat=targets.chair
   const chairView=id==='sit'||id==='wires'
   // Clear the backrest on the way in, the keyboard shelf on the way out.
@@ -299,7 +316,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   button.type='button';button.setAttribute('aria-label',['↑','←','↓','→'][i])
   button.style.setProperty('--turn',[-90,180,90,0][i]+'deg')
   dpad.append(button)
-  return hold(button,()=>{dismissWalkTip();directions.add(key)},()=>directions.delete(key))
+  return hold(button,()=>{looked();dismissWalkTip();directions.add(key)},()=>directions.delete(key))
  })
  let sticks:{right:number,forward:number,lookX:number,lookY:number}|undefined
  function stopWalk(){sticks=undefined;keys.clear();for(const release of releases)release()}
@@ -309,6 +326,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    return
   }
   if(mode!=='balcony'&&!free)setFree()
+  if(input.lookX||input.lookY||input.forward||input.right)looked()
   sticks=input
  }
  // Confirm the object in the centre using the same occlusion rules as pointer picking.
@@ -333,6 +351,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  },()=>lite)
  function balcony(){
   if(mode==='balcony'||crossing)return
+  explored()
   dismissWalkTip();resetSensors();cancelInput()
   targets.chair.userData.seated=false
   selected='';mode='balcony';free=detour=false
@@ -467,6 +486,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   badge.style.setProperty('--vinyl',tone.wash)
  }
  function choose(id:string){
+  explored()
   if(id==='fan'){change('fan');focus('fan')}
   else if(id==='credits')document.dispatchEvent(new Event('cm:credits'))
   else if(id==='logo'){award('object','logo');window.open(vision,'_blank','noopener,noreferrer')}
@@ -575,7 +595,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    if(hit?.object.userData.liquid&&hit.uv)disturb(hit.uv,e.clientX)
    return
   }
-  if(touch.drag){setFree();const d=follow(e.clientX-touch.px,e.clientY-touch.py,speed);yaw+=d.yaw;pitch=T.MathUtils.clamp(pitch+d.pitch,-1.19,1.19);touch.px=e.clientX;touch.py=e.clientY}
+  if(touch.drag){setFree();looked();const d=follow(e.clientX-touch.px,e.clientY-touch.py,speed);yaw+=d.yaw;pitch=T.MathUtils.clamp(pitch+d.pitch,-1.19,1.19);touch.px=e.clientX;touch.py=e.clientY}
  }
  // The canvas handles taps on pointerup. WebKit can otherwise retarget
  // its compatibility click to a button in the dialog the tap just opened.
@@ -611,7 +631,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    return
   }
   if(!movingKeys.includes(k)||mode==='guide')return
-  e.preventDefault();setFree();keys.add(k)
+  e.preventDefault();setFree();looked();keys.add(k)
  }
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
  window.addEventListener('blur',cancelInput)

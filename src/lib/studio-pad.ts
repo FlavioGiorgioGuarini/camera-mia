@@ -38,6 +38,7 @@ function navigate(panel:HTMLElement,p:Input,desk:boolean,studio:boolean){
  return true
 }
 function scroll(panel:HTMLElement,dy:number){
+ if(panel.id==='macOmar'){panel.querySelector('article')!.scrollTop+=dy;return}
  // The D-pad moves between controls. The right stick reads the active
  // document without moving focus onto an email address or a download.
  if(panel.id==='macCV'||panel.id==='macLetter'){

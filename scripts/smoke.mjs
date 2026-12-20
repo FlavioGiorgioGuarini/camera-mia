@@ -60,6 +60,12 @@ for(const lang of ['',...Object.keys(langs)]){
  const noteURL=note.match(/href="([^"]+)"/)?.[1]
  assert(noteURL?.startsWith('/camera-mia/'))
  assert.equal(fs.readFileSync(dist+noteURL.slice('/camera-mia/'.length),'utf8'),'Grazie zia ❤️')
+ const omar=loader.match(/<dialog id="macOmar"[\s\S]*?<\/dialog>/)?.[0]
+ assert(loader.includes('id="omarFile"')&&omar?.includes('download="Grazie Omar.txt"'))
+ const txt=omar.match(/href="([^"]+)"/)?.[1]
+ assert(txt?.startsWith('/camera-mia/'))
+ assert.equal(fs.readFileSync(dist+txt.slice('/camera-mia/'.length),'utf8'),fs.readFileSync('src/grazie-omar.txt','utf8'))
+ assert(!html.includes('Trascrizione d’ascolto'))
  const cameraFile=loader.match(/<button id="cameraFile"[\s\S]*?<\/button>/)?.[0]
  assert(loader.includes(json('cv/'+(lang||'it')).welcome)&&cameraFile?.includes('<bdi>'+locale.myRoom+'</bdi>'),lang+' localized Camera mia file')
  assert(html.includes('id="parchment"')&&html.includes('id="acknowledgements"')&&html.includes('https://www.openstreetmap.org/copyright')&&html.includes('licenses.txt'),lang+' credit sheet')

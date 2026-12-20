@@ -1,7 +1,9 @@
 ---
 import {classicCopy} from './lib/classic-copy'
 import {arcadeCopy} from './lib/arcade-copy'
-import {resumeCopy} from './lib/resume-copy'
+import {firstGesture} from './lib/first-gesture'
+import omar from './grazie-omar.txt?raw'
+import omarUrl from './grazie-omar.txt?url'
 import {routeLabels} from './lib/route-labels'
 import ClassicLetter from './ClassicLetter.astro'
 import thankYou from './grazie-zia.txt?raw'
@@ -18,10 +20,14 @@ const games=arcadeCopy[lang][0]
 const m=classicCopy(lang,t.myRoom)
 const ed=await edition(lang)
 const noteName='Grazie zia.txt'
+const [click,tap,keyboard,invitation,look,select,restart,again]=firstGesture(lang)
+const [title,...letter]=omar.trimEnd().split(/\r?\n\r?\n/)
+const omarName=title+'.txt'
 const cv=routeLabels(lang).cv
 const dir=['ar','he'].includes(lang)?'rtl':'ltr'
 ---
-<button id="macWake" type="button" aria-label="Macintosh Classic"></button>
+<button id="macWake" type="button" aria-label="Macintosh Classic" aria-describedby="wakeHint"></button>
+<div id="wakeHint" dir={dir} role="status"><span>{click}</span><span>{tap}</span><span>{keyboard}</span><b>✓ Macintosh <output></output></b></div>
 <div id="macWelcome" aria-hidden="true" dir={dir}>
  <div class="welcomePane">
  <svg viewBox="0 0 42 46" shape-rendering="crispEdges" aria-hidden="true">
@@ -34,7 +40,7 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
  <strong>{ed.welcome}</strong>
  </div>
 </div>
-<section id="retro" dir={dir} aria-label="Macintosh Classic" hidden>
+<section id="retro" dir={dir} aria-label="Macintosh Classic" data-look={look} data-select={select} hidden>
  <div class="retroBar">
   <div>
    <button id="macSystem" aria-label={m.about} aria-controls="systemCommands" aria-expanded="false">
@@ -44,6 +50,7 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
     <button data-command="about">{m.about}…</button>
     <button data-command="note">{m.note}…</button>
     <button data-command="clock">{m.clock}</button>
+    <button data-command="restart">{restart}…</button>
     <label class="systemLanguage">{t.lang}
      <select id="lang" aria-label={t.lang}>{Object.entries(langs).map(([v,n])=><option value={v} selected={lang===v}>{n}</option>)}</select>
     </label>
@@ -56,6 +63,7 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
     <button data-command="open">{m.open}<small dir="ltr">↵</small></button>
     <button data-command="resume">{cv}…</button>
     <button data-command="letter">{ed.letterName}…</button>
+    <button data-command="omar" lang="it" dir="ltr">{omarName}</button>
     <button data-command="disk">Macintosh HD</button>
     <button data-command="info">{m.info}…</button>
     <button data-command="close">{m.close}</button>
@@ -113,7 +121,7 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
    <button data-command="zoomDisk" aria-label={ed.grow} data-grow={ed.grow} data-shrink={ed.shrink}></button>
   </div>
   <div class="diskInfo">
-   <span>{ed.items}</span>
+   <span>{ed.items.replace('3','4').replace('٣','٤')}</span>
    <span class="availability">{ed.remote}</span>
    <button data-command="list" aria-pressed="false" aria-label={ed.list} data-list={ed.list} data-icons={ed.icons}>
     <svg viewBox="0 0 24 18" shape-rendering="crispEdges" aria-hidden="true">
@@ -135,7 +143,7 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
   </svg>
   <bdi>{t.myRoom}</bdi>
  </button>
- <button id="resumeFile" data-command="resume" aria-label={cv} aria-haspopup="dialog" aria-describedby="openHint">
+ <button id="resumeFile" data-command="resume" aria-label={cv} aria-haspopup="dialog">
   <svg viewBox="0 0 76 74" shape-rendering="crispEdges" aria-hidden="true">
    <path fill="#111" d="M7 10H63V71H7ZM12 5H68V66H12ZM17 0H57V4H61V8H65V12H69V16H73V61H17Z"/>
    <path fill="#fffffa" d="M10 13H12V66H60V68H10ZM15 8H17V61H65V63H15ZM20 3H54V20H70V58H20ZM57 6H60V10H64V14H68V17H57Z"/>
@@ -155,9 +163,33 @@ const dir=['ar','he'].includes(lang)?'rtl':'ltr'
   </svg>
   <bdi>{ed.letterName}</bdi>
  </button>
+ <button id="omarFile" data-command="omar" aria-haspopup="dialog" lang="it" dir="ltr">
+  <svg viewBox="0 0 76 74" shape-rendering="crispEdges" aria-hidden="true">
+   <path fill="#111" d="M11 1H48L66 19V73H11Z"/>
+   <path fill="#fff" d="M14 4H46V22H63V70H14ZM49 7L61 19H49Z"/>
+   <path d="M21 13H40V16H21ZM21 25H56V28H21ZM21 34H49V37H21ZM21 43H36V46H21ZM49 42H52V56H49ZM37 54H40V60H49V63H40V60H37ZM49 55H52V60H49ZM37 50L44 56H37Z"/>
+  </svg>
+  <bdi>{omarName}</bdi>
+ </button>
  </div>
- <div id="openHint">{m.hint}<span>{resumeCopy(lang).read}</span></div>
+ <div id="openHint">{invitation.replace('%',t.myRoom)}</div>
  </div>
+ <dialog id="macRestart" aria-labelledby="rebootTitle">
+  <form method="dialog"><strong id="rebootTitle">{restart} · Macintosh?</strong>
+   <button value="cancel" autofocus>{m.close}</button><button value="restart">{restart}</button>
+  </form>
+ </dialog>
+ <div id="macRipple" hidden role="status">
+  <svg viewBox="0 0 80 38" aria-hidden="true" shape-rendering="crispEdges">
+   <path fill="none" stroke="currentColor" stroke-width="2" d="M0 26H16V23H29V26H54V29H66V26H80M15 33H32M51 34H59"/>
+   <path class="float" stroke="currentColor" stroke-width="2" fill="white" d="M39 2V12H33V23L40 30L47 23V12H39ZM33 19H47"/>
+  </svg><strong>{again}</strong>
+ </div>
+ <dialog id="macOmar" aria-labelledby="omarTitle">
+  <header><button type="button" aria-label={t.close} autofocus></button><strong id="omarTitle" lang="it" dir="ltr">{omarName}</strong></header>
+  <article lang="it" dir="ltr" tabindex="0">{letter.map(text=><p>{text}</p>)}</article>
+  <a class="saveTXT" aria-label={ed.download+' · '+omarName} download={omarName} href={omarUrl}>{ed.download} · TXT ↓</a>
+ </dialog>
  <dialog id="macArcade" aria-label={games}>
   <header><button type="button" aria-label={t.close} autofocus>×</button><strong>{games}</strong></header>
   <div class="arc-app"></div>

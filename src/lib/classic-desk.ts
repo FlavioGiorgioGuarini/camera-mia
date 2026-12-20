@@ -1,7 +1,7 @@
 import {award} from './awards-game'
 import {classicCopy} from './classic-copy'
 import {resumeWindow} from './classic-resume'
-import {letterWindow,textWindow} from './letters'
+import {letterWindow,textWindow,returnToFile} from './letters'
 import {texts} from './catalog'
 import {trash} from './trash'
 import {diskWindow} from './disk'
@@ -16,6 +16,53 @@ export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void
  const showLetter=letterWindow(desk,signal)
  function letter(){showLetter();award('object','letter')}
  const thanks=textWindow(desk.querySelector<HTMLDialogElement>('#macThanks')!,signal)
+ const dedication=desk.querySelector<HTMLDialogElement>('#macOmar')!
+ const omar=textWindow(dedication,signal)
+ returnToFile(desk,dedication,'#omarFile',signal)
+ const restart=desk.querySelector<HTMLDialogElement>('#macRestart')!
+ const ripple=desk.querySelector<HTMLElement>('#macRipple')!
+ const root=document.documentElement
+ const counter='cm.mac.restart.1'
+ let count=0,restarting=false,fromSea=false
+ try{count=Number(localStorage.getItem(counter))||0}catch{}
+ window.addEventListener('cm-fish-landed',()=>{fromSea=true},{signal})
+ visit.addEventListener('cm-desk',()=>{
+  if(!fromSea)return
+  fromSea=false
+  desk.dataset.surf=''
+  window.setTimeout(()=>delete desk.dataset.surf,1400)
+ },{signal})
+ restart.addEventListener('click',e=>e.stopPropagation(),{signal})
+ restart.addEventListener('keydown',e=>e.stopPropagation(),{signal})
+ restart.addEventListener('close',()=>{
+  if(restarting||signal.aborted||desk.hidden)return
+  if(restart.returnValue!=='restart'){desk.querySelector<HTMLButtonElement>('#macSystem')!.focus();return}
+  restarting=true
+  // Neither remount the renderer nor discard the live notebook textarea.
+  const folder=desk.querySelector<HTMLElement>('#systemFolder')!
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  desk.hidden=true;root.dataset.reboot='';root.dataset.arriving='boot'
+  visit.focus({preventScroll:true})
+  if(audio)try{fx(392,0,.32)}catch{}
+  window.setTimeout(()=>{
+   if(signal.aborted||!visit.open||root.dataset.arriving!=='boot')return
+   try{count=Math.max(count,Number(localStorage.getItem(counter))||0)}catch{}
+   count++
+   try{localStorage.setItem(counter,String(count))}catch{}
+   delete root.dataset.reboot
+   root.dataset.arriving='desktop'
+   desk.hidden=false
+   disk(desk.querySelector<HTMLButtonElement>('#macDisk')!)
+   folder.querySelector('.macFiles')!.scrollTop=0
+   if(count===10){
+    ripple.hidden=false
+    window.setTimeout(()=>{ripple.hidden=true},1900)
+   }
+   restarting=false
+   if(!panel.hidden&&notes.closest('[data-app=note]:not([hidden])'))notes.focus()
+   else close()
+  },reduced?320:940)
+ },{signal})
  const luck=desk.querySelector<HTMLDialogElement>('#macLuck')!
  luck.addEventListener('keydown',e=>e.stopPropagation(),{signal})
  luck.addEventListener('close',()=>{if(!signal.aborted&&luck.returnValue==='letter')letter()},{signal})
@@ -100,6 +147,8 @@ export function finder(visit:HTMLDialogElement,signal:AbortSignal,enter:()=>void
   menu()
   if(button===app){launch();return}
   switch(button?.dataset.command){
+   case 'omar':omar();break
+   case 'restart':if(!restarting&&!restart.open){restart.returnValue='';restart.showModal()}break
    case 'disk':case 'zoomDisk':case 'hideDisk':case 'list':case 'icons':
     panel.hidden=true;disk(button);break
    case 'fortune':luck.returnValue='';luck.showModal();break

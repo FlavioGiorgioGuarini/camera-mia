@@ -11,6 +11,8 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
  const number=meter.querySelector<HTMLElement>('#bootCount')!
  const bar=meter.querySelector<HTMLElement>('#bootFill')!
  const power=visit.querySelector<HTMLButtonElement>('#macWake')!
+ const hint=visit.querySelector<HTMLElement>('#wakeHint')!
+ const progressText=hint.querySelector('output')!
  const world=visit.querySelector<HTMLElement>('#world')!
  const desk=visit.querySelector<HTMLElement>('#retro')!
  const file=desk.querySelector<HTMLButtonElement>('#cameraFile')!
@@ -22,6 +24,7 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
  let available=false,started=false
  let impatient=0,background=false,pending=false,away=false
  delete root.dataset.wake
+ if(queued)hint.dataset.queued=''
  delete root.dataset.stalled
  // A direct chapter link has no studio renderer to resume. Show only the
  // room progress until its first frame, without rebooting the Mac on Esc.
@@ -42,6 +45,7 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
   delete root.dataset.arriving
   delete visit.dataset.returning
   visit.focus({preventScroll:true})
+  visit.dispatchEvent(new Event('cm-entered'))
  }
  function enter(){
   if(root.dataset.arriving!=='desktop')return
@@ -119,6 +123,8 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
  power.addEventListener('click',()=>{
   if(queued)return
   queued=true
+  hint.dataset.queued=''
+  progressText.textContent=shown+'%'
   try{fx(196,-.08,.88);fx(293.66,.08,.72);fx(392,0,.6)}catch{}
   if(shown===100)zoom()
   else earlyDesktop()
@@ -129,6 +135,7 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
   shown=reduced?target:shown+Math.ceil((target-shown)*.54)
   meter.setAttribute('aria-valuenow',String(shown))
   number.textContent=shown+'%'
+  if(queued)progressText.textContent=number.textContent
   bar.style.transform='scaleX('+shown/100+')'
   if(shown<target)frame=requestAnimationFrame(advance)
   else if(shown===100){
@@ -198,7 +205,7 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
  window.addEventListener('pagehide',()=>{away=true;guard()})
  window.addEventListener('pageshow',()=>{away=false;guard();resumeLaunch()})
  visit.addEventListener('keydown',e=>{
-  if(e.key==='Enter'&&e.target===visit&&root.dataset.arriving==='ready'){
+  if(e.key==='Enter'&&!e.repeat&&e.target===visit&&['ready','active'].includes(root.dataset.arriving??'')){
    e.preventDefault();power.click()
   }
  })
@@ -215,6 +222,7 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
   pause()
   phase('desktop')
   desk.hidden=false
+  visit.dispatchEvent(new Event('cm-desk'))
   visit.querySelector<HTMLButtonElement>('#cameraFile')!.focus({preventScroll:true})
  }
 }
