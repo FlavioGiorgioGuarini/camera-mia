@@ -117,11 +117,11 @@ export function metamorphosis(parent:T.Object3D,reduced:boolean,light:boolean,si
  }
  signal.addEventListener('abort',dispose,{once:true})
  for(const socket of mounts)socket.visible=false
- function pose(stage:number,t:number,u:number,strike:number,musicBeat?:number){
+ function pose(stage:number,t:number,u:number,strike:number){
   if(retired)return
   if(stage>=1&&!fins.length)unfold()
   if(stage===2&&!lashes.length)unfurl()
-  const wave=reduced?0:t,beat=reduced?.5:.5+.5*cos(PI*2*(musicBeat??wave*rates[stage]/60))
+  const wave=reduced?0:t,beat=reduced?.5:.5+.5*cos(PI*2*wave*rates[stage]/60)
   const reveal=smooth(u,.06,.86)
   const fold=stage?1:reveal
   shell.visible=fold>0

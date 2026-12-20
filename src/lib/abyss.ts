@@ -5,10 +5,10 @@ import {base} from './base'
 import {loadReaper} from './abyss-reaper'
 import {loadRifle} from './abyss-rifle'
 import {abyssSea} from './abyss-sea'
-import {encounter,reveal} from './abyss-round'
+import {encounter,reveal,resumeDive} from './abyss-round'
 import {harpoonTrigger} from './abyss-trigger'
 import {award,syncBossAwards} from './awards-game'
-import {resumeDive,encounterEvent,chronicle} from './crossing/journey'
+import {archive,encounterEvent,chronicle} from './crossing/journey'
 import {metamorphosis} from './abyss-morph'
 import {encore} from './crossing/encore'
 import type {abyssAudio} from './abyss-audio'
@@ -93,7 +93,8 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
  const go=button(center,copy.resume,()=>{if(paused)freeze(false);else reset()})
  const back=button(center,copy.back,()=>returnToDeck())
  let visit:ReturnType<typeof resumeDive>['visit'],extra=0,score:ReturnType<typeof encore>|undefined,spines:ReturnType<typeof metamorphosis>|undefined
- let musicAge=0
+ let musicAge=0,stamp=0,bus:ReturnType<typeof audio.transform>
+ function pauseScore(){score?.pause();stamp=0}
  signal.addEventListener('abort',()=>score?.dispose(),{once:true})
  let game=encounter(reduced),paused=false,returnToDeck=()=>{},last='',
   yaw=0,distance=0,burst=1,crash=false,spent=0,blind=0
@@ -115,7 +116,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   if(game.status()==='win'||game.status()==='loss')return
   if(paused===value)return
   paused=value;trigger.cancel();blind=0
-  if(value)score?.pause()
+  if(value)pauseScore()
   audio.pause(value);last=''
   paint()
  }
@@ -175,21 +176,28 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
    name.textContent=['Nautilus','Charybdis','Thalassa'][form-1]
    hint.textContent=name.textContent
    if(visit&&encounterEvent(visit,'fishing:0',form-1))syncBossAwards(chronicle())
-   musicAge=0
+   musicAge=stamp=0
    score?.dispose()
-   const bus=audio.transform()
+   bus=audio.transform()
    score=bus&&encore(bus,'fishing',0,form-1)
    audio.sound(form===1?'sink':'roar')
    for(const round of rounds){round.flight=0;round.model.visible=false}
   }
   if(form){
-   if(game.status()!=='loss'){score?.tick(game.status()==='win',visit?.cycle);musicAge+=dt}
-   spines?.pose(form-1,musicAge-Math.max(0,over-2.4),1-cut/3.65,b.danger,score?.beat())
+   if(game.status()!=='loss'){
+    score?.tick(game.status()==='win',visit?.cycle)
+    if(bus&&bus.ctx.state==='running'&&bus.musicBus.gain.value){
+     const now=bus.ctx.currentTime
+     if(stamp)musicAge+=Math.max(0,now-stamp)
+     stamp=now
+    }else{stamp=0;musicAge+=dt}
+   }
+   spines?.pose(form-1,musicAge-Math.max(0,over-2.4),1-cut/3.65,b.danger)
   }
   const mode=game.status(),playing=mode==='fight',victory=mode==='win'
   if((victory||mode==='loss')&&spent===0){
    spent=1;trigger.cancel();blind=0
-   if(!victory)score?.pause()
+   if(!victory)pauseScore()
    if(victory){
     if(visit&&encounterEvent(visit,'fishing:0'))syncBossAwards(chronicle())
     audio.sound('sink');award('abyss.win');if(hull===100)award('abyss.clean')}
@@ -321,7 +329,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
  }
  return {ui,render,confirm,steer,open(exit:()=>void,night=false){
    // Preload can span chapter changes even inside the same journey.
-   const entry=resumeDive()
+   const entry=resumeDive(archive().run)
    visit=entry.visit
    if(visit?.cycle)spines=metamorphosis(beast.root,reduced,light,signal)
    game=encounter(reduced,visit?.cycle,entry.form)

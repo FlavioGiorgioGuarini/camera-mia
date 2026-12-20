@@ -1,3 +1,18 @@
+import type {archive} from './crossing/journey'
+import type {Visit} from './crossing/chapters'
+
+// The balcony is accessible between any two chapters. Its checkpoint is
+// the contiguous discoveries of THIS run, never the permanent bestiary.
+export function resumeDive(r:ReturnType<typeof archive>['run']){
+ if(!r||r.ending)return {visit:undefined,form:0}
+ const visit:Visit={chapter:r.next,cycle:r.cycle,journey:r.id}
+ let form=0
+ if(r.cycle&&!r.victories.includes('fishing:0')){
+  while(form<3&&r.forms.includes('fishing:0:'+form))form++
+ }
+ return {visit,form}
+}
+
 // The fight runs on active game time only. Aim locks shortly before the
 // charge, giving a real dodge window even at low frame rates.
 const clamp=(v:number)=>Math.min(1,Math.max(0,v))

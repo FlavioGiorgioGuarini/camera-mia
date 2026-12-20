@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import {performance} from 'node:perf_hooks'
 import {readVisit} from '../src/lib/crossing/chapters.ts'
 import {recurrenceCopy} from '../src/lib/crossing/recurrence-copy.ts'
-import {encounter} from '../src/lib/abyss-round.ts'
-import {journal,beginJourney,park,advance,archive,chronicle,bosses,encounterEvent,resumeJourney,resumeDive,balance} from '../src/lib/crossing/journey.ts'
+import {encounter,resumeDive} from '../src/lib/abyss-round.ts'
+import {journal,beginJourney,park,advance,archive,chronicle,bosses,encounterEvent,resumeJourney,balance} from '../src/lib/crossing/journey.ts'
 import {fixture,clearChapter,theatreWin} from './recurrence-dev.mjs'
 const data=new Map()
 let interrupt=''
@@ -75,18 +75,18 @@ for(let i=0;i<12;i++){
 const sample=fixture(8,9,theatreWin,bosses[9])
 data.set(journal,sample[journal])
 assert.equal(advance(resumeJourney(),0,[]).ending,'singularity')
-assert.deepEqual(resumeDive(),{visit:undefined,form:0})
+assert.deepEqual(resumeDive(archive().run),{visit:undefined,form:0})
 for(const cycle of [0,1,7,8,12]){
  const state=fixture(cycle,0,undefined,[],true)
  for(const [key,value] of Object.entries(state))data.set(key,value)
  clearChapter(resumeJourney())
  if(cycle>1)assert(chronicle().defeated.includes('fishing:0'))
- const pre=resumeDive()
+ const pre=resumeDive(archive().run)
  assert.equal(pre.form,0,'older discoveries must not skip the first battle')
  clearChapter(resumeJourney())
  const v=resumeJourney()
  assert(park({...v,data:legacy.data},0))
- const {visit}=resumeDive()
+ const {visit}=resumeDive(archive().run)
  assert.equal(visit.journey,pre.visit.journey)
  assert.equal(visit.chapter,2)
  assert(!encounterEvent(pre.visit,'fishing:0',0))
@@ -96,7 +96,7 @@ for(const cycle of [0,1,7,8,12]){
  for(let form=1;form<=3;form++){
   assert(encounterEvent(visit,'fishing:0',form-1))
   assert(!encounterEvent(visit,'fishing:0',form-1))
-  const entry=resumeDive()
+  const entry=resumeDive(archive().run)
   assert.equal(entry.form,form)
   assert.deepEqual(resumeJourney().data,legacy.data)
   for(const reduced of [true,false]){
@@ -113,7 +113,7 @@ for(const cycle of [0,1,7,8,12]){
  }
  const before=archive().profile.wins
  assert(encounterEvent(visit,'fishing:0'))
- assert.equal(resumeDive().form,0)
+ assert.equal(resumeDive(archive().run).form,0)
  assert(!encounterEvent(visit,'fishing:0'))
  assert.equal(archive().profile.wins,before+1)
 }
