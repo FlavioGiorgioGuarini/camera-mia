@@ -1,3 +1,4 @@
+import './sea-guidance.mjs'
 import './rigging.mjs'
 import './sluice.mjs'
 import { strict as assert } from 'node:assert'

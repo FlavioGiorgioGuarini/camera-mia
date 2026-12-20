@@ -7,6 +7,7 @@ import {hull} from './hull'
 import {ferryman} from './ferryman'
 import {orrery} from './ferry-orrery.ts'
 import {ferry} from './ferry'
+import {seaSignals} from './sea-guidance'
 import {lanternTargets,passenger} from './ferry-look'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -67,7 +68,7 @@ function ferrySpeech(w:World,translation?:string[]){
  }
 }
 function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
- const s=w.scene,c=w.camera,copy=ferry(w.lang??(w.it?"it":"en"))
+ const s=w.scene,c=w.camera,lang=w.lang??(w.it?"it":"en"),copy=ferry(lang)
  w.cinematic=true;w.music('sea')
  const tm={value:0},uniforms={tm}
  const skybox=new T.Mesh(new T.SphereGeometry(218,32,24),new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:skyFragment}))
@@ -145,11 +146,12 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
  const gaze={turn:head.turn,hit:lights.hit,signal:-1}
  w.gaze=gaze
  const mastPoint=new T.Vector3()
- const calls=[10,20,30,40,50,59]
- let answer=-1,heard=-1,received=0,lastResponse=-5,entered=false
- function signals(t:number,dt:number,press:boolean){
-  const window=calls.findIndex(x=>t>=x&&t<x+4.4)
-  const ready=window>=0&&answer!==window&&received<3
+ const signal=seaSignals(lang,+dialogue[0][0],+dialogue[0][1]+.38,copy.look)
+ let heard=-1,received=0,entered=false
+ function signals(t:number,dt:number,press:boolean,looking=false){
+  const state=signal(t,press,looking)
+  const {call,ready,reply,lastResponse,cue}=state
+  received=state.received
   const motion=w.reduced?.14:1
   const yaw=skiffCourse(skiff,sternTrail,t,received===3?lastResponse:undefined,portrait,motion)
   trim(skiff,t,dt,motion,yaw)
@@ -158,25 +160,24 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
   billow(t,motion)
   bulb.visible=ready||received===3
   flareSprite.material.opacity=ready?.79+.17*Math.sin(5.6*t):.45
-  if(ready&&heard!==window){w.sound('pulse',lights.pan(bulb));heard=window}
-  if(ready&&press){
-   answer=window;received++;lastResponse=t;w.sound('chime',lights.pan(lamp))
+  if(ready&&heard!==call){w.sound('pulse',lights.pan(bulb));heard=call}
+  if(reply){
+   w.sound('chime',lights.pan(lamp))
    if(received===1)unlock(1)
    award('jade',received)
   }
   swing(t,dt,lastResponse,received===3,w.reduced)
   lampGlow.scale.setScalar(.32+light.intensity*.078)
   lampGlow.material.color.copy(light.color)
-  const active=ready&&answer!==window
-  gaze.signal=active?window:-1
+  const active=ready&&!reply
+  gaze.signal=active?call:-1
   const jade=received===3
   if(jade){flare.color.setHex(0x84f0e2);flareSprite.material.color.copy(flare.color)}
   bulb.getWorldPosition(mastPoint)
   mastLight.set(mastPoint.x,mastPoint.y,mastPoint.z,(active?flareSprite.material.opacity:jade?-.49:0)*(1-T.MathUtils.smoothstep(t,62,68)))
   if(active)w.hud('',copy.signals[0]+'   ·   '+received+'/3',copy.signals[1])
   else if(t-lastResponse<3)w.hud('',received===3?copy.signals[2]:'✓   '+received+'/3')
-  else if(t<5)w.hud('',copy.look)
-  else w.hud('')
+  else w.hud('',cue)
  }
  const speech=ferrySpeech(w,copy.speech)
  let storm=false,hit=false
@@ -207,7 +208,8 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
  tick(f){
   if(f.skip){
    // A final answer and Skip can arrive together between two renders.
-   if(f.pressed&&gaze.signal>=0)signals(f.time,f.dt,true)
+   if(f.pressed)signals(f.time,f.dt,true)
+   w.hud('')
    w.beacon=received===3?'jade':undefined
    w.done();return
   }
@@ -236,7 +238,7 @@ function* assemble(w:World,accept:(value:Level)=>void):Generator<void,void>{
   view(t,sw,impact)
   if(t>=68)w.gaze=undefined
   else head.face(c,t,f.dt,!!f.looking,w.reduced)
-  signals(t,f.dt,f.pressed)
+  signals(t,f.dt,f.pressed,f.looking)
   moon.intensity=2.7-2.27*T.MathUtils.smoothstep(t,65,73)
   guide(t,sw,spoken)
   if(t>impact-1.6&&!hit){hit=true;w.sound('rush',.21);w.sound('impact')}
