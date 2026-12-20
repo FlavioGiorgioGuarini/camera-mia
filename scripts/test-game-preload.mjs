@@ -76,10 +76,14 @@ assert(!course.some(u=>/booth106|guest\/.+\.glb/.test(u)),'late Mars save should
 const entrance={chapter:2,data:{area:'vault',count:0}}
 const cameo=['crossing/rome-horse.glb','crossing/rome-encore.mp3']
 const vault=await capture(entrance)
+const terrace=await capture({chapter:2,data:{area:'roof'}})
+assert.equal(terrace[0],'crossing/escape.mp3')
+assert(terrace.includes('crossing/hard-core-techno-380591.mp3'))
+assert(!terrace.some(url=>/\/(rome|sotto-la-dodicesima-arcata|legion-reply)\.mp3$/.test(url)))
 assert.deepEqual(vault.slice(1,3),cameo)
 assert(!vault.includes('crossing/store.mp3'))
 for(const files of [await capture(2,entrance),await capture({chapter:2,data:{area:'vault',count:1}}),
- await capture({chapter:2,data:{area:'vault',encore:true}}),await capture({chapter:2,data:{area:'roof'}})]){
+ await capture({chapter:2,data:{area:'vault',encore:true}}),terrace]){
  assert(!files.some(url=>cameo.includes(url)),'only warm an unseen entrance from the room')
 }
 for(const files of [ny,room,playing,vault]){

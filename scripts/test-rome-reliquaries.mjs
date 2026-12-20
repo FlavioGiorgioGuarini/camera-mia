@@ -16,6 +16,7 @@ const hooks=registerHooks({
  }
 })
 const art=await import('../src/lib/crossing/rome-art.ts')
+const {onRoof,doorX,handoffX,thresholdPose,exitDuration}=await import('../src/lib/crossing/rome-rooftop.ts')
 const {hypogeum}=await import('../src/lib/crossing/rome-hypogeum.ts')
 const {vigil}=await import('../src/lib/crossing/rome-vigil.ts')
 const {vaultAudio}=await import('../src/lib/crossing/rome-foley.ts')
@@ -164,6 +165,39 @@ for(const high of [false,true]){
   return Math.round(triangles)
  }
  const all=count(0)
+ const roofScene=new T.Group(),roof=art.amphitheatre(a,roofScene,high,true)
+ let ready=roof.next()
+ while(!ready.done)ready=roof.next()
+ for(const _ of a.flush()){}
+ assert.equal(ready.value.fragment.length,0)
+ assert(!roofScene.getObjectByName('Hypogeum · vault and paving'))
+ let rooftop=0
+ roofScene.traverseVisible(mesh=>{
+  if(mesh.isMesh)rooftop+=(mesh.geometry.index?.count??mesh.geometry.attributes.position.count)/3*
+    (mesh.isInstancedMesh?mesh.count:1)
+ })
+ assert(rooftop<all*.9)
+ console.log('Rome rooftop restore · static triangles before frustum culling',{high,all,rooftop:Math.round(rooftop)})
+ const portal=ready.value.terrace
+ for(const side of [-1,1]){
+  assert(!onRoof(doorX-4,6.28*side))
+  assert(!onRoof(doorX-1.48,5*side))
+  assert(onRoof(doorX-4,8.2*side))
+  assert(onRoof(doorX-6.1,6.28*side))
+ }
+ assert(onRoof(doorX+.47,0)&&!onRoof(doorX+.44,0))
+ const leaves=['L','R'].map(id=>portal.root.getObjectByName('CINE XVII · '+id))
+ portal.move(0)
+ assert(leaves.every(o=>o.rotation.y===0))
+ assert(thresholdPose(.345).left>0&&thresholdPose(.345).right===0)
+ for(let i=0;i<=120;i++){
+  const {step,centre}=portal.move(exitDuration*i/120)
+  const forward=(.46+centre)*(1-step)+(handoffX-doorX)*step
+  if(forward>.19||forward< -1.65)continue
+  assert.equal(centre,1)
+  for(const node of leaves)assert(1.31*(1-Math.cos(node.rotation.y))>.36,'camera clearance')
+ }
+ assert(leaves[0].rotation.y>1.46&&leaves[1].rotation.y< -1.46)
  for(const aspect of [390/844,1.5,2.4]){
   camera.aspect=aspect
   camera.updateProjectionMatrix()
@@ -223,6 +257,16 @@ for(const reduced of [false,true]){
  // Gate leaves, footsteps and bolts share a single timeline. Freeze
  // between two layers of the left bolt and keep the pending right bolt.
  const entry=shotClock(ctx)
+ entry.start(frame(0),sfx.fireDoors)
+ const hits=events.map(x=>Math.round((x.at-10)*1000))
+ assert(hits.includes(160)&&hits.includes(255))
+ entry.pause(601)
+ assert(events.every(x=>x.stopAt===0))
+ events.length=0
+ entry.resume(2000)
+ assert.deepEqual(events.map(x=>Math.round((x.at-10)*1000)),hits.filter(t=>t>601).map(t=>t-601))
+ entry.finish(true)
+ events.length=0
  entry.start(frame(1000),sfx.threshold)
  const cues=events.map(x=>Math.round((x.at-10)*1000)).sort((a,b)=>a-b)
  assert.equal(cues.length,40)

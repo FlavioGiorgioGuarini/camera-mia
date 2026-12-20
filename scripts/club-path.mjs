@@ -56,6 +56,20 @@ const last=entrance(1,eye)
 close(last.z,-1.02);close(last.x,.96);close(last.y,eye);close(last.yaw,.11)
 close(last.pitch,-.18)
 assert(entrance(1.48/3.76,eye).z<thresholdZ)
+// The reduced-motion cut must actually show the booth and the floor.
+const booth=entrance(.58,eye)
+assert.equal(booth.open,1)
+for(const aspect of [360/852,390/844,1,16/9,2.4]){
+ camera.aspect=aspect
+ camera.updateProjectionMatrix()
+ view(booth,booth.y)
+ for(const point of [[-13.65,.365,-9],[-13.6,2.39,-9],[-7.68,-2.36,-6.03]]){
+  const p=new Vector3(...point).project(camera)
+  assert(Math.abs(p.x)<.91&&Math.abs(p.y)<.82&&p.z<1,'club framing '+[aspect,...point])
+ }
+}
+camera.aspect=393/852
+camera.updateProjectionMatrix()
 
 for(const final of [true,false]){
  const z=final?lobbyExit:gateZ,w=final?3.2:2.84

@@ -362,15 +362,20 @@ export const create:Factory=(w,resume)=>{
     else arrive(resume.z,true)
   }else{
     local('club');w.music('rave',openingBeat);place(5.2);w.cinematic=true
-    shot(0,w.eye,4.52,0,.042)
-    night.animate(0,0,0,0)
+    const view=entrance(w.reduced?.58:0,w.eye)
+    shot(view.x,view.y,view.z,view.yaw,view.pitch)
+    night.animate(0,0,view.open,0)
+    w.audio?.aperture?.(view.open)
   }
   return {ready:night.p.visible?night.start():Promise.resolve([]),dispose(){night.dispose();theatreSound?.silence();reel?.silence();mechanisms.dispose();motor.dispose()},tick(f:Frame){
-    since+=f.dt
+    since+=phase==='threshold'?(f.mediaDt??f.dt):f.dt
     const skip=f.skip||w.reduced
     switch(phase){
       case 'threshold':{
-        const t=skip?1:clamp(since/3.76)
+        // A static view of the booth for reduced motion. A hard cut back
+        // to the catwalk accepts Skip or the first movement immediately.
+        const leave=f.skip||w.reduced&&(f.pressed||!!f.forward||!!f.right||since>=1.8)
+        const t=leave?1:w.reduced?.58:clamp(since/3.76)
         const view=entrance(t,w.eye)
         if(!skip)motor.lift(view.open)
         w.audio?.aperture?.(view.open)

@@ -6,7 +6,7 @@ const black='#100c1e',pink='#fc3555',cream='#ffe2ab',ice='#56ede4'
 
 // A single, original screen print divided among the moving slats.
 // Keep the signal eye low enough to be read from a phone at eye height.
-function artwork(size:number){
+export function shutterPrint(size:number){
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=size
  const g=canvas.getContext('2d')!
@@ -78,7 +78,7 @@ export function shutter(parent:T.Group,high:boolean){
  const geo=new T.BufferGeometry(),points=new T.Float32BufferAttribute(vertex,3)
  points.setUsage(T.DynamicDrawUsage)
  geo.setIndex(index);geo.setAttribute('position',points);geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
- const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({map:artwork(high?1024:512)}))
+ const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({map:shutterPrint(high?1024:512)}))
  mesh.name='GNLC TATOO · curtain'
  mesh.frustumCulled=false;parent.add(mesh)
  const glow=new T.Mesh(new T.PlaneGeometry(3.45,3.8),new T.ShaderMaterial({

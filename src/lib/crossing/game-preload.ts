@@ -56,7 +56,8 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
   if(!playing)audio('store')
   garage()
  }else if(first===2){
-  audio('sotto-la-dodicesima-arcata')
+  if(area==='roof')audio('escape')
+  else audio('sotto-la-dodicesima-arcata')
   // A direct resume starts these two reads in the foreground. Only the
   // room needs a speculative handoff, and only before the first pickup.
   if(area==='vault'&&!playing&&saved?.encore!==true&&!saved?.count){
@@ -85,6 +86,7 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
     audio('drive','chase','rupture')
     break
    case 2:
+    if(first===2&&area==='roof')break
     if(!active&&(first!==2||shopping))opening(...tracks('store','garage/giudizio'))
     if(first!==2||shopping)garage()
     if(shopping)opening('crossing/garage/keypad-panel.glb')

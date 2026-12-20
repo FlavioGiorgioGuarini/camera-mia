@@ -1,3 +1,4 @@
+import {rooftop} from './rome-rooftop'
 import {rideLine} from './rome-line'
 import {forecourt} from './rome-piazza'
 import {porta} from './rome-gate'
@@ -946,7 +947,7 @@ function piazza(a:Art,g:T.Group,high:boolean){
   }
 }
 
-export function* amphitheatre(a:Art,root:T.Group,high:boolean){
+export function* amphitheatre(a:Art,root:T.Group,high:boolean,fromRoof=false){
   const box=a.box.bind(a),rnd=prng(38)
   const tint=[0xedceab,0xc3a483,0xd9b69b,0xe2c197,0xe3c8b3]
   const stone=()=>tint[Math.floor(rnd()*tint.length)]
@@ -1077,7 +1078,7 @@ export function* amphitheatre(a:Art,root:T.Group,high:boolean){
   }
   box(bowl,0x735844,-75,-.22,0,249,.4,7.2,0,'wall')
   box(east,0x6d6055,161,-.22,0,135,.4,7.22,0,'wall')
-  const {door,open}=porta(a,root,high)
+  const {door,open}=fromRoof?{door:group(root),open:()=>{}}:porta(a,root,high)
   const corridor=group(root)
   // Batches spanning both bends and the whole spiral survive frustum
   // culling even from the first plinth. Split only the opaque set dressing
@@ -1086,7 +1087,10 @@ export function* amphitheatre(a:Art,root:T.Group,high:boolean){
   const section=(d:number)=>d<76?descent:d<rung+11?gallery:ascent
 
   // Local planked ramps bank through the interior of the arena.
-  for(let d=0;d<passage.size;d+=1.38){
+  // A rooftop Continue can look back at the ramp. The sealed descent,
+  // clamps and twelve plinths can no longer be seen or reached.
+  const firstSlab=fromRoof?Math.floor((rung+11)/1.38):0
+  for(let d=firstSlab*1.38;d<passage.size;d+=1.38){
     yield
     const route=section(d)
     const p=passage.point(d),q=passage.point(d+1.38),m=p.clone().lerp(q,.5)
@@ -1116,7 +1120,7 @@ export function* amphitheatre(a:Art,root:T.Group,high:boolean){
     if(d>rung&&d%3<1.38)box(route,0xd9a164,m.x,m.y+.04,m.z,.093,.05,.79,hd,'light',slope)
   }
   // Fallen travertine, iron tie rods and rusty clamps break the repeating tunnel rhythm.
-  for(let d=19;d<rung;d+=2.07){
+  for(let d=19;!fromRoof&&d<rung;d+=2.07){
     yield
     const route=section(d)
     const hd=passage.heading(d),p=passage.point(d),side=rnd()<.5?1:-1
@@ -1128,29 +1132,9 @@ export function* amphitheatre(a:Art,root:T.Group,high:boolean){
     from.y+=3.27;to.y+=3.31
     a.rod(route,from,to,.114,0x512212,'iron')
   }
-  hypogeum(a,corridor,high,section)
-  const fragment=reliquaries(a,corridor,high)
-  const exit=group(bowl,-147,15,0)
-  for(const s of [-1,1]){
-    const tank=vec(-6,1.8,s*6.28)
-    a.put(exit,'round',0x856545,tank.x,tank.y,tank.z,2.1,3.55,2.1,0,'iron')
-    for(let j=0;j<6;j++)a.put(exit,'round',0x3c3934,tank.x,.38+j*.587,tank.z,2.157,.081,2.157)
-    a.rod(exit,vec(-5,3.27,s*6.3),vec(-3.48,3.27,s*6.3),.128,0x7d6a5a)
-    a.rod(exit,vec(-3.48,3.27,s*6.3),vec(-3.48,.25,s*6.3),.128,0x7d6a5a)
-    a.rod(exit,vec(-3.48,.25,s*6.3),vec(-3.48,.25,s*3.4),.128,0x7d6a5a)
-    box(exit,0x273432,-1.988,1.56,s*1.35,.17,3.12,.126,0,'iron')
-    box(exit,0x376b54,-1.99,1.56,s*.097,.103,3.12,.055,0,'iron')
-    box(exit,0x1e5748,-2.015,2.22,s*.681,.052,.96,.714,0,'iron')
-    box(exit,0xc3b29b,-1.946,1.18,s*.626,.113,.15,1.02,0,'iron')
-    halo(exit,0x1aff98,-1.89,3.14,s*.86,2.7,1.77)
-  }
-  box(exit,0x834f3c,0,-8,0,21,16,24,0,'wall')
-  box(exit,0xb39076,0,-.24,0,21.5,.44,24.5,0,'wall')
-  for(const s of [-1,1])box(exit,0x8c6654,0,.49,s*11.74,21,1,1,0,'wall')
-  box(exit,0x65463c,-5,2.24,0,5.5,4.54,7,0,'wall')
-  box(exit,0x081419,-2.16,1.51,0,.28,3.02,2.56)
-  box(exit,0x82ffdb,-1.99,3.12,0,.09,.13,2.65,0,'light')
-  sign(exit,'USCITA   ↗',-1.97,3.63,0,2.09,.46,'#bbffe9','#072e2a',pi/2)
+  if(!fromRoof)hypogeum(a,corridor,high,section)
+  const fragment=fromRoof?[]:reliquaries(a,corridor,high)
+  const terrace=rooftop(a,bowl,high)
   // The continuous lining turns away from both openings. Leave a generous
   // margin at each bend and restore the whole skyline before the ascent.
   const mouth=new T.Box3(vec(89,-1,-3.5),vec(91,6.5,3.5))
@@ -1167,7 +1151,7 @@ export function* amphitheatre(a:Art,root:T.Group,high:boolean){
       east.visible=view.intersectsBox(mouth)
     }
   }
-  return {route:corridor,fragment,door,open,sightlines}
+  return {route:corridor,fragment,door,open,sightlines,terrace}
 }
 
 export function reliquaries(a:Art,route:T.Group,high:boolean){

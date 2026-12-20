@@ -142,5 +142,23 @@ export function vaultAudio(audio:World['audio']){
    }
   })
  }
- return {threshold,latch,collect,travel,wake,tread,dispose(){for(const src of sources)src.stop();sources.clear()}}
+ function fireDoors(offset:number){
+  return sequence(offset,cue=>{
+   // Push bars, two differently loaded closers and a bass leak from the club.
+   for(const side of [-1,1]){
+    const at=side<0?.16:.255,pan=side*.57
+    latch(pan,true,at,cue)
+    cue(at+.17,620,114,.63,.048,pan,true)
+    cue(at+.23,side<0?237:284,153,.48,.012,pan)
+    cue(at+.98,176,81,.24,.046,pan)
+    cue(at+.987,1630,400,.14,.046,pan,true)
+   }
+   for(let i=0;i<4;i++){
+    const at=.417+i*60/161,level=.041+i*.012
+    cue(at,111,46,.24,level,0)
+    cue(at+.044,118,69,.31,level*.29,-.15,true)
+   }
+  })
+ }
+ return {threshold,latch,collect,travel,wake,tread,fireDoors,dispose(){for(const src of sources)src.stop();sources.clear()}}
 }

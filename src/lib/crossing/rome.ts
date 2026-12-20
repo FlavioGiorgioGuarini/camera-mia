@@ -12,6 +12,7 @@ import {speedCap} from './rome-line'
 import {roadWater} from './rome-water'
 import {crossingAt,rampPitch,releaseAt,sealTime,throughXII,thresholdTime,unlock} from './rome-entry'
 import {shotClock} from './rome-clock'
+import {doorX,exitDuration,handoffX,onRoof,roofY} from './rome-rooftop'
 import {portion} from './staging'
 import {vigil} from './rome-vigil'
 import {nightShop} from './rome-checkout'
@@ -146,7 +147,9 @@ export const create:Factory=(w,raw)=>{
   let line:ReturnType<typeof rigLine>
   let guest:ReturnType<typeof witness>|undefined
   let arrival=-1,spokenTime=-1,gateRequested=false,finished=false
-  const exit=vec(-149,15,0)
+  const exit=vec(doorX,roofY,0)
+  const departure=shotClock(w.audio?.ctx)
+  let departing=false
   const sun=new T.DirectionalLight(0xffcbae,1.22),fill=new T.HemisphereLight(0x9abde4,0x684239,1.25)
   sun.position.set(1,1.95,-1.7)
   const glow=new T.PointLight(0xff6318,24,18,1.72),warning=new T.PointLight(0xff1504,0,11,1.8)
@@ -217,15 +220,15 @@ export const create:Factory=(w,raw)=>{
     updateCity=reveal
   }
   function* arena(){
-    const model=yield* amphitheatre(a,ruins,high)
+    const fromRoof=area==='roof'
+    const model=yield* amphitheatre(a,ruins,high,fromRoof)
     yield
     line=rigLine(w,model.route)
     yield
-    const sentinel=group(ruins)
-    guard=yield* vigil(w,sentinel,a,sound,text,glow,warning)
+    if(!fromRoof)guard=yield* vigil(w,group(ruins),a,sound,text,glow,warning)
     yield* a.flush()
     // The cashier may have sent us outside while these batches were built.
-    guard.reset()
+    guard?.reset()
     if(area==='street'||area==='store')guest=witness(ruins)
     vault=model
     showArena()
@@ -606,8 +609,32 @@ export const create:Factory=(w,raw)=>{
   }
   function roofHud(){
     const d=pos.distanceTo(exit)
-    w.hud(text.roof,ar(yaw(pos,exit)-w.yaw)+' '+text.door+' · '+Math.ceil(d)+' '+text.meter,d<2.66?text.enter:'')
-    return d
+    const close=d<2.66
+    w.hud(text.roof,close?text.door:ar(yaw(pos,exit)-w.yaw)+' '+text.door+' · '+Math.ceil(d)+' '+text.meter,close?text.enter:'')
+    return close
+  }
+  function leaveRoof(f:Frame){
+    if(!departing){
+      w.move(f,onRoof,walk(),sprint())
+      if(!roofHud()||!f.pressed)return
+      w.line('',0)
+      if(w.reduced){w.sound('click');w.done();return}
+      departing=true;w.cinematic=true
+      departure.start(f,sound.fireDoors)
+      w.hud('CINE   XVII','')
+    }
+    const time=departure.read(f)
+    if(f.skip||w.reduced||time>=exitDuration){
+      departure.finish(true);w.done();return
+    }
+    const {centre,step}=vault!.terrace.move(time)
+    // Centre in front of the jambs before crossing, even if the player
+    // activated the door from the far side while looking back at the wire.
+    const x=T.MathUtils.lerp(pos.x,doorX+1.46,centre)
+    const sway=.036*Math.sin(step*4*pi)
+    w.camera.position.set(T.MathUtils.lerp(x,handoffX,step),roofY+w.eye-sway*sway*17,pos.z*(1-centre)+sway)
+    w.camera.rotation.set(w.pitch*(1-centre)-.073*Math.sin(centre*pi)+.042*step,
+      w.yaw+angle(pi/2-w.yaw)*centre,sway*.15,'YXZ')
   }
   function tick(f:Frame){
     clock=f.time;frameTime=f.mediaDt??f.dt
@@ -624,10 +651,7 @@ export const create:Factory=(w,raw)=>{
     else if(area==='store')storeTick(f)
     else if(area==='street')streetTick(f)
     else if(area==='vault')vaultTick(f)
-    else{
-      w.move(f,(x,z)=>x> -156&&x< -137&&Math.abs(z)<11&&(x> -148.54||Math.abs(z)>3.92),walk(),sprint())
-      if(roofHud()<2.66&&f.pressed){w.sound('click');w.done()}
-    }
+    else leaveRoof(f)
     // At the handoff the camera is inside the lining but only 39 cm down.
     // Use the tunnel light from the first covered metre, including Continue.
     const cave=area==='vault'&&(pos.y< -.5||s>=8.9&&s<=shards[0])
@@ -677,6 +701,21 @@ export const create:Factory=(w,raw)=>{
       glow.position.copy(w.camera.position);glow.position.y+=.36;glow.position.z+=.37
       glow.color.setHex(0xffcc98);glow.intensity=2.2
     }
+    if(area==='roof'){
+      const gap=pos.distanceTo(exit)
+      w.beam=1.4+22*T.MathUtils.smoothstep(gap,.55,6)
+      glow.position.set(doorX+1.61,roofY+3.89,.83)
+      glow.color.setHex(0xffc48a);glow.intensity=8.3
+      accent.position.set(doorX+.73,roofY+2.96,-1.02)
+      accent.color.setHex(0x56ffcf);accent.intensity=3.1
+      if(departing){
+        const opening=T.MathUtils.smoothstep(departure.read(f),.29,1.14)
+        accent.position.x-=opening*2.85
+        accent.intensity+=opening*4.65
+        warning.position.set(doorX-2.71,roofY+1.9,-1.01)
+        warning.intensity=opening*4.06
+      }
+    }
     if(guard?.playing()){sun.intensity=0;fill.intensity=.205;fog.density=.056}
     guard?.lights()
     if(cameo.active()){
@@ -685,7 +724,7 @@ export const create:Factory=(w,raw)=>{
       sun.intensity=.32;fill.intensity=.92;fog.density=.016
     }
     rain.visible=!w.reduced&&!cave&&area!=='store'
-    if(threshold>=0||parked&&area==='street')rain.visible=false
+    if(threshold>=0||departing||parked&&area==='street')rain.visible=false
     if(rain.visible){
       rain.position.copy(w.cinematic?w.camera.position:pos)
       for(let i=1;i<drops.length;i+=6){
@@ -730,12 +769,12 @@ export const create:Factory=(w,raw)=>{
       // Include the forced turn towards the pursuer in this frame's view.
       vault?.sightlines(w.camera,threshold>=0?crossingAt(threshold):area==='vault'&&!flight?s:0)
     }
-  },resume(now){entry.resume(now);cable.resume(now);guard?.resumeWake(now);cameo.resume()},pause(){
+  },resume(now){entry.resume(now);cable.resume(now);departure.resume(now);guard?.resumeWake(now);cameo.resume()},pause(){
     const now=performance.now()
-    entry.pause(now);cable.pause(now);guard?.pauseWake(now)
+    entry.pause(now);cable.pause(now);departure.pause(now);guard?.pauseWake(now)
     cameo.pause();till?.pause();lift?.pause();ride?.pause();score?.pause()
   },dispose(){
-    entry.finish(true);cable.finish(true);cameo.dispose();cancelScore();guest?.dispose();first.return();backlog.return()
+    entry.finish(true);cable.finish(true);departure.finish(true);cameo.dispose();cancelScore();guest?.dispose();first.return();backlog.return()
     loading(false);reply.dispose();lift?.dispose();water.dispose();till?.dispose();sound.dispose();ride?.dispose();car?.dispose();score?.dispose()
   }}
 }
