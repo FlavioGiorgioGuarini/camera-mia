@@ -7,7 +7,7 @@ import {entrance,approach,screenSeat,watchingScreen,hallShift,gateZ} from './cin
 import {waltz} from './cinema-waltz'
 import {clubSound} from './club-sound'
 import {pastClub} from './cinema-save'
-import {route,thresholds,type DuelFrame} from './cinema-duel'
+import {route,thresholds,encounters,phrasesFor,type DuelFrame} from './cinema-duel'
 import {bout} from './cinema-bout'
 import {foley} from './cinema-foley'
 import {foyer} from './cinema-foyer'
@@ -176,7 +176,8 @@ export const create:Factory=(w,resume)=>{
     if(mainFight){
       next('duel');wolf.visible=true;eye.visible=false
       const id=17+defeated
-      w.music('hunt-'+number(id))
+      const restored=id===20&&round>=encounters[id][1].length&&round<phrasesFor(id,w.cycle).length
+      w.music(restored?'':'hunt-'+number(id))
       save(z,undefined,round)
       contest.enter(id,copy.screen+'  '+cleared+' / 17',round,n=>save(z,undefined,n),stalk)
       return

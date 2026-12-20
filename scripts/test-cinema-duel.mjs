@@ -159,6 +159,52 @@ for(const [i,[,phrases]] of hunts.entries()){
  }
 }
 console.log('PASS · Usher · 18 seal checkpoints × standard and assisted, telegraphs and escalating damage')
+// Feed the last three reels at realistic latencies. A cue is a contract
+// with the player, including after a long frame or a change of mind.
+function returnedWolf(cycle,hz,late,assist=false,from=6){
+ const route=[],saved=[],forms=[],sounds=[]
+ const tick=duel(20,from,assist,false,(s,pan,w)=>sounds.push([s,pan,w]),
+  ()=>assert.fail('readable signal rejected'),n=>saved.push(n),cycle)
+ let f=tick(0),last,lock,first,min=Infinity
+ assert.equal(f.phase,'evolve')
+ while(f.phase!=='won'&&f.time<120){
+  if(f.phase==='evolve'&&last!=='evolve')forms.push(f.extra)
+  let answer
+  if(f.phase==='wind'){
+   if(last!=='wind'){
+    first=f.time
+    lock=[f.expected,f.weapon,f.hesitation]
+    route.push(lock)
+    assert.deepEqual(sounds.at(-1),['wind',-f.expected*.82,f.weapon])
+   }
+   assert.deepEqual([f.expected,f.weapon,f.hesitation],lock)
+   if(late&&f.time-first<.70)answer=f.expected?0:1
+   else answer=f.expected
+  }else if(f.phase==='strike'&&last==='wind'){
+   min=Math.min(min,f.time-first)
+   assert(f.success)
+   assert.deepEqual(sounds.at(-1),['strike',-lock[0]*.65,lock[1]])
+  }else if(f.phase==='open')answer=0
+  last=f.phase
+  f=tick(1/hz,answer)
+ }
+ assert.equal(f.phase,'won')
+ assert.deepEqual(forms,[1,2,3].slice(from-6))
+ assert.deepEqual(saved,[7,8].slice(from-6))
+ assert.equal(sounds.filter(([s])=>s==='death').length,1)
+ assert(min>=(assist?1.575:.815))
+ return {route,min}
+}
+let returns=0,shortest=Infinity
+for(const hz of [18,30,60,120])for(const assist of [true,false])for(const from of [6,7,8]){
+ for(const cycle of [1,2,3,4,5,6,7,8,212]){
+  const a=returnedWolf(cycle,hz,false,assist,from),b=returnedWolf(cycle,hz,true,assist,from)
+  returns+=2;shortest=Math.min(shortest,a.min,b.min)
+  if(assist||cycle<4)assert.deepEqual(a.route,b.route)
+  else assert.notDeepEqual(a.route,b.route)
+ }
+}
+console.log('PASS · Usher returns',{returns,shortest})
 const hits=[]
 const test=from=>duel(16,from,false,false,()=>{},hp=>hits.push(hp),()=>assert.fail())
 for(const bad of [-1,1.2,5,Infinity])assert.equal(test(bad)(0).round,0)

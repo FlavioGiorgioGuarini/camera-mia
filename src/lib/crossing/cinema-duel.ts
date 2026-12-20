@@ -50,10 +50,18 @@ export type Beat='intro'|'ready'|'wind'|'strike'|'open'|'cut'|'miss'|'hush'|'evo
 type Effect='rise'|'wind'|'strike'|'counter'|'wound'|'death'
 export type Weapon='punch'|'iris'|'claw'|'reel'
 export const direction=(letter:string):Move=>letter==='L'?-1:letter==='R'?1:0
+// Count the reveals in beats of the three existing scores.
+export const returnTempo=[157,172,183] as const
+const reelTime=(stage:number)=>60*(stage===3?8:6)/returnTempo[stage-1]
 export function phrasesFor(id:number,cycle=0){
  const base=encounters[id][1]
  // The Usher is one pursuer. Only his fourth appearance can end his arc.
  if(cycle<=0||id>=17&&id<20)return base
+ if(id===20){
+  if(cycle===1)return [...base,'RLP','LRRP','LPRLP']
+  if(cycle===2)return [...base,'PLR','RPLR','LRPPR']
+  return [...base,'RPLR','LPRPL','RLLPRP']
+ }
  const mirror=id%2===1,rotate=id%3
  const commands=mirror?['RPL','PRL','LRP']:['LPR','PLR','RLP']
  return [...base,commands[rotate],mirror?'RLLP':'LRRP',rotate===2?'LPRLP':mirror?'PRLLP':'PLRRP']
@@ -70,9 +78,13 @@ export function duel(id:number,from:number,assisted:boolean,reduced:boolean,
  // replays the original opening and never advances the saved score.
  let mirrored=false,lean:Move=0,early=false,expected:Move=0,weapon:Weapon='punch'
  const form=()=>Math.max(0,Math.min(round,total-1)+1-original)
+ const lastReel=()=>id===20&&form()>0
+ let repeat=0,ageOfAnswer=0,hesitation=false
+ // Restore the entrance of the saved body, not the four original hunts.
+ if(lastReel()){phase='evolve';duration=reduced?.84:reelTime(form())}
  const pressure=()=>id===20&&!assisted?Math.min(1,round/(original-1)):0
  function reset(retry:boolean){
-  index=0;lean=0;early=false
+  index=0;lean=0;early=false;repeat=0;hesitation=false
   mirrored=retry&&!assisted&&(id>=18||form()>0)&&!mirrored
  }
  function start(next:Beat,seconds:number){
@@ -85,7 +97,17 @@ export function duel(id:number,from:number,assisted:boolean,reduced:boolean,
   // The shears cross to catch a premature dodge. A late step buys a
   // different return. Freeze the cue BEFORE showing it, never during it.
   const extra=form()
-  if(!assisted&&side&&lean){
+  if(lastReel()&&!assisted){
+   // The guard closes the last exit. The shears follow a hurried step
+   // and the crown punishes the same timing twice with a frontal parry.
+   // Commit before the HUD, sound and blades all take their cue.
+   if(cycle>=4&&side&&lean){
+    if(extra===1)expected=lean===1?-1:1
+    if(extra===2)expected=early?lean:lean===1?-1:1
+    if(extra===3)expected=early?(lean===1?-1:1):lean
+   }
+   if(cycle>=6&&extra===3&&repeat>=2&&side)expected=0
+  }else if(!assisted&&side&&lean){
    if(extra===1)expected=lean===1?-1:1
    else if(extra===2)expected=early?lean:side
    else if(extra===3)expected=index===2?0:early?(lean===1?-1:1):lean
@@ -95,13 +117,20 @@ export function duel(id:number,from:number,assisted:boolean,reduced:boolean,
    id===20&&index===phrases[round].length-1?'reel':
    id>=18&&!side?'iris':id>=19?'claw':'punch'
   const cadence=extra===1?.96:extra===2?(index%2?.87:1.04):extra===3?.834:1
-  start('wind',(assisted?Math.max(1.75,tempo*1.45):tempo*cadence*(1-.12*pressure()))*(index?.9:1))
+  let seconds=(assisted?Math.max(1.75,tempo*1.45):tempo*cadence*(1-.12*pressure()))*(index?.9:1)
+  if(lastReel()&&!assisted){
+   // A hesitation changes the release time, never the committed lane.
+   hesitation=cycle>=2&&index>0&&(cycle>=6?early&&index%2===1:(index+extra)%3===0)
+   const beats=extra===1?2.75:extra===2?2.625:2.5
+   seconds=(beats+(hesitation?.75:0))*60/returnTempo[extra-1]+.025*(7-Math.min(7,cycle))
+  }
+  start('wind',seconds)
   cue('wind',-expected*.82,id>=17||extra?weapon:undefined)
  }
  function transform(){
   save(round)
   cue('rise',encounters[id][3]*.54)
-  start('evolve',(reduced?.84:form()===1?2.16:1.42)+(id%5)*.084)
+  start('evolve',lastReel()?(reduced?.84:reelTime(form())):(reduced?.84:form()===1?2.16:1.42)+(id%5)*.084)
  }
  cue('rise',encounters[id][3]*.54)
  function tick(delta:number,move:Move|undefined,skip=false){
@@ -119,10 +148,18 @@ export function duel(id:number,from:number,assisted:boolean,reduced:boolean,
    case 'wind':
     if(move!==undefined&&move!==response){
      response=move
-     if(move===expected&&move){lean=move;early=age<duration*.55}
+     ageOfAnswer=age
+     if(move===expected&&move&&!lastReel()){lean=move;early=age<duration*.55}
     }
     if(age>=duration){
      success=response===expected
+     if(success&&lastReel()){
+      if(expected){
+       const quick=ageOfAnswer<duration*.55
+       repeat=lean&&early===quick?repeat+1:1
+       lean=expected;early=quick
+      }else repeat=0
+     }
      cue('strike',-expected*.65,id>=17||form()?weapon:undefined)
      start('strike',.39)
     }
@@ -168,7 +205,7 @@ export function duel(id:number,from:number,assisted:boolean,reduced:boolean,
   const state=phase as Beat
   const extra=state==='hush'?0:form()
   return {phase:state,time,fraction:Math.min(1,age/duration),round,total,index,extra,revealed:original+extra,
-   expected,response,success,weapon,chain:phrases[round]?.length??0}
+   expected,response,success,weapon,hesitation,chain:phrases[round]?.length??0}
  }
  return tick
 }
