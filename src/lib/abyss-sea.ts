@@ -100,6 +100,7 @@ export function abyssSea(scene:T.Scene,light:boolean,reduced=false){
  const range=(a:number,b:number)=>a+(b-a)*random()
  const field=refraction(light,random)
  const time={value:0},animals={value:0},dive={value:0},alarm={value:0},mouth={value:new T.Vector3()}
+ const flow={value:new T.Vector2()}
  const resources:(T.BufferGeometry|T.ShaderMaterial|T.Texture)[]=[field]
  function draw(name:string,geometry:T.BufferGeometry,vertexShader:string,fragmentShader:string,glow=false,dust=false){
   if(fragmentShader.includes('#include <fog_fragment>')){
@@ -109,7 +110,7 @@ export function abyssSea(scene:T.Scene,light:boolean,reduced=false){
   }
   const material=new T.ShaderMaterial({
    vertexShader,fragmentShader,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),
-    time:geometry instanceof T.InstancedBufferGeometry?animals:time,dive,alarm,mouth,field:{value:field}},
+    time:geometry instanceof T.InstancedBufferGeometry?animals:time,dive,alarm,mouth,flow,field:{value:field}},
    fog:!glow,side:T.DoubleSide,transparent:glow,depthWrite:!glow,
    blending:glow?T.AdditiveBlending:T.NormalBlending
   })
@@ -484,6 +485,7 @@ export function abyssSea(scene:T.Scene,light:boolean,reduced=false){
  snow.setAttribute('spark',new T.Float32BufferAttribute(sparks,3))
  draw('Marine snow and bioluminescence',snow,`
  attribute vec3 spark;
+ uniform vec2 flow;
  uniform float time;
  uniform float alarm;
  uniform vec3 mouth;
@@ -503,6 +505,11 @@ export function abyssSea(scene:T.Scene,light:boolean,reduced=false){
    p.y=mod(p.y+10.-time*(.065+.14*spark.z),23.)-10.;
    p.x+=.73*cos(time*.51+phase)+.42*sin(time*.19+position.z);
    p.z+=.52*sin(time*.37+phase);
+   if(flow.x!=0.){
+    float spin=flow.x*(1.-smoothstep(2.,21.,length(p-mouth)));
+    p.xy=mouth.xy+mat2(cos(spin),sin(spin),-sin(spin),cos(spin))*(p.xy-mouth.xy);
+    p.x+=1.65*flow.x;
+   }
    // Flecks spiral into the advancing pressure front. Anchored coral stays put.
    vec3 toMouth=mouth-p;
    float pull=${reduced?'0.':'alarm*(1.-smoothstep(3.,16.,length(toMouth)))'};
@@ -514,6 +521,12 @@ export function abyssSea(scene:T.Scene,light:boolean,reduced=false){
   tint=reef?vec4(mix(vec3(.09,.58,1.),vec3(.11,1.,.68),spark.z),pulse):
    vec4(.58,.88,1.,.38*pulse*smoothstep(.4,3.,d));
   tint.w*=exp(-d*(reef?.057:.034))*(reef?.64-.54*alarm:1.+.36*alarm);
+  if(reef&&flow.y>0.){
+   float wake=1.-smoothstep(0.,2.8,abs(p.z-mouth.z));
+   vec3 flash=flow.y>2.5?vec3(.69,1.,.34):flow.y>1.5?vec3(.84,.34,1.):vec3(.23,.94,1.);
+   tint.rgb=mix(tint.rgb,flash,.54+.4*wake);
+   tint.w+=.16*wake;
+  }
   if(!reef&&bubble==0.){
    // The same ray that reaches the floor lights suspended particles.
    // Fade sinking flecks on both sides of their vertical wrap.
@@ -544,7 +557,8 @@ export function abyssSea(scene:T.Scene,light:boolean,reduced=false){
  }`,true,true)
 
  return {
-  tick(t:number,depth:number,danger:number,nose:T.Vector3){
+  tick(t:number,depth:number,danger:number,nose:T.Vector3,current=0,form=0){
+   flow.value.set(reduced?0:current,form)
    time.value=reduced?0:t
    animals.value=t
    snow.setDrawRange(0,snowCount+(t<2.65?airCount:0))

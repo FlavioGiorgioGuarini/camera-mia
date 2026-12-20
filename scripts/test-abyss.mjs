@@ -49,6 +49,39 @@ for(const lang of ['it','en','fr','pt-BR','es','uk','ru','sw','ko','ja','ar','he
 }
 console.log('PASS · Abyss bundle, 14 locales, shot cooldown, dodges, defeat and victory at 18–120 fps')
 
+// Commitments cannot be retargeted mid-dodge. Check both wall positions,
+// early and late inputs, and the fastest version of the delayed rush.
+let evaded=0,fastest=Infinity
+for(const cycle of [1,2,3,4,5,6,7,8,212])for(const form of [1,2,3]){
+ for(const fps of [18,30,60,120])for(const wall of [-1,1])for(const wait of [0,.82]){
+  const game=encounter(false,cycle,form)
+  game.skip()
+  let at=-1,escaped=false,replies=0,fakes=0,flow=0
+  for(let f=0;f<fps*30&&replies<3;f++){
+   const cue=game.step(1/fps),{escape,hull,phase,locked,undertow}=game.data
+   if(cue==='undertow'){assert(!locked);fakes++}
+   if(cue==='roar'){assert(escape);at=f;escaped=false}
+   if(phase<2.8&&!locked)game.dodge(wall)
+   if(escape&&!escaped&&f-at>=wait*fps){
+    assert(game.dodge(escape))
+    escaped=true
+   }
+   if(cue==='clear'){
+    assert(escaped)
+    fastest=Math.min(fastest,(f-at)/fps)
+    evaded++;replies++
+   }
+   flow=Math.max(flow,Math.abs(undertow))
+   assert.equal(hull,100,[cycle,form,fps,wall,wait,phase,escape].join('/'))
+  }
+  assert.equal(replies,3)
+  assert.equal(fakes>0,cycle>=2)
+  assert.equal(flow>.8,form===2)
+ }
+}
+assert(fastest>1.16)
+console.log('PASS ·',evaded,'telegraphed evasions, min window',fastest.toFixed(3),'seconds')
+
 const original=globalThis.window
 try{
  for(const capture of ['granted','denied','ignored']){

@@ -4,6 +4,7 @@ import {base} from './base'
 import {leviathanCall} from './abyss-voice.ts'
 
 const effects={
+ undertow:[126,36,.57,.27,.68],
  snap:[182,29,.63,.94,1],splash:[84,32,1.3,.65,1],fire:[570,97,.22,.46,.64],
  hit:[270,39,.32,.6,.4],bite:[163,27,.56,.84,.83],
  evade:[93,294,.28,.36,.78],clear:[214,39,.72,.44,.96]
@@ -197,7 +198,7 @@ export function abyssAudio(signal:AbortSignal){
   const now=ctx.currentTime
   const gain=ctx.createGain(),filter=ctx.createBiquadFilter()
   const spatial=typeof origin==='function'&&(event==='fire'||event==='hit')
-  const local=event==='evade'||spatial?ctx.createStereoPanner():undefined
+  const local=event==='evade'||event==='undertow'||spatial?ctx.createStereoPanner():undefined
   let release:(()=>void)|undefined
   if(local){
    local.pan.value=typeof origin==='number'?.65*Math.sign(origin):locate(origin)

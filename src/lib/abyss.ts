@@ -169,7 +169,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   }
   if(paused){r.render(scene,eye);return}
   const cue=game.step(dt)
-  const {age,over,hull,health,charge,player,locked,red,dash,phase,form,cut}=game.data,b=game.boss
+  const {age,over,hull,health,charge,player,locked,red,dash,phase,form,cut,escape,undertow,feint}=game.data,b=game.boss
   if(form>extra){
    extra=form
    name.textContent=['Nautilus','Charybdis','Thalassa'][form-1]
@@ -196,6 +196,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   }
   const sinking=victory?step(over,.1,3):0
   const intro=1-step(age,0,reveal)
+  const lift=reduced||!cut?0:Math.sin(Math.PI*(1-cut/3.65))
   const descent=step(age,.2,4.4),alarm=(mode==='intro'?b.bite:b.danger)*(1-sinking)
   // Fade the surface out over the descent. The rim and the focused lamp
   // keep the silhouette and hit area readable as the surrounding light dies.
@@ -213,16 +214,23 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   const release=mode==='loss'?1-step(over,.05,1.4):1
   beast.tick(age,b.danger*release,b.bite*release,phase,victory?over:0)
   const shake=reduced?0:red*.12
-  eye.position.set(player+shake*Math.sin(age*87),intro*6+(reduced?0:.08*Math.sin(age*1.6))+shake*Math.cos(age*64),0)
+  const arc=lift*(form===1?-.82:form===2?2.45:-1.84)
+  eye.position.set(player+arc+shake*Math.sin(age*87),intro*6+(reduced?0:.08*Math.sin(age*1.6))+shake*Math.cos(age*64)+lift*(form===3?-1.35:.74),lift*1.1)
   nose.copy(beast.root.position);nose.y-=1;nose.z-=1.4
-  water.tick(age,descent,alarm,nose)
+  water.tick(age,descent,alarm,nose,undertow,form)
   const follow=.33+.53*(1-step(aspect,.6,1.1))
   yaw=damp(yaw,Math.atan2(nose.x-player,-nose.z)*follow,5.4,dt)
   eye.rotation.set(-.26*intro-.15*sinking,-yaw,(reduced?0:.016*Math.sin(age*.9))+shake*.36,'YXZ')
+  if(lift){
+   const aim=Math.atan2(nose.y-eye.position.y,eye.position.z-nose.z)
+   eye.rotation.x+=(aim-eye.rotation.x)*lift
+   eye.rotation.y+=(-Math.atan2(nose.x-eye.position.x,eye.position.z-nose.z)-eye.rotation.y)*lift
+   eye.rotateZ(.056*arc)
+  }
   eye.updateMatrixWorld()
   focus.copy(nose).applyMatrix4(eye.matrixWorldInverse)
   audio.follow(focus.x,focus.z,playing||mode==='intro'?alarm:0,age)
-  if(cue)audio.sound(cue)
+  if(cue)audio.sound(cue,cue==='undertow'?focus.x:0)
   if(!crash&&age>=5.2){if(age<reveal)audio.sound('roar');crash=true}
   // Start the beam beyond the barrel. Keep exposure stable at bite range.
   lamp.position.copy(eye.position);lamp.position.z-=1.12
@@ -249,7 +257,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
    flare.position.set(.13,-.09,-.95)
    flare.intensity=recoil*recoil*.57
   }
-  pulse.position.copy(nose);pulse.position.z+=2;pulse.intensity=b.injury*21+alarm*6.4
+  pulse.position.copy(nose);pulse.position.z+=2;pulse.intensity=b.injury*21+alarm*6.4+feint*2.7
   if(playing){
    steer((+keys.has('arrowright')-+keys.has('arrowleft'))*dt,(+keys.has('arrowup')-+keys.has('arrowdown'))*dt)
    if((trigger.held()||blind>0)&&game.shoot()){
@@ -300,9 +308,10 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
    aim.style.left=(mouse.x+1)*50+'%';aim.style.top=(1-mouse.y)*50+'%'
    aim.classList.toggle('ab-contact',b.injury>.4)
    aim.style.setProperty('--charge',String(1-charge/.49))
-   const message=locked?'⚠  '+copy.evade:b.injury>.56?copy.hit:copy.shoot+'   /   A · D   '+copy.move
+   const message=locked?(escape?'⚠  '+copy.evade+(escape<0?'  ← A':'  D →'):form?'✓':'⚠  '+copy.evade):
+    b.injury>.56?copy.hit:copy.shoot+'   /   A · D   '+copy.move
    if(hint.textContent!==message)hint.textContent=message
-   hint.classList.toggle('ab-alert',locked)
+   hint.classList.toggle('ab-alert',locked&&(!form||!!escape))
    if(left.disabled!==(dash>0))left.disabled=right.disabled=dash>0
   }
   damage.style.opacity=String(red*.74)
