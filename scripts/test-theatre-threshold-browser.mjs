@@ -18,10 +18,15 @@ try{
  await page.addInitScript(()=>{
   Object.defineProperty(navigator,'connection',{value:{saveData:true}})
   localStorage.setItem('cm.graphics.1','low')
-  const pose={x:.8,y:0,z:9.6,yaw:0,pitch:-.28}
-  localStorage.setItem('cm.crossing.1',JSON.stringify({chapter:9,data:{v:1,phase:'search',pose,found:[],concertComplete:true}}))
+  const finish=sessionStorage.getItem('ix-final')==='yes'
+  const pose=finish?{x:.04,y:0,z:6.61,yaw:Math.PI,pitch:-.638}:{x:.8,y:0,z:9.6,yaw:0,pitch:-.28}
+  const found=finish?Array.from({length:23},(_,i)=>i+1).filter(id=>id!==9):[]
+  localStorage.setItem('cm.crossing.1',JSON.stringify({chapter:9,data:{v:1,phase:'search',pose,found,concertComplete:true}}))
+  window.holds=[]
+  window.addEventListener('cm:concert',e=>window.holds.push(e.detail))
  })
- await page.goto(new URL('it/?cm-retry=1#domain-9',site).href,{waitUntil:'domcontentloaded'})
+ const url=new URL('it/?cm-retry=1#domain-9',site).href
+ await page.goto(url,{waitUntil:'domcontentloaded'})
  await page.locator('#card[open] .primary').click()
  const ui=page.locator('.cr-ui:not([hidden])')
  const use=ui.locator('.cr-actions .cr-use')
@@ -50,6 +55,38 @@ try{
  assert.equal(await ui.locator('.cr-detail').textContent(),c.threshold)
  await act()
  await page.locator('.cr-objective').filter({hasText:c.lost}).waitFor({state:'attached'})
+ await ui.locator('.cr-choices button').first().click()
+ await ui.locator('.ix-count').filter({hasText:'00 / 23'}).waitFor()
+ assert.equal(await ui.locator('.ix-slip').isVisible(),false,'old inscription after retry')
+ assert.equal(await ui.locator('.ix-copy').textContent(),'')
  assert.deepEqual(issues,[])
- console.log('PASS · IX / 09 · inscription, saved pickup, fresh warning, deliberate crossing',touch?'WebKit touch':'Chromium keyboard')
+ console.log('PASS · IX / 09 · inscription, saved pickup, fresh warning, deliberate crossing and clean retry',touch?'WebKit touch':'Chromium keyboard')
+ // Leave the same plaque until last. Its number must follow the actual
+ // order of collection and its inscription must coexist with the voice.
+ await page.evaluate(()=>sessionStorage.setItem('ix-final','yes'))
+ await page.goto('about:blank')
+ await page.setViewportSize(touch?{width:320,height:568}:{width:568,height:320})
+ await page.goto(url,{waitUntil:'domcontentloaded'})
+ await page.locator('#card[open] .primary').click()
+ await expectUse(c.take)
+ await act()
+ const end=await page.waitForFunction(()=>{
+  const card=document.querySelector('.ix-slip.ix-coda:not([hidden])')
+  const words=document.querySelector('.cr-caption .cm-words')
+  if(!card||!words?.textContent)return
+  const rect=card.getBoundingClientRect()
+  const overlap=Array.from(document.querySelectorAll('.cr-nav,.cr-caption,.cr-skip')).some(el=>{
+   const b=el.getBoundingClientRect()
+   return rect.left<b.right&&b.left<rect.right&&rect.top<b.bottom&&b.top<rect.bottom
+  })
+  return {id:card.querySelector('.ix-serial').textContent,copy:card.querySelector('.ix-copy').textContent,
+   clipped:rect.left<0||rect.right>innerWidth||rect.top<0||rect.bottom>innerHeight||
+    card.scrollWidth>card.clientWidth+1,overlap,holds:window.holds}
+ },null,{timeout:16000})
+ assert.deepEqual(await end.jsonValue(),{id:'09',copy:c.graffiti[8],clipped:false,overlap:false,holds:[true]})
+ await ui.locator('.ix-paper').waitFor()
+ assert.deepEqual(await page.evaluate(()=>window.holds),[true,false])
+ assert.equal(await ui.locator('.ix-slip').isVisible(),false)
+ assert.deepEqual(issues,[])
+ console.log('PASS · IX / 23 · last inscription, subtitle clearance, trophy hold and release')
 }finally{await browser.close()}

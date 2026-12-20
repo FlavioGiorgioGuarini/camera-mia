@@ -75,6 +75,25 @@ for(const rate of [15,30,60,120]){
 }
 const shuffled=[23,5,20,13,14,9,10,1,6,7,2,11,8,18,21,19,3,4,22,17,15,12,16]
 const pos={x:0,y:0,z:1,yaw:0,pitch:0}
+// The active inscription uses playing time, including on slow frames,
+// after backgrounding, and when the last number isn't 23.
+{
+ const legacy=performanceState({v:1,phase:'search',found:[3,17]})
+ assert.equal(performanceState(legacy.snapshot(pos)).state.inscription,0)
+ const first=run();first.resume(0)
+ first.advance(301000,false,23,300900)
+ first.advance(302000,false,9,301500)
+ first.pause()
+ const resumed=performanceState(JSON.parse(JSON.stringify(first.snapshot(pos))))
+ resumed.resume(500000);resumed.advance(503499)
+ assert.equal(resumed.state.inscription,9)
+ resumed.advance(503500)
+ assert.equal(resumed.state.inscription,0)
+ first.action();first.action();first.retry()
+ assert.equal(first.state.inscription,0)
+ first.resume(502000);first.advance(502050,false,9)
+ assert.equal(first.state.inscription,9)
+}
 assert.equal(performanceState(sequence.snapshot(pos)).state.concertComplete,true)
 assert.equal(performanceState({v:1,phase:'stand',films:[6]}).state.concertComplete,false)
 assert.equal(quickMs,300_000)
@@ -108,9 +127,13 @@ for(const deadline of [-1,0,1]){
  g.advance(budgetMs+40,false,16,budgetMs+deadline)
  if(deadline<0){
   assert.equal(g.state.phase,'resolve');assert.equal(g.state.remaining,1)
+  assert.equal(g.state.inscription,16)
+  g.advance(budgetMs+3040)
   g=performanceState(g.snapshot(pos));g.resume(0)
   assert.equal(g.state.found.size,23)
-  g.advance(1,true);assert.equal(g.state.phase,'won')
+  g.advance(999);assert.equal(g.state.inscription,16)
+  g.advance(1000);assert.equal(g.state.inscription,0)
+  g.advance(1001,true);assert.equal(g.state.phase,'won')
  }else{
   assert.equal(g.state.phase,'lost');g.retry()
   assert.equal(g.state.remaining,budgetMs);assert.equal(g.state.found.size,0)

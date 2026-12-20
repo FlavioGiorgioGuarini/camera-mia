@@ -46,6 +46,18 @@
 .ix-slip{bottom:27%;padding:12px 14px;display:flex;gap:14px;align-items:center;border:1px solid #cba47479;background:#1a0e13ef;font:500 clamp(14px,1.35vw,19px)/1.4 'Manrope Variable',sans-serif}
 .ix-serial{flex:none;white-space:nowrap;color:var(--gold);font:24px/1 var(--mono);font-variant-numeric:tabular-nums}
 .ix-copy{min-width:0}
+/* The last inscription shares the shot with Flavio. Use the chapter
+   label's space and reserve the right edge for pause and exit. */
+.cr-theatre .cr-ui:has(.ix-coda:not([hidden])) .cr-header{visibility:hidden}
+.ix-slip.ix-coda{
+ inset:var(--hud-top) auto auto var(--hud-left);transform:none;
+ max-width:min(40vw,100% - var(--hud-left) - var(--hud-right) - 106px);
+ padding:8px 11px;gap:10px;line-height:1.3
+}
+@media(max-width:700px){
+ .ix-slip.ix-coda{max-width:calc(100% - var(--hud-left) - var(--hud-right) - 106px)}
+ .ix-coda .ix-serial{font-size:18px}
+}
 .ix-paper{--letter-top:max(13%,var(--hud-top) + 54px);top:var(--letter-top);max-height:min(60%,100% - var(--letter-top) - max(160px,env(safe-area-inset-bottom) + 132px));overflow:auto;pointer-events:auto;touch-action:pan-y;padding:clamp(16px,3vw,34px);color:#322417;text-align:center;background:linear-gradient(100deg,#eee4c9,#fdf5db 48%,#e0d1b3 50%,#f3e7c9 52%);outline:1px solid #8e653e;outline-offset:-8px;box-shadow:0 18px 35px #0e060877;text-shadow:none}
 /* While the letter is open the award occupies the chapter header's slot.
    The toast's normal inline offset would cover the letter or a choice. */

@@ -120,7 +120,7 @@ export function medalAlerts(lang:string,reduced:()=>boolean){
   if(!Number.isInteger(id)||!catalog[id]||catalog[id].future||seen.has(id))return
   seen.add(id);queue.push({id,audible:controls.fx>0});next()
  })
- // Preserve a running toast through the uninterrupted 15-second performance.
+ // Preserve a running toast through the concert or closing address.
  // New unlocks wait in the queue, including their sound, until the cut ends.
  function hold(){
   if(!current){next();return}

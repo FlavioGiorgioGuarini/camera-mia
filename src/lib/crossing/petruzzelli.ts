@@ -184,6 +184,8 @@ export function create(w:World,resume?:unknown):Level{
   }
   if(hint)return w.yaw-Math.atan2(pos.x-hint.point.x,pos.z-hint.point.z)
  }
+ // Keep queued trophy sounds and banners out of the final voice take too.
+ const quiet=(p?:Phase)=>p==='concert'||p==='resolve'
  function transition(){
   const p=s.phase,old=last
   if(old===p)return
@@ -191,7 +193,7 @@ export function create(w:World,resume?:unknown):Level{
   stepX=stepZ=0;speed=3.4
   dialogue.clear();w.actions=undefined
   shell?.classList.toggle('ix-concert',p==='concert')
-  if(p==='concert'||old==='concert')window.dispatchEvent(new CustomEvent('cm:concert',{detail:p==='concert'}))
+  if(quiet(p)!==quiet(old))window.dispatchEvent(new CustomEvent('cm:concert',{detail:quiet(p)}))
   shell?.classList.toggle('ix-stand',p==='stand')
   const tour=()=>{aftermath=true;game.tour();put({x:0,y:0,z:10});transition()}
   if(p==='ticket')put(doorway)
@@ -246,7 +248,7 @@ export function create(w:World,resume?:unknown):Level{
    case 'lost':w.hud(copy.lost);break
    default:w.hud('')
   }
-  overlay.update(age,target)
+  overlay.update(target)
  }
  function readable(){
   const aid=s.hints?searchAid(s.remaining,s.lastFind,23-s.found.size):0
@@ -289,7 +291,7 @@ export function create(w:World,resume?:unknown):Level{
   if(found){
    if(s.phase==='search')theatreAward(s)
    insert=found;insertAge=0
-   overlay.insert(found,age);save()
+   overlay.insert(found);save()
   }else if(insert){insertAge+=Math.max(0,age-lastAge);if(insertAge>=.62)insert=0}
   if(s.phase==='incident'){
    // A restored checkpoint must not replay old impacts together.
@@ -325,7 +327,7 @@ export function create(w:World,resume?:unknown):Level{
    stepX=stepZ=0;speed=3.4;save();score.pause();foley.pause()
   },
   dispose(){
-   if(last==='concert')window.dispatchEvent(new CustomEvent('cm:concert',{detail:false}))
+   if(quiet(last))window.dispatchEvent(new CustomEvent('cm:concert',{detail:false}))
    score.dispose();foley.dispose();overlay.dispose()
    shell?.classList.remove('ix-concert','ix-stand','ix-reading')
   }

@@ -50,13 +50,23 @@ export function performanceState(input:unknown,pace?:(phase:Phase,at:number)=>nu
   else phase='search'
  }
  const initial=phase==='foyer'?{...start,z:29.9}:phase==='search'||phase==='centre'||phase==='stand'?centre:start
- const lastFind=valid&&Number.isFinite(data.lastFind)?Math.max(remaining,Math.min(budgetMs,Number(data.lastFind))):remaining
+ const timed=valid&&Number.isFinite(data.lastFind)
+ const lastFind=timed?Math.max(remaining,Math.min(budgetMs,Number(data.lastFind))):remaining
+ // Snapshots preserve Set insertion order. Do not infer a recent pickup
+ // from an undated legacy inventory, or replay its sound on resume.
+ let latest=timed?[...found].at(-1)??0:0
  const restored=valid?data.pose as Pose:undefined
  const inside=phase==='search'||phase==='foyer'||phase==='centre'
  const pose=restored&&validPose(restored)&&(!inside||interior(restored.x,restored.z))?restored:initial
  // The historical films set records exits, including skips. Never infer a
  // full performance from that set when migrating a previous checkpoint.
  const state={phase,age,remaining,lastFind,found,seen,films,pose:{...pose},warned:false,
+  get inscription():number{
+   // Search age restarts on reload. Its countdown is continuous, then
+   // freezes on the last pickup as the closing shot takes over.
+   if(this.phase==='search')return this.lastFind-this.remaining<4000?latest:0
+   return this.phase==='resolve'&&this.age<4000?latest:0
+  },
   concertComplete:valid&&data.concertComplete===true,
   hints:data?.hints!==false,auto:data?.auto===true,empty:data?.empty===true}
  let last:number|undefined
@@ -79,7 +89,7 @@ export function performanceState(input:unknown,pace?:(phase:Phase,at:number)=>nu
    const accepted=!skip&&Number.isInteger(take)&&take>=1&&take<=23&&!found.has(take)&&at-before<state.remaining
    if(accepted){
     state.warned=false
-    found.add(take);seen.add(take)
+    found.add(take);seen.add(take);latest=take
     state.lastFind=state.remaining-(at-before)
     if(found.size===23){
      state.remaining-=at-before;go('resolve')
@@ -106,12 +116,12 @@ export function performanceState(input:unknown,pace?:(phase:Phase,at:number)=>nu
  }
  function retry(){
   if(state.phase!=='lost')return
-  state.remaining=state.lastFind=budgetMs;found.clear();seen.clear();go('search')
+  state.remaining=state.lastFind=budgetMs;latest=0;found.clear();seen.clear();go('search')
  }
  function snapshot(pose:Pose){
   const elapsedMs=budgetMs-state.remaining
   return {v:1,phase:state.phase,age:state.age,remaining:state.remaining,tour:state.phase==='tour',
-   lastFind:state.lastFind,elapsedMs,fast:state.phase==='won'&&found.size===23&&elapsedMs<=quickMs,
+   lastFind:found.size&&!latest?undefined:state.lastFind,elapsedMs,fast:state.phase==='won'&&found.size===23&&elapsedMs<=quickMs,
    concertComplete:state.concertComplete,
    found:[...found],seen:[...seen],films:[...films],pose,area:areaAt(pose)+1,
    hints:state.hints,auto:state.auto,empty:state.empty}

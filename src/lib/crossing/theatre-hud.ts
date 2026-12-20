@@ -31,8 +31,8 @@ export function theatreHud(w:World,s:State,c:Copy){
  const arrow=node(root,'div','arrow','↑');arrow.setAttribute('aria-hidden','true')
  const card=node(root,'div','slip')
  const glyph=node(card,'strong','serial'),label=node(card,'div','copy')
- label.dir='auto';card.setAttribute('role','status')
- let last=-1,until=0
+ label.dir='auto';card.setAttribute('role','status');card.setAttribute('aria-atomic','true')
+ let last=-1,shown=0
  function reveal(){
   head.textContent=c.won;phrase.textContent=c.assembly
   final.textContent=frieze(script.it.graffiti,s.found)
@@ -40,17 +40,22 @@ export function theatreHud(w:World,s:State,c:Copy){
   signature.textContent=(w.it?'':c.reveal+'\n')+'FGG · Bari · XII 2026\n'+
    (elapsed<=quickMs?'★ ':'')+displayTime(elapsed)+' · 23 / 23'
  }
- function insert(id:number,at:number){
-  glyph.textContent=pad(id);label.textContent=c.graffiti[id-1];until=at+4
+ function insert(id:number){
   if(!w.reduced){
    parts[id-1].animate([{filter:'brightness(3)'},{filter:'brightness(1)'}],{duration:620})
    glyph.animate([{transform:'scale(1.65) rotate(-12deg)'},{transform:'scale(1) rotate(0)'}],{duration:580})
   }
  }
- function update(age:number,direction?:number){
+ function update(direction?:number){
   const search=s.phase==='search'
   setHidden(clock,!search)
-  setHidden(card,!search||age>=until)
+  const id=s.inscription
+  setHidden(card,!id)
+  if(shown!==id){
+   shown=id
+   card.classList.toggle('ix-coda',s.phase==='resolve'&&!!id)
+   glyph.textContent=id?pad(id):'';label.textContent=id?c.graffiti[id-1]:''
+  }
   setHidden(arrow,!search||!s.hints||direction===undefined)
   if(!arrow.hidden)arrow.style.transform='rotate('+direction+'rad)'
   // Leave the centre of the frame clear for Flavio's closing address.
