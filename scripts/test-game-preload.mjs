@@ -202,13 +202,19 @@ for(const [chapter,files] of [
 console.log('PASS · one transfer for chapter voices, opening scores, cast, keypad and Bari map')
 // Stop at the response headers on all four URLs. No other speculative
 // asset (or car) should get ahead of the saved flight. Hand off a complete
-// batch at production byte sizes, with the smaller sounds finishing last.
+// batch at production byte sizes. The first file's retention must not
+// run out before the final slow request has handed over its last byte.
 {
  const {warmGame}=await import('../src/lib/crossing/game-preload.ts?case=departure')
  const owner=new AbortController(),player=new AbortController(),requests=[]
  const gates=new Map(flightFiles.map(file=>[root+file,Promise.withResolvers()]))
  globalThis.localStorage={getItem:k=>k==='cm.crossing.1'?JSON.stringify({chapter:4}):null}
- let fleet=0
+ let fleet=0,deadlines=0
+ const clock=globalThis.setTimeout
+ globalThis.setTimeout=(fn,ms,...args)=>{
+  if(ms===12000)deadlines++
+  return clock(fn,ms,...args)
+ }
  Object.defineProperty(globalThis,'parked',{configurable:true,get(){fleet++}})
  globalThis.fetch=async (url,init)=>{
   requests.push(url)
@@ -223,20 +229,22 @@ console.log('PASS · one transfer for chapter voices, opening scores, cast, keyp
   const frame=()=>new Promise(done=>setImmediate(done))
   await frame()
   assert.deepEqual(requests,[...gates.keys()])
-  for(const [url,gate] of gates){
+  for(const gate of gates.values()){
    assert.equal(fleet,0,'fleet overtook the saved flight')
+   assert.equal(deadlines,0,'a flight file can expire before the last model arrives')
    assert.equal(requests.length,4)
    gate.resolve()
    await frame()
   }
   await job
   assert.equal(fleet,1)
+  assert.equal(deadlines,4,'flight retention must still be time limited')
   for(const url of gates.keys()){
    const bytes=await (await sceneFetch(url,{signal:player.signal})).arrayBuffer()
    assert(readFileSync('public/'+url.slice(root.length)).equals(Buffer.from(bytes)))
    assert.equal(requests.filter(path=>path===url).length,1)
   }
- }finally{owner.abort();delete globalThis.parked}
+ }finally{owner.abort();delete globalThis.parked;globalThis.setTimeout=clock}
  console.log('PASS · flight opens four parallel transfers before cars, complete handoff within 18 MiB')
 }
 hooks.deregister()

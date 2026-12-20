@@ -209,7 +209,10 @@ function session(){
   if(entry.has(flight[0])&&!document.hidden){
    for(const file of flight)visited.add(file)
    assets=assets.filter(file=>!visited.has(file))
-   const results=await Promise.allSettled(flight.map(file=>primeScene(base+file,signal,'flight')))
+   const afterFlight=new Set<()=>void>()
+   const results=await Promise.allSettled(flight.map(file=>primeScene(base+file,signal,{afterFlight})))
+   for(const startExpiry of afterFlight)startExpiry()
+   afterFlight.clear()
    if(results.some(item=>item.status==='rejected'))await afterPreloadFailure(signal)
   }
   if(!signal.aborted&&!limited())launch('fleet',()=>preloadFleet(signal))

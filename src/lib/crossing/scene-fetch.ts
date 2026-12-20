@@ -9,11 +9,12 @@ const requested=new Set<string>()
 // and the mirror opening. Only hold the entry assets, once, without
 // copying the chunks or retaining a decoded model.
 const recent=new Map<string,{size:number,take:(signal:AbortSignal)=>Response,drop:()=>void}>()
-type Retention=boolean|'flight'
+type Retention=boolean|{afterFlight:Set<()=>void>}
 function offer(url:string,owner:AbortSignal,source:Response,chunks:Uint8Array[],size:number,retention:Retention){
  // The two rigs, score and roar total just under 18 MiB. Keep a single
  // shared limit, not a second cache, while the car queue is deferred.
- const budget=(retention==='flight'?18:14)*1024*1024
+ const afterFlight=typeof retention==='object'?retention.afterFlight:undefined
+ const budget=(afterFlight?18:14)*1024*1024
  if(owner.aborted||source.status!==200||size<20||size>budget||
     /no-store|no-cache/i.test(source.headers.get('cache-control')??''))return
  let total=size
@@ -22,8 +23,14 @@ function offer(url:string,owner:AbortSignal,source:Response,chunks:Uint8Array[],
   if(total<=budget)break
   total-=item.size;item.drop()
  }
- const expiry=setTimeout(drop,12000)
+ // Start the handoff window together. A slow model must not evict an
+ // already finished track. A claim, exit or budget eviction still wins.
+ let expiry:ReturnType<typeof setTimeout>|undefined
+ function expire(){expiry=setTimeout(drop,12000)}
+ if(afterFlight)afterFlight.add(expire)
+ else expire()
  function drop(){
+  afterFlight?.delete(expire)
   clearTimeout(expiry)
   owner.removeEventListener('abort',drop)
   recent.delete(url)
