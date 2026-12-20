@@ -154,5 +154,10 @@
 .aw-bestiary li{flex-wrap:wrap}
 .aw-bestiary li button{min-width:44px;min-height:44px;padding:4px;font-size:13px;border:1px solid #528d75;color:#a1ffc8;background:#102e27}
 .aw-bestiary li button[aria-pressed=true]{color:#10291e;background:#a6ffd4}
+.aw-crest:not([hidden]){display:flex;align-items:center;gap:12px;padding:8px 12px;color:#ffdc95;background:linear-gradient(100deg,#392c17,#191e1c00);border-inline-start:2px solid currentColor;font-size:12px;line-height:1.55}
+.aw-crest svg{flex:none}
+.aw-crest bdi{display:block;color:#fff4d8;font:italic 18px/1.26 Georgia,serif}
+.aw-bestiary li .aw-pin{display:grid;place-items:center;padding:2px;color:#ffdc95;border-color:#946831;background:#322711}
+.aw-bestiary li .aw-pin[aria-pressed=true]{color:#241706;background:#ffdc95}
 
 .aw-bestiary li canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;flex-basis:100%;margin-top:5px;border-bottom:1px solid #528d75}

@@ -12,8 +12,8 @@ try{
  await page.addInitScript(()=>{
   Object.defineProperty(navigator,'connection',{value:{saveData:true}})
   localStorage.setItem('cm.graphics.1','low')
-  const best={'ng.cinema:0:0':1,'ng.cinema:0:1':1,'ng.usher:0:0':1,'ng.theatre:0:0':1}
-  localStorage.setItem('cm.trophies.2',JSON.stringify({version:2,format:'cm.trophies',pads:[],earned:{'boss.form':null},best}))
+  const best={'ng.cinema:0:0':1,'ng.cinema:0:1':1,'ng.cinema:0:2':1,'ng.cinema:0':1,'ng.usher:0:0':1,'ng.theatre:0:0':1}
+  localStorage.setItem('cm.trophies.2',JSON.stringify({version:2,format:'cm.trophies',pads:[],earned:{'boss.form':null,'boss.win':null},best}))
  })
  await page.goto(site.href,{waitUntil:'domcontentloaded'})
  await page.waitForSelector('html[data-arriving=ready]')
@@ -23,13 +23,23 @@ try{
  await page.locator('#card[open] [data-trophies]').click()
  const shelf=page.locator('#card[open] .aw-bestiary')
  await shelf.locator('summary').click()
- const buttons=shelf.locator('li button')
- assert.equal(await buttons.count(),4)
+ const buttons=shelf.locator('li button:not(.aw-pin)')
+ assert.equal(await buttons.count(),5)
  assert.equal(await shelf.locator('li').count(),3)
  const stable=()=>page.evaluate(()=>Object.fromEntries(Object.entries(JSON.parse(localStorage['cm.trophies.2']).best).filter(([k])=>k.startsWith('ng.'))))
  const prior=await stable()
  const canvas=shelf.locator('canvas')
- for(const id of [0,1,2,3]){
+ const pin=shelf.locator('.aw-pin')
+ const crest=page.locator('.aw-crest')
+ assert.equal(await pin.count(),1)
+ assert.equal(await crest.isVisible(),false)
+ await pin.click()
+ assert.equal(await page.evaluate(()=>localStorage.getItem('cm.profile.crest.1')),'cinema:0')
+ assert(await crest.isVisible())
+ await crest.getByText(/Oculus clausus/).waitFor({timeout:8000})
+ await pin.click()
+ assert.equal(await crest.isVisible(),false)
+ for(const id of [0,1,2,3,4]){
   await buttons.nth(id).click()
   await canvas.waitFor()
   assert.equal(await canvas.count(),1)
@@ -54,5 +64,5 @@ try{
  assert.deepEqual(await stable(),prior)
  assert.equal(await page.evaluate(()=>localStorage.getItem('cm.recurrence.1')),null)
  assert.deepEqual(issues,[])
- console.log('PASS · Four playable unlocked projections, rendered pixels, music switch, cleanup and no victory after replay')
+ console.log('PASS · Five playable unlocked projections, earned emblem, rendered pixels, music switch, cleanup and no victory after replay')
 }finally{await browser.close()}

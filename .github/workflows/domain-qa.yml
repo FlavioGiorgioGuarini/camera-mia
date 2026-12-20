@@ -119,8 +119,12 @@ jobs:
           fi
           if [[ "$GITHUB_REF_NAME" == codex/check-domain-*-reels ]]; then
             tests="recurrence-browser theatre-cycle-browser chapters-browser"
+            node scripts/recurrence-lab.mjs forest:0 1 1 || result=1
+            node scripts/recurrence-lab.mjs rome:0 5 2 || result=1
             node scripts/recurrence-lab.mjs cinema:0 1 1 || result=1
+            node scripts/recurrence-lab.mjs usher:0 7 3 || result=1
             node scripts/recurrence-lab.mjs theatre:0 8 3 || result=1
+            node scripts/recurrence-lab.mjs theatre:7 9 2 || result=1
             IX_ENGINE=webkit LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a node scripts/test-recurrence-browser.mjs || result=1
           fi
           for test in $tests; do

@@ -7,6 +7,7 @@ import {encounters,thresholds,route} from '../src/lib/crossing/cinema-duel.ts'
 import {doorZ} from '../src/lib/crossing/cinema-camera.ts'
 import {gates} from '../src/lib/crossing/theatre-trial.ts'
 import {encounter} from '../src/lib/abyss-round.ts'
+import {recital} from '../src/lib/crossing/recitals.ts'
 const all=[...Object.values(bosses).flat(),'fishing:0']
 function state(key,cycle,n){
  assert(all.includes(key))
@@ -79,6 +80,13 @@ if(!key||key==='matrix'){
    await page.locator('#card[open] .primary').click()
    await page.locator('.cr-ui:not([hidden])').waitFor({timeout:60000})
    if(+form)await page.waitForFunction(([k,id])=>JSON.parse(localStorage[k].split('|').slice(1).join('|')).run.forms.includes(id),[journal,key+':'+(+form-1)],{timeout:30000})
+   if(+form&&chapter!==4){
+    const title=recital(key,+form-1)
+    const ui=page.locator('.cr-ui:not([hidden])')
+    await ui.getByText(title,{exact:false}).first().waitFor({timeout:8000})
+    for(let i=+form;i<3;i++)assert(!(await ui.innerText()).includes(recital(key,i)))
+    if(chapter===9)assert(!(await ui.locator('.ix-bout header small').isVisible()))
+   }
    console.log('Started',key,count,form)
    assert.deepEqual(errors,[])
    if(process.env.CM_MANUAL)await page.waitForEvent('close',{timeout:240000})

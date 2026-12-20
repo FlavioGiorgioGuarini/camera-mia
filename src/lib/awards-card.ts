@@ -2,6 +2,23 @@ import {bossLedger,catalog,gallery,states,exportProgress,importProgress} from '.
 import {awardWords} from './awards-words'
 import type {trophies} from './trophies'
 
+const crestLabel:Record<string,string>={
+ it:'Emblema del profilo',en:'Profile emblem',fr:'Emblème de profil',es:'Emblema de perfil',
+ 'pt-BR':'Emblema do perfil',ru:'Эмблема профиля',uk:'Емблема профілю',pl:'Emblemat profilu',
+ ar:'شعار الملف الشخصي',he:'סמל הפרופיל',sw:'Nembo ya wasifu',ja:'プロフィールの紋章',
+ ko:'프로필 문장','zh-Hans':'个人徽章'
+}
+// One earned intaglio per opponent. Five distinct cuts on six radial
+// crowns, engraved from a stable index, without adding texture requests.
+function insignia(index:number){
+ const points=4+index%6,cut=Math.floor(index/6)
+ const blade=['M18 16 22 5 26 16 22 13Z','M18 15Q16 10 22 4Q28 10 26 15L22 11Z',
+  'M17 16 19 6 22 12 25 6 27 16 22 14Z','M19 15 16 6Q23 7 26 14L22 12Z',
+  'M22 4 25 9 22 15 19 9Z'][cut]
+ const leaves=Array.from({length:points},(_,i)=>'<path transform="rotate('+i*360/points+' 22 22)" d="'+blade+'"/>')
+ return '<svg viewBox="0 0 44 44" width="38" height="38" fill="currentColor" aria-hidden="true"><circle cx="22" cy="22" r="20" fill="none" stroke="currentColor"/>'+leaves.join('')+'<path d="M14 22Q22 12 30 22Q22 32 14 22Z"/><circle cx="22" cy="22" r="3" fill="#103129"/></svg>'
+}
+
 type Viewer=ReturnType<ReturnType<typeof trophies>['viewer']>
 const controls:Record<string,string>={
  it:'Stato|Progresso|Pagina precedente|Pagina successiva|Scegli un trofeo|Ruota a sinistra|Ruota a destra|Riduci|Ingrandisci|Vista iniziale|Nessun trofeo con questi filtri|Trascina per ruotare|Azzera filtri',
@@ -61,6 +78,22 @@ export function awardsCard(body:HTMLElement,lang:string,view:Viewer,initialIndex
  const bar=el(summary,'progress')
  bar.max=count;label(bar,completion)
  const percentage=el(summary,'span')
+ const crest=el(root,'div','aw-crest')
+ const equipped='cm.profile.crest.1'
+ let chosen=''
+ let titles:Promise<typeof import('./crossing/recitals')>|undefined
+ function nameFor(node:HTMLElement,id:string,index:number,prefix:string){
+  // Keep the catalogue out of the landing page. Only request titles
+  // after a discovery, and never attach an undiscovered name to the DOM.
+  titles??=import('./crossing/recitals')
+  void titles.then(({recital})=>{
+   if(signal.aborted||!node.isConnected)return
+   const caption=prefix+' · '+recital(id,index)
+   if(node.tagName==='BUTTON')label(node,caption)
+   else node.textContent=caption
+  }).catch(error=>{if(titles){titles=undefined;console.warn('CAMERA MIA · catalogue',error)}})
+ }
+ try{chosen=localStorage.getItem(equipped)??''}catch{/* The session still works in private mode. */}
  const filters=el(root,'div','aw-filters')
  function filter(title:string,options:[string,string][]){
   const select=el(filters,'select')
@@ -126,9 +159,22 @@ export function awardsCard(body:HTMLElement,lang:string,view:Viewer,initialIndex
  function updateJournal(){
   const rows=bossLedger(),{bosses}=w
   const known=rows.filter(b=>b.defeated||b.forms.some(Boolean))
+  const options=new Map<string,HTMLButtonElement>()
+  const badge=crestLabel[locale]||crestLabel.en
+  function wear(){
+   const active=rows.find(b=>b.defeated&&b.id===chosen)
+   crest.replaceChildren()
+   crest.hidden=!active
+   for(const [id,b] of options)b.setAttribute('aria-pressed',String(active?.id===id))
+   if(!active)return
+   crest.innerHTML=insignia(rows.indexOf(active))
+   const caption=el(crest,'span','',badge)
+   const name=bosses.opponent(active.id)
+   nameFor(el(caption,'bdi','',name),active.id,2,name)
+  }
   journal.hidden=!known.length
   entries.replaceChildren()
-  if(journal.hidden)return
+  if(journal.hidden){wear();return}
   const found=rows.reduce((n,b)=>n+b.forms.filter(Boolean).length,0)
   const campaign=rows.filter(b=>b.campaign)
   cover.textContent=bosses.title
@@ -143,15 +189,29 @@ export function awardsCard(body:HTMLElement,lang:string,view:Viewer,initialIndex
     if(!done)continue
     if(i<3&&preview){
      const key=['I','II','III'][i]
-     const listen=button(marks,'♫ '+key,bosses.opponent(boss.id)+' · '+bosses.form+' '+key,()=>preview(boss.id,i,listen))
+     const desc=bosses.opponent(boss.id)+' · '+bosses.form+' '+key
+     const listen=button(marks,'♫ '+key,desc,()=>preview(boss.id,i,listen))
+     nameFor(listen,boss.id,i,desc)
      listen.setAttribute('aria-pressed','false')
      continue
     }
-    const mark=el(marks,'span',done?'aw-complete':'',i===3?'◆':['I','II','III'][i])
+    if(i===3){
+     const pin=button(marks,'',badge+' · '+bosses.opponent(boss.id),()=>{
+      chosen=chosen===boss.id?'':boss.id
+      try{localStorage.setItem(equipped,chosen)}catch(e){console.warn('CAMERA MIA · emblem',e)}
+      wear()
+     })
+     pin.className='aw-pin'
+     pin.innerHTML=insignia(rows.indexOf(boss))
+     options.set(boss.id,pin)
+     continue
+    }
+    const mark=el(marks,'span','aw-complete',['I','II','III'][i])
     mark.setAttribute('role','img')
-    label(mark,(i===3?bosses.win:bosses.form+' '+mark.textContent)+' · '+(done?w.earned:w.secret))
+    label(mark,bosses.form+' '+mark.textContent+' · '+w.earned)
    }
   }
+  wear()
  }
  const tools=el(root,'div','aw-backup')
  const statusLine=el(tools,'span')
