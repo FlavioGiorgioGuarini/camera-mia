@@ -93,7 +93,7 @@ export function awardsCard(body:HTMLElement,lang:string,view:Viewer,initialIndex
    else node.textContent=caption
   }).catch(error=>{if(titles){titles=undefined;console.warn('CAMERA MIA · catalogue',error)}})
  }
- try{chosen=localStorage.getItem(equipped)??''}catch{/* The session still works in private mode. */}
+ try{chosen=window.localStorage.getItem(equipped)??''}catch{/* The session still works in private mode. */}
  const filters=el(root,'div','aw-filters')
  function filter(title:string,options:[string,string][]){
   const select=el(filters,'select')
@@ -198,7 +198,7 @@ export function awardsCard(body:HTMLElement,lang:string,view:Viewer,initialIndex
     if(i===3){
      const pin=button(marks,'',badge+' · '+bosses.opponent(boss.id),()=>{
       chosen=chosen===boss.id?'':boss.id
-      try{localStorage.setItem(equipped,chosen)}catch(e){console.warn('CAMERA MIA · emblem',e)}
+      try{window.localStorage.setItem(equipped,chosen)}catch(e){console.warn('CAMERA MIA · emblem',e)}
       wear()
      })
      pin.className='aw-pin'

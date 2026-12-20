@@ -53,7 +53,18 @@ for(const earned of [false,true]){
    assert.equal(rows.length,earned?29:0)
    if(earned){
     assert(rows.every(row=>row.find('bdi').textContent!==w.bosses.opponent('fishing:0')))
-    assert(rows.every(row=>row.find('span').children.filter(cell=>cell.className==='aw-complete').length===4))
+    const engravings=new Set()
+    for(const row of rows){
+     const marks=row.find('span').children
+     assert.deepEqual(marks.map(cell=>cell.className),['aw-complete','aw-complete','aw-complete','aw-pin'])
+     const pin=marks[3]
+     assert.equal(pin.tag,'button')
+     assert.equal(pin['aria-pressed'],'false')
+     assert(pin['aria-label'].endsWith(row.find('bdi').textContent))
+     assert.match(pin.innerHTML,/^<svg /)
+     engravings.add(pin.innerHTML)
+    }
+    assert.equal(engravings.size,29)
    }
    assert.equal(body.find('aw-text').find('p').textContent,hidden?'':w.goals[id])
    assert(detail['aria-label'].startsWith(name))
@@ -68,4 +79,12 @@ for(const earned of [false,true]){
   }
  }
 }
-console.log('PASS 840 localized cards: secrets, keyboard selector, screen-reader label, theoretical rarity and replay gate')
+const hidden='fishing:0'
+assert(syncBossAwards({forms:[0,1,2].map(n=>hidden+':'+n),defeated:[hidden]}))
+const body=new NodeMock()
+const close=awardsCard(body,'it',{shelf:new NodeMock(),detail:new NodeMock(),close(){},page(){}},146)
+const badges=body.find('aw-bestiary').find('ul').children.map(row=>row.find('aw-pin'))
+assert.equal(badges.length,30)
+assert.equal(new Set(badges.map(pin=>pin.innerHTML)).size,30)
+close()
+console.log('PASS 840 localized cards, 30 distinct victory emblems, secrets, keyboard selector, screen-reader label, theoretical rarity and replay gate')
