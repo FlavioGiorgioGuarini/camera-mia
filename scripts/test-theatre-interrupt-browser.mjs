@@ -137,8 +137,22 @@ try{
  await quiet.locator('.cr-panel .cm-tab[data-page=screen]').click()
  await quiet.locator('.cr-panel [data-graphics]').selectOption('medium')
  await quiet.locator('.cr-panel .cr-main').click()
+ const before=Date.now()
  await pickup.click()
- await quiet.waitForFunction(()=>document.querySelector('.cr-objective')?.textContent.includes('1/12'))
+ try{
+  await quiet.waitForFunction(slot=>JSON.parse(localStorage.getItem(slot)).data.count===1,slot,{timeout:10000})
+  const saved=Date.now()
+  await quiet.waitForFunction(()=>document.querySelector('.cr-objective')?.textContent.includes('1/12'))
+  console.log('Rome pickup and reveal, ms',engine.name(),saved-before,Date.now()-saved)
+ }catch(error){
+  console.error('First fragment',await quiet.evaluate(slot=>({
+   count:JSON.parse(localStorage.getItem(slot)).data.count,
+   objective:document.querySelector('.cr-objective')?.textContent,
+   panel:document.querySelector('.cr-panel:not([hidden])')?.dataset.scene,
+   visible:!document.hidden
+  }),slot),issues)
+  throw error
+ }
  assert.deepEqual(issues,[])
  console.log('PASS II · one resume and first fragment without any audio device',engine.name())
 }finally{await browser.close()}

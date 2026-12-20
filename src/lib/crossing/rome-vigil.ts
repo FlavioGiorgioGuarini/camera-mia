@@ -108,7 +108,9 @@ export function* vigil(w:World,base:T.Group,a:Art,sound:ReturnType<typeof vaultA
  }
  function awaken(f:Frame){
   const last=time
-  time+=f.dt
+  // Follow the voice and the camera while the player is locked in the shot.
+  // Only the subsequent pursuit needs the smaller collision step.
+  time+=f.mediaDt??f.dt
   if(f.skip||time>=riseDuration){
    if(f.skip)w.line('',0)
    start(8.72);lead=1.22

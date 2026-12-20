@@ -56,6 +56,7 @@ try{
   waiting:!!document.querySelector('.cr-main[aria-busy]')
  })))
  await p.locator('.cr-use.cr-live').click()
+ await p.waitForFunction(()=>JSON.parse(localStorage.getItem('cm.crossing.1')).data.count===1)
  await p.waitForFunction(()=>document.querySelector('.cr-objective')?.textContent.includes('1/12'))
  // On direct entry the room is built for the first time on exit. Delay
  // its module long enough to check the frame that precedes the first paint.
