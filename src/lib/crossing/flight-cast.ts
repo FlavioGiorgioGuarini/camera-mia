@@ -22,13 +22,35 @@ export function cast(w:World,boss:T.Group,pedestal:T.Group,map:T.Texture){
  let mix:Awaited<ReturnType<typeof flightAudio>>
  async function read(file:string){
   const url=base+'crossing/flight/'+file
-  for(let i=0;;i++){
+  for(let attempt=0;;attempt++){
+   signal.throwIfAborted()
+   const request=new AbortController(),cancel=()=>request.abort()
+   signal.addEventListener('abort',cancel,{once:true})
+   // Bound inactivity rather than total time on a slow link. A stall in
+   // one file must not discard the other rigs or the decoded soundtrack.
+   let timer=setTimeout(cancel,18000),retry=true
+   function progress(){
+    clearTimeout(timer)
+    timer=setTimeout(cancel,18000)
+   }
    try{
-    const response=await sceneFetch(url,{signal,priority:'high',cache:i?'reload':'default'})
-    if(!response.ok)throw Error('New York '+response.status+' '+file)
-    return file.endsWith('.glb')?await readSceneGLB(response,signal):await response.arrayBuffer()
+    const response=await sceneFetch(url,{signal:request.signal,priority:'high',cache:attempt?'reload':'default'})
+    if(!response.ok){
+     retry=[408,500,502,503,504].includes(response.status)&&!response.headers.has('Retry-After')
+     void response.body?.cancel().catch(()=>{})
+     throw Error('New York '+response.status+' '+file)
+    }
+    if(file.endsWith('.glb'))return await readSceneGLB(response,request.signal,progress)
+    if(!response.body)throw Error('Empty New York audio '+file)
+    const audio=response.body.pipeThrough(new TransformStream<Uint8Array,Uint8Array>({
+     transform(chunk,out){if(chunk.byteLength)progress();out.enqueue(chunk)}
+    }),{signal:request.signal})
+    return await new Response(audio).arrayBuffer()
    }catch(error){
-    if(signal.aborted||i===1)throw error
+    if(signal.aborted||attempt||!retry)throw error
+   }finally{
+    clearTimeout(timer)
+    signal.removeEventListener('abort',cancel)
    }
   }
  }

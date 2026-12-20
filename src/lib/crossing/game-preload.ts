@@ -22,6 +22,7 @@ function resume():Visit{
 }
 
 const terrain=['orbit/grey.glb','orbit/skiff.glb','orbit/Diffuse.webp','orbit/nor_gl.webp','orbit/Displacement.webp']
+const flight=['godzilla.glb','liberty.glb','roar.wav','prison-song.mp3'].map(file=>'crossing/flight/'+file)
 
 // Use the game's URLs, including its language fallback. The normal HTTP
 // cache can serve these straight to Three and the mixer, without decoding
@@ -93,9 +94,7 @@ function plan(visit:Visit,playing:boolean,lang:string,lite:boolean){
    case 4:
     // The active flight already requests its cast and soundtrack at high priority.
     if(active)break
-    opening('crossing/flight/godzilla.glb','crossing/flight/liberty.glb')
-    add('crossing/flight/roar.wav')
-    audio('flight/prison-song');break
+    opening(...flight);break
    case 5:opening(...tracks('fold','white'));break
    case 6:
     // On direct entry the score starts only after scene assembly.
@@ -174,11 +173,18 @@ function session(){
   // A frozen back/forward entry can resume through visibleAgain instead.
   if(!event.persisted)stop.abort()
  }
- async function process<T extends number|string>(next:()=>T|undefined,load:(key:T)=>Promise<unknown>){
+ async function available(){
   while(!signal.aborted){
    if(document.hidden)await visibleAgain(signal)
-   if(signal.aborted)return
+   if(signal.aborted)return false
    await idle(signal)
+   if(signal.aborted||limited())return false
+   if(!document.hidden)return true
+  }
+  return false
+ }
+ async function process<T extends number|string>(next:()=>T|undefined,load:(key:T)=>Promise<unknown>){
+  while(await available()){
    if(signal.aborted||limited())return
    if(document.hidden)continue
    const key=next()
@@ -194,6 +200,19 @@ function session(){
   const done=()=>{running.delete(queue);schedule()}
   // An unexpected scheduling error must not retry the same queue forever.
   void task().then(done,error=>{console.warn('Preload stopped',queue,error);stop.abort();done()})
+ }
+ // The first New York frame needs both rigs and both sounds. For a saved
+ // flight only, give them the asset and car queues before speculative work.
+ // A fast mirror entry may have taken ownership before the first idle slot.
+ async function departure(){
+  if(!await available()||signal.aborted||limited())return
+  if(entry.has(flight[0])&&!document.hidden){
+   for(const file of flight)visited.add(file)
+   assets=assets.filter(file=>!visited.has(file))
+   const results=await Promise.allSettled(flight.map(file=>primeScene(base+file,signal,'flight')))
+   if(results.some(item=>item.status==='rejected'))await afterPreloadFailure(signal)
+  }
+  if(!signal.aborted&&!limited())launch('fleet',()=>preloadFleet(signal))
  }
  // A new visit can add work to either drained queue while the other one
  // or the fleet is still busy. Wake just that queue, preserving the job.
@@ -225,7 +244,8 @@ function session(){
    net?.addEventListener?.('change',check)
    globalThis.window?.addEventListener('pagehide',leaving)
    work=new Promise<void>(resolve=>{resolveWork=resolve})
-   launch('fleet',()=>preloadFleet(signal))
+   if(entry.has(flight[0]))launch('assets',departure)
+   else launch('fleet',()=>preloadFleet(signal))
   }
   schedule()
   return work

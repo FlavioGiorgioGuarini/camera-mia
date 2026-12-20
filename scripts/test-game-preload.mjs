@@ -59,6 +59,9 @@ assert(room.includes(garage+'giudizio.mp3'))
 assert(!playing.some(u=>u.includes('giudizio')||u.includes('cast-2-it')))
 assert.deepEqual(ny.filter(u=>u.startsWith(flight)).sort(),['godzilla.glb','liberty.glb','prison-song.mp3','roar.wav'].map(k=>flight+k))
 assert(!(await capture(4,4)).some(u=>u.startsWith(flight)))
+const flightFiles=ny.filter(u=>u.startsWith(flight))
+assert(bytes(flightFiles)<=18*1024*1024,'both rigs and both sounds must fit the shared flight budget')
+assert.deepEqual(ny.slice(0,4),flightFiles)
 assert(!(await capture(3,3)).some(u=>u.startsWith('crossing/club/')))
 const directMars=await capture(6,6)
 assert(!directMars.some(u=>u.startsWith('guest/')||u.startsWith('orbit/')))
@@ -197,6 +200,45 @@ for(const [chapter,files] of [
  }finally{owner.abort()}
 }
 console.log('PASS · one transfer for chapter voices, opening scores, cast, keypad and Bari map')
+// Stop at the response headers on all four URLs. No other speculative
+// asset (or car) should get ahead of the saved flight. Hand off a complete
+// batch at production byte sizes, with the smaller sounds finishing last.
+{
+ const {warmGame}=await import('../src/lib/crossing/game-preload.ts?case=departure')
+ const owner=new AbortController(),player=new AbortController(),requests=[]
+ const gates=new Map(flightFiles.map(file=>[root+file,Promise.withResolvers()]))
+ globalThis.localStorage={getItem:k=>k==='cm.crossing.1'?JSON.stringify({chapter:4}):null}
+ let fleet=0
+ Object.defineProperty(globalThis,'parked',{configurable:true,get(){fleet++}})
+ globalThis.fetch=async (url,init)=>{
+  requests.push(url)
+  const gate=gates.get(url)
+  if(!gate)return new Response('body')
+  assert.equal(init.priority,'low')
+  await gate.promise
+  return new Response(readFileSync('public/'+url.slice(root.length)),{headers:{'Cache-Control':'max-age=600'}})
+ }
+ try{
+  const job=warmGame(owner.signal,'en')
+  const frame=()=>new Promise(done=>setImmediate(done))
+  await frame()
+  assert.deepEqual(requests,[...gates.keys()])
+  for(const [url,gate] of gates){
+   assert.equal(fleet,0,'fleet overtook the saved flight')
+   assert.equal(requests.length,4)
+   gate.resolve()
+   await frame()
+  }
+  await job
+  assert.equal(fleet,1)
+  for(const url of gates.keys()){
+   const bytes=await (await sceneFetch(url,{signal:player.signal})).arrayBuffer()
+   assert(readFileSync('public/'+url.slice(root.length)).equals(Buffer.from(bytes)))
+   assert.equal(requests.filter(path=>path===url).length,1)
+  }
+ }finally{owner.abort();delete globalThis.parked}
+ console.log('PASS · flight opens four parallel transfers before cars, complete handoff within 18 MiB')
+}
 hooks.deregister()
 console.log('PASS · Rome Factory, bytes ahead',bytes(playing.slice(0,3)),'· room and active chapter priorities, save-data, cellular')
 

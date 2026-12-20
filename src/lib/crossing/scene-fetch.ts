@@ -1,4 +1,4 @@
-// One background reader at a time. A scene can take its stream, including
+// One background reader per URL. A scene can take its stream, including
 // bytes already received, without another GET or decoding in the bedroom.
 type Claim=(signal:AbortSignal)=>Promise<Response>
 const pending=new Map<string,Claim>()
@@ -9,8 +9,11 @@ const requested=new Set<string>()
 // and the mirror opening. Only hold the entry assets, once, without
 // copying the chunks or retaining a decoded model.
 const recent=new Map<string,{size:number,take:(signal:AbortSignal)=>Response,drop:()=>void}>()
-const budget=14*1024*1024
-function offer(url:string,owner:AbortSignal,source:Response,chunks:Uint8Array[],size:number){
+type Retention=boolean|'flight'
+function offer(url:string,owner:AbortSignal,source:Response,chunks:Uint8Array[],size:number,retention:Retention){
+ // The two rigs, score and roar total just under 18 MiB. Keep a single
+ // shared limit, not a second cache, while the car queue is deferred.
+ const budget=(retention==='flight'?18:14)*1024*1024
  if(owner.aborted||source.status!==200||size<20||size>budget||
     /no-store|no-cache/i.test(source.headers.get('cache-control')??''))return
  let total=size
@@ -82,7 +85,7 @@ export async function sceneAsset<T>(loader:{loadAsync:(url:string)=>Promise<T>},
  finally{URL.revokeObjectURL(local)}
 }
 
-export async function primeScene(url:string,owner:AbortSignal,entryAsset=false){
+export async function primeScene(url:string,owner:AbortSignal,entryAsset:Retention=false){
  if(owner.aborted||requested.has(url)||pending.has(url)||recent.has(url))return
  const network=new AbortController(),cancel=()=>network.abort()
  let signal=owner,claimed=false,source:Response|undefined
@@ -146,7 +149,7 @@ export async function primeScene(url:string,owner:AbortSignal,entryAsset=false){
    clearTimeout(timer);timer=setTimeout(cancel,18000)
   }
   forward?.close()
-  if(entryAsset&&pending.get(url)===claim)offer(url,owner,response,prefix.splice(0),bytes)
+  if(entryAsset&&pending.get(url)===claim)offer(url,owner,response,prefix.splice(0),bytes,entryAsset)
  }catch(error){
   forward?.error(error)
   throw error

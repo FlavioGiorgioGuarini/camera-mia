@@ -70,3 +70,51 @@ assert(played.filter(p=>p.path==='score').every(p=>p.node.loop))
 level.dispose()
 assert(played.every(p=>p.node.stopped))
 console.log('PASS · full flight, 18 gates, 4 roar cues, original WAV, cold retry, pause offset, continuous score, no speech')
+
+// Keep the other three requests pending. A permanent failure must release
+// them, and a stalled request may start over only once.
+async function failure(status,retryAfter=false){
+ const calls=[],timers=new Set(),clock=globalThis.setTimeout,clear=globalThis.clearTimeout
+ let cancelled=0,others=0
+ try{
+  globalThis.setTimeout=(fn,ms,...args)=>{
+   if(ms!==18000)return clock(fn,ms,...args)
+   const timer={fn}
+   timers.add(timer);return timer
+  }
+  globalThis.clearTimeout=id=>{if(!timers.delete(id))clear(id)}
+  globalThis.fetch=async (url,{signal,cache})=>{
+   if(!url.endsWith('roar.wav'))return new Promise((_,reject)=>{
+    signal.addEventListener('abort',()=>{others++;reject(signal.reason)},{once:true})
+   })
+   calls.push(cache)
+   if(status)return new Response('unavailable',{status,headers:retryAfter?{'Retry-After':'60'}:{}})
+   const start=[...timers].at(-1)
+   return new Response(new ReadableStream({
+    start(out){
+     out.enqueue(new Uint8Array(32))
+     setImmediate(()=>{
+      assert(!timers.has(start),'the first bytes did not extend the audio deadline')
+      const deadline=[...timers].at(-1)
+      deadline.fn()
+     })
+    },
+    cancel(){cancelled++}
+   }))
+  }
+  const test=create({...w,scene:new T.Scene()})
+  try{await assert.rejects(test.ready,status?new RegExp('New York '+status):{name:'AbortError'})}
+  finally{test.dispose()}
+  assert.deepEqual(calls,status?['default']:['default','reload'])
+  assert.equal(others,3)
+  assert.equal(cancelled,status?0:2)
+  assert.equal(timers.size,0)
+ }finally{
+  globalThis.fetch=localFetch;globalThis.setTimeout=clock;globalThis.clearTimeout=clear
+ }
+}
+await failure(429)
+await failure(404)
+await failure(503,true)
+await failure(0)
+console.log('PASS · flight respects permanent errors and Retry-After, stalled audio retries once, all readers released')

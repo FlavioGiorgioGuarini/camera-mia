@@ -17,8 +17,8 @@ page.on('response',r=>{if(r.status()>=400)issues.push(r.status()+' '+r.url())})
 try{
  // Astro preview sends no-cache. Exercise the completed-response path
  // with the real Pages policy locally, leaving public headers untouched.
- if(finished&&['localhost','127.0.0.1'].includes(site.hostname)){
-  await page.route('**/crossing/flight/godzilla.glb',async route=>{
+ if(['localhost','127.0.0.1'].includes(site.hostname)){
+  await page.route('**/crossing/flight/*',async route=>{
    const response=await route.fetch()
    await route.fulfill({response,headers:{...response.headers(),'cache-control':'max-age=600'}})
   })
@@ -30,6 +30,11 @@ try{
   localStorage.setItem('cm.crossing.1',JSON.stringify({chapter:4,data:{phase:0}}))
   const fetch=window.fetch.bind(window)
   window.requests=[]
+  const decode=BaseAudioContext.prototype.decodeAudioData
+  BaseAudioContext.prototype.decodeAudioData=function(bytes,...args){
+   if(bytes.byteLength===window.crySize)window.foreground=true
+   return decode.call(this,bytes,...args)
+  }
   const gate=new Promise(resolve=>window.releaseModel=()=>{
    connection.saveData=true
    connection.dispatchEvent(new Event('change'))
@@ -76,6 +81,18 @@ try{
      pending.clone=()=>{window.cloned=true;return Response.prototype.clone.call(pending)}
      return pending
     }
+    const response=await fetch(url,options)
+    if(name==='roar.wav'||finished&&name==='godzilla.glb'){
+     let size=0
+     return new Response(response.body.pipeThrough(new TransformStream({
+      transform(chunk,out){size+=chunk.byteLength;out.enqueue(chunk)},
+      flush(){
+       if(name==='roar.wav')window.crySize=size
+       else window.kingReady=true
+      }
+     })),response)
+    }
+    return response
    }
    return fetch(url,options)
   }
@@ -89,13 +106,15 @@ try{
  await page.locator('#cameraFile').tap()
  const mirror=page.locator('html:not([data-arriving]) #visit[open] #toDomain')
  await mirror.waitFor()
- await page.waitForFunction(()=>window.modelPending)
- const expected=[['godzilla.glb','low']]
- if(finished)expected.push(['liberty.glb','low'])
+ await page.waitForFunction(full=>window.modelPending&&(!full||window.kingReady),finished)
+ const expected=['godzilla.glb','liberty.glb','roar.wav','prison-song.mp3'].map(file=>[file,'low'])
  assert.deepEqual(await page.evaluate(()=>window.requests),expected)
  await mirror.tap()
  await page.locator('#card[open] .primary').tap()
- await page.waitForFunction(target=>window.requests.some(([file,p])=>file===target&&p==='high'),finished?'roar.wav':'liberty.glb')
+ // Decoding the roar proves the active flight took ownership of the
+ // opening batch. The held model must still block the first game frame.
+ await page.waitForFunction(()=>window.foreground)
+ assert.equal(await page.locator('.cr-ui:visible').count(),0)
  await page.evaluate(()=>window.releaseModel())
  await page.waitForSelector('.cr-ui:not([hidden])')
  await page.waitForFunction(()=>document.querySelector('.cr-objective')?.textContent.includes('New York'))
