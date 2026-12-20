@@ -23,6 +23,7 @@ import {inspection} from './inspection'
 import {travelCopy} from './travel-copy'
 import {optics} from './optics'
 import {follow} from './look'
+import {followPointer} from './follow-pointer'
 import {allowPhone,phoneInput,phoneSensitivity} from './phone-look'
 import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
@@ -391,6 +392,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  const occluded=sightLines(s,c),anchor=new T.Vector3()
  const cvLabel=routeLabels(document.documentElement.lang).cv
  const printedCV=targets.cv.getObjectByName('CV invitation')!
+ const nameLine=targets.cv.getObjectByName('CV name baseline')!,baselinePoint=new T.Vector3()
  const filament=targets.garland.getObjectByName('Dimmer anchor')!
  const wireLabel=threadNames[document.documentElement.lang]||threadNames.en
  const spots=['trophies','cv','sponsor','thm','boot','mac','push','monitor','mic','passport','tape','logo','mirror','window','bag','bed','adam','ring','chair','lamp','credits','garland','instruments']
@@ -414,18 +416,15 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   // turn the camera, keeping native click, keyboard and AT activation.
   let swiped=false
   b.onpointerdown=e=>{
-   if(e.button!==0||touch)return
+   if(e.button!==0||crossing||contacts.has(e.pointerId))return
+   if(touch){touch.drag=true;swiped=true;return}
    swiped=false
-   b.setPointerCapture(e.pointerId)
    beginLook(e)
-  }
-  b.onpointermove=e=>{
-   if(touch?.id!==e.pointerId)return
-   dragView(e)
-   swiped=touch.drag
-  }
-  b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{
-   if(touch?.id===e.pointerId)touch=undefined
+   trackContact(b,e,dragView,up=>{
+    if(touch?.id!==e.pointerId)return
+    swiped=!up||touch.drag||Math.hypot(up.clientX-touch.x,up.clientY-touch.y)>5
+    touch=undefined
+   })
   }
   b.onclick=e=>{
    if(swiped&&e.detail)return
@@ -469,7 +468,16 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  }
  let touch:{id:number,x:number,y:number,px:number,py:number,drag:boolean,water?:boolean}|undefined
  const hands=new Map<number,{n:number}|{input:boolean,index:number,x:number,y:number,v:number}>()
+ const contacts=new Map<number,()=>void>()
+ function trackContact(node:HTMLElement,e:PointerEvent,move:(event:PointerEvent)=>void,finish:(up?:PointerEvent)=>void){
+  const id=e.pointerId
+  contacts.set(id,followPointer(node,e,move,up=>{
+   contacts.delete(id)
+   finish(up)
+  }))
+ }
  function cancelInput(){
+  for(const cancel of contacts.values())cancel()
   touch=undefined;hands.clear();stopWalk()
  }
  function beginLook(e:PointerEvent){
@@ -477,9 +485,16 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   touch={id:e.pointerId,x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,drag:false}
  }
  el.onpointerdown=e=>{
-  if(e.button!==0||crossing)return
+  if(e.button!==0||crossing||contacts.has(e.pointerId))return
   if(document.activeElement===level.select)level.select.blur()
-  try{el.setPointerCapture(e.pointerId)}catch{return}
+  trackContact(el,e,moveContact,up=>{
+   if(hands.delete(e.pointerId)||touch?.id!==e.pointerId)return
+   const {drag,x,y}=touch
+   touch=undefined
+   // An off-canvas release ends the gesture but must not use a room object.
+   if(!up||up.target!==el||drag||Math.hypot(up.clientX-x,up.clientY-y)>5)return
+   tapRoom(up)
+  })
   if(touch&&touch.id!==e.pointerId)touch.drag=true
   if(mode==='balcony'){
    // A second finger must never replace a drag and cast on release.
@@ -507,7 +522,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   }
   if(!touch)beginLook(e)
  }
- el.onpointermove=e=>{
+ function moveContact(e:PointerEvent){
   const hand=hands.get(e.pointerId)
   if(hand){
    if('n' in hand){
@@ -538,14 +553,10 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   }
   if(touch.drag){setFree();const d=follow(e.clientX-touch.px,e.clientY-touch.py,speed);yaw+=d.yaw;pitch=T.MathUtils.clamp(pitch+d.pitch,-1.19,1.19);touch.px=e.clientX;touch.py=e.clientY}
  }
- el.onpointercancel=el.onlostpointercapture=e=>{hands.delete(e.pointerId);if(touch?.id===e.pointerId)touch=undefined}
  // The canvas handles taps on pointerup. WebKit can otherwise retarget
  // its compatibility click to a button in the dialog the tap just opened.
  el.addEventListener('touchend',e=>{if(e.cancelable)e.preventDefault()},{passive:false})
- el.onpointerup=e=>{
-  if(hands.delete(e.pointerId)||touch?.id!==e.pointerId)return
-  const {drag,x,y}=touch;touch=undefined
-  if(drag||Math.hypot(e.clientX-x,e.clientY-y)>5)return
+ function tapRoom(e:PointerEvent){
   if(dialog.classList.contains('clean')){clean(false);return}
   if(mode==='balcony'){trip.start();return}
   const hit=pick(e)
@@ -638,7 +649,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    return
   }
   const gap=now-lastTime,dt=Math.min(.06,gap*.001||.016);lastTime=now
-  if(!panel.open&&!crossing&&!phase){
+  if(!panel.open&&!phase&&(!crossing||gate&&!gate.canOpen)){
    const next=resolution.sample(gap)
    if(next!==pixel){
     pixel=next;r.setPixelRatio(pixel)
@@ -686,7 +697,8 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   const mixing=panel.open&&panel.dataset.item==='lamp'&&(mode==='lamp'||mode==='lens'||mode==='garland')
   const docked=mixing&&innerWidth>=640&&innerWidth>innerHeight
   const side=docked||(innerWidth>=1050&&panel.open&&['logo','push','volt','sponsor','mirror','ring','tape','phone','chair','adam','window'].includes(mode))
-  const travel=gate?.advance(dt)??0
+  // Use actual frame time for the visual clock only. Keep the physics cap.
+  const travel=gate?.advance(gap*.001)??0
   const settle=T.MathUtils.smoothstep(travel,0,.49)
   const offset=gate?gate.offset*(1-settle):side?(panel.offsetWidth/2+innerWidth*.015)*(document.documentElement.dir==='rtl'?-1:1):0
   const rise=mixing&&!docked?Math.min(innerHeight*.32,panel.offsetHeight/2+6):0
@@ -708,7 +720,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    goal.copy(m.localToWorld(pos.set(0,0,distance)))
    look.copy(m.position)
    if(peeling){
-    aperture=gate.peel(dt,peeling.duration)
+    aperture=gate.peel(gap*.001,peeling.duration)
     peeling.canvas.style.clipPath=opening(aperture,c.aspect)
    }
    ripple.dive(glide,aperture,c.aspect)
@@ -818,18 +830,25 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
    // Reserve actual control footprints, including wrapped rows after a rotation.
    const obstacles=[buttons,dpad,sill,dialog.querySelector('.hud')!]
      .map(el=>el.getBoundingClientRect()).filter(b=>b.height>0&&b.width>0)
+   const cvHalf=Math.max(22,markers[spots.indexOf('cv')].offsetHeight/2)
    markers.forEach((b,i)=>{
     const id=spots[i],tag=id==='sponsor'?callout(b):undefined,p=project(id)
     const cv=id==='cv'
     const radius=cv?Math.min(78,innerWidth*.194):tag?100:23
     const px=(p.x*.5+.5)*innerWidth,py=(.5-p.y*.5)*innerHeight
     const x=cv&&mode==='home'?T.MathUtils.clamp(px,radius+8,innerWidth-radius-8):tag?.[0]??px
-    const y=cv&&mode==='home'?Math.max(104,py):tag?.[1]??py
-    const blocked=obstacles.some(rect=>x+radius+2>rect.left&&x-radius-2<rect.right&&y+25>rect.top&&y-25<rect.bottom)
+    let y=tag?.[1]??py
     if(cv){
      const reach=Math.abs(.55*c.projectionMatrix.elements[5]*innerHeight/Math.max(.1,c.position.distanceTo(anchor)))
      b.toggleAttribute('data-print',reach>380)
+     if(mode==='home')y=Math.max(104,y)
+     if(reach<=380){
+      const line=nameLine.getWorldPosition(baselinePoint).project(c)
+      y=Math.max(y,(1-line.y)*innerHeight/2+cvHalf+5)
+     }
     }
+    const half=cv?cvHalf+3:25
+    const blocked=obstacles.some(rect=>x+radius+2>rect.left&&x-radius-2<rect.right&&y+half>rect.top&&y-half<rect.bottom)
     if(id==='sponsor')b.toggleAttribute('data-far',!!tag)
     b.hidden=blocked||(id==='lamp'&&(mode!=='home'||free))||((id==='push'||id==='adam'||id==='window'||id==='garland')&&selected===id)||(mode==='guide')||p.z>1||p.z<0||x<26||x>innerWidth-26||y<85||y>innerHeight-106||used.some(([a,d,r])=>Math.abs(y-d)<53&&Math.abs(x-a)<radius+(r||24)+4)||(selected!==''&&selected!==id)
     if(!b.hidden&&id!=='lamp'){
@@ -860,7 +879,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
  function cross(){
   if(!dialog.open||lost||reduced||!running||document.hidden)return
   chime.silence();focus('mirror');detour=false;crossing=true
-  touch=undefined;hands.clear();stopWalk();dialog.classList.add('through')
+  cancelInput();dialog.classList.add('through')
   const ticket=gate=Object.assign(gateClock(),{start:c.position.clone(),aim:aim.clone(),offset:paneOffset})
   return {
    ready:ticket.ready,

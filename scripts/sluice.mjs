@@ -26,6 +26,21 @@ for (const fps of [20, 30, 60, 120]) {
   gate.cancel()
   assert(!gate.canOpen)
 }
+// A sustained 10 fps used to stretch a 1.18 s approach to 2.7 s.
+for (const fps of [10, 15, 20, 24, 60]) {
+  const gate = gateClock()
+  let approach=0, reveal=0, aperture=0
+  while(approach<fps*3 && !gate.canOpen){ gate.advance(1/fps); approach++ }
+  while(reveal<fps*3 && aperture<1){
+    aperture=gate.peel(1/fps,.89); reveal++
+  }
+  assert(approach/fps>=1.18 && approach/fps<=1.18+2.2/fps)
+  assert(reveal/fps>=.89 && reveal/fps<=.89+2.2/fps)
+}
+const stalled = gateClock()
+for (let i=0;i<4;i++) stalled.advance(.1)
+const normal=stalled.advance(.016)
+assert(stalled.advance(5)-normal < .04)
 const cancelled = gateClock()
 cancelled.advance(.04)
 cancelled.cancel()

@@ -9,7 +9,8 @@ jobs:
   verify:
     if: github.event.repository.private == false
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The handoff suite renders the full scenes on software Chromium and WebKit.
+    timeout-minutes: ${{ endsWith(github.ref_name, '-handoff') && 23 || 15 }}
     env:
       ASTRO_TELEMETRY_DISABLED: '1'
     steps:

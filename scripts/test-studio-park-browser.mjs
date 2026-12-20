@@ -109,6 +109,10 @@ try{
   }
  })
  const sample=()=>page.evaluate(()=>window.studioSample())
+ // On a software renderer, allow the two full scenes to overlap during
+ // the dive. Keep the regular timeout for interactions and navigation.
+ const entered=()=>page.waitForSelector('#game[open]:not(.diving,.surfacing) .cr-ui:not([hidden])',
+  {timeout:process.env.CI&&!compact?100000:60000})
  const press=async selector=>{
   const button=page.locator(selector)
   if(compact)await button.tap()
@@ -134,7 +138,7 @@ try{
  }
  await press(enter)
  await press('#card[open] .primary')
- await page.waitForSelector('#game[open]:not(.diving,.surfacing) .cr-ui:not([hidden])')
+ await entered()
  const during=await sample()
  await page.setViewportSize(after)
  await page.evaluate(()=>window.dispatchEvent(new Event('resize')))
@@ -210,7 +214,7 @@ try{
  })
  await press('#card[open] .primary')
  await page.waitForFunction(()=>window.roomLost)
- await page.waitForSelector('#game[open]:not(.diving,.surfacing) .cr-ui:not([hidden])')
+ await entered()
  assert.deepEqual((await sample()).size,[1,1])
  await page.evaluate(()=>window.restoreStudio())
  forcingLoss=false
@@ -236,7 +240,7 @@ try{
  if(compact){
   await press(enter)
   await press('#card[open] .primary')
-  await page.waitForSelector('#game[open]:not(.diving,.surfacing) .cr-ui:not([hidden])')
+  await entered()
   const second=await sample()
   assert(second.texels<initial.texels/5)
   assert(second.bytes<initial.bytes/5,'buffers on second entry')

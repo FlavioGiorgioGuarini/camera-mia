@@ -34,6 +34,10 @@ export function cvDisplay(g:T.Group,lite:boolean){
  c.fillRect(131,1023,823,8)
  for(let i=0;i<118;i++)c.fillRect(132+i*6.92,1107,1.9+Math.sin(i*8)*1.5+1,120)
  c.fillStyle='#fffef5';c.font='bold 84px Arial';c.fillText('Flavio Giorgio',77,1505,926);c.fillText('Guarini',77,1599)
+ // Keep the full-size touch target below the surname as the screen recedes.
+ const baseline=new T.Object3D()
+ baseline.name='CV name baseline'
+ baseline.position.set(-w*.26,h*(.5-1599/1920),.0246);g.add(baseline)
  // At small sizes a single native touch target replaces the printed action.
  const action=document.createElement('canvas')
  action.width=944*scale;action.height=164*scale

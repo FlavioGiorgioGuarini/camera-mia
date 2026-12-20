@@ -22,8 +22,18 @@ export function rendezvous(aspect:number,fov:number){
  // receding wave, no wall should be visible when the boat comes into view.
  return Math.min(.436,.245/aspect)/Math.tan(fov*Math.PI/360)
 }
+// Ignore an isolated loading stall. At a sustained low refresh rate let
+// the camera keep pace, with at least ten samples per second of animation.
+function visualStep(limit:number){
+ let slow=0
+ return (dt:number)=>{
+  slow=dt>limit?slow+1:0
+  return Math.min(slow>=3?.1:limit,Math.max(0,dt))
+ }
+}
 export function gateClock(){
  let travel=0,unfold=0,bypassed=false
+ const approach=visualStep(.045),reveal=visualStep(.052)
  let settle:()=>void
  const ready=new Promise<void>(ok=>{settle=ok})
  function finish(){
@@ -32,14 +42,14 @@ export function gateClock(){
  return {
   ready,
   advance(dt:number){
-   travel=Math.min(1,travel+Math.min(.045,Math.max(0,dt))/1.18)
+   travel=Math.min(1,travel+approach(dt)/1.18)
    return travel
   },
   painted(){if(travel===1)finish()},
   cancel(){bypassed=true;finish()},
   get canOpen(){return !bypassed&&travel===1},
   peel(dt:number,duration:number){
-   unfold=Math.min(1,unfold+Math.min(.052,Math.max(0,dt))/duration)
+   unfold=Math.min(1,unfold+reveal(dt)/duration)
    return unfold
   }
  }

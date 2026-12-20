@@ -35,7 +35,9 @@ export function followPointer(node:HTMLElement,down:PointerEvent,move:(e:Pointer
   window.addEventListener('touchend',touchEnded,options)
   window.addEventListener('touchcancel',touchEnded,options)
  }
- for(const name of ['blur','pagehide','orientationchange'])window.addEventListener(name,cancel,options)
+ // Capturing blur here also sees controls giving up focus on pointerdown.
+ // Only leaving the window should cancel the new drag.
+ for(const name of ['blur','pagehide','orientationchange'])window.addEventListener(name,cancel,{signal:gesture.signal})
  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()},options)
  return cancel
 }

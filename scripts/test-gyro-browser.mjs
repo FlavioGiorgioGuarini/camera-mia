@@ -2,6 +2,8 @@
 // the camera matrix submitted to WebGL without a production debug hook.
 import assert from 'node:assert/strict'
 import {chromium,webkit} from 'playwright'
+import {PerspectiveCamera,Vector3} from 'three'
+import {composition} from '../src/lib/framing.ts'
 const site=new URL(process.argv[2]||'http://127.0.0.1:4321/camera-mia/')
 const engine=process.env.GYRO_ENGINE==='webkit'?webkit:chromium
 const browser=await engine.launch({executablePath:engine===chromium?process.env.CHROMIUM_PATH:undefined})
@@ -113,6 +115,62 @@ try{
   const dx=(after[0]-before[0]+540)%360-180,dy=after[1]-before[1]
   assert(Math.abs(dx-x)<.25&&Math.abs(dy-y)<.25,label+' observed '+[dx,dy]+' expected '+[x,y])
  }
+ async function checkStudioSwipes(){
+  const badge=page.locator('#tags [data-id=cv]')
+  await menu.waitFor()
+  await badge.waitFor()
+  const home=await settle()
+  const rect=await badge.boundingBox()
+  const {width,height}=page.viewportSize()
+  const {back,eye,aim,offset,fov}=composition(width,height)
+  const camera=new PerspectiveCamera(fov,width/height,.012,245)
+  camera.position.set(back,eye,-.022)
+  camera.lookAt(1.6,aim,offset)
+  camera.updateMatrixWorld()
+  // The second name on the 50-inch portrait screen ends at row 1599.
+  const line=50*.0254*16/Math.hypot(9,16)*(.5-1599/1920)
+  const point=new Vector3(1.9-.0246,1.25+line,-.68).project(camera)
+  const gap=rect.y-(1-point.y)*height/2
+
+  assert(rect.height>=44&&gap>=3,'CV button covers the surname, gap '+gap)
+  // Window receives the release even when capture fails or is ignored.
+  async function swipe(selector,id,fail,dx){
+   await page.locator(selector).evaluate((b,[id,fail,dx])=>{
+    const event=(type,x)=>new PointerEvent(type,{bubbles:true,clientX:x,clientY:167,
+     button:0,buttons:type==='pointerup'?0:1,pointerId:id,pointerType:'touch'})
+    b.setPointerCapture=()=>{if(fail)throw new DOMException('Denied capture','NotFoundError')}
+    b.dispatchEvent(event('pointerdown',67))
+    document.getElementById('menu').dispatchEvent(new FocusEvent('blur'))
+    window.dispatchEvent(event('pointermove',67+dx))
+    window.dispatchEvent(event('pointerup',67+dx))
+    b.dispatchEvent(event('pointermove',200))
+    delete b.setPointerCapture
+   },[id,fail,dx])
+  }
+  const delta=22*.0034*180/Math.PI
+  await swipe('#tags [data-id=cv]',72,false,22)
+  await expectDelta(home,delta,0,'label release outside')
+  await swipe('#world canvas',73,true,-22)
+  await expectDelta(home,0,0,'canvas with denied capture')
+  await swipe('#tags [data-id=cv]',74,true,22)
+  await expectDelta(home,delta,0,'label with denied capture')
+  await swipe('#world canvas',75,false,-22)
+  await expectDelta(home,0,0,'canvas release outside')
+  await badge.evaluate(b=>{
+   const send=(type,x)=>b.dispatchEvent(new PointerEvent(type,{bubbles:true,clientX:x,clientY:120,
+    button:0,buttons:1,pointerId:76,pointerType:'touch'}))
+   send('pointerdown',67)
+   window.dispatchEvent(new Event('blur'))
+   send('pointermove',132)
+  })
+  await expectDelta(home,0,0,'stale marker after window blur')
+  assert.deepEqual(issues,[])
+  await badge.tap()
+  await page.locator('#cvScreen[open] .cvBar button').tap()
+  await page.locator('#cvScreen').waitFor({state:'hidden'})
+  console.log('PASS ·',engine.name(),'CV name clearance',gap.toFixed(1),'px, swipes and normal tap')
+ }
+ await checkStudioSwipes()
  await switchMotion(false)
  await page.locator('#tip').filter({hasText:'Motion unavailable'}).waitFor()
  await switchMotion(false)
