@@ -1,3 +1,4 @@
+import {lastStand} from './last-stand'
 import {encore} from './rome-encore'
 import {witness} from './rome-bruno'
 import {award} from '../awards-game'
@@ -28,7 +29,7 @@ import {Art,amphitheatre,city,clamp,district,group,halo,passage,pi,prng,rung,sha
 
 type Built<T> = T extends Generator<void,infer R> ? R : never
 type Area='store'|'street'|'vault'|'roof'
-type Save={area:Area;encore?:boolean;food:number;meters:number;count:number;bells:number;chase?:boolean;cups?:number;hp?:number;score?:number;build?:Build;garageUnlocked?:boolean}
+type Save={area:Area;evolution?:number;encore?:boolean;food:number;meters:number;count:number;bells:number;chase?:boolean;cups?:number;hp?:number;score?:number;build?:Build;garageUnlocked?:boolean}
 const angle=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 const ar=(n:number)=>['↑','↖','←','↙','↓','↘','→','↗'][(8+Math.round(angle(n)*8/tau))%8]
 export const create:Factory=(w,raw)=>{
@@ -277,6 +278,8 @@ export const create:Factory=(w,raw)=>{
   }
   const backlog=remaining()
   let complete=false
+  let duel:ReturnType<typeof lastStand>|undefined
+  let round=area==='vault'&&count===12&&w.cycle&&typeof resume?.evolution==='number'&&[0,1,2].includes(resume.evolution)?resume.evolution:-1
   let breath=0,chase=resume?.chase===true,parked=false
   let ride:Built<ReturnType<typeof createRide>>|undefined
   // The cantilena belongs to the collection, including a resumed search.
@@ -285,7 +288,7 @@ export const create:Factory=(w,raw)=>{
     area==='roof'||(count===12&&d>=rung)?'escape':'sotto-la-dodicesima-arcata'
   const reach=2.92
   let cableSaved=area==='vault'&&count===12&&passage.size-s<reach
-  const save=(at=s)=>w.checkpoint({area,food,meters:Math.floor(at+1e-7),count,bells,cups,hp:w.hp,...(build?{build}:{}),
+  const save=(at=s)=>w.checkpoint({area,food,...(round>=0?{evolution:round}:{}),meters:Math.floor(at+1e-7),count,bells,cups,hp:w.hp,...(build?{build}:{}),
     ...(area==='store'&&garageUnlocked?{garageUnlocked:true}:{}),
     ...(seenEncore?{encore:true}:{}),
     ...(area==='street'?{chase,score:score?.time()}:{})} satisfies Save)
@@ -604,6 +607,8 @@ export const create:Factory=(w,raw)=>{
     }
     if(!done)return
     cable.finish(f.skip)
+    if(w.cycle){flight=undefined;round=0;guard!.reset();save(passage.size);return}
+    w.victory?.('rome:0')
     enter('roof');w.sound('impact');award('escape')
     roofHud()
   }
@@ -646,6 +651,14 @@ export const create:Factory=(w,raw)=>{
     }
     if(area==='street'&&street.size-s<630&&!count)cameo.prime()
     footfall+=f.dt;damageTimer-=f.dt;breath-=f.dt
+    if(round>=0&&area==='vault'&&guard){
+      duel??=lastStand(w,'rome',guard.head,round,guard.sentinel,n=>{round=n;save(passage.size)})
+      if(duel.tick(f)){
+        duel.dispose();duel=undefined;round=-1;guard.reset()
+        enter('roof');w.sound('impact');award('escape');roofHud()
+      }
+      return
+    }
     if(threshold>=0)cross(f)
     else if(flight)fly(f,flight)
     else if(area==='store')storeTick(f)
@@ -772,9 +785,9 @@ export const create:Factory=(w,raw)=>{
   },resume(now){entry.resume(now);cable.resume(now);departure.resume(now);guard?.resumeWake(now);cameo.resume()},pause(){
     const now=performance.now()
     entry.pause(now);cable.pause(now);departure.pause(now);guard?.pauseWake(now)
-    cameo.pause();till?.pause();lift?.pause();ride?.pause();score?.pause()
+    duel?.pause();cameo.pause();till?.pause();lift?.pause();ride?.pause();score?.pause()
   },dispose(){
-    entry.finish(true);cable.finish(true);departure.finish(true);cameo.dispose();cancelScore();guest?.dispose();first.return();backlog.return()
+    duel?.dispose();entry.finish(true);cable.finish(true);departure.finish(true);cameo.dispose();cancelScore();guest?.dispose();first.return();backlog.return()
     loading(false);reply.dispose();lift?.dispose();water.dispose();till?.dispose();sound.dispose();ride?.dispose();car?.dispose();score?.dispose()
   }}
 }

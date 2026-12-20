@@ -11,6 +11,7 @@ import {formFor} from './forest-escalation'
 import {plunge} from './forest-plunge'
 import {roofSite} from './forest-roof'
 import {aftershock} from './forest-aftershock'
+import {lastStand} from './last-stand'
 import {roadside} from './forest-maw'
 import {skyfall} from './forest-breach'
 import {scars} from './forest-crater'
@@ -126,6 +127,24 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
     if(i<7&&(mask&(1<<i))){count++;return null}
     return stand(i===7?road:woods,i,x,z)
   })
+  let duel:ReturnType<typeof lastStand>|undefined
+  let round=roadStart&&resume.stage==='verge'&&w.cycle&&[0,1,2].includes(resume.evolution)?resume.evolution:-1
+  function ambush(){
+    const b=vehicle.body.position,c=w.camera
+    const here=b.z
+    duel=lastStand(w,'forest',jaw.getObjectByName('skull')!,round,(f,n,u,attack,side)=>{
+      const rise=ease(u,.12,.87),roll=w.reduced?0:Math.sin(u*Math.PI)
+      const z=here-11+(n===0?5*rise:n===1?3+2*roll:6)+attack*2
+      jaw.visible=true;jaw.position.set(side*(n===1?2.45:1.55)*(1-attack),n===2?7*(1-rise):-4*(1-rise),z)
+      jaw.rotation.y=Math.atan2(-jaw.position.x,here-z)
+      monster.pose(f.dt,6.6,false,attack,1,true,false,5,undefined,true,b,false,false,undefined,
+        {mode:'attack',rise:Math.max(0,jaw.position.y),pounce:attack,glass:true},7,w.reduced)
+      c.position.set(-.38+roll*side*.8,1.43+(n===1?roll*.6:0),here-.65-roll*1.3)
+      c.lookAt(jaw.position.x*.56,3.8+jaw.position.y*.5,z)
+      ember.position.set(1,3,z+1.6);ember.intensity=8+attack*9
+      red.position.set(-2,2,z);red.intensity=4*rise
+    },n=>{round=n;save({stage:'verge',evolution:n})})
+  }
   const bite=roadside(w,monster,vehicle,horror,asphalt,red,ember,letters[7]!.base,cues,text.pages)
   let stature=3+count
   let changeUntil=0
@@ -231,7 +250,7 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
       ember.color.setHex(0xff9b54);ember.intensity=3.8
       w.music('chase')
       if(!roadStart||resume?.stage!=='verge')unlock(4)
-      save({stage:'verge'})
+      save({stage:'verge',...(round>=0?{evolution:round}:{})})
       // Keep the existing checkpoint name. Old and new saves arrive
       // at the stopped car, immediately before the single-use escape.
       chassis.position.set(0,.05,roadEnd)
@@ -705,8 +724,8 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
       else if(stage==='verge'||stage==='rupture')quake.maps.warm(r)
     },
     resume(){fx?.resume()},
-    pause(){fx?.pause();horror.silence();elm?.pause();layers?.silence();dread?.silence();limbs?.silence(still>=0)},
-    dispose(){guest?.dispose();fx?.dispose();w.ui?.classList.remove('cr-snared');horror.dispose();elm?.dispose();dread?.dispose();limbs?.dispose();quake.maps.close();rewind.dispose();layers?.dispose();engine?.dispose();rear.dispose();leaf.dispose()},
+    pause(){duel?.pause();fx?.pause();horror.silence();elm?.pause();layers?.silence();dread?.silence();limbs?.silence(still>=0)},
+    dispose(){duel?.dispose();guest?.dispose();fx?.dispose();w.ui?.classList.remove('cr-snared');horror.dispose();elm?.dispose();dread?.dispose();limbs?.dispose();quake.maps.close();rewind.dispose();layers?.dispose();engine?.dispose();rear.dispose();leaf.dispose()},
     tick(f){
       if(lastMild!==w.mild){
         lastMild=w.mild
@@ -748,7 +767,14 @@ async function assemble(w:World,resume:any,prepared?:ReturnType<typeof surfaces>
       if(reading>=0){showPaper(f);return}
       monster.evolve(form())
       if(stage==='verge'){
-        if(bite(f,engine)){award('maw');w.driving=false;collect(7);showPaper(f);return}
+        if(!duel&&round>=0)ambush()
+        if(duel){
+          if(!duel.tick(f))return
+          duel.dispose();duel=undefined;round=-1
+        }else if(!bite(f,engine))return
+        else if(w.cycle){ambush();return}
+        else w.victory?.('forest:0')
+        award('maw');w.driving=false;collect(7);showPaper(f);return
       }else if(stage==='woods'){
         field.roofs?.update(f.dt)
         close=explore(f)

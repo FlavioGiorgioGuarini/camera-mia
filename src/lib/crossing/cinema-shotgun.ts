@@ -149,7 +149,7 @@ export function shotgun(scene:T.Scene,high:boolean) {
   if(phase==='won'){hide();return}
   if(!started)void load()
   if(t<lastTime||phase==='intro')fired=-100
-  if(last!==phase&&(phase==='cut'||phase==='death'))fired=t
+  if(last!==phase&&(phase==='cut'||phase==='death'||phase==='hush'||phase==='evolve'&&f.extra>1))fired=t
   lastTime=t;last=phase
   const seconds=t-fired, shot=seconds<.7
   const motion=reduced?0:mild?.48:1
@@ -160,7 +160,7 @@ export function shotgun(scene:T.Scene,high:boolean) {
   const block=phase==='strike'&&f.response===0?sin(PI*u)**2:0
   const lean=(phase==='wind'||phase==='strike')?(f.response??0)*(phase==='strike'?1-smooth(.08,.81,u):1):0
   const raise=phase==='intro'?smooth(.19,.729,u):1
-  const lower=phase==='death'?smooth(.65,1,u):0
+  const lower=phase==='death'||phase==='hush'?smooth(.65,1,u):phase==='evolve'&&f.extra===1?1-smooth(.22,.84,u):0
   const open=phase==='open'?smooth(0,.2,u)*(1-smooth(.91,1,u)):0
   root.visible=raise>0 && lower<1
   // The host may roll or orbit the view. Sample its actual transform after

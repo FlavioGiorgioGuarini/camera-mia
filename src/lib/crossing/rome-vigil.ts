@@ -206,5 +206,18 @@ export function* vigil(w:World,base:T.Group,a:Art,sound:ReturnType<typeof vaultA
   camera.lookAt(target)
  }
  reset()
- return {begin,awaken,pauseWake,resumeWake,start,follow,taunt,reset,lights,beforeRender,playing:()=>time>=0}
+ function sentinel(f:Frame,n:number,u:number,strike:number,side:number){
+  const arc=stillSweep(u),distance=passage.size-7.9+strike*3
+  const p=passage.point(passage.size),h=passage.heading(passage.size)
+  pose(f,distance,side*(1-strike)*(n===0?.85:n===1?1.2:.26),f.time*2,ease(u,.26,.81),strike)
+  rig.position.y-=n===0?2.9*(1-ease(u,0,.7)):0
+  const eye=along(p,h,-.62,arc*side*1.2)
+  camera.position.copy(eye);camera.position.y+=1.62+arc*(n===2?2.8:.36)
+  const focus=head.getWorldPosition(portrait);focus.y-=1
+  camera.lookAt(focus)
+  if(n===1&&!w.reduced)camera.rotateZ(arc*side*.18)
+  rim.position.copy(focus);rim.position.z+=.6;rim.intensity=6+strike*13
+ }
+ function stillSweep(u:number){return w.reduced?0:Math.sin(u*Math.PI)}
+ return {sentinel,head,begin,awaken,pauseWake,resumeWake,start,follow,taunt,reset,lights,beforeRender,playing:()=>time>=0}
 }

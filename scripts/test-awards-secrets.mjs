@@ -18,7 +18,7 @@ class NodeMock extends EventTarget{
 globalThis.document={createElement:tag=>Object.assign(new NodeMock(),{tag})}
 globalThis.Option=class{constructor(text,value){Object.assign(this,{text,value})}}
 globalThis.window=Object.assign(new EventTarget(),{localStorage:{getItem:()=>null,setItem(){}}})
-const {award,catalog}=await import(game),{awardWords}=await import(words),{awardsCard}=await import(card)
+const {award,awardCycle,catalog,bossLedger,syncBossAwards}=await import(game),{awardWords}=await import(words),{awardsCard}=await import(card)
 const labels={
  it:'Rarità teorica',en:'Theoretical rarity',fr:'Rareté théorique',es:'Rareza teórica','pt-BR':'Raridade teórica',
  ru:'Теоретическая редкость',uk:'Теоретична рідкість',pl:'Rzadkość teoretyczna',ar:'الندرة النظرية',
@@ -26,12 +26,18 @@ const labels={
 }
 const recent=catalog.slice(120)
 for(const earned of [false,true]){
- if(earned){assert(award('above'));assert(award('diablo'));for(const m of recent)assert(award(m.key))}
+ if(earned){
+  assert(award('above'));assert(award('diablo'))
+  for(const m of catalog.slice(120,134))assert(award(m.key))
+  for(let i=0;i<9;i++)assert(awardCycle(i,i===8))
+  const ids=bossLedger().filter(b=>b.campaign).map(b=>b.id)
+  assert(syncBossAwards({forms:ids.flatMap(id=>[0,1,2].map(n=>id+':'+n)),defeated:ids}))
+ }
  for(const [lang,label] of Object.entries(labels)){
   const w=awardWords(lang)
   assert.equal(w.theory,label)
   const percent=new Intl.NumberFormat(lang,{style:'percent',maximumFractionDigits:3})
-  for(const [id,tier,rate,secret] of [[108,3,.03,true],[109,2,.12,false],[110,4,.005,true],...recent.map(m=>[m.id,m.rarity,m.designPercent/100,true])]){
+  for(const [id,tier,rate,secret] of [[108,3,.03,true],[109,2,.12,false],[110,4,.005,true],...recent.map(m=>[m.id,m.rarity,m.designPercent/100,m.id<134||m.id>=143])]){
    const hidden=secret&&!earned,name=hidden?w.secret:w.names[id]
    const body=new NodeMock(),detail=new NodeMock()
    const view={shelf:new NodeMock(),detail,close(){},page(ids,chosen,flags){
@@ -41,12 +47,20 @@ for(const earned of [false,true]){
    const close=awardsCard(body,lang,view,id,()=>calls++)
    assert.equal(catalog[id].secret,secret)
    assert.equal(body.find('h3').textContent,name)
+   const journal=body.find('aw-bestiary')
+   assert.equal(journal.hidden,!earned)
+   const rows=journal.find('ul').children
+   assert.equal(rows.length,earned?29:0)
+   if(earned){
+    assert(rows.every(row=>row.find('bdi').textContent!==w.bosses.opponent('fishing:0')))
+    assert(rows.every(row=>row.find('span').children.filter(cell=>cell.className==='aw-complete').length===4))
+   }
    assert.equal(body.find('aw-text').find('p').textContent,hidden?'':w.goals[id])
    assert(detail['aria-label'].startsWith(name))
    const pick=body.find('aw-info').find('select')
    assert.equal(pick.value,String(id))
    assert(pick.children.find(o=>o.value===pick.value).text.endsWith(name))
-   assert.equal(body.find('aw-data').textContent,[label,w.rarity[tier],percent.format(rate)].join(' · '))
+   assert.equal(body.find('aw-data').textContent,[label,w.rarity[tier],percent.format(rate)].join(' · ')+(earned&&id===146?'   ·   29 / 29':''))
    const replay=body.find('aw-text').find('button')
    assert.equal(replay.hidden,!(earned&&id===110))
    replay.onclick();assert.equal(calls,Number(earned&&id===110))
@@ -54,4 +68,4 @@ for(const earned of [false,true]){
   }
  }
 }
-console.log('PASS 476 localized cards: secrets, keyboard selector, screen-reader label, theoretical rarity and replay gate')
+console.log('PASS 840 localized cards: secrets, keyboard selector, screen-reader label, theoretical rarity and replay gate')

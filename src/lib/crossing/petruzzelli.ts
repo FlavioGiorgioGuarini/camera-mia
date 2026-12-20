@@ -63,6 +63,8 @@ export function create(w:World,resume?:unknown):Level{
  const pace=(p:Phase,age:number)=>cueAt(p,age)?.pace??1
  const game=performanceState(resume,pace),s=game.state,score=theatreScore(w.audio,w)
  let wardens=guardians(s.found.size,resume),fight:ReturnType<typeof duel>|undefined
+ const prior=(resume as {activeGuardian?:{id:number;phase:number}})?.activeGuardian
+ let activeGuardian=prior?.id===wardens&&Number.isInteger(prior.phase)?prior:undefined
  const pending=()=>(s.phase==='resolve'||s.phase==='search')&&wardens<earned(s.found.size)
  const foley=theatreFoley(w)
  const overlay=theatreHud(w,s,copy)
@@ -101,7 +103,7 @@ export function create(w:World,resume?:unknown):Level{
  const put=(p:Point,yaw=0,pitch=0)=>{pos.set(p.x,p.y,p.z);w.yaw=yaw;w.pitch=pitch;stepX=stepZ=0}
  put(s.pose,s.pose.yaw,s.pose.pitch)
  function save(){
-  if(s.phase!=='tour')w.checkpoint({...game.snapshot(pose()),wardens})
+  if(s.phase!=='tour')w.checkpoint({...game.snapshot(pose()),wardens,activeGuardian})
  }
  function openingGroup(fn:()=>void){
   const n=scene.children.length
@@ -218,7 +220,7 @@ export function create(w:World,resume?:unknown):Level{
   if(p==='lost'||p==='won'){
    if(p==='lost')w.sound('pulse')
    w.actions=[
-    p==='won'?{label:copy.continue,run:w.done}:{label:copy.retry,run:()=>{game.retry();wardens=0;transition()}},
+    p==='won'?{label:copy.continue,run:w.done}:{label:copy.retry,run:()=>{game.retry();wardens=0;activeGuardian=undefined;transition()}},
     {label:copy.tour,run:tour},{label:copy.return,run:()=>w.exit?.()}
    ]
   }
@@ -270,7 +272,9 @@ export function create(w:World,resume?:unknown):Level{
   game.pause();score.pause();foley.pause();dialogue.clear()
   stepX=stepZ=0;near=0;save()
   if(wardens===7)outside.visible=inside.visible=entrance.visible=stub.visible=false
-  fight=duel(w,wardens)
+  fight=duel(w,wardens,activeGuardian?.id===wardens?activeGuardian.phase:0,phase=>{
+   activeGuardian={id:wardens,phase};save()
+  })
  }
  function tick(f:Frame){
   const now=f.now??performance.now()
@@ -278,7 +282,7 @@ export function create(w:World,resume?:unknown):Level{
   const p=s.phase
   if(fight){
    if(fight.tick(f)){
-    fight.dispose();fight=undefined;wardens++
+    fight.dispose();fight=undefined;activeGuardian=undefined;wardens++
     game.resume(now);save();transition();render(s.age*.001);hud(s.age*.001)
    }
    return

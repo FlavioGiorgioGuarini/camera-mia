@@ -17,21 +17,13 @@ export const entryLinks=[...chapterLinks,'#domain-0']
 export const slot='cm.crossing.1'
 export const theatreId=chapters.findIndex(c=>c.key==='theatre')
 export const theatreSlot='cm.crossing.theatre.1'
-export type Visit={chapter:number;data?:unknown;preview?:boolean;cycle?:number}
-export const plusSlot='cm.crossing.plus.1', unlockSlot='cm.crossing.cycles.1'
-export const cycleOf=(n:unknown)=>typeof n==='number'&&Number.isInteger(n)&&n>=1&&n<=8?n:0
-export function unlocked(){
- try{return cycleOf(Number(localStorage.getItem(unlockSlot)))}catch{return 0}
-}
-export function unlockNext(cycle:number){
- const next=Math.max(unlocked(),Math.min(8,cycleOf(cycle)+1))
- try{localStorage.setItem(unlockSlot,String(next))}catch{}
- return next
-}
+export type Visit={chapter:number;data?:unknown;preview?:boolean;cycle?:number;journey?:string}
+export const plusSlot='cm.crossing.plus.1'
+export const cycleOf=(n:unknown)=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=1?n:0
 export function readVisit(raw:string|null):Visit|undefined{
  try{
   const x=JSON.parse(raw||'null')
-  if(Number.isInteger(x?.chapter)&&x.chapter>0&&x.chapter<chapters.length)
+  if(Number.isInteger(x?.chapter)&&x.chapter>=0&&x.chapter<chapters.length)
    return {chapter:x.chapter,data:x.data,...(cycleOf(x.cycle)?{cycle:cycleOf(x.cycle)}:{})}
  }catch{}
 }

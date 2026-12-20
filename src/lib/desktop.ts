@@ -337,7 +337,10 @@ export function mount(host:HTMLElement,opts:Hooks){
   if(resetting)row.append(button('×',()=>{resetting=false;update('gate')},t.close))
   p.append(row)
  }
- new ResizeObserver(()=>{for(const w of open.values())fit(w)}).observe(bench)
+ let layout=0
+ new ResizeObserver(()=>{
+  if(!layout)layout=requestAnimationFrame(()=>{layout=0;for(const w of open.values())fit(w)})
+ }).observe(bench)
  mobile.addEventListener('change',()=>{cancelDrag();select(side)})
  screens.forEach((n,i)=>n.onpointerdown=e=>{if(e.target===n)select(i as Side)})
  new MutationObserver(()=>{if(host.hasAttribute('open')){select(side);update('player')}}).observe(host,{attributes:true,attributeFilter:['open']})

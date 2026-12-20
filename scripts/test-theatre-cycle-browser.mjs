@@ -1,5 +1,7 @@
 import {chromium,webkit} from 'playwright'
 import assert from 'node:assert/strict'
+import {fixture,theatreWin} from './recurrence-dev.mjs'
+import {bosses,journal} from '../src/lib/crossing/journey.ts'
 import {fight} from './theatre-fight.mjs'
 const touch=process.env.IX_ENGINE==='webkit'
 const site=process.argv[2]||'http://127.0.0.1:4321/camera-mia/'
@@ -49,15 +51,35 @@ try{
  await open()
  await ui.locator('.ix-paper').waitFor()
  await ui.locator('.cr-choice').first().click()
- await page.locator('.cr-panel[data-scene=end] .cr-main').click()
+ const recap=page.locator('.cr-panel[data-scene=end]')
+ await recap.waitFor()
+ assert.equal(await recap.getByText('NG+1',{exact:false}).count(),0)
+ assert.equal(await page.evaluate(k=>localStorage.getItem(k),journal),null)
+ // Supply an ordered completion ledger in the isolated browser only. The
+ // same chapter checkpoint must offer different choices with this evidence.
+ await page.evaluate(records=>{for(const [k,v] of Object.entries(records))localStorage.setItem(k,v)},fixture(0,9,theatreWin,bosses[9]))
+ await page.goto('about:blank')
+ await open()
+ await ui.locator('.ix-paper').waitFor()
+ await ui.locator('.cr-choice').first().click()
+ await recap.locator('.cr-orbit').waitFor()
+ const history=()=>page.evaluate(k=>JSON.parse(localStorage[k].split('|').slice(1).join('|')),journal)
+ assert.equal((await history()).profile.completed,1)
+ page.once('dialog',d=>d.dismiss())
+ await recap.getByText(/NG\+1/).click()
+ assert.equal((await history()).run.cycle,0)
+ await recap.locator('.cr-main').click()
  // Allow for the cold studio import on software-rendered CI. Once the
  // bedroom is visible the actual wake must still release the controls.
  await page.locator('#visit[open]').waitFor({state:'attached',timeout:85000})
  await page.locator('#visit[open] #menu').waitFor({timeout:26000})
- assert.equal(await page.evaluate(()=>localStorage.getItem('cm.crossing.cycles.1')),'1')
+ assert.equal((await history()).run.ending,'meridian')
  await page.locator('#toDomain').click()
+ page.once('dialog',d=>d.accept())
  await page.locator('#card[open] button').filter({hasText:'NG+1'}).click()
  await ui.waitFor()
+ assert.equal((await history()).run.cycle,1)
+ assert.equal((await history()).run.next,0)
  assert.deepEqual(issues,[])
  console.log('PASS · theatre retry, frozen clock, portrait, bedroom and NG+1 prologue',engine.name())
 }finally{await browser.close()}

@@ -1,5 +1,7 @@
 import {studioPad} from './lib/studio-pad'
-import {award} from './lib/awards-game'
+import {award,progress} from './lib/awards-game'
+import {archive,resumeJourney,beginJourney,cycleLabel,remember} from './lib/crossing/journey'
+import {recurrenceCopy} from './lib/crossing/recurrence-copy'
 import {awardsCard} from './lib/awards-card'
 import {awardWords} from './lib/awards-words'
 import {medalAlerts} from './lib/award-alert'
@@ -16,7 +18,7 @@ import {travelCopy} from './lib/travel-copy'
 import type {Proof} from './lib/foil'
 import {pressing} from './lib/vinyl'
 import {consumeRetry,reopen,takeGarageTransfer} from './lib/crossing/recovery'
-import {plusSlot,unlocked,theatreId,entryLinks,chapterLinks,chapterNumber,readVisit,sideVisit,slot,theatreSlot,type Visit} from './lib/crossing/chapters'
+import {plusSlot,theatreId,entryLinks,chapterLinks,chapterNumber,readVisit,sideVisit,slot,theatreSlot,type Visit} from './lib/crossing/chapters'
 import {labels} from './lib/crossing/messages'
 import {base,langs,texts,gear,email} from './lib/catalog'
 const lang=document.documentElement.lang,t=texts(lang)
@@ -353,7 +355,7 @@ function playedNote(note:number){
  playedKeys.add(note)
  award('keys.scale',playedKeys.size)
 }
-import {keyboardBus} from './lib/audio'
+import {scoreBus,keyboardBus} from './lib/audio'
 import type {InstrumentId} from './lib/profiles'
 function openObject(id:string,fromLink=false,garageReturn=false){
  if(id==='instrument-m'||id==='instrument-rise'||id==='instrument-lx'){
@@ -367,9 +369,44 @@ function openObject(id:string,fromLink=false,garageReturn=false){
  if(id==='trophies'&&room){
   panel(awardWords(lang).title,id)
   room.focus(id)
-  onPanelClose=awardsCard(body,lang,room.awardsView(),undefined,()=>{
+  let track:HTMLButtonElement|undefined,stop=()=>{}
+  const close=awardsCard(body,lang,room.awardsView(),undefined,()=>{
    void cross(controls.music>0,{chapter:2,data:{area:'street',cups:3}},true)
+  },async (key,i,button)=>{
+   const same=track===button
+   stop();track=undefined
+   if(same)return
+   const bus=scoreBus()
+   if(!bus)return
+   track=button
+   try{
+    const [{encore},{recital}]=await Promise.all([import('./lib/crossing/encore'),import('./lib/crossing/recitals')])
+    if(track!==button||!button.isConnected)return
+    const [family,id]=key.split(':')
+    const mix=bus.ctx.createGain();mix.connect(bus.bus)
+    const restore=playing()
+    if(restore)toggle()
+    const player=encore({ctx:bus.ctx,musicBus:mix},family==='usher'?'cinema':family as Parameters<typeof encore>[1],family==='usher'?17:+id,i)
+    button.setAttribute('aria-pressed','true')
+    button.title=recital(key,i)
+    const label=button.closest('li')!.querySelector('bdi')!,name=label.textContent
+    label.textContent=name+' · '+button.title
+    let frame=0
+    const play=()=>{
+     if(!button.isConnected||!button.closest('details')?.open){stop();track=undefined;return}
+     if(document.hidden)player.pause();else player.tick()
+     frame=requestAnimationFrame(play)
+    }
+    stop=()=>{
+     stop=()=>{}
+     cancelAnimationFrame(frame);player.dispose();mix.disconnect()
+     label.textContent=name;button.setAttribute('aria-pressed','false')
+     if(restore&&!playing()&&!game.open)toggle()
+    }
+    play()
+   }catch(error){track=undefined;console.error(error)}
   })
+  onPanelClose=()=>{track=undefined;stop();close()}
   return
  }
  if(id==='passport'&&visit.open&&room){
@@ -666,8 +703,32 @@ function openObject(id:string,fromLink=false,garageReturn=false){
    saved=readVisit(localStorage.getItem(slot))
    extra=sideVisit(localStorage.getItem(theatreSlot))
   }catch{}
+  const current=resumeJourney(),history=archive(),story=history.run,copy=recurrenceCopy(lang)
+  if(current)saved=current
+  else if(story?.ending)saved=undefined
+  if(story){
+   say(cycleLabel(story.cycle)+'  ·  ◈ '+history.character.resonance)
+   if(current?.cycle){
+    const echo=add('◈  '+copy.motto,()=>{
+     remember(current,'mirror')
+     echo.textContent=copy.mirror
+    })
+    echo.className='new-trip'
+   }
+  }
+  const depart=(next:boolean)=>{
+   if((next||current||saved)&&!confirm((next?cycleLabel(story!.cycle+1):'NG')+'\n'+copy.confirm))return
+   const v=beginJourney(next,progress().flatMap((yes,i)=>yes?[i]:[]),story?.id)
+   if(v)return playVisit(v)
+   if(!next&&!story)return playVisit({chapter:0})
+   say(copy.error)
+  }
   const enter=(chapter:number)=>{
-   const preview=chapter===theatreId&&!!saved&&saved.chapter!==chapter
+   if(!chapter){
+    if(story?.ending||current?.cycle)return playVisit({chapter:0,preview:true})
+    return depart(false)
+   }
+   const preview=!!story||chapter===theatreId&&!!saved&&saved.chapter!==chapter
    return playVisit({chapter,preview})
   }
   const direct=Math.max(0,chapterLinks.indexOf(location.hash))
@@ -677,7 +738,7 @@ function openObject(id:string,fromLink=false,garageReturn=false){
   // Keep the intended chapter first even on an interrupted direct visit.
   const resume=(consumeRetry()||garageReturn&&direct===2)&&direct?saves.find(v=>v.chapter===direct):undefined
   const offer=(v:Visit,primary=false)=>{
-   const action=add(labelsGame.next+' · '+chapterNumber(v.chapter),()=>playVisit(v))
+   const action=add((v.journey?cycleLabel(v.cycle??0)+' · ':'')+labelsGame.next+' · '+chapterNumber(v.chapter),()=>playVisit(v))
    action.className=primary?'primary':'new-trip'
    if(garageReturn&&primary&&v===saved){
     // Keep the content warnings first. A short screen can otherwise hide
@@ -690,18 +751,13 @@ function openObject(id:string,fromLink=false,garageReturn=false){
   if(resume)offer(resume,true)
   if(direct)add(chapterNumber(direct)+'   /   '+labelsGame.names[direct],()=>enter(direct)).className=resume?'new-trip':'primary'
   if(!sea)saves.forEach((v,i)=>{if(v!==resume)offer(v,!direct&&!i)})
-  add(saved?labelsGame.restartSea:labelsGame.startSea,()=>enter(0)).className=sea||(!saves.length&&!direct)?'primary':'new-trip'
+  if(!current?.cycle&&!story?.ending)add(saved?labelsGame.restartSea:labelsGame.startSea,()=>enter(0)).className=sea||(!saves.length&&!direct)?'primary':'new-trip'
   if(sea)saves.forEach(v=>offer(v))
-  const plus=unlocked()
-  if(plus){
-   let ongoing:Visit|undefined
-   try{ongoing=readVisit(localStorage.getItem(plusSlot))}catch{}
-   if(ongoing?.cycle&&ongoing.cycle<=plus){
-    const v=ongoing
-    add('NG+'+v.cycle+' · '+labelsGame.next+' · '+chapterNumber(v.chapter),()=>playVisit(v)).className='new-trip'
-   }
-   add('NG+'+plus+' · '+labelsGame.restartSea,()=>playVisit({chapter:0,cycle:plus})).className='new-trip'
-  }
+  if(story?.ending)add(copy.begin+' · '+cycleLabel(story.cycle+1),()=>depart(true)).className='new-trip'
+  if(!story)try{
+   const legacy=readVisit(localStorage.getItem(plusSlot))
+   if(legacy?.cycle)offer({...legacy,cycle:undefined,preview:true})
+  }catch{}
   const select=document.createElement('details'),summary=document.createElement('summary')
   summary.textContent=labelsGame.chapters
   select.append(summary);body.append(select)

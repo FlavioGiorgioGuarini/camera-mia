@@ -5,12 +5,13 @@ import {registerHooks} from 'node:module'
 import * as T from 'three'
 
 const hook=registerHooks({resolve(name,context,next){
- if(name==='../awards-game')return {url:'data:text/javascript,export function award(){} export function unlock(id){globalThis.medals.push(id)}',shortCircuit:true}
+ if(name==='../awards-game')return {url:'data:text/javascript,export function award(k,n){if(k==="flight")globalThis.airAwards.push(n)} export function unlock(id){globalThis.medals.push(id)}',shortCircuit:true}
  return next(name.startsWith('.')&&!name.endsWith('.ts')&&!name.endsWith('.js')?name+'.ts':name,context)
 }})
 const {flightFiles}=await import('../src/lib/crossing/flight-files.ts')
 const {create}=await import('../src/lib/crossing/flight.ts').finally(()=>hook.deregister())
 globalThis.medals=[]
+globalThis.airAwards=[]
 const calls=[],phase=[],played=[]
 globalThis.self=globalThis
 globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
@@ -100,6 +101,76 @@ for(const stage of [2,3]){
  assert.deepEqual(medals,stage===2?[8]:[])
 }
 console.log('PASS · flight boarding, four reads, no early playback, skip after victory vs orbit replay')
+
+// Exercise the real score switch once, including a pause during the first
+// reveal. Track the decoded bed separately from the procedural voices.
+const voices=new Set()
+const repeatContext={...ctx,state:'running',sampleRate:48000,
+ createGain(){
+  const n=gain()
+  n.gain.setTargetAtTime=value=>n.gain.target=value
+  return n
+ },
+ createBuffer(_,len,rate){const data=new Float32Array(len);return {duration:len/rate,getChannelData:()=>data}},
+ createBufferSource(){
+  const original=ctx.createBufferSource()
+  return {...original,playbackRate:{setValueAtTime(){}},
+   connect(n){this.dest=n;return n},
+   start(...args){if(this.buffer.path)original.start.apply(this,args);else voices.add(this)},
+   stop(end){if(this.buffer.path)original.stop.call(this);else this.end=end},
+   disconnect(){voices.delete(this)}
+  }
+ }
+}
+// The first orbit is a feint, even on a legacy NG+ save. Skip can only
+// bypass the cinematic after a win, never an attack or a transformation.
+for(const [stage,cycle,cleared,loss] of [[2,1],[3,9],[4,2],[5,11],[6,42],[3,2,true],[6,1,false,true]]){
+ medals.length=airAwards.length=0
+ const saves=[],forms=[],wins=[],colors=new Set(),gates=new Set()
+ let d='',done=false,check=0,title=''
+ const pilot={...w,cycle,audio:cycle===1&&!loss?{...w.audio,ctx:repeatContext}:undefined,scene:new T.Scene(),reduced:cycle>1,
+  checkpoint:s=>saves.push(s),hud:(name,line)=>{title=name;d=line;if(d==='✓')check++},
+  done:()=>done=true,hurt:()=>{assert(loss,'unavoidable hit '+title+' '+d);pilot.hp=0},
+  form:(key,n)=>{assert.equal(key,'flight:0');assert(check>=26);check=0;forms.push(n)},
+  victory:key=>{assert.equal(forms.at(-1),2);assert.deepEqual(airAwards,[3]);wins.push(key)}}
+ const test=create(pilot,{phase:stage,encore:cleared})
+ await test.ready
+ test.resume()
+ const heard=new Set()
+ let paused=false
+ const crown=pilot.scene.getObjectByName('Flight · crown')
+ for(let i=0;i<2400&&!done&&pilot.hp>0;i++){
+  const symbol=d[0],miss=loss&&title.includes('15 / 15')
+  test.tick({dt:.05,skip:true,forward:miss?0:/↗|↖/.test(symbol)?1:/↘|↙/.test(symbol)?-1:0,
+   right:miss?0:/←|↙|↖/.test(symbol)?-1:1})
+  if(pilot.audio){
+   repeatContext.currentTime+=.05
+   for(const voice of voices)if(voice.end<=repeatContext.currentTime)voice.onended()
+   const bed=played.findLast(p=>p.path==='score').node.dest.gain
+   if(voices.size){
+    assert.equal(bed.target,0)
+    heard.add(forms.at(-1))
+    if(!paused){paused=true;test.pause();assert.equal(voices.size,0);repeatContext.currentTime+=25;test.resume()}
+   }
+   if(wins.length){assert.equal(bed.target,1);assert.equal(voices.size,0)}
+  }
+  if(crown.visible){assert(pilot.driving);colors.add(crown.children[0].material.color.getHex())}
+  if(forms.length&&title.includes(' / '))gates.add(title)
+  if(!wins.length){assert.equal(medals.length,0);assert.equal(airAwards.length,0)}
+ }
+ test.dispose()
+ const expected=cleared?[]:[0,1,2].filter(n=>n+4>=stage)
+ assert.deepEqual(forms,expected)
+ if(pilot.audio)assert.deepEqual([...heard],expected)
+ assert.equal(colors.size,forms.length)
+ assert.equal(gates.size,expected.reduce((a,n)=>a+[6,10,15][n],0))
+ assert.equal(done,!loss)
+ assert.deepEqual(wins,loss||cleared?[]:['flight:0'])
+ assert.deepEqual(medals,loss||cleared?[]:[8])
+ const remaining=[4,5,6].filter(n=>n>(stage===3?4:stage)).map(phase=>({phase}))
+ assert.deepEqual(saves,loss||cleared?[]:[...remaining,{phase:3,encore:true}])
+}
+console.log('PASS · flight NG+ through 42, false exits, 3 forms + music, 31 gates, legacy orbit, all restores, final-gate death')
 
 // Closing the game on the last foyer shot must not need a consumer in IV.
 {

@@ -4,6 +4,8 @@ import {attach,block,dice,harbour,haze,lamp,piece,TAU,V} from './flight-world'
 import {cast} from './flight-cast'
 import {aircraft} from './flight-craft'
 import {phrases} from './flight-text'
+import {course,storm} from './flight-encore'
+import {encore} from './encore'
 import type {Factory} from './api'
 
 const {smoothstep,damp,clamp}=T.MathUtils
@@ -71,8 +73,16 @@ export const create:Factory=(w,resume)=>{
   const plane=aircraft(world,map,w),boss=block(world),pedestal=new T.Group(),gate=breach(world)
   const city=harbour(w.scene,w.high,map,pedestal,w),jet=plane.root,c=w.camera
   const actors=cast(w,boss,pedestal,map)
-  const stage=Number.isInteger(resume?.phase)?clamp(resume.phase,0,3):0
-  let phase=stage,segment=0,age=0,clock=0,distance=stage*407
+  const repeat=(w.cycle??0)>0
+  const waves=repeat?storm(w,world,boss):undefined
+  // Phase 3 is always the orbital exit. An old NG+ save made before these
+  // encounters cannot jump from the apparent victory straight to the ending.
+  const saved=Number.isInteger(resume?.phase)&&resume.phase>=0&&resume.phase<=(repeat?6:3)?resume.phase:0
+  const stage=repeat&&saved===3&&resume?.encore!==true?4:saved
+  const sector=(p:number)=>p>=4?p-1:p===3&&repeat?6:p
+  let phase=stage,segment=0,age=0,clock=0,distance=sector(stage)*407
+  let hidden:ReturnType<typeof course>|undefined,score:ReturnType<typeof encore>|undefined
+  let reveal=0,announced=false
   let x=0,y=0,bank=0,vx=0,vy=0,freeze=false,ready=false,ended=false,called=false
   let warning=false,flightTime=0,glance=0,flare=0
   const aim=V(),forward=V()
@@ -85,13 +95,18 @@ export const create:Factory=(w,resume)=>{
     stick.style.removeProperty('--bearing')
   }
   function start(next:number){
+    score?.dispose();score=undefined
     phase=next;segment=age=flightTime=0
+    hidden=next>=4?course(w,next-4):undefined
+    announced=false;reveal=0
+    waves?.set(next-4)
+    if(repeat)actors.soundtrack(!hidden)
     warning=freeze=ready=false
     gate.rig.visible=false
-    w.cinematic=true;w.driving=next<3
+    w.cinematic=true;w.driving=next!==3
     called=false
-    if(next===3){clearCue();w.sound('rush')}
-    if(next!==stage)w.checkpoint({phase:next})
+    if(hidden||next===3){clearCue();w.sound(next===3?'rush':'chime')}
+    if(next!==stage)w.checkpoint(repeat&&next===3?{phase:3,encore:true}:{phase:next})
   }
   start(stage)
   function call(){
@@ -114,17 +129,19 @@ export const create:Factory=(w,resume)=>{
     jet.scale.setScalar((small?.93:1.04)*(1-final*.97))
     jet.rotation.set(vy*.21+orbit*.27,-vx*.14,-bank*(w.reduced?.14:.57))
     plane.jet(clock,glance+orbit)
-    const progress=phase===3?2:Math.min(2,Math.max(0,phase-1+smoothstep(flightTime,0,3.66)))
-    const reach=phase===3?Math.max(0,1-orbit):smoothstep(age/descent[phase],.13,.56)*(1-smoothstep(age/descent[phase],.7,.98))
+    const progress=phase>=3?2:Math.min(2,Math.max(0,phase-1+smoothstep(flightTime,0,3.66)))
+    const beat=age/(hidden?.span??descent[phase]??1)
+    const reach=phase===3?Math.max(0,1-orbit):smoothstep(beat,.13,.56)*(1-smoothstep(beat,.7,.98))
     // The dinosaur is grounded at its feet, with the snout half a body
     // length ahead of the hips. Keep the nose behind the navigable ring.
     const jump=phase===3?0:reach*(progress+1)*(w.reduced?2:6)
-    const size=(75+progress*16+reach*3)*scale
+    const size=(75+progress*16+reach*3)*scale*(hidden?1+.047*(phase-3):1)
     const gap=146+progress*14-jump+orbit*34
     boss.position.set(Math.sin(clock*.41)*5+orbit*5.7,-size*(.32+.045*progress)+orbit*12,z-gap)
     boss.rotation.set(.017*reach,.19*Math.sin(clock*.43+.65),.012*Math.sin(clock*.25))
     boss.scale.setScalar(size*(1-.997*distort))
     boss.visible=distort<.992
+    if(hidden)waves?.shape(clock,smoothstep(reveal,1.31,2.52),reach)
     actors.pose(clock)
     flame.position.set(x,altitude+y,z-4)
     flame.intensity=flare*34
@@ -132,6 +149,27 @@ export const create:Factory=(w,resume)=>{
     glance=Math.max(0,glance-dt*1.73)
     city(z,clock,c.aspect,Math.min(1,.16+progress*.39+orbit*.14),orbit,distort,final)
     w.pos.copy(jet.position)
+  }
+  function transform(dt:number){
+    reveal+=dt
+    clock+=dt*(w.reduced?.27:.84)
+    x=damp(x,0,3,dt);y=damp(y,0,3,dt)
+    vx=vy=0;bank=damp(bank,0,6,dt)
+    // Each apparent escape stalls before orbit. The next silhouette forms
+    // around the supplied rig, then a short steering cue opens the attack.
+    if(!announced&&reveal>=1.31){
+      announced=true
+      const extra=phase-4
+      w.form?.('flight:0',extra)
+      w.sound('rush')
+      actors.roar(extra!==1)
+      if(w.audio)score=encore(w.audio,'flight',0,extra)
+    }
+    const retreat=smoothstep(reveal,.08,1.21)*(1-smoothstep(reveal,1.34,2.56))
+    const rise=retreat*(w.reduced?.027:.198)
+    w.hud(announced?hidden!.name:t.orbit,announced?hidden!.path[0]+'   ·   '+t.incoming:'✓')
+    frame(dt,-distance,rise,retreat*.98,0)
+    score?.tick()
   }
   function finish(dt:number,skip:boolean){
     const rise=smoothstep(age,.76,5.63)
@@ -152,20 +190,25 @@ export const create:Factory=(w,resume)=>{
   }
   return {
     ready:actors.ready.then(textures=>{if(textures.length)frame(0,-distance,0,0,0);return textures}),
-    resume:actors.resume,pause:actors.pause,
+    resume:actors.resume,pause(){score?.pause();actors.pause()},
     tick(f){
-      if(ended)return
+      if(ended||w.hp<=0)return
       const dt=f.dt
-      age+=dt;flightTime+=dt;call()
+      if(hidden&&reveal<2.82){transform(dt);return}
+      age+=dt;flightTime+=dt
+      if(!hidden)call()
       if(phase===3){finish(dt,f.skip);return}
-      const path=itinerary[phase],symbol=path[segment],[sx,sy]=arrows[symbol]
-      const limit=descent[phase]+(w.mild?.42:0)
+      score?.tick()
+      const path=hidden?.path??itinerary[phase],symbol=path[segment],[sx,sy]=arrows[symbol]
+      const limit=(hidden?.span??descent[phase])+(w.mild?.42:0)
       const u=clamp(age/limit,0,1)
       const tx=sx*lateral,ty=sy*vertical
-      const radius=w.mild?6.6:5.38,height=w.mild?3.74:2.96
+      const collapse=phase===6?1-.19*smoothstep(u,.24,.93):1
+      const radius=(w.mild?6.6:5.38)*collapse,height=(w.mild?3.74:2.96)*collapse
       const input=(v:number)=>Math.abs(v)<.21?0:clamp(v*1.54,-1,1)
       const prevX=x,prevY=y
-      x=damp(x,input(f.right)*lateral,3.84,dt)
+      const gust=phase===4?sx*(w.mild?1.52:2.83)*Math.sin(Math.PI*u):0
+      x=damp(x,input(f.right)*lateral-gust,3.84,dt)
       y=damp(y,input(f.forward)*vertical,4.49,dt)
       vx=(x-prevX)/Math.max(.001,41*dt);vy=(y-prevY)/Math.max(.001,34*dt)
       bank=damp(bank,clamp(.17*input(f.right)+vx,-1,1),12,dt)
@@ -178,15 +221,15 @@ export const create:Factory=(w,resume)=>{
         const cue=active?'lock':'seek'
         if(stick.dataset.ring!==cue)stick.dataset.ring=cue
       }
-      const stop=phase>0&&segment%2===0
+      const stop=!hidden&&phase>0&&segment%2===0
       const stopped=stop&&u>=.19&&u<.44
       if(freeze!==stopped){
         freeze=stopped;w.sound(stopped?'pulse':'rush',sx*.49)
       }
-      const advance=stop?(u<.19?u:u<.44?.19:u-.25)/.75:u
+      const advance=stop?(u<.19?u:u<.44?.19:u-.25)/.75:phase===4?u*(.39+.61*u):u
       if(!stopped)clock+=dt
       const s=(segment+advance)/path.length
-      distance=(phase+s)*407
+      distance=(sector(phase)+s)*407
       const z=-distance
       const gap=(1-advance)*102
       if(!ready){ready=true;w.sound('click',sx*.75)}
@@ -194,24 +237,43 @@ export const create:Factory=(w,resume)=>{
       let note=stopped?t.stopped:active?'✓':t.incoming
       if(glance>.21)note=t.skim
       if(phase===0&&segment===0&&!active&&u<.55&&!w.touch)note=t.help
-      w.hud(t.phase[phase]+'   '+(segment+1)+' / '+path.length,
+      if(hidden){
+        const {group}=hidden
+        const follow=path.slice(segment+1,segment+group-segment%group)
+        if(follow&&!active)note=t.incoming
+        if(follow)note+='   ›   '+follow
+        waves?.attack(w.reduced?0:clock,u,tx,altitude+ty,z-gap,radius,height,altitude)
+      }
+      w.hud((hidden?.name??t.phase[phase])+'   '+(segment+1)+' / '+path.length,
         symbol+'   '+Math.max(.1,Math.ceil((limit-age)*10)/10).toFixed(1)+' s   ·   '+note)
       gate.draw(w.reduced?0:clock,tx,altitude+ty,z-gap,radius,height,active,w.mild?.52:.83)
       frame(dt,z,0,0,0)
       if(u===1){
         if(!active){
-          w.hurt(w.mild?143:318+phase*32);w.sound('impact',sx*.57);flare=1
+          const damage=hidden?(w.mild?118:262+(phase-4)*43):w.mild?143:318+phase*32
+          w.hurt(damage);w.sound('impact',sx*.57);flare=1
           if(w.hp<=0)return
         }else if(margin>.68){glance=1;w.sound('rush',sx*.4)}
         else w.sound('click',-sx*.52)
         ready=warning=false
         age=0
         if(++segment===path.length){
-          if(w.hp>0)award('flight',phase+1)
-          start(phase+1)
+          if(repeat&&phase>=2){
+            if(phase===6){
+              award('flight',3)
+              w.victory?.('flight:0')
+              start(3)
+            }else start(phase===2?4:phase+1)
+          }else{
+            if(w.hp>0){
+              award('flight',phase+1)
+              if(phase===2)w.victory?.('flight:0')
+            }
+            start(phase+1)
+          }
         }
       }
     },
-    dispose(){clearCue();actors.dispose();w.driving=w.cinematic=false;c.fov=pitch0}
+    dispose(){score?.dispose();clearCue();actors.dispose();w.driving=w.cinematic=false;c.fov=pitch0}
   }
 }

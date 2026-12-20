@@ -478,5 +478,5 @@ export function usher(parent:T.Group,high:boolean,prefs:Prefs){
   for(const arm of arms)arm.pose(spine,cycle,hunt,rest.coil,rest.crouch,tin.g,rest.reach,draw,cut,fall)
   forms.pose(stage,time,reveal,draw,cut,flinch,fall,frame,range)
  }
- return {body,eye,animate,metamorph}
+ return {body,eye,animate,metamorph,spine}
 }

@@ -100,7 +100,7 @@ function pursuit(ctx:AudioContext,bus:GainNode){
 // Use the same music and effects controls as the studio. A single decoded
 // recording runs through the fall, reveal, combat and death animation.
 export function abyssAudio(signal:AbortSignal){
- let music=scoreBus(),fx=switchBus()
+ let outer=false,music=scoreBus(),fx=switchBus()
  let track:AudioBuffer|undefined,source:AudioBufferSourceNode|undefined
  let offset=0,stamp=0,live=false,paused=false,restore=false,request:Promise<void>|undefined
  const sounds=new Set<AudioScheduledSourceNode>()
@@ -128,7 +128,7 @@ export function abyssAudio(signal:AbortSignal){
   source.stop();source.disconnect();source=undefined
  }
  function play(){
-  if(!track||!music||signal.aborted||source||!live||paused)return
+  if(outer||!track||!music||signal.aborted||source||!live||paused)return
   const {ctx,bus}=music
   source=ctx.createBufferSource();source.buffer=track;source.loop=true
   source.connect(bus);stamp=ctx.currentTime
@@ -258,7 +258,10 @@ export function abyssAudio(signal:AbortSignal){
   delete calls.roar;delete calls.sink
   if(restore&&!playing())toggle()
  },{once:true})
- return {sound,follow,pause,start(){
+ return {sound,follow,pause,transform(){
+  outer=true;silence()
+  if(music)return {ctx:music.ctx,musicBus:music.bus}
+ },start(){
   if(live||signal.aborted)return
   // Preload starts after catch three. A muted or hidden room may not have
   // had a mixer then. Recheck on the actual gesture that starts the dive.

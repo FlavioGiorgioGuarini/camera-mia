@@ -128,6 +128,24 @@ const secrets:[string,number,number][]=[
 for(const [key,chapter,rarity] of secrets)define(key,chapter,rarity,1,true)
 const secretActions=new Set(secrets.map(([key])=>key))
 
+// 134–143. A new run can be selected before it has ever been finished.
+// Record each completed difficulty independently of chapters and unlocks.
+const cycles=count(9).map(i=>'cycle.'+i)
+cycles.forEach((key,i)=>define(key,9,[2,3,3,4,4,5,5,6,7][i]))
+define('cycle.eternal',9,7,1,true)
+
+// 144–146. One inset on the wall for each collection. The individual
+// discoveries and victories are durable, mergeable evidence in a v2 export.
+const opponents=Object.entries({forest:1,rome:1,cinema:17,usher:1,flight:1,theatre:8,fishing:1})
+ .flatMap(([area,n])=>count(n).map(i=>area+':'+i))
+const victories=opponents.map(id=>'ng.'+id)
+const forms=victories.flatMap(key=>count(3).map(i=>key+':'+i))
+const campaign=victories.filter(k=>!k.startsWith('ng.fishing:'))
+for(const key of [...victories,...forms])limits.set(key,1)
+define('boss.form',9,3,1,true,all(forms))
+define('boss.win',9,5,1,true,all(victories))
+define('boss.all',9,7,campaign.length,true,all(campaign))
+
 // Keep the old slots addressable when importing a v2 collection. They do
 // not appear on the wall or count toward the current campaign.
 export const gallery=catalog.filter(m=>m.chapter<=9)
@@ -181,6 +199,10 @@ function parse(raw:string):Save|undefined{
  if(s.best['end.17']&&!s.best['ending.solo']&&!s.best['ending.choir'])return
  for(let chapter=10;chapter<=17;chapter++){
   if(s.best['end.'+chapter]!==s.best[catalog[96+chapter-10].key])return
+ }
+ if(s.best['cycle.eternal']&&!s.best['cycle.8'])return
+ for(const key of victories){
+  if((s.best[key]&&!s.best[key+':2'])||(s.best[key+':2']&&!s.best[key+':1'])||(s.best[key+':1']&&!s.best[key+':0']))return
  }
  if(s.best.diablo&&!s.best.caffeine)return
  if((s.best['bari.full']||s.best['bari.last'])&&!s.best.theatre)return
@@ -278,6 +300,7 @@ function recordRun(best:Record<string,number>,pad?:number){
  // A different tab can have saved before its storage event reached us.
  // Re-read only on a potential write, never for repeated per-frame values.
  sync(true)
+ const discoveries=entries.filter(([key])=>key.startsWith('ng.')&&!data.best[key])
  let changed=false
  if(pad!==undefined&&!data.pads.includes(pad)){data.pads.push(pad);changed=true}
  for(const [key,n] of entries)if(n>(data.best[key]??0)){data.best[key]=n;changed=true}
@@ -286,7 +309,11 @@ function recordRun(best:Record<string,number>,pad?:number){
  write()
  for(const detail of fresh)window.dispatchEvent(new CustomEvent('cm:trophy',{detail}))
  window.dispatchEvent(new Event('cm:trophies'))
- return fresh.length>0
+ // A single new entry gets feedback even when its collection is already
+ // open. Never replay a backlog or duplicate the first / final fanfare.
+ if(!fresh.length&&discoveries.length===1)
+  window.dispatchEvent(new CustomEvent('cm:boss',{detail:discoveries[0][0].slice(3)}))
+ return fresh.length>0||discoveries.length>0
 }
 
 // Existing calls remain valid. New criteria have named hooks only.
@@ -318,6 +345,38 @@ export function award(event:string,value?:number|string):boolean{
    return typeof value==='number'&&recordRun({[event]:value})
   default:return false
  }
+}
+
+// The caller must have verified a complete campaign. Zero is NG, eight
+// is NG+8. A later hidden ending can add its own medal without replaying FX.
+export function awardCycle(cycle:number,hiddenEnding=false):boolean{
+ if(!integer(cycle,0,Number.MAX_SAFE_INTEGER)||typeof hiddenEnding!=='boolean')return false
+ const best:Record<string,number>={[cycles[Math.min(8,cycle)]]:1}
+ if(hiddenEnding&&cycle>=8)best['cycle.eternal']=1
+ return recordRun(best)
+}
+
+// Called only after the NG+ journey has confirmed a new form or a final
+// defeat. Never infer a defeat from a sighting, a checkpoint or a replay.
+export function syncBossAwards(snapshot:{forms:readonly string[];defeated:readonly string[]}){
+ if(!Array.isArray(snapshot?.forms)||!Array.isArray(snapshot.defeated))return false
+ const proof:Record<string,number>={}
+ const shown=new Set(snapshot.forms),won=new Set(snapshot.defeated)
+ for(const id of opponents){
+  for(let i=0;i<3;i++){
+   if(!shown.has(id+':'+i))break
+   proof['ng.'+id+':'+i]=1
+   if(i===2&&won.has(id))proof['ng.'+id]=1
+  }
+ }
+ return recordRun(proof)
+}
+export function bossLedger(){
+ sync()
+ return opponents.map((id,i)=>({
+  id,forms:count(3).map(j=>!!data.best[victories[i]+':'+j]),
+  defeated:!!data.best[victories[i]],campaign:campaign.includes(victories[i])
+ }))
 }
 
 // Call on actual transitions, newly seen areas and accepted fragment pickups.

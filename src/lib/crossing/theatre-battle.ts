@@ -1,4 +1,7 @@
+import {recital} from './recitals'
 import * as T from 'three'
+import {ascension,reversalShot} from './ascension'
+import {encore} from './encore'
 import {beast} from './theatre-beasts'
 import {battleSound} from './theatre-battle-sound'
 import {evacuation} from './theatre-evac'
@@ -28,11 +31,14 @@ const cues:Record<string,string[]>={
 const names=['Asterion','Gryps','Umbra','Mantis','Cernunnos','Scorpius','Draco','Abisso · 400 m']
 const hues=[0xff713b,0x65eaff,0xb387ff,0xb9f361,0x85baff,0xff3861,0xffaf45,0x40ccff]
 const pi=Math.PI,sat=(x:number)=>Math.max(0,Math.min(1,x))
-export function duel(w:World,id:number){
+export function duel(w:World,id:number,initialPhase=0,savePhase?:(phase:number)=>void){
  const final=id===7,{camera:c,ui,scene}=w,far=c.far,background=scene.background
  const [dodge,cut,shoot,evacuate,again,victory]=cues[w.lang??'en']??cues.en
- const sound=battleSound(w,id),game=trial(id,w.cycle??0,w.reduced,sound.fx)
+ const sound=battleSound(w,id),game=trial(id,w.cycle??0,w.reduced,sound.fx,initialPhase)
  const group=new T.Group(),monster=beast(id,w.high),hue=hues[id]
+ const anatomy=ascension(monster.chest,'theatre',id,w.cycle,w.high,w.reduced)
+ const ledger='theatre:'+id
+ let known=-1,awarded=false,overture:ReturnType<typeof encore>|undefined
  scene.add(group);group.add(monster.root)
  const intro=final?evacuation(w,w.high):null,coast=final?waterfront(w):null
  if(intro&&coast){
@@ -74,7 +80,7 @@ export function duel(w:World,id:number){
  const title=panel.querySelector('b')!,phase=panel.querySelector('small')!,health=panel.querySelector('header i')! as HTMLElement
  const hearts=panel.querySelector('em')!,signal=panel.querySelector('strong')!,bar=panel.querySelector('aside i')! as HTMLElement
  title.textContent=names[id]
- let age=0,input:number|undefined,key='',side=0,previous=0
+ let age=final&&game.frame.phase>0?4:0,input:number|undefined,key='',side=0,previous=0
  const move=(d:number)=>()=>{input=d}
  w.actions=[{label:'◀ '+dodge,run:move(-1)},{label:final?shoot:cut,run:move(0)},{label:dodge+' ▶',run:move(1)}]
  w.hud('');w.cinematic=true
@@ -109,27 +115,41 @@ export function duel(w:World,id:number){
   input=undefined
   const a=game.frame,{step,u}=a
   const arrival=step==='arrival',strike=step==='strike',wind=step==='wind',recoil=step==='recoil'
-  const end=step==='fall',fall=end?sat(u*(final?2.45:1)):0
+  const end=step==='fall',silent=step==='hush'
+  if(a.phase!==known){
+   const initial=known<0
+   known=a.phase
+   if(a.extra){
+    overture?.dispose()
+    overture=w.audio&&encore(w.audio,'theatre',id,a.extra-1)
+    w.form?.(ledger,a.extra-1)
+   }
+   if(!initial)savePhase?.(a.phase)
+  }
+  if(end){overture?.dispose();overture=undefined}
+  else overture?.tick()
+  const event=step==='evolve'&&a.extra&&!a.retry?reversalShot(id,a.extra,u,w.reduced):undefined
+  const fall=end?sat(u*(final?2.45:1)):silent?T.MathUtils.smoothstep(u,0,.817):event?.body??0
   const wanted=wind?a.side:0,sideKey=wanted<0?'◀':'▶'
-  const tag=[step,a.phase,a.life,a.hearts,a.shield,a.choice,wanted,age<4].join('/')
+  const tag=[step,a.phase,a.chain,a.life,a.hearts,a.shield,a.choice,wanted,age<4].join('/')
   if(tag!==key){
    key=tag
-   phase.textContent=(a.phase+1)+' / '+a.stages
+   phase.textContent=(a.phase+1)+' / '+Math.max(a.original,a.phase+1)
    health.style.transform='scaleX('+a.life/a.max+')'
    hearts.textContent='◆'.repeat(a.hearts)+'◇'.repeat(3-a.hearts)
    panel.classList.toggle('ix-spent',!a.shield)
-   signal.textContent=arrival?final?(age<4?evacuate:'Bari · Lungomare'):names[id]:
-    wind?(a.choice===wanted?'✓ ':sideKey+' ')+dodge:strike?final?shoot:cut:
-    step==='loss'?again:end?(final?victory:'✦'):step==='evolve'?names[id]:a.harm?'◇':'✦'
+   signal.textContent=silent?'✦':arrival?final?(age<4?evacuate:'Bari · Lungomare'):names[id]:
+    wind?(a.choice===wanted?'✓ ':sideKey+' ')+dodge+(a.extra?' · '+(1+a.chain):''):strike?final?shoot:cut:
+    step==='loss'?again:end?(final?victory:'✦'):step==='evolve'?recital(ledger,a.extra-1)||names[id]:a.harm?'◇':'✦'
    if(ui){ui.dataset.beat=step;ui.dataset.need=String(wanted);ui.dataset.form=String(a.phase+1)}
   }
   bar.style.transform='scaleX('+(1-u)+')'
-  sound.tick(age,.33+a.phase*.08+.32*(1-a.life/a.max))
+  sound.tick(age,.33+a.phase*.08+.32*(1-a.life/a.max),!a.extra&&!silent)
   if(previous===0)sound.fx('roar')
   const recoilHit=recoil&&!a.harm
   const fire=final&&recoilHit?1-u:0
   const hit=recoilHit?(final?sat((u-.68)*4):Math.sin(pi*u)):0
-  const impact=strike?sat(1-u*3):recoil&&a.harm?1-u:0
+  const impact=strike?sat(1-u*3):recoil&&a.harm?1-u:wind&&a.chain?sat(1-u*4):0
   const power=wind?u:0
   side=T.MathUtils.damp(side,a.choice,8,dt)
   if(final&&intro&&coast){
@@ -147,7 +167,8 @@ export function duel(w:World,id:number){
    coast.tick(age-4,progress,side,fire,(age-4)/2.55,fall)
    monster.root.scale.setScalar(400/3.3)
    monster.root.position.set(113,-78+progress*12+rise*32-90*fall,-478)
-   monster.root.rotation.y=-.22
+   monster.root.rotation.set(0,-.22+(event?.pan??0),event?.roll??0)
+   if(event)monster.root.position.y+=event.lift*56
    arena.position.set(113,162+12*progress-120*fall,-413)
    arena.scale.setScalar(32+rise*11)
    if(plume&&burst>0){
@@ -171,17 +192,21 @@ export function duel(w:World,id:number){
    if(end&&storm)storm.fall(storm.play(a.clock))
    if(rise&&!w.reduced)c.rotateX(.21*rise)
   }else{
-   const dist=Math.max(5.3,2.69/Math.tan(c.fov*pi/360)/c.aspect)
+   const frameSize=a.extra?1+.088*(event?.growth??a.extra):1
+   const dist=Math.max(5.3,2.69/Math.tan(c.fov*pi/360)/c.aspect)*frameSize
    const close=!w.reduced&&arrival?1-u:0
-   monster.root.position.set(0,.13,-10+impact*1.13)
+   monster.root.position.set(0,.13+(event?.lift??0),-10+impact*1.13+(event?.lunge??0))
+   monster.root.rotation.set(0,event?.pan??0,event?.roll??0)
    monster.root.scale.setScalar(1+.055*a.phase)
    c.position.set(side*(w.reduced?.3:1.04)+close*(id%2?1:-1)*1.8,1.62+close,-10+dist-close*2)
-   c.lookAt(0,1.78+close*.65,-10)
+   if(event){c.position.x+=event.pan*2.7;c.position.y+=event.tilt*1.6}
+   c.lookAt(0,1.78+close*.65+(event?.growth??a.extra)*.081,-10)
    weapon.position.set(Math.min(.54,c.aspect*.48)-.56*hit,-.48+.18*hit,-.88).applyQuaternion(c.quaternion).add(c.position)
    weapon.quaternion.copy(c.quaternion);weapon.rotateX(-.79-hit*.5);weapon.rotateZ(-.07+hit*1.4-side*.4)
   }
   monster.pose(age,power,impact,hit,fall,-a.side)
-  lamp.intensity=17+15*power+44*hit
+  anatomy.tick(age,event?.growth??a.extra,power,impact,hit,fall,-a.side)
+  lamp.intensity=17+15*power+44*hit+31*(event?.spill??0)
   glow.color.setHex(strike?0x89ffcf:wind&&a.choice!==wanted?0xff563e:hue)
   glow.opacity=.36+.5*(strike?1:power)
   for(let i=0;i<72;i++){
@@ -192,6 +217,7 @@ export function duel(w:World,id:number){
    sparks.setMatrixAt(i,tmp.matrix)
   }
   sparks.instanceMatrix.needsUpdate=true
+  if(done&&!awarded){awarded=true;w.victory?.(ledger)}
   if(done&&coast&&encounter){
    sound.pause()
    reset=encounter
@@ -205,9 +231,9 @@ export function duel(w:World,id:number){
   }
   return done
  }
- return {tick,pause(){sound.pause();storm?.pause()},dispose(){
+ return {tick,pause(){sound.pause();storm?.pause();overture?.pause()},dispose(){
   if(reset)w.music('')
-  sound.dispose();panel.remove();coast?.dispose();storm?.dispose();encounter?.dispose();release(group)
+  anatomy.dispose();overture?.dispose();sound.dispose();panel.remove();coast?.dispose();storm?.dispose();encounter?.dispose();release(group)
   scene.background=background;c.far=far;c.updateProjectionMatrix()
   if(ui){delete ui.dataset.warden;delete ui.dataset.beat;delete ui.dataset.need;delete ui.dataset.form}
   w.actions=undefined;w.cinematic=false

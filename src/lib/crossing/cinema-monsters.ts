@@ -773,5 +773,5 @@ export function monster(id:number, high:boolean) {
     if(eyes) eyes.color.setScalar((.862+.119*sway+.74*draw+1.3*cut+.38*recoil)*(1-death)*reveal)
   }
   animate(0,0,0,0,0,0,false)
-  return {root,animate}
+  return {root,animate,chest}
 }

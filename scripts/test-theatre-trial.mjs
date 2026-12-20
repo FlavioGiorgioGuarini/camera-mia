@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {earned,guardians,trial} from '../src/lib/crossing/theatre-trial.ts'
 import {phrasesFor,encounters} from '../src/lib/crossing/cinema-duel.ts'
-import {checkpointSlot,readVisit,slot,plusSlot,unlockNext} from '../src/lib/crossing/chapters.ts'
+import {checkpointSlot,readVisit,slot,plusSlot} from '../src/lib/crossing/chapters.ts'
 
 const file=readFileSync('public/crossing/pucci.glb')
 assert.equal(file.readUInt32LE(8),file.length)
@@ -21,7 +21,7 @@ const storage=new Map()
 globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}
 assert.equal(checkpointSlot({chapter:9}),slot)
 assert.equal(checkpointSlot(readVisit('{"chapter":3,"cycle":5}')),plusSlot)
-assert.equal(checkpointSlot(readVisit('{"chapter":3,"cycle":500}')),slot)
+assert.equal(checkpointSlot(readVisit('{"chapter":3,"cycle":500}')),plusSlot)
 for(let n=0;n<24;n++){
  const done=Math.floor(n/3)+(n===23?1:0)
  assert.equal(earned(n),done)
@@ -30,8 +30,8 @@ for(let n=0;n<24;n++){
  if(done)assert.equal(guardians(n,{wardens:done-1}),done-1)
 }
 for(let cycle=0;cycle<9;cycle++){
- assert.equal(unlockNext(cycle),Math.min(8,cycle+1))
- for(const [i,t] of encounters.entries())assert.equal(phrasesFor(i,cycle).length,t[1].length+(cycle?3:0))
+
+ for(const [i,t] of encounters.entries())assert.equal(phrasesFor(i,cycle).length,t[1].length+(cycle&&(i<17||i===20)?3:0))
  for(let i=0;i<8;i++){
   const sounds=[]
   const duel=trial(i,cycle,false,e=>sounds.push(e))
@@ -48,7 +48,7 @@ for(let cycle=0;cycle<9;cycle++){
   assert(!sounds.includes('hurt'))
  }
 }
-assert.equal(unlockNext(0),8)
+
 const d=trial(7,8,false,()=>{})
 d.advance(7)
 d.advance(3)

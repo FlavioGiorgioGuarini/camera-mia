@@ -7,7 +7,10 @@ import {loadRifle} from './abyss-rifle'
 import {abyssSea} from './abyss-sea'
 import {encounter,reveal} from './abyss-round'
 import {harpoonTrigger} from './abyss-trigger'
-import {award} from './awards-game'
+import {award,syncBossAwards} from './awards-game'
+import {resumeJourney,encounterEvent,chronicle} from './crossing/journey'
+import {mantle} from './crossing/last-stand'
+import {encore} from './crossing/encore'
 import type {abyssAudio} from './abyss-audio'
 import {abyssWords} from './abyss-words'
 
@@ -89,7 +92,9 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
  const pause=button(status,'Ⅱ',()=>freeze(true));pause.setAttribute('aria-label',copy.pause)
  const go=button(center,copy.resume,()=>{if(paused)freeze(false);else reset()})
  const back=button(center,copy.back,()=>returnToDeck())
- let game=encounter(reduced),paused=false,returnToDeck=()=>{},last='',
+ let visit=resumeJourney(),extra=0,score:ReturnType<typeof encore>|undefined,spines:ReturnType<typeof mantle>|undefined
+ signal.addEventListener('abort',()=>{score?.dispose();spines?.dispose()},{once:true})
+ let game=encounter(reduced,visit?.cycle),paused=false,returnToDeck=()=>{},last='',
   yaw=0,distance=0,burst=1,crash=false,spent=0,blind=0
  const mouse=new T.Vector2(),focus=v(),nose=v(),hit=v(),cursor=v(),target=v(),start=v()
  const muzzle=v(.045,-.11,-.94),barrel=()=>muzzle
@@ -101,7 +106,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
  }
  function reset(){
   trigger.cancel()
-  game=encounter(reduced);game.skip();spent=0;crash=false;burst=1;blind=0
+  game=encounter(reduced,visit?.cycle,extra);game.skip();spent=0;crash=false;burst=1;blind=0
   yaw=0;last='';mouse.set(0,0);center.hidden=true
   for(const round of rounds){round.flight=0;round.model.visible=false}
  }
@@ -109,6 +114,7 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   if(game.status()==='win'||game.status()==='loss')return
   if(paused===value)return
   paused=value;trigger.cancel();blind=0
+  if(value)score?.pause()
   audio.pause(value);last=''
   paint()
  }
@@ -162,11 +168,29 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   }
   if(paused){r.render(scene,eye);return}
   const cue=game.step(dt)
-  const {age,over,hull,health,charge,player,locked,red,dash,phase}=game.data,b=game.boss
+  const {age,over,hull,health,charge,player,locked,red,dash,phase,form,cut}=game.data,b=game.boss
+  if(form>extra){
+   extra=form
+   if(visit&&encounterEvent(visit,'fishing:0',form-1))syncBossAwards(chronicle())
+   spines??=mantle(beast.root,'fishing',reduced)
+   score?.dispose()
+   const bus=audio.transform()
+   score=bus&&encore(bus,'fishing',0,form-1)
+   audio.sound(form===1?'sink':'roar')
+   for(const round of rounds){round.flight=0;round.model.visible=false}
+  }
+  if(form){
+   if(!spent)score?.tick()
+   spines?.pose(form-1,age,1-cut/3.65,b.danger)
+   if(cut)hint.textContent=['Nautilus','Charybdis','Thalassa'][form-1]
+  }
   const mode=game.status(),playing=mode==='fight',victory=mode==='win'
   if((victory||mode==='loss')&&spent===0){
    spent=1;trigger.cancel();blind=0
-   if(victory){audio.sound('sink');award('abyss.win');if(hull===100)award('abyss.clean')}
+   score?.pause()
+   if(victory){
+    if(visit&&encounterEvent(visit,'fishing:0'))syncBossAwards(chronicle())
+    audio.sound('sink');award('abyss.win');if(hull===100)award('abyss.clean')}
   }
   const sinking=victory?step(over,.1,3):0
   const intro=1-step(age,0,reveal)
@@ -176,6 +200,10 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   fog.color.lerpColors(surface,trench,descent)
   fog.density=.044+.004*descent+.004*alarm
   key.intensity=2.1-descent*1.52-.31*alarm
+  if(form){
+   rim.color.setHex([0x45bcff,0xbf4bfb,0xb7ffe0][form-1])
+   fog.density+=.004*step(cut,0,1.4)
+  }
   rim.intensity=3.8-descent*1.1+1.4*alarm
   beast.root.position.set(b.x,b.y-8*sinking,b.z-6*sinking)
   const bank=reduced?0:(-.15*b.yaw+.026*Math.sin(age*2.35)+.13*Math.sin(Math.PI*b.injury))*(1-sinking)
@@ -281,6 +309,9 @@ export async function dive(signal:AbortSignal,light:boolean,reduced:boolean,audi
   r.render(scene,eye)
  }
  return {ui,render,confirm,steer,open(exit:()=>void,night=false){
+   // The dive can be preloaded in an earlier journey.
+   const current=resumeJourney()
+   if(current?.journey!==visit?.journey){visit=current;game=encounter(reduced,visit?.cycle)}
    surface.setHex(night?0x022033:0x074b61)
    returnToDeck=exit;paint();ui.focus({preventScroll:true})
    // Preload starts while fishing. Install listeners only once the player

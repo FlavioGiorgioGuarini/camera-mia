@@ -3,12 +3,14 @@
 const clamp=(v:number)=>Math.min(1,Math.max(0,v))
 const ease=(t:number)=>{const a=clamp(t);return a*a*(3-2*a)}
 export const reveal=8
-export function encounter(reduced=false){
+export function encounter(reduced=false,cycle=0,restore=0){
+ const rank=Math.min(7,Math.max(0,cycle))
+ let form=rank&&Number.isInteger(restore)&&restore>=1&&restore<=3?restore:0,cut=0,origin=0,previousSide=0
  let age=0,phase=0,pass=0,aim=0,locked=false,hit=false
  let health=100,hull=100,charge=0,fired=0
  let over=0,player=0,dash=0,drive=0,stress=0,red=0
  const boss={x:0,y:0,z:0,yaw:0,bite:0,danger:0,injury:0}
- const status=()=>health<=0?'win':hull<=0?'loss':age<reveal?'intro':'fight'
+ const status=()=>health<=0?'win':hull<=0?'loss':cut>0||age<reveal?'intro':'fight'
  function shoot(){
   if(status()!=='fight'||charge>0)return false
   charge=.49;fired++
@@ -16,12 +18,16 @@ export function encounter(reduced=false){
  }
  function strike(weak:boolean){
   if(status()!=='fight')return false
-  health=Math.max(0,health-(weak?8:4));boss.injury=1
+  health=Math.max(0,health-(weak?8:4)/(form?1+rank*.056:1));boss.injury=1
+  if(!health&&rank&&form<3){
+   form++;cut=3.65;origin=boss.z;health=100;pass=0;phase=0;hit=locked=false
+   charge=.45;hull=Math.min(100,hull+18)
+  }
   return true
  }
  function dodge(side:number){
   if(status()!=='fight'||dash>0)return false
-  drive=Math.sign(side)*4.7;dash=.78
+  previousSide=Math.sign(side);drive=Math.sign(side)*4.7;dash=.78
   return true
  }
  function step(dt:number){
@@ -31,6 +37,16 @@ export function encounter(reduced=false){
   red=Math.max(0,red-dt*1.65)
   const mode=status()
   if(mode==='win'||mode==='loss'){over+=dt;return}
+  if(cut>0){
+   cut=Math.max(0,cut-dt)
+   const k=1-cut/3.65,arc=Math.sin(Math.PI*k),emerge=ease((k-.35)/.65)
+   boss.danger=0;boss.bite=arc
+   boss.x=form===2?11*arc:form===3?-6*Math.sin(2*Math.PI*k):0
+   boss.y=2-(form===1?10:4)*arc
+   boss.z=origin+( -16-origin)*ease(k)-12*arc
+   boss.yaw=reduced?0:(form===2?-1:1)*arc*(1-emerge)
+   return
+  }
   if(mode==='intro'){
    const k=ease(age/reveal)
    // Sweep into a close pass at the crescendo before backing off.
@@ -46,15 +62,15 @@ export function encounter(reduced=false){
   // Carry fractional steps into the next pass instead of losing one at
   // every wrap on displays whose refresh rate does not divide 8.75 s.
   const prior=phase
-  phase+=Math.min(dt,age-reveal)*(1+.25*stress)
+  phase+=Math.min(dt,age-reveal)*(1+.25*stress+(form?.036*form+.012*rank:0))
   if(phase>=8.75-1e-10){
    phase=Math.max(0,phase-8.75);pass++;locked=hit=false
   }
-  const side=pass%2===0?1:-1
+  const side=form===3&&previousSide?-previousSide:pass%2===0?1:-1
   if(phase<4.2){
    const f=phase/4.2
-   boss.x=side*9*Math.sin(f*Math.PI)
-   boss.y=2+1.9*Math.sin(f*Math.PI*2);boss.z=-16-6*Math.sin(f*Math.PI)
+   boss.x=side*(form===1?12:9)*Math.sin(f*Math.PI*(form===2?2:1))
+   boss.y=2+(form===3?4.7:1.9)*Math.sin(f*Math.PI*2);boss.z=-16-6*Math.sin(f*Math.PI)
    // Leave the reveal/recoil and enter the wind-up at rest. Meet the
    // original sweep at its two extrema, keeping the fast centre turn.
    const sweep=f<.25?ease(4*f):f>.75?-ease(4*(1-f)):Math.sin(f*Math.PI*2)
@@ -78,11 +94,11 @@ export function encounter(reduced=false){
   }
   if(phase>=6.38&&!hit){
    hit=true
-   if(Math.abs(player-aim)>2.35)return 'clear'
-   hull=Math.max(0,hull-26);red=1;return 'bite'
+   if(Math.abs(player-aim)>2.35+.24*form)return 'clear'
+   hull=Math.max(0,hull-26-(form?rank+form:0));red=1;return 'bite'
   }
   if(prior<4.2&&phase>=4.2)return 'roar'
  }
  return {boss,step,shoot,dodge,strike,status,skip(){if(age<reveal)age=reveal},
-  get data(){return {age,health,hull,charge,fired,over,player,red,dash,phase,locked:locked&&!hit,stress}}}
+  get data(){return {age,form,cut,health,hull,charge,fired,over,player,red,dash,phase,locked:locked&&!hit,stress}}}
 }

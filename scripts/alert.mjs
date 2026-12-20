@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {stripTypeScriptTypes} from 'node:module'
 import {fanfare,motifs} from '../src/lib/award-sounds.ts'
-import {catalog} from '../src/lib/awards-game.ts'
+import {catalog,syncBossAwards} from '../src/lib/awards-game.ts'
 import {awardWords} from '../src/lib/awards-words.ts'
 
 const hashes=new Set()
@@ -59,5 +59,15 @@ for(const locale of locales){
   symbols.add(icon.innerHTML)
  }
  assert.equal(symbols.size,recent.length)
+ if(locale==='sw'){
+  const profile={forms:['forest:0:0'],defeated:[]}
+  assert(syncBossAwards(profile))
+  profile.forms.push('forest:0:1')
+  assert(syncBossAwards(profile))
+  assert(!syncBossAwards(profile))
+  while(timers.length)timers.shift()()
+  assert.equal(outputs.length,recent.length+1)
+  assert.equal(outputs.at(-1).children[1].children[1].textContent,words.bosses.opponent('forest:0')+' · '+words.bosses.form+' II')
+ }
 }
-console.log('PASS · 14 unique secret notifications in 14 languages, with sound, queuing and deduplication')
+console.log('PASS · 27 unique discovery, cycle and boss notifications in 14 languages, with sound, queuing and deduplication')

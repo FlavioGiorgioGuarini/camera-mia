@@ -1,6 +1,8 @@
 import {release} from './scene-release'
 import {setHidden,setPressed} from './hud-state'
-import {award} from '../awards-game'
+import {award,awardCycle,progress,catalog,syncBossAwards} from '../awards-game'
+import {recurrenceCopy} from './recurrence-copy'
+import {archive,advance,beginJourney,park,encounterEvent,chronicle,balance,cycleLabel} from './journey'
 import {hold} from '../hold'
 import {gamepad,gamepadMenu} from './gamepad'
 import {prepare} from './staging'
@@ -30,7 +32,7 @@ import {texts} from '../catalog'
 import {base} from '../base'
 import {flightFiles} from './flight-files'
 import {cycleWorld} from './cycle-world'
-import {cycleOf,unlockNext,chapters,chapterNumber,checkpointSlot,type Visit} from './chapters'
+import {cycleOf,chapters,chapterNumber,checkpointSlot,type Visit} from './chapters'
 type Options={
  phoneLook?:boolean;replay?:boolean;hold?:Promise<void>;onVisible?:()=>void;lang:string;lite:boolean;reduced:boolean;low:boolean
  volume:number;music:boolean;onExit:()=>void;onMac:()=>void;setVolume:(v:number)=>void;visit:Visit
@@ -56,6 +58,16 @@ export function run(host:HTMLElement,o:Options){
  let w:World,l:Level|undefined,torch:T.SpotLight,frame=0,last=0,elapsed=0,speech=0,injury=0
  let injuryView:ReturnType<typeof parasite>|undefined,fatal=0,ambush=-18
  let serial=0,save=o.visit,chapter=save.chapter,finished=false,sens=o.sensitivity??1,lantern=true,music=o.music,mute=!!o.mute,volume=o.volume
+ const words=recurrenceCopy(o.lang)
+ let elapsedPlay=0,report:ReturnType<typeof advance>
+ const prizes=()=>progress().flatMap((yes,i)=>yes?[i]:[])
+ function flush(){
+  if(!save.journey||!elapsedPlay||o.replay)return
+  if(park(save,elapsedPlay))elapsedPlay=0
+ }
+ const logBoss=(key:string,extra?:number)=>{
+  if(save.journey&&encounterEvent(save,key,extra))syncBossAwards(chronicle())
+ }
  let echo:ReturnType<typeof cycleWorld>|undefined
  let pauseOnReady=!!o.paused
  let held=false,tap=false,skip=false,runFast=false,walkX=0,walkZ=0,lookX=0,lookY=0
@@ -614,7 +626,11 @@ export function run(host:HTMLElement,o:Options){
  }
  function checkpoint(data:unknown){
   if(o.replay)return
-  save={chapter,data:structuredClone(data),preview:save.preview,cycle:save.cycle}
+  save={...save,chapter,data:structuredClone(data)}
+  if(save.journey){
+   if(!park(save,elapsedPlay))return
+   elapsedPlay=0
+  }
   const slot=checkpointSlot(save)
   if(!slot)return
   try{localStorage.setItem(slot,JSON.stringify({chapter,data:save.data,cycle:save.cycle}))}catch{}
@@ -634,7 +650,8 @@ export function run(host:HTMLElement,o:Options){
   return x!==w.pos.x||z!==w.pos.z
  }
  function hurt(v:number){
-  w.hp=clamp(w.hp-v*(1+.115*(w.cycle??0)),0,1200)
+  const combat=v>0&&!w.driving&&chapter>=1&&chapter<=4
+  w.hp=clamp(w.hp-v*(combat?balance(w.cycle).damage:1),0,1200)
   if(v<=0)return
   injury=Math.min(1,injury+.48)
   if(!w.mild&&(!w.hp||elapsed-ambush>12&&!w.driving)){
@@ -657,7 +674,7 @@ export function run(host:HTMLElement,o:Options){
   if(noticeUntil){noticeUntil=0;tip.textContent=movementHelp()}
   restoreMouse=next==='pause'&&(locked||freeMouse)
   if(next!=='loading')visible()
-  if(next==='pause'){ashore?.pause();if(drift)drift.hidden=true}
+  if(next==='pause'){flush();ashore?.pause();if(drift)drift.hidden=true}
   else if(next!=='loading'){closeShore();supplies?.discard();supplies=undefined}
   overlay.classList.remove('cr-surfacing')
   overlay.dataset.scene=next
@@ -685,18 +702,33 @@ export function run(host:HTMLElement,o:Options){
     host.dispatchEvent(new CustomEvent('cm-bedroom-wake',{detail:{reduced:w.reduced}}))
     o.onExit()
    }
-   btn(overlay,'main',t.exit,wake)
-   if(!o.replay&&!save.preview){
-    const plus=unlockNext(w.cycle??0)
-    btn(overlay,'next','NG+'+plus+' · '+t.restart,()=>retry({chapter:0,cycle:plus}))
+   if(report?.ending){
+    const result=report
+    const elapsed=new Date(result.seconds*1000).toISOString().slice(14,19)
+    const panel=make('section',overlay,'orbit')
+    panel.dir='auto'
+    make('strong',panel,'orbit-title',cycleLabel(result.cycle))
+    const end=result.ending==='eternal'?'Eternal Recurrence':result.ending==='singularity'?'The Singularity':'Meridiano'
+    make('p',panel,'orbit-story',result.ending==='eternal'?words.eternal:result.cycle>=8?words.mirror:words.motto)
+    const stats=make('dl',panel,'orbit-grid')
+    const summary=[[words.ending,end],[words.time,Math.floor(result.seconds/3600)+':'+elapsed],
+     [words.bosses,result.victories.length],[words.secrets,result.earned.filter(i=>catalog[i]?.secret).length],
+     [words.trophies,result.earned.length],[words.reward,'◈ +'+result.reward],['DOMAIN',Math.round(result.next/chapters.length*100)+'%']]
+    for(const [key,value] of summary){make('dt',stats,'stat',String(key));make('dd',stats,'value',String(value))}
+    btn(overlay,'main',words.explore,wake)
+    btn(overlay,'next',words.begin+' · NG+'+(result.cycle+1),()=>{
+     if(!confirm(cycleLabel(result.cycle+1)+'\n'+words.confirm))return
+     const v=beginJourney(true,prizes(),result.id)
+     if(!v){make('p',overlay,'help',words.error);return}
+     report=undefined;elapsedPlay=0;retry(v)
+    })
+    btn(overlay,'next',words.menu,o.onMac).classList.add('cr-mac')
+   }else{
+    if(save.journey)make('p',overlay,'help',words.error)
+    btn(overlay,'main',t.exit,wake)
+    btn(overlay,'next','♫  Macintosh',o.onMac).classList.add('cr-mac')
+    btn(overlay,'next',t.restart,()=>retry({chapter:0,preview:!!archive().run}))
    }
-   const current=serial
-   const exitTimer=window.setTimeout(()=>{
-    if(serial===current&&!document.hidden&&overlay.querySelector('.cr-main')===document.activeElement)wake()
-   },12000)
-   signal.addEventListener('abort',()=>clearTimeout(exitTimer),{once:true})
-   btn(overlay,'next','♫  Macintosh',o.onMac).classList.add('cr-mac')
-   btn(overlay,'next',t.restart,()=>retry({chapter:0}))
   }else{
    btn(overlay,next==='pause'?'next':'main',uiText.retry,()=>{
     if(state!==next)return
@@ -843,7 +875,9 @@ export function run(host:HTMLElement,o:Options){
    torch.shadow.radius=1.6
   }
   camera.add(torch,torch.target)
-  w={cycle:cycleOf(visit.cycle),scene,camera,touch,lang:o.lang,high:!lite,reduced:o.reduced,mild:o.low,it,pos:new T.Vector3(),yaw:0,pitch:0,eye:1.64,cinematic:false,speed:1,hp:1200,
+  w={cycle:visit.journey?cycleOf(visit.cycle):0,
+    form:(key,extra)=>{if(token===serial)logBoss(key,extra)},
+    victory:key=>{if(token===serial)logBoss(key)},scene,camera,touch,lang:o.lang,high:!lite,reduced:o.reduced,mild:o.low,it,pos:new T.Vector3(),yaw:0,pitch:0,eye:1.64,cinematic:false,speed:1,hp:1200,
     signal,ui,exit:o.onExit,finishChapter:()=>{
      try{localStorage.setItem('cm.completed.'+chapters[chapter].key,'1')}catch{}
     },move,hurt,hud,say,line,audio:sound.audio,sound:sound.sound,music:sound.music,project:sound.project,checkpoint,done:()=>{finished=true}}
@@ -952,6 +986,7 @@ export function run(host:HTMLElement,o:Options){
   if(pad?.pause){menu('pause');return}
   const delta=now-last,dt=clamp(delta*.001,0,.05)
   last=now;elapsed=chapter===0?Math.max(elapsed+dt,sound.now()-clock):elapsed+dt
+  if(save.journey)elapsedPlay+=clamp(delta*.001,0,.5)
   const next=resolution.sample(delta)
   if(next!==ratio){ratio=next;r.setPixelRatio(next)}
   const horizontal=code('ArrowRight')-code('ArrowLeft'),vertical=code('ArrowDown')-code('ArrowUp')
@@ -1005,11 +1040,22 @@ export function run(host:HTMLElement,o:Options){
    choices();screening();dial(chapter===6&&w.driving&&w.hp>0?w.mach:undefined,chapter===2&&w.hp>0?w.kph:undefined,w.speedLimit)
    if(finished){
     if(chapter<9&&w.hp>0&&(chapter!==0||!f.skip))award('chapter',chapter)
+    if(save.journey&&!o.replay){
+     const result=advance(save,elapsedPlay,prizes(),w.beacon)
+     if(result){
+      elapsedPlay=0
+      if(result.ending){
+       awardCycle(Math.min(8,result.cycle),result.ending==='eternal')
+       result.earned=prizes().filter(i=>!result.before.includes(i))
+       report=result
+      }
+     }else if(chapter<chapters.length-1){menu('fail');return}
+    }
     if(chapter===chapters.length-1){
      menu('end')
      const slot=checkpointSlot(save)
-     if(slot)try{localStorage.removeItem(slot)}catch{}
-    }else void start({chapter:chapter+1,preview:save.preview,cycle:save.cycle},chapter===0&&elapsed>=78&&!f.skip)
+     if(slot&&(!save.journey||report))try{localStorage.removeItem(slot)}catch{}
+    }else void start({chapter:chapter+1,journey:save.journey,preview:save.preview,cycle:save.cycle},chapter===0&&elapsed>=78&&!f.skip)
     return
    }
    if(!w.cinematic){
@@ -1065,7 +1111,7 @@ export function run(host:HTMLElement,o:Options){
  void start(save)
  return ()=>{
   if(signal.aborted)return
-  ++serial;cancelAnimationFrame(frame);ac.abort()
+  flush();++serial;cancelAnimationFrame(frame);ac.abort()
   for(const stop of [reset,cancelDeparture,closeShore,()=>supplies?.discard(),()=>{if(state==='play')l?.pause?.()},
     ()=>echo?.dispose(),()=>l?.dispose?.(),()=>sound.dispose(),
     ()=>w&&release(w.scene),()=>glass.dispose(),()=>r.dispose(),()=>{if(!r.getContext().isContextLost())r.forceContextLoss()},()=>root.remove()]){

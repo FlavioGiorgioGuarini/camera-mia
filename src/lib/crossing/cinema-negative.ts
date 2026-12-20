@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {ascension,reversalShot} from './ascension'
 import {monster} from './cinema-monsters'
 import {release} from './scene-release'
 import {trials,type DuelFrame} from './cinema-duel'
@@ -186,7 +187,7 @@ function fragments(parent:T.Group,high:boolean,tint:T.Color){
  }
 }
 
-export function negative(scene:T.Scene,high:boolean){
+export function negative(scene:T.Scene,high:boolean,cycle=0){
  const root=pivot(scene)
  root.name='CINE XVII · Negativo'
  const chains=vault(root,high),tint=new T.Color()
@@ -198,8 +199,10 @@ export function negative(scene:T.Scene,high:boolean){
  key.position.set(-2.2,4.1,2.9)
  root.add(rim,key)
  let actor:ReturnType<typeof monster>|undefined
+ let anatomy:ReturnType<typeof ascension>|undefined
  let id=0
  function enter(i:number){
+  if(actor)leave()
   id=i;tint.setHex(trials[i][7]);rim.color.copy(tint)
   actor=monster(i,high)
   root.add(actor.root);root.visible=true
@@ -212,7 +215,8 @@ export function negative(scene:T.Scene,high:boolean){
   const wind=phase==='wind'?ease(u):0
   const strike=phase==='strike'?Math.max(.001,u):0
   const cut=phase==='cut'?1-u:0
-  const dying=phase==='won'?1:phase==='death'?u:0
+  const event=phase==='evolve'?reversalShot(id,f.extra,u,reduced):undefined
+  const dying=phase==='won'?1:phase==='death'||phase==='hush'?u:event?.body??0
   const push=sin(PI*strike),sway=reduced?0:mild?.42:1
   const drift=intro?(1-arrival)*sway:0,body=actor.root
   const end=ease(dying)*sway
@@ -230,7 +234,14 @@ export function negative(scene:T.Scene,high:boolean){
   body.rotation.set(.16*stagger-.14*cut,angle*(style===2?1:.27)+.14*expected*wind,
     .08*expected*push+(style===3?drift*.51:0))
   body.scale.setScalar(Math.max(.001,(1-ease((dying-.42)/.58))*(style===2?1-drift*.91:1)))
+  if(event){
+   body.position.y+=event.lift
+   body.position.z+=event.lunge
+   body.rotation.z+=event.roll
+  }
   actor.animate(t,reduced?1:arrival,wind,strike,cut,dying,reduced)
+  if(f.extra)anatomy??=ascension(actor.chest,'cinema',id,cycle,high,reduced)
+  anatomy?.tick(t,event?.growth??f.extra,wind,push,cut,dying,-expected)
   tile.foot.value.set(body.position.x,body.position.z)
   tile.side.value=expected;tile.charge.value=wind;tile.shock.value=reduced?0:Math.max(strike,dying,cut?1-cut:0)
   wheel.rotation.z=reduced?0:t*(id%2?.057:-.057)+angle*.41+dying*.51
@@ -238,17 +249,18 @@ export function negative(scene:T.Scene,high:boolean){
   chains.rotation.z=reduced?0:sin(t*1.18)*.019+push*.023
   dust.rotation.y=reduced?0:t*.045
   dust.position.y=reduced?0:.46*sin(t*.71)
-  key.intensity=28+13*cut+11*stagger;rim.intensity=71+24*wind+31*dying
+  key.intensity=28+13*cut+11*stagger;rim.intensity=71+24*wind+31*dying+54*(event?.spill??0)
   const lens=Math.tan(camera.fov*PI/360)/camera.zoom
-  const dist=Math.max(2.98/lens,1.98/(lens*camera.aspect),3.7)
+  const dist=Math.max(2.98/lens,1.98/(lens*camera.aspect),3.7)*(1+.087*(event?.growth??f.extra))
   const travel=intro?(1-ease((u-.26)/.74))*sway:0
-  const orbit=yaw*(travel-.68*end)+.18*lean*sway
+  const orbit=yaw*(travel-.68*end)+.18*lean*sway+(event?.pan??0)
   const r=Math.max(2.34,dist*(1+(range-1)*travel-.13*cut*sway+end*(.23-range*.25))-.23*push*sway)
   camera.position.set(sin(orbit)*r,1.51+(height-1.51)*travel+.16*cut*sway+end*(2.45-height*.52),cos(orbit)*r)
   camera.lookAt(body.position.x*.56,1.94+(height>2.5?.92:.28)*travel-.17*stagger-.85*end,0)
   if(!reduced)camera.rotateZ(.035*lean*sway-.034*push*expected*sway)
  }
  function leave(){
+  anatomy?.dispose();anatomy=undefined
   if(actor)release(actor.root)
   actor=undefined;root.visible=false
  }

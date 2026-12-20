@@ -28,6 +28,16 @@
 .aw-tray{grid-area:tray}
 .aw-object{grid-area:model}
 .aw-info{grid-area:info;min-width:0}
+.aw-bestiary{margin-block:14px;border-block:1px solid var(--edge);font-size:14px}
+.aw-bestiary summary{padding:12px 4px;min-height:44px;cursor:pointer;color:var(--lit);overflow-wrap:anywhere}
+.aw-bestiary summary span{display:inline-block;margin-inline-start:.85em;color:#d4ede6;font-size:13px}
+.aw-bestiary summary span:nth-child(2){color:#ffdc95}
+.aw-bestiary ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,302px),1fr));gap:4px 16px;list-style:none;padding:0;margin:0 0 12px}
+.aw-bestiary li,.aw-bestiary li>span{display:flex;align-items:center;gap:4px}
+.aw-bestiary li{padding:6px;justify-content:space-between;background:#0c2023;overflow-wrap:anywhere}
+.aw-bestiary [role=img]{width:24px;text-align:center;border:1px solid #385052;color:#879796;font:12px/24px var(--mono,monospace)}
+.aw-bestiary .aw-complete[role=img]{color:#a1ffc8;border-color:#528d75;background:#153c34}
+.aw-bestiary .aw-complete[role=img]:last-child{color:#ffdc95;border-color:#896e38;background:#352d1d}
 .aw-tray canvas,.aw-object canvas{border-radius:14px;background:#081518;outline:1px solid var(--edge)}
 .aw-tray canvas{cursor:pointer;aspect-ratio:47/66}
 .aw-object canvas{aspect-ratio:85/60;object-fit:contain;max-height:min(32dvh,275px);touch-action:none;cursor:grab}
@@ -140,3 +150,7 @@
  }
  body:has(#visit[open]) #card:is([data-item=push],[data-item=volt],[data-item=adam],[data-item=tape]) > .medal-alert > span + span {display:grid;gap:3px}
 }
+
+.aw-bestiary li{flex-wrap:wrap}
+.aw-bestiary li button{min-width:44px;min-height:44px;padding:4px;font-size:13px;border:1px solid #528d75;color:#a1ffc8;background:#102e27}
+.aw-bestiary li button[aria-pressed=true]{color:#10291e;background:#a6ffd4}

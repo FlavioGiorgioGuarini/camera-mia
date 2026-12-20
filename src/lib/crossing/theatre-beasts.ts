@@ -197,7 +197,7 @@ export function beast(id:number, high:boolean) {
    shell.emissive.setHex(0x89e2ff).multiplyScalar(hurt*.36)
   }
   pose(2,0,0,0,0,1)
-  return {root,pose}
+  return {root,pose,chest}
  }
  const feet=joint(root), body=joint(feet,0,1), skull=joint(body,0,1.35,.32), jaw=joint(skull,0,-.17,.1)
  const arms:Joint[]=[],wings:Joint[]=[],claws:Joint[]=[],tails:Joint[]=[]
@@ -575,5 +575,5 @@ export function beast(id:number, high:boolean) {
  }
  if(deer) feet.scale.set(.981,.898,.964)
  pose(1,0,0,0,0,1)
- return {root,pose}
+ return {root,pose,chest:body}
 }

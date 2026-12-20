@@ -13,6 +13,8 @@ export interface Frame {
 }
 export interface World {
   cycle?:number
+  form?:(key:string,extra:number)=>void
+  victory?:(key:string)=>void
   /** Cancels asset transfers when the player leaves DOMAIN. */
   signal?:AbortSignal
   /** Optional direct interaction within a directed camera shot. */

@@ -595,6 +595,47 @@ const encore:Record<string,[string,string]>={
  'zh-Hans':['波杰克的问候','在罗马转过身，看看波杰克的手势。']
 }
 
+const cycleTitles=[
+ 'THE AWAKENING','ECHO OF THE FIRST LIFE','DISTORTED REALITY','FRACTURED MEMORY',
+ 'INTO THE ABYSS','PARADOX WALKER','THE WORLD COLLAPSES','BEYOND OBLIVION','THE SINGULARITY'
+]
+const cycleGoals:Record<string,[string,string]>={
+ it:['Completa tutti e nove i capitoli in #.','Raggiungi il finale segreto.'],
+ en:['Finish all nine chapters in #.','Reach the hidden ending.'],
+ fr:['Termine les neuf chapitres en mode #.','Atteins la fin secrète.'],
+ es:['Completa los nueve capítulos en #.','Descubre el final secreto.'],
+ 'pt-BR':['Conclua os nove capítulos em #.','Alcance o final secreto.'],
+ ru:['Пройди все девять глав в режиме #.','Открой секретную концовку.'],
+ uk:['Пройди всі дев’ять розділів у режимі #.','Відкрий таємну кінцівку.'],
+ pl:['Ukończ wszystkie dziewięć rozdziałów w trybie #.','Odkryj ukryte zakończenie.'],
+ ar:['أكمل الفصول التسعة كلها في وضع #.','اكتشف النهاية السرية.'],
+ he:['להשלים את כל תשעת הפרקים במצב #.','להגיע לסיום הסודי.'],
+ sw:['Kamilisha sura zote tisa katika hali ya #.','Fikia mwisho wa siri.'],
+ ja:['#ですべての章（全9章）をクリアする。','隠しエンディングに到達する。'],
+ ko:['#에서 9개 챕터를 모두 완료하세요.','숨겨진 결말에 도달하세요.'],
+ 'zh-Hans':['在 # 模式下完成全部九章。','达成隐藏结局。']
+}
+
+// The book reveals only encountered opponents. The first seven fields
+// identify each encounter by location, followed by the two counters.
+const bestiary:Record<string,string>={
+ it:'Bosco|Roma|Sala|Controllore|Volo|Teatro|Pesca|Forme|Vittorie|Bestiario NG+|Dietro il guscio|L’ultima forma|Corona d’alloro|Scopri una forma aggiuntiva in NG+.|Sconfiggi un boss nella sua forma definitiva in NG+.|Sconfiggi tutti i boss della campagna nelle loro forme definitive in NG+.|Forma|Vittoria|Campagna',
+ en:'Forest|Rome|Screen|Controller|Flight|Theatre|Fishing|Forms|Victories|NG+ bestiary|Inside the shell|The final form|Laurel crown|Discover an extra form in NG+.|Defeat a boss in its final form in NG+.|Defeat every campaign boss in its final form in NG+.|Form|Victory|Campaign',
+ fr:'Forêt|Rome|Salle|Contrôleur|Vol|Théâtre|Pêche|Formes|Victoires|Bestiaire NG+|Sous la carapace|La forme ultime|Couronne de laurier|Découvre une forme supplémentaire en NG+.|Bats un boss sous sa forme ultime en NG+.|Bats tous les boss de la campagne sous leur forme ultime en NG+.|Forme|Victoire|Campagne',
+ es:'Bosque|Roma|Sala|Controlador|Vuelo|Teatro|Pesca|Formas|Victorias|Bestiario NG+|Bajo el caparazón|La última forma|Corona de laurel|Descubre una forma adicional en NG+.|Derrota a un jefe en su forma definitiva en NG+.|Derrota a todos los jefes de la campaña en sus formas definitivas en NG+.|Forma|Victoria|Campaña',
+ 'pt-BR':'Floresta|Roma|Sala|Controlador|Voo|Teatro|Pesca|Formas|Vitórias|Bestiário NG+|Sob a carapaça|A forma final|Coroa de louros|Descubra uma forma adicional no NG+.|Derrote um chefe na forma final no NG+.|Derrote todos os chefes da campanha em suas formas finais no NG+.|Forma|Vitória|Campanha',
+ ru:'Лес|Рим|Зал|Контролёр|Полёт|Театр|Рыбалка|Формы|Победы|Бестиарий NG+|Под панцирем|Последняя форма|Лавровый венок|Открой дополнительную форму в NG+.|Победи босса в его финальной форме в NG+.|Победи всех боссов кампании в их финальных формах в NG+.|Форма|Победа|Кампания',
+ uk:'Ліс|Рим|Зала|Контролер|Політ|Театр|Риболовля|Форми|Перемоги|Бестіарій NG+|Під панциром|Остання форма|Лавровий вінок|Відкрий додаткову форму в NG+.|Перемож боса в його остаточній формі в NG+.|Перемож усіх босів кампанії в їхніх остаточних формах у NG+.|Форма|Перемога|Кампанія',
+ pl:'Las|Rzym|Sala|Kontroler|Lot|Teatr|Wędkowanie|Formy|Zwycięstwa|Bestiariusz NG+|Pod pancerzem|Ostateczna forma|Wieniec laurowy|Odkryj dodatkową formę w NG+.|Pokonaj bossa w jego ostatecznej formie w NG+.|Pokonaj wszystkich bossów kampanii w ich ostatecznych formach w NG+.|Forma|Zwycięstwo|Kampania',
+ ar:'الغابة|روما|القاعة|المراقب|الطيران|المسرح|الصيد|الأشكال|الانتصارات|سجل الوحوش NG+|تحت الدرع|الشكل النهائي|إكليل الغار|اكتشف شكلاً إضافياً في NG+.|اهزم زعيماً في شكله النهائي في NG+.|اهزم جميع زعماء الحملة في أشكالهم النهائية في NG+.|الشكل|انتصار|الحملة',
+ he:'יער|רומא|אולם|בקר|טיסה|תיאטרון|דיג|צורות|ניצחונות|מגדיר מפלצות NG+|מתחת לשריון|הצורה הסופית|זר דפנה|לגלות צורה נוספת במצב NG+.|להביס בוס בצורתו הסופית במצב NG+.|להביס את כל הבוסים של הקמפיין בצורותיהם הסופיות במצב NG+.|צורה|ניצחון|קמפיין',
+ sw:'Msitu|Roma|Ukumbi|Mdhibiti|Ndege|Tamthilia|Uvuvi|Maumbo|Ushindi|Kitabu cha viumbe cha NG+|Ndani ya gamba|Umbo la mwisho|Taji la ushindi|Gundua umbo la ziada katika NG+.|Mshinde adui mkuu katika umbo lake la mwisho katika NG+.|Washinde maadui wakuu wote wa kampeni katika maumbo yao ya mwisho katika NG+.|Umbo|Ushindi|Kampeni',
+ ja:'森|ローマ|上映室|監視人|飛行|劇場|釣り|形態|撃破|NG+ 魔物図鑑|殻の中|最終形態|月桂冠|NG+で追加形態を発見する。|NG+で最終形態のボスを倒す。|NG+でキャンペーンの全ボスを最終形態で倒す。|形態|撃破|キャンペーン',
+ ko:'숲|로마|상영관|관리자|비행|극장|낚시|형태|승리|NG+ 도감|껍질 속|최종 형태|월계관|NG+에서 추가 형태를 발견하세요.|NG+에서 최종 형태의 보스를 처치하세요.|NG+에서 캠페인의 모든 보스를 최종 형태로 처치하세요.|형태|승리|캠페인',
+ 'zh-Hans':'森林|罗马|影厅|检票员|飞行|剧院|钓鱼|形态|胜利|NG+ 怪物图鉴|甲壳之下|最终形态|月桂冠|在 NG+ 中发现额外形态。|在 NG+ 中击败一个最终形态的首领。|在 NG+ 中击败战役中所有首领的最终形态。|形态|胜利|战役'
+}
+const stageBosses=['Asterion','Gryps','Umbra','Mantis','Cernunnos','Scorpius','Draco','Abisso']
+
 const numerals='I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII'.split(' ')
 const devices=['CPU','DDR5 RAM','NVIDIA GPU','Flipper Zero','Flipper One','WiFi Pineapple']
 
@@ -602,6 +643,15 @@ export function awardWords(lang:string){
  const key=lang==='zh'?'zh-Hans':lang==='pt'?'pt-BR':lang
  const code=Object.hasOwn(packs,key)?key:'en'
  const first=book[code]
+ const rtl=code==='ar'||code==='he'
+ const journal=(rtl?bestiary[code].replaceAll('NG+','\u2068NG+\u2069'):bestiary[code]).split('|')
+ function opponent(id:string){
+  const [family,index]=id.split(':')
+  const label=journal['forest rome cinema usher flight theatre fishing'.split(' ').indexOf(family)]
+  if(family==='theatre')return label+' · '+stageBosses[Number(index)]
+  return family==='cinema'?label+' '+String(Number(index)+1).padStart(2,'0'):label
+ }
+ const bosses={opponent,forms:journal[7],wins:journal[8],title:journal[9],form:journal[16],win:journal[17],campaign:journal[18]}
  const [finds,criteria]=discoveries[code].map(row=>row.split('|'))
  const [bonus,objectives]=hiddenRoutes[code].map(row=>row.split('|'))
  const [forest,forestGoals]=forestSecrets[code].map(row=>row.split('|'))
@@ -615,13 +665,17 @@ export function awardWords(lang:string){
  // The unit following 1 changes case in the Slavic translations.
  const machOne=code==='ru'?'Разгонись до 1 Маха.':code==='uk'?'Розженися до 1 Маха.':
   code==='pl'?'Osiągnij prędkość 1 macha.':first.goals[10].replace('10','1')
- const names=[...first.names,...chapters,...objects,...catches,...gestures,...stage,...skills,...future,above[code][0],caffeine,diablo,...finds,...bonus,...forest,encore[code][0]]
+ const names=[...first.names,...chapters,...objects,...catches,...gestures,...stage,...skills,...future,above[code][0],caffeine,diablo,...finds,...bonus,...forest,encore[code][0],...cycleTitles,'ETERNAL RECURRENCE',...journal.slice(10,13)]
  const goals=[
   ...first.goals,pattern[0],...numerals.map(n=>fill(1,n)),...targets.map(v=>fill(2,v)),
   ...devices.map(d=>fill(3,d)),...sets,actions[0],actions[1],fill(4,'64'),...actions.slice(2),pattern[5],pattern[6],
   ...theatreGoals,fill(7,'4'),fill(7,'8'),...pattern.slice(8,14),
-  machOne,first.goals[10].replace('10','5'),pattern[14],pattern[15],...upcoming,above[code][1],coffeeGoal,protocolGoal,...criteria,...objectives,...forestGoals,encore[code][1]
+  machOne,first.goals[10].replace('10','5'),pattern[14],pattern[15],...upcoming,above[code][1],coffeeGoal,protocolGoal,...criteria,...objectives,...forestGoals,encore[code][1],
+  ...cycleTitles.map((_,i)=>{
+   const level=i?'NG+'+i:'NG'
+   return cycleGoals[code][0].replace('#',code==='he'||code==='ar'?'\u2068'+level+'\u2069':level)
+  }),cycleGoals[code][1],...journal.slice(13,16)
  ]
- return {...first,names,goals,rarity:[...first.rarity,mythic,anomaly,unique],theory,secret,future:futureLabel,
+ return {...first,names,goals,bosses,rarity:[...first.rarity,mythic,anomaly,unique],theory,secret,future:futureLabel,
   partial,all,exportLabel,importLabel,chapter,studio,invalid,merged}
 }

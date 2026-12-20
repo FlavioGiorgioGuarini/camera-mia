@@ -6,7 +6,7 @@ import {readFile,writeFile} from 'node:fs/promises'
 const common=[
  'base','catalog','audio','arcade-input','keys-input','follow-pointer','awards-game','awards-words',
  'route-labels','light-mix','adriatic','lift','travel-copy','foil','performance',
- 'crossing/gamepad','crossing/recovery','crossing/theatre-menu'
+ 'crossing/journey','crossing/recurrence-copy','crossing/gamepad','crossing/recovery','crossing/theatre-menu'
 ]
 export const codeSplitting={groups:[
  {name:'shared',test:new RegExp('(?:/src/lib/(?:'+common.join('|')+')\\.ts|vite/preload-helper\\.js)$')},

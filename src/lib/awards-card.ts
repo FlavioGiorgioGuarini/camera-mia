@@ -1,4 +1,4 @@
-import {catalog,gallery,states,exportProgress,importProgress} from './awards-game'
+import {bossLedger,catalog,gallery,states,exportProgress,importProgress} from './awards-game'
 import {awardWords} from './awards-words'
 import type {trophies} from './trophies'
 
@@ -24,7 +24,7 @@ const shades=['#c0d8dd','#83dfb0','#78c8ff','#e1b4ff','#ffd998','#ff9fc6','#a0ff
 
 // panel(awardWords(lang).title,'trophies')
 // onPanelClose=awardsCard(body,lang,room.awardsView(),initialIndex)
-export function awardsCard(body:HTMLElement,lang:string,view:Viewer,initialIndex?:number,onReplay?:()=>void){
+export function awardsCard(body:HTMLElement,lang:string,view:Viewer,initialIndex?:number,onReplay?:()=>void,preview?:(key:string,i:number,button:HTMLButtonElement)=>void){
  const w=awardWords(lang)
  const locale=lang==='zh'?'zh-Hans':lang==='pt'?'pt-BR':lang
  const [status,completion,prev,next,choose,left,right,less,more,reset,empty,drag,clear]=(controls[locale]||controls.en).split('|')
@@ -118,6 +118,41 @@ export function awardsCard(body:HTMLElement,lang:string,view:Viewer,initialIndex
  const ratio=el(text,'progress')
  label(ratio,completion)
  const note=el(root,'p','aw-empty',empty)
+ // One compact, keyboard-accessible ledger, with no names or clues for
+ // opponents that have never been encountered in NG+.
+ const journal=el(root,'details','aw-bestiary')
+ const cover=el(journal,'summary')
+ const entries=el(journal,'ul')
+ function updateJournal(){
+  const rows=bossLedger(),{bosses}=w
+  const known=rows.filter(b=>b.defeated||b.forms.some(Boolean))
+  journal.hidden=!known.length
+  entries.replaceChildren()
+  if(journal.hidden)return
+  const found=rows.reduce((n,b)=>n+b.forms.filter(Boolean).length,0)
+  const campaign=rows.filter(b=>b.campaign)
+  cover.textContent=bosses.title
+  el(cover,'span','',bosses.forms+' '+found)
+  el(cover,'span','','◆ '+bosses.wins+' '+rows.filter(b=>b.defeated).length+'/'+rows.length)
+  el(cover,'span','',bosses.campaign+' '+campaign.filter(b=>b.defeated).length+'/'+campaign.length)
+  for(const boss of known){
+   const row=el(entries,'li')
+   el(row,'bdi','',bosses.opponent(boss.id))
+   const marks=el(row,'span')
+   for(const [i,done] of [...boss.forms,boss.defeated].entries()){
+    if(!done)continue
+    if(i<3&&preview){
+     const key=['I','II','III'][i]
+     const listen=button(marks,'♫ '+key,bosses.opponent(boss.id)+' · '+bosses.form+' '+key,()=>preview(boss.id,i,listen))
+     listen.setAttribute('aria-pressed','false')
+     continue
+    }
+    const mark=el(marks,'span',done?'aw-complete':'',i===3?'◆':['I','II','III'][i])
+    mark.setAttribute('role','img')
+    label(mark,(i===3?bosses.win:bosses.form+' '+mark.textContent)+' · '+(done?w.earned:w.secret))
+   }
+  }
+ }
  const tools=el(root,'div','aw-backup')
  const statusLine=el(tools,'span')
  statusLine.setAttribute('role','status')
@@ -150,6 +185,7 @@ export function awardsCard(body:HTMLElement,lang:string,view:Viewer,initialIndex
  const name=(id:number)=>secret(id)?w.secret:w.names[id]
  function refresh(prefer:number){
   data=states()
+  updateJournal()
   const earned=gallery.filter(m=>data[m.id].unlocked).length
   total.textContent=w.earned+' · '+earned+' / '+count
   bar.value=earned;percentage.textContent=pc.format(earned/count)

@@ -184,8 +184,9 @@ export function battleSound(w:World,id:number){
   }
   active.clear()
  }
- function tick(t:number,intensity:number){
+ function tick(t:number,intensity:number,playScore=true){
   if(closed||won||ctx.state==='closed'||ctx.state==='suspended'||!Number.isFinite(t))return
+  if(!playScore){paused=false;return}
   const now=ctx.currentTime
   if(paused||next<0||t<previous-.011||t>previous+.38){
    if(next>=0)stopVoices()

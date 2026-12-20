@@ -26,6 +26,14 @@ export function flightMix(ctx:AudioContext,musicBus:GainNode,fx:GainNode,music:A
  const samples=cry.getChannelData(0),rate=cry.sampleRate
  let score:AudioBufferSourceNode|undefined,voice:AudioBufferSourceNode|undefined
  let offset=0,started=0,from=0,to=0,callTime=0,disposed=false
+ let audible=true
+ function soundtrack(on:boolean){
+  if(disposed||audible===on)return
+  audible=on
+  const now=ctx.currentTime
+  bed.gain.cancelScheduledValues(now)
+  bed.gain.setTargetAtTime(on?1:0,now,on?.17:.043)
+ }
  function halt(n?:AudioBufferSourceNode){if(n){n.stop();n.disconnect()}}
  function playCall(){
   const span=to-from
@@ -38,9 +46,11 @@ export function flightMix(ctx:AudioContext,musicBus:GainNode,fx:GainNode,music:A
   call.gain.setValueAtTime(0,now)
   call.gain.linearRampToValueAtTime(1,now+.012)
   call.gain.setTargetAtTime(0,now+span-.03,.006)
-  bed.gain.cancelScheduledValues(now)
-  bed.gain.setTargetAtTime(.57,now,.046)
-  bed.gain.setTargetAtTime(1,now+Math.max(.03,span-.94),.34)
+  if(audible){
+   bed.gain.cancelScheduledValues(now)
+   bed.gain.setTargetAtTime(.57,now,.046)
+   bed.gain.setTargetAtTime(1,now+Math.max(.03,span-.94),.34)
+  }
   voice.start(now,from,span)
  }
  function roar(second:boolean){
@@ -56,7 +66,7 @@ export function flightMix(ctx:AudioContext,musicBus:GainNode,fx:GainNode,music:A
   score.buffer=music;score.loop=true;score.connect(bed)
   score.loopStart=loopStart;score.loopEnd=loopEnd
   bed.gain.setValueAtTime(0,started)
-  bed.gain.setTargetAtTime(1,started,.016)
+  bed.gain.setTargetAtTime(audible?1:0,started,.016)
   score.start(started,offset)
   playCall()
  }
@@ -82,5 +92,5 @@ export function flightMix(ctx:AudioContext,musicBus:GainNode,fx:GainNode,music:A
   return Math.min(1,Math.sqrt(energy/Math.max(1,count))*5.7)
  }
  function dispose(){pause();disposed=true;bed.disconnect();call.disconnect()}
- return {roar,power,pause,resume,dispose}
+ return {roar,power,pause,resume,dispose,soundtrack}
 }

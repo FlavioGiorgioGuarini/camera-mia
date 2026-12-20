@@ -810,6 +810,82 @@ export function trophies(scene:T.Scene,lite:boolean){
     for(const [x,y] of [[-15,14],[-16,2],[0,-12],[16,2],[15,14]])disc(ink,x,y,11.3,2,2)
     relief(0x429aff,9.5,5.5,[0,20,5,12,0,4,-5,12])
     break
+   case 134: // The awakening · light striking the iris
+    relief(ivory,9,3,[-23,1,-12,10,0,13,12,10,23,1,12,-8,0,-11,-12,-8])
+    disc(jade,0,1,12,10,3);disc(ink,0,1,14,6,2);disc(mint,-3,4,16,2,1)
+    for(const s of [-1,0,1])rod(alloy,1.5,[s*12,15,10],[s*16,24-Math.abs(s)*5,10])
+    break
+   case 135: // Echo · three expanding wavefronts
+    disc(ivory,-17,4,10,4,4)
+    for(let i=1;i<=3;i++)
+     add(new T.TorusGeometry(8*i,1.8,radial,n,pi*.62).rotateZ(-pi*.31),[mint,gold,alloy][i-1],-12+i*2,4,10)
+    break
+   case 136: // Two opposing folds in a warped mirror
+    relief(steel,10,4,[-19,21,0,14,20,24,16,-14,0,-10,-20,-16])
+    relief(ink,13,3,[-15,15,0,10,15,17,12,-9,0,-5,-16,-11])
+    relief(alloy,15,3,[-15,15,0,3,-16,-11])
+    relief(mint,15,3,[15,17,0,3,12,-9])
+    break
+   case 137: // Fractured memory · two silvered shards
+    relief(alloy,10,4,[-4,25,-18,16,-21,2,-8,-15,-1,1,-10,5])
+    relief(ivory,10,4,[3,23,20,11,17,-2,0,-18,8,2,0,8])
+    relief(jade,13,2,[-14,12,-7,14,-10,9])
+    relief(gold,13,2,[7,14,15,11,9,9])
+    break
+   case 138: // Descent · nested depth marks
+    for(let i=0;i<3;i++){
+     const w=22-6*i,y=22-12*i
+     relief([alloy,mint,0x4695ff][i],10+i,3,[-w,y,0,y-9,w,y,w,y-6,0,y-15,-w,y-6])
+    }
+    break
+   case 139: // Three edges of an impossible staircase
+    relief(alloy,10,4,[0,26,5,17,-11,-11,-22,-11])
+    relief(mint,10,4,[5,17,22,-11,11,-11,0,8])
+    relief(gold,12,4,[-22,-11,-16,-2,17,-2,22,-11])
+    break
+   case 140: // A planet breaking along its meridian
+    relief(alloy,10,4,[-3,24,-15,19,-21,9,-20,-2,-12,-12,-5,-15,0,0,-10,5])
+    relief(jade,10,4,[5,24,15,19,21,9,19,-4,9,-14,2,-16,10,6,-1,11])
+    for(const s of [-1,1])add(new T.OctahedronGeometry(3.2),ivory,-s*18,s*18+4,11)
+    break
+   case 141: // The threshold · a star above the arch
+    add(new T.TorusGeometry(14,3,radial,n,pi),alloy,0,5,10)
+    for(const s of [-1,1])box(alloy,14*s,-4,10,6,19,5)
+    box(steel,0,-14,10,42,4,4)
+    relief(gold,14,3,[0,25,2,20,7,18,2,16,0,11,-2,16,-7,18,-2,20])
+    break
+   case 142: // Singularity · an accretion disc crossing the dark centre
+    disc(ink,0,4,10,15,5)
+    ring(gold,0,4,12,15,2)
+    ring(ivory,0,4,14,23,1.6,1,.21,.37)
+    disc(ink,0,4,15,5,3)
+    break
+   case 143: // Recurrence · two arrows woven into a continuous loop
+    for(const s of [-1,1]){
+     const color=s===1?gold:mint
+     ring(color,s*11,4,10+s,11,2.1,1,.85,s*.56)
+     relief(color,14,3,[s*13,4-s*4,s*22,4-s*10,s*13,4-s*15])
+    }
+    break
+   case 144: // NG+ forms · an iris behind an opening shell
+    for(const s of [-1,1])relief(alloy,10,4,[s*5,25,s*21,14,s*17,-9,s*4,-17,s*11,5])
+    disc(mint,0,4,11,8,4)
+    oval(ink,0,4,14,2,7,2)
+    break
+   case 145: // Final victory · a broken crown
+    for(const s of [-1,1]){
+     relief(alloy,10,4,[s*4,17,s*11,9,s*22,17,s*16,-6,s*3,-6,s*8,2])
+     box(gold,s*10,-12,10,14,4,4)
+    }
+    add(new T.OctahedronGeometry(5),mint,0,20,10)
+    break
+   case 146: // All campaign bosses · a star within two laurel branches
+    for(const s of [-1,1])for(let i=0;i<5;i++){
+     const a=i*.49-.91
+     add(new T.SphereGeometry(1,n,radial).scale(3,6,2).rotateZ(s*(a+.5)),gold,s*20*Math.cos(a),4+20*Math.sin(a),11)
+    }
+    relief(alloy,11,4,[0,20,4,9,14,8,6,1,9,-10,0,-4,-9,-10,-6,1,-14,8,-4,9])
+    break
   }
  }
 
@@ -846,7 +922,7 @@ export function trophies(scene:T.Scene,lite:boolean){
    box(steel,0,-1,12,30,20,5)
    disc(ink,0,2,15,3,2)
    box(ink,0,-2,15,3,8,1)
-  }else if(id>=111&&id<=133){
+  }else if(id>=111&&id<=146){
    discovery(id,alloy)
   }else if(id<30){
    const code=numeral[chapter]

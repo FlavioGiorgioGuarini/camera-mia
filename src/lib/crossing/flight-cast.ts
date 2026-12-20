@@ -18,7 +18,7 @@ export function cast(w:World,boss:T.Group,pedestal:T.Group,map:T.Texture){
  const textures=new Set<T.Texture>()
  const loader=new GLTFLoader()
  let king:ReturnType<typeof godzilla>|undefined,statue:ReturnType<typeof liberty>|undefined
- let mix:Awaited<ReturnType<typeof flightAudio>>
+ let mix:Awaited<ReturnType<typeof flightAudio>>,music=true
  async function rig(file:string,place:(model:T.Group,clips:T.AnimationClip[])=>void){
   const bytes=await read(file)
   if(signal.aborted)return
@@ -48,7 +48,10 @@ export function cast(w:World,boss:T.Group,pedestal:T.Group,map:T.Texture){
    const torch=statue.root.getObjectByName('Cupcake_Flame_Bn')
    if(torch)glow(torch,map,0xffbc53,0,0,0,.42,.71)
   }),
-  flightAudio(w,read).then(audio=>{if(signal.aborted)audio?.dispose();else mix=audio})
+  flightAudio(w,read).then(audio=>{
+   if(signal.aborted)audio?.dispose()
+   else{mix=audio;if(!music)mix?.soundtrack(false)}
+  })
  ]).then(()=>[...textures]).catch(error=>{
   if(signal.aborted)return []
   dispose()
@@ -66,5 +69,5 @@ export function cast(w:World,boss:T.Group,pedestal:T.Group,map:T.Texture){
   if(pedestal.visible)statue?.pose(time,w.reduced)
   return power
  }
- return {ready,pose,dispose,roar:(second:boolean)=>mix?.roar(second),pause:()=>mix?.pause(),resume:()=>mix?.resume()}
+ return {ready,pose,dispose,soundtrack(on:boolean){music=on;mix?.soundtrack(on)},roar:(second:boolean)=>mix?.roar(second),pause:()=>mix?.pause(),resume:()=>mix?.resume()}
 }

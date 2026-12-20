@@ -26,7 +26,11 @@ export const motifs=[
  // Suspended time, the visitor and the escape
  '06360','07031','03179',
  // A short descending answer to the greeting in Rome
- '07531'
+ '07531',
+ // NG to NG+8, then a return to the opening note for the hidden ending.
+ '01358','03531','02649','07426','08421','01375','09743','02468','03679','057950',
+ // New form, final defeat and complete campaign bestiary.
+ '03172','03789','027589'
 ]
 const pentatonic=[0,2,4,7,9]
 const minor=[0,3,5,7,10]
