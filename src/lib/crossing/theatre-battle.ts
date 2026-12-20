@@ -9,6 +9,7 @@ import {waterfront} from './theatre-shore'
 import {proclamation,reversal,rewindLength} from './theatre-reversal'
 import {meridian} from './theatre-meridian'
 import {trial} from './theatre-trial'
+import {omens} from './theatre-omens'
 import {release} from './scene-release'
 import type {World,Frame} from './api'
 
@@ -48,6 +49,8 @@ export function duel(w:World,id:number,initialPhase=0,savePhase?:(phase:number)=
  }
  const arena=new T.Group()
  group.add(arena)
+ const seal=w.cycle?omens(id,hue,w.high,w.reduced||!!w.mild,w.cycle):undefined
+ if(seal)(final?group:arena).add(seal.mesh)
  arena.position.set(0,.15,-10)
  const lamp=new T.PointLight(hue,25,11)
  lamp.position.set(-1.4,2.4,2.7);arena.add(lamp)
@@ -80,7 +83,7 @@ export function duel(w:World,id:number,initialPhase=0,savePhase?:(phase:number)=
  const title=panel.querySelector('b')!,phase=panel.querySelector('small')!,health=panel.querySelector('header i')! as HTMLElement
  const hearts=panel.querySelector('em')!,signal=panel.querySelector('strong')!,bar=panel.querySelector('aside i')! as HTMLElement
  title.textContent=names[id]
- let age=final&&game.frame.phase>0?4:0,input:number|undefined,key='',side=0,previous=0
+ let age=final&&game.frame.phase>0?4:0,input:number|undefined,key='',side=0,previous=0,lastStroke=-1
  const move=(d:number)=>()=>{input=d}
  w.actions=[{label:'◀ '+dodge,run:move(-1)},{label:final?shoot:cut,run:move(0)},{label:dodge+' ▶',run:move(1)}]
  w.hud('');w.cinematic=true
@@ -128,7 +131,8 @@ export function duel(w:World,id:number,initialPhase=0,savePhase?:(phase:number)=
    }
    if(!initial)savePhase?.(a.phase)
   }
-  overture?.tick(end,w.cycle)
+  // Give every movement its own cadence, including the two transitions.
+  overture?.tick(end||recoil&&!a.life,w.cycle)
   const event=step==='evolve'&&a.extra&&!a.retry?reversalShot(id,a.extra,u,w.reduced):undefined
   const fall=end?sat(u*(final?2.45:1)):silent?T.MathUtils.smoothstep(u,0,.817):event?.body??0
   const wanted=wind?a.side:0,sideKey=wanted<0?'◀':'▶'
@@ -143,9 +147,16 @@ export function duel(w:World,id:number,initialPhase=0,savePhase?:(phase:number)=
     wind?(a.choice===wanted?'✓ ':sideKey+' ')+dodge+(a.extra?' · '+(1+a.chain):''):strike?final?shoot:cut:
     step==='loss'?again:end?(final?victory:'✦'):step==='evolve'?names[id]:a.harm?'◇':'✦'
    if(ui){ui.dataset.beat=step;ui.dataset.need=String(wanted);ui.dataset.form=String(a.phase+1)}
+   if(ui&&a.extra){
+    if(wind)ui.dataset.stroke=String(a.chain)
+    else delete ui.dataset.stroke
+   }
   }
   bar.style.transform='scaleX('+(1-u)+')'
   sound.tick(age,.33+a.phase*.08+.32*(1-a.life/a.max),!a.extra&&!silent)
+  const stroke=a.extra&&wind?a.chain:-1
+  if(stroke>=0&&stroke!==lastStroke)sound.warning(-a.side,a.gesture)
+  lastStroke=stroke
   if(previous===0)sound.fx('roar')
   const recoilHit=recoil&&!a.harm
   const fire=final&&recoilHit?1-u:0
@@ -206,6 +217,7 @@ export function duel(w:World,id:number,initialPhase=0,savePhase?:(phase:number)=
    weapon.quaternion.copy(c.quaternion);weapon.rotateX(-.79-hit*.5);weapon.rotateZ(-.07+hit*1.4-side*.4)
   }
   monster.pose(age,power,impact,hit,fall,-a.side)
+  seal?.tick(a,monster.chest)
   anatomy.tick(age,event?.growth??a.extra,power,impact,hit,fall,-a.side)
   lamp.intensity=17+15*power+44*hit+31*(event?.spill??0)
   glow.color.setHex(strike?0x89ffcf:wind&&a.choice!==wanted?0xff563e:hue)
@@ -236,7 +248,7 @@ export function duel(w:World,id:number,initialPhase=0,savePhase?:(phase:number)=
   if(reset)w.music('')
   anatomy.dispose();overture?.dispose();sound.dispose();panel.remove();coast?.dispose();storm?.dispose();encounter?.dispose();release(group)
   scene.background=background;c.far=far;c.updateProjectionMatrix()
-  if(ui){delete ui.dataset.warden;delete ui.dataset.beat;delete ui.dataset.need;delete ui.dataset.form}
+  if(ui){delete ui.dataset.warden;delete ui.dataset.beat;delete ui.dataset.need;delete ui.dataset.form;delete ui.dataset.stroke}
   w.actions=undefined;w.cinematic=false
  }}
 }

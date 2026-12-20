@@ -78,7 +78,7 @@ function print(ctx:AudioContext,noise:Float32Array,kind:Instrument){
 
 export function battleSound(w:World,id:number){
  const audio=w.audio
- if(!audio)return {tick(_t:number,_intensity:number){},fx(_name:Cue){},pause(){},dispose(){}}
+ if(!audio)return {tick(_t:number,_intensity:number){},fx(_name:Cue){},warning(){},pause(){},dispose(){}}
  const {ctx,musicBus,noise}=audio
  const score=ctx.createGain(),effects=ctx.createGain()
  score.gain.value=.84
@@ -90,7 +90,7 @@ export function battleSound(w:World,id:number){
  banks.set(ctx,cache)
  const active=new Map<AudioBufferSourceNode,GainNode>()
  let next=-1,previous=-1,paused=false,closed=false,won=false
- function note(track:GainNode,kind:Instrument,at:number,duration:number,rate:number,amplitude:number,attack=.004,end=rate){
+ function note(track:AudioNode,kind:Instrument,at:number,duration:number,rate:number,amplitude:number,attack=.004,end=rate){
   if(active.size>=48||amplitude<.001)return
   let clip=cache.get(kind)
   if(!clip){
@@ -202,6 +202,21 @@ export function battleSound(w:World,id:number){
    next++
   }
  }
+ // Only instantiated on a late-form attack. Feed the effects bus so
+ // disabling music never silences the warning; keep the visual cue too.
+ const bankside=new Map<number,StereoPannerNode>()
+ const signature:Instrument[]=['drum','air','bow','metal','horn','chain','throat','sub']
+ function warning(side:number,gesture:number){
+  if(closed||paused||ctx.state!=='running')return
+  let ear=bankside.get(side)
+  if(!ear&&typeof ctx.createStereoPanner==='function'){
+   ear=ctx.createStereoPanner();ear.pan.value=.61*side;ear.connect(effects)
+   bankside.set(side,ear)
+  }
+  const onset=ctx.currentTime+.006,rate=.72+gesture*.23
+  note(ear??effects,signature[id],onset,.38,rate,.27,.013,rate*(gesture===1?.67:1.26))
+  note(ear??effects,gesture===2?'metal':'chain',onset+.051+.04*gesture,.23,.69+id*.089,.167)
+ }
  function fx(name:Cue){
   if(closed||paused||ctx.state==='closed'||ctx.state==='suspended')return
   const at=ctx.currentTime+.004
@@ -263,8 +278,10 @@ export function battleSound(w:World,id:number){
   if(closed)return
   pause()
   closed=true
+  for(const ear of bankside.values())ear.disconnect()
+  bankside.clear()
   score.disconnect()
   effects.disconnect()
  }
- return {tick,fx,pause,dispose}
+ return {tick,fx,warning,pause,dispose}
 }

@@ -1,3 +1,5 @@
+import {phrase} from './theatre-phrases.ts'
+
 export const gates=[3,6,9,12,15,18,21,23]
 export const earned=(n:number)=>gates.filter(g=>n>=g).length
 export function guardians(n:number,input:unknown){
@@ -16,23 +18,25 @@ export function trial(id:number,cycle:number,assist:boolean,fx:(s:Sound)=>void,i
  let phase=Number.isInteger(initialPhase)&&initialPhase>=0&&initialPhase<stages?initialPhase:0
  let life=max(phase),hearts=3,shield=true,turn=0,clock=0,side=1,harm=false
  let step:State='arrival',duration=phase?1.14:final?6.6:2.1,choice=0,lash=0
- let chain=0,memorised=0,early=false,retry=false
+ let chain=0,memorised=0,early=false,retry=false,gesture=-1,length=1
  const form=()=>Math.max(0,phase+1-original)
+ const changeTime=()=>form()?(form()===1?2.16:1.49)+(id%4)*.123:final?2.45:1.1
+ // Checkpoints are written on the first frame of a manifestation.
+ // Replay the reveal on reload, never the first arrival or a later form.
+ if(form())enter('evolve',changeTime())
  function enter(s:State,seconds:number){
   step=s;clock=0;duration=seconds
  }
  const factor=()=>Math.max(.5,1-difficulty*.043-phase*.065)*(assist?1.32:1)
  function wind(){
   const p=patterns[id],extra=form()
-  const planned=p[(turn+id+phase+difficulty)%p.length]==='L'?-1:1
-  // The second body answers the last successful dodge. The third hunts
-  // repeated early dodges. The answer is fixed before the cue is shown.
-  side=planned
-  if(!assist&&memorised&&extra===2&&chain)side=-memorised
-  if(!assist&&memorised&&extra===3)side=early?memorised:-memorised
+  const cue=extra?phrase(id,extra,difficulty,assist,max(phase)-life,chain,memorised,early):undefined
+  side=cue?.side??(p[(turn+id+phase+difficulty)%p.length]==='L'?-1:1)
+  length=cue?.length??1
+  gesture=cue?.gesture??-1
   turn++;choice=0;harm=false;lash=0;early=false
   const gap=(1.75-id*.069)*factor()
-  enter('wind',assist?Math.max(.963,gap):Math.max(.518,gap*(chain?.91:1)))
+  enter('wind',cue?.interval??(assist?Math.max(.963,gap):Math.max(.518,gap)))
  }
  function injure(){
   if(shield){shield=false;fx('shield')}
@@ -42,8 +46,8 @@ export function trial(id:number,cycle:number,assist:boolean,fx:(s:Sound)=>void,i
  }
  function evolve(){
   phase++;life=max(phase);chain=memorised=0;early=retry=false;fx('roar')
-  const extra=form()
-  enter('evolve',extra?(extra===1?2.16:1.49)+(id%4)*.123:final?2.45:1.1)
+  if(form()){gesture=-1;choice=lash=0;side=1}
+  enter('evolve',changeTime())
  }
  function advance(dt:number,input?:number){
   clock+=dt
@@ -58,8 +62,6 @@ export function trial(id:number,cycle:number,assist:boolean,fx:(s:Sound)=>void,i
    case 'wind':
     if(side===choice){
      fx('parry');memorised=side
-     // Two beats, then a counter, then a three-beat ambush.
-     const length=form()?form()===3?3:2:1
      if(++chain<length)wind()
      else {chain=0;enter('strike',1.64*factor())}
     }else injure()
@@ -67,6 +69,7 @@ export function trial(id:number,cycle:number,assist:boolean,fx:(s:Sound)=>void,i
    case 'strike':injure();break
    case 'loss':
     life=max(phase);hearts=3;shield=true;turn=chain=memorised=0;harm=false;retry=true
+    if(form()){gesture=-1;choice=lash=0;early=false;side=1}
     enter('evolve',1.35);break
    case 'recoil':
     if(life)wind()
@@ -80,6 +83,6 @@ export function trial(id:number,cycle:number,assist:boolean,fx:(s:Sound)=>void,i
   return false
  }
  return {advance,get frame(){
-  return {step,phase,stages,original,extra:form(),chain,retry,life,max:max(phase),hearts,shield,side,choice,harm,clock,lash,u:Math.min(1,clock/duration)}
+  return {step,phase,stages,original,extra:form(),chain,retry,life,max:max(phase),hearts,shield,side,choice,harm,clock,lash,gesture,u:Math.min(1,clock/duration)}
  }}
 }
