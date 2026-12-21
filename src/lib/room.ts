@@ -657,7 +657,11 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   r.setDrawingBufferSize(innerWidth,innerHeight,pixel)
   if(!lite){post??=optics(r,s,c);post.resize(pixel,profile)}
  }
- function resize(){
+ let viewWidth=0,viewHeight=0,viewDpr=0
+ function resize(event?:UIEvent){
+  // Ignore duplicate browser notifications before they cancel a drag or
+  // clear the framebuffer. A direct call on resume always restores it.
+  if(event&&viewWidth===innerWidth&&viewHeight===innerHeight&&viewDpr===devicePixelRatio)return
   cancelInput()
   // Don't rebuild the hidden studio on every rotation or browser bar resize.
   // resume() always uses the latest viewport before drawing the first frame.
@@ -666,6 +670,7 @@ export async function createRoom(dialog:HTMLDialogElement,t:Record<string,string
   c.aspect=innerWidth/innerHeight;c.fov=view.fov;c.updateProjectionMatrix()
   targets.sponsor.position.fromArray(view.mount)
   sizeBuffer()
+  viewWidth=innerWidth;viewHeight=innerHeight;viewDpr=devicePixelRatio
   if(waking)homeFrame(view)
   else if(mode==='home')home()
   else if(!crossing&&['cv','logo','sponsor','push','volt','mirror','ring','tape','passport','adam','bed','window','fan','phone','sit','wires','chair','lamp','lens','garland','instruments'].includes(mode))focus(mode)

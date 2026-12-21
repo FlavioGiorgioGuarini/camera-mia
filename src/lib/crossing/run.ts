@@ -73,6 +73,7 @@ export function run(host:HTMLElement,o:Options){
  let held=false,tap=false,skip=false,runFast=false,walkX=0,walkZ=0,lookX=0,lookY=0
  const resolution=sampling(compact),lens=viewport()
  let ratio=1,step=0,clock=0
+ let viewWidth=0,viewHeight=0,viewDpr=0
  let finger:{id:number;x:number;y:number;drag:boolean;signal:number;action?:()=>void}|undefined
  const clamp=T.MathUtils.clamp
  const make=<K extends keyof HTMLElementTagNameMap>(tag:K,p:HTMLElement,cls:string,s='')=>{
@@ -491,14 +492,13 @@ export function run(host:HTMLElement,o:Options){
  },{signal})
  let pageStep=0
  function reset(keepMouse=false){
-  pageStep=0
   controller.release()
   phone.reset()
   if(!keepMouse)unlock()
-  // A mobile viewport resize between the tap and the next frame must
-  // release continuous movement without eating a queued interaction.
-  if(!keepMouse){pressedAt=undefined;tap=false}
-  releaseUse();keys.clear();finger=undefined;held=skip=runFast=false;pads.forEach(f=>f())
+  // A rotation releases continuous movement. Keep discrete inputs already
+  // queued for the next frame, but never carry them through a pause or exit.
+  if(!keepMouse){pressedAt=undefined;tap=skip=false;pageStep=0}
+  releaseUse();keys.clear();finger=undefined;held=runFast=false;pads.forEach(f=>f())
  }
  const code=(k:string)=>Number(keys.has(k))
  const mixAxis=(base:number,axis=0)=>axis?clamp(base+axis,-1,1):base
@@ -563,16 +563,22 @@ export function run(host:HTMLElement,o:Options){
   if(waiting!==undefined&&e.target instanceof Element&&!e.target.matches('.cr-main'))cancelResume()
  },{signal})
  function resize(){
+  const width=innerWidth,height=innerHeight,dpr=devicePixelRatio
+  // Repeated viewport notifications and a new chapter at the same size
+  // must not clear the canvas or restart the adaptive frame budget.
+  if(!pendingSize&&width===viewWidth&&height===viewHeight&&dpr===viewDpr)return
   if(state==='play')reset(true)
   else finger=undefined
-  ratio=resolution.resize(innerWidth,innerHeight,devicePixelRatio,profile)
-  r.setDrawingBufferSize(innerWidth,innerHeight,ratio);pendingSize=false
-  if(w)lens.resize(w.camera,innerWidth,innerHeight)
+  ratio=resolution.resize(width,height,dpr,profile)
+  r.setDrawingBufferSize(width,height,ratio);pendingSize=false
+  viewWidth=width;viewHeight=height;viewDpr=dpr
+  if(w)lens.resize(w.camera,width,height)
  }
  window.addEventListener('resize',resize,{signal})
  window.addEventListener('orientationchange',()=>reset(true),{signal})
  canvas.addEventListener('webglcontextlost',e=>{
   e.preventDefault()
+  pendingSize=true
   ++serial
   // End, defeat and error menus work without GL. Replaying a completed
   // chapter here would recreate its retired checkpoint.
