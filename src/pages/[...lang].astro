@@ -48,9 +48,15 @@ const entrance=`(()=>{
   // WebKit can download a fetch preload again in GLTFLoader. Start both
   // models before the modules arrive and give the decoder those exact bytes.
   window.cmClassic=new Map()
+  const parts=new AbortController()
+  // Finder can open before either model has finished downloading.
+  window.addEventListener('classic-release',()=>{
+   parts.abort()
+   delete window.cmClassic
+  },{once:true,capture:true})
   for(const name of ['classic','keyboard']){
    const url=${JSON.stringify(base+'entry/')}+name+'.glb'
-   window.cmClassic.set(name,fetch(url).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null))
+   window.cmClassic.set(name,fetch(url,{signal:parts.signal,priority:'low'}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null))
   }
   window.addEventListener('keydown',e=>{
    if(root.dataset.arriving===''&&e.key==='Enter'&&!e.repeat&&e.target===document.body){

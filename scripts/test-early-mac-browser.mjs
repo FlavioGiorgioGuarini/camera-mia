@@ -12,6 +12,8 @@ try{
    await page.addInitScript(()=>{
     Object.defineProperty(navigator,'connection',{value:{saveData:true}})
     localStorage.setItem('cm.graphics.1','low')
+    window.fileClicks=0
+    window.addEventListener('click',e=>{if(e.target.closest?.('#cameraFile'))window.fileClicks++},true)
    })
    let allowRoom
    const gate=new Promise(r=>allowRoom=r)
@@ -34,7 +36,11 @@ try{
    const ms=Date.now()-start
    assert.equal(await file.getAttribute('aria-busy'),'true')
    assert.equal(scripts.length,1)
-   await file.tap()
+   // Locator.tap retries a moving target. A visitor's first tap does not.
+   const {x,y,width,height}=await file.boundingBox()
+   assert(width>=40&&height>=40,'Finder icon is still scaling under the pointer')
+   await page.touchscreen.tap(x+width/2,y+height/2)
+   await page.waitForFunction(()=>document.activeElement?.id==='cameraFile'&&window.fileClicks===1,null,{timeout:2000})
    if(action==='resume'){
     await page.locator('#resumeFile').tap()
     await page.locator('#macCV[open] .paperText').waitFor()
@@ -108,4 +114,35 @@ try{
    console.log('PASS ·',engine.name(),lang,action,'desktop after',ms,'ms with room module held')
   }finally{await page.close()}
  }
+ // The room promise can settle *before* an impatient wake at 97%.
+ // A decorative GLB must neither hold the file busy nor consume a second click.
+ const p=await browser.newPage({locale:'it-IT',viewport:{width:390,height:844},hasTouch:true,serviceWorkers:'block'})
+ try{
+  const errors=[]
+  p.on('pageerror',e=>errors.push(e.message))
+  await p.addInitScript(()=>{
+   Object.defineProperty(navigator,'connection',{value:{saveData:true}})
+   localStorage.setItem('cm.graphics.1','low')
+   const fetch=window.fetch.bind(window)
+   window.probe={requested:0,cancelled:0,opened:0}
+   window.addEventListener('cm-entered',()=>window.probe.opened++,true)
+   window.fetch=(url,options)=>{
+    if(!String(url).endsWith('/entry/keyboard.glb'))return fetch(url,options)
+    window.probe.requested++
+    return new Promise((_,reject)=>options?.signal?.addEventListener('abort',()=>{
+     window.probe.cancelled++
+     reject(new DOMException('Macintosh closed','AbortError'))
+    },{once:true}))
+   }
+  })
+  await p.goto(new URL('it/',site).href,{waitUntil:'domcontentloaded'})
+  await p.waitForFunction(()=>document.querySelector('#bootCount')?.textContent==='97%')
+  await p.locator('#macWake').tap()
+  await p.locator('#cameraFile').tap()
+  await p.locator('html:not([data-arriving]) #visit[open] #menu').waitFor({timeout:10000})
+  assert.equal(await p.locator('#cameraFile[aria-busy],#macFault[open]').count(),0)
+  assert.deepEqual(await p.evaluate(()=>window.probe),{requested:1,cancelled:1,opened:1})
+  assert.deepEqual(errors,[])
+  console.log('PASS ·',engine.name(),'one launch at 97%, cancelled unused keyboard download')
+ }finally{await p.close()}
 }finally{await browser.close()}

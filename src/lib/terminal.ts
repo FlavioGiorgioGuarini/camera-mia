@@ -67,6 +67,7 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
  world.addEventListener('animationend',e=>{if(e.animationName==='launchStudio')finish()})
  function desktop(){
   if(root.dataset.arriving!=='boot')return
+  clearTimeout(impatient)
   phase('desktop')
   visit.dispatchEvent(new Event('classic-release'))
   delete visit.dataset.dive
@@ -80,10 +81,14 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
  // Neither the documents nor the arcade needs the 3D room. A direct
  // chapter can end before the studio module has even been requested.
  function backgroundDesktop(){
-  background=true
-  file.setAttribute('aria-busy','true')
-  file.dataset.loading=target+'%'
-  file.setAttribute('aria-label',label+' · '+target+'%')
+  // The room may already be ready while the decorative Macintosh parts
+  // still hold the opening meter at 97%. Never wait for a second start().
+  background=!available
+  if(background){
+   file.setAttribute('aria-busy','true')
+   file.dataset.loading=target+'%'
+   file.setAttribute('aria-label',label+' · '+target+'%')
+  }
   phase('boot');desktop();guard()
  }
  function earlyDesktop(){
@@ -91,7 +96,7 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
   impatient=window.setTimeout(()=>{
    if(root.dataset.arriving!=='active'||target===100)return
    backgroundDesktop()
-  },450)
+  },200)
  }
  function resumeLaunch(){
   if(!pending||background||away||document.hidden)return
@@ -99,8 +104,9 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
   if(document.activeElement===file)enter()
  }
  function finishBackground(ok:boolean){
+  available=ok
   if(!background)return
-  background=false;available=ok
+  background=false
   clearTimeout(watchdog)
   file.removeAttribute('aria-busy')
   file.setAttribute('aria-label',label)
@@ -112,13 +118,10 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
  function zoom(){
   if(root.dataset.arriving!=='ready')return
   phase('boot')
-  if(reduced){desktop();return}
-  if(!visit.hasAttribute('data-classic')){
-   watchdog=window.setTimeout(desktop,750);return
-  }
+  if(reduced||!visit.hasAttribute('data-classic')){desktop();return}
   visit.addEventListener('classic-end',desktop,{once:true})
   visit.dataset.dive=String(performance.now())
-  watchdog=window.setTimeout(desktop,2450)
+  watchdog=window.setTimeout(desktop,1450)
  }
  power.addEventListener('click',()=>{
   if(queued)return
@@ -151,7 +154,7 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
    }
    visit.dataset.ready=''
    phase('ready')
-   if(queued)watchdog=window.setTimeout(zoom,260)
+   if(queued)zoom()
   }
  }
  function unavailable(){
@@ -192,12 +195,17 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
   // before zooming, but keep the Mac usable on a stalled connection.
   update(97)
   const deadline=window.setTimeout(painted,2500)
-  function painted(){
+  function released(){
    clearTimeout(deadline)
    visit.removeEventListener('classic-painted',painted)
+   visit.removeEventListener('classic-release',released)
+  }
+  function painted(){
+   released()
    update(100)
   }
   visit.addEventListener('classic-painted',painted)
+  visit.addEventListener('classic-release',released)
  }
  // Finishing a download while suspended must not discard an explicit
  // launch. Blur, Escape and opening a document still cancel it.
@@ -218,7 +226,6 @@ export function terminal(visit:HTMLDialogElement,start:Start,pause:()=>void,resu
  if(finale)backgroundDesktop()
  else if(queued)earlyDesktop()
  void start(loading.signal,progress).then(opened=>{
-  clearTimeout(impatient)
   if(!opened)unavailable()
   else finishBackground(true)
  })

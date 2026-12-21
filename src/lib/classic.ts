@@ -152,7 +152,7 @@ export function classic(r:T.WebGLRenderer,visit:HTMLDialogElement,reduced:boolea
   firstPaint??=now
   if(!dive&&settled&&w===lastWidth&&h===lastHeight&&(!live||visit.hasAttribute('data-ready')))return
   lastWidth=w;lastHeight=h
-  const flight=dive?Math.max(0,(now-Number(dive))/1720):0
+  const flight=dive?Math.max(0,(now-Number(dive))/720):0
   if(flight>=1){
    visit.dispatchEvent(new Event('classic-end'))
    return
