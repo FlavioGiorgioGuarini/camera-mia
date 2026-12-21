@@ -103,6 +103,14 @@ try{
  assert.deepEqual(mac.sort(),['classic.glb','keyboard.glb'],'single transfer per Macintosh part')
  assert.equal(await page.evaluate(()=>window.cmClassic?.size??0),0,'unclaimed Macintosh bytes')
  await page.locator('#macWake').tap()
+ await page.locator('#resumeFile').tap()
+ await page.locator('#macCV[open] .paperText').waitFor()
+ // Cover a restored CV tab as well as a fresh Mac. The fast network above
+ // would otherwise start the saved flight and the entire garage by now.
+ await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
+ assert.deepEqual(await page.evaluate(()=>window.requests),[],'game streamed behind the CV')
+ await page.keyboard.press('Escape')
+ await page.locator('#macCV[open]').waitFor({state:'detached'})
  await page.locator('#cameraFile').tap()
  const mirror=page.locator('html:not([data-arriving]) #visit[open] #toDomain')
  await mirror.waitFor()

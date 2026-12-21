@@ -905,7 +905,11 @@ async function enterRoom(signal?:AbortSignal,progress?:(percent:number)=>void){
   progress?.(20)
   if(!room){
    room=await source.createRoom(visit,t,openObject,progress)
-   startRoomPreload()
+   // The Mac prepares a renderer even for a CV-only visit. Wait for the
+   // actual studio handoff before warming chapters and the garage. Direct
+   // visits outside the Mac have no boot meter or cm-entered event.
+   if(progress)visit.addEventListener('cm-entered',startRoomPreload,{once:true})
+   else startRoomPreload()
   }
   if(signal?.aborted)return false
   progress?.(93)
